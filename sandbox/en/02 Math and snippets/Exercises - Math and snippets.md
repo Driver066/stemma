@@ -47,7 +47,7 @@ $ $
 
 $v$
 
-> [!exercise] Shift+Tab goes back %%key previous-stop%%
+> [!exercise] Shift+Tab goes back %%key previous-stop in Exercises - Math and snippets.md%%
 > In the math below, type `//`, write a numerator, press Tab to the denominator, then Shift+Tab back to the numerator.
 
 $ $
@@ -105,7 +105,7 @@ $$
 
 $$
 
-> [!exercise] Leave the environment %%key leave-environment%%
+> [!exercise] Leave the environment %%key leave-environment in Exercises - Math and snippets.md%%
 > In the matrix of the last exercise, with the cursor after 4, press Shift+Enter to go past `\end{pmatrix}`.
 
 > [!exercise] Leave brackets before the next cell %%re /\\right\)\s*&\s*b/%%

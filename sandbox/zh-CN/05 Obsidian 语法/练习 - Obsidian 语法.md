@@ -29,7 +29,7 @@
 
 开普勒三定律
 
-> [!exercise] 预览脚注 %%event link-preview%%
+> [!exercise] 预览脚注 %%event link-preview:footnote%%
 > 按住 Cmd/Ctrl，把鼠标停在上面写好的脚注编号上，浮出脚注内容。
 
 ## 标签和块 ID

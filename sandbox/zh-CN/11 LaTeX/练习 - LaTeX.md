@@ -28,5 +28,5 @@
 > [!exercise] 导出并编译 PDF %%did export-tex-build%% %%file 导出练习.pdf%%
 > 在 导出练习 里用「文件 > 导出为 LaTeX 并编译 PDF」：导出后马上编译，PDF 在笔记旁边打开。
 
-> [!exercise] 看看导出方案 %%did settings%%
+> [!exercise] 看看导出方案 %%event settings:latex%%
 > 按 Cmd+, 打开设置，到「LaTeX」页看导出方案：文档类、导言区、每级标题用什么命令、每种 callout 变成什么环境。

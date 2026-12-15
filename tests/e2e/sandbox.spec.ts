@@ -132,3 +132,29 @@ test('refuses to open a folder inside the sandbox, which leaving it would delete
   expect(await currentRoot()).toBe(root)
   expect(await exists(inside)).toBe(true)
 })
+
+test('Replace All in the sandbox fixes the examples without rewriting the exercise or its checks', async () => {
+  const root = await openSandbox()
+  const folder = '13 Organizing notes'
+  const note = 'Exercises - Organizing notes.md'
+  await treeItem(folder).click()
+  await treeItem(note).click()
+  const read = () => fs.readFile(path.join(root, folder, note), 'utf8')
+  const before = await read()
+  const status = page.locator('.status-exercises')
+  await expect(status).toHaveText('Exercises 0/12')
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'replace-in-files'))
+  await page.getByRole('combobox', { name: 'Search the text of all files' }).fill('acceleraton')
+  await page.getByRole('textbox', { name: 'Replace with' }).fill('acceleration')
+  const matches = page.locator('.quick-open-item')
+  await expect(matches).toHaveCount(4)
+  const kept = matches.filter({ hasText: 'deliberate example' })
+  await kept.hover()
+  await kept.getByRole('button', { name: 'Leave this match out' }).click()
+  await page.getByRole('button', { name: 'Replace All' }).click()
+  await expect(page.locator('.quick-open-summary')).toContainText('Replaced 3 matches in 2 files.')
+  await page.keyboard.press('Escape')
+  // Both checks on the sample notes must now hold.
+  await expect(status).toHaveText('Exercises 2/12')
+  expect(await read()).toBe(before)
+})

@@ -21,7 +21,7 @@ $(x + 1)^2 - (x - 1)^2$
 > [!exercise] Open a chapter of the manual %%event palette:manual%%
 > Open the command palette and type `keyboard`: choose the Keyboard shortcuts chapter of the manual, which opens in a tab.
 
-> [!exercise] The menu of the file's language %%did command-palette%% %%opened cmd_demo.py%%
+> [!exercise] The menu of the file's language %%did command-palette in cmd_demo.py%%
 > Open [[cmd_demo.py]], then the command palette, and type `python`: the commands of the Python menu (Run File, the interpreter, documentation…) are found too.
 
 > [!exercise] Find notes by a tag %%event palette:tag%%
@@ -42,5 +42,5 @@ $$
 \omega = 2\pi f, \quad  = \omega t
 $$
 
-> [!exercise] Restore the default buttons %%did settings%%
+> [!exercise] Restore the default buttons %%event format-bar:reset%%
 > Press Cmd+, for Settings > Editor > Format bar buttons, and press Restore the default buttons to bring the bar back as it came.

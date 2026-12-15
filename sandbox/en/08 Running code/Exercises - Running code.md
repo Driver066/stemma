@@ -28,7 +28,7 @@ for k in range(1, 4):
     print(k, k ** 2)
 ```
 
-> [!exercise] See which interpreter is used %%did settings%%
+> [!exercise] See which interpreter is used %%event settings:run%%
 > Press Cmd+, for the settings and look at the Pythons and C/C++ compilers listed under Run (no need to change them). The Python menu of the menu bar can switch interpreters too.
 
 ## Formatting code

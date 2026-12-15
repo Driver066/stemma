@@ -29,7 +29,7 @@ Newton's first law is also called the law of inertia
 
 Kepler's three laws
 
-> [!exercise] Preview a footnote %%event link-preview%%
+> [!exercise] Preview a footnote %%event link-preview:footnote%%
 > Hold Cmd/Ctrl and rest the mouse on a footnote mark you wrote above: its text comes up.
 
 ## Tags and block ids

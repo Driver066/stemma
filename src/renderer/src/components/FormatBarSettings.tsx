@@ -1,3 +1,4 @@
+import { recordEvent } from '../exercises/facts'
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, GripVertical, X } from 'lucide-react'
 import { labelIn } from '../../../shared/formatting'
@@ -36,6 +37,10 @@ export function FormatBarSettings() {
   const [over, setOver] = useState<number | null>(null)
   const layout = currentLayout(kind, formatBarLayout[kind])
   const save = (next: string[] | null): void => void updateSettings({ formatBarLayout: { ...formatBarLayout, [kind]: next } })
+  const reset = async (): Promise<void> => {
+    await updateSettings({ formatBarLayout: { ...formatBarLayout, [kind]: null } })
+    if (kind === 'markdown') recordEvent('format-bar:reset')
+  }
   const shown = new Set(layout)
   const available = barChoices(kind).filter((choice) => !shown.has(choice.id))
   // The buttons the bar comes with first, then the aids of each list, under its name.
@@ -64,7 +69,7 @@ export function FormatBarSettings() {
                   </label>
                 ))}
               </div>
-              <button type="button" className="settings-button" disabled={isDefaultLayout(kind, formatBarLayout[kind])} onClick={() => save(null)}>
+              <button type="button" className="settings-button" disabled={isDefaultLayout(kind, formatBarLayout[kind])} onClick={() => void reset()}>
                 {t('formatBar.reset')}
               </button>
             </div>

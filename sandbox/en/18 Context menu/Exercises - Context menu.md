@@ -57,5 +57,5 @@ print("run from the right-click menu")
 > [!exercise] Rename on the tab %%file menu_demo2.py%%
 > Right-click the tab of menu_demo.py > Rename…, change it to `menu_demo2.py` and press Enter: the name in the file tree changes with it. You may rename it back afterwards: the exercise is remembered.
 
-> [!exercise] Show in the file sidebar %%did toggle-sidebar%%
+> [!exercise] Show in the file sidebar %%event tab:show-in-tree%%
 > Press Cmd+\ to close the left sidebar, then right-click a tab > Show in File Sidebar: the sidebar opens at that file.

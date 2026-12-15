@@ -28,5 +28,5 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] Export and build a PDF %%did export-tex-build%% %%file Export practice.pdf%%
 > In Export practice choose File > Export to LaTeX and Build PDF: it builds right after the export, and the PDF opens beside the note.
 
-> [!exercise] The export profiles %%did settings%%
+> [!exercise] The export profiles %%event settings:latex%%
 > Press Cmd+, for the settings and look at the export profiles under LaTeX: the document class, the preamble, the command for each level of heading and the environment for each kind of callout.

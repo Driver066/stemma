@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { EXERCISE_EVENTS, exerciseDone, findExercises } from '../../src/shared/exercises'
+import { EXERCISE_EVENTS, LINK_EVENTS, exerciseDone, findExercises } from '../../src/shared/exercises'
 import type { Exercise, ExerciseFacts } from '../../src/shared/exercises'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 import { SHORTCUTS } from '../../src/shared/shortcuts'
@@ -48,6 +48,96 @@ async function exercisesOf(language: string): Promise<{ note: string; text: stri
 describe.each(LANGUAGES)('the exercises in %s', (language) => {
   const root = path.join(SOURCE, language)
 
+  /** Read the distributed exercise and insert an answer in its actual answer area. */
+  async function practice(folder: string) {
+    const note = (await filesIn(root)).find((file) => file.startsWith(folder + ' ') && /\/(Exercises|练习) - .*\.md$/.test(file))!
+    const text = await fs.readFile(path.join(root, note), 'utf8')
+    const exercises = findExercises(text)
+    function check(index: number, facts: Partial<ExerciseFacts>, answer?: string) {
+      const exercise = exercises[index]
+      const doc = answer === undefined ? text : text.slice(0, exercise.answerFrom) + answer + text.slice(exercise.answerTo)
+      const parsed = findExercises(doc)
+      expect(parsed.map((e) => e.title)).toEqual(exercises.map((e) => e.title))
+      return exerciseDone(parsed[index], doc, note, {
+        keys: [], commands: [], opened: [], events: [], files: [],
+        file: () => null,
+        setting: () => undefined,
+        ...facts
+      })
+    }
+    return { note, text, exercises, check }
+  }
+
+  it('leaves a middle line for block answers outside the exercise callout', async () => {
+    for (const [folder, index, block] of [
+      ['07', 3, '> [!formula] Energy\n> $E = mc^2$'],
+      ['18', 3, '> [!note]\n> Text'],
+      ['20', 1, '> [!theorem] Lagrange\n> Statement'],
+      ['20', 2, '> [!proof]\n> Proof'],
+      ['28', 2, '$$\nE_n = -13.6\n$$']
+    ] as const) {
+      const { text, exercises, check } = await practice(folder)
+      const { answerFrom, answerTo } = exercises[index]
+      expect(text.slice(answerFrom, answerTo), folder).toBe('\n\n')
+      expect(check(index, { events: ['formula-ocr-insert'] }, '\n' + block + '\n'), folder).toBe(true)
+    }
+  })
+
+  it('accepts the comment the editor inserts and the error made by deleting just the percent sign', async () => {
+    const note = await practice('05')
+    const comment = language === 'en' ? '<!-- Not needed for now -->' : '<!-- 这一行先不要了 -->'
+    expect(note.check(2, {}, comment)).toBe(false)
+    expect(note.check(2, { keys: [{ id: 'toggle-comment', file: path.basename(note.note) }] }, comment)).toBe(true)
+
+    const tex = await practice('11')
+    const file = path.posix.join(path.posix.dirname(tex.note), 'example.tex')
+    const source = await fs.readFile(path.join(root, file), 'utf8')
+    expect(tex.check(1, { files: [file], file: () => source.replace('% The range', ' The range') })).toBe(true)
+  })
+
+  it('counts a new note at the root and distinguishes the route to each link target', async () => {
+    const { check } = await practice('04')
+    const name = language === 'en' ? 'A note made here.md' : '练习新建的笔记.md'
+    const laws = language === 'en' ? "Newton's laws.md" : '牛顿运动定律.md'
+    const momentum = language === 'en' ? 'Momentum.md' : '动量.md'
+    expect(check(4, { files: [name] })).toBe(true)
+    const opened = [laws, momentum]
+    expect(check(5, { opened })).toBe(false)
+    expect(check(5, { events: ['link:tab ' + laws] })).toBe(false)
+    expect(check(5, { events: ['link:here ' + laws] })).toBe(true)
+    expect(check(8, { events: ['link:tab ' + momentum] })).toBe(true)
+    expect(check(18, { opened })).toBe(false)
+    expect(check(18, { opened, events: ['link:backlink ' + momentum] })).toBe(true)
+  })
+
+  it('checks numerical results rather than accepting an arbitrary number', async () => {
+    const math = await practice('07')
+    const commands = [{ id: 'evaluate-math', file: path.basename(math.note) }]
+    expect(math.check(5, { commands }, 'U = m g h = 58.86')).toBe(true)
+    expect(math.check(5, { commands }, 'U = m g h = 9999')).toBe(false)
+    expect(math.check(6, { commands }, 'v = \\sqrt{2 g h} = 7.672')).toBe(true)
+    expect(math.check(15, {}, 'E = \\frac{h c}{\\lambda} = 3.973 \\times 10^{-19}')).toBe(true)
+    expect(math.check(15, {}, 'E = \\frac{h c}{\\lambda} = 3.973 \\times 10^{19}')).toBe(false)
+    const step = await practice('15')
+    expect(step.check(1, {}, 'v = 2.309')).toBe(true)
+    expect(step.check(1, {}, 'v = 2.399')).toBe(false)
+  })
+
+  it('does not count unrelated actions in the same session', async () => {
+    const browser = await practice('14')
+    expect(browser.check(1, { events: ['browser-address'] })).toBe(true)
+    expect(browser.check(2, { events: ['browser-address', 'browser-page'] })).toBe(false)
+    expect(browser.check(2, { events: ['link:web'] })).toBe(true)
+    const panels = await practice('21')
+    expect(panels.check(9, { events: ['panel-hidden:functions'] })).toBe(true)
+    expect(panels.check(10, { commands: [{ id: 'settings', file: null }] })).toBe(false)
+    expect(panels.check(10, { events: ['panels:reset'] })).toBe(true)
+    const palette = await practice('23')
+    const commands = [{ id: 'command-palette', file: 'other.md' }]
+    expect(palette.check(5, { commands, opened: ['cmd_demo.py'] })).toBe(false)
+    expect(palette.check(5, { commands: [{ id: 'command-palette', file: 'cmd_demo.py' }] })).toBe(true)
+  })
+
   it('can all be read, with titles of their own in each note', async () => {
     for (const { note, exercises } of await exercisesOf(language)) {
       for (const exercise of exercises) expect(exercise.broken, `${note}: ${exercise.title}`).toEqual([])
@@ -58,6 +148,7 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
   })
 
   it('name shortcuts, commands and events that exist', async () => {
+    const files = (await filesIn(root)).map((file) => path.basename(file))
     const shortcuts = new Set(SHORTCUTS.map((shortcut) => shortcut.id))
     const commands = await menuCommands()
     const settings = new Set(Object.keys(DEFAULT_SETTINGS))
@@ -73,7 +164,11 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
               : commands.has(check.command) || /^(lang:|show-draft-)/.test(check.command)
             expect(known, `${where}: ${check.command}`).toBe(true)
           }
-          if (check.kind === 'event') expect(EXERCISE_EVENTS, where).toContain(check.name)
+          if (check.kind === 'event') {
+            const link = LINK_EVENTS.find((name) => check.name.startsWith(`${name} `))
+            if (link) expect(files, where).toContain(check.name.slice(link.length + 1))
+            else expect(EXERCISE_EVENTS, where).toContain(check.name)
+          }
           if (check.kind === 'setting' || check.kind === 'setting-has') expect(settings.has(check.key), `${where}: ${check.key}`).toBe(true)
         }
       }

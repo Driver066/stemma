@@ -52,6 +52,9 @@ export type ExerciseCheck =
 
 export type CheckKind = ExerciseCheck['kind']
 
+// A link exercise names the destination as well as how it was opened.
+export const LINK_EVENTS = ['link:here', 'link:tab', 'link:backlink'] as const
+
 /** The events the app tells the exercises about, for `event` checks. */
 export const EXERCISE_EVENTS: readonly string[] = [
   'mode:live',
@@ -61,6 +64,17 @@ export const EXERCISE_EVENTS: readonly string[] = [
   /** A link's preview shown, and a preview inside a preview. */
   'link-preview',
   'link-preview-nested',
+  'link-preview:note',
+  'link-preview:footnote',
+  'link-preview:drawing',
+  'link:web',
+  'browser-address',
+  'outline:pdf-bookmark',
+  'tab:show-in-tree',
+  'settings:run',
+  'settings:latex',
+  'panels:reset',
+  'format-bar:reset',
   /** The preview of the formula a reference such as `\eqref{…}` names. */
   'equation-preview',
   /** A preview from the outline, of a note's or a LaTeX file's section, a notebook's cells, or a PDF's page. */
@@ -94,7 +108,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'palette:tag',
   'palette:line',
   /** A panel of a side bar in front, by its id in `shared/panels.ts`. */
-  ...['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'timer', 'tasks', 'web'].map((panel) => `panel:${panel}`),
+  ...['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'timer', 'tasks', 'web'].flatMap((panel) => [`panel:${panel}`, `panel-hidden:${panel}`]),
   /** In the web panel of a side bar: a page opened from its start page, a page kept at hand. */
   'web:open',
   'web:keep',
@@ -116,7 +130,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'tasks:group',
   'tasks:suggest',
   'tasks:capture',
-  ...['plot', 'calculator', 'chemistry', 'code', 'markdown', 'drawing'].map((draft) => `panel:draft-${draft}`)
+  ...['plot', 'calculator', 'chemistry', 'code', 'markdown', 'drawing'].flatMap((draft) => [`panel:draft-${draft}`, `panel-hidden:draft-${draft}`])
 ]
 
 export const CHECK_KINDS: readonly CheckKind[] = [

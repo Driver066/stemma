@@ -1,3 +1,4 @@
+import { recordEvent } from '../exercises/facts'
 import { DEFAULT_PANEL_LAYOUT, isHidden, movePanel, sameLayout, setPanelHidden } from '../../../shared/panels'
 import type { PanelId, Side } from '../../../shared/panels'
 import { t } from '../i18n'
@@ -13,6 +14,10 @@ import { hasPanel, panelInfo } from './panels'
 export function PanelSettings() {
   const { panelLayout: layout } = useSettings()
   const save = (next: typeof layout): void => void updateSettings({ panelLayout: next })
+  const reset = async (): Promise<void> => {
+    await updateSettings({ panelLayout: DEFAULT_PANEL_LAYOUT })
+    recordEvent('panels:reset')
+  }
   const rows: [PanelId, Side][] = [
     ...layout.left.filter(hasPanel).map((panel): [PanelId, Side] => [panel, 'left']),
     ...layout.right.filter(hasPanel).map((panel): [PanelId, Side] => [panel, 'right'])
@@ -48,7 +53,7 @@ export function PanelSettings() {
           <span className="settings-hint">{t('settings.panels.dragHint')}</span>
         </div>
         <div className="settings-control">
-          <button type="button" className="settings-button" disabled={sameLayout(layout, DEFAULT_PANEL_LAYOUT)} onClick={() => save(DEFAULT_PANEL_LAYOUT)}>
+          <button type="button" className="settings-button" disabled={sameLayout(layout, DEFAULT_PANEL_LAYOUT)} onClick={() => void reset()}>
             {t('panels.reset')}
           </button>
         </div>
