@@ -238,9 +238,9 @@ const sourceHighlightStyle = HighlightStyle.define([
 
 const highlightStyle = HighlightStyle.define([
   // Colors that the color theme or the settings may give; plain text color otherwise.
-  { tag: t.heading1, fontSize: '1.6em', fontWeight: '700', lineHeight: '1.3', color: 'var(--h1-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
-  { tag: t.heading2, fontSize: '1.35em', fontWeight: '700', lineHeight: '1.3', color: 'var(--h2-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
-  { tag: t.heading3, fontSize: '1.15em', fontWeight: '700', color: 'var(--h3-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
+  { tag: t.heading1, fontSize: '1.6em', '--heading-scale': '1.6', fontWeight: '700', lineHeight: '1.3', color: 'var(--h1-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
+  { tag: t.heading2, fontSize: '1.35em', '--heading-scale': '1.35', fontWeight: '700', lineHeight: '1.3', color: 'var(--h2-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
+  { tag: t.heading3, fontSize: '1.15em', '--heading-scale': '1.15', fontWeight: '700', color: 'var(--h3-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
   { tag: t.heading4, fontWeight: '700', color: 'var(--h4-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
   { tag: t.heading5, fontWeight: '700', color: 'var(--h5-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
   { tag: t.heading6, fontWeight: '700', color: 'var(--h6-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
@@ -251,7 +251,10 @@ const highlightStyle = HighlightStyle.define([
   { tag: t.quote, color: 'var(--quote-color, var(--text-muted))' },
   { tag: t.link, color: 'var(--link-color, var(--accent))' },
   { tag: t.url, color: 'var(--link-color, var(--accent))' },
-  { tag: t.monospace, fontFamily: 'var(--font-mono)', fontSize: '0.92em' },
+  // Code in a heading is in the same span as the heading's words, and this
+  // rule comes later, so it gives the size: smaller than the heading by as
+  // much as code elsewhere is smaller than the text, not the text's size.
+  { tag: t.monospace, fontFamily: 'var(--font-mono)', fontSize: 'calc(0.92em * var(--heading-scale, 1))' },
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--text-faint)' },
   ...codeColors
 ])
