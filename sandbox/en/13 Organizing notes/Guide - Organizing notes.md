@@ -62,7 +62,7 @@ Files are not saved by themselves at first: a file with unsaved changes shows a 
 
 ## File history
 
-Each time a file is saved, Stemma keeps a snapshot of it, at most one every 5 minutes, for 14 days. Only notes have a history at first; tick code, notebooks, drawings and the rest under Settings > General > Saving > Keep history of.
+Stemma takes snapshots of changes on save, normally one every 5 minutes. It keeps up to 100 snapshots per file for up to 14 days. Text longer than 2,097,152 UTF-16 code units is skipped. Only notes have a history at first; tick code, notebooks, drawings and the rest under Settings > General > Saving > Keep history of.
 
 > [!example] Try it
 > 1. Open [[Long note]], delete a large part and save.

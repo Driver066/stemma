@@ -131,7 +131,7 @@ A `` ```plot `` block draws what you write in it, as you would write it in math,
 
 - About 300 entries for mathematics, by course: calculus I to III, analysis I and II, linear algebra and differential equations, complex analysis, abstract algebra, probability and statistics, and mathematical methods. Theorems come as cards with their statement and hypotheses.
 - Search by name, by the formula itself, or in Chinese and by pinyin initials. Hold ⌘ (Ctrl) over an entry to preview it whole.
-- Click to insert, then Tab through the symbols to put in your own letters. Fill in all symbols but one and Stemma works out the last.
+- Click an entry to see its details and its arrow to insert it, then Tab through the symbols to put in your own letters. Fill in all symbols but one and Stemma works out the last.
 - Your own `> [!formula]`, `> [!theorem]` and `> [!definition]` callouts join the library under **My notes**.
 
 ## Handing it in

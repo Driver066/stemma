@@ -138,7 +138,7 @@ Linux 版需要 glibc 2.35 或更新：Ubuntu 22.04、Debian 12、Fedora 36 及�
 | 符号计算和精确的逐步核对 | [SymPy](https://www.sympy.org)：`python -m pip install sympy` |
 | 运行 Jupyter notebook | `python -m pip install ipykernel` |
 | 运行 C 和 C++ 并补全 | 编译器和 clangd。Mac 上运行 `xcode-select --install`；Windows 上装 [LLVM](https://llvm.org) 或 MinGW；Debian 或 Ubuntu 上运行 `sudo apt install build-essential clangd`。 |
-| 编译 LaTeX | [Tectonic](https://tectonic-typesetting.github.io)，或者带 latexmk 的 TeX 发行版，比如 MacTeX、MiKTeX、TeX Live（Debian 或 Ubuntu 上：`sudo apt install latexmk texlive-latex-recommended texlive-xetex`） |
+| 编译 LaTeX | [Tectonic](https://tectonic-typesetting.github.io)，或者带 latexmk 的 TeX 发行版，比如 MacTeX、MiKTeX、TeX Live（Debian 或 Ubuntu 上：`sudo apt install texlive-latex-extra texlive-xetex texlive-lang-chinese latexmk`） |
 
 较新的 Linux 发行版不让 `pip install` 装进系统自带的 Python。可以用虚拟环境（在文件夹里运行 `python3 -m venv .venv`，「设置 > 运行」会列出它）、conda，或者发行版自己的包，比如 `sudo apt install python3-sympy python3-ipykernel`。
 

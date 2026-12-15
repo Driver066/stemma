@@ -7,7 +7,7 @@ Cmd/Ctrl+Shift+M (View > Search Formulas) opens the formula library in the right
 - Search by name or other name, such as "kinetic energy" or "Gauss". Chinese names can also be found by the first letters of their pinyin.
 - The list above can show only one course, or only your own formulas.
 - The list is narrow and cuts long formulas and theorems short: hold Cmd/Ctrl with the mouse over one, and the whole of it, its forms and symbols show beside the list. With Preview links set to "When the mouse rests on a link" under Settings > General no key is needed; with "Never" it does not show.
-- Click a formula to insert it at the cursor. Each symbol it brings is a Tab stop: type to replace it, and every place the symbol appears changes together; Tab goes to the next symbol.
+- Click a formula to see its details. To insert it at the cursor, click its arrow, double-click the entry or press Enter in the search box. Each symbol it brings is a Tab stop: type to replace it, and every place the symbol appears changes together; Tab goes to the next symbol.
 - Whether vectors are written with arrows or in bold is chosen under Vectors in Settings > Math.
 
 ## Your own formulas
@@ -25,7 +25,7 @@ The library says which note it comes from; click that to go there.
 
 ## Theorems and definitions
 
-The library also holds theorems, lemmas and definitions, such as Cauchy's integral formula, the Sylow theorems or the central limit theorem, marked with their kind. Their statement is shown in the list; click one to insert it as a `> [!theorem]` callout (with the cursor in math, its formula goes in instead).
+The library also holds theorems, lemmas and definitions, such as Lagrange's theorem, the Sylow theorems or the central limit theorem, marked with their kind. The list shows each statement. Click the arrow beside an entry marked Theorem to insert it as a `> [!theorem]` callout (with the cursor in math, its formula goes in instead).
 
 `theorem`, `lemma`, `proposition`, `corollary` and `definition` callouts in your notes show in the library under My notes too. The title is the name; with no title, or one like "Theorem 2", the first line of the statement is.
 
