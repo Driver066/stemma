@@ -23,6 +23,7 @@ import type { RunEvent, RunLanguage, RunRequest, RunTools, ToolChoice } from './
 import type { TexEvent, TexToolInfo } from './latex'
 import type { BacklinkResult } from './backlinks'
 import type { PdfExportOptions } from './pdfExport'
+import type { ProblemPages } from './homework'
 import type { PdfPlace } from './synctex'
 import type { Settings } from './settings'
 import type { TerminalEvent } from './terminal'
@@ -51,6 +52,20 @@ export interface PdfExportResult {
   path: string
   /** Its workspace-relative path, or null if it was saved outside the workspace. */
   inWorkspace: string | null
+  /** In homework mode, the pages of each problem; otherwise null. */
+  problems?: ProblemPages[] | null
+}
+
+/** What the PDF toolbox wrote: each file, its absolute path and its place in the workspace, if it is there. */
+export interface PdfToolsSaved {
+  files: { path: string; inWorkspace: string | null }[]
+}
+
+/** A note laid out as a PDF for the export dialog's preview. */
+export interface PdfPreview {
+  data: Uint8Array
+  /** In homework mode, the pages of each problem; otherwise null. */
+  problems: ProblemPages[] | null
 }
 
 export interface WorkspaceInfo {
@@ -187,6 +202,7 @@ export type MenuCommand =
   | 'toggle-terminal'
   | 'formulas'
   | 'export-pdf'
+  | 'open-pdf-tools'
   | 'export-tex'
   /** Exports the note to LaTeX, then builds the PDF. */
   | 'export-tex-build'
@@ -653,12 +669,26 @@ export interface StemmaApi {
      */
     exportNote(path: string, options: PdfExportOptions): Promise<PdfExportResult | null>
     /** The note at `path` as a PDF with `options`, for the export dialog's preview. */
-    preview(path: string, options: PdfExportOptions): Promise<Uint8Array>
+    preview(path: string, options: PdfExportOptions): Promise<PdfPreview>
     /**
      * In the hidden page that lays out a note for export: the note is ready to
      * print, or, with `error`, could not be laid out and must not be printed.
+     * In homework mode, `problems` are the titles of its problems, in order.
      */
-    ready(error?: string): void
+    ready(error?: string, problems?: string[]): void
+  }
+  pdfTools: {
+    /**
+     * Asks where to save a PDF made in the toolbox, suggesting `name` in the
+     * workspace folder `near`, and writes it. Resolves to null if cancelled.
+     */
+    save(near: string, name: string, data: Uint8Array): Promise<PdfToolsSaved | null>
+    /** Asks for a folder and writes the PDFs split off into it, numbering any name that is taken. */
+    saveMany(near: string, files: { name: string; data: Uint8Array }[]): Promise<PdfToolsSaved | null>
+    /** A HEIC photo as JPEG bytes; only macOS can convert it. */
+    convertPhoto(data: Uint8Array): Promise<Uint8Array>
+    /** Asks whether to close `count` toolbox tabs whose pages are not saved. Resolves to true to close them. */
+    confirmDiscard(count: number): Promise<boolean>
   }
 }
 
@@ -756,6 +786,10 @@ export const IPC = {
   tasksCaptured: 'tasks:captured',
   pdfReady: 'pdf:ready',
   pdfPreview: 'pdf:preview',
+  pdfToolsSave: 'pdf-tools:save',
+  pdfToolsSaveMany: 'pdf-tools:save-many',
+  pdfToolsConvertPhoto: 'pdf-tools:convert-photo',
+  pdfToolsConfirmDiscard: 'pdf-tools:confirm-discard',
   locale: 'app:locale',
   localeChanged: 'app:locale-changed',
   snippetsGet: 'snippets:get',

@@ -2,7 +2,8 @@ import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { IPC } from '../shared/api'
-import type { PdfExportResult } from '../shared/api'
+import type { PdfExportResult, PdfPreview } from '../shared/api'
+import { problemRanges, takeProblemMarks } from '../shared/homework'
 import { marginsOf, marginTemplate, normalizePdfExport, printLayout } from '../shared/pdfExport'
 import type { PdfExportOptions } from '../shared/pdfExport'
 
@@ -36,22 +37,25 @@ function noteStem(note: string): string {
  * Lays the note out in a hidden page as it reads in the editor, with the
  * choices of the export dialog, and prints that page to PDF.
  */
-export async function renderNotePdf(options: RenderOptions): Promise<Buffer> {
+export async function renderNotePdf(options: RenderOptions): Promise<PdfPreview> {
   const { note } = options
   const choices: PdfExportOptions = normalizePdfExport(options.choices)
   const page = new BrowserWindow({ show: false, width: 900, height: 1200, webPreferences: options.webPreferences })
   page.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   page.webContents.on('will-navigate', (event) => event.preventDefault())
   try {
+    // In homework mode, the titles of the problems, as the page found them.
+    let titles: string[] | null = null
     const ready = new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
         ipcMain.removeListener(IPC.pdfReady, onReady)
         reject(new Error('The note took too long to lay out'))
       }, LAYOUT_TIMEOUT_MS)
-      function onReady(event: Electron.IpcMainEvent, error?: unknown): void {
+      function onReady(event: Electron.IpcMainEvent, error?: unknown, problems?: unknown): void {
         if (event.sender !== page.webContents) return
         clearTimeout(timer)
         ipcMain.removeListener(IPC.pdfReady, onReady)
+        if (Array.isArray(problems)) titles = problems.map((title) => String(title))
         if (typeof error === 'string') reject(new Error(error))
         else resolve()
       }
@@ -64,7 +68,7 @@ export async function renderNotePdf(options: RenderOptions): Promise<Buffer> {
     const margins = marginsOf(choices)
     const header = marginTemplate(choices.header, fill, margins)
     const footer = marginTemplate(choices.footer, fill, margins)
-    return await page.webContents.printToPDF({
+    const printed = await page.webContents.printToPDF({
       ...printLayout(choices),
       printBackground: true,
       preferCSSPageSize: false,
@@ -75,6 +79,9 @@ export async function renderNotePdf(options: RenderOptions): Promise<Buffer> {
       generateDocumentOutline: choices.outline,
       generateTaggedPDF: choices.outline
     })
+    if (!choices.homework) return { data: new Uint8Array(printed), problems: null }
+    const marked = await takeProblemMarks(new Uint8Array(printed))
+    return { data: marked.data, problems: problemRanges(titles ?? [], marked.starts, marked.pages) }
   } finally {
     page.destroy()
   }
@@ -93,9 +100,9 @@ export async function exportNoteToPdf(options: ExportOptions): Promise<PdfExport
   }
   const choice = owner ? await dialog.showSaveDialog(owner, dialogOptions) : await dialog.showSaveDialog(dialogOptions)
   if (choice.canceled || !choice.filePath) return null
-  const data = await renderNotePdf(options)
+  const { data, problems } = await renderNotePdf(options)
   await fs.writeFile(choice.filePath, data)
   const relative = path.relative(root, choice.filePath)
   const inside = relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
-  return { path: choice.filePath, inWorkspace: inside ? relative.split(path.sep).join('/') : null }
+  return { path: choice.filePath, inWorkspace: inside ? relative.split(path.sep).join('/') : null, problems }
 }
