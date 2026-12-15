@@ -97,7 +97,9 @@ describe('plots as Wolfram Language', () => {
         expect({ block, balanced: balanced(code) }).toEqual({ block, balanced: true })
       }
     }
-  })
+    // Every sample plot, 3D ones included: about a second on Linux, but over the
+    // default 5 s on a busy macOS runner.
+  }, 30_000)
 })
 
 describe('what review found', () => {
