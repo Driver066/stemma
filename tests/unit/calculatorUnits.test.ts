@@ -208,6 +208,13 @@ describe('units in the calculator', () => {
     expect(value('1 Å')).toBeCloseTo(1e-10, 22)
   })
 
+  it('reads min as minutes in a quantity with no `to`, and as the function before a bracket', () => {
+    expect(value('90 min')).toBe(5400)
+    expect(value('90 min * 2')).toBe(10800)
+    expect(value('min(3, 4)')).toBe(3)
+    expect(value('2 min(3, 4)')).toBe(6)
+  })
+
   it('keeps the whole of a quantity in several units as its value', () => {
     const found = outcome('180 cm to ft in')
     expect(found.value).toBeCloseTo(5.905511811, 8)

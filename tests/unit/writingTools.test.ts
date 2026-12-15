@@ -98,6 +98,12 @@ describe('word goals', () => {
     expect(refs('Body text.\n\n## References\nSmith, J. A book.\n\nAppendix\n========\nKept here.')).toBe(5)
   })
 
+  it('takes no heading in a code block for the references, when code is counted', () => {
+    const text = 'Body text.\n\n```md\n## References\nexample\n```\nAfter that, more prose.'
+    expect(countWords(countedTextWithout(text, ['references'])).words).toBe(countWords(countedTextWithout(text, [])).words)
+    expect(countWords(countedTextWithout(text, ['references', 'code'])).words).toBe(6)
+  })
+
   it('leaves out every line of a code block, and the prose after it stays', () => {
     const text = ['Before it.', '```', 'one two', 'three four', 'five six', '```', 'After it here.'].join('\n')
     expect(countWords(countedTextWithout(text, ['code'])).words).toBe(5)

@@ -50,13 +50,20 @@ const REFERENCES = /^(?:references?|works cited|bibliography|sources|citations|å
  * one never closed runs to the end.
  */
 function withoutCodeBlocks(text: string): string {
-  const kept: string[] = []
+  const lines = text.split('\n')
+  const code = codeLines(lines)
+  return lines.filter((_, i) => !code[i]).join('\n')
+}
+
+/** For each line, whether it belongs to a code block, its fences included. */
+function codeLines(lines: readonly string[]): boolean[] {
+  const code: boolean[] = []
   let open: { char: string; length: number } | null = null
   // For an indented code block: whether the line before was blank, or code of one, and whether a list is going on, whose lines are indented too.
   let afterBlank = true
   let indented = false
   let inList = false
-  for (const line of text.split('\n')) {
+  for (const line of lines) {
     const fence = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(line)
     if (open === null) {
       const blank = line.trim() === ''
@@ -65,18 +72,22 @@ function withoutCodeBlocks(text: string): string {
       if (deep && !blank && !inList && (afterBlank || indented)) {
         indented = true
         afterBlank = false
+        code.push(true)
         continue
       }
       if (!blank) indented = false
       afterBlank = blank
       // A backtick fence's info string has no backtick.
-      if (fence && !(fence[1][0] === '`' && fence[2].includes('`'))) open = { char: fence[1][0], length: fence[1].length }
-      else kept.push(line)
+      if (fence && !(fence[1][0] === '`' && fence[2].includes('`'))) {
+        open = { char: fence[1][0], length: fence[1].length }
+        code.push(true)
+      } else code.push(false)
       continue
     }
+    code.push(true)
     if (fence && fence[1][0] === open.char && fence[1].length >= open.length && fence[2].trim() === '') open = null
   }
-  return kept.join('\n')
+  return code
 }
 
 /**
@@ -122,9 +133,11 @@ export function countedTextWithout(text: string, skip: readonly Skip[]): string 
   }
   if (skip.includes('references')) {
     // From a heading such as References to the next heading as high or higher.
+    // A heading in a code block, as a Markdown example, is code, whether or not code is counted.
+    const code = codeLines(lines)
     let level: number | null = null
     for (let i = 0; i < lines.length; i++) {
-      const heading = headingAt(lines, i)
+      const heading = code[i] ? null : headingAt(lines, i)
       if (heading && level !== null && heading.level <= level) level = null
       if (heading && level === null && REFERENCES.test(heading.text.replace(/[*_]/g, ''))) level = heading.level
       if (level !== null) lines[i] = ''

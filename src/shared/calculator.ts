@@ -1346,7 +1346,8 @@ export function calculate(input: string, context: Context): Outcome {
     const quantity = error instanceof CalcError && error.code === 'unknown' && isUnitText(error.detail) ? quantityOf(input) : null
     if (quantity) return convert(quantity, context)
     // A unit the plain reading cannot take as it is written, as µm or Å.
-    if (error instanceof CalcError && error.code === 'syntax' && unitSpelling(input) !== input) {
+    // Or a unit that is also a function, as min in `90 min`, used without brackets.
+    if (error instanceof CalcError && error.code === 'syntax' && (unitSpelling(input) !== input || namesUnitFunction(input))) {
       try {
         return convert(quantityOf(input), context)
       } catch {
@@ -1355,6 +1356,23 @@ export function calculate(input: string, context: Context): Outcome {
     }
     throw error
   }
+}
+
+/** Whether a line has a name that is a unit and a function, as min, with no bracket after it. */
+function namesUnitFunction(input: string): boolean {
+  let tokens: Token[]
+  try {
+    tokens = tokenize(input)
+  } catch {
+    return false
+  }
+  return tokens.some(
+    (token, i) =>
+      token.kind === 'name' &&
+      functionNamed(token.text) !== undefined &&
+      unitNamed(token.text) !== undefined &&
+      !(tokens[i + 1]?.kind === 'op' && tokens[i + 1].text === '(')
+  )
 }
 
 function calculatePlain(input: string, context: Context): Outcome {
