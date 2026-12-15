@@ -109,6 +109,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'evaluate-math', group: 'math', label: 'menu.evaluateMath', keys: [['Shift', 'Mod', 'E']], where: 'app', menu: 0 },
   { id: 'symbolic-simplify', group: 'math', label: 'shortcuts.simplify', keys: [['Alt', 'Mod', 'E']], where: 'app', menu: 0 },
   { id: 'plot-math', group: 'math', label: 'menu.plotMath', keys: [['Alt', 'Mod', 'P']], where: 'app', menu: 0 },
+  { id: 'ocr-screenshot', group: 'math', label: 'menu.ocr.screenshot', keys: [['Alt', 'Mod', 'O']], where: 'app', menu: 0 },
   { id: 'next-stop', group: 'math', label: 'shortcuts.nextStop', keys: [['Tab']], where: 'editor' },
   { id: 'previous-stop', group: 'math', label: 'shortcuts.previousStop', keys: [['Shift', 'Tab']], where: 'editor' },
   { id: 'next-cell', group: 'math', label: 'shortcuts.nextCell', keys: [['Tab']], where: 'editor' },

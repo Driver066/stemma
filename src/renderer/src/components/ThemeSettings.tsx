@@ -28,7 +28,16 @@ function ThemeSample({ theme, look }: { theme: ColorThemeInfo; look: Look }) {
   const textColor = color('text', TEXT)
   return (
     <span className="theme-sample" style={{ background: color('chrome', CHROME) }} aria-hidden="true">
-      <span className="theme-sample-page" style={{ background: color('surface', SURFACE), color: textColor }}>
+      <span
+        className="theme-sample-page"
+        style={{
+          backgroundColor: color('surface', SURFACE),
+          // The theme's pattern behind notes, such as graph paper, at half size.
+          backgroundImage: theme[look]['note-pattern'],
+          backgroundSize: theme[look]['note-pattern-size']?.replace(/(\d+)px/g, (_, n: string) => `${Number(n) / 2}px`),
+          color: textColor
+        }}
+      >
         <span className="theme-sample-heading" style={{ color: color('h2-color', { light: textColor, dark: textColor }) }}>
           Aa 标题
         </span>

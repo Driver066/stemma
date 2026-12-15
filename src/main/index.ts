@@ -83,6 +83,7 @@ import type { TimerAlarm, TimerState } from '../shared/timer'
 import { DRAFT_IDS, DRAFT_LABELS, draftDigit } from '../shared/drafts'
 import { browserSettingsChanged, guardWebviews, openInBrowser, opensInBrowser, setUpBrowser } from './browser'
 import { stopSymbolic, symbolic } from './symbolic'
+import { cancelFormulaOcr, clipboardPicture, formulaOcrStatus, progressTo, recognizeFormula, stopFormulaOcr, takeScreenshot } from './formulaOcr'
 import type { SymbolicRequest } from '../shared/symbolic'
 import {
   createBinaryFile,
@@ -996,6 +997,15 @@ function registerIpc(): void {
   ipcMain.handle(IPC.fsFolders, (event) => localized(() => listFolders(requireWorkspace(event.sender))))
 
   ipcMain.handle(IPC.formulasSymbolic, (_event, request: unknown) => symbolic(request as SymbolicRequest, settings))
+  ipcMain.handle(IPC.formulasOcrStatus, () => formulaOcrStatus(settings))
+  ipcMain.handle(IPC.formulasRecognize, (event, png: unknown) => {
+    if (!(png instanceof Uint8Array)) throw new Error('A picture is needed.')
+    return recognizeFormula(png, settings, progressTo(event.sender, IPC.formulasRecognizeProgress), event.sender.id)
+  })
+  // A window stops only what it asked for itself.
+  ipcMain.on(IPC.formulasRecognizeCancel, (event) => cancelFormulaOcr(event.sender.id))
+  ipcMain.handle(IPC.formulasScreenshot, () => takeScreenshot())
+  ipcMain.handle(IPC.formulasClipboardPicture, () => clipboardPicture())
 
   const formulaScan = supersede()
   ipcMain.handle(IPC.formulasScan, (event) =>
@@ -1709,6 +1719,10 @@ function buildMenu(): Menu {
           accelerator: keys('new-browser-tab'),
           click: () => sendMenuCommand('new-browser-tab')
         },
+        {
+          label: t('menu.clipPage'),
+          click: () => sendMenuCommand('clip-web-page')
+        },
         { type: 'separator' },
         {
           label: t('menu.save'),
@@ -1813,6 +1827,14 @@ function buildMenu(): Menu {
           label: t('menu.plotMath'),
           accelerator: keys('plot-math'),
           click: () => sendMenuCommand('plot-math')
+        },
+        {
+          label: t('menu.ocr'),
+          submenu: [
+            { label: t('menu.ocr.screenshot'), accelerator: keys('ocr-screenshot'), click: () => sendMenuCommand('ocr-screenshot') },
+            { label: t('menu.ocr.clipboard'), click: () => sendMenuCommand('ocr-clipboard') },
+            { label: t('menu.ocr.open'), click: () => sendMenuCommand('ocr-open') }
+          ]
         },
         {
           label: t('menu.insertTemplate'),
@@ -2511,6 +2533,7 @@ app.on('will-quit', () => {
   stopAllRuns()
   stopAllKernels()
   stopSymbolic()
+  stopFormulaOcr()
   stopAllTexBuilds()
   killAllTerminals()
   stopServers()

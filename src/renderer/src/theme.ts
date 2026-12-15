@@ -72,6 +72,9 @@ function mark(): void {
   if (themeColors.textContent !== css) themeColors.textContent = css
   // The fonts chosen in the settings, over the theme's.
   const theme = colorThemeInfo(colorTheme)[look]
+  // Whether notes have a pattern behind them in this look (styles.css).
+  const pattern = String(Boolean(theme['note-pattern']))
+  if (root.notePattern !== pattern) root.notePattern = pattern
   const stacks = fontStacks(getSettings().fonts, theme['font-prose'] ?? DEFAULT_PROSE_STACK, theme['font-mono'] ?? DEFAULT_MONO_STACK)
   const style = document.documentElement.style
   for (const [name, value] of [['--font-prose', stacks.prose], ['--font-heading', stacks.heading], ['--font-mono', stacks.mono]] as const) {

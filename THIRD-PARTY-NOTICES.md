@@ -110,12 +110,13 @@ The dictionary card and the synonyms come from [WordNet 3.1](https://wordnet.pri
 
 ## Color themes
 
-The color themes are Stemma's own CSS; two of them take their color values from these palettes:
+The color themes are Stemma's own CSS; three of them take their color values from these palettes:
 
 - Paper and Ink uses colors from [Flexoki](https://github.com/kepano/flexoki) (MIT License, Copyright (c) 2023 Steph Ango).
 - Catppuccin uses the Latte and Mocha flavors of [Catppuccin](https://github.com/catppuccin/catppuccin) (MIT License, Copyright (c) 2021 Catppuccin).
+- Rosé Pine uses the Dawn and Moon variants of the [Rosé Pine palette](https://github.com/rose-pine/palette) (MIT License, Copyright (c) mvllow).
 
-Glacier and Nebula was drawn for Stemma after the accent and emphasis colors that the user had chosen in Obsidian; it copies no CSS from any Obsidian theme.
+Graph and Chalk is Stemma's own. Glacier and Nebula was drawn for Stemma after the accent and emphasis colors that the user had chosen in Obsidian; it copies no CSS from any Obsidian theme.
 
 ## Fonts
 

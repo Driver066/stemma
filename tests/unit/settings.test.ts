@@ -95,6 +95,10 @@ describe('normalizeSettings', () => {
       readAloudRate: 1.5,
       readAloudVoice: 'Samantha',
       tableFormat: false,
+      browserClipFolder: 'Reading/Web',
+      browserClipImages: false,
+      formulaOcrEngine: 'pix2text',
+      formulaOcrPython: '/opt/venvs/ocr/bin/python',
       motion: 'reduced',
       timerGarden: 'squares'
     }

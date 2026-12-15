@@ -54,3 +54,4 @@ Every feature in the sandbox has a page of Exercises. Each exercise is checked b
 30. [[Exercises - Chemistry]]: balancing, molar masses, the periodic table, structures, significant figures and ICE tables
 31. [[Exercises - Upper-level math]]: commands of your own, theorems, complex numbers, limits and residues, commutative diagrams, Cayley tables, permutations
 32. [[Exercises - Probability and statistics]]: distributions and probabilities, critical values, histograms and box plots, regression lines, working out probabilities, tables in the calculator
+33. [[Exercises - Formula recognition and clipping]]: math from screenshots, pictures and boxes on PDFs, clipping a whole page or a part of it

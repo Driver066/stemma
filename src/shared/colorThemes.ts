@@ -6,13 +6,17 @@ import type { Label } from './formatting'
  * look shows is still the `theme` setting (system, light or dark). The
  * `stemma` theme changes nothing.
  *
- * The palettes of `paper` (Flexoki, by Steph Ango) and `catppuccin`
- * (Catppuccin Latte and Mocha) are MIT-licensed; see THIRD-PARTY-NOTICES.
- * `glacier` follows the colors of the Ice and Mystic variants of the
- * Obsidian theme Fancy-a-Story, picked anew for contrast.
+ * The palettes of `paper` (Flexoki, by Steph Ango), `catppuccin`
+ * (Catppuccin Latte and Mocha) and `rose-pine` (Rosé Pine Dawn and Moon) are
+ * MIT-licensed; see THIRD-PARTY-NOTICES. `glacier` follows the colors of the
+ * Ice and Mystic variants of the Obsidian theme Fancy-a-Story, picked anew
+ * for contrast. `graph` is Stemma's own.
+ *
+ * Besides colors, a theme can give notes a pattern behind the text:
+ * `note-pattern` is a background image and `note-pattern-size` its size.
  */
 
-export const COLOR_THEMES = ['stemma', 'glacier', 'paper', 'catppuccin'] as const
+export const COLOR_THEMES = ['stemma', 'glacier', 'paper', 'catppuccin', 'rose-pine', 'graph'] as const
 export type ColorTheme = (typeof COLOR_THEMES)[number]
 
 export type Look = 'light' | 'dark'
@@ -100,6 +104,16 @@ const ansi = (c: readonly string[]): Vars => Object.fromEntries(c.map((color, i)
 /** The six colors that plots draw lines in, in order: blue, red, green, orange, purple, teal. */
 const plot = (c: readonly string[]): Vars => Object.fromEntries(c.map((color, i) => [`plot-${i + 1}`, color]))
 
+/** A grid of lines `minor` apart, darker every fifth line, as on graph paper. */
+function grid(color: string, minor: number): Vars {
+  const fine = `color-mix(in srgb, ${color} 45%, transparent)`
+  const line = (c: string, angle: string): string => `linear-gradient(${angle}, ${c} 1px, transparent 1px)`
+  return {
+    'note-pattern': [line(color, '180deg'), line(color, '90deg'), line(fine, '180deg'), line(fine, '90deg')].join(', '),
+    'note-pattern-size': `${minor * 5}px ${minor * 5}px, ${minor * 5}px ${minor * 5}px, ${minor}px ${minor}px, ${minor}px ${minor}px`
+  }
+}
+
 const SERIF =
   "'Iowan Old Style', Charter, 'Bitstream Charter', 'Source Serif 4', 'Songti SC', 'Source Han Serif SC', 'Noto Serif CJK SC', SimSun, serif"
 
@@ -114,6 +128,21 @@ const latte = {
   blue: '#1e66f5', lavender: '#7287fd', text: '#4c4f69', subtext1: '#5c5f77', subtext0: '#6c6f85', overlay2: '#7c7f93',
   overlay1: '#8c8fa1', overlay0: '#9ca0b0', surface2: '#acb0be', surface1: '#bcc0cc', surface0: '#ccd0da',
   base: '#eff1f5', mantle: '#e6e9ef', crust: '#dce0e8'
+}
+
+const dawn = {
+  base: '#faf4ed', surface: '#fffaf3', overlay: '#f2e9e1', muted: '#9893a5', subtle: '#797593', text: '#575279',
+  love: '#b4637a', gold: '#ea9d34', rose: '#d7827e', pine: '#286983', foam: '#56949f', iris: '#907aa9',
+  highlightLow: '#f4ede8', highlightMed: '#dfdad9', highlightHigh: '#cecacd',
+  // Not Rosé Pine's: a gold and a green dark enough to read on its paper.
+  deepGold: '#b8741a', green: '#3f7f6a'
+}
+
+const moon = {
+  base: '#232136', surface: '#2a273f', overlay: '#393552', muted: '#6e6a86', subtle: '#908caa', text: '#e0def4',
+  love: '#eb6f92', gold: '#f6c177', rose: '#ea9a97', pine: '#3e8fb0', foam: '#9ccfd8', iris: '#c4a7e7',
+  highlightLow: '#2a283e', highlightMed: '#44415a', highlightHigh: '#56526e',
+  green: '#95c9a8'
 }
 
 const mocha = {
@@ -307,6 +336,132 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
         mocha.surface1, mocha.red, mocha.green, mocha.yellow, mocha.blue, mocha.pink, mocha.teal, mocha.subtext1,
         mocha.surface2, mocha.red, mocha.green, mocha.yellow, mocha.blue, mocha.pink, mocha.teal, mocha.subtext0
       ])
+    }
+  },
+  {
+    id: 'rose-pine',
+    label: { en: 'Rosé Pine', zh: 'Rosé Pine' },
+    description: {
+      en: 'Dawn by day and Moon by night: muted rose, pine and gold on soft paper and dusk violet.',
+      zh: '白天 Dawn、夜里 Moon：柔和的玫瑰、松绿和金色，衬着米白纸和暮紫。'
+    },
+    light: {
+      chrome: dawn.overlay,
+      surface: dawn.base,
+      border: dawn.highlightMed,
+      'border-strong': dawn.highlightHigh,
+      text: dawn.text,
+      'text-muted': dawn.subtle,
+      'text-faint': dawn.muted,
+      accent: dawn.pine,
+      danger: dawn.love,
+      hover: 'rgba(87, 82, 121, 0.06)',
+      active: 'rgba(87, 82, 121, 0.1)',
+      selection: 'rgba(144, 122, 169, 0.22)',
+      highlight: 'rgba(234, 157, 52, 0.3)',
+      banner: '#f6e4cc',
+      ...syntax(dawn.muted, dawn.pine, dawn.deepGold, dawn.iris, dawn.love, dawn.foam),
+      ...icons([dawn.pine, dawn.foam, dawn.deepGold, dawn.rose, dawn.iris, dawn.green, dawn.love, '#c06c8f', dawn.muted]),
+      ...textColors([dawn.love, dawn.rose, dawn.deepGold, dawn.green, dawn.pine, dawn.iris, '#c06c8f', dawn.subtle]),
+      ...headings(dawn.iris, dawn.pine, dawn.love, dawn.deepGold, dawn.subtle, dawn.subtle),
+      'math-color': dawn.pine,
+      ...plot([dawn.pine, dawn.love, dawn.green, dawn.deepGold, dawn.iris, dawn.foam]),
+      ...ansi([
+        dawn.text, dawn.love, dawn.green, dawn.deepGold, dawn.pine, dawn.iris, dawn.foam, dawn.subtle,
+        dawn.subtle, dawn.love, dawn.green, dawn.deepGold, dawn.pine, dawn.iris, dawn.foam, dawn.muted
+      ])
+    },
+    dark: {
+      chrome: moon.base,
+      surface: moon.surface,
+      border: moon.overlay,
+      'border-strong': moon.highlightMed,
+      text: moon.text,
+      'text-muted': moon.subtle,
+      'text-faint': moon.muted,
+      accent: moon.iris,
+      'on-accent': moon.base,
+      danger: moon.love,
+      hover: 'rgba(224, 222, 244, 0.06)',
+      active: 'rgba(224, 222, 244, 0.1)',
+      selection: 'rgba(196, 167, 231, 0.25)',
+      highlight: 'rgba(246, 193, 119, 0.25)',
+      banner: '#3e3446',
+      shadow: '0 4px 16px rgba(0, 0, 0, 0.5)',
+      ...syntax(moon.muted, moon.pine, moon.gold, moon.iris, moon.rose, moon.foam),
+      ...icons([moon.pine, moon.foam, moon.gold, moon.rose, moon.iris, moon.green, moon.love, '#f0a6c8', moon.subtle]),
+      ...textColors([moon.love, moon.rose, moon.gold, moon.green, moon.foam, moon.iris, '#f0a6c8', moon.subtle]),
+      ...headings(moon.iris, moon.foam, moon.rose, moon.gold, moon.subtle, moon.subtle),
+      'math-color': moon.foam,
+      ...plot([moon.pine, moon.love, moon.green, moon.gold, moon.iris, moon.foam]),
+      ...ansi([
+        moon.subtle, moon.love, moon.green, moon.gold, moon.foam, moon.iris, moon.rose, moon.text,
+        moon.subtle, moon.love, moon.green, moon.gold, moon.foam, moon.iris, moon.rose, moon.text
+      ])
+    }
+  },
+  {
+    id: 'graph',
+    label: { en: 'Graph and Chalk', zh: '方格纸 / 黑板' },
+    description: {
+      en: 'By day, notes on green-ruled graph paper in blue ink; by night, chalk on a dark green board.',
+      zh: '白天是淡绿网格的方格纸、蓝墨水；夜里是墨绿黑板上的粉笔字。'
+    },
+    light: {
+      chrome: '#eaf0e6',
+      surface: '#fbfcf7',
+      border: '#d3dfcf',
+      'border-strong': '#b9c9b4',
+      text: '#1f2a24',
+      'text-muted': '#5c6b62',
+      'text-faint': '#9aa89f',
+      accent: '#1f7a5a',
+      danger: '#c0392b',
+      hover: 'rgba(31, 42, 36, 0.05)',
+      active: 'rgba(31, 42, 36, 0.09)',
+      selection: 'rgba(31, 122, 90, 0.18)',
+      highlight: 'rgba(255, 224, 70, 0.55)',
+      banner: '#f6efc8',
+      ...syntax('#7b8a80', '#8a3f8f', '#2e7d4f', '#b3541e', '#1b4a8a', '#1d7a85'),
+      ...icons(['#1b4a8a', '#1d7a85', '#a07a00', '#b3541e', '#7a3f8f', '#1f7a5a', '#c0392b', '#b03a7a', '#6b7a70']),
+      ...textColors(['#c0392b', '#b3541e', '#a07a00', '#1f7a5a', '#1b4a8a', '#7a3f8f', '#b03a7a', '#6b7a70']),
+      ...headings('#1f2a24', '#1f7a5a', '#1b4a8a', '#5c6b62', '#5c6b62', '#5c6b62'),
+      'math-color': '#1b4a8a',
+      ...plot(['#1b4a8a', '#c0392b', '#1f7a5a', '#b3541e', '#7a3f8f', '#1d7a85']),
+      ...grid('rgba(40, 130, 95, 0.14)', 20)
+    },
+    dark: {
+      chrome: '#1b2a24',
+      surface: '#24372f',
+      border: '#30463c',
+      'border-strong': '#46604f',
+      text: '#ecebe2',
+      'text-muted': '#a9b5ac',
+      'text-faint': '#6f8278',
+      accent: '#f6dc6b',
+      'on-accent': '#1b2a24',
+      danger: '#f28b82',
+      hover: 'rgba(236, 235, 226, 0.06)',
+      active: 'rgba(236, 235, 226, 0.1)',
+      selection: 'rgba(246, 220, 107, 0.22)',
+      highlight: 'rgba(246, 220, 107, 0.25)',
+      banner: '#3c3a22',
+      shadow: '0 4px 16px rgba(0, 0, 0, 0.5)',
+      ...syntax('#7f948a', '#f5a3c0', '#b9e3a5', '#f6c08b', '#9fd3f2', '#f6dc6b'),
+      ...icons(['#9fd3f2', '#8fd6cc', '#f6dc6b', '#f6c08b', '#d0b4f0', '#b9e3a5', '#f28b82', '#f5a3c0', '#a9b5ac']),
+      ...textColors(['#f28b82', '#f6c08b', '#f6dc6b', '#b9e3a5', '#9fd3f2', '#d0b4f0', '#f5a3c0', '#a9b5ac']),
+      ...headings('#f6dc6b', '#9fd3f2', '#f5a3c0', '#b9e3a5', '#a9b5ac', '#a9b5ac'),
+      'title-color': '#f4f1e4',
+      'bold-color': '#ffffff',
+      'math-color': '#f4f1e4',
+      ...plot(['#9fd3f2', '#f28b82', '#b9e3a5', '#f6c08b', '#d0b4f0', '#8fd6cc']),
+      ...ansi([
+        '#a9b5ac', '#f28b82', '#b9e3a5', '#f6dc6b', '#9fd3f2', '#f5a3c0', '#8fd6cc', '#ecebe2',
+        '#a9b5ac', '#f7a59e', '#cbeebb', '#f9e795', '#bde2f7', '#f8bfd3', '#aee3dc', '#ffffff'
+      ]),
+      // Chalk dust: faint specks over the board.
+      'note-pattern': 'radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1.2px)',
+      'note-pattern-size': '5px 5px'
     }
   }
 ]

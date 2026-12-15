@@ -8,10 +8,10 @@ Cmd/Ctrl+, (or the gear at the right of the title bar) opens the settings in a t
 | Editor | The default editing mode; notes: the title above a note, line numbers, the heading path while scrolling, the word count and [what it leaves out](02-editing.md#word-count), lining up tables, closing quotes in text; the format bar and [its buttons](02-editing.md#customizing-the-format-bar); [focus mode](02-editing.md#focus-mode): its unit and typewriter scrolling; callout kinds of your own; completion: completions while typing, adding imports for suggestions, and how library completion is doing (pyright, clangd) |
 | Spelling and grammar | English spelling and grammar: spelling, grammar, comments in code, which English, your dictionary, suggestions turned off; [read aloud](02-editing.md#reading-aloud-to-proofread): speed, English voice, Try it |
 | Appearance | [Color theme](#color-themes-note-colors-and-fonts), light or dark, inverting PDFs in the dark look, light drawing boards and structure editors in the dark look; note colors; fonts (Latin text, Chinese text, headings, code); text size, note width (readable, full or a percentage), the highlight color for matching text; tab width (narrower when many are open, or always the whole name); [motion](#motion) and the pomodoro picture; the sidebar tabs |
-| Math | Typing math: snippets on or off, Stemma's snippets, the typing aids and [rainbow brackets](03-math.md#writing-math); your own math commands and [numbering display math](03-math.md#numbered-equations-and-references) (as in LaTeX, all, or none); checking steps, units and chemical equations, and which earlier values math uses (this section or the whole file); how vectors are written; your snippets, importing from LaTeX Suite, the list of snippets |
+| Math | Typing math: snippets on or off, Stemma's snippets, the typing aids and [rainbow brackets](03-math.md#writing-math); your own math commands and [numbering display math](03-math.md#numbered-equations-and-references) (as in LaTeX, all, or none); checking steps, units and chemical equations, and which earlier values math uses (this section or the whole file); how vectors are written; [recognizing math in pictures](03-math.md#recognizing-math-in-pictures): the model, its Python, checking which are installed; your snippets, importing from LaTeX Suite, the list of snippets |
 | Run | Python and the Python formatter, the C++ compiler, the C compiler and their flags |
 | LaTeX | Building: the build tool (latexmk or Tectonic), the TeX engine, building again on save; the profiles for export from Markdown |
-| Browser | Search engine, home page, opening web links in Stemma, clearing browsing data, the ad blocker, extensions |
+| Browser | Search engine, home page, opening web links in Stemma, clearing browsing data, the ad blocker, extensions; [clipping](17-browser.md#clipping-pages): the folder for clipped pages, saving pictures with the note |
 | Keyboard shortcuts | A list of the keys |
 
 ## Color themes, note colors and fonts
@@ -24,8 +24,10 @@ The top of Appearance picks a color theme. Each has a light and a dark look, and
 | Glacier and Nebula | Pale ice blue by day and deep violet by night; headings from dark to light, purple italics, and orange bold and yellow italics in the dark look |
 | Paper and Ink | Ink on warm paper in a serif face, closest to the exported PDF (colors from Flexoki) |
 | Catppuccin | Latte by day and Mocha by night: soft pastels, headings in a rainbow |
+| Rosé Pine | Dawn by day and Moon by night: muted rose, pine and gold on soft paper and dusk violet |
+| Graph and Chalk | By day, notes on green-ruled graph paper in blue ink; by night, chalk on a dark green board |
 
-The theme colors the whole app: the sidebars, tabs, code, callouts and the lines of plots, and the paper of the structure editor and of drawing boards. PDFs exported stay white.
+The theme colors the whole app: the sidebars, tabs, code, callouts, the lines of plots, the terminal and notebook output, and the paper of the structure editor, drawing boards and 3D molecules. Graph and Chalk also rules the paper of notes (a grid by day, chalk dust by night); code files stay plain. PDFs exported stay white.
 
 **Note colors**, as with Obsidian's Style Settings plugin, change single colors over the theme: the accent, the note title, headings 1 to 6, bold, italics, math, links and highlights. Pick the light or the dark look first: each keeps its own. A color you changed has a Follow the theme button beside it, which gives it back to the theme.
 

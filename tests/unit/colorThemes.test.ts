@@ -37,6 +37,34 @@ describe('color themes', () => {
     expect(dark).toContain('--bold-color: #eba0ac;')
   })
 
+  // At least the contrast that buttons and large text need.
+  it('put readable text on each accent', () => {
+    const luminance = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      const linear = (c: number): number => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+      return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+    }
+    const contrast = (a: string, b: string): number => {
+      const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+      return (high + 0.05) / (low + 0.05)
+    }
+    for (const theme of COLOR_THEME_INFO) {
+      for (const look of ['light', 'dark'] as const) {
+        const accent = theme[look].accent
+        if (!accent) continue
+        expect(contrast(accent, theme[look]['on-accent'] ?? '#ffffff'), `${theme.id} ${look}`).toBeGreaterThan(3)
+      }
+    }
+  })
+
+  it('give graph paper its grid and the chalkboard its dust, in notes', () => {
+    const [light, dark] = colorThemeCss('graph').split('\n')
+    expect(light).toMatch(/--note-pattern: linear-gradient\(180deg, rgba\(40, 130, 95, 0\.14\) 1px, transparent 1px\)/)
+    expect(light).toContain('--note-pattern-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;')
+    expect(dark).toContain('--note-pattern: radial-gradient(')
+    expect(colorThemeCss('rose-pine')).not.toContain('--note-pattern')
+  })
+
   it('tell where the structure editor and boards find each paper', () => {
     const css = colorThemeCss('paper')
     expect(css.match(/--canvas-dark: #100F0F;/g)).toHaveLength(2)
