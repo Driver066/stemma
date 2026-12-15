@@ -1323,8 +1323,16 @@ export function calculate(input: string, context: Context): Outcome {
   } catch (error) {
     // A name with no value that is a unit, as mph: the line is a quantity.
     const quantity = error instanceof CalcError && error.code === 'unknown' && isUnitText(error.detail) ? quantityOf(input) : null
-    if (!quantity) throw error
-    return convert(quantity, context)
+    if (quantity) return convert(quantity, context)
+    // A unit the plain reading cannot take as it is written, as µm or Å.
+    if (error instanceof CalcError && error.code === 'syntax' && unitSpelling(input) !== input) {
+      try {
+        return convert(quantityOf(input), context)
+      } catch {
+        throw error
+      }
+    }
+    throw error
   }
 }
 
@@ -1485,29 +1493,26 @@ function hasDegrees(node: Node): boolean {
 
 /**
  * Whether what `node` works out is an angle in degrees, in degree mode: as
- * asin(1) is 90°, 2 asin(1) is 180°, and 30° is; with `units`, as in a line
- * with units, also 30 deg and 1 rad.
+ * asin(1) is 90°, 2 asin(1) is 180°, and 30° is.
  */
-function givesDegrees(node: Node, units = false): boolean {
+function givesDegrees(node: Node): boolean {
   switch (node.kind) {
-    case 'name':
-      return units && unitNamed(node.name)?.angle === true
     case 'call':
       return FUNCTIONS[node.fn]?.angle === 'out'
     case 'postfix':
-      return node.op === '°' || (node.op === '%' && givesDegrees(node.operand, units))
+      return node.op === '°' || (node.op === '%' && givesDegrees(node.operand))
     case 'negate':
-      return givesDegrees(node.operand, units)
+      return givesDegrees(node.operand)
     case 'binary':
       switch (node.op) {
         case '+':
         case '-':
-          return givesDegrees(node.left, units) || givesDegrees(node.right, units)
+          return givesDegrees(node.left) || givesDegrees(node.right)
         case '*':
-          return givesDegrees(node.left, units) !== givesDegrees(node.right, units)
+          return givesDegrees(node.left) !== givesDegrees(node.right)
         case '/':
         case 'mod':
-          return givesDegrees(node.left, units) && !givesDegrees(node.right, units)
+          return givesDegrees(node.left) && !givesDegrees(node.right)
         default:
           return false
       }
@@ -2119,6 +2124,46 @@ function targetOf(node: Node): Target {
 }
 
 /**
+ * The power of degrees in what a quantity works out in degree mode, where
+ * angles are in degrees: 1 for 30°, 30 deg, 1 rad or asin(0.5); 2 for
+ * rad^2; -1 for m/rad. Its value times (π/180) to that power is in SI.
+ */
+function degreePower(node: Node): number {
+  switch (node.kind) {
+    case 'name':
+      return unitNamed(node.name)?.angle ? 1 : 0
+    case 'call':
+      return FUNCTIONS[node.fn]?.angle === 'out' ? 1 : 0
+    case 'postfix':
+      return node.op === '°' ? 1 : node.op === '%' ? degreePower(node.operand) : 0
+    case 'negate':
+      return degreePower(node.operand)
+    case 'binary': {
+      const left = degreePower(node.left)
+      switch (node.op) {
+        case '+':
+        case '-':
+          return left || degreePower(node.right)
+        case '*':
+          return left + degreePower(node.right)
+        case '/':
+          return left - degreePower(node.right)
+        case 'mod':
+          return left
+        case '^': {
+          const power = node.right.kind === 'number' ? node.right.value : node.right.kind === 'negate' && node.right.operand.kind === 'number' ? -node.right.operand.value : 0
+          return left * power
+        }
+        default:
+          return 0
+      }
+    }
+    default:
+      return 0
+  }
+}
+
+/**
  * How many angle units, and how many units of turns a time (Hz, rpm), a
  * quantity is written with: rad/s has one angle, rpm one turn, rad/s² one
  * angle too.
@@ -2269,7 +2314,10 @@ function convert(asked: Conversion, context: Context): Outcome {
   let si = evaluator.value(source)
   const dimension = dimensionOf(source, context)
   // An angle in degrees, as asin(0.5) is in degree mode, is in radians in SI.
-  if (context.angle === 'deg' && givesDegrees(source, true)) si *= Math.PI / 180
+  if (context.angle === 'deg') {
+    const power = degreePower(source)
+    if (power !== 0) si *= (Math.PI / 180) ** power
+  }
   const reading = readingOf(source, context)
   if (reading) si = toKelvin(reading.number, reading.scale)
   if (!Number.isFinite(si)) throw new CalcError(Number.isNaN(si) ? 'domain' : 'overflow')
@@ -2287,7 +2335,9 @@ function convert(asked: Conversion, context: Context): Outcome {
     if (words.length > 1 && each.every((part) => part.unit && sameDimension(part.unit.dimension, dimension) && !part.unit.offset)) {
       // To several units: `to ft in`.
       parts = inParts(si, each.map((part) => ({ unit: part.unit!, node: { kind: 'name', name: part.word } as Node })))
-      value = parts[0].value
+      // The whole of it in the first unit shown, 5.906 ft for 5 ft 10.87 in, so that Ans and Copy keep the inches.
+      const first = each.find((part) => unitShown({ kind: 'name', name: part.word }) === parts![0].unit)!
+      value = si / first.unit!.factor
       unit = { name: parts.map((part) => part.unit).join(' '), latex: parts.map((part) => part.unitLatex).join('\\ ') }
     } else {
       const node = unitExpression(target)

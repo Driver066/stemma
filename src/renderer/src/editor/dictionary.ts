@@ -28,8 +28,11 @@ export function wordAt(state: EditorState, pos = state.selection.main.head): Wor
   const { main } = state.selection
   if (!main.empty) {
     const text = state.sliceDoc(main.from, main.to)
-    if (text.length <= 80 && !text.includes('\n') && /[A-Za-z]/.test(text)) return { from: main.from, to: main.to, text: text.trim() }
-    return null
+    if (text.length > 80 || text.includes('\n') || !/[A-Za-z]/.test(text)) return null
+    // Without the spaces around it, so that a synonym put in its place keeps them.
+    const before = text.length - text.trimStart().length
+    const after = text.length - text.trimEnd().length
+    return { from: main.from + before, to: main.to - after, text: text.trim() }
   }
   const line = state.doc.lineAt(pos)
   let from = pos - line.from

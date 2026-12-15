@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { READ_ALOUD_RATES, SPELL_DIALECTS } from '../../../shared/settings'
-import { voices } from '../editor/readAloud'
+import { voices, stopReading } from '../editor/readAloud'
 import type { SpellDialect } from '../../../shared/settings'
 import { wordsFromText } from '../../../shared/spell/prose'
 import { t } from '../i18n'
@@ -58,6 +58,8 @@ function ReadAloudSettings() {
   }, [])
   const tryIt = (): void => {
     if (typeof speechSynthesis === 'undefined') return
+    // A note being read stops for good, its marks too, not only its voice.
+    stopReading()
     speechSynthesis.cancel()
     const utterance = new SpeechSynthesisUtterance(t('settings.readAloudSample'))
     utterance.lang = 'en-US'

@@ -91,4 +91,11 @@ describe('word goals', () => {
     expect(words(['quotes'])).toBe(all - 4)
     expect(words(['references'])).toBe(all - countWords('References Smith, J. (2020). A book.').words)
   })
+
+  it('leaves out every line of a code block, and the prose after it stays', () => {
+    const text = ['Before it.', '```', 'one two', 'three four', 'five six', '```', 'After it here.'].join('\n')
+    expect(countWords(countedTextWithout(text, ['code'])).words).toBe(5)
+    // A block never closed runs to the end.
+    expect(countWords(countedTextWithout('Words here.\n```\ncode code\nmore code', ['code'])).words).toBe(2)
+  })
 })

@@ -145,6 +145,7 @@ Cmd/Ctrl+Shift+M（「视图 > 搜索公式…」）在右侧栏打开公式库�
   - 美制单位都能用：ft、in、yd、mi、lb、oz、ton、gal、qt、pt、cup、fl oz、tbsp、tsp、mph、knot、psi、lbf、BTU、hp、acre 等；国际单位可以加词头（km、mg、kPa、MJ、μF），面积体积写 `m2`、`cm3` 或 `m^2`。
   - 温度：`350 °F to °C` 按读数换算（176.7 °C），结果下面会注明；温差写 Δ：`10 Δ°F to Δ°C` 是 5.56。换算温度时单写 `F`、`C` 当作 °F、°C（`350 F to C`），也会注明，平时 `F` 是法拉、`C` 是库仑。
   - `5 ft 11 in to cm` 把几个单位加起来；`to ft in` 拆成几个单位写（180 cm = 5 ft 10.87 in）。
+  - 角度单位不受 DEG/RAD 影响：`sin(30 deg)` 是 0.5，`sin(1 rad)` 是 0.841。rad/s 和 rpm、Hz 之间按 2π 换算（`5 rad/s to rpm` 是 47.7，同 ω = 2πf）。
   - 常数带着单位换算：`c to mph`、`g_n * 70 kg to lbf`（标准重力加速度在这里写 `g_n`，因为 `g` 是克）。单位对不上时会说清楚是哪两种量，比如「长度的单位不能换成时间的单位」。
   - 带单位的一行里单位名优先于变量：给 m 赋值后 `2m` 仍是变量相乘，`5 m to ft` 里的 m 是米；`h` 是小时，`g` 是克，`min` 是分钟。不带单位的算式里它们照旧是普朗克常数、重力加速度和 min 函数。`v = 65 mph to m/s` 把换算出的数（29.06）赋给 v。
   - 插入笔记时写成 $65\,\mathrm{mph} = 29.0576\,\mathrm{m}/\mathrm{s}$ 这样的公式。

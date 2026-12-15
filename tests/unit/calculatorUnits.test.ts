@@ -163,6 +163,23 @@ describe('units in the calculator', () => {
     expect(outcome('2 Hz').quantity?.alternatives.find((part) => part.unit === 'rad/s')?.value).toBeCloseTo(4 * Math.PI, 12)
   })
 
+  it('restores powers of angles in degree mode', () => {
+    expect(value('1 rad^2 to rad^2')).toBeCloseTo(1, 12)
+    expect(value('1 m/rad to m/rad')).toBeCloseTo(1, 12)
+    expect(value('2 deg * 3 deg to rad^2')).toBeCloseTo(6 * (Math.PI / 180) ** 2, 15)
+  })
+
+  it('reads units written as µm or Å with no `to`', () => {
+    expect(value('1 µm')).toBeCloseTo(1e-6, 18)
+    expect(value('1 Å')).toBeCloseTo(1e-10, 22)
+  })
+
+  it('keeps the whole of a quantity in several units as its value', () => {
+    const found = outcome('180 cm to ft in')
+    expect(found.value).toBeCloseTo(5.905511811, 8)
+    expect(found.quantity?.parts?.map((part) => part.unit)).toEqual(['ft', 'in'])
+  })
+
   it('leaves lines without units as they were', () => {
     expect(value('2 + 3')).toBe(5)
     expect(failure('foo')).toBe('unknown foo')

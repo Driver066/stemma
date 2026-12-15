@@ -138,7 +138,9 @@ export function forget(name: string): void {
 
 /** The result of an entry as it can be typed back in, to all its digits, so that using it changes nothing. */
 export function plainResult(entry: Entry): string {
-  return String(entry.value)
+  // In several units, as 5 ft 10.87 in: the whole of it in the first, which reads back as it is.
+  const parts = entry.quantity?.parts
+  return parts?.length ? `${entry.value} ${parts[0].unit}` : String(entry.value)
 }
 
 /**

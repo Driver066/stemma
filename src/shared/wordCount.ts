@@ -47,7 +47,7 @@ const REFERENCES = /^(?:references?|works cited|bibliography|sources|citations|å
 export function countedTextWithout(text: string, skip: readonly Skip[]): string {
   let counted = countedText(text)
   if (skip.includes('code')) {
-    counted = counted.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n\1\2[ \t]*(?=\n|$)|$)/gm, '').replace(/(`+)(?!`)[^\n]*?[^`]\1(?!`)|`[^`\n]`/g, ' ')
+    counted = counted.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n\1\2[ \t]*(?=\n|$)|(?![\s\S]))/gm, '').replace(/(`+)(?!`)[^\n]*?[^`]\1(?!`)|`[^`\n]`/g, ' ')
   }
   if (skip.includes('math')) {
     counted = counted
