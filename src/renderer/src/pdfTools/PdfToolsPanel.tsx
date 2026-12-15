@@ -188,11 +188,17 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
     []
   )
 
-  /** Changes the pages, keeping the old order to undo to. */
-  const change = useCallback((next: (current: ToolPage[]) => ToolPage[]) => {
+  // How many changes the user has made, not counting the files the tab opened with.
+  const edits = useRef(0)
+
+  /** Changes the pages, keeping the old order to undo to; `opening` for the files the tab opened with. */
+  const change = useCallback((next: (current: ToolPage[]) => ToolPage[], opening = false) => {
     setPages((current) => {
       const changed = next(current)
-      if (changed !== current) setHistory((old) => [...old.slice(-UNDO_LIMIT + 1), current])
+      if (changed !== current) {
+        setHistory((old) => [...old.slice(-UNDO_LIMIT + 1), current])
+        if (!opening) edits.current++
+      }
       return changed
     })
   }, [])
@@ -201,13 +207,14 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
     const last = history[history.length - 1]
     if (!last) return
     setHistory(history.slice(0, -1))
+    edits.current++
     setPages(last)
     setSelected((old) => new Set([...old].filter((id) => last.some((page) => page.id === id))))
   }
 
   /** Takes in a PDF or a picture, its pages put at `at` (at the end without it). */
   const addFile = useCallback(
-    async (name: string, folder: string | null, bytes: Uint8Array, at?: number): Promise<number> => {
+    async (name: string, folder: string | null, bytes: Uint8Array, at?: number, opening = false): Promise<number> => {
       const kind = isToolFile(name)
       if (!kind) throw new Error(t('pdfTools.notSupported', { file: name }))
       const id = `source-${++sourceCount}`
@@ -243,7 +250,7 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
       change((current) => {
         const place = at === undefined ? current.length : Math.min(Math.max(at, 0), current.length)
         return [...current.slice(0, place), ...added, ...current.slice(place)]
-      })
+      }, opening)
       return added.length
     },
     [change]
@@ -251,14 +258,18 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
 
   /** Takes in files one after another, saying which could not be read. */
   const addAll = useCallback(
-    async (files: { name: string; folder: string | null; read(): Promise<Uint8Array> }[], at?: number): Promise<void> => {
+    async (
+      files: { name: string; folder: string | null; read(): Promise<Uint8Array> }[],
+      at?: number,
+      opening = false
+    ): Promise<void> => {
       if (files.length === 0) return
       setBusy(t('pdfTools.adding'))
       let place = at
       try {
         for (const file of files) {
           try {
-            const count = await addFile(file.name, file.folder, await file.read(), place)
+            const count = await addFile(file.name, file.folder, await file.read(), place, opening)
             // The next file goes after this one's pages.
             if (place !== undefined) place += count
           } catch (error) {
@@ -273,10 +284,11 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
   )
 
   const addPaths = useCallback(
-    (paths: string[], at?: number) =>
+    (paths: string[], at?: number, opening = false) =>
       addAll(
         paths.map((path) => ({ name: baseName(path), folder: parentDir(path), read: () => readWorkspaceFile(path) })),
-        at
+        at,
+        opening
       ),
     [addAll]
   )
@@ -287,9 +299,12 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
     if (opened.current) return
     opened.current = true
     if (params.sources?.length)
-      void addPaths(params.sources).then(() => {
-        // The files as opened are nothing to lose, until they are changed.
-        setTimeout(() => (cleanPages.current = pagesRef.current))
+      void addPaths(params.sources, undefined, true).then(() => {
+        // The files as opened are nothing to lose, until they are changed;
+        // pages added or changed while they were read are.
+        setTimeout(() => {
+          if (edits.current === 0) cleanPages.current = pagesRef.current
+        })
       })
   }, [params.sources, addPaths])
 
