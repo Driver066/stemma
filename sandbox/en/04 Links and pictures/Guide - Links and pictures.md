@@ -32,7 +32,9 @@ As in Obsidian: a click on a link opens it in **the same tab** (in place of this
 
 Links can lead to more than notes. Rest the mouse on the links below (holding Cmd/Ctrl, or with previews on hover) and the preview shows the file itself:
 
-- A page of a PDF: [[sample.pdf#page=2]]. `#page=N` previews page N, and a click on the title opens the PDF at that page; without it, page 1: [[sample.pdf]]
+- [[sample.pdf]] starts on page 1. Move the pointer into the preview and scroll through the whole PDF.
+  - [[sample.pdf#page=2]] starts on page 2. Try scrolling up to page 1 and down to page 4. Click the title to open the PDF at page 2.
+  - [[sample.pdf#pages=2-3]] shows only pages 2 and 3. You can also write `#page=2-3`. For page 2 alone, use [[sample.pdf#pages=2-2]].
 - A structure file, drawn: [[Caffeine.cdxml]], [[Aspirin.mol]]
 - A code file, colored and with line numbers: [[geometry.py]]
   - `#name` shows only that function: [[geometry.py#triangle_area]], and methods too: [[geometry.py#Polygon.area]]

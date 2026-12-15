@@ -6,7 +6,7 @@ import { EditorView, keymap, ViewPlugin } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { workspaceFileUrl } from '../../../shared/api'
-import { codeRange, notebookCell, pdfPage, previewKind } from '../../../shared/filePreview'
+import { codeRange, notebookCell, pdfTarget, previewKind } from '../../../shared/filePreview'
 import { findMarkdownLinks, findWikiLinks, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import { previewRange, sectionRange } from '../../../shared/notePreview'
 import { notebookSection, outlineOf } from '../../../shared/outline'
@@ -17,7 +17,7 @@ import { fileOpens } from '../fileOps'
 import { t } from '../i18n'
 import { buildAfterSave } from '../latex/builds'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
-import { notebookDraw, pdfPageDraw, previewMessage } from '../links/filePreviews'
+import { notebookDraw, pdfDraw, previewMessage } from '../links/filePreviews'
 import type { Draw } from '../links/filePreviews'
 import { openMarkdownLink, openWikiLink } from '../links/openLink'
 import { fillStructures } from '../chemistry/structurePictures'
@@ -44,7 +44,7 @@ import { appendHeading } from '../headingText'
 /**
  * A preview of what a link leads to, shown in a small floating box while
  * the mouse is over the link: the note (or the section or block the link
- * names), a picture, a structure, a page of a PDF, the cells of a notebook,
+ * names), a picture, a structure, a PDF, the cells of a notebook,
  * a code file (or the function or lines the link names), or the text of a
  * footnote. By default it shows while
  * Cmd (Ctrl on Windows and Linux) is held, as in Obsidian; the settings can
@@ -167,9 +167,12 @@ async function filePreview(path: string | null, target: string, subpath: string 
     case 'drawing':
       return { title: baseName(path), html: `<img class="drawing-picture" data-drawing-file="${escape(path)}" alt="">`, wide: true, open }
     case 'pdf': {
-      const page = pdfPage(subpath)
-      const pageTitle = subpath ? `${baseName(path)} › ${t('preview.page', { page: String(page) })}` : baseName(path)
-      return { title: pageTitle, draw: pdfPageDraw(path, page), wide: true, open }
+      const pdf = pdfTarget(subpath)
+      const label = pdf.end === undefined
+        ? t('preview.page', { page: String(pdf.page) })
+        : t('preview.pages', { first: String(pdf.page), last: String(pdf.end) })
+      const pageTitle = subpath ? `${baseName(path)} › ${label}` : baseName(path)
+      return { title: pageTitle, draw: pdfDraw(path, pdf), wide: true, open }
     }
     case 'notebook': {
       const text = await readText(path)
@@ -772,7 +775,7 @@ export function previewSection(anchor: HTMLElement, path: string, line: number, 
 /**
  * Shows, to the right of `anchor`, the entry `index` of `items`, the
  * outline of the notebook or PDF at `path`: the cells under a notebook's
- * heading, a code cell with its output, or the page a bookmark leads to.
+ * heading, a code cell with its output, or the PDF at a bookmark.
  * `open` goes to the entry, as a click on it in the outline does.
  */
 export function previewOutlineItem(anchor: HTMLElement, path: string, items: readonly OutlineItem[], index: number, open: () => void): Promise<void> {
@@ -784,7 +787,7 @@ export function previewOutlineItem(anchor: HTMLElement, path: string, items: rea
       if (typeof item.page !== 'number') return null
       return {
         title: `${baseName(path)} › ${item.text} · ${t('preview.page', { page: String(item.page) })}`,
-        draw: pdfPageDraw(path, item.page),
+        draw: pdfDraw(path, { page: item.page }),
         wide: true,
         open
       }

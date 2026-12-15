@@ -2314,10 +2314,12 @@ button.link-preview-title:hover { color: var(--accent); }
   --link-preview-height: min(480px, calc(100vh - 60px));
 }
 .link-preview-body.link-preview-drawn { padding: 10px 12px 12px; }
+.link-preview-pdf { overflow-anchor: none; overscroll-behavior: contain; }
+.link-preview-sheet + .link-preview-sheet { margin-top: 10px; }
 .link-preview-page {
   display: block;
-  max-width: 100%;
-  height: auto;
+  width: 100%;
+  height: 100%;
   background: #fff;
   border: 1px solid var(--border);
   border-radius: 3px;

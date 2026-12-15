@@ -39,7 +39,7 @@ The Outline view of the left sidebar (View > Outline) lists the headings of the 
 
 - For a notebook, the outline lists the headings of its Markdown cells, and under each heading its code cells, named by their first line with their run count in brackets. Clicking one selects that cell and scrolls to it, without starting to edit it. The cell selected in the notebook is highlighted. The button with the code icon in the outline's title hides or shows the code cells, which leaves only the headings.
 - For a PDF that has bookmarks (its own table of contents, as most books and lecture slides exported from LaTeX have), the outline lists them with the page each leads to. Clicking one goes to its page, and the bookmark of the page you are reading is highlighted. Bookmarks that the PDF keeps closed start folded. A PDF without bookmarks says so.
-- Hold Cmd (Ctrl on Windows and Linux) with the mouse on an entry for a preview on the right here too: a notebook's heading shows the cells under it, up to the next heading at its level or above; a code cell shows that cell with its output; a PDF's bookmark shows the page it leads to. Click the preview's title to go there.
+- Hold Cmd (Ctrl on Windows and Linux) with the mouse on an entry for a preview on the right here too: a notebook's heading shows the cells under it, up to the next heading at its level or above; a code cell shows that cell with its output; a PDF preview starts at the bookmark and lets you scroll through the whole file. Click the preview's title to go there.
 - Pinning works for both, as for notes.
 
 ### Editing a PDF's bookmarks
