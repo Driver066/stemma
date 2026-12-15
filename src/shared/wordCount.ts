@@ -153,6 +153,12 @@ export function countedTextWithout(text: string, skip: readonly Skip[]): string 
       const quoted = /^[ \t]*>/.test(lines[i])
       // Code in a callout or quote counts as code, and does not end the callout or quote around it.
       if (code[i] && quoted) continue
+      // A line of text right after a quoted one goes on with its paragraph, as Markdown has it, unless it starts a block of its own.
+      const lazy = !quoted && !code[i] && inQuote !== null && lines[i].trim() !== '' && !/^[ \t]*(?:#|[-*+][ \t]|\d+[.)][ \t]|`{3}|~{3}|\||(?:[-*_][ \t]*){3,}$)/.test(lines[i])
+      if (lazy) {
+        if (inQuote === 'quote') lines[i] = ''
+        continue
+      }
       if (!quoted || code[i]) {
         inQuote = null
         continue

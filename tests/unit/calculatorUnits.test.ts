@@ -265,6 +265,10 @@ describe('units in the calculator', () => {
     expect(Date.now() - started).toBeLessThan(1000)
   })
 
+  it('takes a remainder by an angle as an angle', () => {
+    expect(value('sin(1 mod (30 deg))')).toBeCloseTo(value('sin((1 rad) mod (30 deg))'), 12)
+  })
+
   it('takes no degree sign on a quantity with units', () => {
     expect(failure('(3 m)° to deg')).toBe('units-function °')
     expect(failure('sin((3 m)°)')).toBe('units-function °')

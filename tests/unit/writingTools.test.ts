@@ -102,6 +102,10 @@ describe('word goals', () => {
     expect(countWords(countedTextWithout('Before.\n\n> ```text\n> hidden words\n> ```\n\nAfter.', ['code'])).words).toBe(2)
   })
 
+  it('leaves out the lazy continuation of a quote', () => {
+    expect(countWords(countedTextWithout('Before.\n\n> Quoted first line\ncontinued quote here\n\nAfter.', ['quotes'])).words).toBe(2)
+  })
+
   it('keeps the prose of a callout after code in it, when quotes are left out', () => {
     const text = '> [!note]\n> Kept intro.\n> ```\n> x = 1\n> ```\n> Kept outro.'
     expect(countWords(countedTextWithout(text, ['quotes'])).words).toBe(countWords(countedTextWithout(text, [])).words)

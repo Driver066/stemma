@@ -2244,7 +2244,8 @@ function degreePower(node: Node, context: Context = NO_VARIABLES): number {
         case '/':
           return left - degreePower(node.right, context)
         case 'mod':
-          return left
+          // 1 mod (30 deg) is an angle, as 1 rad mod 30 deg is.
+          return left || degreePower(node.right, context)
         case '^':
           return left === 0 ? 0 : left * exponentOf(node.right, context)
         default:

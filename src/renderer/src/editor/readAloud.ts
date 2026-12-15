@@ -2,7 +2,7 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { StateEffect, StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range } from '@codemirror/state'
 import type { SyntaxNode } from '@lezer/common'
-import { Decoration, EditorView } from '@codemirror/view'
+import { Decoration, EditorView, ViewPlugin } from '@codemirror/view'
 import type { DecorationSet } from '@codemirror/view'
 import { hasCjk } from '../../../shared/spell/prose'
 import { getSettings } from '../settings'
@@ -128,7 +128,13 @@ const markedExtension: Extension = [
   EditorView.updateListener.of((update) => {
     // The marks are cleared once this update is done: a view takes no transaction while it updates.
     if (update.docChanged && reading?.view === update.view) stopReading(true)
-  })
+  }),
+  // So does closing the note: nothing more is marked in, or read from, an editor that is gone.
+  ViewPlugin.define((view) => ({
+    destroy() {
+      if (reading?.view === view) stopReading(true)
+    }
+  }))
 ]
 
 // ---------------------------------------------------------------------------
