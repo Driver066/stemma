@@ -103,6 +103,9 @@ describe('word goals', () => {
     expect(countWords(countedTextWithout(text, ['code'])).words).toBe(5)
     // A block never closed runs to the end.
     expect(countWords(countedTextWithout('Words here.\n```\ncode code\nmore code', ['code'])).words).toBe(2)
+    // An indented block, but not the indented lines of a list.
+    expect(countWords(countedTextWithout('Before.\n\n    hidden words\n    more\n\nAfter.', ['code'])).words).toBe(2)
+    expect(countWords(countedTextWithout('- Item one\n\n    still the item\n\nAfter.', ['code'])).words).toBe(6)
     // An empty block, and one closed by a longer fence.
     expect(countWords(countedTextWithout('Before.\n```\n```\nAfter.', ['code'])).words).toBe(2)
     expect(countWords(countedTextWithout('Before.\n```\ncode\n````\nAfter.', ['code'])).words).toBe(2)

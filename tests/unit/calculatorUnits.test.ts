@@ -184,6 +184,13 @@ describe('units in the calculator', () => {
     expect(value('mean(60 rpm, 120 rpm) to rad/s')).toBeCloseTo(3 * Math.PI, 12)
   })
 
+  it('follows angles and turns through worked-out powers, and refuses mixed turns in statistics', () => {
+    expect(value('sin((30 deg)^(1+0))')).toBeCloseTo(0.5, 12)
+    expect(value('1 Hz^(1+0) to rad/s')).toBeCloseTo(2 * Math.PI, 12)
+    expect(failure('mean(60 rpm, 1 rad/s) to rpm')).toBe('turns-add ')
+    expect(failure('mean(1 rad/s, 60 rpm) to rpm')).toBe('turns-add ')
+  })
+
   it('converts only to units alone', () => {
     expect(failure('1 m to m+cm')).toBe('unknown m+cm')
     expect(failure('1 m to m-cm')).toBe('unknown m-cm')

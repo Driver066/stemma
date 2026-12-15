@@ -44,16 +44,31 @@ const SKIPS: readonly Skip[] = ['math', 'code', 'quotes', 'references']
 const REFERENCES = /^(?:references?|works cited|bibliography|sources|citations|参考文献|引用文献|参考资料)\s*$/i
 
 /**
- * Text with its fenced code blocks left out, fences and all. A block closes
+ * Text with its code blocks left out: indented ones, and fenced ones with
+ * their fences. A fenced block closes
  * at a fence of the same character at least as long, as in CommonMark, and
  * one never closed runs to the end.
  */
 function withoutCodeBlocks(text: string): string {
   const kept: string[] = []
   let open: { char: string; length: number } | null = null
+  // For an indented code block: whether the line before was blank, or code of one, and whether a list is going on, whose lines are indented too.
+  let afterBlank = true
+  let indented = false
+  let inList = false
   for (const line of text.split('\n')) {
     const fence = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(line)
     if (open === null) {
+      const blank = line.trim() === ''
+      const deep = /^(?: {4}|\t)/.test(line)
+      if (!deep && !blank) inList = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]/.test(line)
+      if (deep && !blank && !inList && (afterBlank || indented)) {
+        indented = true
+        afterBlank = false
+        continue
+      }
+      if (!blank) indented = false
+      afterBlank = blank
       // A backtick fence's info string has no backtick.
       if (fence && !(fence[1][0] === '`' && fence[2].includes('`'))) open = { char: fence[1][0], length: fence[1].length }
       else kept.push(line)

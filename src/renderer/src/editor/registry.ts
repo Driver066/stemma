@@ -305,6 +305,8 @@ export function runRequestOf(
 export interface ScratchEditor {
   edit(change: (state: EditorState) => TransactionSpec | null): void
   text(): string
+  /** Its view, for what works on the editor itself, as the dictionary card. */
+  view?(): EditorView
 }
 
 const scratchEditors = new Map<string, ScratchEditor>()
@@ -315,6 +317,11 @@ export function registerScratchEditor(name: string, editor: ScratchEditor): () =
   return () => {
     if (scratchEditors.get(name) === editor) scratchEditors.delete(name)
   }
+}
+
+/** The editor view of the document or scratch editor at `path`, if it is open in one. */
+export function editorViewAt(path: string): EditorView | undefined {
+  return scratchEditors.get(path)?.view?.() ?? find(path)?.view?.()
 }
 
 /** Edits the document at `path`; see `OpenDocument.edit`. False if it is not open. */

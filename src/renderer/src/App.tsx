@@ -28,7 +28,7 @@ import { TitleBar } from './components/TitleBar'
 import { RecentFolders } from './components/RecentFolders'
 import { Workspace } from './components/Workspace'
 import type { WorkspaceHandle } from './components/Workspace'
-import { autoSaveChanged, flushAllDocuments, flushDocument, focusedEditorAt, hasUnsavedChanges } from './editor/registry'
+import { autoSaveChanged, editorViewAt, flushAllDocuments, flushDocument, hasUnsavedChanges } from './editor/registry'
 import { lookUpWord, showDictionaryCard } from './editor/dictionary'
 import { isReading, startReading, stopReading } from './editor/readAloud'
 import { giveUp, settleBeforeClosing, settleBeforeLeaving } from './editor/unsaved'
@@ -595,8 +595,9 @@ export function App() {
         case 'look-up':
         case 'show-synonyms':
         case 'read-aloud': {
-          const path = workspaceRef.current?.activeFile()
-          const view = path ? focusedEditorAt(path)?.view?.() : undefined
+          // The Markdown draft when it is in front, as for the other commands on the note.
+          const path = noteTarget()
+          const view = path ? editorViewAt(path) : undefined
           if (command === 'read-aloud' && isReading()) {
             stopReading()
             break

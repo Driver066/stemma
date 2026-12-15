@@ -2144,6 +2144,16 @@ function targetOf(node: Node): Target {
   }
 }
 
+/** The number a power is raised to, as m^2 or m^(1+1); 0 when it is not a number alone. */
+function exponentOf(node: Node): number {
+  try {
+    const value = new Evaluator(NO_VARIABLES).value(node)
+    return Number.isFinite(value) ? value : 0
+  } catch {
+    return 0
+  }
+}
+
 /**
  * The power of angles in a quantity: 1 for 30°, 30 deg, 1 rad or asin(0.5);
  * 2 for rad^2; -1 for m/rad; 0 for a plain number, which a function of
@@ -2177,10 +2187,8 @@ function degreePower(node: Node): number {
           return left - degreePower(node.right)
         case 'mod':
           return left
-        case '^': {
-          const power = node.right.kind === 'number' ? node.right.value : node.right.kind === 'negate' && node.right.operand.kind === 'number' ? -node.right.operand.value : 0
-          return left * power
-        }
+        case '^':
+          return left === 0 ? 0 : left * exponentOf(node.right)
         default:
           return 0
       }
@@ -2206,14 +2214,18 @@ function turnsOf(node: Node): { angle: number; cycles: number } {
     case 'call': {
       // What keeps the unit of its argument, as abs, round, max or mean; roots take a part of it.
       if (FUNCTIONS[node.fn]?.angle !== undefined || node.distribution || node.args.length === 0) return { angle: 0, cycles: 0 }
-      const inner = turnsOf(node.args[0])
+      // mean(60 rpm, 1 rad/s) is as wrong as 60 rpm + 1 rad/s.
+      const each = node.args.map(turnsOf)
+      const inner = each.find((side) => side.angle !== 0 || side.cycles !== 0) ?? each[0]
+      if (each.some((side) => (side.angle !== 0 || side.cycles !== 0) && (side.angle !== inner.angle || side.cycles !== inner.cycles))) throw new CalcError('turns-add')
       const part = node.fn === 'sqrt' ? 1 / 2 : node.fn === 'cbrt' ? 1 / 3 : 1
       return { angle: inner.angle * part, cycles: inner.cycles * part }
     }
     case 'binary': {
       const left = turnsOf(node.left)
       if (node.op === '^') {
-        const power = node.right.kind === 'number' ? node.right.value : node.right.kind === 'negate' && node.right.operand.kind === 'number' ? -node.right.operand.value : 0
+        if (left.angle === 0 && left.cycles === 0) return left
+        const power = exponentOf(node.right)
         return { angle: left.angle * power, cycles: left.cycles * power }
       }
       const right = turnsOf(node.right)
