@@ -159,6 +159,11 @@ describe('units in the calculator', () => {
     expect(value('60 rpm to rad/s')).toBeCloseTo(2 * Math.PI, 12)
     expect(value('60 rpm to Hz')).toBeCloseTo(1, 12)
     expect(value('1 rev/s to Hz')).toBeCloseTo(1, 12)
+    for (const angle of ['deg', 'rad'] as const) {
+      expect(value('sin(1 Hz*s)', context(angle))).toBeCloseTo(0, 12)
+      expect(value('cos(0.25 Hz*s)', context(angle))).toBeCloseTo(0, 12)
+      expect(value('sin(1 rpm*15 s)', context(angle))).toBeCloseTo(1, 12)
+    }
     expect(outcome('5 rad/s').quantity?.unit).toBe('rad/s')
     expect(outcome('2 Hz').quantity?.alternatives.find((part) => part.unit === 'rad/s')?.value).toBeCloseTo(4 * Math.PI, 12)
   })

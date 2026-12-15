@@ -147,23 +147,33 @@ export function countedTextWithout(text: string, skip: readonly Skip[]): string 
   if (skip.includes('quotes')) {
     // A run of quoted lines is a quote, unless its first line makes it a callout.
     let inQuote: 'quote' | 'callout' | null = null
+    // Whether the last quoted line left a paragraph open, which a line without > may go on with.
+    let paragraph = false
     // A > in a code block is code, whether or not code is counted.
     const code = codeLines(lines)
+    const startsBlock = (text: string): boolean => /^[ \t]*(?:#|[-*+][ \t]|\d+[.)][ \t]|`{3}|~{3}|\||(?:[-*_][ \t]*){3,}$)/.test(text)
     for (let i = 0; i < lines.length; i++) {
       const quoted = /^[ \t]*>/.test(lines[i])
       // Code in a callout or quote counts as code, and does not end the callout or quote around it.
-      if (code[i] && quoted) continue
-      // A line of text right after a quoted one goes on with its paragraph, as Markdown has it, unless it starts a block of its own.
-      const lazy = !quoted && !code[i] && inQuote !== null && lines[i].trim() !== '' && !/^[ \t]*(?:#|[-*+][ \t]|\d+[.)][ \t]|`{3}|~{3}|\||(?:[-*_][ \t]*){3,}$)/.test(lines[i])
+      if (code[i] && quoted) {
+        paragraph = false
+        continue
+      }
+      // A line of text right after a quoted paragraph goes on with it, as Markdown has it, unless it starts a block of its own.
+      const lazy = !quoted && !code[i] && inQuote !== null && paragraph && lines[i].trim() !== '' && !startsBlock(lines[i])
       if (lazy) {
         if (inQuote === 'quote') lines[i] = ''
         continue
       }
       if (!quoted || code[i]) {
         inQuote = null
+        paragraph = false
         continue
       }
       if (inQuote === null) inQuote = /^[ \t]*>[ \t]*\[![\w-]+\]/.test(lines[i]) ? 'callout' : 'quote'
+      // After a heading, a fence or a blank quoted line no paragraph is open.
+      const inner = lines[i].replace(/^(?:[ \t]*>)+/, '')
+      paragraph = inner.trim() !== '' && !/^[ \t]*(?:#|`{3}|~{3}|(?:[-*_][ \t]*){3,}$)/.test(inner)
       if (inQuote === 'quote') lines[i] = ''
     }
   }

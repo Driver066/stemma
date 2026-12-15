@@ -1270,7 +1270,12 @@ class Evaluator {
         // gives, and what sin takes when it is written with a unit, as sin(30 deg).
         // sin(30) without one is still 30° in degree mode.
         const kind = FUNCTIONS[node.fn]?.angle
-        const inRadians = this.units && (kind === 'out' || (kind === 'in' && node.args.some((arg) => degreePower(arg, this.context) !== 0)))
+        // Cycles are turns: sin(1 Hz*s) is sin(1 rev), 2π radians to a cycle.
+        const cycles = this.units && kind === 'in' ? node.args.map((arg) => turnsOf(arg, this.context).cycles) : []
+        cycles.forEach((power, i) => {
+          if (power !== 0) args[i] *= (2 * Math.PI) ** power
+        })
+        const inRadians = this.units && (kind === 'out' || (kind === 'in' && node.args.some((arg, i) => cycles[i] !== 0 || degreePower(arg, this.context) !== 0)))
         const outer = this.angleUnit
         if (inRadians) this.angleUnit = 'rad'
         let result: number
