@@ -137,6 +137,13 @@ function Thumb({ page, source, scan, paper }: { page: ToolPage; source: Source |
   )
 }
 
+/** What was last saved: the pages, and how pictures among them were put on paper. */
+interface Snapshot {
+  pages: ToolPage[]
+  paper: ImagePaper
+  scan: boolean
+}
+
 /**
  * The PDF toolbox: PDFs and pictures, such as photos of handwritten work,
  * shown as pages to put in order by dragging, turn, take out or add blank
@@ -166,12 +173,22 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
   const sourcesRef = useRef(sources)
   sourcesRef.current = sources
   const pdfCache = useRef<PdfCache>(new Map())
-  // The pages as last saved, or as opened: other pages are work closing the tab would lose.
+  // The pages, and how pictures are put on paper, as last saved or as
+  // opened: anything else is work closing the tab would lose.
   const pagesRef = useRef(pages)
   pagesRef.current = pages
-  const cleanPages = useRef<ToolPage[]>(pages)
+  const output = useRef({ paper, scan })
+  output.current = { paper, scan }
+  const clean = useRef<Snapshot>({ pages, paper, scan })
   useEffect(
-    () => registerToolbox(api.id, () => pagesRef.current.length > 0 && pagesRef.current !== cleanPages.current),
+    () =>
+      registerToolbox(api.id, () => {
+        const saved = clean.current
+        if (pagesRef.current.length === 0) return false
+        if (pagesRef.current !== saved.pages) return true
+        const pictures = [...sourcesRef.current.values()].some((source) => source.tool.kind === 'image')
+        return pictures && (output.current.paper !== saved.paper || output.current.scan !== saved.scan)
+      }),
     [api.id]
   )
 
@@ -303,7 +320,7 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
         // The files as opened are nothing to lose, until they are changed;
         // pages added or changed while they were read are.
         setTimeout(() => {
-          if (edits.current === 0) cleanPages.current = pagesRef.current
+          if (edits.current === 0) clean.current = { pages: pagesRef.current, ...output.current }
         })
       })
   }, [params.sources, addPaths])
@@ -518,7 +535,7 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
       if (announce(await window.stemma.pdfTools.save(firstSource()?.folder ?? '', name, data))) {
         recordEvent('pdf-tools-saved')
         // All the pages saved: nothing is lost on closing, until they change again.
-        if (used === saving) cleanPages.current = saving
+        if (used === saving) clean.current = { pages: saving, paper, scan }
       }
     })
 
@@ -542,7 +559,7 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
         recordEvent('pdf-tools-split')
         // Pages left out of the ranges are still in no file; pages changed
         // while the files were made are not in them either.
-        if (coversAll(parts, pages.length)) cleanPages.current = pages
+        if (coversAll(parts, pages.length)) clean.current = { pages, paper, scan }
         setSplitting(false)
       }
     })
