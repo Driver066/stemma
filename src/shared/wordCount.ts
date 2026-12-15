@@ -139,8 +139,10 @@ export function countedTextWithout(text: string, skip: readonly Skip[]): string 
   if (skip.includes('quotes')) {
     // A run of quoted lines is a quote, unless its first line makes it a callout.
     let inQuote: 'quote' | 'callout' | null = null
+    // A > in a code block is code, whether or not code is counted.
+    const code = codeLines(lines)
     for (let i = 0; i < lines.length; i++) {
-      const quoted = /^[ \t]*>/.test(lines[i])
+      const quoted = !code[i] && /^[ \t]*>/.test(lines[i])
       if (!quoted) {
         inQuote = null
         continue

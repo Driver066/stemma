@@ -418,6 +418,8 @@ interface Names {
   isValue(name: string): boolean
   /** Whether it is a variable given a value. */
   isVariable(name: string): boolean
+  /** Whether it is a function only with a bracket after it, as min, which is minutes in a line with units. */
+  isCalledFunction?(name: string): boolean
 }
 
 /**
@@ -662,7 +664,8 @@ class Parser {
       return { kind: 'number', value: token.value, text: token.text }
     }
     if (token.kind === 'name') {
-      const fn = this.names.isFunction(token.text) ? functionNamed(token.text) : undefined
+      const fn =
+        this.names.isFunction(token.text) || (this.isOp('(') && this.names.isCalledFunction?.(token.text)) ? functionNamed(token.text) : undefined
       if (fn) {
         if (this.isOp('(')) {
           this.at++
@@ -1327,7 +1330,9 @@ function namesOf(context: Context, units = false): Names {
     isFunction: (name) => functionNamed(name) !== undefined && !context.variables.has(name) && !(units && unitNamed(name)),
     isValue: (name) =>
       context.variables.has(name) || constantNamed(name) !== undefined || name === ANS || name === 'ans' || (units && unitNamed(name) !== undefined),
-    isVariable: (name) => context.variables.has(name) && !(units && unitNamed(name))
+    isVariable: (name) => context.variables.has(name) && !(units && unitNamed(name)),
+    // min(3 m, 4 m) is still the function.
+    isCalledFunction: (name) => units && functionNamed(name) !== undefined && !context.variables.has(name)
   }
 }
 
@@ -1627,7 +1632,8 @@ export function toLatex(node: Node, context: Context, units = false): string {
       // An angle typed as a number is in degrees when the calculator says so.
       // An angle is in degrees when the calculator says so: marked, unless it is marked already, as 30° + x is.
       const angle = (arg: Node, text: string): string => {
-        if (info?.angle !== 'in' || context.angle !== 'deg' || hasDegrees(arg)) return text
+        // With units, an angle in a unit, as 1 rad, is no number of degrees either.
+        if (info?.angle !== 'in' || context.angle !== 'deg' || hasDegrees(arg) || (units && degreePower(arg) !== 0)) return text
         const atomic = isPlainNumber(arg) ? !text.includes('\\times') : precedence(arg) >= 5
         return `${atomic ? text : `\\left(${text}\\right)`}^\\circ`
       }
@@ -2172,6 +2178,12 @@ function exponentOf(node: Node): number {
   }
 }
 
+/** What part of its argument's units root(x, n) keeps: 1/n, or 0 when n is no number. */
+function rootPart(node: Node & { kind: 'call' }): number {
+  const degree = exponentOf(node.args[1])
+  return degree === 0 ? 0 : 1 / degree
+}
+
 /** How many angles a unit is: 1 for rad, 2 for rad2, 0 for m. */
 function angleUnits(unit: Unit | undefined): number {
   return unit?.angle ? (unit.power ?? 1) : 0
@@ -2191,6 +2203,7 @@ function degreePower(node: Node): number {
       if (kind === 'out') return 1
       if (kind === 'in' || node.distribution || node.args.length === 0) return 0
       // What keeps the unit of its arguments, as abs, round, max or mean; roots take a part of it.
+      if (node.fn === 'root') return node.args.length > 1 ? degreePower(node.args[0]) * rootPart(node) : 0
       const inner = node.args.map(degreePower).find((power) => power !== 0) ?? 0
       return node.fn === 'sqrt' ? inner / 2 : node.fn === 'cbrt' ? inner / 3 : inner
     }
@@ -2242,7 +2255,14 @@ function turnsOf(node: Node): { angle: number; cycles: number } {
     }
     case 'call': {
       // What keeps the unit of its argument, as abs, round, max or mean; roots take a part of it.
+      // asin(0.5) is an angle, in radians; sin(30°) is none.
+      if (FUNCTIONS[node.fn]?.angle === 'out') return { angle: 1, cycles: 0 }
       if (FUNCTIONS[node.fn]?.angle !== undefined || node.distribution || node.args.length === 0) return { angle: 0, cycles: 0 }
+      if (node.fn === 'root') {
+        const inner = turnsOf(node.args[0])
+        const part = node.args.length > 1 ? rootPart(node) : 0
+        return { angle: inner.angle * part, cycles: inner.cycles * part }
+      }
       // mean(60 rpm, 1 rad/s) is as wrong as 60 rpm + 1 rad/s.
       const each = node.args.map(turnsOf)
       const inner = each.find((side) => side.angle !== 0 || side.cycles !== 0) ?? each[0]

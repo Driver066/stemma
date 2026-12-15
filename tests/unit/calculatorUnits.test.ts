@@ -223,6 +223,20 @@ describe('units in the calculator', () => {
     expect(value('sin(mean(30 deg, 0))')).toBeCloseTo(Math.sin(Math.PI / 12), 12)
   })
 
+  it('takes asin as an angle, root(x, n) as a part of its units, and min( as the function', () => {
+    expect(value('asin(0.5)/s to rpm')).toBeCloseTo(5, 10)
+    expect(value('root(4 Hz^2, 2) to rad/s')).toBeCloseTo(4 * Math.PI, 10)
+    expect(value('min(3 m, 4 m) to m')).toBe(3)
+    expect(value('min(3) to SI')).toBe(3)
+    expect(value('90 min to h')).toBe(1.5)
+  })
+
+  it('writes no degree sign on an angle given in a unit', () => {
+    const latex = (input: string) => equationLatex(outcome(input))
+    expect(latex('sin(1 rad)')).not.toContain('\\circ')
+    expect(latex('sin(30 deg)')).not.toMatch(/\^\\circ\\right\)\^\\circ|deg\}\\right\)\^\\circ/)
+  })
+
   it('reads min as minutes in a quantity with no `to`, and as the function before a bracket', () => {
     expect(value('90 min')).toBe(5400)
     expect(value('90 min * 2')).toBe(10800)
