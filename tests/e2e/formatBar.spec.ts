@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
-import { existsSync } from 'node:fs'
 import path from 'node:path'
 import {
   app,
   chooseFromNextMenu,
   editor,
+  installed,
   modifier,
   page,
   readFile,
@@ -167,7 +167,7 @@ test('sends the line at the cursor to a Python prompt', async () => {
 })
 
 test('formats Python with the formatter that is installed, and Undo takes it back', async () => {
-  test.skip(!process.env.PATH?.split(path.delimiter).some((dir) => ['ruff', 'black'].some((name) => existsSync(path.join(dir, name)))), 'needs ruff or black')
+  test.skip(!installed('ruff') && !installed('black'), 'needs ruff or black')
   await open('messy.py', 'x=[1,2 ,3]\n')
   await editor('messy.py').locator('.cm-line').first().click()
   await menu('lang:format')
