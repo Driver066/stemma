@@ -138,11 +138,16 @@ button {
 /* ---- Title bar ---------------------------------------------------------- */
 
 .title-bar {
+  /* How far the page is zoomed, set by TitleBar.tsx. The window's own controls
+     keep their size in screen points whatever the zoom, so the room left for
+     them is divided by it: zoomed out, the bar stays as tall as the traffic
+     lights need, and its first button stays clear of them. */
+  --frame-zoom: 1;
   flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
-  height: var(--title-bar-height);
+  height: max(var(--title-bar-height), calc(var(--title-bar-height) / var(--frame-zoom)));
   padding: 0 10px;
   background: var(--chrome);
   -webkit-app-region: drag;
@@ -150,12 +155,18 @@ button {
 
 /* Leave room for the macOS traffic lights. */
 .title-bar[data-platform='darwin'] {
-  padding-left: 82px;
+  padding-left: calc(82px / var(--frame-zoom));
 }
 
 /* Leave room for the overlaid window controls on Windows and Linux. */
 .title-bar:not([data-platform='darwin']) {
-  padding-right: 150px;
+  padding-right: calc(150px / var(--frame-zoom));
+}
+
+/* In full screen the window's controls are gone, and the bar's buttons go to its edges. */
+.title-bar[data-full-screen] {
+  padding-left: 10px;
+  padding-right: 10px;
 }
 
 .title-bar-center {
