@@ -10913,6 +10913,11 @@ mark.links-match {
   font-size: 12px;
 }
 
+/* A picker of one look: the cards show only that look's page. */
+.theme-picker:not([data-look='both']) .theme-card-samples {
+  grid-template-columns: 1fr;
+}
+
 /* To-do list --------------------------------------------------------------- */
 
 .tasks-panel {

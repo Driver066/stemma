@@ -146,8 +146,13 @@ export interface Settings {
   language: LanguageChoice
   /** Light or dark look; `system` follows the system's appearance. */
   theme: ThemeChoice
-  /** The colors of the app, in its light and its dark look. */
+  /**
+   * The colors of the app: in both looks, or only in the light look when
+   * `darkColorTheme` picks another for the dark look.
+   */
   colorTheme: ColorTheme
+  /** The colors of the dark look, when they differ from `colorTheme`; null keeps the same theme in both looks. */
+  darkColorTheme: ColorTheme | null
   /** Colors of notes chosen one by one, over the theme's (headings, bold, math…). */
   styleColors: StyleColors
   /** The fonts of notes and code (shared/fonts.ts). */
@@ -370,6 +375,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: 'system',
   theme: 'system',
   colorTheme: 'stemma',
+  darkColorTheme: null,
   styleColors: NO_STYLE_COLORS,
   fonts: DEFAULT_FONTS,
   fontSize: FONT_SIZE.default,
@@ -518,6 +524,15 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     language: oneOf(LANGUAGE_CHOICES, input.language, base.language),
     theme: oneOf(THEME_CHOICES, input.theme, base.theme),
     colorTheme: oneOf(COLOR_THEMES, input.colorTheme, base.colorTheme),
+    // Settings from before themes could differ by look have none: the same theme in both.
+    darkColorTheme:
+      input.darkColorTheme === undefined
+        ? base.darkColorTheme
+        : input.darkColorTheme === null
+          ? null
+          : (COLOR_THEMES as readonly unknown[]).includes(input.darkColorTheme)
+            ? (input.darkColorTheme as ColorTheme)
+            : base.darkColorTheme,
     styleColors: input.styleColors === undefined ? base.styleColors : normalizeStyleColors(input.styleColors),
     fonts: input.fonts === undefined ? base.fonts : normalizeFonts(input.fonts),
     fontSize:

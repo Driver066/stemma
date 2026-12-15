@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { getSettings, subscribeSettings } from './settings'
 import { textColorCss } from '../../shared/textColors'
-import { colorThemeCss, colorThemeInfo } from '../../shared/colorThemes'
+import { colorThemeCss, lookColors, themesByLook } from '../../shared/colorThemes'
 import { DEFAULT_MONO_STACK, DEFAULT_PROSE_STACK, fontStacks } from '../../shared/fonts'
 
 /**
@@ -66,12 +66,13 @@ function mark(): void {
   const root = document.documentElement.dataset
   const look = isDarkTheme() ? 'dark' : 'light'
   if (root.theme !== look) root.theme = look
-  const { colorTheme, styleColors } = getSettings()
-  if (root.colorTheme !== colorTheme) root.colorTheme = colorTheme
-  const css = colorThemeCss(colorTheme, styleColors)
+  const themes = themesByLook(getSettings())
+  // The theme of the look shown now, which the light and the dark look may take from different themes.
+  if (root.colorTheme !== themes[look]) root.colorTheme = themes[look]
+  const css = colorThemeCss(themes, getSettings().styleColors)
   if (themeColors.textContent !== css) themeColors.textContent = css
   // The fonts chosen in the settings, over the theme's.
-  const theme = colorThemeInfo(colorTheme)[look]
+  const theme = lookColors(themes, look)
   // Whether notes have a pattern behind them in this look (styles.css).
   const pattern = String(Boolean(theme['note-pattern']))
   if (root.notePattern !== pattern) root.notePattern = pattern

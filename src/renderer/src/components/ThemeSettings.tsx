@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { COLOR_THEME_INFO, STYLE_COLORS, colorThemeInfo, hexColor, shownStyleColor } from '../../../shared/colorThemes'
+import { COLOR_THEME_INFO, STYLE_COLORS, colorThemeInfo, hexColor, shownStyleColor, themesByLook } from '../../../shared/colorThemes'
 import type { ColorTheme, ColorThemeInfo, Look, StyleColor } from '../../../shared/colorThemes'
 import type { Label } from '../../../shared/formatting'
 import { CJK_FONTS, CODE_FONTS, HEADING_FONTS, LATIN_FONTS } from '../../../shared/fonts'
 import type { FontChoice, FontSettings } from '../../../shared/fonts'
 import { getLocale, t } from '../i18n'
-import { updateSettings, useSettings } from '../settings'
-import { useDarkTheme } from '../theme'
+import { getSettings, updateSettings, useSettings } from '../settings'
+import { isDarkTheme, useDarkTheme } from '../theme'
 import { Group, Setting } from './SettingsPanel'
 
 const text = (label: Label): string => (getLocale() === 'zh-CN' ? label.zh : label.en)
@@ -52,28 +52,43 @@ function ThemeSample({ theme, look }: { theme: ColorThemeInfo; look: Look }) {
   )
 }
 
-/** The color themes as cards to pick from, each with its light and its dark look. */
-export function ThemePicker() {
-  const { colorTheme } = useSettings()
+/**
+ * The color themes as cards to pick from. Without `look`, each card shows its
+ * light and its dark look and is picked for both; with it, only that look,
+ * picked for that look alone.
+ */
+export function ThemePicker({ look }: { look?: Look }) {
+  const settings = useSettings()
+  const themes = themesByLook(settings)
+  const current = look ? themes[look] : settings.colorTheme
+  const label = look ? t(`settings.colorTheme.${look}`) : t('settings.colorTheme')
+  const pick = (id: ColorTheme): void =>
+    void updateSettings(look === 'dark' ? { darkColorTheme: id } : look === 'light' ? { colorTheme: id } : { colorTheme: id, darkColorTheme: null })
   return (
-    <div className="theme-picker" role="radiogroup" aria-label={t('settings.colorTheme')}>
+    <div className="theme-picker" role="radiogroup" aria-label={label} data-look={look ?? 'both'}>
       {COLOR_THEME_INFO.map((theme) => (
-        <label key={theme.id} className="theme-card" data-checked={theme.id === colorTheme} title={text(theme.description)}>
-          <input
-            type="radio"
-            name="color-theme"
-            checked={theme.id === colorTheme}
-            onChange={() => void updateSettings({ colorTheme: theme.id })}
-          />
+        <label key={theme.id} className="theme-card" data-checked={theme.id === current} title={text(theme.description)}>
+          <input type="radio" name={`color-theme-${look ?? 'both'}`} checked={theme.id === current} onChange={() => pick(theme.id)} />
           <span className="theme-card-samples">
-            <ThemeSample theme={theme} look="light" />
-            <ThemeSample theme={theme} look="dark" />
+            {look !== 'dark' && <ThemeSample theme={theme} look="light" />}
+            {look !== 'light' && <ThemeSample theme={theme} look="dark" />}
           </span>
-          <span className="theme-card-name">{text(theme.label)}</span>
+          <span className="theme-card-name">{text(look ? theme.looks[look] : theme.label)}</span>
         </label>
       ))}
     </div>
   )
+}
+
+/**
+ * Turns picking a theme for each look apart on or off. Both start from the
+ * theme they had; turned off, the theme of the look shown now stays for both.
+ */
+export function splitColorThemes(split: boolean): void {
+  const settings = getSettings()
+  const themes = themesByLook(settings)
+  if (split) void updateSettings({ darkColorTheme: themes.dark })
+  else void updateSettings({ colorTheme: themes[isDarkTheme() ? 'dark' : 'light'], darkColorTheme: null })
 }
 
 /** The theme's description, under the picker. */
@@ -119,7 +134,7 @@ export function StyleColorSettings() {
       </Setting>
       {STYLE_COLORS.map((key) => {
         const label = t(`settings.styleColor.${key}`)
-        const value = shownStyleColor(settings.colorTheme, look, key, settings.styleColors)
+        const value = shownStyleColor(themesByLook(settings), look, key, settings.styleColors)
         return (
           <Setting key={key} label={label} hint={t(`settings.styleColor.${key}.hint`)}>
             {chosen[key] && (

@@ -38,6 +38,34 @@ test('a color theme changes the colors of both looks, and the window behind them
   expect(await variable('--h1-color')).toBe('')
 })
 
+test('the light and the dark look can take their colors from different themes', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'light', colorTheme: 'paper', darkColorTheme: null }))
+  await openAppearance()
+  await page.getByRole('switch', { name: 'Different themes for light and dark' }).click()
+  // Both looks start from the theme they had.
+  await expect.poll(async () => (await storedSettings()).darkColorTheme).toBe('paper')
+  const dark = page.getByRole('radiogroup', { name: 'Dark theme' })
+  await expect(page.getByRole('radiogroup', { name: 'Light theme' }).getByRole('radio', { name: 'Paper', exact: true })).toBeChecked()
+  await dark.locator('.theme-card', { hasText: 'Catppuccin Mocha' }).click()
+  await expect.poll(async () => (await storedSettings()).darkColorTheme).toBe('catppuccin')
+  expect((await storedSettings()).colorTheme).toBe('paper')
+  await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'paper')
+  expect(await variable('--surface')).toBe('#FFFCF0')
+
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'dark' }))
+  await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'catppuccin')
+  await expect.poll(() => variable('--surface')).toBe('#1e1e2e')
+  await expect
+    .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBackgroundColor().toLowerCase()))
+    .toBe('#181825')
+
+  // Turned off, the theme of the look shown now stays for both.
+  await page.getByRole('switch', { name: 'Different themes for light and dark' }).click()
+  await expect.poll(async () => (await storedSettings()).darkColorTheme).toBeNull()
+  expect((await storedSettings()).colorTheme).toBe('catppuccin')
+  await expect(page.getByRole('radiogroup', { name: 'Color theme' })).toBeVisible()
+})
+
 test('note colors chosen one by one go over the theme, for one look only', async () => {
   await page.evaluate(() => window.stemma.settings.update({ theme: 'light', colorTheme: 'glacier' }))
   await treeItem('notes').click()
