@@ -252,8 +252,9 @@ export async function startReading(view: EditorView): Promise<'reading' | 'nothi
   const line = view.state.doc.lineAt(main.from)
   const sentences = main.empty ? sentencesOf(view.state, line.from) : sentencesOf(view.state, main.from, main.to)
   // From the sentence the cursor is in, not the start of its paragraph.
-  const start = main.empty ? Math.max(0, sentences.findIndex((sentence) => sentence.from + sentence.text.length > main.head)) : 0
-  if (sentences.length === 0) return 'nothing'
+  const start = main.empty ? sentences.findIndex((sentence) => sentence.from + sentence.text.length > main.head) : 0
+  // After the last sentence, as just after typing it, nothing is left to read: not the line again.
+  if (sentences.length === 0 || start < 0) return 'nothing'
   if (typeof speechSynthesis === 'undefined') return 'no-voice'
   const all = await voices()
   if (all.length === 0) return 'no-voice'
