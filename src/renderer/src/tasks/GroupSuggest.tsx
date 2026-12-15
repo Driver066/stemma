@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { CSSProperties, KeyboardEvent, RefObject } from 'react'
 import { groupWord, groupWordAt, groupsMatching } from '../../../shared/tasks'
+import { recordEvent } from '../exercises/facts'
 import type { GroupWord, TaskGroup } from '../../../shared/tasks'
 
 /**
@@ -55,6 +56,7 @@ export function useGroupSuggest(field: RefObject<HTMLInputElement | null>, group
     // After React has put the new text in, when it holds it.
     requestAnimationFrame(() => element.setSelectionRange(caret, caret))
     setWord(null)
+    recordEvent('tasks:suggest')
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): boolean => {

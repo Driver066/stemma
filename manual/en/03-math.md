@@ -74,6 +74,8 @@ Display math is numbered as LaTeX numbers it, with the number at the right of th
 
 - Formulas are numbered in the order of the note, and numbered again as formulas come and go.
 - In Live Preview, a click on a number in the text goes to its formula. A name no formula has shows a red (??); a name two formulas share refers to the first. The [problems panel](08-checking.md#the-problems-panel) lists both.
+- Pointing at a number in the text, with Cmd (Ctrl on Windows and Linux) held, shows its formula in a small box, with the heading it is under, as a [link's preview](05-links.md) does; the Preview links setting decides whether Cmd is needed. A click on the box's title goes to the formula.
+- Inside `\eqref{}` or `\ref{}`, in the text or in math, the note's labels are suggested in the order of the note, each with the number it will show (a `\tag` of the formula's own too), and beside the one chosen, the formula and the headings it is under. Typing narrows them: any part of the label (`wo` finds `eq:work`), or the number. In the text, `\eq` suggests `\eqref` itself, which goes straight on to the labels.
 - Settings > Math > Number display math: As in LaTeX (the table above, at first); All, for every display formula (but rows with `\notag`, starred environments and commutative diagrams); or None, not even `align`.
 - [Exports to PDF](15-pdf.md#exporting-a-note-to-pdf) have the numbers and references as the editor shows them. [Exports to LaTeX](14-latex.md#exporting-a-note-to-latex) keep `\label`, `\eqref` and `\ref`, and put a display formula with a `\label` in an `equation` environment, for LaTeX to number.
 

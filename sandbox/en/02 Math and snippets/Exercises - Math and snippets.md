@@ -154,3 +154,21 @@ $r = x^2+y^2$
 > This exercise has $v_{max}$ above. On the line below, type `mk`, then `v_`, and pick `v_{max}` from the suggestions.
 
 This exercise uses $v_{max}$ and $\omega_n$. On the next line, write:
+
+## Referring to formulas
+
+$$
+E_k = \tfrac{1}{2} m v^2 \label{eq:ex-kinetic}
+$$
+
+$$
+E_p = m g h \tag{P} \label{eq:ex-potential}
+$$
+
+> [!exercise] Pick a label from the suggestions %%re /\\eqref\{eq:ex-potential\}/%%
+> At the end of the line below, type `\eq` and take `\eqref`: the labels of this note show, each with its number, and beside the one chosen its formula. Pick the one numbered (P).
+
+Energy at a height:
+
+> [!exercise] See a formula from its number %%event equation-preview%%
+> Once the reference above is written, move the cursor off its line, hold Cmd (Ctrl) and point at the number: its formula shows in a small box.

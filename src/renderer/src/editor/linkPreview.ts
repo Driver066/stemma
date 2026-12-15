@@ -31,6 +31,8 @@ import type { FileKind } from './languages'
 import { detectLineBreak } from './lineBreaks'
 import { noteCell, notePath } from './notePath'
 import { cellStart, footnoteField, goToDefinition } from './obsidianMarkup'
+import { labeledFormulas } from './equationNumbers'
+import { formulaHtml } from './formulaHtml'
 import { showOnly } from './previewEditor'
 import { isReading, readingField, setReading } from './reading'
 import { documentAt, documentText, isRegistered, registerDocument, subscribeStatus } from './registry'
@@ -60,7 +62,7 @@ const isMac = /Mac/.test(navigator.platform)
 
 /** What the mouse can be over that has a preview. */
 const ANCHORS =
-  '.cm-wikilink, .cm-filelink, .cm-footnote-ref, .cm-footnote-widget-ref, .cm-footnote-widget-inline, .cm-inline-footnote'
+  '.cm-wikilink, .cm-filelink, .cm-footnote-ref, .cm-footnote-widget-ref, .cm-footnote-widget-inline, .cm-inline-footnote, .cm-equation-ref'
 
 /** What a click follows instead of starting to edit. */
 const FOLLOWED = `${ANCHORS}, .cm-link, a`
@@ -232,8 +234,41 @@ async function footnotePreview(
   return note ? { title, note, open } : { title, html: render(text, from), open }
 }
 
+/**
+ * The formula that a reference drawn as `element`, `\eqref{label}` or
+ * `\ref{label}`, refers to, typeset with its number, under the headings it
+ * is in. Its title goes to it, as a click on the reference does.
+ */
+function equationPreview(view: EditorView, element: HTMLElement): Preview {
+  const label = element.dataset.label ?? ''
+  const formula = labeledFormulas(view.state).find((each) => each.label === label)
+  if (!formula) return { title: t('preview.equation', { number: element.textContent ?? '??' }), html: message(t('preview.noLabel', { label })), open: null }
+  const path = view.state.facet(notePath)()
+  const cell = view.state.facet(noteCell)
+  const line = (cell?.main.state ?? view.state).doc.lineAt(formula.from).number
+  const go = (): void => {
+    // In a box, its editor goes with the boxes: the note's tab goes there.
+    if (levelOf(view.dom) !== -1) {
+      void navigate(path, { line }, 'here')
+      return
+    }
+    const target = cell?.main ?? view
+    target.dispatch({ selection: { anchor: formula.from }, effects: EditorView.scrollIntoView(formula.from, { y: 'center' }) })
+    target.focus()
+  }
+  const number = t('preview.equation', { number: formula.eqref })
+  recordEvent('equation-preview')
+  return {
+    title: formula.headings.length > 0 ? `${number} › ${formula.headings[formula.headings.length - 1]}` : number,
+    heading: true,
+    html: `<div class="link-preview-formula">${formulaHtml(formula.tex, true)}</div>`,
+    open: go
+  }
+}
+
 /** What the link at `element` leads to, or null if it leads nowhere that can be shown. */
 async function previewOf(view: EditorView, element: HTMLElement): Promise<Preview | null> {
+  if (element.matches('.cm-equation-ref')) return equationPreview(view, element)
   const node = nodeAt(view, view.posAtDOM(element))
   if (!node) return null
   const { state } = view
@@ -870,6 +905,8 @@ export const linkPreview: Extension = ViewPlugin.fromClass(
     /** Where the link drawn as `anchor` starts, or -1. */
     linkFrom(anchor: HTMLElement | null): number {
       if (!anchor?.isConnected) return -1
+      // A reference to a formula is no node of the syntax tree: it starts where it is drawn.
+      if (anchor.matches('.cm-equation-ref')) return this.view.posAtDOM(anchor)
       return nodeAt(this.view, this.view.posAtDOM(anchor))?.from ?? -1
     }
 

@@ -122,6 +122,10 @@ const baseRules = EditorView.theme({
     fontSize: '12.5px',
     lineHeight: '1.45'
   },
+  // A formula a label names, beside the label chosen after `\eqref{`.
+  '.cm-reference-info': { fontFamily: 'var(--font-ui)' },
+  '.cm-reference-info-headings': { color: 'var(--text-muted)', marginBottom: '4px' },
+  '.cm-reference-info-math .katex-display': { margin: '2px 0' },
   '.cm-tooltip.cm-lsp-signature-tooltip': {
     maxWidth: '36em',
     maxHeight: '9.5em',

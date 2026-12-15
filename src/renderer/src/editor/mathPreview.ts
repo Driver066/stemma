@@ -4,12 +4,11 @@ import { StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range, Text } from '@codemirror/state'
 import { Decoration, EditorView, showTooltip, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, Tooltip } from '@codemirror/view'
-import katex from '../katex'
 import { macrosVersion } from '../../../shared/mathMacros'
 import 'katex/dist/katex.min.css'
-import { typesetDefinitions } from '../../../shared/formulas/latex'
 import { frameAt } from './callouts'
 import { equationField, equationReferences, formulaSource, numberedTex } from './equationNumbers'
+import { formulaHtml as render } from './formulaHtml'
 import { BRANCH_MARK, macrosChanged, STEP_MARK } from './noteMath'
 import { isReading, selectionTouches } from './reading'
 
@@ -25,31 +24,6 @@ type Frame = NonNullable<ReturnType<typeof frameAt>>
  * This is a state field and not a view plugin because a formula can span
  * several lines, and only a state field may replace line breaks.
  */
-
-/** Rendered formulas by source, so that moving the cursor does not typeset again. */
-const rendered = new Map<string, string>()
-const CACHE_LIMIT = 500
-
-function render(tex: string, display: boolean): string {
-  // The user's own commands change how math is typeset.
-  const key = `${macrosVersion()}${display ? 'D' : 'I'}${tex}`
-  let html = rendered.get(key)
-  if (html === undefined) {
-    html = katex.renderToString(typesetDefinitions(tex), {
-      displayMode: display,
-      // A formula with a mistake shows the mistake instead of failing.
-      throwOnError: false,
-      // The app's own color for errors, which also suits the dark look.
-      errorColor: 'var(--danger)',
-      strict: 'ignore',
-      // Commands that load things from outside, such as \href, stay off.
-      trust: false
-    })
-    if (rendered.size >= CACHE_LIMIT) rendered.delete(rendered.keys().next().value as string)
-    rendered.set(key, html)
-  }
-  return html
-}
 
 class MathWidget extends WidgetType {
   constructor(

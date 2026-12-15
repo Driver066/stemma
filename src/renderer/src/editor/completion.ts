@@ -23,6 +23,7 @@ import type { FileKind } from './languages'
 import { contextAt } from './snippets/context'
 import { LATEX_COMMANDS } from './snippets/latexCommands'
 import { linePrefix } from './snippets/mathKeys'
+import { referenceCompletion } from './referenceCompletion'
 import { commandSample, listAfterSubscript, mathSampleColumn, SUBSCRIPT_VALID, subscriptBefore, usedSymbolOptions, userMacroOptions, withSample } from './mathCompletion'
 import { insertExpansion, moveStop, tabstopField, tabstopTheme } from './snippets/tabstops'
 import { parseTemplate } from './snippets/template'
@@ -548,6 +549,8 @@ export function completion(kind: FileKind): Extension {
       return [
         autocompletion(MATH_UI),
         sources(rankedSource(noteMathCompletion, 'latex')),
+        // Not ranked by what was picked before: the labels keep the order of the note.
+        sources(referenceCompletion),
         listAfterSubscript,
         sources(rankedSource(noteCodeCompletion, noteCodeScope)),
         rankingSupport(),

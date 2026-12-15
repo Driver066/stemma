@@ -8,11 +8,13 @@ import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { isTexReference, labelsIn, planEquations, REFERENCE, referenceText, resolveReferences } from '../../../shared/equations'
 import type { EquationPlan } from '../../../shared/equations'
+import { outlineOf } from '../../../shared/outline'
 import { cellBars } from '../../../shared/tableRows'
 import { t } from '../i18n'
 import katex from '../katex'
 import { macrosChanged } from './noteMath'
-import { noteCell, noteChanged } from './notePath'
+import { headingPathAt } from './headingPath'
+import { noteCell, noteChanged, notePath } from './notePath'
 import { selectionTouches } from './reading'
 
 /**
@@ -132,9 +134,49 @@ export function numberedTex(state: EditorState, from: number, tex: string, displ
   return at !== undefined ? (numbers.plan.display[at] ?? tex) : resolveReferences(tex, numbers.plan.labels)
 }
 
+/** A formula of the note that has a label: for the suggestions after `\eqref{` and for the preview of a reference. */
+export interface LabeledFormula {
+  label: string
+  /** What `\eqref` to it shows, as "(3)". */
+  eqref: string
+  /** What `\ref` to it shows, as "3". */
+  ref: string
+  /** Its TeX with its number, to typeset as display math. */
+  tex: string
+  /** Where it starts, in the note (around a table cell's editor, in that note). */
+  from: number
+  /** The headings it is under, as written, outermost first. */
+  headings: string[]
+}
+
+/** The labeled formulas of the note `state` is of, or is a table cell of, in the order of the note. */
+export function labeledFormulas(state: EditorState): LabeledFormula[] {
+  const home = state.facet(noteCell)?.main.state ?? state
+  const numbers = home.field(equationField, false)
+  if (!numbers || numbers.places.size === 0) return []
+  const outline = outlineOf(home.facet(notePath)(), home.doc.toString())
+  const labels = numbers.plan.labels
+  const result: LabeledFormula[] = []
+  for (const [label, from] of numbers.places) {
+    const at = numbers.index.get(from)
+    if (at === undefined) continue
+    result.push({
+      label,
+      eqref: referenceText('eqref', label, labels),
+      ref: referenceText('ref', label, labels),
+      tex: numbers.plan.display[at] ?? numbers.formulas[at].tex,
+      from,
+      headings: headingPathAt(outline, home.doc.lineAt(from).number).map((heading) => heading.markup)
+    })
+  }
+  return result
+}
+
 /** What `\eqref{…}` or `\ref{…}` in the text shows, and where its formula is. */
 class ReferenceWidget extends WidgetType {
   constructor(
+    /** The label referred to. */
+    readonly label: string,
     readonly text: string,
     readonly target: number | null,
     /**
@@ -148,12 +190,14 @@ class ReferenceWidget extends WidgetType {
   }
 
   eq(other: ReferenceWidget): boolean {
-    return other.text === this.text && other.target === this.target && other.away === this.away
+    return other.label === this.label && other.text === this.text && other.target === this.target && other.away === this.away
   }
 
   toDOM(view: EditorView): HTMLElement {
     const span = document.createElement('span')
     span.className = this.target === null && this.away === null ? 'cm-equation-ref cm-equation-ref-missing' : 'cm-equation-ref'
+    // For the preview of its formula.
+    span.dataset.label = this.label
     // A tag of its own may be TeX, typeset as the formula's number is.
     if (isTexReference(this.text)) katex.render(`\\text{${this.text}}`, span, { throwOnError: false, strict: false, trust: false })
     else span.textContent = this.text
@@ -215,7 +259,7 @@ function buildReferences(view: EditorView): DecorationSet {
       const name = match[2].trim()
       const here = numbers.places.get(name)
       const away = here === undefined && numbers.away.has(name)
-      const widget = new ReferenceWidget(referenceText(match[1], name, numbers.plan.labels), here ?? null, away ? name : null)
+      const widget = new ReferenceWidget(name, referenceText(match[1], name, numbers.plan.labels), here ?? null, away ? name : null)
       decorations.push(Decoration.replace({ widget }).range(start, end))
     }
   }

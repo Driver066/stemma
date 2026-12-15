@@ -154,3 +154,21 @@ $r = x^2+y^2$
 > 这一题上面写过 $v_{max}$。在下面一行输入 `mk`，再输入 `v_`，从补全列表里选 `v_{max}`。
 
 这一题用到了 $v_{max}$ 和 $\omega_n$。下一行写：
+
+## 引用公式
+
+$$
+E_k = \tfrac{1}{2} m v^2 \label{eq:ex-kinetic}
+$$
+
+$$
+E_p = m g h \tag{P} \label{eq:ex-potential}
+$$
+
+> [!exercise] 从补全里选标签 %%re /\\eqref\{eq:ex-potential\}/%%
+> 在下面一行的末尾打 `\eq`，选 `\eqref`：会列出这篇笔记里的标签和编号，选中的那条旁边显示公式。选编号是 (P) 的那个。
+
+高处的能量：
+
+> [!exercise] 从编号看公式 %%event equation-preview%%
+> 写好上面的引用后，把光标移出那一行，按住 Cmd（Ctrl）把鼠标停在编号上：会弹出小框显示那个公式。
