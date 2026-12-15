@@ -2060,6 +2060,8 @@ function dimensionOf(node: Node, context: Context): Dimension {
       return of(node.operand)
     case 'postfix': {
       const inner = of(node.operand)
+      // (3 m)° is no angle.
+      if (node.op === '°' && !isNone(inner)) throw new CalcError('units-function', '°')
       if (node.op === '°') return NONE
       if (node.op === '!' && !isNone(inner)) throw new CalcError('units-function', '!')
       return inner
@@ -2177,14 +2179,24 @@ function targetOf(node: Node): Target {
 
 /** The number a power is raised to, as m^2 or m^(1+1); 0 when it is not a number alone. */
 function exponentOf(node: Node, context: Context = NO_VARIABLES): number {
+  // Worked out once for each node: sin((30 deg)^(sin(…))) nested would otherwise work out each exponent again at each level.
+  let known = EXPONENTS.get(context)
+  if (!known) EXPONENTS.set(context, (known = new WeakMap()))
+  const cached = known.get(node)
+  if (cached !== undefined) return cached
+  let found = 0
   try {
     // With units, as the quantity is worked out: (1 Hz)^(sin(90 deg)).
     const value = new Evaluator(context, true).value(node)
-    return Number.isFinite(value) ? value : 0
+    found = Number.isFinite(value) ? value : 0
   } catch {
-    return 0
+    found = 0
   }
+  known.set(node, found)
+  return found
 }
+
+const EXPONENTS = new WeakMap<Context, WeakMap<Node, number>>()
 
 /** What part of its argument's units root(x, n) keeps: 1/n, or 0 when n is no number. */
 function rootPart(node: Node & { kind: 'call' }, context: Context = NO_VARIABLES): number {

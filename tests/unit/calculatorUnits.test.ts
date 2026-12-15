@@ -259,7 +259,15 @@ describe('units in the calculator', () => {
   it('works out deeply nested calls quickly', () => {
     const started = Date.now()
     expect(value(`${'abs('.repeat(40)}1 m${')'.repeat(40)} to cm`)).toBe(100)
+    let nested = '1'
+    for (let i = 0; i < 30; i++) nested = `sin((30 deg)^(${nested}))`
+    expect(Number.isFinite(value(nested))).toBe(true)
     expect(Date.now() - started).toBeLessThan(1000)
+  })
+
+  it('takes no degree sign on a quantity with units', () => {
+    expect(failure('(3 m)° to deg')).toBe('units-function °')
+    expect(failure('sin((3 m)°)')).toBe('units-function °')
   })
 
   it('works out a power with units in it as the quantity is', () => {
