@@ -237,6 +237,11 @@ describe('units in the calculator', () => {
     expect(latex('sin(30 deg)')).not.toMatch(/\^\\circ\\right\)\^\\circ|deg\}\\right\)\^\\circ/)
   })
 
+  it('keeps the turns of a remainder', () => {
+    expect(value('(1 Hz) mod (0.3 Hz) to rad/s')).toBeCloseTo(0.2 * Math.PI, 10)
+    expect(failure('(1 Hz) mod (1 rad/s) to Hz')).toBe('turns-add ')
+  })
+
   it('reads min as minutes in a quantity with no `to`, and as the function before a bracket', () => {
     expect(value('90 min')).toBe(5400)
     expect(value('90 min * 2')).toBe(10800)

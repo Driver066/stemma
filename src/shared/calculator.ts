@@ -2280,7 +2280,8 @@ function turnsOf(node: Node): { angle: number; cycles: number } {
       const right = turnsOf(node.right)
       if (node.op === '*') return { angle: left.angle + right.angle, cycles: left.cycles + right.cycles }
       if (node.op === '/') return { angle: left.angle - right.angle, cycles: left.cycles - right.cycles }
-      if (node.op !== '+' && node.op !== '-') return { angle: 0, cycles: 0 }
+      // (1 Hz) mod (0.3 Hz) is in Hz, as 1 Hz + 0.3 Hz is.
+      if (node.op !== '+' && node.op !== '-' && node.op !== 'mod') return { angle: 0, cycles: 0 }
       // Hz and rad/s are both 1/s in SI, but not the same thing: 1 Hz is 2π rad/s.
       const turns = (side: { angle: number; cycles: number }): boolean => side.angle !== 0 || side.cycles !== 0
       if (turns(left) && turns(right) && (left.angle !== right.angle || left.cycles !== right.cycles)) throw new CalcError('turns-add')

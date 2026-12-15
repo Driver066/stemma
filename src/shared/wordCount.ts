@@ -79,7 +79,8 @@ function codeLines(lines: readonly string[]): boolean[] {
   let indented = false
   let inList = false
   for (const line of lines) {
-    const fence = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(line)
+    // A fence in a quote or callout is one too: > ```.
+    const fence = /^(?:[ \t]*>)*[ \t]*(`{3,}|~{3,})(.*)$/.exec(line)
     if (open === null) {
       const blank = line.trim() === ''
       const deep = /^(?: {4}|\t)/.test(line)

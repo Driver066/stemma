@@ -98,6 +98,10 @@ describe('word goals', () => {
     expect(refs('Body text.\n\n## References\nSmith, J. A book.\n\nAppendix\n========\nKept here.')).toBe(5)
   })
 
+  it('leaves out a fenced block inside a quote', () => {
+    expect(countWords(countedTextWithout('Before.\n\n> ```text\n> hidden words\n> ```\n\nAfter.', ['code'])).words).toBe(2)
+  })
+
   it('takes no > in code for a quote, when code is counted', () => {
     const text = 'Before.\n```text\n> sample words\n```\nAfter.'
     expect(countWords(countedTextWithout(text, ['quotes'])).words).toBe(countWords(countedTextWithout(text, [])).words)
