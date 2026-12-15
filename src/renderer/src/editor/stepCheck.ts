@@ -387,6 +387,11 @@ function noteMarks(view: EditorView, all: readonly Diagnostic[], unsure: readonl
   const fixed = view.state
     .field(watched, false)
     ?.filter((mark) => mark.touched && !marks.some((other) => overlaps(other, mark)) && !unsure.some((other) => overlaps(other, mark)))
+  const before = view.state.field(watched, false) ?? []
+  const same =
+    before.length === marks.length && before.every((mark, index) => !mark.touched && mark.from === marks[index].from && mark.to === marks[index].to)
+  // Nothing new to remember and nothing to light up: no transaction, which would only disturb the editor.
+  if (same && (fixed ?? []).length === 0) return
   view.dispatch({
     effects: [watchMarks.of(marks.map(({ from, to }) => ({ from, to }))), ...(fixed ?? []).map(({ from, to }) => flashRange.of({ from, to }))]
   })
