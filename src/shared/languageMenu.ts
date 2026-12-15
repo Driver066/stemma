@@ -1,5 +1,7 @@
 import {
-  CALLOUT_TYPES,
+  calloutEntries,
+  BACKGROUND_ENTRIES,
+  MORE_STYLES,
   CHEMISTRY_ENTRIES,
   NOTE_CHEMISTRY_ENTRIES,
   CPP_TEMPLATES,
@@ -352,9 +354,11 @@ function markdownMenu({ t, locale, settings, context, platform }: MenuInput): Me
       kind: 'submenu',
       label: t('langMenu.md.format'),
       items: [
-        ...withKeys(inserts(['md.bold', 'md.italic', 'md.strike', 'md.highlight', 'md.code'], locale), platform),
+        ...withKeys(inserts(['md.bold', 'md.italic', 'md.underline', 'md.strike', 'md.highlight', 'md.code'], locale), platform),
         { kind: 'submenu', label: t('editorMenu.textColor'), items: inserts([...TEXT_COLOR_ENTRIES, null, 'md.color.none'], locale) },
-        ...withKeys(inserts(['md.center', null, 'md.link', 'md.wikilink', 'md.embed', 'md.footnote'], locale), platform)
+        { kind: 'submenu', label: t('editorMenu.background'), items: inserts([...BACKGROUND_ENTRIES, null, 'md.background.none'], locale) },
+        { kind: 'submenu', label: t('editorMenu.moreStyles'), items: inserts(MORE_STYLES.filter((id) => id !== 'md.strike'), locale) },
+        ...withKeys(inserts(['md.center', null, 'md.link', 'md.wikilink', 'md.embed', 'md.footnote', 'md.inlineFootnote', 'md.break', 'md.blockId'], locale), platform)
       ]
     },
     {
@@ -378,7 +382,7 @@ function markdownMenu({ t, locale, settings, context, platform }: MenuInput): Me
     {
       kind: 'submenu',
       label: 'Callout',
-      items: inserts(CALLOUT_TYPES.map(({ type }) => `md.callout.${type}`), locale)
+      items: inserts(calloutEntries(settings.calloutTypes), locale)
     },
     {
       kind: 'submenu',

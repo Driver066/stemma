@@ -8,6 +8,9 @@
  * `text`, and `${VISUAL}` the text that was selected.
  */
 
+import { createTranslator } from './i18n'
+import type { MessageKey } from './i18n'
+import { BUILT_IN_CALLOUTS, isCalloutId } from './calloutTypes'
 import { TEXT_COLORS } from './textColors'
 
 /** A name in both interface languages. */
@@ -46,7 +49,9 @@ export type FormatAction =
    * Gives the selected text a color of `shared/textColors.ts`, or with
    * null takes its color away. The same color again takes it away too.
    */
-  | { kind: 'color'; color: string | null }
+  | { kind: 'color'; color: string | null; background?: boolean }
+  | { kind: 'clear' }
+  | { kind: 'blockId' }
   /** Centers the paragraphs of the selection (`shared/centered.ts`), or makes them plain again. */
   | { kind: 'center' }
   /** Starts a new drawing (an Excalidraw board), embedded where the cursor is and opened beside to draw in. */
@@ -88,6 +93,7 @@ export type BarIconName =
   | 'bold' | 'italic' | 'strike' | 'underline' | 'highlight' | 'code' | 'mono'
   | 'heading' | 'section' | 'bullet' | 'ordered' | 'task' | 'quote' | 'callout'
   | 'link' | 'image' | 'table' | 'codeBlock' | 'hr'
+  | 'more' | 'insert' | 'background' | 'sup' | 'sub' | 'keyboard' | 'clear' | 'break' | 'comment' | 'drawing'
   | 'environment' | 'reference' | 'center' | 'textColor'
 
 /** How a button looks: a glyph in a style, math typeset by KaTeX, a drawn icon, a color, or a short name. */
@@ -96,7 +102,8 @@ export type BarIcon =
   | { math: string }
   | { icon: BarIconName }
   /** A dot of one of the text colors, by its id. */
-  | { swatch: string }
+  | { swatch: string; background?: boolean }
+  | { callout: string }
   /** The start of the aid's name, for an aid with no picture of its own. */
   | { short: true }
 
@@ -111,7 +118,12 @@ function add(id: string, en: string, zh: string, action: FormatAction, syntax?: 
 }
 
 export function formatEntry(id: string): FormatEntry | undefined {
-  return byId.get(id)
+  const entry = byId.get(id)
+  if (entry || !id.startsWith('md.callout.')) return entry
+  // User-defined kinds are data, not permanent entries in the shared registry.
+  const type = id.slice('md.callout.'.length)
+  if (!isCalloutId(type)) return undefined
+  return { id, label: { en: type, zh: type }, action: { kind: 'callout', type }, syntax: `> [!${type}]` }
 }
 
 // ---------------------------------------------------------------------------
@@ -120,6 +132,21 @@ export function formatEntry(id: string): FormatEntry | undefined {
 
 add('md.bold', 'Bold', '粗体', { kind: 'wrap', before: '**', after: '**' }, '**text**')
 add('md.italic', 'Italic', '斜体', { kind: 'wrap', before: '*', after: '*' }, '*text*')
+export const HTML_STYLES = [
+  ['underline', 'u', 'Underline', '下划线'],
+  ['sup', 'sup', 'Text Superscript', '文字上标'],
+  ['sub', 'sub', 'Text Subscript', '文字下标'],
+  ['small', 'small', 'Small Text', '小号文字'],
+  ['kbd', 'kbd', 'Keyboard Key', '键帽']
+] as const
+for (const [id, tag, en, zh] of HTML_STYLES) {
+  add(`md.${id}`, en, zh, { kind: 'wrap', before: `<${tag}>`, after: `</${tag}>` }, `<${tag}>text</${tag}>`)
+}
+add('md.comment', 'Comment', '注释', { kind: 'wrap', before: '%%', after: '%%' }, '%%text%%')
+add('md.clear', 'Clear Formatting', '清除格式', { kind: 'clear' })
+add('md.break', 'Line Break', '换行', { kind: 'insert', template: '<br>$0', selected: '${VISUAL}<br>$0' }, '<br>')
+add('md.inlineFootnote', 'Inline Footnote', '行内脚注', { kind: 'insert', template: '^[$1]$0', selected: '^[${VISUAL}]$0' }, '^[text]')
+add('md.blockId', 'Block ID', '块 ID', { kind: 'blockId' }, '^id')
 add('md.strike', 'Strikethrough', '删除线', { kind: 'wrap', before: '~~', after: '~~' }, '~~text~~')
 add('md.highlight', 'Highlight', '高亮', { kind: 'wrap', before: '==', after: '==' }, '==text==')
 add('md.code', 'Inline Code', '行内代码', { kind: 'wrap', before: '`', after: '`' }, '`code`')
@@ -128,6 +155,10 @@ export const TEXT_COLOR_ENTRIES: string[] = TEXT_COLORS.map(({ id, label }) =>
   add(`md.color.${id}`, label.en, label.zh, { kind: 'color', color: id })
 )
 add('md.color.none', 'Remove Color', '去掉颜色', { kind: 'color', color: null })
+export const BACKGROUND_ENTRIES = TEXT_COLORS.map(({ id, label }) =>
+  add(`md.background.${id}`, `${label.en} Background`, `${label.zh}背景`, { kind: 'color', background: true, color: id })
+)
+add('md.background.none', 'Remove Background', '去掉背景色', { kind: 'color', background: true, color: null })
 add('md.center', 'Center', '居中', { kind: 'center' }, '<div align="center">')
 add('md.paragraph', 'Body Text', '正文', { kind: 'line', style: 'paragraph' })
 for (let level = 1; level <= 6; level++) {
@@ -183,6 +214,15 @@ export const CALLOUT_TYPES: { type: string; label: Label }[] = [
 ]
 for (const { type, label } of CALLOUT_TYPES) {
   add(`md.callout.${type}`, label.en, label.zh, { kind: 'callout', type }, `> [!${type}]`)
+}
+
+// Keep the small callout menu, but let every built-in kind be pinned by name.
+const en = createTranslator('en')
+const zh = createTranslator('zh-CN')
+for (const type of Object.keys(BUILT_IN_CALLOUTS)) {
+  if (byId.has(`md.callout.${type}`)) continue
+  const key = `callout.${type}` as MessageKey
+  add(`md.callout.${type}`, en(key), zh(key), { kind: 'callout', type }, `> [!${type}]`)
 }
 
 // ---------------------------------------------------------------------------
@@ -539,7 +579,38 @@ const MATH_BAR: BarItem[] = [
   { kind: 'choose', id: 'group.chemistry', label: { en: 'Chemistry', zh: '化学' }, icon: { math: '\\ce{H2O}' }, entries: CHEMISTRY_ENTRIES }
 ]
 
-export const MARKDOWN_BAR: BarItem[] = [
+export function calloutEntries(custom: readonly { id: string }[]): string[] {
+  return [...new Set([...CALLOUT_TYPES.map(({ type }) => type), ...custom.map(({ id }) => id)])].map((type) => `md.callout.${type}`)
+}
+
+export const MORE_STYLES = ['md.strike', 'md.sup', 'md.sub', 'md.small', 'md.kbd', null, 'md.comment', 'md.clear']
+const NOTE_INSERTS = [
+  'md.table', 'md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp', null,
+  'md.hr', 'md.break', 'md.footnote', 'md.inlineFootnote', 'md.blockId', null, 'md.drawing'
+]
+
+// Keep the former single buttons and menus available to saved layouts.
+export const MARKDOWN_TOOLS: BarItem[] = [
+  { kind: 'button', entry: 'md.underline', icon: icon('underline') },
+  { kind: 'button', entry: 'md.sup', icon: icon('sup') },
+  { kind: 'button', entry: 'md.sub', icon: icon('sub') },
+  { kind: 'button', entry: 'md.small', icon: { text: 'Aᴀ' } },
+  { kind: 'button', entry: 'md.kbd', icon: icon('keyboard') },
+  { kind: 'button', entry: 'md.comment', icon: icon('comment') },
+  { kind: 'button', entry: 'md.clear', icon: icon('clear') },
+  { kind: 'button', entry: 'md.break', icon: icon('break') },
+  { kind: 'button', entry: 'md.drawing', icon: icon('drawing') },
+  { kind: 'button', entry: 'md.blockId', icon: { text: '^id', style: 'mono' } },
+  { kind: 'button', entry: 'md.footnote', icon: { text: '[¹]' } },
+  { kind: 'button', entry: 'md.inlineFootnote', icon: { text: '^[]', style: 'mono' } },
+  { kind: 'choose', id: 'group.more', label: { en: 'More Formatting', zh: '更多格式' }, icon: icon('more'), entries: MORE_STYLES },
+  { kind: 'choose', id: 'group.background', label: { en: 'Background Color', zh: '背景色' }, icon: icon('background'), entries: [...BACKGROUND_ENTRIES, null, 'md.background.none'] },
+  { kind: 'choose', id: 'group.lists', label: { en: 'Lists', zh: '列表' }, icon: icon('bullet'), entries: ['md.bullet', 'md.ordered', 'md.task'] },
+  { kind: 'choose', id: 'group.insert', label: { en: 'Insert', zh: '插入' }, icon: icon('insert'), entries: NOTE_INSERTS },
+  {
+    kind: 'choose', id: 'group.math', label: { en: 'Common Math', zh: '常用公式' }, icon: { math: '\\footnotesize\\dfrac{x}{y}' },
+    entries: MATH_BAR.flatMap((item) => item.kind === 'button' ? [item.entry] : item.kind === 'choose' && item.id === 'group.calculus' ? [null, ...item.entries] : [])
+  },
   { kind: 'button', entry: 'md.bold', icon: icon('bold') },
   { kind: 'button', entry: 'md.italic', icon: icon('italic') },
   { kind: 'button', entry: 'md.strike', icon: icon('strike') },
@@ -553,13 +624,12 @@ export const MARKDOWN_BAR: BarItem[] = [
     entries: [...TEXT_COLOR_ENTRIES, null, 'md.color.none']
   },
   { kind: 'button', entry: 'md.center', icon: icon('center') },
-  { kind: 'separator' },
   {
     kind: 'choose',
     id: 'group.heading',
-    label: { en: 'Heading', zh: '标题' },
+    label: { en: 'Paragraph and Heading', zh: '段落与标题' },
     icon: icon('heading'),
-    entries: ['md.paragraph', null, 'md.h1', 'md.h2', 'md.h3', 'md.h4', 'md.h5', 'md.h6']
+    entries: ['md.paragraph', null, 'md.h1', 'md.h2', 'md.h3', 'md.h4', 'md.h5', 'md.h6', null, 'md.center']
   },
   { kind: 'button', entry: 'md.bullet', icon: icon('bullet') },
   { kind: 'button', entry: 'md.ordered', icon: icon('ordered') },
@@ -570,9 +640,8 @@ export const MARKDOWN_BAR: BarItem[] = [
     id: 'group.callout',
     label: { en: 'Callout', zh: 'Callout' },
     icon: icon('callout'),
-    entries: CALLOUT_TYPES.map(({ type }) => `md.callout.${type}`)
+    entries: calloutEntries([])
   },
-  { kind: 'separator' },
   { kind: 'button', entry: 'md.link', icon: icon('link') },
   { kind: 'button', entry: 'md.wikilink', icon: { text: '[[]]', style: 'mono' } },
   { kind: 'button', entry: 'md.embed', icon: icon('image') },
@@ -585,11 +654,22 @@ export const MARKDOWN_BAR: BarItem[] = [
     entries: ['md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp']
   },
   { kind: 'button', entry: 'md.hr', icon: icon('hr') },
-  { kind: 'separator' },
   { kind: 'button', entry: 'md.inlineMath', icon: { text: '$', style: 'serif' } },
   { kind: 'button', entry: 'md.blockMath', icon: { text: '$$', style: 'serif' } },
   ...MATH_BAR.map((item) => (item.kind === 'choose' && item.entries === CHEMISTRY_ENTRIES ? { ...item, entries: NOTE_CHEMISTRY_ENTRIES } : item))
 ]
+
+export const MARKDOWN_BAR: BarItem[] = [
+  'md.bold', 'md.italic', 'md.underline', 'md.highlight', 'md.code', 'group.textColor', 'group.more', '|',
+  'group.heading', 'group.lists', 'md.quote', 'group.callout', '|',
+  'md.link', 'md.wikilink', 'md.embed', 'group.insert', '|',
+  'md.inlineMath', 'md.blockMath', 'group.math', 'group.greek', 'group.symbols', 'group.matrices', 'group.chemistry'
+].map((id): BarItem => {
+  if (id === '|') return { kind: 'separator' }
+  const tool = MARKDOWN_TOOLS.find((item) => item.kind === 'button' ? item.entry === id : item.kind === 'choose' && item.id === id)
+  if (!tool) throw new Error(`Unknown format button: ${id}`)
+  return tool
+})
 
 export const LATEX_BAR: BarItem[] = [
   { kind: 'button', entry: 'tex.bold', icon: icon('bold') },
@@ -755,7 +835,7 @@ export const CPP_TEMPLATES: (string | null)[] = [
   'cpp.readVector', 'cpp.sort', 'cpp.map', 'cpp.cout'
 ]
 
-/** Every aid, for tests. */
+/** All statically registered commands. */
 export function allFormatEntries(): readonly FormatEntry[] {
   return entries
 }

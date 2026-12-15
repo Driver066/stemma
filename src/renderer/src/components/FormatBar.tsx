@@ -1,10 +1,12 @@
-import { memo } from 'react'
+import { memo, useSyncExternalStore } from 'react'
 import type { MouseEvent } from 'react'
-import { describeEntry, formatEntry, labelIn } from '../../../shared/formatting'
+import { calloutEntries, describeEntry, formatEntry, labelIn } from '../../../shared/formatting'
 import type { BarIcon, BarItem } from '../../../shared/formatting'
 import { barItems, currentLayout, itemId, shortName, withoutItem } from '../../../shared/formatBarLayout'
 import type { BarKind } from '../../../shared/formatBarLayout'
 import type { ContextMenuItem } from '../../../shared/api'
+import { CALLOUT_ICONS, calloutCssColor } from '../../../shared/calloutTypes'
+import { calloutKind, subscribeCalloutKinds } from '../editor/callouts'
 import { textColorValue } from '../../../shared/textColors'
 import { openSettingsPage } from '../browser/tabs'
 import { createChannel } from '../events'
@@ -19,14 +21,24 @@ interface FormatBarProps {
   onApply(id: string): void
 }
 
+function CalloutGlyph({ type }: { type: string }) {
+  const kind = useSyncExternalStore(subscribeCalloutKinds, () => calloutKind(type))
+  return (
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden className="callout-settings-icon" style={{ color: calloutCssColor(kind.color) }}>
+      <path d={CALLOUT_ICONS[kind.icon]} />
+    </svg>
+  )
+}
+
 /** How a button looks. `name` is its name, for a button that shows the start of it. */
 export function BarIconView({ icon, name }: { icon: BarIcon; name: string }) {
+  if ('callout' in icon) return <CalloutGlyph type={icon.callout} />
   if ('math' in icon) return <Tex latex={icon.math} />
   if ('icon' in icon) {
     const Drawn = BAR_ICONS[icon.icon]
     return <Drawn size={16} />
   }
-  if ('swatch' in icon) return <span className="format-swatch" style={{ background: textColorValue(icon.swatch) }} />
+  if ('swatch' in icon) return <span className="format-swatch" style={{ background: textColorValue(icon.swatch, icon.background) }} />
   if ('short' in icon) return <span className="format-glyph format-short">{shortName(name)}</span>
   return (
     <span className="format-glyph" data-style={icon.style}>
@@ -97,7 +109,7 @@ export function openBarSettings(kind: BarKind): void {
  */
 export const FormatBar = memo(function FormatBar({ kind, onApply }: FormatBarProps) {
   const locale = useLocale()
-  const { formatBarLayout } = useSettings()
+  const { formatBarLayout, calloutTypes } = useSettings()
   const layout = formatBarLayout[kind]
   const items = barItems(kind, layout)
 
@@ -160,7 +172,7 @@ export const FormatBar = memo(function FormatBar({ kind, onApply }: FormatBarPro
             aria-haspopup="menu"
             title={name}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => void choose(item.entries, locale, onApply)}
+            onClick={() => void choose(item.id === 'group.callout' ? calloutEntries(calloutTypes) : item.entries, locale, onApply)}
             onContextMenu={(event) => {
               event.stopPropagation()
               void showMenu(event, item)

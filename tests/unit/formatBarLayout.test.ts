@@ -52,6 +52,32 @@ describe('the layouts of the format bar', () => {
     expect(isDefaultLayout('markdown', ['md.bold'])).toBe(false)
   })
 
+  it('keeps the default compact and still reads previously saved buttons', () => {
+    const ids = defaultLayout('markdown').filter((id) => id !== SEPARATOR_ID)
+    expect(ids).toHaveLength(22)
+    expect(ids.slice(0, 3)).toEqual(['md.bold', 'md.italic', 'md.underline'])
+    const legacy = ['md.strike', 'md.center', '|', 'md.task', 'md.table', 'group.codeBlock', 'math.frac', 'group.calculus']
+    expect(barItems('markdown', legacy).map(itemId)).toEqual(legacy)
+    expect(barChoices('markdown').map(({ id }) => id)).toEqual(expect.arrayContaining([
+      'md.inlineFootnote', 'md.footnote', 'md.blockId', 'md.drawing', 'md.background.blue', 'md.callout.lemma'
+    ]))
+    expect(barChoices('latex').map(({ id }) => id)).toEqual(expect.arrayContaining([
+      'tex.smallcaps', 'tex.item', 'tex.newline', 'tex.newpage'
+    ]))
+    expect(barChoice('latex', 'chem.structure')).toBeUndefined()
+    expect(barChoice('markdown', 'tex.underline')).toBeUndefined()
+  })
+
+  it('offers custom callouts without mutating the catalog or duplicating overrides', () => {
+    const custom = ['实验', 'note'].map((id) => ({ id, color: 'blue', icon: 'flask' } as const))
+    const ids = barChoices('markdown', custom).map(({ id }) => id)
+    expect(ids).toContain('md.callout.实验')
+    expect(ids.filter((id) => id === 'md.callout.note')).toHaveLength(1)
+    expect(barChoices('markdown').some(({ id }) => id === 'md.callout.实验')).toBe(false)
+    expect(barItems('markdown', ['md.callout.实验', 'md.callout.bad]']).map(itemId)).toEqual(['md.callout.实验'])
+    expect(barChoice('latex', 'md.callout.实验')).toBeUndefined()
+  })
+
   it('moves and takes off buttons', () => {
     expect(movedItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a'])
     expect(movedItem(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b'])
