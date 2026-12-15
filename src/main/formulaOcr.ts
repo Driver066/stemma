@@ -167,7 +167,7 @@ export async function formulaOcrStatus(settings: Settings): Promise<OcrStatus> {
 }
 
 /** The request being worked on, which a cancel stops. */
-let working: { cancel: () => void } | null = null
+let working: { owner: number | undefined; cancel: () => void } | null = null
 
 /**
  * Recognizes the math in a PNG picture. `progress` hears when the model is
@@ -176,7 +176,9 @@ let working: { cancel: () => void } | null = null
 export async function recognizeFormula(
   data: Uint8Array,
   settings: Settings,
-  progress: (state: OcrProgress) => void
+  progress: (state: OcrProgress) => void,
+  /** The window that asks, whose cancel stops it. */
+  owner?: number
 ): Promise<OcrAnswer> {
   working?.cancel()
   // Known as the request being worked on from the start, so that a cancel while Python starts stops it too.
@@ -185,6 +187,7 @@ export async function recognizeFormula(
   let cancelled = false
   let stopBridge: () => void = () => {}
   const mine = {
+    owner,
     cancel: () => {
       cancelled = true
       stopBridge()
@@ -244,9 +247,10 @@ function toAnswer(message: Message, python: string, wanted: OcrEngineChoice): Oc
   return { ok: false, reason: 'failed', error: String(message.error ?? ''), engine: engines([message.engine])[0] }
 }
 
-/** Stops the picture being recognized, if one is. */
-export function cancelFormulaOcr(): void {
-  working?.cancel()
+/** Stops the picture being recognized, if one is: with an `owner`, only when that window asked for it. */
+export function cancelFormulaOcr(owner?: number): void {
+  if (!working || (owner !== undefined && working.owner !== owner)) return
+  working.cancel()
   working = null
 }
 

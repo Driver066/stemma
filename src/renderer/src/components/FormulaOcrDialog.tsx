@@ -53,6 +53,8 @@ function Recognizer({ request }: { request: OcrRequest }) {
   /** Counts the pictures given, so that a late answer for an earlier one is dropped. */
   const attempt = useRef(0)
   const alive = useRef(true)
+  /** Counts the pictures given, before they are prepared. */
+  const given = useRef(0)
   useEffect(() => {
     // Set again on setup, as StrictMode runs setup, cleanup and setup once more.
     alive.current = true
@@ -97,9 +99,14 @@ function Recognizer({ request }: { request: OcrRequest }) {
 
   const takePicture = useCallback(
     async (data: Uint8Array | Blob, type?: string) => {
+      // Counted before it is prepared: a picture given later wins, whichever is ready first.
+      const mine = ++given.current
       try {
         const prepared = await preparePicture(data, type)
-        if (!alive.current) return
+        if (!alive.current || given.current !== mine) {
+          URL.revokeObjectURL(prepared.url)
+          return
+        }
         setPicture((old) => {
           if (old) URL.revokeObjectURL(old.url)
           return prepared

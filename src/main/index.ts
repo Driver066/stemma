@@ -960,9 +960,10 @@ function registerIpc(): void {
   ipcMain.handle(IPC.formulasOcrStatus, () => formulaOcrStatus(settings))
   ipcMain.handle(IPC.formulasRecognize, (event, png: unknown) => {
     if (!(png instanceof Uint8Array)) throw new Error('A picture is needed.')
-    return recognizeFormula(png, settings, progressTo(event.sender, IPC.formulasRecognizeProgress))
+    return recognizeFormula(png, settings, progressTo(event.sender, IPC.formulasRecognizeProgress), event.sender.id)
   })
-  ipcMain.on(IPC.formulasRecognizeCancel, () => cancelFormulaOcr())
+  // A window stops only what it asked for itself.
+  ipcMain.on(IPC.formulasRecognizeCancel, (event) => cancelFormulaOcr(event.sender.id))
   ipcMain.handle(IPC.formulasScreenshot, () => takeScreenshot())
   ipcMain.handle(IPC.formulasClipboardPicture, () => clipboardPicture())
 
