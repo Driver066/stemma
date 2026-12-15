@@ -10343,6 +10343,28 @@ mark.links-match {
   color: var(--text-muted);
 }
 
+/* ---- A box drawn round math on a PDF page ------------------------------- */
+
+.pdf-region-picker {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.pdf-region-box {
+  position: absolute;
+  border: 1.5px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
+
+.pdf-pick-formula svg {
+  width: 14px;
+  height: 14px;
+}
+
 /* The PDF toolbox: pages of PDFs and pictures to put in order, turn, delete and save. */
 .pdf-toolbox {
   display: flex;
