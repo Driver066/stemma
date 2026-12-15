@@ -265,6 +265,17 @@ describe('units in the calculator', () => {
     expect(Date.now() - started).toBeLessThan(1000)
   })
 
+  it('puts a leading minus on the whole of a quantity in several units', () => {
+    expect(value('-5 ft 11 in to cm')).toBeCloseTo(-180.34, 10)
+    expect(value('3 m - 5 ft 11 in to cm')).toBeCloseTo(300 - 180.34, 10)
+    const shown = outcome('-100 cm to ft in').quantity!.parts!.map((part) => `${part.value} ${part.unit}`).join(' ')
+    expect(value(`${shown} to cm`)).toBeCloseTo(-100, 8)
+  })
+
+  it('counts the turns of a constant in Hz', () => {
+    expect(value('K_J * 1 V to rad/s') / value('K_J * 1 V to Hz')).toBeCloseTo(2 * Math.PI, 10)
+  })
+
   it('takes a remainder by an angle as an angle', () => {
     expect(value('sin(1 mod (30 deg))')).toBeCloseTo(value('sin((1 rad) mod (30 deg))'), 12)
   })

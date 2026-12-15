@@ -2002,9 +2002,16 @@ function withScales(conversion: Conversion): Conversion {
 function quantityTokens(text: string): Token[] {
   const tokens = tokenize(unitSpelling(text))
   const out: Token[] = []
+  // Whether the run of terms began after a minus: -5 ft 11 in is -(5 ft + 11 in), so 5 ft - 11 in after it.
+  let negative = false
   tokens.forEach((token, index) => {
     const [before, unit] = [tokens[index - 2], tokens[index - 1]]
-    if (token.kind === 'number' && unit?.kind === 'name' && unitNamed(unit.text) && before?.kind === 'number') out.push({ kind: 'op', text: '+' })
+    if (token.kind === 'number' && unit?.kind === 'name' && unitNamed(unit.text) && before?.kind === 'number') {
+      out.push({ kind: 'op', text: negative ? '-' : '+' })
+    } else if (token.kind === 'number') {
+      const sign = tokens[index - 1]
+      negative = sign?.kind === 'op' && sign.text === '-'
+    }
     out.push(token)
   })
   return out
@@ -2266,6 +2273,12 @@ function turnsOf(node: Node, context: Context = NO_VARIABLES): { angle: number; 
   switch (node.kind) {
     case 'name': {
       const unit = unitNamed(node.name)
+      if (!unit && node.name !== ANS && node.name.toLowerCase() !== 'ans' && !context.variables.has(node.name)) {
+        // A constant in Hz, as K_J in Hz/V, counts turns as its unit does.
+        const si = constantNamed(node.name)?.si
+        const declared = si && si !== '1' ? unitExpression(si) : null
+        return declared ? turnsOf(declared) : { angle: 0, cycles: 0 }
+      }
       return { angle: angleUnits(unit), cycles: unit?.cycles ? (unit.power ?? 1) : 0 }
     }
     case 'negate':
