@@ -55,6 +55,21 @@ function withoutCodeBlocks(text: string): string {
   return lines.filter((_, i) => !code[i]).join('\n')
 }
 
+const CODE_SPAN = /(`+)(?!`)[^\n]*?[^`]\1(?!`)|`[^`\n]`/g
+
+/** Text changed by `change` with its code blocks and spans out of its reach, and put back after. */
+function withCodeHidden(text: string, change: (text: string) => string): string {
+  const kept: string[] = []
+  const hide = (code: string): string => {
+    kept.push(code)
+    return `\u0000${kept.length - 1}\u0000`
+  }
+  const lines = text.split('\n')
+  const code = codeLines(lines)
+  const hidden = lines.map((line, i) => (code[i] ? hide(line) : line.replace(CODE_SPAN, hide))).join('\n')
+  return change(hidden).replace(/\u0000(\d+)\u0000/g, (_, index: string) => kept[Number(index)])
+}
+
 /** For each line, whether it belongs to a code block, its fences included. */
 function codeLines(lines: readonly string[]): boolean[] {
   const code: boolean[] = []
@@ -108,14 +123,17 @@ function headingAt(lines: readonly string[], i: number): { level: number; text: 
 export function countedTextWithout(text: string, skip: readonly Skip[]): string {
   let counted = countedText(text)
   if (skip.includes('code')) {
-    counted = withoutCodeBlocks(counted).replace(/(`+)(?!`)[^\n]*?[^`]\1(?!`)|`[^`\n]`/g, ' ')
+    counted = withoutCodeBlocks(counted).replace(CODE_SPAN, ' ')
   }
   if (skip.includes('math')) {
-    counted = counted
-      .replace(/\$\$[\s\S]*?\$\$/g, ' ')
-      .replace(/\\\[[\s\S]*?\\\]/g, ' ')
-      .replace(/\\\([\s\S]*?\\\)/g, ' ')
-      .replace(/(?<![\\$])\$(?=\S)(?:\\.|[^$\n\\])+?(?<=\S)\$(?!\d)/g, ' ')
+    // A $ in code, counted or not, is no math: `$x$`, or $$ in a fenced example.
+    counted = withCodeHidden(counted, (text) =>
+      text
+        .replace(/\$\$[\s\S]*?\$\$/g, ' ')
+        .replace(/\\\[[\s\S]*?\\\]/g, ' ')
+        .replace(/\\\([\s\S]*?\\\)/g, ' ')
+        .replace(/(?<![\\$])\$(?=\S)(?:\\.|[^$\n\\])+?(?<=\S)\$(?!\d)/g, ' ')
+    )
   }
   const lines = counted.split('\n')
   if (skip.includes('quotes')) {

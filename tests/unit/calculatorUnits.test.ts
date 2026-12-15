@@ -215,6 +215,14 @@ describe('units in the calculator', () => {
     expect(value('1 rev/s to Hz rpm')).toBeCloseTo(1, 12)
   })
 
+  it('keeps the turns of rad2, of a percent and of every argument of a statistic', () => {
+    expect(value('1 rad2/s2 to Hz2')).toBeCloseTo(value('1 rad^2/s^2 to Hz^2'), 12)
+    expect(value('1 rad2/s2 to Hz2')).toBeCloseTo(1 / (4 * Math.PI ** 2), 12)
+    expect(value('(1 Hz)% to rad/s')).toBeCloseTo(0.02 * Math.PI, 12)
+    expect(value('sin(mean(0, 30 deg))')).toBeCloseTo(Math.sin(Math.PI / 12), 12)
+    expect(value('sin(mean(30 deg, 0))')).toBeCloseTo(Math.sin(Math.PI / 12), 12)
+  })
+
   it('reads min as minutes in a quantity with no `to`, and as the function before a bracket', () => {
     expect(value('90 min')).toBe(5400)
     expect(value('90 min * 2')).toBe(10800)

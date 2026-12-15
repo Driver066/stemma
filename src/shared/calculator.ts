@@ -2172,6 +2172,11 @@ function exponentOf(node: Node): number {
   }
 }
 
+/** How many angles a unit is: 1 for rad, 2 for rad2, 0 for m. */
+function angleUnits(unit: Unit | undefined): number {
+  return unit?.angle ? (unit.power ?? 1) : 0
+}
+
 /**
  * The power of angles in a quantity: 1 for 30°, 30 deg, 1 rad or asin(0.5);
  * 2 for rad^2; -1 for m/rad; 0 for a plain number, which a function of
@@ -2180,13 +2185,13 @@ function exponentOf(node: Node): number {
 function degreePower(node: Node): number {
   switch (node.kind) {
     case 'name':
-      return unitNamed(node.name)?.angle ? 1 : 0
+      return angleUnits(unitNamed(node.name))
     case 'call': {
       const kind = FUNCTIONS[node.fn]?.angle
       if (kind === 'out') return 1
       if (kind === 'in' || node.distribution || node.args.length === 0) return 0
-      // What keeps the unit of its argument, as abs, round, max or mean; roots take a part of it.
-      const inner = degreePower(node.args[0])
+      // What keeps the unit of its arguments, as abs, round, max or mean; roots take a part of it.
+      const inner = node.args.map(degreePower).find((power) => power !== 0) ?? 0
       return node.fn === 'sqrt' ? inner / 2 : node.fn === 'cbrt' ? inner / 3 : inner
     }
     case 'postfix':
@@ -2225,10 +2230,16 @@ function turnsOf(node: Node): { angle: number; cycles: number } {
   switch (node.kind) {
     case 'name': {
       const unit = unitNamed(node.name)
-      return { angle: unit?.angle ? 1 : 0, cycles: unit?.cycles ? 1 : 0 }
+      return { angle: angleUnits(unit), cycles: unit?.cycles ? (unit.power ?? 1) : 0 }
     }
     case 'negate':
       return turnsOf(node.operand)
+    case 'postfix': {
+      // (1 Hz)% is still in turns, and 30° an angle.
+      const inner = turnsOf(node.operand)
+      if (node.op === '%') return inner
+      return node.op === '°' ? { angle: inner.angle + 1, cycles: inner.cycles } : { angle: 0, cycles: 0 }
+    }
     case 'call': {
       // What keeps the unit of its argument, as abs, round, max or mean; roots take a part of it.
       if (FUNCTIONS[node.fn]?.angle !== undefined || node.distribution || node.args.length === 0) return { angle: 0, cycles: 0 }

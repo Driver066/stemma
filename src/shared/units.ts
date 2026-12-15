@@ -28,6 +28,8 @@ export interface Unit {
   angle?: boolean
   /** Turns a time, as Hz and rpm count: one turn, 2π rad, each. */
   cycles?: boolean
+  /** The power a unit written as m2 or rad2 raises its base to: 2; 1 when left out. */
+  power?: number
 }
 
 const dim = (m = 0, kg = 0, s = 0, A = 0, K = 0, mol = 0, cd = 0): Dimension => [m, kg, s, A, K, mol, cd]
@@ -255,7 +257,10 @@ export function unitNamed(name: string): Unit | undefined {
         name: `${base.name}${SUPERSCRIPT[power]}`,
         factor: base.factor ** power,
         dimension: base.dimension.map((p) => p * power),
-        latex: `${base.latex}^{${power}}`
+        latex: `${base.latex}^{${power}}`,
+        angle: base.angle,
+        cycles: base.cycles,
+        power: power * (base.power ?? 1)
       }
     }
   }
