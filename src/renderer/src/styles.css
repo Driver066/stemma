@@ -899,14 +899,14 @@ body.resizing-sidebar * {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1px;
+  gap: 0;
   min-height: 26px;
 }
 
-/* A little narrower than other icon buttons, so that the right bar's thirteen tabs fit on one line at its usual width. */
+/* Narrower than other icon buttons, and without gaps, so that the right bar's fifteen tabs fit on one line at its usual width. */
 .side-tab {
   position: relative;
-  width: 21px;
+  width: 19px;
 }
 
 /* A thin line between the kinds of panel: finding the way, resources, drafts. */
