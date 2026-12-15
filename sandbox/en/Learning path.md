@@ -47,7 +47,7 @@ Every feature in the sandbox has a page of Exercises. Each exercise is checked b
 26. [[Exercises - Drawing]]: drawing boards, embedding them, Obsidian's boards, the drawing draft
 27. [[Exercises - Timer]]: the stopwatch and laps, countdowns, pomodoros, the status bar and notifications
 28. [[Exercises - To-Do]]: adding and grouping tasks, days due, ticking off, quick capture
-29. [[Exercises - Browser]]: browsing, find, the search engine and ad blocking
+29. [[Exercises - Browser]]: browsing, find, the search engine, ad blocking and the web panel of the side bars
 30. [[Exercises - Browser shortcuts]]: the address bar, find, reload, back and forward
 
 ## Stage 5: if you need them

@@ -92,7 +92,10 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'palette:tag',
   'palette:line',
   /** A panel of a side bar in front, by its id in `shared/panels.ts`. */
-  ...['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'timer', 'tasks'].map((panel) => `panel:${panel}`),
+  ...['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'timer', 'tasks', 'web'].map((panel) => `panel:${panel}`),
+  /** In the web panel of a side bar: a page opened from its start page, a page kept at hand. */
+  'web:open',
+  'web:keep',
   /** A timer started, by its kind; a lap taken on the stopwatch; a countdown run out. */
   'timer:stopwatch',
   'timer:countdown',

@@ -27,3 +27,14 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 > [!exercise] Ad blocking %%setting browserAdBlock = false%%
 > Under Settings > Browser turn off blocking ads and trackers, and see how the same page differs. Turn it back on afterwards: the exercise is remembered.
+
+## The web panel of the side bars
+
+> [!exercise] Open the web panel %%event panel:web%%
+> Choose View > Web Page, or click the globe in a side bar.
+
+> [!exercise] Open a page in it %%event web:open%%
+> Click a suggestion on its start page, or type an address and press Enter. Play some music, then bring another tab to the front and listen for it.
+
+> [!exercise] Keep a page %%event web:keep%%
+> In the web panel's More (⋯) menu choose Keep This Page Here, then Start Page, and find it in the list.

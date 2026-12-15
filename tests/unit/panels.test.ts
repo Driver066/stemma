@@ -24,6 +24,7 @@ describe('the default arrangement of the side bars', () => {
       'problems',
       'timer',
       'tasks',
+      'web',
       'draft-plot',
       'draft-calculator',
       'draft-chemistry',
@@ -70,7 +71,8 @@ describe('reading an arrangement', () => {
       'variables',
       'problems',
       'timer',
-      'tasks'
+      'tasks',
+      'web'
     ])
     expect(layout.hidden).toEqual(['links'])
   })
