@@ -21,7 +21,7 @@ const FILLER =
   'Conservation of energy says that the total energy of an isolated system stays the same over time. ' +
   'Energy can be neither created nor destroyed, only changed from one form to another, which is why it is so useful in mechanics problems. '
 
-const ARTICLE = `<!doctype html><html><head><title>Energy and mass | Physics notes</title>
+const ARTICLE = `<!doctype html><html><head><base href="/assets/"><title>Energy and mass | Physics notes</title>
 <meta name="author" content="Ada Lovelace"><meta property="article:published_time" content="2024-03-05T10:00:00Z"></head>
 <body>
 <nav><a href="/">Home</a> <a href="/about">About</a> <a href="/contact">Contact</a></nav>
@@ -34,7 +34,7 @@ const ARTICLE = `<!doctype html><html><head><title>Energy and mass | Physics not
 <table><tr><th>Quantity</th><th>Unit</th></tr><tr><td>Energy</td><td>J</td></tr><tr><td>Mass</td><td>kg</td></tr></table>
 <pre><code class="language-python">print(6.67e-11)
 </code></pre>
-<p><img src="/dot.png" alt="A red dot"> ${FILLER}</p>
+<p><img src="dot.png" alt="A red dot"> ${FILLER}</p>
 <p>${FILLER}${FILLER}</p>
 </article>
 <footer>Copyright</footer>
@@ -43,7 +43,7 @@ const ARTICLE = `<!doctype html><html><head><title>Energy and mass | Physics not
 
 test.beforeAll(async () => {
   server = http.createServer((request, response) => {
-    if (request.url === '/dot.png') {
+    if (request.url === '/assets/dot.png') {
       response.writeHead(200, { 'Content-Type': 'image/png' }).end(PNG)
       return
     }
@@ -139,6 +139,6 @@ test('clips only what is selected, and leaves pictures on the web when told to',
   expect(note).toContain('$K = \\tfrac{1}{2} m v^2$')
   expect(note).toContain('| Quantity | Unit |')
   expect(note).not.toContain('Einstein')
-  expect(note).toContain(`![A red dot](${origin}/dot.png)`)
+  expect(note).toContain(`![A red dot](${origin}/assets/dot.png)`)
   await expect(fs.access(path.join(workspace, 'dot.png'))).rejects.toThrow()
 })

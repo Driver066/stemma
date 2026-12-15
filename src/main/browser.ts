@@ -142,14 +142,6 @@ function showPageMenu(contents: WebContents, params: Electron.ContextMenuParams)
       { label: t('browser.recognizeImage'), click: () => void recognizePicture(contents, source, contents.getURL()) }
     )
   }
-  if (!params.isEditable && !params.linkURL && params.mediaType !== 'image') {
-    separate()
-    const selection = params.selectionText.trim() !== ''
-    template.push({
-      label: t(selection ? 'browser.clipSelection' : 'browser.clipPage'),
-      click: () => sendFor(contents, BROWSER_IPC.clip, contents.id)
-    })
-  }
   if (params.isEditable) {
     separate()
     template.push(
@@ -170,6 +162,14 @@ function showPageMenu(contents: WebContents, params: Electron.ContextMenuParams)
       { label: t('browser.reload'), click: () => contents.reload() }
     )
   }
+  if (!params.isEditable && !params.linkURL && params.mediaType !== 'image') {
+    separate()
+    const selection = params.selectionText.trim() !== ''
+    template.push({
+      label: t(selection ? 'browser.clipSelection' : 'browser.clipPage'),
+      click: () => sendFor(contents, BROWSER_IPC.clip, contents.id)
+    })
+  }
   const fromExtensions = extensions.getContextMenuItems(contents, params)
   if (fromExtensions.length > 0) {
     separate()
@@ -182,6 +182,31 @@ function showPageMenu(contents: WebContents, params: Electron.ContextMenuParams)
 
 /** The most that one download for a clipped page may be. */
 const MAX_RESOURCE_BYTES = 25 * 1024 * 1024
+
+/** The body of `response`, or null once it is longer than `limit`: read bit by bit, so that a long one is never held whole. */
+async function readAtMost(response: Response, limit: number): Promise<Uint8Array | null> {
+  if (!response.body) return new Uint8Array(await response.arrayBuffer())
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.length
+    if (size > limit) {
+      void reader.cancel()
+      return null
+    }
+    chunks.push(value)
+  }
+  const data = new Uint8Array(size)
+  let at = 0
+  for (const chunk of chunks) {
+    data.set(chunk, at)
+    at += chunk.length
+  }
+  return data
+}
 
 /** Downloads `url` in the browser's session, or decodes it when it is a data address. */
 async function fetchResource(url: string, referrer: string): Promise<FetchedResource | null> {
@@ -200,9 +225,8 @@ async function fetchResource(url: string, referrer: string): Promise<FetchedReso
     if (!response.ok) return null
     const length = Number(response.headers.get('content-length'))
     if (length > MAX_RESOURCE_BYTES) return null
-    const data = new Uint8Array(await response.arrayBuffer())
-    if (data.length > MAX_RESOURCE_BYTES) return null
-    return { url, type: response.headers.get('content-type') ?? '', data }
+    const data = await readAtMost(response, MAX_RESOURCE_BYTES)
+    return data ? { url, type: response.headers.get('content-type') ?? '', data } : null
   } catch {
     return null
   }

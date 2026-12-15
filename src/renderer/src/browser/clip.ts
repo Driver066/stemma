@@ -185,9 +185,10 @@ export async function clipPage(view: ClippedView): Promise<string | null> {
   const settings = getSettings()
   const parser = new DOMParser()
   const page = parser.parseFromString(picked.html, 'text/html')
-  // Readability makes addresses absolute from the document's own address.
+  // Readability makes addresses absolute from the document's own address: the page's, as its <base> has it.
+  const from = picked.base && /^https?:/i.test(picked.base) ? picked.base : picked.url
   const base = page.createElement('base')
-  base.href = picked.url
+  base.href = from
   page.head?.prepend(base)
 
   const selected = picked.selected !== null
@@ -207,11 +208,11 @@ export async function clipPage(view: ClippedView): Promise<string | null> {
     published = found.published
     description = found.excerpt ? shortDescription(restoreMath(found.excerpt.replace(/\s+/g, ' '), picked.maths)) : null
   }
-  const body = parser.parseFromString(`<!doctype html><html><head><base href="${picked.url.replace(/"/g, '&quot;')}"></head><body></body></html>`, 'text/html')
+  const body = parser.parseFromString(`<!doctype html><html><head><base href="${from.replace(/"/g, '&quot;')}"></head><body></body></html>`, 'text/html')
   body.body.innerHTML = content
   if (selected) markMath(body.body, body)
   separateDisplayMath(body.body, body, picked.maths)
-  absoluteAddresses(body.body, picked.url)
+  absoluteAddresses(body.body, from)
 
   await refreshFiles()
   const folder = settings.browserClipFolder.trim().replace(/^\/+|\/+$/g, '')

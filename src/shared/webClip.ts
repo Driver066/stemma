@@ -16,6 +16,8 @@ export interface PagePicked {
   /** The TeX of each piece of math marked, by its number. */
   maths: { tex: string; display: boolean }[]
   url: string
+  /** The address relative links and pictures are read from, which a <base> of the page can change. */
+  base?: string
   title: string
 }
 
@@ -95,7 +97,7 @@ export const PAGE_SCRIPT = String.raw`(() => {
     element.removeAttribute('data-stemma-math')
     element.removeAttribute('data-stemma-drop')
   }
-  return { html: html, selected: selected, maths: maths, url: location.href, title: document.title }
+  return { html: html, selected: selected, maths: maths, url: location.href, base: document.baseURI, title: document.title }
 })()`
 
 /** The text that stands for a piece of math while the page becomes Markdown. */

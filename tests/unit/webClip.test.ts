@@ -13,6 +13,13 @@ describe('tidyMarkdown', () => {
   })
 })
 
+describe('clipToMarkdown code blocks', () => {
+  it('fences code with more backticks than any run in it', () => {
+    const markdown = clipToMarkdown('<pre><code>```\n~~~~\nx</code></pre>', new Map())
+    expect(markdown).toBe('````\n```\n~~~~\nx\n````')
+  })
+})
+
 describe('restoreMath', () => {
   const maths = [
     { tex: 'E = mc^2', display: false },

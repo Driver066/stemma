@@ -65,7 +65,9 @@ export function clipToMarkdown(html: string | Node, pictures: ReadonlyMap<string
     filter: (node) => node.nodeName === 'PRE',
     replacement(_content, node) {
       const text = (node.textContent ?? '').replace(/\n$/, '')
-      const fence = /```/.test(text) ? '~~~~' : '```'
+      // Longer than any run of backticks in the code, so that no line of it ends the block.
+      const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length))
+      const fence = '`'.repeat(Math.max(3, longest + 1))
       return `\n\n${fence}${codeLanguage(node)}\n${text}\n${fence}\n\n`
     }
   })
