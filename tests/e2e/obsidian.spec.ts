@@ -15,6 +15,12 @@ async function open(file: string): Promise<void> {
   await expect(editor(file).locator('.cm-content')).toBeVisible()
 }
 
+async function expectSaved(file: string, text: string): Promise<void> {
+  // Let autosave finish replacing the file before opening it for reading on Windows.
+  await expect(editor(file)).toHaveAttribute('data-save-state', 'saved', { timeout: 15_000 })
+  expect(await readFile(file)).toBe(text)
+}
+
 test('shows footnotes as numbers and goes to their definitions and back', async () => {
   await write(
     'HW.md',
@@ -244,7 +250,7 @@ test('shows the text of an inline footnote before its preview is clicked', async
   await preview.locator('.cm-line').first().click()
   await page.keyboard.press('End')
   await page.keyboard.type(' here')
-  await expect.poll(() => readFile('HW.md')).toBe('Claim[^ex] and a remark^[said *inline* here].\n\n[^ex]: First note.\n')
+  await expectSaved('HW.md', 'Claim[^ex] and a remark^[said *inline* here].\n\n[^ex]: First note.\n')
 })
 
 test('previews a footnote', async () => {
@@ -340,8 +346,7 @@ test('edits a footnote in its preview', async () => {
   await preview.locator('.cm-line').first().click()
   await page.keyboard.press('End')
   await page.keyboard.type(' (2nd ed.)')
-  await expect(note).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
-  await expect.poll(() => readFile('HW.md'), { timeout: 5000 }).toBe('Claim[^ex].\n\n[^ex]: Morin, p.298 (2nd ed.)\n')
+  await expectSaved('HW.md', 'Claim[^ex].\n\n[^ex]: Morin, p.298 (2nd ed.)\n')
 })
 
 test('keeps a preview whose edits cannot be saved until they are given up', async () => {
