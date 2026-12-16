@@ -270,3 +270,39 @@ test('puts the cursor on the line clicked below properties and tables', async ()
   await view.getByText('段落一').click()
   await expect(page.locator('.status-bar')).toContainText('Ln 10, Col')
 })
+
+test('uses the source note’s equation numbers and labels in expanded link contexts', async () => {
+  const source = [
+    '$$ a \\label{first} $$',
+    '',
+    'See [[hw1]] and \\eqref{first}, \\ref{later}, \\eqref{unknown}.',
+    '',
+    '$$ b \\label{second} $$',
+    '',
+    'Another paragraph.',
+    '',
+    '$$ c \\tag{K} \\label{later} $$'
+  ].join('\r\n')
+  const file = path.join(workspace, 'notes', 'week2.md')
+  await fs.writeFile(file, source)
+  await openNote('notes/hw1.md')
+  await menuCommand('show-links')
+  const links = page.getByRole('region', { name: 'Links' })
+  await links.getByRole('button', { name: 'Show more context' }).click()
+  const context = links.locator('.links-note', { hasText: 'week2' }).locator('.links-context')
+  await expect(context.locator('.links-hit')).toHaveText('hw1')
+  await expect(context.locator('.equation-ref')).toHaveText(['(1)', 'K', '(??)'])
+  await expect(context.locator('.katex-display .katex-tag')).toHaveText('(2)')
+
+  // Only the earlier part of the file changes. The same excerpt needs new numbers.
+  await fs.writeFile(file, '$$ z \\label{zero} $$\n\n' + source)
+  await expect(context.locator('.equation-ref')).toHaveText(['(2)', 'K', '(??)'])
+  await expect(context.locator('.katex-display .katex-tag')).toHaveText('(3)')
+
+  // Follow the source and check its outgoing link against the open editor.
+  await links.locator('.links-note-name', { hasText: 'week2' }).click()
+  await expect(editor('notes/week2.md').locator('.cm-content')).toBeVisible()
+  const outgoing = links.locator('.links-note', { hasText: 'hw1' }).locator('.links-context')
+  await expect(outgoing.locator('.equation-ref')).toHaveText(['(2)', 'K', '(??)'])
+  await expect(outgoing.locator('.katex-display .katex-tag')).toHaveText('(3)')
+})
