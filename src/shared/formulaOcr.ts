@@ -6,14 +6,14 @@
  * runs the model, and the page, which shows the result.
  */
 
-/** The models that can read math, best first: the order `auto` tries them in. */
+/** Automatic order for formulas alone. Mixed recognition prefers Pix2Text. */
 export const OCR_ENGINES = ['texteller', 'pix2text', 'pix2tex'] as const
 export type OcrEngine = (typeof OCR_ENGINES)[number]
 
 export const OCR_MODES = ['formula', 'mixed'] as const
 export type OcrMode = (typeof OCR_MODES)[number]
 
-/** Which model to use: one of them, or the first one installed. */
+/** Which model to use: one of them, or automatic selection by mode. */
 export const OCR_ENGINE_CHOICES = ['auto', ...OCR_ENGINES] as const
 export type OcrEngineChoice = (typeof OCR_ENGINE_CHOICES)[number]
 

@@ -25,7 +25,7 @@ Each exercise says "to do" beside its title and turns to "✓ done" once you hav
 At $t=2$, the distance is $d=3t=6$.
 
 > [!exercise] Read a whole sentence %%event formula-ocr-mixed%%
-> Open the recognizer, choose "Text and math" and click "Screenshot". Select the whole sentence above. Check that the words and both formulas appear in order in the preview.
+> Open the recognizer, choose "Text and math" and click "Screenshot". Select the whole sentence above. Check the order of both formulas and the final punctuation. If you have several models, switch Default recognition model under Settings > Math and compare the same sentence.
 
 ## Clipping web pages
 
