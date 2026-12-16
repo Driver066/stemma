@@ -77,9 +77,13 @@ describe('the sandbox', () => {
   })
 
   it('deletes at start the sandboxes of apps that are gone, and keeps those of apps still open', async () => {
-    const mine = await createSandbox('en', { source: SOURCE, temp })
-    const open = await createSandbox('en', { source: SOURCE, temp })
-    const gone = await createSandbox('en', { source: SOURCE, temp })
+    // One note per sandbox is enough to check cleanup without copying the full course three times.
+    const source = path.join(temp, 'samples')
+    await fs.mkdir(path.join(source, 'en'), { recursive: true })
+    await fs.writeFile(path.join(source, 'en', START_NOTE.en), 'Sample')
+    const mine = await createSandbox('en', { source, temp })
+    const open = await createSandbox('en', { source, temp })
+    const gone = await createSandbox('en', { source, temp })
     // A process that has ended, and one that is running: this test's parent.
     const ended = spawnSync(process.execPath, ['-e', '0']).pid
     await fs.writeFile(path.join(path.dirname(gone), 'stemma-sandbox.json'), JSON.stringify({ pid: ended }))

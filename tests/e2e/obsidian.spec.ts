@@ -15,6 +15,12 @@ async function open(file: string): Promise<void> {
   await expect(editor(file).locator('.cm-content')).toBeVisible()
 }
 
+async function expectSaved(file: string, text: string): Promise<void> {
+  // Let autosave finish replacing the file before opening it for reading on Windows.
+  await expect(editor(file)).toHaveAttribute('data-save-state', 'saved', { timeout: 15_000 })
+  expect(await readFile(file)).toBe(text)
+}
+
 test('shows footnotes as numbers and goes to their definitions and back', async () => {
   await write(
     'HW.md',
@@ -247,6 +253,23 @@ test('previews a second link to the same note right after the first', async () =
   await page.keyboard.press('Escape')
 })
 
+test('shows the text of an inline footnote before its preview is clicked', async () => {
+  await write('HW.md', 'Claim[^ex] and a remark^[said *inline*].\n\n[^ex]: First note.\n')
+  await open('HW.md')
+  const note = editor('HW.md')
+  await note.locator('.cm-line').nth(1).click()
+  await page.evaluate(() => window.stemma.settings.update({ linkPreview: 'hover' }))
+  await note.locator('.cm-footnote-widget-inline').hover()
+  const preview = page.locator('.link-preview')
+  await expect(preview.locator('.link-preview-title')).toHaveText('Footnote 2')
+  await expect(preview.locator('.cm-content')).toHaveText('said inline')
+
+  await preview.locator('.cm-line').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' here')
+  await expectSaved('HW.md', 'Claim[^ex] and a remark^[said *inline* here].\n\n[^ex]: First note.\n')
+})
+
 test('previews a footnote', async () => {
   await write('HW.md', 'Claim[^ex].\n\n[^ex]: Morin, p.298 with $v_0$\n')
   await open('HW.md')
@@ -379,8 +402,7 @@ test('edits a footnote in its preview', async () => {
   await preview.locator('.cm-line').first().click()
   await page.keyboard.press('End')
   await page.keyboard.type(' (2nd ed.)')
-  await expect(note).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
-  await expect.poll(() => readFile('HW.md'), { timeout: 5000 }).toBe('Claim[^ex].\n\n[^ex]: Morin, p.298 (2nd ed.)\n')
+  await expectSaved('HW.md', 'Claim[^ex].\n\n[^ex]: Morin, p.298 (2nd ed.)\n')
 })
 
 test('keeps a preview whose edits cannot be saved until they are given up', async () => {

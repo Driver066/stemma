@@ -4,7 +4,8 @@ Stemma reads what notes in an Obsidian vault commonly use, the same way in the e
 | --- | --- |
 | `==highlight==` | ==highlight== |
 | `%%comment%%` | Seen only while editing; left out of exports |
-| `[^1]` and `^[inline note]` | Footnotes, shown as raised numbers that lead to their text |
+| `[^1]` | Click the raised number to jump to the footnote |
+| `^[inline note]` | Write the text inside the brackets. Hold Cmd/Ctrl and hover over the raised number to read it |
 | `#tag` | A tag; typing `#` suggests the tags already in the vault |
 | `^block-id` | A block id. Link to it with `[[#^block-id]]` in this note or `[[note#^block-id]]` from another note. |
 | `<u>underline</u>`, `<br>`, `<sup>`, `<sub>` | Formatting HTML |
