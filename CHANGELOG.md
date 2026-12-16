@@ -2,7 +2,28 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1 and 0.13.2 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2 and 0.13.3 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.13.3 — Table editing, measurement analysis and text with math
+
+### Markdown tables
+
+- Drag across cells to select a range, format it or align the selected columns. Copy a column or paste a grid from a spreadsheet, even with empty cells at the end. Right-click to transpose on paste.
+- Drag handles to move rows and columns. Sort by one column to reorder whole rows, keeping the header in place. Drag the blue square to continue a sequence of numbers, labels or dates.
+- Press Enter after a table header in a quote or callout to add the separator and first row. Use the arrow keys to move between tables separated by one empty quoted line.
+- Hold Cmd (Ctrl on Windows and Linux) over a link in a rendered cell to preview the linked note, even when the link displays an alias.
+
+### Measurements
+
+- Select a column and click **Analyze** to plot the readings and see the mean, median, sample standard deviation and standard uncertainty of the mean. With `Period (s)` as the heading, `2520 ms` counts as 2.52 seconds.
+- Preview the highest, lowest, duplicate or above-average readings. **Highlight matches** saves the current matches as Markdown highlights. The plot and rules stay out of the note.
+- Use **Flash fill** to split readings into values and units or extract a field by example. Check the preview before filling the blanks. Existing entries stay in place.
+
+### Pictures, calculations and notes
+
+- Choose **Text and math** to read a paragraph from a screenshot, picture or PDF as Markdown. Automatic prefers Pix2Text for paragraphs and TexTeller for single formulas. With Pix2Text installed, you can also choose TexTeller or pix2tex to read each formula in the paragraph.
+- In the sidebar calculator, try `10 deltaF to deltaC` to convert a temperature difference. The history now displays powers as superscripts, and the minus sign stays with the exponent in scientific notation.
+- Link previews show the last result for each exercise without running checks. The block drag handle stays clear of line numbers.
 
 ## 0.13.2 — Footnote previews, block links and table navigation
 
