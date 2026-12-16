@@ -30,7 +30,10 @@ Newton's first law is also called the law of inertia
 Kepler's three laws
 
 > [!exercise] Preview a footnote %%event link-preview:footnote%%
-> Hold Cmd/Ctrl and rest the mouse on a footnote mark you wrote above: its text comes up.
+> Hold Cmd/Ctrl and hover over the raised number after Newton’s first law to see the footnote.
+
+> [!exercise] Preview the line that cites a footnote %%event link-preview:footnote-reference%%
+> Hold Cmd/Ctrl and hover over the number next to “From the Principia” to see the line about Newton’s first law.
 
 ## Tags and block ids
 

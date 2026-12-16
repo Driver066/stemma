@@ -66,6 +66,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'link-preview-nested',
   'link-preview:note',
   'link-preview:footnote',
+  'link-preview:footnote-reference',
   'link-preview:drawing',
   'link:web',
   'browser-address',
