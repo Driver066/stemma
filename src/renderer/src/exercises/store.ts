@@ -1,3 +1,4 @@
+import { findExercises } from '../../../shared/exercises'
 import type { ExerciseFacts } from '../../../shared/exercises'
 import { SHORTCUTS, keysOf } from '../../../shared/shortcuts'
 import type { Key, Shortcut } from '../../../shared/shortcuts'
@@ -45,8 +46,14 @@ export function resetFacts(): void {
 
 // ------------------------------------------------------------ Files
 
-/** The text of files that checks read, by path; null for one that could not be read. */
-const texts = new Map<string, string | null>()
+interface ExerciseFile {
+  text: string
+  /** Parsed only for notes linked from a progress list. */
+  titles?: string[]
+}
+
+/** Files read by checks and progress lists, by path. A failed read is cached as null. */
+const texts = new Map<string, ExerciseFile | null>()
 /** The reads under way, by path: a read whose number is no longer there is out of date, and dropped. */
 const reading = new Map<string, number>()
 let reads = 0
@@ -61,11 +68,11 @@ export function fileEdited(path: string): void {
   if (asked.has(path)) changed()
 }
 
-function fileText(path: string): string | null | undefined {
+function exerciseFile(path: string): ExerciseFile | null | undefined {
   asked.add(path)
   // An open file's text, saved or not, is what the user sees.
   const open = documentText(path)
-  if (open !== null) return open
+  if (open !== null) return { text: open }
   if (texts.has(path)) return texts.get(path)
   if (!reading.has(path)) {
     const read = ++reads
@@ -74,7 +81,7 @@ function fileText(path: string): string | null | undefined {
     const settle = (text: string | null): void => {
       if (started !== generation || reading.get(path) !== read) return
       reading.delete(path)
-      texts.set(path, text)
+      texts.set(path, text === null ? null : { text })
       changed()
     }
     void window.stemma.fs.read(path).then(
@@ -85,12 +92,21 @@ function fileText(path: string): string | null | undefined {
   return undefined
 }
 
+/** Count the current exercises without checking answers or writing progress. */
+export function linkedExerciseTitles(path: string): readonly string[] {
+  const file = exerciseFile(path)
+  if (!file) return []
+  return (file.titles ??= findExercises(file.text).map((exercise) => exercise.title))
+}
 
 /** Everything the checks read, as it is now. */
 export function currentFacts(): ExerciseFacts {
   return {
     ...recorded(),
-    file: fileText,
+    file: (path) => {
+      const file = exerciseFile(path)
+      return file && file.text
+    },
     files: workspaceFiles(),
     setting: (key) => (getSettings() as unknown as Record<string, unknown>)[key]
   }

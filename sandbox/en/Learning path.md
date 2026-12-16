@@ -1,5 +1,5 @@
 %%exercise-progress%%
-Every feature in the sandbox has a page of Exercises. Each exercise is checked by itself and turns green when you have done it. Below is the order we suggest: first the basics of writing notes, then math, code and output, and last chemistry and upper-level math, if you need them. The numbers after each line say how many exercises of that page you have done (they show once you have opened it).
+Every feature in the sandbox has a page of Exercises. Each exercise is checked by itself and turns green when you have done it. Below is the order we suggest: first the basics of writing notes, then math, code and output, and last chemistry and upper-level math, if you need them. Each line shows how many exercises you have done out of the current total. For example, 0/16 means the page has 16 exercises and you have yet to do any of them.
 
 > [!tip] How the exercises work
 > - Hold Cmd (Ctrl on Windows and Linux) and hover over a link below to preview the exercises and their last results. Open the note to have Stemma check your answers and record your progress.

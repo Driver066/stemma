@@ -4,9 +4,12 @@ import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { exerciseDone, findExercises } from '../../../shared/exercises'
 import type { Exercise } from '../../../shared/exercises'
-import { findWikiLinks, resolveWikiTarget } from '../../../shared/links'
+import { findWikiLinks, isNote, resolveWikiTarget } from '../../../shared/links'
 import { splitExtension } from '../../../shared/paths'
-import { currentFacts, factChanges, keepProgress, lastDone, noteProgress, progressChanges, progressScope } from '../exercises/store'
+import {
+  allProgress, currentFacts, factChanges, keepProgress, lastDone, linkedExerciseTitles,
+  noteProgress, progressChanges, progressScope
+} from '../exercises/store'
 import { t } from '../i18n'
 import { workspaceFiles } from '../links/fileIndex'
 import { notePath } from './notePath'
@@ -150,6 +153,7 @@ function build(view: EditorView, mode: ExerciseMode): DecorationSet {
     )
   }
   if (text.includes(PROGRESS_MARKER)) {
+    const history = allProgress()
     for (let number = 1; number <= state.doc.lines; number++) {
       const line = state.doc.line(number)
       if (hide && line.text.trim() === PROGRESS_MARKER && !selectionTouches(state, line.from, line.to)) {
@@ -158,11 +162,12 @@ function build(view: EditorView, mode: ExerciseMode): DecorationSet {
       }
       const link = findWikiLinks(line.text)[0]
       const target = link ? resolveWikiTarget(link.target, path, workspaceFiles()) : null
-      if (target === null) continue
-      const progress = noteProgress(progressName(target))
-      if (!progress || progress.total === 0) continue
+      if (target === null || !isNote(target)) continue
+      const titles = linkedExerciseTitles(target)
+      if (titles.length === 0) continue
+      const done = history[progressName(target)]?.done.filter((title) => titles.includes(title)) ?? []
       decorations.push(
-        Decoration.widget({ widget: new ProgressWidget(progress.done.length, progress.total), side: 2 }).range(line.to)
+        Decoration.widget({ widget: new ProgressWidget(done.length, titles.length), side: 2 }).range(line.to)
       )
     }
   }
@@ -214,22 +219,26 @@ export function exercises(mode: ExerciseMode): Extension {
         constructor(readonly view: EditorView) {
           this.decorations = build(view, mode)
           // Later, as progress can change while an editor draws itself.
+          let pending = false
           const again = (): void => {
+            if (pending) return
+            pending = true
             setTimeout(() => {
+              pending = false
               if (!this.destroyed) view.dispatch({ effects: recheck.of(null) })
             })
           }
-          if (mode === 'preview') {
-            this.stops = [progressChanges.subscribe(again)]
-            return
-          }
+          const showsProgress = (): boolean => view.state.doc.toString().includes(PROGRESS_MARKER)
           this.stops = [
-            factChanges.subscribe(again),
+            factChanges.subscribe(() => {
+              // A preview only needs file reads for its linked exercise counts.
+              if (mode !== 'preview' || showsProgress()) again()
+            }),
             progressChanges.subscribe((kind) => {
               // A note draws again when the progress is forgotten; otherwise only a
               // note that shows the progress of others does, as its own changes come
               // from drawing itself.
-              if (kind === 'reset' || view.state.doc.toString().includes(PROGRESS_MARKER)) again()
+              if (mode === 'preview' || kind === 'reset' || showsProgress()) again()
             })
           ]
         }

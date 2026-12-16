@@ -15,7 +15,7 @@ Hide closes the guide until you click Show the getting-started guide, which take
 
 ## Exercises in the sandbox
 
-Each sandbox topic has a guide and one or more exercise notes. Learning path at the top of the sandbox lists the Exercises in the order we suggest, with the number done after each one. The folder 24 Shortcuts has an exercise for each shortcut of [Keyboard shortcuts](20-shortcuts.md), in groups: practise a group when you get to its feature.
+Each sandbox topic has a guide and one or more exercise notes. Learning path at the top of the sandbox lists the Exercises in the order we suggest, with the number completed out of the current total. A page with 16 exercises shows 0/16 even before you open it. If you finished all 12 exercises in an earlier version and an update adds four, the learning path shows 12/16 right away. The folder 24 Shortcuts has an exercise for each shortcut of [Keyboard shortcuts](20-shortcuts.md), in groups: practise a group when you get to its feature.
 
 - Each exercise is a box with To do beside its title. Do what it asks just below it, in the note, or in the app: once every check holds, the box turns green and says ✓ Done.
 - The exercises that ask for keys check that the keys were pressed, and, where they name a file, that this file was in front. Keys of the menus count too, and so does doing the same from the menus or the command palette where the exercise asks for a command.
