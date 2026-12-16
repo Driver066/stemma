@@ -78,7 +78,7 @@ Insert here:
 |  | with an alias |
 
 > [!exercise] A table in a callout %%re /^> \|[^\n]+\|\n> \| *:?-+/m%%
-> In the info below, write a table of two columns, each line starting with `> `.
+> Press Enter after “Write here”, type `| Quantity | Unit |` and press Enter again. The separator and an empty row appear with `>` on both lines. Type “Length”, press Tab and type `m`.
 
 > [!info] Common units
 > Write here:

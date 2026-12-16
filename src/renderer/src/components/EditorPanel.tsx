@@ -167,10 +167,13 @@ function kindExtensions(
     (kind === 'markdown' || kind === 'latex') && settings.headingPath && !inPreview ? headingPath : [],
     // The rest of the text dimmed around the part being written.
     settings.focusMode && !inPreview ? focusMode({ kind, unit: settings.focusUnit, typewriter: settings.typewriterScroll }) : [],
+    // Both keymaps use high precedence. Let table Enter complete a quoted
+    // header before Markdown continues the quote with just another '>'.
+    kind === 'markdown' ? tableEditing : [],
     language,
     settings.codeCompletion ? completion(kind) : [],
     // Links are completed even without the rest of completion, as in Obsidian.
-    kind === 'markdown' ? [linkCompletion, calloutSuggestions, linkPreview, attachments, tableEditing, pasteLink] : [],
+    kind === 'markdown' ? [linkCompletion, calloutSuggestions, linkPreview, attachments, pasteLink] : [],
     kind === 'markdown' && (settings.checkSteps || settings.checkUnits)
       ? stepCheck(() => {
           const now = getSettings()

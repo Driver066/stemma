@@ -78,6 +78,12 @@ function enter(view: EditorView): boolean {
     })
     return true
   }
+  // Pipe-delimited examples in code are still code. Resolve in the outer
+  // Markdown tree, even if the fence has a language of its own.
+  const start = syntaxTree(state).resolve(row.bars[0], 1)
+  for (let node: typeof start | null = start; node; node = node.parent) {
+    if (node.name === 'FencedCode' || node.name === 'CodeBlock' || node.name === 'FrontMatter') return false
+  }
   // A header row that nothing follows yet: the delimiter row, then the first row.
   const next = line.number < state.doc.lines ? state.doc.line(line.number + 1) : null
   const previous = line.number > 1 ? state.doc.line(line.number - 1) : null

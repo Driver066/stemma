@@ -127,6 +127,40 @@ test('adds table rows and moves between cells, and continues quotes', async () =
     .toBe('last line\n\n| a   | b   |\n| --- | --- |\n| 1   | 2   |\n| 3   |     |\n> quoted\n> more')
 })
 
+test('completes a table header below text in a callout and keeps typing in the first cell', async () => {
+  await openNote('> [!info] 常用单位\n> 写在这里：\n\nlast line\n')
+  await panel().getByText('写在这里：', { exact: false }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('| 这是一个表 | 正确的 |')
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('长度')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('m')
+  await panel().getByText('last line').click()
+  const grid = panel().locator('.cm-callout-frame .cm-table-preview')
+  await expect(grid.locator('th')).toHaveText(['这是一个表', '正确的'])
+  await expect(grid.locator('td')).toHaveText(['长度', 'm'])
+  await expect.poll(() => readFile('note.md')).toMatch(
+    /^> \[!info\] 常用单位\n> 写在这里：\n> \| 这是一个表 +\| 正确的 +\|\n> \| -+ \| -+ \|\n> \| 长度 +\| m +\|\n\nlast line/
+  )
+})
+
+test('keeps nested quote prefixes on new table rows without completing code as a table', async () => {
+  await openNote('> > | A | B |\n\n> ```text\n> | sample | code |\n> ```\n\nlast line\n')
+  await panel().getByText('sample', { exact: false }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('more')
+  await panel().getByText('| A | B |', { exact: false }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('1')
+  await expect.poll(() => readFile('note.md')).toContain(
+    '> > | A | B |\n> > | --- | --- |\n> > | 1 |  |\n\n> ```text\n> | sample | code |\n> more\n> ```'
+  )
+})
+
 test('keeps formulas with bars, as in $|x|$, in their cell', async () => {
   await openNote(
     [
