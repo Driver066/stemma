@@ -289,7 +289,7 @@ async function hoverSource(view: EditorView, pos: number): Promise<Tooltip | nul
           dom,
           mount() {
             resize.observe(view.dom)
-            owner.addEventListener('keydown', dismiss, true)
+            view.dom.addEventListener('keydown', dismiss, true)
             void definition.then((location) => {
               if (disposed || !location || view.state.doc !== doc || !dom.isConnected) return
               if (sameFile(location.uri, place.uri) && place.toPos(location.range.start) === start) return
@@ -314,7 +314,7 @@ async function hoverSource(view: EditorView, pos: number): Promise<Tooltip | nul
           destroy() {
             disposed = true
             resize.disconnect()
-            owner.removeEventListener('keydown', dismiss, true)
+            view.dom.removeEventListener('keydown', dismiss, true)
           }
         }
       }

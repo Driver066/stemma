@@ -34,6 +34,10 @@ test('keeps the hover in its split pane, highlights the name and dismisses it wi
     const tip = el.getBoundingClientRect()
     return tip.left >= pane.left && tip.right <= pane.right
   })).toBe(true)
+  // Escape in a different editor belongs to that editor.
+  await editor('README.md').locator('.cm-content').first().focus()
+  await page.keyboard.press('Escape')
+  await expect(card).toBeVisible()
   await card.hover()
   // A press in the inactive pane must not steal the selection for its editor.
   const text = card.locator('p').first()
