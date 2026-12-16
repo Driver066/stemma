@@ -30,7 +30,7 @@ import { fileKind } from './languages'
 import type { FileKind } from './languages'
 import { detectLineBreak } from './lineBreaks'
 import { noteCell, notePath } from './notePath'
-import { cellStart, footnoteField, goToDefinition } from './obsidianMarkup'
+import { cellStart, firstFootnoteReference, footnoteField, goToDefinition, goToReference } from './obsidianMarkup'
 import { labeledFormulas } from './equationNumbers'
 import { formulaHtml } from './formulaHtml'
 import { showOnly } from './previewEditor'
@@ -46,7 +46,7 @@ import { appendHeading } from '../headingText'
  * the mouse is over the link: the note (or the section or block the link
  * names), a picture, a structure, a page of a PDF, the cells of a notebook,
  * a code file (or the function or lines the link names), or the text of a
- * footnote. By default it shows while
+ * footnote or the line that cites it. By default it shows while
  * Cmd (Ctrl on Windows and Linux) is held, as in Obsidian; the settings can
  * make it show on hover alone, or never. A click on its title follows the
  * link.
@@ -62,7 +62,7 @@ const isMac = /Mac/.test(navigator.platform)
 
 /** What the mouse can be over that has a preview. */
 const ANCHORS =
-  '.cm-wikilink, .cm-filelink, .cm-footnote-ref, .cm-footnote-widget-ref, .cm-footnote-widget-inline, .cm-inline-footnote, .cm-equation-ref'
+  '.cm-wikilink, .cm-filelink, .cm-footnote-widget, .cm-footnote-ref, .cm-footnote-def, .cm-inline-footnote, .cm-equation-ref'
 
 /** What a click follows instead of starting to edit. */
 const FOLLOWED = `${ANCHORS}, .cm-link, a`
@@ -90,7 +90,7 @@ interface NotePart {
 }
 
 interface Preview {
-  kind?: 'note' | 'footnote' | 'drawing'
+  kind?: 'note' | 'footnote' | 'footnote-reference' | 'drawing'
   title: string
   /** True if the part of the title after ` › ` is a heading as written, whose math and styles are shown so. */
   heading?: boolean
@@ -210,7 +210,7 @@ function decoded(text: string): string {
 
 /** The link or footnote node at `pos`. */
 function nodeAt(view: EditorView, pos: number): SyntaxNode | null {
-  const names = new Set(['WikiLink', 'Embed', 'Link', 'Image', 'FootnoteRef', 'InlineFootnote'])
+  const names = new Set(['WikiLink', 'Embed', 'Link', 'Image', 'FootnoteRef', 'FootnoteDefLabel', 'InlineFootnote'])
   for (const side of [1, -1] as const) {
     for (let node: SyntaxNode | null = syntaxTree(view.state).resolveInner(pos, side); node; node = node.parent) {
       if (names.has(node.name)) return node
@@ -220,19 +220,20 @@ function nodeAt(view: EditorView, pos: number): SyntaxNode | null {
 }
 
 /**
- * A footnote's text, shown in an editor of the note it is in when that note
- * is open, which it is when its footnote is pointed at; else as HTML.
+ * A footnote or the line that cites it, shown in the open note's editor
+ * when possible, otherwise as HTML.
  */
 async function footnotePreview(
   view: EditorView,
   title: string,
   range: PreviewRange,
   text: string,
-  open: (() => void) | null
+  open: (() => void) | null,
+  kind: 'footnote' | 'footnote-reference' = 'footnote'
 ): Promise<Preview> {
   const from = view.state.facet(notePath)()
   const note = followable(from) ? await notePart(from, () => range) : null
-  return { kind: 'footnote', title, open, ...(note ? { note } : { html: render(text, from) }) }
+  return { kind, title, open, ...(note ? { note } : { html: render(text, from) }) }
 }
 
 /**
@@ -295,18 +296,34 @@ async function previewOf(view: EditorView, element: HTMLElement): Promise<Previe
       const subpath = hash === -1 ? null : decoded(link.address.slice(hash + 1))
       return filePreview(path, path, subpath, () => void openMarkdownLink(link.address, from))
     }
-    case 'FootnoteRef': {
+    case 'FootnoteRef':
+    case 'FootnoteDefLabel': {
       const notes = state.field(footnoteField, false)
-      const label = text.slice(2, -1)
+      const back = node.name === 'FootnoteDefLabel'
+      const label = text.slice(2, back ? -2 : -1)
+      const number = String(notes?.numbers.get(label) ?? label)
+      // Positions in the footnote index belong to the whole note, even in a table cell.
+      const doc = (state.facet(noteCell)?.main.state ?? state).doc
+      // A preview's editor disappears when the boxes close. Follow its title in a tab.
+      const inPreview = levelOf(view.dom) !== -1
+      const go = (line: number): void => {
+        if (inPreview) void navigate(from, { line }, 'here')
+        else if (back) goToReference(view, label)
+        else goToDefinition(view, label)
+      }
+      if (back) {
+        // Match the first occurrence that clicking the definition number goes to.
+        const reference = firstFootnoteReference(state, label)
+        if (!reference) return null
+        const line = doc.lineAt(reference.from)
+        const title = t('preview.footnoteReference', { number })
+        return footnotePreview(view, title, line, line.text, () => go(line.number), 'footnote-reference')
+      }
       const definition = notes?.definitions.get(label)
-      const number = notes?.numbers.get(label)
-      const title = t('preview.footnote', { number: number === undefined ? label : String(number) })
+      const title = t('preview.footnote', { number })
       if (!definition) return { title, html: message(t('preview.noDefinition', { label })), open: null }
-      // An editor in a box is gone once the boxes close, so from there the note opens in a tab.
-      // Its place is in the note: from a table cell's editor, in the note's editor.
-      const line = (state.facet(noteCell)?.main.state ?? state).doc.lineAt(definition.textFrom).number
-      const go = levelOf(view.dom) === -1 ? () => void goToDefinition(view, label) : () => void navigate(from, { line }, 'here')
-      return footnotePreview(view, title, { from: definition.textFrom, to: definition.to }, definition.text, go)
+      const line = doc.lineAt(definition.textFrom).number
+      return footnotePreview(view, title, { from: definition.textFrom, to: definition.to }, definition.text, () => go(line))
     }
     case 'InlineFootnote': {
       const start = cellStart(state)

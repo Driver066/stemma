@@ -30,7 +30,10 @@
 开普勒三定律
 
 > [!exercise] 预览脚注 %%event link-preview:footnote%%
-> 按住 Cmd/Ctrl，把鼠标停在上面写好的脚注编号上，浮出脚注内容。
+> 按住 Cmd/Ctrl，把鼠标停在「惯性定律」后的上标数字上，预览脚注内容。
+
+> [!exercise] 预览脚注引用处 %%event link-preview:footnote-reference%%
+> 按住 Cmd/Ctrl，把鼠标停在「出自《原理》」前的编号上，预览写着牛顿第一定律的那一行。
 
 ## 标签和块 ID
 
