@@ -21,6 +21,19 @@ it('wraps nonempty cells only once even for overlapping selections', () => {
   expect(state.update(pasteGrid(state, area, [['ok']])!).state.sliceDoc()).toContain('> | 1   | ok  | ok  |')
 })
 
+it('preserves blank cells at the end of a copied column and clears their destinations', () => {
+  const table = readGrid(state, area)!
+  const column = { ...area, anchor: { row: 2, column: 1 } }
+  table.rows[2][1] = ''
+  const copied = parseClipboard(copyGrid(table, column))
+  expect(copied).toEqual([['2'], ['']])
+  const next = state.update(pasteGrid(state, column, copied)!).state
+  expect(readGrid(next, next.field(gridRange)!)?.rows[2]).toEqual(['4', '', '6'])
+  table.rows[1][1] = ''
+  expect(parseClipboard(copyGrid(table, column))).toEqual([[''], ['']])
+  expect(parseClipboard('2\r\n')).toEqual([['2']])
+})
+
 it('handles quoted spreadsheet fields, blank cells, formulas and wiki links', () => {
   expect(parseClipboard('a\t"b""c\nd"\r\n2\t\r\n')).toEqual([['a', 'b"c<br>d'], ['2', '']])
   const next = state.update(pasteGrid(state, area, [['$|x|$', '[[A|B]]', 'a|b']])!).state
