@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { existsSync, promises as fs } from 'node:fs'
+import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, editor, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, installed, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -190,11 +190,8 @@ test('shows the headings above the top line once the note is scrolled, and goes 
   expect(line).toContain('Forces')
 })
 
-const hasFormatter = (names: string[]): boolean =>
-  process.env.PATH?.split(path.delimiter).some((dir) => names.some((name) => existsSync(path.join(dir, name)))) ?? false
-
 test('formats the code block at the cursor in a note, keeping its quote marks', async () => {
-  test.skip(!hasFormatter(['ruff', 'black']), 'needs ruff or black')
+  test.skip(!installed('ruff') && !installed('black'), 'needs ruff or black')
   await fs.writeFile(path.join(workspace, 'notes', 'code.md'), 'Text\n\n> ```python\n> x=[1,2 ,3]\n> ```\n\nAfter\n')
   await treeItem('notes').click()
   await treeItem('code.md').click()
@@ -212,7 +209,7 @@ test('formats the code block at the cursor in a note, keeping its quote marks', 
 })
 
 test('formats a C++ file when Save is pressed, if the settings ask for it', async () => {
-  test.skip(!hasFormatter(['clang-format']), 'needs clang-format')
+  test.skip(!installed('clang-format'), 'needs clang-format')
   await fs.writeFile(path.join(workspace, 'code', 'main.cpp'), 'int main(){return 0;}\n')
   await treeItem('code').click()
   await treeItem('main.cpp').click()

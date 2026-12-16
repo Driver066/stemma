@@ -64,13 +64,11 @@ test.afterAll(async () => {
 useWorkspace()
 
 async function openArticle(): Promise<void> {
+  // Keep clipping independent of the public home page and filter list downloads.
+  await page.evaluate((browserHomePage) => window.stemma.settings.update({ browserHomePage, browserAdBlock: false }), `${origin}/article`)
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', 'new-browser-tab')
   })
-  const bar = page.locator('.browser-panel').getByRole('textbox', { name: 'Address' })
-  await bar.click()
-  await bar.fill(`${origin}/article`)
-  await bar.press('Enter')
   await expect(page.locator('.browser-panel')).toHaveAttribute('data-url', `${origin}/article`)
   await expect(page.locator('.browser-panel')).not.toHaveAttribute('data-loading', 'true')
 }

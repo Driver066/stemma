@@ -1,21 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
 import { gunzipSync } from 'node:zlib'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, editor, modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, installed, modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
-
-/** Whether a program can be started, as the build would start it. */
-function installed(command: string): boolean {
-  try {
-    execFileSync(command, ['--version'], { stdio: 'ignore', timeout: 20000 })
-    return true
-  } catch {
-    return false
-  }
-}
 
 const hasLatexmk = installed('latexmk')
 const hasTectonic = installed('tectonic')
@@ -145,8 +134,8 @@ test('shows the LaTeX settings and the tool it finds', async () => {
 })
 
 test('goes from a line of the source to the PDF and back', async () => {
-  // Tectonic where latexmk is missing, so that both write what this reads.
-  const tool = hasLatexmk ? 'latexmk' : 'tectonic'
+  // Exercise both SyncTeX writers across the CI matrix.
+  const tool = hasTectonic && (!hasLatexmk || process.platform !== 'linux') ? 'tectonic' : 'latexmk'
   test.skip(!hasLatexmk && !hasTectonic, 'no LaTeX build tool is installed')
   test.setTimeout(240_000)
   await useTool(tool)

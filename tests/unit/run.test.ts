@@ -1,4 +1,5 @@
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { ensureSyntaxTree } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -188,8 +189,12 @@ describe('output paths', () => {
 })
 
 describe('code blocks of a note', () => {
-  const state = (doc: string) =>
-    EditorState.create({ doc, extensions: [markdown({ base: markdownLanguage })] })
+  const state = (doc: string) => {
+    const initial = EditorState.create({ doc, extensions: [markdown({ base: markdownLanguage })] })
+    // Without a view, finish the parse and publish its tree before looking up fences.
+    ensureSyntaxTree(initial, initial.doc.length, 5000)
+    return initial.update({}).state
+  }
 
   it('finds blocks, their language and their code', () => {
     const doc = 'Text\n\n```python\nx = 1\n\nprint(x)\n```\n\n```\nplain\n```\n'

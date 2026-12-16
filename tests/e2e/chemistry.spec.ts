@@ -28,10 +28,13 @@ test('typesets chemistry, marks an unbalanced equation, and balances it', async 
   for (let i = 0; i < 'Burning: $'.length + 2; i++) await page.keyboard.press('ArrowRight')
   const mark = panel().locator('.cm-lintRange-warning').first()
   await expect(mark).toBeVisible()
-  await mark.hover()
   const tooltip = page.locator('.cm-tooltip-lint')
-  await expect(tooltip).toContainText('This equation is not balanced: C is 3 on the left and 1 on the right')
-  await tooltip.locator('.cm-diagnosticAction', { hasText: 'Balance' }).click()
+  // Reopen the hover tooltip if it closes as the pointer moves to the action.
+  await expect(async () => {
+    await mark.hover({ timeout: 2000 })
+    await expect(tooltip).toContainText('This equation is not balanced: C is 3 on the left and 1 on the right', { timeout: 3000 })
+    await tooltip.locator('.cm-diagnosticAction', { hasText: 'Balance' }).click({ timeout: 2000 })
+  }).toPass({ timeout: 10_000 })
   await expect.poll(() => readFile('chem.md')).toBe(
     'Burning: $\\ce{C3H8 + 5O2 -> 3CO2 + 4H2O}$ and $\\ce{2H2 + O2 -> 2H2O}$\n\nlast line\n'
   )

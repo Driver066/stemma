@@ -23,7 +23,7 @@ Other commands:
 | `npm run package` | Build, then package the app for this system into `release/` |
 | `npm run screenshots` | Build, then take the pictures in the README again, into `docs/images` |
 
-Some end-to-end tests need the tools their features use: Python with SymPy and ipykernel, a C++ compiler, and latexmk or Tectonic. The notebook and LaTeX tests are skipped when their tool is missing; the symbolic math tests need SymPy.
+The symbolic math tests need Python with SymPy. For full end-to-end coverage, install ipykernel and jupyter_client for notebooks, Ruff or Black for Python formatting, a C++ compiler, clangd and clang-format, and both latexmk (with pdfLaTeX) and Tectonic. Some tests skip locally when their tool is missing. CI checks these dependencies before running the suite.
 
 ## How the code is organized
 

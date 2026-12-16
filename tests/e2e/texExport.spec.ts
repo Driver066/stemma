@@ -1,28 +1,19 @@
 import { expect, test } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { Settings } from '../../src/shared/settings'
 import { DEFAULT_TEX_PROFILES } from '../../src/shared/texProfiles'
-import { app, editor, modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, installed, modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
 /** A red picture, 40 by 20 pixels. */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAAJElEQVR4nGO44OAwIIhh1OJRi0ctHrV41OJRi0ctHrV45FgMANJfGj0+Ce/eAAAAAElFTkSuQmCC'
 
-function installed(command: string): boolean {
-  try {
-    execFileSync(command, ['--version'], { stdio: 'ignore', timeout: 20000 })
-    return true
-  } catch {
-    return false
-  }
-}
-
-// Tectonic where latexmk is missing, as on the macOS and Windows machines of CI.
-const buildTool: Settings['texTool'] | null = installed('latexmk') ? 'latexmk' : installed('tectonic') ? 'tectonic' : null
+// Keep testing exports with Tectonic on macOS and Windows even with both tools installed.
+const tools = process.platform === 'linux' ? (['latexmk', 'tectonic'] as const) : (['tectonic', 'latexmk'] as const)
+const buildTool: Settings['texTool'] | null = tools.find(installed) ?? null
 
 async function menuCommand(command: string): Promise<void> {
   await app.evaluate(({ BrowserWindow }, name) => {
