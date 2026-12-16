@@ -95,6 +95,39 @@ test('reads a note aloud, or says why it cannot', async () => {
   }
 })
 
+test('raises powers in the calculator while keeping the original input and full result', async () => {
+  await command('show-draft-calculator')
+  const bar = page.locator('.drafts')
+  const input = bar.locator('.calc-input')
+  const last = bar.locator('.calc-entry').last()
+  for (const expression of ['m = 2', 'v = 3', '1/2 m v^2']) {
+    await input.fill(expression)
+    await input.press('Enter')
+  }
+  await expect(last.locator('.calc-entry-input sup')).toHaveText('2')
+  await expect(last.locator('.calc-entry-value')).toHaveText('= 9')
+  await last.locator('.calc-entry-input').click()
+  await expect(input).toHaveValue('1/2 m v^2')
+
+  await input.fill('h*c')
+  await expect(bar.locator('.calc-preview-value sup')).toHaveText('−25')
+  await input.press('Enter')
+  const result = last.locator('.calc-entry-value')
+  const power = result.locator('sup')
+  await expect(power).toHaveText('−25')
+  await expect(power).toHaveCSS('white-space', 'nowrap')
+  expect(await power.evaluate((el) => parseFloat(getComputedStyle(el).fontSize) < parseFloat(getComputedStyle(el.parentElement!).fontSize))).toBe(true)
+  await result.click()
+  await expect(input).toHaveValue(String(6.62607015e-34 * 299792458))
+
+  // Replacing the recalled value immediately must keep the new selection intact.
+  await input.fill('2^(1+2) + 2^3^2')
+  await expect(input).toHaveValue('2^(1+2) + 2^3^2')
+  await input.press('Enter')
+  await expect(last.locator('.calc-entry-input > sup').first()).toHaveText('(1 + 2)')
+  await expect(last.locator('.calc-entry-input sup sup')).toHaveText('2')
+})
+
 test('converts units in the calculator, US customary ones too', async () => {
   await open('hw.md', 'Speed:\n')
   await command('show-draft-calculator')

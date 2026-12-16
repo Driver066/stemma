@@ -1,11 +1,13 @@
 import { ArrowDownToLine, Copy } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { calculate, CalcError, CONSTANTS, exactForm, formatNumber, hintsFor } from '../../../shared/calculator'
 import type { Hint, Quantity } from '../../../shared/calculator'
 import type { MessageKey } from '../../../shared/i18n'
 import { forget, plainResult, run, setAngle, setInput, contextOf, useCalculator } from '../calculator/draft'
 import type { Entry } from '../calculator/draft'
+import { withPowers } from '../calculator/powers'
 import { chemistryTarget } from '../chemistry/target'
 import { editDocument } from '../editor/registry'
 import { insertLatex } from '../formulas/insert'
@@ -92,7 +94,7 @@ function QuantityNotes({ quantity }: { quantity: Quantity }) {
     <>
       {quantity.alternatives.length > 0 && (
         <p className="calc-note calc-alternatives">
-          {t('calc.alsoIs')} {alternativesText(quantity)}
+          {t('calc.alsoIs')} {withPowers(alternativesText(quantity))}
         </p>
       )}
       {quantity.reading && <p className="calc-note calc-hint">{t('calc.reading')}</p>}
@@ -183,12 +185,12 @@ function EntryRow(props: {
   const exact = exactForm(entry.value, entry.exact)
   return (
     <li className="calc-entry">
-      <button type="button" className="calc-entry-input" title={t('calc.edit')} onClick={props.onEdit}>
-        {entry.shown}
+      <button type="button" className="calc-entry-input" aria-label={entry.shown} title={t('calc.edit')} onClick={props.onEdit}>
+        {withPowers(entry.shown)}
       </button>
       <div className="calc-entry-result">
         <button type="button" className="calc-entry-value" title={t('calc.useResult')} onClick={props.onUse}>
-          = {entry.quantity ? quantityText(entry.value, entry.quantity) : number.shown}
+          = {withPowers(entry.quantity ? quantityText(entry.value, entry.quantity) : number.shown)}
           {entry.degrees && '°'}
           {exact && !entry.quantity && (
             <span className="calc-entry-exact">
@@ -206,7 +208,7 @@ function EntryRow(props: {
           </button>
         </span>
       </div>
-      {entry.quantity && entry.quantity.alternatives.length > 0 && <p className="calc-entry-alternatives">{alternativesText(entry.quantity)}</p>}
+      {entry.quantity && entry.quantity.alternatives.length > 0 && <p className="calc-entry-alternatives">{withPowers(alternativesText(entry.quantity))}</p>}
     </li>
   )
 }
@@ -260,20 +262,24 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
     }
   }, [state.input, context])
 
+  // Set the caret as soon as React writes the new value. A callback on the
+  // next frame can collapse a selection made after clicking a key or result.
+  const editInput = (next: string, caret: number): void => {
+    flushSync(() => {
+      setInput(next)
+      setError(null)
+    })
+    inputRef.current?.focus()
+    inputRef.current?.setSelectionRange(caret, caret)
+  }
+
   /** Types `text` where the cursor is, in place of what is selected. */
   const type = (text: string): void => {
     const input = inputRef.current
     const value = state.input
     const from = input?.selectionStart ?? value.length
     const to = input?.selectionEnd ?? value.length
-    const next = value.slice(0, from) + text + value.slice(to)
-    setInput(next)
-    setError(null)
-    const caret = from + text.length
-    requestAnimationFrame(() => {
-      input?.focus()
-      input?.setSelectionRange(caret, caret)
-    })
+    editInput(value.slice(0, from) + text + value.slice(to), from + text.length)
   }
 
   const backspace = (): void => {
@@ -286,12 +292,7 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
       const name = /[A-Za-z]+\($/.exec(value.slice(0, from))
       from = name ? from - name[0].length : Math.max(0, from - 1)
     }
-    setInput(value.slice(0, from) + value.slice(to))
-    setError(null)
-    requestAnimationFrame(() => {
-      input?.focus()
-      input?.setSelectionRange(from, from)
-    })
+    editInput(value.slice(0, from) + value.slice(to), from)
   }
 
   const equals = (): void => {
@@ -413,13 +414,13 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
         />
         <div className="calc-preview" data-error={error !== null ? 'true' : undefined}>
           {error ?? (preview ? <Tex latex={preview.latex} /> : null)}
-          {!error && preview && <span className="calc-preview-value">{preview.text}</span>}
+          {!error && preview && <span className="calc-preview-value">{withPowers(preview.text)}</span>}
         </div>
         {!error && preview && preview.constants.some((constant) => !constant.math) && (
           <p className="calc-note">
-            {t('calc.usesConstants', {
+            {withPowers(t('calc.usesConstants', {
               list: preview.constants.filter((constant) => !constant.math).map((constant) => `${constant.name} = ${formatNumber(constant.value, 6).shown}${constant.unit ? ` ${constant.unit}` : ''}`).join(', ')
-            })}
+            }))}
           </p>
         )}
         {!error && preview?.quantity && <QuantityNotes quantity={preview.quantity} />}
@@ -453,7 +454,7 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
           {variables.map(([name, variable]) => (
             <span key={name} className="calc-chip">
               <button type="button" className="calc-chip-name" onMouseDown={(event) => event.preventDefault()} onClick={() => type(name)}>
-                {name} = {formatNumber(variable.value).shown}
+                {name} = {withPowers(formatNumber(variable.value).shown)}
               </button>
               <button type="button" className="calc-chip-forget" title={t('calc.forget', { name })} aria-label={t('calc.forget', { name })} onClick={() => forget(name)}>
                 ×
@@ -475,8 +476,8 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
               >
                 <span className="calc-constant-name">{constant.name}</span>
                 <span className="calc-constant-value">
-                  {formatNumber(constant.value).shown}
-                  {constant.unit && ` ${constant.unit}`}
+                  {withPowers(formatNumber(constant.value).shown)}
+                  {constant.unit && withPowers(` ${constant.unit}`)}
                 </span>
               </button>
             </li>
