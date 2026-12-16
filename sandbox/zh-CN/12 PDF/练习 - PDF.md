@@ -17,7 +17,7 @@
 > [!exercise] 深色主题下默认反色 %%setting pdfInvertDark = true%%
 > 在「设置 > 外观」里打开「深色主题下 PDF 默认反色」。试完可以关掉，这道题已经记下了。
 
-> [!exercise] PDF 的大纲 %%event panel:outline%%
+> [!exercise] PDF 的大纲 %%event outline:pdf-bookmark%%
 > PDF 在前面时打开「视图 > 大纲」：列出书签和页码。点「2. 能量」跳到第 3 页。
 
 > [!exercise] 预览书签指向的页 %%event outline-preview:pdf%%

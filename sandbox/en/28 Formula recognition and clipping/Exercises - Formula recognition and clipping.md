@@ -12,9 +12,9 @@ Each exercise says "to do" beside its title and turns to "✓ done" once you hav
 > In the recognizer, click "Picture file…" and choose [[formula.png]], or drag it in from the file tree.
 
 > [!exercise] Fix it, then insert it %%event formula-ocr-insert%% %%re /^\$\$\n[^$]*E_\{?n\}?[^$]*\n\$\$$/m%%
-> Put the cursor on the line below, then read [[formula.png]] again. Look at the preview, fix anything wrong in the box, and click "Insert" or press Cmd+Enter.
+> Put the cursor on the middle of the three blank lines below, then read [[formula.png]] again. Look at the preview, fix anything wrong in the box, and click "Insert" or press Cmd+Enter.
 
-(Put the cursor on this line)
+
 
 > [!exercise] From a screenshot %%key ocr-screenshot%% %%event formula-ocr%%
 > Press Cmd+Opt+O and draw a box round any math on screen, such as this: $\nabla \times \mathbf{B} = \mu_0 \mathbf{J} + \mu_0 \varepsilon_0 \frac{\partial \mathbf{E}}{\partial t}$

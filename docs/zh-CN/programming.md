@@ -64,7 +64,7 @@
 
 ## 整理代码
 
-- **格式化代码**（⇧⌥F，其他系统 Shift+Alt+F）：Python 用 ruff 或 black，C 和 C++ 用 clang-format，按你的 `pyproject.toml`、`ruff.toml` 或 `.clang-format` 来。可以设置成每次保存时自动格式化。
+- **格式化代码**（⇧⌥F，其他系统 Shift+Alt+F）：Python 用 ruff 或 black，C 和 C++ 用 clang-format，按你的 `pyproject.toml`、`ruff.toml` 或 `.clang-format` 来。可以设置成按 Cmd/Ctrl+S 时自动格式化。打字后的自动保存不会触发格式化。
 - **专注模式**让光标所在的函数或类之外的部分都变暗。
 - **在文件中替换**：支持正则表达式，每处改动都有预览，一次撤销全部还原。
 - Python 和 C++ 菜单里可以插入常用代码，换解释器或 C++ 标准。

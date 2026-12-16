@@ -1,3 +1,4 @@
+import { recordEvent } from '../exercises/facts'
 import { EQUATION_NUMBERING_CHOICES } from '../../../shared/equations'
 import { FileText, Globe, Keyboard, Palette, PenLine, Play, Search, Settings2, Sigma, SpellCheck } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -107,6 +108,10 @@ export function SettingsPanel() {
   const [category, setCategory] = useState<Category>(savedCategory)
   const [query, setQuery] = useState('')
   const searching = searchTerms(query).length > 0
+
+  useEffect(() => {
+    if (!searching && (category === 'run' || category === 'latex')) recordEvent(`settings:${category}`)
+  }, [category, searching])
 
   const choose = (next: Category): void => {
     setCategory(next)

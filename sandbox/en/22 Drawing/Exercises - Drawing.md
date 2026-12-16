@@ -19,7 +19,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] Embed a board %%re /!\[{2}Free body\.excalidraw/%%
 > On the empty line below write `![[Free body.excalidraw]]`: it shows as a picture. Point at it and click Edit at its top right: the board opens beside the note; change a stroke, come back, and the picture has followed.
 
-> [!exercise] Limit the width %%re /\.excalidraw\|\d+\]{2}/%%
+> [!exercise] Limit the width %%re /!\[{2}Free body\.excalidraw\|300\]{2}/%%
 > On the empty line below embed the board again, this time as `![[Free body.excalidraw|300]]`: the picture is at most 300 pixels wide.
 
 > [!exercise] A new board from the menu %%re /!\[{2}[^\]\n]+\.excalidraw\]{2}/%% %%not-re /Free body/%%
@@ -30,7 +30,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] A board of Obsidian's %%opened Lever (Obsidian).excalidraw.md%%
 > Click [[Lever (Obsidian).excalidraw.md]]: this is the format of Obsidian's Excalidraw plugin. Stemma opens it as a board, not a note, and keeps the plugin's format when it saves.
 
-> [!exercise] Preview on hover %%event link-preview%%
+> [!exercise] Preview on hover %%event link-preview:drawing%%
 > In [[Drawing practice]] hold Cmd and point at the link on the "Link preview" line: the preview shows the whole drawing.
 
 > [!exercise] Light boards in the dark look %%setting drawingLightInDark = true%%

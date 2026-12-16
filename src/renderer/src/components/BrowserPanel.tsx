@@ -579,6 +579,7 @@ export function BrowserView(props: BrowserViewProps) {
           onSubmit={(event) => {
             event.preventDefault()
             setEditing(false)
+            if (address.trim()) recordEvent('browser-address')
             navigate(address)
             addressRef.current?.blur()
           }}
