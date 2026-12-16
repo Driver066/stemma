@@ -124,13 +124,13 @@ $\sum_{k=1}^{n} k =$
 
 $\prod_{k=1}^{5} k =$
 
-Logarithms can have a base, and angles can be in degrees:
+Logarithms can have a base. Try both ways of writing angles in degrees, `^\circ` and `\degree`.
 
 $\log_2 8 =$
 
 $\sin 30^\circ =$
 
-$\cos 45^\circ =$
+$\cos 45\degree =$
 
 A function defined before is put in:
 

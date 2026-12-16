@@ -376,26 +376,33 @@ class Parser {
 
   private power(): Expr {
     let base = this.postfix()
-    while (this.peek() === '^') {
-      // `30^\circ` is an angle in degrees, π/6; `25^\circ C` is a temperature, which is not read.
-      if (this.atDegrees()) {
-        this.index += 4
+    for (;;) {
+      if (this.takeDegrees()) {
         base = { kind: 'multiply', left: base, right: { kind: 'divide', left: { kind: 'constant', name: 'pi' }, right: { kind: 'number', value: 180 } } }
-        continue
+      } else if (this.peek() === '^') {
+        this.next()
+        base = { kind: 'power', base, exponent: this.group() }
+      } else {
+        return base
       }
-      this.next()
-      base = { kind: 'power', base, exponent: this.group() }
     }
-    return base
   }
 
-  /** Whether `^{\circ}` of an angle starts here: not of a temperature, as `25^\circ C` or `25^{\circ}\mathrm{F}`. */
-  private atDegrees(): boolean {
-    if (this.peek() !== '^' || this.peek(1) !== '{' || this.peek(2) !== '\\circ' || this.peek(3) !== '}') return false
-    const after = this.peek(4)
+  /** Consumes the degree sign of an angle, leaving temperatures such as 25^\circ C or 77\degree\mathrm{F} alone. */
+  private takeDegrees(): boolean {
+    let length: number
+    if (this.peek() === '\\degree') length = 1
+    else if (this.peek() === '^' && this.peek(1) === '{' && this.peek(2) === '\\circ' && this.peek(3) === '}') length = 4
+    else return false
+
+    const after = this.peek(length)
     const scale = (token: string | undefined): boolean => token === 'C' || token === 'F'
     if (scale(after)) return false
-    if ((after === '\\mathrm' || after === '\\text' || after === '\\textrm' || after === '\\rm') && (scale(this.peek(5)) || (this.peek(5) === '{' && scale(this.peek(6))))) return false
+    if (after === '\\mathrm' || after === '\\text' || after === '\\textrm' || after === '\\rm') {
+      const next = this.peek(length + 1)
+      if (scale(next) || (next === '{' && scale(this.peek(length + 2)))) return false
+    }
+    this.index += length
     return true
   }
 
