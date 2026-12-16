@@ -7,7 +7,7 @@ Stemma reads what notes in an Obsidian vault commonly use, the same way in the e
 | `[^1]` | Click the raised number to jump to the footnote |
 | `^[inline note]` | Write the text inside the brackets. Hold Cmd/Ctrl and hover over the raised number to read it |
 | `#tag` | A tag; typing `#` suggests the tags already in the vault |
-| `^block-id` | A block id: `[[note#^block-id]]` links to that block |
+| `^block-id` | A block id. Link to it with `[[#^block-id]]` in this note or `[[note#^block-id]]` from another note. |
 | `<u>underline</u>`, `<br>`, `<sup>`, `<sub>` | Formatting HTML |
 | `<span style="color: var(--color-red)">` | Colored text: see [[Color and centering]] |
 | `<div align="center">` | Centering: see [[Color and centering]] |

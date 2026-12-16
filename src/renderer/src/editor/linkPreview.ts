@@ -1,4 +1,4 @@
-import { recordEvent } from '../exercises/facts'
+import { recordEvent, recordLink } from '../exercises/facts'
 import { syntaxTree } from '@codemirror/language'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
@@ -338,7 +338,7 @@ class PreviewBox {
   constructor(
     /** The element of the link the box belongs to. The editor may draw it anew. */
     public anchor: HTMLElement,
-    /** The editor the link is in, and where in it the link starts; none for a heading of the outline. */
+    /** The editor the link is in, and where in it the link starts; none for an outline entry or tab. */
     readonly view: EditorView | null,
     public from: number,
     preview: Preview,
@@ -715,16 +715,23 @@ function keep(level: number): void {
 }
 
 /** Shows a box at `level`, in place of any box there and above it. */
-function showBox(level: number, anchor: HTMLElement, view: EditorView | null, from: number, preview: Preview, beside = false): boolean {
+function showBox(
+  level: number,
+  anchor: HTMLElement,
+  view: EditorView | null,
+  from: number,
+  preview: Preview,
+  source: 'link' | 'outline' | 'tab' = 'link'
+): boolean {
   // A box being edited is not taken away by pointing at another link.
   if (highestBusy() >= level) return false
   closeIdleFrom(level)
-  const box = new PreviewBox(anchor, view, from, preview, beside)
+  const box = new PreviewBox(anchor, view, from, preview, source === 'outline')
   stack.push(box)
   document.body.append(box.element)
   box.place()
-  recordEvent(level > 0 ? 'link-preview-nested' : 'link-preview')
-  if (preview.kind && !beside) recordEvent(`link-preview:${preview.kind}`)
+  if (source !== 'tab') recordEvent(level > 0 ? 'link-preview-nested' : 'link-preview')
+  if (preview.kind && source === 'link') recordEvent(`link-preview:${preview.kind}`)
   return true
 }
 
@@ -747,7 +754,7 @@ async function showSection(anchor: HTMLElement, key: string, kind: 'note' | 'not
   const request = ++sectionRequest
   const preview = await make()
   if (request !== sectionRequest || !preview || !anchor.isConnected || !anchor.matches(':hover')) return
-  if (!showBox(0, anchor, null, -1, preview, true)) return
+  if (!showBox(0, anchor, null, -1, preview, 'outline')) return
   shownSection = { box: stack[0], key }
   recordEvent(`outline-preview:${kind}`)
 }
@@ -814,6 +821,65 @@ export function leaveSection(into: EventTarget | null): void {
   sectionRequest++
   if (levelOf(into) === -1) hideSoon(0)
 }
+
+// ------------------------------------------------------------------ Tabs
+
+/** Preview a file without switching tabs. Only the tab under the pointer listens for Cmd/Ctrl. */
+export function attachTabPreview(label: HTMLElement, path: string, open: () => void): () => void {
+  // Include the padding Dockview puts around the label.
+  const tab = label.closest<HTMLElement>('.dv-tab') ?? label
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let request = 0
+  const cancel = (): void => {
+    clearTimeout(timer)
+    request++
+  }
+  const show = (): void => {
+    if (getSettings().linkPreview === 'off') return
+    // The native path tooltip would cover the preview title.
+    label.removeAttribute('title')
+    if (stack[0]?.anchor === tab) {
+      keep(0)
+      return
+    }
+    cancel()
+    const current = request
+    timer = setTimeout(async () => {
+      const preview = await filePreview(path, path, null, open).catch(() => null)
+      if (!preview || current !== request || !tab.isConnected || !tab.matches(':hover')) return
+      if (showBox(0, tab, null, -1, preview, 'tab')) recordLink('tab:preview', path)
+    }, SHOW_DELAY.key)
+  }
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') cancel()
+    if (event.key === (isMac ? 'Meta' : 'Control') && !event.repeat) show()
+  }
+  const enter = (event: MouseEvent): void => {
+    if (event.buttons) return
+    window.addEventListener('keydown', onKey, true)
+    if (modifierHeld(event)) show()
+  }
+  const leave = (event?: MouseEvent): void => {
+    cancel()
+    if (!label.hasAttribute('title')) label.title = path
+    window.removeEventListener('keydown', onKey, true)
+    if (stack[0]?.anchor === tab && levelOf(event?.relatedTarget) === -1) hideSoon(0)
+  }
+  tab.addEventListener('mouseenter', enter)
+  tab.addEventListener('mouseleave', leave)
+  tab.addEventListener('mousedown', cancel)
+  return () => {
+    leave()
+    tab.removeEventListener('mouseenter', enter)
+    tab.removeEventListener('mouseleave', leave)
+    tab.removeEventListener('mousedown', cancel)
+  }
+}
+
+// Escape also works when no Markdown editor is mounted, as with only PDF tabs.
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && stack.length > 0 && levelOf(event.target) === -1) void closeFrom(0)
+}, true)
 
 // A press outside the boxes closes them; a press in one closes those above it.
 document.addEventListener(
@@ -954,11 +1020,6 @@ export const linkPreview: Extension = ViewPlugin.fromClass(
     }
 
     onKey = (event: KeyboardEvent): void => {
-      // In a box's editor, Escape is the editor's own.
-      if (event.key === 'Escape' && stack.length > 0 && levelOf(event.target) === -1) {
-        void closeFrom(0)
-        return
-      }
       // Pressing the key while the mouse rests on a link shows its preview.
       const key = isMac ? 'Meta' : 'Control'
       if (event.key !== key || this.hovered === -1 || getSettings().linkPreview !== 'modifier') return
