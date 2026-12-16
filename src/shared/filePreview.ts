@@ -6,7 +6,7 @@ import type { PreviewRange } from './notePreview'
 
 /**
  * What the preview of a link shows of a file that is not a note: a
- * picture of a structure or a drawing, a page of a PDF, the cells of a notebook, or the
+ * picture of a structure or a drawing, a PDF, the cells of a notebook, or the
  * text of a code file, all of it or the function or lines the link names.
  */
 
@@ -33,14 +33,24 @@ function lastPart(subpath: string | null): string | null {
   return subpath?.split('#').filter((part) => part.trim() !== '').pop()?.trim() ?? null
 }
 
-/**
- * The page of a PDF that a link names, as Obsidian writes it:
- * `[[slides.pdf#page=3]]`. 1 if it names none.
- */
+/** A single page is a starting position. Only an explicit range limits scrolling. */
+export interface PdfTarget {
+  page: number
+  end?: number
+}
+
+export function pdfTarget(subpath: string | null): PdfTarget {
+  const match = /(?:^|[#&?])pages?=(\d+)(?:\s*-\s*(\d+))?/i.exec(subpath ?? '')
+  const page = Number(match?.[1])
+  if (!Number.isSafeInteger(page) || page < 1) return { page: 1 }
+  const end = Number(match?.[2])
+  if (!Number.isSafeInteger(end) || end < 1) return { page }
+  return { page: Math.min(page, end), end: Math.max(page, end) }
+}
+
+/** Following a link opens the full PDF at the preview's starting page. */
 export function pdfPage(subpath: string | null): number {
-  const match = /(?:^|[#&?])page=(\d+)/i.exec(subpath ?? '')
-  const page = match ? Number(match[1]) : 1
-  return Number.isSafeInteger(page) && page >= 1 ? page : 1
+  return pdfTarget(subpath).page
 }
 
 /** Lines written as GitHub writes them: `L12` or `L12-L20` (or `L12-20`). */

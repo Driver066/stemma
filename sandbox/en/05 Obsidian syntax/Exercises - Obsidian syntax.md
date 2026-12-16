@@ -39,13 +39,13 @@ Kepler's three laws
 
 This section is about mechanics:
 
-> [!exercise] A block id %%re /^This paragraph will be linked to\. \^[\w-]+$/m%%
-> At the end of the paragraph below, add a space and a block id, such as ` ^linked`.
+> [!exercise] A block id %%re /^This paragraph will be linked to\. \^[A-Za-z0-9-]+$/m%%
+> Add a space and `^linked` at the end of the paragraph below. You can choose your own id using letters A–Z, digits and hyphens.
 
 This paragraph will be linked to.
 
-> [!exercise] A link to a block %%re /\[{2}[^\]#|]*#\^[\w-]+(\|[^\]]*)?\]{2}/%%
-> Write a link to the block of the last exercise: `[[Exercises - Obsidian syntax#^linked]]` (with your id). Typing `[[Exercises - Obsidian syntax#^` completes block ids.
+> [!exercise] A link to a block %%re /\[{2}[^\]#|]*#\^[A-Za-z0-9-]+(\|[^\]]*)?\]{2}/%%
+> Type `[[#^` below, select the block id from the previous exercise and press Enter. The link will look like `[[#^linked]]`. You can omit the note name for a block in this note.
 
 The link goes here:
 

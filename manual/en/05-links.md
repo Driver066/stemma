@@ -12,7 +12,8 @@
 | `[[Newton's laws\|shown text]]` | Other text to show |
 | `[[A note not yet written]]` | Following it makes the note |
 
-- Type `[[` and part of a name, then press Enter to insert the highlighted file. Type `#` after a name inside the brackets to see its sections.
+- Type `[[` and part of a name, then press Enter to insert the highlighted file name. After a note name, type `#` for sections or `#^` for block ids.
+- The file list omits the current note. Type `[[#` for its sections or `[[#^` for its block ids, as in `[[#^third-law]]`.
 - With a Chinese input method, `【【` becomes `[[`, and `】】` leaves the link.
 - Markdown links such as `[text](path.md)` can be followed too.
 - When a note is renamed or moved (in the file tree, or by changing the title above it), the links to it are updated. Turn off Update links when a file moves under Settings > General > Files and links if you do not want that.
@@ -53,7 +54,7 @@ A link to a file that is not a note previews the file itself:
 
 | Link to | The preview shows |
 | --- | --- |
-| A PDF | A page. `[[slides.pdf#page=3]]` is page 3, and without `#page`, page 1; a click on the title opens the PDF at that page |
+| A PDF | Scroll through the whole PDF from page 1 or start at a specific page with `[[slides.pdf#page=3]]`. Use `#pages=2-5` or `#page=2-5` for pages 2 through 5 only, or `#pages=2-2` for page 2 alone. Click the title to open the PDF at the linked starting page. |
 | A structure file (.cdxml, .cdx, .mol, .ket and others) | The structure, drawn |
 | A code file (.py, .c, .cpp, .tex, .txt, .json and others) | The code, colored and with line numbers; a click edits it there. `[[hw.py#area]]` shows only the function `area` (a method is `Class.method`), and `[[hw.py#L10-L20]]` only lines 10 to 20; the title opens the file there |
 | A Jupyter notebook | The cells and their outputs, plots too. `#cell=3` shows only the third cell, and `#name` the cell that defines that function |

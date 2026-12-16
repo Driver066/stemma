@@ -6,7 +6,7 @@
  * exported PDF number them.
  */
 
-import { maskCode } from './links'
+import { maskCodeCommentsAndMath } from './links'
 
 export interface FootnoteDefinition {
   label: string
@@ -49,14 +49,6 @@ export interface Footnotes {
 const DEFINITION = /^((?:[ \t]{0,3}>)*[ \t]{0,3})\[\^([^\]\s]+)\]:[ \t]?/
 const REFERENCE = /\[\^([^\]\s]+)\]/g
 
-/** Replaces `$math$` and `$$math$$` with spaces, so that `^[` in a formula is no footnote. */
-export function maskMath(text: string): string {
-  const blank = (match: string): string => match.replace(/[^\n]/g, ' ')
-  return text
-    .replace(/\$\$[\s\S]*?\$\$/g, blank)
-    .replace(/\$(?=\S)(?:\\.|[^$\\\n])+?\$(?!\d)/g, blank)
-}
-
 /** Where the `]` that closes the bracket opened just before `start` is, or -1. */
 function closingBracket(text: string, start: number): number {
   let depth = 1
@@ -70,14 +62,9 @@ function closingBracket(text: string, start: number): number {
   return -1
 }
 
-/** Replaces `%%comments%%` with spaces: what is in them is not shown, nor exported. */
-function maskComments(text: string): string {
-  return text.replace(/%%[\s\S]*?%%/g, (match) => match.replace(/[^\n]/g, ' '))
-}
-
 /** The footnotes of a note, outside code, math and comments. */
 export function findFootnotes(source: string): Footnotes {
-  const text = maskMath(maskComments(maskCode(source)))
+  const text = maskCodeCommentsAndMath(source)
   const definitions = new Map<string, FootnoteDefinition>()
   /** Where each definition's label is written, so that it is not taken for a reference. */
   const labelsAt = new Set<number>()

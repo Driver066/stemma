@@ -71,6 +71,20 @@ export function maskIndentedCode(text: string): string {
   return lines.join('\n')
 }
 
+/** Replaces `$math$` and `$$math$$` with spaces, preserving source offsets. */
+export function maskMath(text: string): string {
+  const blank = (match: string): string => match.replace(/[^\n]/g, ' ')
+  return text
+    .replace(/\$\$[\s\S]*?\$\$/g, blank)
+    .replace(/\$(?=\S)(?:\\.|[^$\\\n])+?\$(?!\d)/g, blank)
+}
+
+/** Hide code, `%%comments%%` and math without changing line or character offsets. */
+export function maskCodeCommentsAndMath(text: string): string {
+  const uncommented = maskCode(text).replace(/%%[\s\S]*?%%/g, (match) => match.replace(/[^\n]/g, ' '))
+  return maskMath(uncommented)
+}
+
 /** The wiki links and embeds in a note, outside code. */
 export function findWikiLinks(text: string): WikiLink[] {
   const links: WikiLink[] = []
@@ -382,6 +396,35 @@ export function headingsOf(text: string): Heading[] {
   return headings
 }
 
+/** The line after the front matter's closing `---` or `...`, counted from 0, or 0 if the note has none. */
+export function frontMatterEnd(lines: readonly string[]): number {
+  if (!/^---[ \t]*\r?$/.test(lines[0] ?? '')) return 0
+  for (let index = 1; index < lines.length; index++) if (/^(---|\.\.\.)[ \t]*\r?$/.test(lines[index])) return index + 1
+  return 0
+}
+
+/** Block ids in document order. A link to an id on its own line goes to the block above. */
+export function blocksOf(text: string): { id: string; line: number }[] {
+  const blocks: { id: string; line: number }[] = []
+  const lines = text.split('\n')
+  const start = frontMatterEnd(lines)
+  const body = start ? lines.slice(start).join('\n') : text
+  const masked = maskCodeCommentsAndMath(body).split('\n')
+  let previous = 0
+  for (let i = start; i < lines.length; i++) {
+    const line = lines[i].trimEnd()
+    if (!line) continue
+    // Check the original line for the boundary: masking trailing code can create a false line ending.
+    const match = /(?:^|\s)\^(\S+)$/.exec(line)
+    if (match && masked[i - start].trimEnd().endsWith('^' + match[1])) {
+      const standalone = line.trimStart() === '^' + match[1]
+      blocks.push({ id: match[1], line: standalone && previous ? previous : i + 1 })
+    }
+    previous = i + 1
+  }
+  return blocks
+}
+
 /**
  * The line a link's `#` part leads to: a heading, or with `^id` the block
  * that carries that id. As in Obsidian, `a#b` means heading b under a, and
@@ -392,19 +435,7 @@ export function lineOfSubpath(text: string, subpath: string): number | null {
   if (!wanted) return null
   if (wanted.startsWith('^')) {
     const id = wanted.slice(1).toLowerCase()
-    const lines = text.split('\n')
-    for (let index = 0; index < lines.length; index++) {
-      const line = lines[index].trimEnd().toLowerCase()
-      if (!line.endsWith('^' + id)) continue
-      const before = line.slice(0, -(id.length + 1))
-      if (before !== '' && !/\s$/.test(before)) continue
-      // An id on a line of its own belongs to the block above it.
-      if (before.trim() !== '') return index + 1
-      let above = index - 1
-      while (above >= 0 && lines[above].trim() === '') above--
-      return above >= 0 ? above + 1 : index + 1
-    }
-    return null
+    return blocksOf(text).find((block) => block.id.toLowerCase() === id)?.line ?? null
   }
   const simple = (heading: string): string => heading.replace(/\s+/g, ' ').trim().toLowerCase()
   return headingsOf(text).find((heading) => simple(heading.text) === simple(wanted))?.line ?? null
