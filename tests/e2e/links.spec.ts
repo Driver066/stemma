@@ -140,6 +140,27 @@ test('completes note names and headings inside two brackets', async () => {
   expect(await readFile('Index.md')).toBe('See [[Newton laws]] and [[Newton laws#Second law]]')
 })
 
+test('completes block ids in this note and another note', async () => {
+  await write('Newton.md', 'Third law\n\n^third-law\n\nOther ^first\n')
+  await write('Index.md', '')
+  await open('Index.md')
+  const index = editor('Index.md')
+  await index.locator('.cm-content').click()
+  await page.keyboard.type('Paragraph ^Local-1\n\nDuplicate ^local-1\n\nSee [[#^')
+  const options = index.locator('.cm-tooltip-autocomplete').getByRole('option')
+  await expect(options).toHaveCount(1)
+  await expect(options.first()).toContainText('^Local-1')
+  await page.waitForTimeout(150)
+  await page.keyboard.press('Enter')
+  await page.keyboard.type(' and [[Newton#^LAW')
+  await expect(options).toHaveCount(1)
+  await expect(options.first()).toContainText('^third-law')
+  await page.waitForTimeout(150)
+  await page.keyboard.press('Enter')
+  await expect(index).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  expect(await readFile('Index.md')).toContain('See [[#^Local-1]] and [[Newton#^third-law]]')
+})
+
 test('updates links when a note is renamed or moved', async () => {
   await write('notes/Newton.md', '# Newton\n')
   await write('notes/Other.md', 'Back to [[Index]] and [n](../Index.md)\n')

@@ -12,7 +12,8 @@
 | `[[Newton's laws\|shown text]]` | Other text to show |
 | `[[A note not yet written]]` | Following it makes the note |
 
-- Typing `[[` offers files, and `#` then offers their sections.
+- Type `[[` to see files. After a note name, type `#` for sections or `#^` for block ids.
+- The file list omits the current note. Type `[[#` for its sections or `[[#^` for its block ids, as in `[[#^third-law]]`.
 - With a Chinese input method, `【【` becomes `[[`, and `】】` leaves the link.
 - Markdown links such as `[text](path.md)` can be followed too.
 - When a note is renamed or moved (in the file tree, or by changing the title above it), the links to it are updated. Turn off Update links when a file moves under Settings > General > Files and links if you do not want that.
