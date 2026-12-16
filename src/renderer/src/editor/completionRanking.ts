@@ -352,7 +352,16 @@ function nameStart(state: EditorState, pos: number, label: string): number {
 }
 
 /** The suggestion last highlighted in each editor, kept while a newer list is worked out. */
-const shown = new WeakMap<EditorView, Completion>()
+export const shownCompletion = ViewPlugin.fromClass(
+  class {
+    current: Completion | null = null
+
+    update({ state }: ViewUpdate): void {
+      const selected = selectedCompletion(state)
+      if (selected || completionStatus(state) !== 'pending') this.current = selected
+    }
+  }
+)
 
 /**
  * Takes the suggestion that is shown when the list is being worked out
@@ -361,7 +370,7 @@ const shown = new WeakMap<EditorView, Completion>()
  */
 function acceptShown(view: EditorView): boolean {
   if (completionStatus(view.state) !== 'pending' || view.state.selection.ranges.length > 1) return false
-  const completion = shown.get(view)
+  const completion = view.plugin(shownCompletion)?.current
   // Only a suggestion ranked here, whose start is known: a link's, as `[[Folder/No`, replaces more than a name.
   const from = completion ? starts.get(completion) : undefined
   if (!completion || from === undefined) return false
@@ -369,7 +378,6 @@ function acceptShown(view: EditorView): boolean {
   if (from > pos) return false
   const typed = view.state.sliceDoc(from, pos)
   if (!typed || /\s/.test(typed) || !matchWord(typed, completion.label)) return false
-  shown.delete(view)
   const apply = completion.apply ?? completion.label
   if (typeof apply === 'string') {
     view.dispatch({ ...insertCompletionText(view.state, apply, from, pos), annotations: pickedCompletion.of(completion) })
@@ -384,7 +392,7 @@ function focused(view: EditorView): boolean {
   return view.root.activeElement === view.contentDOM
 }
 
-/** Remembers what each pick was typed after, and which suggestion is shown, and closes a list that opens in an editor left meanwhile. */
+/** Remembers what each pick was typed after and closes a list that opens in an editor left meanwhile. */
 const tracker = ViewPlugin.fromClass(
   class {
     constructor(readonly view: EditorView) {}
@@ -406,9 +414,6 @@ const tracker = ViewPlugin.fromClass(
           if (!focused(view)) closeCompletion(view)
         })
       }
-      const selected = selectedCompletion(update.state)
-      if (selected) shown.set(update.view, selected)
-      else if (completionStatus(update.state) === null) shown.delete(update.view)
     }
   }
 )
@@ -420,5 +425,5 @@ const tracker = ViewPlugin.fromClass(
 export function rankingSupport(tab = false): Extension {
   const keys = [{ key: 'Enter', run: acceptShown }]
   if (tab) keys.push({ key: 'Tab', run: acceptShown })
-  return [tracker, Prec.highest(keymap.of(keys))]
+  return [tracker, shownCompletion, Prec.highest(keymap.of(keys))]
 }
