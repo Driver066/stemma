@@ -44,7 +44,7 @@ The Variables and Assumptions page of the right sidebar (the (x) icon, Ctrl+Cmd+
 > 1. Open [[Variables practice]] and put the cursor in each of its five problems in turn: the list follows.
 > 2. In Problem 1, see the values worked out under $F$, $a$ and $t$, and the callout's entries marked Given.
 > 3. In Problem 2, see which value $m$ has once it is given again.
-> 4. In Problem 3, click an entry to go to it, and put a symbol in at the cursor with the button on its right.
+> 4. In Problem 3, put the cursor between the empty parentheses. Hover over matrix $A$ in the sidebar and click ↵ to insert its name. Then click the matrix itself in the sidebar to jump to its definition.
 > 5. In Problem 4, switch the menu to Whole file, then back.
 > 6. In Problem 5, see $E = V(x)$ taken as an equation (leaving $E$ as it was) and $V(x_0) \le E$ as a check (marked as holding), then try the three ways of saying it outright: `:=`, `\overset{!}{=}` and `\overset{?}{…}`.
 

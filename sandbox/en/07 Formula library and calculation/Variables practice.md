@@ -33,7 +33,13 @@ $f(x) = x^2 - 4x + 3$, $A = \begin{pmatrix} 2 & 1 \\ 1 & 2 \end{pmatrix}$, $[E] 
 
 $x > 0$, $n \in \mathbb{Z}$, $k \neq 0$
 
-Put the cursor here: the function, the matrix, the unit given alone and the conditions are listed in groups, and $x > 0$ says that symbolic math takes x as positive. Click any entry to go to where it was written; hover over one and click the button on its right to put the symbol in at the cursor.
+Place the cursor between these parentheses () and choose View > Variables and Assumptions to open the right sidebar.
+
+1. Find the Functions, Matrices, Units given alone and Conditions groups in the sidebar. Under Conditions, $x > 0$ has the note “Symbolic math takes it as positive”. With this assumption, $\sqrt{x^2}$ simplifies to $x$.
+2. **Insert the matrix name**. Hover over $A$ under Matrices and click the ↵ button that appears on the right. You should see $A$ between the parentheses above.
+3. **Jump to the definition**. This time, click the matrix $A$ itself in the sidebar. The cursor jumps to its definition in the problem.
+
+You can also click units and conditions to jump to where they were written. Only entries under Values, Functions and Matrices have an insert button.
 
 ## Problem 4: which values count
 

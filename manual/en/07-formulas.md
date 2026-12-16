@@ -118,13 +118,16 @@ Halfway through a problem, to see which values were given and what a symbol stan
 - **Equations**: what reads like a value but is an equation, as $E = V(x)$ after $E$ was given, marked as one to solve that leaves $E$ as it is (see [Values, equations and checks](#values-equations-and-checks)).
 - **Solutions**: results with two values, as $x = \pm\sqrt{2}\,\mathrm{m}$, each listed where it was written, not as values.
 - **Checks**: inequalities whose symbols all have values, as $V(x_0) \le E$, and what is written with `\overset{?}{…}`: whether each holds ✓, does not ✗ or cannot be told, with the values of its sides.
-- **Conditions**: what is written down with a symbol that has no value, as $x > 0$, $0 < t < T$, $n \in \mathbb{Z}$ or $a \neq 0$. The kind $x > 0$ is marked as one that symbolic math takes as positive.
+- **Conditions**: statements about symbols without assigned values, such as $x > 0$, $0 < t < T$, $n \in \mathbb{Z}$ or $a \neq 0$. The note beside $x > 0$ says that symbolic math treats $x$ as positive. With this assumption, $\sqrt{x^2}$ simplifies to $x$.
 - In a section about complex numbers (with $i$, $\mathbb{C}$, a conjugate and so on) the top says that $z$, $w$ and $\zeta$ are complex.
 - What is written in a `> [!given]` callout is marked Given.
 
 The line at the top says which values count: this section (with its heading, and the headings above it) or the whole file, and the cursor's line. The menu beside the filter is Values to use from Settings > Math: changing it here changes the setting. With the cursor in a formula, it lists what comes before that formula, as Work Out Result does.
 
-Click an entry to go to where it was written; the button that shows on hover puts the symbol in at the cursor (between `$` in text). With many entries, the filter at the top finds them by symbol or expression.
+Use the filter at the top of Variables and Assumptions in the right sidebar to find an entry by symbol or expression.
+
+- **Jump to an entry**. Click any entry to go to where you wrote it in the note. For example, click $x > 0$ under Conditions to find that assumption.
+- **Insert a symbol**. Place the cursor where you want the symbol in the note. Hover over the entry in the sidebar and click the ↵ button (“Put in at the cursor”) on the right. Only entries under Values, Functions and Matrices have this button. For example, clicking ↵ beside matrix $A$ inserts just its name, $A$. In text, Stemma adds the `$` delimiters automatically.
 
 ## The scientific calculator
 
