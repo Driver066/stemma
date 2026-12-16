@@ -392,6 +392,7 @@ describe('working out with SymPy what numbers cannot', () => {
 
   it('works out logarithms to a base and angles in degrees exactly', async () => {
     expect(await workOut('\\cos 45^\\circ =')).toBe(' \\frac{\\sqrt{2}}{2}')
+    expect(await workOut('\\cos 45\\degree =')).toBe(' \\frac{\\sqrt{2}}{2}')
     expect(await workOut('\\log_2 10 =')).toMatch(/^-2  \\approx 3\.32/)
   }, 60_000)
 

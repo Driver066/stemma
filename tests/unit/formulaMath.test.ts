@@ -46,6 +46,14 @@ describe('evaluate', () => {
     expect(value('\\frac{v_0^2 \\sin 2\\theta}{g}', { 'v_{0}': 10, '\\theta': Math.PI / 4, g: 9.81 })).toBeCloseTo(100 / 9.81)
   })
 
+  it('reads degree signs on angles and leaves temperatures alone', () => {
+    for (const sign of ['^\\circ', '^{\\circ}', '\\degree']) {
+      expect(value('\\sin 30' + sign)).toBeCloseTo(0.5)
+      expect(() => parseFormula('25' + sign + ' C')).toThrow(ParseError)
+      expect(() => parseFormula('77' + sign + '\\mathrm{F}')).toThrow(ParseError)
+    }
+  })
+
   it('reads \\sin^{-1} as arcsin, as courses write it', () => {
     expect(value('\\sin^{-1}(0.5)')).toBeCloseTo(Math.PI / 6)
     expect(value('\\cos^{-1} 0')).toBeCloseTo(Math.PI / 2)
