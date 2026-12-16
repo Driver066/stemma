@@ -87,9 +87,16 @@ test('a note keeps where it was scrolled to while another tab is in front', asyn
   await write('Index.md', `${lines(30, 'Line')}\n\nSee [[Target]].\n\n${lines(10, 'More')}\n`)
   await open('Index.md')
   const index = editor('Index.md')
-  await index.locator('.cm-scroller').evaluate((element) => (element.scrollTop = element.scrollHeight))
+  // Let CodeMirror focus and measure the new editor before scrolling away from its initial selection.
+  await expect(index.locator('.cm-content')).toBeFocused()
+  await index.locator('.cm-scroller').evaluate((element) => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => {
+      element.scrollTop = element.scrollHeight
+      resolve()
+    })
+  }))
   const link = index.locator('.cm-wikilink')
-  await link.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  await link.scrollIntoViewIfNeeded()
   await expect(link).toBeInViewport()
   await expect(index.locator('.cm-line', { hasText: /^Line 1$/ })).not.toBeInViewport()
   await link.click({ modifiers: [modifier] })
