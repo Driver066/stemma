@@ -249,11 +249,11 @@ const highlightStyle = HighlightStyle.define([
   { tag: t.heading4, fontWeight: '700', color: 'var(--h4-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
   { tag: t.heading5, fontWeight: '700', color: 'var(--h5-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
   { tag: t.heading6, fontWeight: '700', color: 'var(--h6-color, inherit)', fontFamily: 'var(--font-heading, inherit)' },
+  // Quotes and inline styles share a span. Let emphasis and links override the quote color.
+  { tag: t.quote, color: 'var(--quote-color, var(--text-muted))' },
   { tag: t.strong, fontWeight: '700', color: 'var(--bold-color, inherit)' },
   { tag: t.emphasis, fontStyle: 'italic', color: 'var(--italic-color, inherit)' },
   { tag: t.strikethrough, textDecoration: 'line-through' },
-  // Quotes first: a link inside a quote or a callout keeps the link's color.
-  { tag: t.quote, color: 'var(--quote-color, var(--text-muted))' },
   { tag: t.link, color: 'var(--link-color, var(--accent))' },
   { tag: t.url, color: 'var(--link-color, var(--accent))' },
   // Code in a heading is in the same span as the heading's words, and this

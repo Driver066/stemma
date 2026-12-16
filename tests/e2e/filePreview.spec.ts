@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { PDFDocument } from 'pdf-lib'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
@@ -87,20 +88,27 @@ test('previews a code file, or the function or lines a link names, and edits it'
   await expect(page.locator('.status-bar')).toContainText('Ln 8')
 })
 
-test('previews a page of a PDF, and opens the PDF at that page', async () => {
+test('previews the full PDF starting at the linked page, and opens it there', async () => {
   await copy('12 PDF/sample.pdf', 'slides.pdf')
   const index = await openLinks(['[[slides.pdf]]', '[[slides.pdf#page=2]]', '[[slides.pdf#page=99]]'])
   const preview = page.locator('.link-preview')
 
+  const body = preview.locator('.link-preview-body')
+  const drawn = (number: number) => body.locator(`[data-page="${number}"] canvas.link-preview-page`)
+
   await hover(index, 0)
   await expect(preview.locator('.link-preview-title')).toHaveText('slides.pdf')
-  await expect(preview.locator('canvas.link-preview-page')).toBeVisible({ timeout: 10_000 })
+  await expect(drawn(1)).toBeInViewport({ timeout: 10_000 })
+  await expect(drawn(4)).toHaveCount(0)
+  await body.evaluate((el) => el.scrollTop = el.scrollHeight)
+  await expect(drawn(4)).toBeInViewport()
+  await expect(drawn(1)).toHaveCount(0)
 
   await hover(index, 1)
   await expect(preview.locator('.link-preview-title')).toHaveText('slides.pdf › page 2')
-  await expect(preview.locator('canvas.link-preview-page')).toBeVisible({ timeout: 10_000 })
+  await expect(drawn(2)).toBeInViewport()
   // Something is drawn on the page.
-  const inked = await preview.locator('canvas.link-preview-page').evaluate((canvas: HTMLCanvasElement) => {
+  const inked = await drawn(2).evaluate((canvas: HTMLCanvasElement) => {
     const data = canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data ?? []
     let dark = 0
     for (let i = 0; i < data.length; i += 4) if (data[i] < 128) dark++
@@ -112,8 +120,63 @@ test('previews a page of a PDF, and opens the PDF at that page', async () => {
   await expect(preview).toContainText('there is no page 99')
 
   await hover(index, 1)
+  await expect(drawn(2)).toBeInViewport()
+  await body.evaluate((el) => el.scrollTop = 0)
+  await expect(drawn(1)).toBeInViewport()
+  await body.evaluate((el) => el.scrollTop = el.scrollHeight)
+  await expect(drawn(4)).toBeInViewport()
   await preview.locator('.link-preview-title').click()
   await expect(page.locator('.pdf-page-input')).toHaveValue('2', { timeout: 10_000 })
+})
+
+test('keeps a late PDF destination aligned when the preceding page is landscape', async () => {
+  const pdf = await PDFDocument.create()
+  for (let i = 1; i <= 40; i++) pdf.addPage(i === 13 ? [792, 612] : [612, 792])
+  await fs.writeFile(path.join(workspace, 'book.pdf'), await pdf.save())
+  const index = await openLinks(['[[book.pdf#page=14]]'])
+  await hover(index, 0)
+  const body = page.locator('.link-preview-body')
+  await expect(body.locator('[data-page="13"] canvas')).toBeAttached()
+  await expect(body.locator('[data-page="14"] canvas')).toBeInViewport()
+  const offset = await body.evaluate((el) => {
+    const target = el.querySelector('[data-page="14"]')!
+    return target.getBoundingClientRect().top - el.getBoundingClientRect().top - parseFloat(getComputedStyle(el).paddingTop)
+  })
+  expect(Math.abs(offset)).toBeLessThan(1.5)
+  await expect(body.locator('[data-page="1"] canvas')).toHaveCount(0)
+  await body.hover()
+  await page.mouse.wheel(0, -350)
+  await expect(body.locator('[data-page="13"] canvas')).toBeInViewport({ ratio: 0.5 })
+})
+
+test('limits PDF previews to explicit page ranges, including a single page', async () => {
+  await copy('12 PDF/sample.pdf', 'slides.pdf')
+  const index = await openLinks(['[[slides.pdf#page=2-3]]', '[[slides.pdf#pages=2-2]]', '[range](slides.pdf#pages=3-9)'])
+  const preview = page.locator('.link-preview')
+  const sheets = preview.locator('.link-preview-sheet')
+
+  await hover(index, 0)
+  await expect(preview.locator('.link-preview-title')).toHaveText('slides.pdf › pages 2–3')
+  await expect(sheets).toHaveCount(2)
+  await expect(sheets.first()).toHaveAttribute('data-page', '2')
+  await expect(sheets.first().locator('canvas')).toBeInViewport()
+  await preview.locator('.link-preview-body').evaluate((el) => el.scrollTop = el.scrollHeight)
+  await expect(sheets.last()).toHaveAttribute('data-page', '3')
+  await expect(sheets.last().locator('canvas')).toBeInViewport()
+
+  await hover(index, 1)
+  await expect(sheets).toHaveCount(1)
+  await expect(sheets).toHaveAttribute('data-page', '2')
+  await expect(sheets.locator('canvas')).toBeInViewport()
+
+  await page.mouse.move(5, 5)
+  await expect(preview).toHaveCount(0)
+  await index.locator('.cm-filelink').first().hover()
+  await expect(sheets).toHaveCount(2)
+  await expect(sheets.first()).toHaveAttribute('data-page', '3')
+  await expect(sheets.last()).toHaveAttribute('data-page', '4')
+  await preview.locator('.link-preview-title').click()
+  await expect(page.locator('.pdf-page-input')).toHaveValue('3', { timeout: 10_000 })
 })
 
 test('previews a structure file as a picture, and a notebook as its cells', async () => {
