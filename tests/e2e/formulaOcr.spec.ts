@@ -25,6 +25,13 @@ test.beforeAll(async () => {
       'import os',
       'def load_model(**options): return "model"',
       'def load_tokenizer(**options): return "tokenizer"',
+      'def load_latexdet_model(): return "formulas"',
+      'def load_textdet_model(): return "lines"',
+      'def load_textrec_model(): return "words"',
+      'def paragraph2md(path, formulas, lines, words, model, tokenizer):',
+      '    assert os.path.isfile(path)',
+      '    assert (formulas, lines, words, model, tokenizer) == ("formulas", "lines", "words", "model", "tokenizer")',
+      '    return "Given $x=3$, we have\\n\\n$$x^2=9$$"',
       'def img2latex(model, tokenizer, images, **options):',
       '    with open(os.environ["STEMMA_FAKE_OCR_LOG"], "a") as log: log.write("read %d\\n" % len(images))',
       '    return ["x ^ { 2 } + \\\\frac {a} {b}"]',
@@ -142,4 +149,76 @@ test('reads the math in a box drawn on a PDF page', async () => {
   // The box was drawn again sharply: wider than it was on the screen.
   const width = await dialog.locator('.ocr-picture img').evaluate((image) => (image as HTMLImageElement).naturalWidth)
   expect(width).toBeGreaterThan(text.width)
+})
+
+test('reads the same picture as text and math and inserts edited Markdown without extra dollars', async () => {
+  await fs.writeFile(path.join(workspace, 'mixed.md'), 'Work\n\n')
+  await treeItem('mixed.md').click()
+  await editor('mixed.md').locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+End`)
+  await command('ocr-open')
+  const dialog = page.getByRole('dialog', { name: 'Recognize math' })
+  await dialog.locator('input[type="file"]').setInputFiles({ name: 'mixed.png', mimeType: 'image/png', buffer: await picture() })
+  await expect(dialog.getByRole('textbox')).toHaveValue(/frac/, { timeout: 30_000 })
+  await dialog.getByRole('button', { name: 'Text and math' }).click()
+  const result = dialog.getByRole('textbox', { name: /Markdown/ })
+  await expect(result).toHaveValue('Given $x=3$, we have\n\n$$x^2=9$$')
+  await expect(dialog.locator('.ocr-preview .katex')).toHaveCount(2)
+  await expect(dialog.locator('.ocr-preview .katex-display')).toHaveCount(1)
+  const edited = '已知 $x=3$，则\n\n$$x^2=9$$'
+  await result.fill(edited)
+  await expect(dialog.locator('.ocr-preview')).toContainText('已知')
+  await dialog.getByRole('button', { name: 'Copy' }).click()
+  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText().replace(/\r\n/g, '\n'))).toBe(edited)
+  await result.press(`${modifier}+Enter`)
+  await expect.poll(() => readFile('mixed.md')).toBe('Work\n\n' + edited)
+})
+
+test('uses the selected formula reader for mixed paragraphs, including pix2tex with Pix2Text detection', async () => {
+  const pix2tex = path.join(fakes, 'pix2tex')
+  const pix2text = path.join(fakes, 'pix2text.py')
+  await fs.mkdir(pix2tex)
+  try {
+    await fs.writeFile(path.join(pix2tex, '__init__.py'), '')
+    await fs.writeFile(path.join(pix2tex, 'cli.py'), `
+class LatexOCR:
+    def __call__(self, image):
+        return "y_" + image
+`)
+    await page.evaluate(() => window.stemma.settings.update({ formulaOcrEngine: 'pix2tex', formulaOcrMode: 'mixed' }))
+    await command('ocr-open')
+    const dialog = page.getByRole('dialog', { name: 'Recognize math' })
+    await expect(dialog.getByRole('button', { name: 'Text and math' })).toHaveAttribute('aria-pressed', 'true')
+    await dialog.locator('input[type="file"]').setInputFiles({ name: 'mixed.png', mimeType: 'image/png', buffer: await picture() })
+    await expect(dialog.locator('.ocr-missing code')).toHaveText(/-m pip install pix2text$/, { timeout: 30_000 })
+    await fs.writeFile(pix2text, `
+class Crop:
+    def __init__(self, number):
+        self.number = number
+    def convert(self, mode):
+        assert mode == "RGB"
+        return self.number
+class LatexOCR:
+    def recognize(self, images, batch_size):
+        return [{"text": "x_" + image.number, "score": 0.8} for image in images]
+class MathFormulaDetector:
+    pass
+class TextFormulaOCR:
+    def __init__(self, *, mfd, latex_ocr):
+        assert isinstance(mfd, MathFormulaDetector)
+        self.latex_ocr = latex_ocr
+    def recognize(self, path, return_text):
+        assert return_text
+        parts = self.latex_ocr.recognize([Crop("1"), Crop("2")], batch_size=1)
+        return " and ".join("$" + part["text"] + "$" for part in parts)
+`)
+    await dialog.locator('.ocr-missing-actions button').first().click()
+    await expect(dialog.getByRole('textbox')).toHaveValue('$y_1$ and $y_2$')
+    await page.evaluate(() => window.stemma.settings.update({ formulaOcrEngine: 'pix2text' }))
+    await dialog.getByRole('button', { name: 'Read again' }).click()
+    await expect(dialog.getByRole('textbox')).toHaveValue('$x_1$ and $x_2$')
+  } finally {
+    await fs.rm(pix2tex, { recursive: true, force: true })
+    await fs.rm(pix2text, { force: true })
+  }
 })

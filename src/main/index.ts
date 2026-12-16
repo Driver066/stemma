@@ -1105,9 +1105,9 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.formulasSymbolic, (_event, request: unknown) => symbolic(request as SymbolicRequest, settings))
   ipcMain.handle(IPC.formulasOcrStatus, () => formulaOcrStatus(settings))
-  ipcMain.handle(IPC.formulasRecognize, (event, png: unknown) => {
+  ipcMain.handle(IPC.formulasRecognize, (event, png: unknown, mode: unknown) => {
     if (!(png instanceof Uint8Array)) throw new Error('A picture is needed.')
-    return recognizeFormula(png, settings, progressTo(event.sender, IPC.formulasRecognizeProgress), event.sender.id)
+    return recognizeFormula(png, mode === 'mixed' ? 'mixed' : 'formula', settings, progressTo(event.sender, IPC.formulasRecognizeProgress), event.sender.id)
   })
   // A window stops only what it asked for itself.
   ipcMain.on(IPC.formulasRecognizeCancel, (event) => cancelFormulaOcr(event.sender.id))

@@ -78,6 +78,25 @@
   cursor: default;
 }
 
+.ocr-modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ocr-modes .ocr-source[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: currentColor;
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+.ocr-paragraph {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+
 .ocr-picture {
   display: flex;
   justify-content: center;

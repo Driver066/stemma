@@ -15,7 +15,7 @@ import type { MenuContext } from './languageMenu'
 import type { BrowserApi } from './browser'
 import type { Formula } from './formulas/model'
 import type { SymbolicAnswer, SymbolicRequest } from './symbolic'
-import type { OcrAnswer, OcrProgress, OcrStatus, ScreenshotAnswer } from './formulaOcr'
+import type { OcrAnswer, OcrMode, OcrProgress, OcrStatus, ScreenshotAnswer } from './formulaOcr'
 import type { FunctionEntry } from './functions'
 import type { Entry as DictionaryEntry } from './dictionary/wordnet'
 import type { DocsEvent, DocsHit, DocsId, DocsLanguage, DocsSource, PackageDoc } from './docs'
@@ -551,7 +551,7 @@ export interface StemmaApi {
     /** Which models for recognizing math the Python of the settings has. */
     ocrStatus(): Promise<OcrStatus>
     /** Recognizes the math in a PNG picture, with the model of the settings. */
-    recognize(png: Uint8Array): Promise<OcrAnswer>
+    recognize(png: Uint8Array, mode: OcrMode): Promise<OcrAnswer>
     /** Stops the picture being recognized; it resolves as cancelled. */
     cancelRecognize(): void
     /** Subscribes to how the picture being recognized comes along. */

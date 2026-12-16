@@ -22,6 +22,11 @@ Each exercise says "to do" beside its title and turns to "✓ done" once you hav
 > [!exercise] Draw a box on a PDF %%event pdf-pick-formula%%
 > Open [[formulas.pdf]], click "Read math" in the toolbar and drag a box round a formula.
 
+At $t=2$, the distance is $d=3t=6$.
+
+> [!exercise] Read a whole sentence %%event formula-ocr-mixed%%
+> Open the recognizer, choose "Text and math" and click "Screenshot". Select the whole sentence above. Check that the words and both formulas appear in order in the preview.
+
 ## Clipping web pages
 
 > [!exercise] Clip a whole page %%event web-clip%% %%file ../Clippings/*.md%%

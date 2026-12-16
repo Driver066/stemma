@@ -174,7 +174,7 @@ const api: StemmaApi = {
     scan: () => ipcRenderer.invoke(IPC.formulasScan),
     symbolic: (request) => ipcRenderer.invoke(IPC.formulasSymbolic, request),
     ocrStatus: () => ipcRenderer.invoke(IPC.formulasOcrStatus),
-    recognize: (png) => ipcRenderer.invoke(IPC.formulasRecognize, png),
+    recognize: (png, mode) => ipcRenderer.invoke(IPC.formulasRecognize, png, mode),
     cancelRecognize: () => ipcRenderer.send(IPC.formulasRecognizeCancel),
     onRecognizeProgress: (listener) => listen(IPC.formulasRecognizeProgress, (progress: OcrProgress) => listener(progress)),
     screenshot: () => ipcRenderer.invoke(IPC.formulasScreenshot),

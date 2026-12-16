@@ -1,7 +1,7 @@
 /**
  * Recognizing math in a picture, such as a screenshot or a box drawn on a
  * PDF page: a model that runs on this computer, in the Python of the
- * settings, turns the picture into LaTeX, which is shown to be checked and
+ * settings, turns the picture into LaTeX or Markdown, which is shown to be checked and
  * changed before it goes into a note. Shared by the main process, which
  * runs the model, and the page, which shows the result.
  */
@@ -9,6 +9,9 @@
 /** The models that can read math, best first: the order `auto` tries them in. */
 export const OCR_ENGINES = ['texteller', 'pix2text', 'pix2tex'] as const
 export type OcrEngine = (typeof OCR_ENGINES)[number]
+
+export const OCR_MODES = ['formula', 'mixed'] as const
+export type OcrMode = (typeof OCR_MODES)[number]
 
 /** Which model to use: one of them, or the first one installed. */
 export const OCR_ENGINE_CHOICES = ['auto', ...OCR_ENGINES] as const
@@ -36,10 +39,12 @@ export type OcrStatus =
 
 /** How a picture was recognized, or why it was not. */
 export type OcrAnswer =
-  | { ok: true; latex: string; engine: OcrEngine; seconds: number }
+  | { ok: true; text: string; engine: OcrEngine; seconds: number }
   | { ok: false; reason: 'no-python'; command: string }
   /** No model is installed, or not the one the settings name. */
   | { ok: false; reason: 'missing'; python: string; engine: OcrEngineChoice }
+  /** pix2tex reads the formulas, Pix2Text locates them and reads the surrounding text. */
+  | { ok: false; reason: 'missing-helper'; python: string }
   | { ok: false; reason: 'failed'; error: string; engine?: OcrEngine }
   | { ok: false; reason: 'cancelled' }
   | { ok: false; reason: 'timeout' }

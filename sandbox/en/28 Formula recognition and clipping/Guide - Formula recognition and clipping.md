@@ -1,4 +1,4 @@
-Two time savers: reading the math in a screenshot, a picture or a PDF as LaTeX, and clipping a page of the built-in browser into a note.
+Two time savers: reading formulas or whole paragraphs from screenshots, pictures and PDFs, and clipping a page of the built-in browser into a note.
 
 ## Recognizing math
 
@@ -9,16 +9,16 @@ There are four ways to give it a picture:
 
 | Way | How |
 | --- | --- |
-| Screenshot | Press Cmd+Opt+O (Edit > Recognize Math in a Picture > From a Screenshot…) and draw a box round the math on screen |
+| Screenshot | Press Cmd+Opt+O (Edit > Recognize Math in a Picture > From a Screenshot…) and draw a box round a formula or paragraph on screen |
 | Clipboard | Take or copy a picture with another tool, then choose Edit > Recognize Math in a Picture > From the Picture on the Clipboard, or press Cmd+V in the window |
 | Picture file | Click "Picture file…" in the window, or drag a picture in from the file tree or the Finder |
 | PDF | Click "Read math" in the PDF toolbar and drag a box on the page |
 
 Right-clicking a picture in the built-in browser offers "Recognize Math in Image" too.
 
-The LaTeX it reads is in a box you can edit, with a preview below. Once it is right, click "Insert" (or press Cmd+Enter): it goes into the note in front as display math, at the cursor; with no note open it is copied instead. "Read again" reads once more, "Copy" only copies.
+For one formula, choose "Math only". For a whole sentence, choose "Text and math". Switching modes reads the same picture again. Check the preview and edit the result before you click "Insert" (Cmd+Enter) or "Copy". A sentence like `If $x=2$, then $x^2=4$.` goes straight into the note as Markdown.
 
-Which model and which Python to use are under Settings > Math > Recognizing math in pictures; "Check" there tells you which models are installed.
+Settings > Math > Recognizing math in pictures lets you choose the default mode, model and Python. The first paragraph may need extra downloads. TexTeller and Pix2Text support both modes. For pix2tex, also install Pix2Text in that Python to read the words and locate formulas, then choose pix2tex explicitly.
 
 Try it: [[formulas.pdf]] has a few formulas, and here is a picture of one.
 

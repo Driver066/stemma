@@ -113,15 +113,22 @@ Cells are split by `&` and rows by `\\`. `\arrow[r]` (or `\ar[r]`, `\rar`) point
 
 ## Recognizing math in pictures
 
-Math in a screenshot, a picture or a PDF can be read as LaTeX, for you to check and fix before it goes in:
+Choose a mode in the recognizer. Switching modes reads the same picture again, so you only need to capture it once.
 
-- Screenshot: Cmd/Ctrl+Opt/Alt+O (Edit > Recognize Math in a Picture > From a Screenshot…), then draw a box round the math on screen.
+- **Math only** (default) reads one formula as LaTeX. Keep surrounding text outside the box.
+- **Text and math** reads a paragraph as Markdown. Include the words around the formulas. Check the reading order and the boundaries of inline `$…$` and display `$$…$$` math, especially on pages with several columns.
+
+You can use either mode with any picture source.
+
+- Screenshot: Cmd/Ctrl+Opt/Alt+O (Edit > Recognize Math in a Picture > From a Screenshot…), then draw a box round a formula or paragraph on screen.
 - Clipboard: Edit > Recognize Math in a Picture > From the Picture on the Clipboard, or Cmd/Ctrl+V in the recognizer.
 - Picture file: "Picture file…" in the recognizer, or drag a picture in from the file tree or the Finder.
 - PDF: "Read math" in the toolbar, then drag a box on the page; see [PDF](15-pdf.md#reading-pdfs).
 - In the built-in browser, right-click a picture and choose Recognize Math in Image.
 
-The LaTeX it reads is in a box you can edit, with a preview below. Insert (or Cmd/Ctrl+Enter) puts it into the note (or `.tex` file) in front as display math, at the cursor; with no note open it is copied instead. While it reads, it shows the seconds taken and can be cancelled.
+Edit the result and check the preview. Insert (Cmd/Ctrl+Enter) puts it at the cursor in the current note or `.tex` file. In a note, a single formula goes in as display math on an empty line or inline within a sentence. Text and math goes in as written, with no extra dollar signs. Copy works even without an open note.
+
+Set the default mode under Settings > Math > Recognizing math in pictures. The first use of Text and math may download additional models. TexTeller and Pix2Text include paragraph recognition. For pix2tex, install Pix2Text in the same Python and explicitly choose pix2tex as the model. Pix2Text locates the formulas and reads the words, and pix2tex reads each formula.
 
 The math is read by a model on your own computer: pictures are not sent anywhere. The model runs in the Python of Settings > Run, or in one of its own set under Settings > Math > Recognizing math in pictures (such as the Python of a virtual environment), where you also choose the model:
 
