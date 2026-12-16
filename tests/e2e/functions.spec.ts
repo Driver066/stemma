@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, modifier, page, showPanel, treeItem, useWorkspace, workspace } from './harness'
+import { editor, modifier, page, readFile, showPanel, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -119,8 +119,12 @@ test('lists the functions of the file being edited, as they are typed', async ()
   await expect(page.locator('.status-bar')).toContainText('Ln 3, Col 1')
   await expect(editor('calc.py').locator('.cm-content')).toBeFocused()
 
+  // Replacing this tab waits for the edited file to save. Let the file
+  // switch finish before sending the menu command to reopen Functions.
+  await expect.poll(() => readFile('calc.py')).toContain('return 2 * x')
   await page.getByRole('tab', { name: 'Files' }).click()
   await treeItem('README.md').click()
+  await expect(editor('README.md')).toBeVisible()
   await showPanel('functions')
   await expect(panel()).toContainText('Open a Python, notebook, C or C++ file to list its functions.')
   await panel().getByRole('combobox', { name: 'Where to look' }).selectOption('folder')
