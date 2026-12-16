@@ -50,6 +50,15 @@ describe('units in the calculator', () => {
     expect(value('1 BTU/(lb·°F) to J/(kg*K)')).toBeCloseTo(4186.8, 6)
   })
 
+  it('accepts temperature differences typed without a degree sign or delta', () => {
+    expect(outcome('350 degF to degC')).toEqual(outcome('350 °F to °C'))
+    expect(outcome('10 deltaF to deltaC')).toEqual(outcome('10 Δ°F to Δ°C'))
+    expect(value('10 deltaF to deltaC')).toBeCloseTo(50 / 9, 9)
+    expect(value('-5 deltaC to deltaF')).toBeCloseTo(-9, 9)
+    expect(value('18 deltaF')).toBeCloseTo(10, 9)
+    expect(value('10 Δ°C to deltaF')).toBeCloseTo(18, 9)
+  })
+
   it('reads F and C as the scales when a temperature is converted', () => {
     const found = outcome('350 F to C')
     expect(found.value).toBeCloseTo(176.6666667, 6)
