@@ -25,8 +25,9 @@ As in Obsidian: a click on a link opens it in **the same tab** (in place of this
 > 1. Scroll this guide down a little, then click [[Newton's laws#Third law]]: this tab now shows the third law of that note.
 > 2. Press Cmd+Opt+Left (Ctrl+Alt+Left on Windows and Linux), or click the ‹ at the left end of the tab bar: you are back in this guide, with the cursor and the scroll where they were. Cmd+Opt+Right goes forward again.
 > 3. Now Cmd/Ctrl+click [[Momentum]]: it opens in a new tab and this guide stays. Go back from Momentum and this tab comes to the front again.
-> 4. Right-click a link: the menu has Open Link and Open Link in New Tab.
-> 5. Footnotes[^1] count as jumps too: click the number to go to the footnote at the end, then go back.
+> 4. Hold Cmd/Ctrl and hover over the Momentum tab at the top. The note appears below the tab while this guide stays in front. Move away or press Esc to dismiss the preview, or click its title to switch to Momentum.
+> 5. Right-click a link: the menu has Open Link and Open Link in New Tab.
+> 6. Footnotes[^1] count as jumps too: click the number to go to the footnote at the end, then go back.
 
 ## Previews of other files
 
