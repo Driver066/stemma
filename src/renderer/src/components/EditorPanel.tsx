@@ -847,7 +847,9 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   useEffect(() => {
     const subscription = api.onDidActiveChange((event) => {
       if (!event.isActive) return
-      viewRef.current?.focus()
+      // A press inside the other pane's hover card can start a text selection.
+      const view = viewRef.current
+      if (view && !view.dom.querySelector('.cm-lsp-hover-tooltip:active')) view.focus()
       if (documentRef.current) noteFocus(documentRef.current)
     })
     return () => subscription.dispose()

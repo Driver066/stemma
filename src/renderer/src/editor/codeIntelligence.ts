@@ -4,7 +4,7 @@ import { linter } from '@codemirror/lint'
 import type { Diagnostic } from '@codemirror/lint'
 import { ChangeSet, EditorSelection, StateEffect, StateField } from '@codemirror/state'
 import type { EditorState, Extension } from '@codemirror/state'
-import { EditorView, hoverTooltip, keymap, showTooltip, ViewPlugin } from '@codemirror/view'
+import { closeHoverTooltip, Decoration, EditorView, hoverTooltip, keymap, repositionTooltips, showTooltip, ViewPlugin } from '@codemirror/view'
 import type { Tooltip, ViewUpdate } from '@codemirror/view'
 import type { RunLanguage } from '../../../shared/run'
 import { t } from '../i18n'
@@ -245,20 +245,17 @@ async function hoverSource(view: EditorView, pos: number): Promise<Tooltip | nul
   if (!place) return null
   const doc = view.state.doc
   try {
-    const [hover, location] = await Promise.all([
-      place.client
-        .request<object, { contents: Documentation | Documentation[]; range?: Range } | null>('textDocument/hover', {
-          textDocument: { uri: place.uri },
-          position: place.position
-        })
-        .catch(() => null),
-      definitionOf(place)
-    ])
+    const content = place.client.request<object, { contents: Documentation | Documentation[]; range?: Range } | null>(
+      'textDocument/hover',
+      { textDocument: { uri: place.uri }, position: place.position }
+    )
+    // A slow lookup in another file should not delay the signature.
+    const definition = definitionOf(place)
+    const hover = await content
     // Places in the answer are in the text as it was asked about.
     if (!hover || view.state.doc !== doc) return null
     const html = documentationHtml(hover.contents)
     if (!html.trim()) return null
-    const destination = location ? destinationOf(view, place, location) : null
     const start = hover.range ? place.toPos(hover.range.start) : null
     const end = hover.range ? place.toPos(hover.range.end) : null
     return {
@@ -272,19 +269,54 @@ async function hoverSource(view: EditorView, pos: number): Promise<Tooltip | nul
         body.innerHTML = html
         dom.appendChild(body)
         // Where it is defined, as a link, unless that is right here.
-        if (destination && !(location && sameFile(location.uri, place.uri) && place.toPos(location.range.start) === start)) {
-          const link = document.createElement('button')
-          link.type = 'button'
-          link.className = 'cm-code-definition-link'
-          link.textContent = destination.label
-          link.title = t('code.goToDefinition')
-          link.addEventListener('mousedown', (event) => {
-            event.preventDefault()
-            destination.go()
-          })
-          dom.appendChild(link)
+        dom.tabIndex = -1
+        let disposed = false
+        const owner = view.dom.ownerDocument
+        function dismiss(event: KeyboardEvent): void {
+          if (event.key !== 'Escape') return
+          event.preventDefault()
+          event.stopPropagation()
+          if (dom.contains(owner.activeElement)) view.focus()
+          view.dispatch({ effects: closeHoverTooltip(hoverTip) })
         }
-        return { dom }
+
+        const resize = new ResizeObserver(() => {
+          const width = view.dom.getBoundingClientRect().width
+          // Leave a little space for the border. Extremely narrow panes can use the window.
+          dom.style.maxWidth = width >= 240 ? `min(480px, ${width - 18}px)` : 'min(480px, 95vw)'
+        })
+        return {
+          dom,
+          mount() {
+            resize.observe(view.dom)
+            owner.addEventListener('keydown', dismiss, true)
+            void definition.then((location) => {
+              if (disposed || !location || view.state.doc !== doc || !dom.isConnected) return
+              if (sameFile(location.uri, place.uri) && place.toPos(location.range.start) === start) return
+              const destination = destinationOf(view, place, location)
+              if (!destination) return
+              const link = document.createElement('button')
+              link.type = 'button'
+              link.className = 'cm-code-definition-link'
+              link.textContent = destination.label
+              link.title = t('code.goToDefinition')
+              link.addEventListener('mousedown', (event) => {
+                event.preventDefault()
+                if (event.button === 0) destination.go()
+              })
+              link.addEventListener('click', (event) => {
+                if (event.detail === 0) destination.go()
+              })
+              dom.appendChild(link)
+              repositionTooltips(view)
+            })
+          },
+          destroy() {
+            disposed = true
+            resize.disconnect()
+            owner.removeEventListener('keydown', dismiss, true)
+          }
+        }
       }
     }
   } catch {
@@ -292,7 +324,16 @@ async function hoverSource(view: EditorView, pos: number): Promise<Tooltip | nul
   }
 }
 
-const codeHover: Extension = hoverTooltip(hoverSource, { hideOn: (tr) => tr.docChanged })
+// CodeMirror keeps the card open over its contents and combines it with diagnostics.
+const hoverTip = hoverTooltip(hoverSource, { hideOn: (tr) => tr.docChanged })
+const hoveredName = Decoration.mark({ class: 'cm-code-hover-name' })
+const codeHover: Extension = [
+  hoverTip,
+  EditorView.decorations.compute([hoverTip.active], (state) => {
+    const tip = state.field(hoverTip.active)[0]
+    return tip?.end && tip.end > tip.pos ? Decoration.set([hoveredName.range(tip.pos, tip.end)]) : Decoration.none
+  })
+]
 
 // ------------------------------------------------------ Signature help
 
@@ -514,6 +555,15 @@ const hiddenSync = ViewPlugin.fromClass(
 // --------------------------------------------------------------- Setup
 
 const theme = EditorView.baseTheme({
+  '.cm-code-hover-name': { background: 'var(--selection)', borderRadius: '3px' },
+  '.cm-tooltip .cm-lsp-hover-tooltip': {
+    userSelect: 'text',
+    cursor: 'text',
+    boxSizing: 'border-box',
+    overflowWrap: 'anywhere',
+    maxHeight: 'min(360px, 50vh)',
+    overflow: 'auto'
+  },
   '.cm-code-definition-link': {
     display: 'block',
     marginTop: '6px',
