@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, RefObject } from 'react'
 import { groupWord, groupWordAt, groupsMatching } from '../../../shared/tasks'
 import { recordEvent } from '../exercises/facts'
@@ -32,6 +32,16 @@ export interface GroupSuggest {
 export function useGroupSuggest(field: RefObject<HTMLInputElement | null>, groups: readonly TaskGroup[], setValue?: (value: string) => void): GroupSuggest {
   const [word, setWord] = useState<(GroupWord & { options: TaskGroup[] }) | null>(null)
   const [index, setIndex] = useState(0)
+  const pendingCaret = useRef<number | null>(null)
+
+  // Once React commits the suggestion, place the caret before the next keystroke.
+  // Waiting for a frame can move it back into text already typed after the group.
+  useLayoutEffect(() => {
+    const caret = pendingCaret.current
+    if (caret === null) return
+    pendingCaret.current = null
+    field.current?.setSelectionRange(caret, caret)
+  }, [field, word])
 
   const refresh = (): void => {
     const element = field.current
@@ -52,9 +62,7 @@ export function useGroupSuggest(field: RefObject<HTMLInputElement | null>, group
     const value = element.value.slice(0, word.from) + put + after
     if (setValue) setValue(value)
     else element.value = value
-    const caret = word.from + put.length
-    // After React has put the new text in, when it holds it.
-    requestAnimationFrame(() => element.setSelectionRange(caret, caret))
+    pendingCaret.current = word.from + put.length
     setWord(null)
     recordEvent('tasks:suggest')
   }
