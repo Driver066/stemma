@@ -2,7 +2,23 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0 and 0.13.1 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1 and 0.13.2 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.13.2 — Footnote previews, block links and table navigation
+
+### Footnotes
+
+- To see where a footnote first appears in the text, hold Cmd (Ctrl on Windows and Linux) and hover over the number beside the footnote. Click the preview title to jump to that line or click the text to edit it in place.
+- Hovering with Cmd/Ctrl over the raised number of an inline footnote such as `^[a remark]` now shows its text immediately, before you click to edit.
+
+### Links to blocks
+
+- Type `[[#^` to list block IDs in this note or `[[Newton's laws#^` to look in another note. Each suggestion shows the line number. Type part of the ID and press Enter to finish the link.
+- Block suggestions and jumps ignore IDs in file properties, code, comments and formulas. An ID on its own line points to the block above it.
+
+### Tables
+
+- In Live Preview, press → at the end of the line just above a table to enter the top-left cell. Press ← at the start of the line just below it to enter the bottom-right cell. Pressing ↑ from below still takes you to the first cell in the last row.
 
 ## 0.13.1 — Equation references, file tab previews and a shorter format bar
 
