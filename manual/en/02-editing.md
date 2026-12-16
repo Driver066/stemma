@@ -119,6 +119,7 @@ Typing `(`, `[` or `{` in a note adds the closing bracket. Quotes are different:
 
 Tables show as a grid in Live Preview, and you edit them right in their cells, as in Obsidian: click a cell and it becomes a small editor, while the other cells stay typeset.
 
+- To start a table, type a header such as `| Quantity | Unit |` and press Enter at the end. Stemma adds the separator and an empty row, with the cursor in the first data cell. In a quote or callout, both new lines keep the `>` prefix.
 - Math, links and bold in the cell show as they do in the note, with their source while the cursor is in them; snippets, completion, the format bar, the formula library and the right-click menu all work in a cell.
 - What you type goes into the note at once, and Cmd+Z undoes it as in the note.
 - Tab moves to the next cell (selecting its text) and lines up the columns; Shift+Tab goes back a cell. Tab in the last cell adds a row.
