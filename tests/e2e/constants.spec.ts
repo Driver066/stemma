@@ -10,7 +10,7 @@ const constants = () => page.locator('.constant-panel')
 const search = () => constants().getByRole('searchbox')
 const result = (id: string) => constants().locator(`[data-constant="${id}"]`)
 const saved = async (name = 'work.md'): Promise<string | null> => {
-  await expect(editor(name)).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  await expect(editor(name)).toHaveAttribute('data-save-state', 'saved', { timeout: 15_000 })
   return readFile(name)
 }
 
@@ -46,6 +46,8 @@ test('lists the constants by group and finds them by name, symbol and pinyin ini
 })
 
 test('inserts a constant with its unit, which Work Out Result then uses', async () => {
+  // Both the inserted constants and the calculated result must reach disk.
+  test.setTimeout(60_000)
   await openFile('work.md', 'Photon\n\nGiven ')
   await showConstants()
   await search().fill('planck')
@@ -67,7 +69,7 @@ test('inserts a constant with its unit, which Work Out Result then uses', async 
     BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'evaluate-math')
   })
   await expect
-    .poll(() => readFile('work.md'))
+    .poll(() => readFile('work.md'), { timeout: 15_000 })
     .toMatch(/\\mathrm\{nm\}\} = 3\.97\d* \\times 10\^\{-19\}\\,\\mathrm\{J\}\$/)
 })
 

@@ -215,17 +215,16 @@ test('moves a file into a folder by dragging, taking its tab along', async () =>
 test('copies files dropped from Finder into the folder they are dropped on', async () => {
   // As Finder hands them over: files with their contents, one named as a file already there.
   const drop = (selector: string) =>
-    page.evaluate((target) => {
+    page.locator(selector).evaluate((element) => {
       const data = new DataTransfer()
       data.items.add(new File(['dropped\n'], 'hw1.md', { type: 'text/markdown' }))
       data.items.add(new File(['%PDF-1.4\n'], 'scan.pdf', { type: 'application/pdf' }))
       data.items.add(new File(['x'], '.DS_Store'))
       data.items.add(new File(['out/\n'], '.gitignore'))
-      const element = document.querySelector(target)!
       for (const type of ['dragover', 'drop']) {
         element.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }))
       }
-    }, selector)
+    })
 
   await drop('.tree-row[data-path="notes"]')
   await expect.poll(() => readFile('notes/scan.pdf'), { timeout: 8000 }).toBe('%PDF-1.4\n')
