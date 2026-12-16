@@ -169,7 +169,7 @@ test('reads the same picture as text and math and inserts edited Markdown withou
   await result.fill(edited)
   await expect(dialog.locator('.ocr-preview')).toContainText('已知')
   await dialog.getByRole('button', { name: 'Copy' }).click()
-  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText().replace(/\r\n/g, '\n'))).toBe(edited)
+  await expect.poll(() => app.evaluate(async ({ clipboard }) => (await clipboard.readText()).replace(/\r\n/g, '\n'))).toBe(edited)
   await result.press(`${modifier}+Enter`)
   await expect.poll(() => readFile('mixed.md')).toBe('Work\n\n' + edited)
 })
