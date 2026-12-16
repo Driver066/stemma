@@ -10,8 +10,8 @@ A body of mass $m = 2\,\mathrm{kg}$ falls from a height $h = 3\,\mathrm{m}$, wit
 > [!exercise] Insert a formula %%re /K = \\frac\{1\}\{2\} ?m ?v\^\{2\}/%%
 > Put the cursor on the empty line below, search the formula library for "kinetic energy", and click the insert arrow on the right.
 
-> [!exercise] Replace the symbols with Tab %%re /U = 5 ?\\?,? ?g ?h/%%
-> Put the cursor on the empty line below and insert "Potential energy" (its first form, $U = m g h$). Each symbol inserted is a tab stop: press Tab once to go from $U$ to $m$, type `5` to replace it, then press Esc to leave.
+> [!exercise] Replace the symbols with Tab %%re /U = 5 ?\\?,? ?g ?h/%% %%key leave-formula in Exercises - Formula library and calculation.md%%
+> Put the cursor on the empty line below and insert "Potential energy" (its first form, $U = m g h$). Each symbol inserted is a tab stop: press Tab once to go from $U$ to $m$, type `5` to replace it, then press Esc to skip $g$ and $h$ and move the cursor past the formula.
 > > [!tip]- Hint
 > > Once inserted, $U$ is selected: typing would replace it. Tab goes to the next symbol, $m$.
 

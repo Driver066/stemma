@@ -86,6 +86,16 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     }
   })
 
+  it('checks both the edited formula and Escape in the practice note', async () => {
+    const { note, check } = await practice('07')
+    const answer = '$U = 5 g h$'
+    const keys = [{ id: 'leave-formula', file: path.basename(note) }]
+    expect(check(2, {}, answer)).toBe(false)
+    expect(check(2, { keys: [{ id: 'leave-formula', file: 'other.md' }] }, answer)).toBe(false)
+    expect(check(2, { keys }, '$U = m g h$')).toBe(false)
+    expect(check(2, { keys }, answer)).toBe(true)
+  })
+
   it('offers the block from the previous exercise and accepts a link without a note name', async () => {
     const { text, exercises, check } = await practice('05')
     const index = exercises.findIndex((e) => e.title === (language === 'en' ? 'A block id' : '块 ID'))

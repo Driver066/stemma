@@ -67,7 +67,7 @@ export function insertLatex(
     }
   }
   const expansion = formulaExpansion(latex, symbols, before, after)
-  return insertExpansion(state, from, to, withLinePrefix(expansion, prefix))
+  return insertExpansion(state, from, to, withLinePrefix(expansion, prefix), 'formula')
 }
 
 /**
