@@ -35,6 +35,7 @@ export function progressScope(): string {
 }
 
 export function resetFacts(): void {
+  latestResults.clear()
   generation++
   asked.clear()
   texts.clear()
@@ -99,6 +100,15 @@ export function currentFacts(): ExerciseFacts {
 
 const PROGRESS_KEY = 'stemma.exercises'
 
+// Unlike the history on disk, these results last only for this visit to the folder.
+// Keep positions as well as titles so two identically named exercises can differ.
+const latestResults = new Map<string, readonly (string | null)[]>()
+
+/** The title at each position that passed the last time a tab checked this note. */
+export function lastDone(name: string): readonly (string | null)[] {
+  return latestResults.get(name) ?? []
+}
+
 export interface NoteProgress {
   /** How many exercises the note has. */
   total: number
@@ -130,19 +140,27 @@ export function allProgress(): Progress {
 }
 
 /** Notes what is done in a note now: done stays done, also once the note changes again. */
-export function keepProgress(name: string, titles: readonly string[], doneNow: readonly string[]): void {
+export function keepProgress(name: string, titles: readonly string[], passed: readonly boolean[]): void {
+  const last = lastDone(name)
+  const current = titles.map((title, index) => passed[index] ? title : null)
+  const resultsChanged = current.length !== last.length || current.some((title, index) => title !== last[index])
+  if (resultsChanged) latestResults.set(name, current)
+  const doneNow = titles.filter((_, index) => passed[index])
   const progress = readProgress()
   const before = progress[name]
   const done = [...new Set([...(before?.done ?? []), ...doneNow])].filter((title) => titles.includes(title))
   const same = before && before.total === titles.length && before.done.length === done.length && done.every((title) => before.done.includes(title))
-  if (same) return
-  progress[name] = { total: titles.length, done }
-  localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress))
-  progressChanges.publish('kept')
+  if (!same) {
+    progress[name] = { total: titles.length, done }
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress))
+  }
+  // Undoing an answer changes the badge even though the history stays the same.
+  if (!same || resultsChanged) progressChanges.publish('kept')
 }
 
 /** Forgets every exercise done. */
 export function resetProgress(): void {
+  latestResults.clear()
   localStorage.removeItem(PROGRESS_KEY)
   // Keys pressed and commands run so far would count every such exercise as done again at once.
   resetRecorded()
