@@ -342,7 +342,11 @@ class TableControls {
       Object.assign(item.style, { left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px' })
       this.overlay.append(item)
     }
-    for (const cell of grid.rows[0].cells) axis(true, cell.cellIndex, cell.getBoundingClientRect())
+    // The formula tooltip occupies the same strip as a column handle.
+    // A handle over the formula looks like a strikethrough.
+    if (!grid.querySelector('th.cm-table-cell-active .cm-math-tooltip')) {
+      for (const cell of grid.rows[0].cells) axis(true, cell.cellIndex, cell.getBoundingClientRect())
+    }
     if (area.left >= box.left) for (const row of grid.rows) axis(false, row.rowIndex, row.getBoundingClientRect())
     const edgeButton = (item: HTMLButtonElement, name: string, x: number, y: number): void => {
       if (x < clip.left || x > clip.right || y < clip.top || y > clip.bottom) return

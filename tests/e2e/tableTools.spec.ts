@@ -94,3 +94,15 @@ test('keeps the next callout grid clickable when the summary needs more space', 
   await next.click()
   await expect(next.locator('.cm-content')).toBeFocused()
 })
+
+test('keeps the column grips off the formula preview while editing a header', async () => {
+  await openTable(['| $f(x)$ | Value |', '| --- | --- |', '| x | 2 |'])
+  await cell(0, 0).click()
+  await expect(cell(0, 0).locator('.cm-content')).toBeFocused()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('ArrowRight')
+  await expect(cell(0, 0).locator('.cm-math-tooltip')).toBeVisible()
+  await expect(page.locator('.grid-column')).toHaveCount(0)
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator('.grid-column')).toHaveCount(2)
+})
