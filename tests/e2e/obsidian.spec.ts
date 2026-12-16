@@ -243,6 +243,23 @@ test('previews a footnote', async () => {
   await expect(preview.locator('.katex')).toHaveCount(1)
 })
 
+test('shows the text of an inline footnote before its preview is clicked', async () => {
+  await write('HW.md', 'Claim[^ex] and a remark^[said *inline*].\n\n[^ex]: First note.\n')
+  await open('HW.md')
+  const note = editor('HW.md')
+  await note.locator('.cm-line').nth(1).click()
+  await page.evaluate(() => window.stemma.settings.update({ linkPreview: 'hover' }))
+  await note.locator('.cm-footnote-widget-inline').hover()
+  const preview = page.locator('.link-preview')
+  await expect(preview.locator('.link-preview-title')).toHaveText('Footnote 2')
+  await expect(preview.locator('.cm-content')).toHaveText('said inline')
+
+  await preview.locator('.cm-line').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' here')
+  await expect.poll(() => readFile('HW.md')).toBe('Claim[^ex] and a remark^[said *inline* here].\n\n[^ex]: First note.\n')
+})
+
 test('edits a linked note in its preview, and previews links inside it', async () => {
   await write('Waves.md', '# Waves\n\nSee [[Energy]] too.\n')
   await write('Energy.md', 'Energy is $E = mc^2$.\n')

@@ -9,6 +9,7 @@ import type { Footnotes } from '../../../shared/footnotes'
 import { inlineHtmlStyle, isLineBreakTag, readInlineTag } from '../../../shared/inlineHtml'
 import type { InlineHtmlTag } from '../../../shared/inlineHtml'
 import { blockIdTag, commentTag, footnoteTag, hashTagTag, highlightTag } from './obsidianSyntax'
+import { shownRange } from './previewEditor'
 import { selectionTouches } from './reading'
 import { rememberJump } from '../navigation/navigate'
 import { fromNote, noteCell, noteChanged, wholeNote } from './notePath'
@@ -187,6 +188,9 @@ function build(view: EditorView, { hideMarks }: MarkupOptions): DecorationSet {
             return false
           }
           case 'InlineFootnote': {
+            // In the footnote's own preview, render its contents without folding them back into a number.
+            const shown = state.field(shownRange, false)?.range
+            if (shown && from < shown.from && shown.to < to) return
             // A view plugin may not replace a line break: a footnote over two lines stays as written.
             if (hideMarks && !touched(from, to) && !state.sliceDoc(from, to).includes('\n')) {
               const number = notes.inlineNumbers.get(cellStart(state) + from)
