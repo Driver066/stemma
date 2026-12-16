@@ -122,8 +122,8 @@ const ENTRIES: Entry[] = [
   { names: ['degF', 'fahrenheit'], factor: 5 / 9, dimension: TEMPERATURE, offset: 459.67, shown: '°F', latex: '{}^{\\circ}\\mathrm{F}' },
   { names: ['degR', 'rankine'], factor: 5 / 9, dimension: TEMPERATURE, offset: 0, shown: '°R', latex: '{}^{\\circ}\\mathrm{R}' },
   { names: ['ΔK'], factor: 1, dimension: TEMPERATURE, difference: true, latex: '\\Delta\\mathrm{K}' },
-  { names: ['ΔdegC'], factor: 1, dimension: TEMPERATURE, difference: true, shown: 'Δ°C', latex: '\\Delta{}^{\\circ}\\mathrm{C}' },
-  { names: ['ΔdegF'], factor: 5 / 9, dimension: TEMPERATURE, difference: true, shown: 'Δ°F', latex: '\\Delta{}^{\\circ}\\mathrm{F}' },
+  { names: ['ΔdegC', 'deltaC'], factor: 1, dimension: TEMPERATURE, difference: true, shown: 'Δ°C', latex: '\\Delta{}^{\\circ}\\mathrm{C}' },
+  { names: ['ΔdegF', 'deltaF'], factor: 5 / 9, dimension: TEMPERATURE, difference: true, shown: 'Δ°F', latex: '\\Delta{}^{\\circ}\\mathrm{F}' },
   { names: ['ΔdegR'], factor: 5 / 9, dimension: TEMPERATURE, difference: true, shown: 'Δ°R', latex: '\\Delta{}^{\\circ}\\mathrm{R}' },
   // The other base units
   { names: ['A', 'amp', 'amps', 'ampere'], factor: 1, dimension: CURRENT, prefixed: true },

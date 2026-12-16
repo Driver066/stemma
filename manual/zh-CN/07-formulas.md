@@ -143,7 +143,7 @@ Cmd/Ctrl+Shift+M（「视图 > 搜索公式…」）在右侧栏打开公式库�
 - TI-84 的写法也能用：`normalpdf`、`normalcdf(a, b, μ, σ)`、`invNorm(p, μ, σ)`（这几个按标准差 σ）、`tpdf`、`tcdf(a, b, ν)`、`invT(p, ν)`、`chi2pdf`、`chi2cdf`、`Fpdf`、`Fcdf`、`binompdf(n, p, k)`、`binomcdf`、`poissonpdf(λ, k)`、`poissoncdf`、`geometpdf`、`geometcdf`。上侧临界值 $P(X > c) = \alpha$：`zcrit(α)`、`tcrit(α, ν)`、`chi2crit(α, ν)`、`Fcrit(α, ν₁, ν₂)`。
 - 单位换算：写 `数值 单位 to 单位`（`to` 也可以写 `in`、`→` 或 `->`）：`65 mph to m/s`、`350 °F to °C`、`3 kWh in BTU`、`1 cup to mL`。只写带单位的式子不写 `to`，结果用国际单位（`9.8 m/s^2 * 70 kg` 得到 686 N）；`to SI` 也一样。结果下面一行「也是」列出同一个量在常用单位里的值（29.06 m/s 也是 104.6 km/h、95.33 ft/s、56.48 kn）。
   - 美制单位都能用：ft、in、yd、mi、lb、oz、ton、gal、qt、pt、cup、fl oz、tbsp、tsp、mph、knot、psi、lbf、BTU、hp、acre 等；国际单位可以加词头（km、mg、kPa、MJ、μF），面积体积写 `m2`、`cm3` 或 `m^2`。
-  - 温度：`350 °F to °C` 按读数换算（176.7 °C），结果下面会注明；温差写 Δ：`10 Δ°F to Δ°C` 是 5.56。换算温度时单写 `F`、`C` 当作 °F、°C（`350 F to C`），也会注明，平时 `F` 是法拉、`C` 是库仑。
+  - 输入 `350 degF to degC`（即 `350 °F to °C`）可换算温度读数，结果约为 176.7 °C。温差用 `deltaF`（Δ°F）和 `deltaC`（Δ°C），例如 `10 deltaF to deltaC` 表示升高 10 °F，相当于升高约 5.56 °C。换算温度时也可以简写成 `350 F to C`，计算器会提示如何理解 F 和 C。其他场合，F 是法拉，C 是库仑。
   - `5 ft 11 in to cm` 把几个单位加起来；`to ft in` 拆成几个单位写（180 cm = 5 ft 10.87 in）。
   - 角度单位不受 DEG/RAD 影响：`sin(30 deg)` 是 0.5，`sin(1 rad)` 是 0.841。rad/s 和 rpm、Hz 之间按 2π 换算（`5 rad/s to rpm` 是 47.7，同 ω = 2πf）。
   - 常数带着单位换算：`c to mph`、`g_n * 70 kg to lbf`（标准重力加速度在这里写 `g_n`，因为 `g` 是克）。单位对不上时会说清楚是哪两种量，比如「长度的单位不能换成时间的单位」。

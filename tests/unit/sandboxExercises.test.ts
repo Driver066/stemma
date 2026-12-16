@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { calculate, equationLatex } from '../../src/shared/calculator'
 import { EXERCISE_EVENTS, LINK_EVENTS, exerciseDone, findExercises } from '../../src/shared/exercises'
 import type { Exercise, ExerciseFacts } from '../../src/shared/exercises'
 import { blocksOf, lineOfSubpath } from '../../src/shared/links'
@@ -135,8 +136,11 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(math.check(5, { commands }, 'U = m g h = 58.86')).toBe(true)
     expect(math.check(5, { commands }, 'U = m g h = 9999')).toBe(false)
     expect(math.check(6, { commands }, 'v = \\sqrt{2 g h} = 7.672')).toBe(true)
-    expect(math.check(15, {}, 'E = \\frac{h c}{\\lambda} = 3.973 \\times 10^{-19}')).toBe(true)
-    expect(math.check(15, {}, 'E = \\frac{h c}{\\lambda} = 3.973 \\times 10^{19}')).toBe(false)
+    const conversion = (input: string) => equationLatex(calculate(input, { angle: 'deg', ans: null, variables: new Map() }))
+    expect(math.check(13, {}, conversion('10 deltaF to deltaC'))).toBe(true)
+    expect(math.check(13, {}, conversion('10 degF to degC'))).toBe(false)
+    expect(math.check(16, {}, 'E = \\frac{h c}{\\lambda} = 3.973 \\times 10^{-19}')).toBe(true)
+    expect(math.check(16, {}, 'E = \\frac{h c}{\\lambda} = 3.973 \\times 10^{19}')).toBe(false)
     const step = await practice('15')
     expect(step.check(1, {}, 'v = 2.309')).toBe(true)
     expect(step.check(1, {}, 'v = 2.399')).toBe(false)
