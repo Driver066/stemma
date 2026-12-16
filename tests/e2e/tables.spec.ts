@@ -48,7 +48,7 @@ test('selects a rectangle, aligns whole columns, copies, clears and undoes as on
   await expect(cells.last()).toHaveCSS('text-align', 'right')
   await expect(cells.first()).not.toHaveCSS('text-align', 'right')
   await page.keyboard.press(mod + '+c')
-  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText().replace(/\r/g, ''))).toBe('2\t3\n5\t6')
+  await expect.poll(() => app.evaluate(async ({ clipboard }) => (await clipboard.readText()).replace(/\r/g, ''))).toBe('2\t3\n5\t6')
   await page.keyboard.press('Delete')
   await expect(selected).toHaveText(['', '', '', ''])
   await page.keyboard.press(mod + '+z')
