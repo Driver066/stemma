@@ -184,6 +184,7 @@ test('offers the groups as a #word is typed, in the panel and in the quick captu
   await expect(add).toHaveValue('Homework #MATH5520H ')
   await expect(list).toHaveCount(0)
   await page.keyboard.type('@明天')
+  await expect(add).toHaveValue('Homework #MATH5520H @明天')
   await page.keyboard.press('Enter')
   await expect(group('MATH 5520H').locator('.task-row')).toHaveText(['HomeworkTomorrow'])
 
@@ -222,13 +223,17 @@ test('offers the groups as a #word is typed, in the panel and in the quick captu
   const capture = await openCapture()
   const field = capture.getByRole('textbox', { name: 'Quick capture' })
   await expect(field).toBeFocused()
-  await capture.keyboard.type('Read #ph')
+  // Completing a group in the middle keeps the caret before the remaining text.
+  await field.fill('Read  notes')
+  await field.evaluate((input: HTMLInputElement) => input.setSelectionRange(5, 5))
+  await capture.keyboard.type('#ph')
   await expect(capture.locator('.quick-capture-suggest').getByRole('option')).toHaveText(['Physics lab'])
   await capture.keyboard.press('Tab')
-  await expect(field).toHaveValue('Read #Physicslab ')
+  await capture.keyboard.type('lab ')
+  await expect(field).toHaveValue('Read #Physicslab lab notes')
   await expect(capture.locator('.quick-capture-target')).toContainText('To Physics lab')
   const closed = capture.waitForEvent('close')
   await field.press('Enter').catch(() => {})
   await closed
-  await expect(group('Physics lab').locator('.task-row', { hasText: 'Read' })).toBeVisible()
+  await expect(group('Physics lab').locator('.task-row', { hasText: 'Read lab notes' })).toBeVisible()
 })
