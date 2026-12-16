@@ -4,7 +4,7 @@ import { Facet } from '@codemirror/state'
 import type { EditorState, Text } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { LSPClient } from '@codemirror/lsp-client'
-import MarkdownIt from 'markdown-it'
+import { documentationHtml } from './codeDocumentation'
 import type { ServerLanguage } from '../../../shared/languageServer'
 import type { RunLanguage } from '../../../shared/run'
 import { codeBlocksIn, stripper } from './codeRun'
@@ -434,19 +434,6 @@ export function connectAll(view: EditorView): boolean {
 }
 
 // ---------------------------------------------------------- Rendering
-
-const markdown = new MarkdownIt({ html: false, linkify: false })
-
-export type Documentation = string | { kind?: string; value: string } | { language: string; value: string }
-
-/** The HTML of what a server says, as Markdown unless it says it is plain text. */
-export function documentationHtml(value: Documentation | Documentation[]): string {
-  if (Array.isArray(value)) return value.map(documentationHtml).join('')
-  if (typeof value === 'string') return markdown.render(value)
-  if ('language' in value) return markdown.render('```' + value.language + '\n' + value.value + '\n```')
-  if (value.kind === 'plaintext') return `<pre>${markdown.utils.escapeHtml(value.value)}</pre>`
-  return markdown.render(value.value)
-}
 
 /** A suggestion's signature or kind above its documentation, or null when the server says nothing. */
 function infoNode(item: RawItem): Node | null {

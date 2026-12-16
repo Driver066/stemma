@@ -246,7 +246,7 @@ function restoreBars(state: StateCore): void {
 const DOLLAR = 0x24
 
 /** `$x$` and `$$x$$` inside a line, by the same rules as the editor (mathSyntax.ts). */
-function inlineMath(state: StateInline, silent: boolean): boolean {
+export function inlineMath(state: StateInline, silent: boolean): boolean {
   const { src, pos, posMax } = state
   if (src.charCodeAt(pos) !== DOLLAR) return false
   const width = src.charCodeAt(pos + 1) === DOLLAR ? 2 : 1

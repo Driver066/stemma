@@ -42,6 +42,8 @@ Matplotlib's own font has no Chinese, Japanese or Korean characters and draws bo
 
 ## Completion and errors
 
+Point at a function call to see equations in its documentation before running any cells. For a definition in another cell, click the cell and line number in the card to jump there.
+
 Code cells are read by pyright as one file, so a cell completes names that other cells define, along with libraries, and shows documentation, parameters, errors and definitions as a Python file does ([Running code](11-running-code.md)). Lines such as `%matplotlib inline` and `!pip install` are left out.
 
 ## Outline

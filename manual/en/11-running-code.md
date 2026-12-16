@@ -38,6 +38,8 @@ Opt+Shift+F (Windows and Linux: Alt+Shift+F), Edit > Format Code, or Format File
 
 ## Completion and hover
 
+Hover cards typeset math in function documentation. Use `$...$` for inline math and `$$...$$` for display math. For backslashes in Python docstrings use a raw string such as `r"""Kinetic energy $E_k = \frac{1}{2}mv^2$."""`.
+
 - Python is completed by pyright, which comes with the app: `math.sq` offers `sqrt`, `(` shows the parameters, and resting the mouse on a name shows its documentation. Installed libraries such as numpy are completed too.
 - C and C++ need clangd (on a Mac it comes with the Xcode command line tools: `xcode-select --install`; on Debian or Ubuntu, `sudo apt install clangd`).
 - Suggestions are found by the starts of the words of a name (`ke` finds `kinetic_energy`, `lsp` finds `linspace`); the one picked last after the same letters comes first. The highlighted one's signature and documentation show beside the list. Enter or Tab takes it, even while a newer list is still being worked out.

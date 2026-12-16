@@ -11,7 +11,6 @@ import { t } from '../i18n'
 import {
   connectAll,
   connectEmbedded,
-  documentationHtml,
   embeddedCode,
   forgetView,
   hiddenUri,
@@ -23,7 +22,9 @@ import {
   viewsShowing,
   wholeEmbedded
 } from './embeddedCode'
-import type { Documentation, Embedded, NotebookCode } from './embeddedCode'
+import type { Embedded, NotebookCode } from './embeddedCode'
+import { documentationHtml } from './codeDocumentation'
+import type { Documentation } from './codeDocumentation'
 import { onHiddenDiagnostics, onServersChange, sameFile, serverRoot } from './languageServer'
 import type { PublishedDiagnostics } from './languageServer'
 import { navigate, rememberJump } from '../navigation/navigate'
