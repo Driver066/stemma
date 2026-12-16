@@ -454,6 +454,11 @@ const cellTheme = EditorView.theme({
   '&.cm-editor .cm-cursor': { borderLeftColor: 'var(--accent)', borderLeftWidth: '2px' }
 })
 
+// The header determines the visible width, even for short or overlong rows.
+function columnCount(doc: Text, table: CellTable): number {
+  return (rowAt(doc.lineAt(table.from))?.bars.length ?? 2) - 1
+}
+
 /**
  * The cell at a row and column, adding empty cells to a row that is short
  * of it, which the table shows as empty (GitHub Markdown pads short rows).
@@ -550,7 +555,7 @@ function cellTab(main: EditorView, host: CellHost, forward: boolean): boolean {
   const table = main.state.field(cellTable, false)
   if (!place || !table) return moveTableCell(main, forward)
   const { doc } = main.state
-  const shown = (rowAt(doc.lineAt(table.from))?.bars.length ?? 2) - 1
+  const shown = columnCount(doc, table)
   let row = place.row
   let column = place.column + (forward ? 1 : -1)
   if (column >= shown) {
@@ -603,11 +608,10 @@ function cellSideways(main: EditorView, host: CellHost, view: EditorView, forwar
   const { doc } = main.state
   // The cells the table shows: a row's cells past the header's are not.
   // A short row shows empty cells up to the header's count, which are made when gone to.
-  const shown = (rowAt(doc.lineAt(table.from))?.bars.length ?? 2) - 1
-  const columns = shown
+  const shown = columnCount(doc, table)
   let row = place.row
   let column = place.column + (forward ? 1 : -1)
-  if (column >= columns) {
+  if (column >= shown) {
     row++
     column = 0
   } else if (column < 0) {
@@ -840,35 +844,47 @@ function revealCell(view: EditorView, element: HTMLElement): void {
   })
 }
 
-/** Starts editing the table's cells at a press on a cell, the cursor at the press. */
-export function pressCell(view: EditorView, table: CellTable, row: number, column: number, point: { x: number; y: number }): void {
-  // Its last line, by number, which the cells added to a short row do not change.
+function startCell(
+  view: EditorView,
+  table: CellTable,
+  row: number,
+  column: number,
+  caret: 'start' | 'end',
+  point?: { x: number; y: number }
+): boolean {
+  // Adding cells to a short row can move the table's end but not its last line number.
   const lastLine = view.state.doc.lineAt(table.to).number
   const place = allPiped(view.state.doc, table) ? cellMade(view, table, row, column) : null
-  if (!place) {
-    // A row it cannot edit cell by cell, as one without its outer bars: its source to edit.
-    const { doc } = view.state
-    const number = Math.min(doc.lineAt(table.from).number + (row === 0 ? 0 : row + 1), doc.lineAt(table.to).number)
-    view.dispatch({ selection: { anchor: doc.line(number).from }, userEvent: 'select.pointer' })
-    view.focus()
-    return
-  }
-  pendingPoints.set(view, point)
-  // The table as it is now, after cells were added to a short row.
+  if (!place) return false
+  if (point) pendingPoints.set(view, point)
   const grown = { from: table.from, to: view.state.doc.line(lastLine).to }
-  goToCell(view, place, 'end', { effects: editCells.of(grown) })
+  goToCell(view, place, caret, { effects: editCells.of(grown) })
+  return true
 }
 
-/** Starts editing the cells of the table at `pos` from the keyboard, in its first cell or its last row's. */
-export function enterCellsAt(view: EditorView, pos: number, fromAbove: boolean): boolean {
+/** Starts editing the table's cells at a press on a cell, the cursor at the press. */
+export function pressCell(view: EditorView, table: CellTable, row: number, column: number, point: { x: number; y: number }): void {
+  if (startCell(view, table, row, column, 'end', point)) return
+  // A row it cannot edit cell by cell, as one without its outer bars: its source to edit.
+  const { doc } = view.state
+  const number = Math.min(doc.lineAt(table.from).number + (row === 0 ? 0 : row + 1), doc.lineAt(table.to).number)
+  view.dispatch({ selection: { anchor: doc.line(number).from }, userEvent: 'select.pointer' })
+  view.focus()
+}
+
+export type TableArrow = 'up' | 'down' | 'left' | 'right'
+
+/** Vertical entry stays in column zero. Horizontal entry follows the text in reading order. */
+export function enterCellsAt(view: EditorView, pos: number, direction: TableArrow): boolean {
   if (view.state.field(cellTable, false) === undefined) return false
   const table = tableAt(view.state, pos)
-  if (!table || !allPiped(view.state.doc, table)) return false
-  const row = fromAbove ? 0 : rowCount(view.state.doc, table) - 1
-  const place = cellOfTable(view.state.doc, table, row, 0)
-  if (!place) return false
-  goToCell(view, place, 'end', { effects: editCells.of(table), scrollIntoView: true })
-  return true
+  if (!table) return false
+  const { doc, selection } = view.state
+  // Moving between lines of an already exposed table must keep its source visible.
+  if (selection.main.head >= table.from && selection.main.head <= table.to) return false
+  const row = direction === 'down' || direction === 'right' ? 0 : rowCount(doc, table) - 1
+  const column = direction === 'left' ? columnCount(doc, table) - 1 : 0
+  return startCell(view, table, row, column, direction === 'right' ? 'start' : 'end')
 }
 
 const editingTheme = EditorView.baseTheme({
