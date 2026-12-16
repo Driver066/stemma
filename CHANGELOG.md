@@ -2,7 +2,33 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0 and 0.13.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0 and 0.13.1 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.13.1 — Equation references, file tab previews and a shorter format bar
+
+### Equations and links
+
+- Type `\eq` in a note and choose `\eqref` to see the note’s equation labels. Inside `\eqref{}` or `\ref{}`, search by label or number and preview the selected formula under its heading. Hold Cmd (Ctrl on Windows and Linux) and point at a reference in the text to see the formula again.
+- Expanded excerpts in the Links panel use the source note’s equation numbers and custom tags, even when the label is outside the excerpt.
+- Hold Cmd/Ctrl and move across the file tabs to preview each file without leaving the current one. Click the preview title to switch tabs.
+- Pressing Enter just after typing another letter in a `[[` link now accepts the highlighted file if it still matches.
+
+### PDFs
+
+- A preview of `[[slides.pdf#page=3]]` starts on page 3 and lets you scroll both ways through the PDF. Previews from bookmarks work the same way. Use `#pages=2-5` to show only those pages or `#pages=2-2` for just page 2.
+- Click × beside the bin to deselect a stroke or highlight and keep drawing with the same tool and color. Esc puts the tool away.
+
+### Writing and to-do lists
+
+- The shorter format bar adds Underline. More Formatting offers Text Superscript, Text Subscript, Small Text and Keyboard Key. Search by name or syntax such as `<sub>` in the button settings to add a command or a whole menu.
+- Table highlights follow the note theme. Bold and italic text keep their colors in quotes and callouts. Inline code scales with its heading and appears in the outline.
+- Markdown cells in notebooks use the heading font while you edit and read. Click an inline formula to edit it with a live preview.
+- Type `#` in the to-do list or Quick Capture to pick a group. Enter or Tab accepts a suggestion, and typing immediately afterwards keeps the characters in order. Full-width ＃ and ＠ work too.
+
+### Sandbox and testing
+
+- The guides and exercises in both languages cover the new previews and formatting controls. Checks now distinguish opening a link here or in another tab, and replacement exercises keep their instructions out of the search results.
+- CI checks the formatters, clangd and both LaTeX builders on Linux, macOS and Windows.
 
 ## 0.13.0: Probability and statistics, homework export and a PDF toolbox, a to-do list, math from pictures, and more
 
