@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { editor, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -86,6 +86,20 @@ test('previews a code file, or the function or lines a link names, and edits it'
   await preview.locator('.link-preview-title').click()
   await expect(editor('geometry.py')).toBeVisible()
   await expect(page.locator('.status-bar')).toContainText('Ln 8')
+})
+
+test('previews a PDF tab and dismisses it with Escape without a note open', async () => {
+  await copy('12 PDF/sample.pdf', 'slides.pdf')
+  await treeItem('slides.pdf').click()
+  await expect(page.locator('.pdf-page-input')).toBeVisible()
+  await page.locator('.dv-tab', { hasText: 'slides.pdf' }).hover({ modifiers: [modifier] })
+  const body = page.locator('.link-preview-body')
+  await expect(body.locator('[data-page="1"] canvas')).toBeInViewport({ timeout: 10_000 })
+  await body.hover()
+  await body.evaluate((el) => el.scrollTop = el.scrollHeight)
+  await expect(body.locator('[data-page="4"] canvas')).toBeInViewport()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.link-preview')).toHaveCount(0)
 })
 
 test('previews the full PDF starting at the linked page, and opens it there', async () => {

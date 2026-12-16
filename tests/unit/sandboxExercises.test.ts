@@ -3,6 +3,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { EXERCISE_EVENTS, LINK_EVENTS, exerciseDone, findExercises } from '../../src/shared/exercises'
 import type { Exercise, ExerciseFacts } from '../../src/shared/exercises'
+import { blocksOf, lineOfSubpath } from '../../src/shared/links'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 import { SHORTCUTS } from '../../src/shared/shortcuts'
 import { isNotebookAction } from '../../src/shared/languageMenu'
@@ -84,6 +85,20 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     }
   })
 
+  it('offers the block from the previous exercise and accepts a link without a note name', async () => {
+    const { text, exercises, check } = await practice('05')
+    const index = exercises.findIndex((e) => e.title === (language === 'en' ? 'A block id' : '块 ID'))
+    const { answerFrom, answerTo } = exercises[index]
+    const answer = text.slice(answerFrom, answerTo).trimEnd() + ' ^my-id'
+    expect(check(index, {}, answer)).toBe(true)
+    expect(check(index, {}, answer.replace('my-id', 'my_id'))).toBe(false)
+    const doc = text.slice(0, answerFrom) + answer + '\n' + text.slice(answerTo)
+    const line = doc.slice(0, doc.indexOf('^my-id')).split('\n').length
+    expect(blocksOf(doc)).toContainEqual({ id: 'my-id', line })
+    expect(lineOfSubpath(doc, '^my-id')).toBe(line)
+    expect(check(index + 1, {}, '[[#^my-id]]')).toBe(true)
+  })
+
   it('accepts the comment the editor inserts and the error made by deleting just the percent sign', async () => {
     const note = await practice('05')
     const comment = language === 'en' ? '<!-- Not needed for now -->' : '<!-- 这一行先不要了 -->'
@@ -107,8 +122,11 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(check(5, { events: ['link:tab ' + laws] })).toBe(false)
     expect(check(5, { events: ['link:here ' + laws] })).toBe(true)
     expect(check(8, { events: ['link:tab ' + momentum] })).toBe(true)
-    expect(check(18, { opened })).toBe(false)
-    expect(check(18, { opened, events: ['link:backlink ' + momentum] })).toBe(true)
+    expect(check(9, { events: ['link-preview:note', 'tab:preview ' + laws] })).toBe(false)
+    expect(check(9, { events: ['tab:preview ' + momentum] })).toBe(true)
+    expect(check(10, { events: ['tab:preview ' + momentum] })).toBe(false)
+    expect(check(19, { opened })).toBe(false)
+    expect(check(19, { opened, events: ['link:backlink ' + momentum] })).toBe(true)
   })
 
   it('checks numerical results rather than accepting an arbitrary number', async () => {

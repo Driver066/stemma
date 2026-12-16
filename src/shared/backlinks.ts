@@ -1,6 +1,5 @@
-import { maskMath } from './footnotes'
 import { baseName } from './paths'
-import { findMarkdownLinks, findWikiLinks, maskCode, resolveMarkdownAddress, resolveWikiTarget } from './links'
+import { findMarkdownLinks, findWikiLinks, frontMatterEnd, maskCode, maskMath, resolveMarkdownAddress, resolveWikiTarget } from './links'
 
 /**
  * The links of a note to other files, by the files they lead to, and the
@@ -100,13 +99,6 @@ export function cutLine(line: string, column: number, spans: readonly Span[] = [
 /** A line as a preview, centred on `column` if it is too long to show whole. */
 export function previewOf(line: string, column: number): string {
   return cutLine(line, column).text
-}
-
-/** The line after the front matter's closing `---`, counted from 0, or 0 if the note has none. */
-function frontMatterEnd(lines: readonly string[]): number {
-  if (!/^---[ \t]*\r?$/.test(lines[0] ?? '')) return 0
-  for (let index = 1; index < lines.length; index++) if (/^---[ \t]*\r?$/.test(lines[index])) return index + 1
-  return 0
 }
 
 /** How many times `pattern` matches the lines from `from` up to, not including, `to`. */
