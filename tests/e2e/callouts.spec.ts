@@ -383,3 +383,25 @@ test('draws a selection over several lines along the text, even below a nested c
     (await pieces()).map((left) => (Math.abs(left - textLeft) < 1 ? 0 : Math.round(left - textLeft)))
   await expect.poll(offsets).toEqual([0, 0, 0])
 })
+
+test('keeps the theme and custom emphasis colors inside a callout and a quote', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'light', colorTheme: 'catppuccin' }))
+  await fs.writeFile(path.join(workspace, 'callouts.md'), [
+    '> [!note] Title',
+    '> Plain **important** and *emphasis*.',
+    '',
+    '> Ordinary **quoted** text.',
+    '',
+    'last line'
+  ].join('\n'))
+  await treeItem('callouts.md').click()
+  await panel().getByText('last line').click()
+  const word = (text: string) => panel().getByText(text, { exact: true })
+  await expect(word('important')).toHaveCSS('color', 'rgb(230, 69, 83)')
+  await expect(word('emphasis')).toHaveCSS('color', 'rgb(136, 57, 239)')
+  await expect(word('quoted')).toHaveCSS('color', 'rgb(230, 69, 83)')
+  await page.evaluate(() => window.stemma.settings.update({
+    styleColors: { light: { 'bold-color': '#13579b' }, dark: {} }
+  }))
+  await expect(word('important')).toHaveCSS('color', 'rgb(19, 87, 155)')
+})
