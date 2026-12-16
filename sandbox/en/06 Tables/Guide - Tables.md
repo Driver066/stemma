@@ -15,3 +15,5 @@ The bars in `$|x|$` or `[[note|alias]]` in a table do not split cells (Obsidian 
 To see a table's source, switch to Source mode. Settings > Editor > Line up tables turns the lining up off.
 
 In [[Table practice]], drag across the last two columns of the first grid and center them. Check the headings and values, then try Reset. Cmd-click two separate units and highlight them with H.
+
+Try the + buttons and drag row and column handles to reorder the table. Select a column of numbers, check its sum and click the mean to copy it.

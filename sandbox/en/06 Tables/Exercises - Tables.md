@@ -95,3 +95,14 @@ Insert here:
 | --- | --- | --- |
 | 1 | 0.1 | 4.9 |
 | 2 | 0.2 | 19.6 |
+
+> [!exercise] Continue the trial numbers %%re /^\| *5 *\| *2\.50 *\|/m%%
+> Select 1 and 2 and drag the blue square at the lower right to the last row. Click the handle above Period and check that the mean is 2.5.
+
+| Trial | Period |
+| --- | --- |
+| 1 | 2.48 |
+| 2 | 2.52 |
+| | 2.51 |
+| | 2.49 |
+| | 2.50 |
