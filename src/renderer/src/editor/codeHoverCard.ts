@@ -40,9 +40,14 @@ function summaryOf(body: HTMLElement): Summary | null {
   if (provider) source?.remove()
   rule?.remove()
   // clangd reports a static value even at uses of a mutable variable after assignments.
+  const valueLabel = /(?:^|\n)constexpr\s/.test(declaration.textContent)
+    ? t('code.constantValue')
+    : heading[1] === 'variable' && / = /.test(declaration.textContent)
+      ? t('code.initialValue')
+      : t('code.staticValue')
   for (const node of metadata.childNodes) {
     if (node.nodeType === Node.TEXT_NODE && node.textContent?.includes('Value = ')) {
-      node.textContent = node.textContent.replace('Value = ', t('code.staticValue') + ' ')
+      node.textContent = node.textContent.replace('Value = ', valueLabel + ' ')
     }
   }
   const next = metadata.nextElementSibling

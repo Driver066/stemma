@@ -5,7 +5,14 @@ export function pythonSignature(code: string): string | null {
   const signature = match[2]
   // Move repetitive Any or Unknown annotations to Details when there is no concrete type.
   const untyped = /^(def \w+)\(\s*(\w+: (?:Unknown|Any)(?:,\s*\w+: (?:Unknown|Any))*)\s*\) -> (?:Unknown|Any)$/.exec(signature)
-  return untyped ? untyped[1] + '(' + untyped[2].replace(/: (?:Unknown|Any)/g, '').replace(/,\s*/g, ', ') + ')' : signature
+  if (untyped) return untyped[1] + '(' + untyped[2].replace(/: (?:Unknown|Any)/g, '').replace(/,\s*/g, ', ') + ')'
+  // Pyright puts even two short typed parameters on separate lines. Reflow
+  // only argument lists, leaving overloads, literals and long signatures intact.
+  if (/^def \w+\(\n/.test(signature) && !/['"#]/.test(signature)) {
+    const line = signature.replace(/\(\n +/, '(').replace(/,\n +/g, ', ').replace(/\n\)/, ')')
+    if (line.length <= 52 && !line.includes('\n')) return line
+  }
+  return signature
 }
 
 /** clangd gives the inferred type separately, even when the declaration uses auto. */

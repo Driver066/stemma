@@ -14,6 +14,12 @@ describe('hover signatures', () => {
     expect(pythonSignature('(function) def f(m: float, /) -> Unknown')).toBe('def f(m: float, /) -> Unknown')
   })
 
+  it('fits simple typed parameters on one line while leaving literal defaults alone', () => {
+    expect(pythonSignature('(function) def f(\n    m: float,\n    v: float\n) -> float')).toBe('def f(m: float, v: float) -> float')
+    const literal = 'def f(\n    x: str = "a, b"\n) -> str'
+    expect(pythonSignature('(function) ' + literal)).toBe(literal)
+  })
+
   it('leaves unfamiliar declarations and prose to the Markdown renderer', () => {
     expect(clangSignature('variable', 'cb', 'void (*)(int)', 'void (*cb)(int)')).toBeNull()
     expect(clangSignature('function', 'f', 'int', 'template<typename T>\nint f(T)')).toBeNull()
