@@ -17,6 +17,7 @@ async function open(text: string): Promise<void> {
 /** Drags the handle of the block holding `text` to just above the line holding `onto`, or below it. */
 async function drag(text: string, onto: string, below = false, sideways = false): Promise<void> {
   const line = (shown: string) => panel().locator('.cm-line', { hasText: new RegExp(`^[\\W\\d]*${shown}$`) }).first()
+  await page.evaluate(async () => { await document.fonts.ready })
   const source = line(text)
   const box = (await source.boundingBox())!
   await page.mouse.move(box.x + 60, box.y + box.height / 2)
@@ -26,11 +27,21 @@ async function drag(text: string, onto: string, below = false, sideways = false)
   await page.mouse.down()
   const target = (await line(onto).boundingBox())!
   const y = below ? target.y + target.height + 1 : target.y + 2
-  // Over the target's own text, for the depth of its items, or beside the note.
-  const x = sideways ? target.x + 40 : grip.x + 10
+  // The sublist end and the next top-level item share a drop height.
+  // Aim inside the actual nested bullet, whose offset depends on the font.
+  const bullet = sideways ? await line(onto).locator('.cm-list-bullet').boundingBox() : null
+  const x = bullet ? bullet.x + bullet.width / 2 : grip.x + 10
   await page.mouse.move(x, (grip.y + y) / 2, { steps: 4 })
   await page.mouse.move(x, y, { steps: 4 })
-  await expect(panel().locator('.cm-block-drop-shown')).toBeVisible()
+  const indicator = panel().locator('.cm-block-drop-shown')
+  await expect(indicator).toBeVisible()
+  if (sideways) {
+    // A prior mousemove can already have shown the line at another boundary.
+    await expect.poll(async () => {
+      const drop = await indicator.boundingBox()
+      return drop ? Math.abs(drop.y + drop.height / 2 - y) : Infinity
+    }).toBeLessThan(4)
+  }
   await page.mouse.up()
 }
 
