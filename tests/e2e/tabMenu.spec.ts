@@ -34,6 +34,38 @@ async function openThree(): Promise<void> {
   await expect(page.locator('.dv-tab')).toHaveCount(3)
 }
 
+test('Cmd/Ctrl previews a file tab without switching until the preview title is clicked', async () => {
+  await openThree()
+  const preview = page.locator('.link-preview')
+  await tab('README.md').hover()
+  await page.waitForTimeout(500)
+  await expect(preview).toHaveCount(0)
+
+  // Press the key over a tab, then move along the strip with it held.
+  await page.keyboard.down(modifier)
+  await expect(preview).toContainText('Coursework')
+  await tab('hw1.md').hover()
+  await expect(preview).toContainText('Newton')
+  await page.keyboard.up(modifier)
+  await expect(editor('code/util.py')).toBeVisible()
+  await preview.hover()
+  await page.waitForTimeout(400)
+  await preview.locator('.link-preview-title').click()
+  await expect(preview).toHaveCount(0)
+  await expect(editor('notes/hw1.md')).toBeVisible()
+  await expect(page.locator('.dv-tab')).toHaveCount(3)
+
+  await tab('util.py').hover({ modifiers: [modifier] })
+  await expect(preview).toContainText('def area')
+  await page.mouse.move(5, 5)
+  await expect(preview).toHaveCount(0)
+
+  await page.evaluate(() => window.stemma.settings.update({ linkPreview: 'off' }))
+  await tab('README.md').hover({ modifiers: [modifier] })
+  await page.waitForTimeout(300)
+  await expect(preview).toHaveCount(0)
+})
+
 test('a file tab has a menu with closing, the file tree and file actions', async () => {
   await openThree()
   await nextMenuLabels()

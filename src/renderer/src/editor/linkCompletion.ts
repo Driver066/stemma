@@ -5,7 +5,7 @@ import { EditorState } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
-import { headingsOf, isNote, resolveWikiTarget, suggestLinkTargets, wikiTargetFor } from '../../../shared/links'
+import { blocksOf, headingsOf, isNote, resolveWikiTarget, suggestLinkTargets, wikiTargetFor } from '../../../shared/links'
 import { baseName, parentDir } from '../../../shared/paths'
 import { workspaceFiles } from '../links/fileIndex'
 import { documentText } from './registry'
@@ -13,7 +13,7 @@ import { notePath, wholeNote } from './notePath'
 
 /**
  * Completion inside `[[` and `![[`: the notes and files of the workspace,
- * and after `#` the headings of the note named before it. Choosing one
+ * then headings after `#` or block ids after `#^`. Choosing one
  * writes the shortest name that leads to it and closes the link.
  */
 
@@ -67,15 +67,33 @@ function fileOptions(query: string, from: string): Completion[] {
     })
 }
 
-async function headingOptions(target: string, query: string, state: EditorState): Promise<Completion[]> {
+async function subpathOptions(target: string, query: string, state: EditorState): Promise<Completion[]> {
   const from = state.facet(notePath)()
   const path = resolveWikiTarget(target, from, workspaceFiles())
   if (path === null || !isNote(path)) return []
   const text =
-    path === from && target.trim() === ''
+    path === from
       ? wholeNote(state)
       : (documentText(path) ?? (await window.stemma.fs.read(path).then((file) => file.content, () => '')))
   const wanted = query.toLowerCase()
+  if (wanted.startsWith('^')) {
+    const fragment = wanted.slice(1)
+    const seen = new Set<string>()
+    const options: Completion[] = []
+    for (const { id, line } of blocksOf(text)) {
+      const key = id.toLowerCase()
+      if (!/^[A-Za-z0-9-]+$/.test(id) || !key.includes(fragment) || seen.has(key)) continue
+      seen.add(key)
+      const label = '^' + id
+      options.push({
+        label,
+        detail: 'L' + line,
+        type: 'reference',
+        apply: (view, completion, start, end) => insertTarget(view, completion, start, end, label, /^[^\]|\n]*/)
+      })
+    }
+    return options
+  }
   return headingsOf(text)
     .filter((heading) => heading.text.toLowerCase().includes(wanted))
     .map((heading) => ({
@@ -99,7 +117,7 @@ export async function wikiLinkCompletion(context: CompletionContext): Promise<Co
     return { from: context.pos - typed.length, options, filter: false }
   }
   const query = typed.slice(typed.lastIndexOf('#') + 1)
-  const options = await headingOptions(typed.slice(0, hash), query, context.state)
+  const options = await subpathOptions(typed.slice(0, hash), query, context.state)
   if (context.aborted) return null
   return { from: context.pos - query.length, options, filter: false }
 }
