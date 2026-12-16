@@ -127,7 +127,9 @@ test('takes turns between focus and breaks, and keeps the timers over a restart'
   await expect(sw.locator('.timer-clock')).toHaveText('5:00')
   await expect(panel().getByText('No focus sessions finished today yet.')).toBeVisible()
   await panel().getByRole('radio', { name: 'Focus' }).click()
+  await expect(sw).toHaveAttribute('data-phase', 'focus')
   await panel().getByRole('button', { name: 'Start' }).click()
+  await expect(status('pomodoro')).toHaveAttribute('data-phase', 'focus')
 
   // The main process keeps the timers: after a restart the pomodoro is still under way.
   await app.close()

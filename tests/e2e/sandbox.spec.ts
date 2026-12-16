@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import { findExercises } from '../../src/shared/exercises'
 import { app, editor, launch, page, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
@@ -51,6 +52,34 @@ test('opens the sandbox on its guide, and deletes it when it is left', async () 
   await expect(treeItem('notes')).toBeVisible()
   expect(await currentRoot()).toBe(workspace)
   expect(await exists(path.dirname(root))).toBe(false)
+})
+
+test('counts current and unvisited exercises on the learning path before opening them', async () => {
+  const root = await openSandbox()
+  const tables = '06 Tables/Exercises - Tables'
+  const file = path.join(root, tables + '.md')
+  const text = await fs.readFile(file, 'utf8')
+  const exercises = findExercises(text)
+  // The previous version had four fewer exercises, all completed.
+  const done = exercises.slice(0, -4).map((exercise) => exercise.title)
+  const saved = JSON.stringify({ ['sandbox|' + tables]: { total: done.length, done } })
+  await page.evaluate((value) => localStorage.setItem('stemma.exercises', value), saved)
+
+  await treeItem('Learning path.md').click()
+  const route = editor('Learning path.md')
+  // Bring the first stage into the editor's rendered range on small screens.
+  await route.locator('.cm-scroller').evaluate((scroller) => scroller.scrollBy(0, 400))
+  const count = (name: string) => route.locator('.cm-line').filter({ hasText: name }).locator('.cm-exercise-progress')
+  await expect(count('Exercises - Tables')).toHaveText(`${done.length}/${exercises.length}`)
+  await expect(count('Exercises - Callouts')).toHaveText(/^0\/[1-9]\d*$/)
+  expect(await page.evaluate(() => localStorage.getItem('stemma.exercises'))).toBe(saved)
+
+  // Removing a completed exercise changes both counts while the path is open.
+  await fs.writeFile(file, text.slice(exercises[1].lineFrom))
+  await expect(count('Exercises - Tables')).toHaveText(`${done.length - 1}/${exercises.length - 1}`)
+
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'reset-exercises'))
+  await expect(count('Exercises - Tables')).toHaveText(`0/${exercises.length - 1}`)
 })
 
 test('deletes the sandbox when another folder is opened or the app quits', async () => {
