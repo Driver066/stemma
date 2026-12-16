@@ -128,14 +128,20 @@ You can use either mode with any picture source.
 
 Edit the result and check the preview. Insert (Cmd/Ctrl+Enter) puts it at the cursor in the current note or `.tex` file. In a note, a single formula goes in as display math on an empty line or inline within a sentence. Text and math goes in as written, with no extra dollar signs. Copy works even without an open note.
 
-Set the default mode under Settings > Math > Recognizing math in pictures. The first use of Text and math may download additional models. TexTeller and Pix2Text include paragraph recognition. For pix2tex, install Pix2Text in the same Python and explicitly choose pix2tex as the model. Pix2Text locates the formulas and reads the words, and pix2tex reads each formula.
+Under Settings > Math > Recognizing math in pictures, click Check to see which models your Python has. You can change Default recognition model and Default recognition mode after installation. Choose Pix2Text to use it for the next reading in either mode. Automatic prefers TexTeller for formulas alone and Pix2Text for text and math.
+
+Text and math works best on a single column. Install Pix2Text in the same Python to locate formulas and read the surrounding words. Your chosen model reads each formula, and Stemma puts the pieces back in order as Markdown. To use TexTeller or pix2tex for the formulas, install it alongside Pix2Text and select it explicitly. TexTeller alone can still use its own paragraph reader. Stemma also uses Tesseract for English text when the command and English data are available.
+
+If segmentation fails, Stemma tries padding and paragraph recognition. Automatic may also try another installed model. Check punctuation, short variables and formula boundaries before inserting.
 
 The math is read by a model on your own computer: pictures are not sent anywhere. The model runs in the Python of Settings > Run, or in one of its own set under Settings > Math > Recognizing math in pictures (such as the Python of a virtual environment), where you also choose the model:
 
 | Model | Install | Notes |
 | --- | --- | --- |
-| TexTeller | `pip install texteller` | The most accurate, larger; needs Python 3.10 or newer |
-| Pix2Text | `pip install pix2text` | Smaller, good on printed math |
+| TexTeller | `pip install texteller` | Larger, requires Python 3.10 or newer |
+| Pix2Text | `pip install pix2text` | Recommended for text and math |
 | pix2tex | `pip install pix2tex` | The original LaTeX-OCR, small |
 
-Automatic uses the first one installed, in that order. With none installed, the recognizer lists the commands to install one, to copy or to run at once in a terminal; they bring PyTorch, which is large. Once installed, the first picture downloads the model's files (a few hundred MB), and after that it works offline. Check tells you which ones that Python has.
+For formulas alone, Automatic uses the first model installed in the order above. With none installed, the recognizer lists the commands to install one, to copy or to run at once in a terminal; they bring PyTorch, which is large. Once installed, the first picture downloads the model's files (a few hundred MB), and after that it works offline. Check tells you which ones that Python has.
+
+If Pix2Text reports a missing `resolve_model_key`, check RapidOCR in that Python. For CnOCR 2.3.3 and CnSTD 1.2.8, run `python -m pip install rapidocr==3.9.1` in the dedicated OCR environment and restart Stemma.

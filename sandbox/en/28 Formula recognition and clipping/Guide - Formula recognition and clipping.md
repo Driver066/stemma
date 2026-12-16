@@ -3,7 +3,7 @@ Two time savers: reading formulas or whole paragraphs from screenshots, pictures
 ## Recognizing math
 
 > [!info] Install a model first
-> Math is read by a model on your own computer, run by the Python of Settings > Run: nothing goes online or is uploaded. The first time, the window lists the install commands; click "Run in terminal". TexTeller is recommended (it needs Python 3.10 or later); pix2text and pix2tex work too. Once installed, the first reading downloads the model's files and takes a while; after that it takes seconds.
+> Math is read by a model on your own computer, run by the Python of Settings > Run: nothing goes online or is uploaded. The first time, the window lists the install commands; click "Run in terminal". Start with Pix2Text to read whole sentences. Once installed, the first reading downloads the model's files and takes a while; after that it takes seconds.
 
 There are four ways to give it a picture:
 
@@ -18,7 +18,9 @@ Right-clicking a picture in the built-in browser offers "Recognize Math in Image
 
 For one formula, choose "Math only". For a whole sentence, choose "Text and math". Switching modes reads the same picture again. Check the preview and edit the result before you click "Insert" (Cmd+Enter) or "Copy". A sentence like `If $x=2$, then $x^2=4$.` goes straight into the note as Markdown.
 
-Settings > Math > Recognizing math in pictures lets you choose the default mode, model and Python. The first paragraph may need extra downloads. TexTeller and Pix2Text support both modes. For pix2tex, also install Pix2Text in that Python to read the words and locate formulas, then choose pix2tex explicitly.
+Open Settings > Math > Recognizing math in pictures and click Check. You can change Default recognition model after installation. Automatic prefers TexTeller for formulas alone and Pix2Text for text and math.
+
+Install Pix2Text in the same Python to read text and formulas separately and put them back in order. To read the formulas with TexTeller or pix2tex, install it alongside Pix2Text and select it. TexTeller can also read paragraphs on its own.
 
 Try it: [[formulas.pdf]] has a few formulas, and here is a picture of one.
 

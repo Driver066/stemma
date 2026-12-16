@@ -1,3 +1,5 @@
+import regions from './formulaOcrRegions.py?raw'
+
 /**
  * The Python program that recognizes math in pictures. It runs in the
  * Python of the settings (or the one set for recognizing math), stays
@@ -17,7 +19,8 @@
  *      {"id": 1, "ok": false, "reason": "failed", "engine": "...", "error": "..."}
  */
 export const FORMULA_OCR_BRIDGE = String.raw`
-import importlib.util, json, os, sys, time, warnings
+import importlib.util, json, sys, time, warnings
+${regions}
 from functools import lru_cache
 
 warnings.filterwarnings("ignore")
@@ -56,16 +59,28 @@ def texteller_model():
     from texteller import load_model, load_tokenizer
     return load_model(use_onnx=False), load_tokenizer()
 
-def load_texteller(mixed):
+def load_texteller(mixed, helper=False):
     model, tokenizer = texteller_model()
-    if mixed:
+    if mixed and not helper:
         from texteller import load_latexdet_model, load_textdet_model, load_textrec_model, paragraph2md
         formulas = load_latexdet_model()
         lines = load_textdet_model()
         words = load_textrec_model()
-        return lambda path: paragraph2md(path, formulas, lines, words, model, tokenizer)
+        def native(path):
+            return paragraph2md(path, formulas, lines, words, model, tokenizer)
+        return lambda path: padded_paragraph(path, native)
 
     from texteller import img2latex
+    if mixed:
+        class Crops:
+            def recognize(self, images, **kwargs):
+                import numpy as np
+                if not images:
+                    return []
+                texts = img2latex(model, tokenizer, [np.asarray(im) for im in images], out_format="katex")
+                return [{"text": text, "score": None} for text in texts]
+        return read_paragraph(Crops())
+
     def run(path):
         try:
             images = [rgb_array(path)]
@@ -79,12 +94,54 @@ def pix2text_model():
     from pix2text import LatexOCR
     return LatexOCR()
 
-def read_paragraph(latex_ocr):
-    from pix2text import MathFormulaDetector, TextFormulaOCR
-    reader = TextFormulaOCR(mfd=MathFormulaDetector(), latex_ocr=latex_ocr)
-    return lambda path: reader.recognize(path, return_text=True)
+def padded_paragraph(path, recognize):
+    # Keep the original file intact, including when the user switches modes.
+    from tempfile import TemporaryDirectory
+    try:
+        from PIL import Image
+    except ImportError:
+        return recognize(path)
+    with Image.open(path) as source:
+        if source.height >= 144:
+            try:
+                result = recognize(path)
+                if result.strip():
+                    return result
+            except Exception:
+                pass
+        page = Image.new("RGB", (max(900, source.width), max(670, source.height)), "white")
+        page.paste(source, ((page.width - source.width) // 2, (page.height - source.height) // 2))
+    with TemporaryDirectory() as folder:
+        padded = os.path.join(folder, "paragraph.png")
+        page.save(padded)
+        return recognize(padded)
 
-def load_pix2text(mixed):
+@lru_cache(None)
+def paragraph_layout():
+    from pix2text import MathFormulaDetector, TextFormulaOCR
+    return TextFormulaOCR(mfd=MathFormulaDetector(), latex_ocr=None)
+
+def read_paragraph(latex_ocr):
+    # Share the detector and text weights, but keep each formula reader bound
+    # to its own model when the setting changes.
+    from copy import copy
+    reader = copy(paragraph_layout())
+    reader.latex_ocr = latex_ocr
+    def native(path):
+        return reader.recognize(path, return_text=True)
+    def run(path):
+        try:
+            from PIL import Image
+            with Image.open(path) as source:
+                text = read_regions(source.convert("RGB"), reader)
+            if text.strip():
+                return text
+        except Exception as error:
+            print("Region recognition failed:", error, file=sys.stderr)
+        return padded_paragraph(path, native)
+    return run
+
+def load_pix2text(mixed, helper=False):
     model = pix2text_model()
     if mixed:
         return read_paragraph(model)
@@ -98,7 +155,7 @@ def pix2tex_model():
     from pix2tex.cli import LatexOCR
     return LatexOCR()
 
-def load_pix2tex(mixed):
+def load_pix2tex(mixed, helper=False):
     model = pix2tex_model()
     if mixed:
         # TextFormulaOCR passes a list of PIL crops. pix2tex returns only
@@ -138,20 +195,36 @@ for line in sys.stdin:
     if not choices:
         send({"id": ident, "ok": False, "reason": "missing"})
         continue
-    name = choices[0]
-    try:
-        mixed = request.get("mode") == "mixed"
-        if mixed and name == "pix2tex" and "pix2text" not in have:
-            send({"id": ident, "ok": False, "reason": "missing-helper"})
-            continue
-        key = (name, mixed)
-        if key not in loaded:
-            send({"type": "loading", "id": ident, "engine": name})
-            loaded[key] = LOADERS[name](mixed)
-            send({"type": "loaded", "id": ident, "engine": name})
-        started = time.time()
-        text = loaded[key](request["image"])
-        send({"id": ident, "ok": True, "text": str(text), "engine": name, "seconds": round(time.time() - started, 2)})
-    except Exception as error:
-        send({"id": ident, "ok": False, "reason": "failed", "engine": name, "error": type(error).__name__ + ": " + str(error)})
+    mixed = request.get("mode") == "mixed"
+    helper = mixed and "pix2text" in have
+    if helper and wanted == "auto":
+        choices = ["pix2text"] + [name for name in have if name != "pix2text"]
+    if not mixed:
+        choices = choices[:1]
+    if mixed and choices == ["pix2tex"] and not helper:
+        send({"id": ident, "ok": False, "reason": "missing-helper"})
+        continue
+
+    # Only Automatic may change the formula model. TexTeller alone keeps its
+    # own paragraph reader, also available if Pix2Text cannot be initialized.
+    attempts = [(name, helper) for name in choices]
+    if helper and "texteller" in choices:
+        attempts.insert(choices.index("texteller") + 1, ("texteller", False))
+    for name, use_helper in attempts:
+        try:
+            key = (name, mixed, use_helper)
+            if key not in loaded:
+                send({"type": "loading", "id": ident, "engine": name})
+                loaded[key] = LOADERS[name](mixed, use_helper)
+                send({"type": "loaded", "id": ident, "engine": name})
+            started = time.time()
+            text = loaded[key](request["image"])
+            if mixed and not str(text).strip():
+                raise ValueError("No text or formulas found")
+            send({"id": ident, "ok": True, "text": str(text), "engine": name, "seconds": round(time.time() - started, 2)})
+            break
+        except Exception as error:
+            failure = {"id": ident, "ok": False, "reason": "failed", "engine": name, "error": type(error).__name__ + ": " + str(error)}
+    else:
+        send(failure)
 `
