@@ -1,5 +1,5 @@
 import { StateEffect } from '@codemirror/state'
-import type { Extension, Range } from '@codemirror/state'
+import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { exerciseDone, findExercises } from '../../../shared/exercises'
@@ -10,7 +10,7 @@ import { currentFacts, factChanges, keepProgress, noteProgress, progressChanges,
 import { t } from '../i18n'
 import { workspaceFiles } from '../links/fileIndex'
 import { notePath } from './notePath'
-import { isReading, selectionTouches } from './reading'
+import { readingField, selectionTouches } from './reading'
 
 /**
  * Exercises that check themselves (see `shared/exercises.ts`): each one's
@@ -110,12 +110,26 @@ class ProgressWidget extends WidgetType {
   }
 }
 
-function build(view: EditorView, hide: boolean): DecorationSet {
-  const { state } = view
+/** Hovering should hide the checks without running them or recording progress. */
+export const exercisePreview = EditorView.decorations.compute(['doc', 'selection', readingField], (state) => build(state, 'preview'))
+
+function build(state: EditorState, mode: 'preview' | 'live' | 'source'): DecorationSet {
   const text = state.doc.toString()
+  if (!text.includes('%%')) return Decoration.none
   const path = state.facet(notePath)()
   const decorations: Range<Decoration>[] = []
-  for (const { exercise, state: done } of exerciseStates(text, path)) {
+  const items = mode === 'preview'
+    ? findExercises(text).map((exercise) => ({ exercise, state: null }))
+    : exerciseStates(text, path)
+  for (const { exercise, state: done } of items) {
+    if (mode !== 'source' && !selectionTouches(state, exercise.lineFrom, exercise.lineTo)) {
+      for (const comment of exercise.comments) {
+        // The space before a hidden comment goes with it.
+        const from = text[comment.from - 1] === ' ' ? comment.from - 1 : comment.from
+        decorations.push(Decoration.replace({}).range(from, comment.to))
+      }
+    }
+    if (done === null) continue
     const firstLine = state.doc.lineAt(exercise.lineFrom).number
     const lastLine = state.doc.lineAt(Math.max(exercise.lineFrom, exercise.answerFrom - 1)).number
     if (done === 'done') {
@@ -125,14 +139,6 @@ function build(view: EditorView, hide: boolean): DecorationSet {
         decorations.push(Decoration.line({ class: 'cm-exercise-done' }).range(line.from))
       }
     }
-    const touched = !isReading(state) && selectionTouches(state, exercise.lineFrom, exercise.lineTo)
-    if (hide && !touched) {
-      for (const comment of exercise.comments) {
-        // The space before a hidden comment goes with it.
-        const from = text[comment.from - 1] === ' ' ? comment.from - 1 : comment.from
-        decorations.push(Decoration.replace({}).range(from, comment.to))
-      }
-    }
     decorations.push(
       Decoration.widget({ widget: new BadgeWidget(done, exercise.broken.length > 0), side: 2 }).range(exercise.lineTo)
     )
@@ -140,10 +146,11 @@ function build(view: EditorView, hide: boolean): DecorationSet {
   if (text.includes(PROGRESS_MARKER)) {
     for (let number = 1; number <= state.doc.lines; number++) {
       const line = state.doc.line(number)
-      if (hide && line.text.trim() === PROGRESS_MARKER && !selectionTouches(state, line.from, line.to)) {
+      if (mode !== 'source' && line.text.trim() === PROGRESS_MARKER && !selectionTouches(state, line.from, line.to)) {
         decorations.push(Decoration.replace({}).range(line.from, line.to))
         continue
       }
+      if (mode === 'preview') continue
       const link = findWikiLinks(line.text)[0]
       const target = link ? resolveWikiTarget(link.target, path, workspaceFiles()) : null
       if (target === null) continue
@@ -192,6 +199,7 @@ const theme = EditorView.baseTheme({
  * while the cursor is elsewhere.
  */
 export function exercises(hide: boolean): Extension {
+  const mode = hide ? 'live' : 'source'
   return [
     theme,
     ViewPlugin.fromClass(
@@ -201,7 +209,7 @@ export function exercises(hide: boolean): Extension {
         private readonly stops: (() => void)[]
 
         constructor(readonly view: EditorView) {
-          this.decorations = build(view, hide)
+          this.decorations = build(view.state, mode)
           // Later, as progress can change while an editor draws itself.
           const again = (): void => {
             setTimeout(() => {
@@ -225,7 +233,7 @@ export function exercises(hide: boolean): Extension {
             update.selectionSet ||
             update.transactions.some((transaction) => transaction.effects.some((effect) => effect.is(recheck)))
           ) {
-            this.decorations = build(update.view, hide)
+            this.decorations = build(update.state, mode)
           }
         }
 

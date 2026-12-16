@@ -75,6 +75,42 @@ test('checks each exercise as it is done, and counts them in the status bar', as
   expect(stored[key ?? '']?.done).toHaveLength(4)
 })
 
+test('hides checks in a hover preview without recording progress for the previewed note', async () => {
+  const practice = [
+    '> [!exercise] Make a word bold %%has **word**%% %%key bold%%',
+    '> Select the word below.',
+    '',
+    'A word here.',
+    '',
+    '> [!exercise] Clear formatting %%re /^plain$/m%%',
+    '',
+    'plain',
+    '',
+    '%%exercise-progress%%'
+  ].join('\n')
+  await fs.writeFile(path.join(workspace, 'practice.md'), practice)
+  await fs.writeFile(path.join(workspace, 'Index.md'), '[[practice]]\n\nLast line')
+  await treeItem('Index.md').click()
+  const index = editor('Index.md')
+  await index.getByText('Last line').click()
+  await index.locator('.cm-wikilink').hover()
+  await page.keyboard.down(modifier)
+  const preview = page.locator('.link-preview-body')
+  await expect(preview).toContainText('Clear formatting')
+  await page.keyboard.up(modifier)
+  await expect(preview).toContainText('Make a word bold')
+  await expect(preview).toContainText('Select the word below.')
+  await expect(preview).not.toContainText('%%')
+  expect(await page.evaluate(() => localStorage.getItem('stemma.exercises'))).toBeNull()
+
+  // Editing the title reveals its checks, just as in a tab.
+  await preview.locator('.cm-line').filter({ hasText: 'Make a word bold' }).click()
+  await expect(preview).toContainText('%%has **word**%%')
+  await expect(preview).not.toContainText('%%re')
+  await preview.getByText('A word here.').click()
+  await expect(preview).not.toContainText('%%')
+})
+
 test('leads from the welcome page to settings and the learning path', async () => {
   await app.close()
   const packaged = process.env.STEMMA_APP

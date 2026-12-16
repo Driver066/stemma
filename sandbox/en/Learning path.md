@@ -2,6 +2,7 @@
 Every feature in the sandbox has a page of Exercises. Each exercise is checked by itself and turns green when you have done it. Below is the order we suggest: first the basics of writing notes, then math, code and output, and last chemistry and upper-level math, if you need them. The numbers after each line say how many exercises of that page you have done (they show once you have opened it).
 
 > [!tip] How the exercises work
+> - Hold Cmd (Ctrl on Windows and Linux) and hover over a link below to preview the exercises. Open the note to have Stemma check your answers and record your progress.
 > - Each exercise says "To do" beside its title. Do what it asks and it changes to "✓ Done", and the box turns green. Do the exercise just below it.
 > - "Exercises 3/12" at the bottom right of the status bar is the progress of the page in front; click it to go to the next exercise not done yet.
 > - Read the Guide of each folder first, then do its Exercises. If you get stuck, open the Hint in the exercise, or press F1 for the manual.

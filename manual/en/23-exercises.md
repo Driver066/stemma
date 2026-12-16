@@ -35,7 +35,7 @@ This sentence is important.
 ```
 
 - The answer is the text after the callout up to the next exercise or the next heading of level one or two. Leave an empty line between the callout and the answer, or the answer becomes part of the callout.
-- The checks are hidden while the note shows its formatting; put the cursor on the title line to see and change them. Like any comment, they are left out of reading view and of exports.
+- Live preview and hover previews hide the checks. Put the cursor on the title line to see and edit them. Like any comment, they are left out of reading view and of exports.
 - Regular expressions are written between slashes, `/…/`, and may end with `i` to ignore case.
 
 | Check | Holds when |
