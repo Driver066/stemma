@@ -230,19 +230,6 @@ test('previews a second link to the same note right after the first', async () =
   await page.keyboard.press('Escape')
 })
 
-test('previews a footnote', async () => {
-  await write('HW.md', 'Claim[^ex].\n\n[^ex]: Morin, p.298 with $v_0$\n')
-  await open('HW.md')
-  const note = editor('HW.md')
-  await note.locator('.cm-line').nth(1).click()
-  await page.evaluate(() => window.stemma.settings.update({ linkPreview: 'hover' }))
-  await note.locator('.cm-footnote-widget-ref').hover()
-  const preview = page.locator('.link-preview')
-  await expect(preview.locator('.link-preview-title')).toHaveText('Footnote 1')
-  await expect(preview).toContainText('Morin, p.298 with')
-  await expect(preview.locator('.katex')).toHaveCount(1)
-})
-
 test('shows the text of an inline footnote before its preview is clicked', async () => {
   await write('HW.md', 'Claim[^ex] and a remark^[said *inline*].\n\n[^ex]: First note.\n')
   await open('HW.md')
@@ -258,6 +245,19 @@ test('shows the text of an inline footnote before its preview is clicked', async
   await page.keyboard.press('End')
   await page.keyboard.type(' here')
   await expect.poll(() => readFile('HW.md')).toBe('Claim[^ex] and a remark^[said *inline* here].\n\n[^ex]: First note.\n')
+})
+
+test('previews a footnote', async () => {
+  await write('HW.md', 'Claim[^ex].\n\n[^ex]: Morin, p.298 with $v_0$\n')
+  await open('HW.md')
+  const note = editor('HW.md')
+  await note.locator('.cm-line').nth(1).click()
+  await page.evaluate(() => window.stemma.settings.update({ linkPreview: 'hover' }))
+  await note.locator('.cm-footnote-widget-ref').hover()
+  const preview = page.locator('.link-preview')
+  await expect(preview.locator('.link-preview-title')).toHaveText('Footnote 1')
+  await expect(preview).toContainText('Morin, p.298 with')
+  await expect(preview.locator('.katex')).toHaveCount(1)
 })
 
 test('edits a linked note in its preview, and previews links inside it', async () => {

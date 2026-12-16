@@ -47,7 +47,7 @@ Hold Cmd/Ctrl and rest the mouse on a link to see the note, or the section, it l
 
 - Click text in the preview to edit it there; changes are saved to that note. The preview then stays until you click outside it or press Esc.
 - Links in a preview can be previewed too, one over the other.
-- You can preview and edit both regular and inline footnotes this way by hovering over their raised numbers.
+- Footnote numbers preview the same way.
 
 A link to a file that is not a note previews the file itself:
 

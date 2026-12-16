@@ -16,6 +16,8 @@ Stemma reads what Obsidian vaults commonly use, the same way in the editor and i
 | `<div align="center">` and `</div>` on lines of their own | Centering: see [Editing notes](02-editing.md#centering) |
 | `【【` | Two `【` typed with a Chinese input method become `[[` |
 
+Hold Cmd/Ctrl and hover over the raised number of an inline footnote to [preview its text](05-links.md#previews-on-hover). Click the text in the preview to edit it.
+
 ## Page breaks
 
 Exported to PDF, a line with only `\newpage` always starts a new page, and the export dialog can also break pages at `---` rules. See [PDF](15-pdf.md#exporting-a-note-to-pdf).
