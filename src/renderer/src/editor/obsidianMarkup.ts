@@ -5,7 +5,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { findFootnotes } from '../../../shared/footnotes'
-import type { Footnotes } from '../../../shared/footnotes'
+import type { FootnoteReference, Footnotes } from '../../../shared/footnotes'
 import { inlineHtmlStyle, isLineBreakTag, readInlineTag } from '../../../shared/inlineHtml'
 import type { InlineHtmlTag } from '../../../shared/inlineHtml'
 import { blockIdTag, commentTag, footnoteTag, hashTagTag, highlightTag } from './obsidianSyntax'
@@ -76,11 +76,15 @@ export function goToDefinition(view: EditorView, label: string): boolean {
   return true
 }
 
+export function firstFootnoteReference(state: EditorState, label: string): FootnoteReference | undefined {
+  return state.field(footnoteField, false)?.references.find((ref) => ref.label === label)
+}
+
 /** Moves the cursor to where `label` is first referred to. False if it is nowhere. */
 export function goToReference(view: EditorView, label: string): boolean {
   const cell = view.state.facet(noteCell)
   if (cell) return goToReference(cell.main, label)
-  const reference = view.state.field(footnoteField, false)?.references.find((ref) => ref.label === label)
+  const reference = firstFootnoteReference(view.state, label)
   if (!reference) return false
   rememberJump(view)
   view.dispatch({

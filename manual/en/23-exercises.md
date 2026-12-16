@@ -60,6 +60,6 @@ These events distinguish actions that can otherwise look alike.
 
 - `link:here filename` and `link:tab filename` check a wiki link followed in the current tab or a new tab. `link:backlink filename` checks a jump from a backlink. Include the extension, as in `event link:tab Momentum.md`.
 - `tab:preview filename` checks a preview of that file from the tab bar, as in `event tab:preview Momentum.md`.
-- `link-preview:note`, `link-preview:footnote` and `link-preview:drawing` check the kind of preview. `link:web` checks a web link clicked in a note and `browser-address` an address or search submitted in the browser.
+- `link-preview:note` and `link-preview:drawing` check for a note or drawing preview. `link-preview:footnote` checks for a preview of the footnote text and `link-preview:footnote-reference` for the line that cites it. `link:web` checks a web link clicked in a note and `browser-address` an address or search submitted in the browser.
 - `outline:pdf-bookmark` checks a bookmark chosen in a PDF outline and `tab:show-in-tree` a file shown in the tree from its tab.
 - `settings:run` and `settings:latex` check which settings page was opened. `panel-hidden:functions` checks hiding Functions from its tab menu. `panels:reset` and `format-bar:reset` check restoring the default sidebar layout and the default buttons for notes.

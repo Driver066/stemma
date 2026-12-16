@@ -34,8 +34,8 @@ export function useGroupSuggest(field: RefObject<HTMLInputElement | null>, group
   const [index, setIndex] = useState(0)
   const pendingCaret = useRef<number | null>(null)
 
-  // Once React commits the suggestion, place the caret before the next keystroke.
-  // Waiting for a frame can move it back into text already typed after the group.
+  // Place the caret as soon as React commits the completion. Waiting for
+  // the next animation frame can move it back into text typed meanwhile.
   useLayoutEffect(() => {
     const caret = pendingCaret.current
     if (caret === null) return
