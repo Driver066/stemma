@@ -61,3 +61,8 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 > [!exercise] Preview a section %%event outline-preview:notebook%%
 > Hold Cmd/Ctrl with the mouse on a heading in the outline: the cells under it show on the right, with their output.
+
+## Function documentation
+
+> [!exercise] Read a formula across cells %%key go-to-definition in energy.ipynb%%
+> Open [[energy.ipynb]]. Point at `kinetic_energy` in the last cell to read the equation. Click the name and press F12 to jump to the definition.

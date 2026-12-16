@@ -61,3 +61,8 @@
 
 > [!exercise] 预览一节 %%event outline-preview:notebook%%
 > 按住 Cmd/Ctrl，把鼠标停在大纲里的一个标题上：右边预览它下面的单元格和输出。
+
+## 函数文档
+
+> [!exercise] 跨单元格查看公式 %%key go-to-definition in 动能.ipynb%%
+> 打开 [[动能.ipynb]]，把鼠标停在最后一格的 `kinetic_energy` 上看动能公式。点一下函数名，按 F12 跳到定义。

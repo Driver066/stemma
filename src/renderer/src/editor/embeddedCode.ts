@@ -4,7 +4,7 @@ import { Facet } from '@codemirror/state'
 import type { EditorState, Text } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { LSPClient } from '@codemirror/lsp-client'
-import MarkdownIt from 'markdown-it'
+import { documentationHtml } from './codeDocumentation'
 import type { ServerLanguage } from '../../../shared/languageServer'
 import type { RunLanguage } from '../../../shared/run'
 import { codeBlocksIn, stripper } from './codeRun'
@@ -435,25 +435,12 @@ export function connectAll(view: EditorView): boolean {
 
 // ---------------------------------------------------------- Rendering
 
-const markdown = new MarkdownIt({ html: false, linkify: false })
-
-export type Documentation = string | { kind?: string; value: string } | { language: string; value: string }
-
-/** The HTML of what a server says, as Markdown unless it says it is plain text. */
-export function documentationHtml(value: Documentation | Documentation[]): string {
-  if (Array.isArray(value)) return value.map(documentationHtml).join('')
-  if (typeof value === 'string') return markdown.render(value)
-  if ('language' in value) return markdown.render('```' + value.language + '\n' + value.value + '\n```')
-  if (value.kind === 'plaintext') return `<pre>${markdown.utils.escapeHtml(value.value)}</pre>`
-  return markdown.render(value.value)
-}
-
 /** A suggestion's signature or kind above its documentation, or null when the server says nothing. */
-function infoNode(item: RawItem): Node | null {
+function infoNode(item: RawItem, language: ServerLanguage): Node | null {
   if (!item.detail && !item.documentation) return null
   const element = document.createElement('div')
   element.className = 'cm-lsp-documentation cm-lsp-completion-documentation'
-  const documentation = item.documentation === undefined ? '' : documentationHtml(item.documentation)
+  const documentation = item.documentation === undefined ? '' : documentationHtml(item.documentation, language)
   if (item.detail && !(typeof item.documentation === 'object' && item.documentation.value.includes(item.detail))) {
     const detail = document.createElement('pre')
     detail.className = 'cm-lsp-completion-detail'
@@ -629,12 +616,12 @@ function optionOf(client: LSPClient, item: RawItem, resolves: boolean, embedded:
   option.info = resolves
     ? async () => {
         try {
-          return infoNode(await client.request<RawItem, RawItem>('completionItem/resolve', item))
+          return infoNode(await client.request<RawItem, RawItem>('completionItem/resolve', item), embedded.language)
         } catch {
-          return infoNode(item)
+          return infoNode(item, embedded.language)
         }
       }
-    : () => infoNode(item)
+    : () => infoNode(item, embedded.language)
   return option
 }
 
