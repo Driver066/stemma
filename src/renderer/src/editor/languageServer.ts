@@ -276,7 +276,7 @@ export function serverExtension(language: ServerLanguage, path: string): { key: 
 }
 
 /** The language a client is the server of. */
-function languageOf(client: LSPClient): ServerLanguage | null {
+export function languageOf(client: LSPClient): ServerLanguage | null {
   for (const [language, state] of states) if (state.kind === 'ready' && state.client === client) return language
   return null
 }

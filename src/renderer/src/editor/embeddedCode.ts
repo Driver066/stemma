@@ -436,11 +436,11 @@ export function connectAll(view: EditorView): boolean {
 // ---------------------------------------------------------- Rendering
 
 /** A suggestion's signature or kind above its documentation, or null when the server says nothing. */
-function infoNode(item: RawItem): Node | null {
+function infoNode(item: RawItem, language: ServerLanguage): Node | null {
   if (!item.detail && !item.documentation) return null
   const element = document.createElement('div')
   element.className = 'cm-lsp-documentation cm-lsp-completion-documentation'
-  const documentation = item.documentation === undefined ? '' : documentationHtml(item.documentation)
+  const documentation = item.documentation === undefined ? '' : documentationHtml(item.documentation, language)
   if (item.detail && !(typeof item.documentation === 'object' && item.documentation.value.includes(item.detail))) {
     const detail = document.createElement('pre')
     detail.className = 'cm-lsp-completion-detail'
@@ -616,12 +616,12 @@ function optionOf(client: LSPClient, item: RawItem, resolves: boolean, embedded:
   option.info = resolves
     ? async () => {
         try {
-          return infoNode(await client.request<RawItem, RawItem>('completionItem/resolve', item))
+          return infoNode(await client.request<RawItem, RawItem>('completionItem/resolve', item), embedded.language)
         } catch {
-          return infoNode(item)
+          return infoNode(item, embedded.language)
         }
       }
-    : () => infoNode(item)
+    : () => infoNode(item, embedded.language)
   return option
 }
 

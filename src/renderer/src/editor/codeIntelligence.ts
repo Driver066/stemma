@@ -6,6 +6,7 @@ import { ChangeSet, EditorSelection, StateEffect, StateField } from '@codemirror
 import type { EditorState, Extension } from '@codemirror/state'
 import { EditorView, hoverTooltip, keymap, showTooltip, ViewPlugin } from '@codemirror/view'
 import type { Tooltip, ViewUpdate } from '@codemirror/view'
+import type { ServerLanguage } from '../../../shared/languageServer'
 import type { RunLanguage } from '../../../shared/run'
 import { t } from '../i18n'
 import {
@@ -25,7 +26,7 @@ import {
 import type { Embedded, NotebookCode } from './embeddedCode'
 import { documentationHtml } from './codeDocumentation'
 import type { Documentation } from './codeDocumentation'
-import { onHiddenDiagnostics, onServersChange, sameFile, serverRoot } from './languageServer'
+import { languageOf, onHiddenDiagnostics, onServersChange, sameFile, serverRoot } from './languageServer'
 import type { PublishedDiagnostics } from './languageServer'
 import { navigate, rememberJump } from '../navigation/navigate'
 
@@ -257,7 +258,7 @@ async function hoverSource(view: EditorView, pos: number): Promise<Tooltip | nul
     ])
     // Places in the answer are in the text as it was asked about.
     if (!hover || view.state.doc !== doc) return null
-    const html = documentationHtml(hover.contents)
+    const html = documentationHtml(hover.contents, languageOf(place.client))
     if (!html.trim()) return null
     const destination = location ? destinationOf(view, place, location) : null
     const start = hover.range ? place.toPos(hover.range.start) : null
@@ -303,10 +304,16 @@ interface SignatureHelp {
   activeParameter?: number
 }
 
-const setSignature = StateEffect.define<{ pos: number; help: SignatureHelp } | null>()
+interface ActiveSignature {
+  pos: number
+  help: SignatureHelp
+  language: ServerLanguage | null
+}
+
+const setSignature = StateEffect.define<ActiveSignature | null>()
 
 /** The parameters of the call being typed, shown above it, in code that is not a file of its own. */
-const signatureField = StateField.define<{ pos: number; help: SignatureHelp } | null>({
+const signatureField = StateField.define<ActiveSignature | null>({
   create: () => null,
   update(value, tr) {
     let given = false
@@ -330,13 +337,13 @@ const signatureField = StateField.define<{ pos: number; help: SignatureHelp } | 
         ? {
             pos: value.pos,
             above: true,
-            create: () => ({ dom: signatureDom(value.help) })
+            create: () => ({ dom: signatureDom(value) })
           }
         : null
     )
 })
 
-function signatureDom(help: SignatureHelp): HTMLElement {
+function signatureDom({ help, language }: ActiveSignature): HTMLElement {
   const dom = document.createElement('div')
   dom.className = 'cm-lsp-signature-tooltip cm-code-signature'
   const signature = help.signatures[help.activeSignature ?? 0] ?? help.signatures[0]
@@ -361,7 +368,7 @@ function signatureDom(help: SignatureHelp): HTMLElement {
   if (signature.documentation) {
     const docs = document.createElement('div')
     docs.className = 'cm-lsp-documentation'
-    docs.innerHTML = documentationHtml(signature.documentation)
+    docs.innerHTML = documentationHtml(signature.documentation, language)
     dom.appendChild(docs)
   }
   return dom
@@ -398,7 +405,7 @@ async function askSignature(view: EditorView, pos: number, trigger: string | nul
     if (pos > view.state.doc.length || (view.state.doc !== doc && view.state.doc.sliceString(0, pos) !== doc.sliceString(0, pos))) return
     if (head < pos || view.state.doc.lineAt(head).number !== view.state.doc.lineAt(pos).number) return
     if (callClosed(view.state, pos, head)) return
-    view.dispatch({ effects: setSignature.of(help?.signatures.length ? { pos, help } : null) })
+    view.dispatch({ effects: setSignature.of(help?.signatures.length ? { pos, help, language: languageOf(place.client) } : null) })
   } catch {
     // Nothing to show.
   }
