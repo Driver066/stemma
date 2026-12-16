@@ -5,7 +5,7 @@ import type { Align } from '../../../shared/tableFormat'
 import { GridAnalysis } from './gridAnalysis'
 import { button, columnName, GridActions, summaryBox } from './gridActions'
 import { t } from '../i18n'
-import { cellTable, editCells } from './tableCells'
+import { cellTable, editCells, revealCell } from './tableCells'
 import { cellAt, cellOfTable } from './tablePlaces'
 import {
   alignGrid, bounds, contains, copyGrid, formatGrid, gridRange, parseClipboard, pasteGrid,
@@ -63,7 +63,13 @@ class TableControls {
     this.overlay.addEventListener('mouseleave', this.leave, options)
     window.addEventListener('mouseup', () => { this.drag = null }, options)
     window.addEventListener('blur', () => { this.drag = null }, { signal: this.events.signal })
-    window.addEventListener('scroll', this.schedule, options)
+    window.addEventListener('scroll', (event) => {
+      // Scrolling a long summary or the analysis preview must not rebuild it.
+      if (event.target instanceof Node && this.overlay.contains(event.target)) return
+      if (this.hover || this.view.state.field(cellTable, false)) this.schedule()
+    }, options)
+    view.dom.addEventListener('focusout', this.schedule, options)
+    view.dom.addEventListener('focusin', this.schedule, options)
     window.addEventListener('resize', this.schedule, options)
     this.schedule()
   }
@@ -113,6 +119,11 @@ class TableControls {
       userEvent: 'select'
     })
     if (!edit) view.focus()
+  }
+
+  private holderAt(from: number): HTMLElement | undefined {
+    return [...this.view.dom.querySelectorAll<HTMLElement>('.cm-table-preview')]
+      .find((el) => gridSources.get(el)?.()[0]?.from === from)
   }
 
   private apply(spec: TransactionSpec | null): void {
@@ -190,6 +201,8 @@ class TableControls {
       stop(event)
       this.select(event.shiftKey ? { ...current, head: { row, column } }
         : { ...current, anchor: { row, column }, head: { row, column }, extra: [] }, !event.shiftKey)
+      const cell = this.holderAt(current.from)?.querySelector('table')?.rows[row]?.cells[column]
+      if (cell && event.shiftKey) revealCell(this.view, cell)
       return
     }
     if (!selected) return
@@ -247,7 +260,9 @@ class TableControls {
       if (!contains(range, top + r, left + c) && table.rows[top + r]?.[left + c]) count++
     }))
     if (count && !window.confirm(t('grid.overwrite', { count: String(count) }))) return
-    this.apply(pasteGrid(state, range, data))
+    const spec = pasteGrid(state, range, data)
+    if (spec) this.apply(spec)
+    else window.alert(t('grid.calcFailed'))
   }
 
   private context = (event: MouseEvent): void => {
@@ -286,10 +301,9 @@ class TableControls {
     const active = view.hasFocus || view.dom.contains(document.activeElement)
     const visible = active && range ? range : this.hover
     if (!visible || !view.dom.isConnected || view.state.readOnly) return
-    const holder = [...view.dom.querySelectorAll<HTMLElement>('.cm-table-preview')]
-      .find((el) => gridSources.get(el)?.()[0]?.from === visible.from)
+    const holder = this.holderAt(visible.from)
     const grid = holder?.querySelector('table')
-    if (!grid || !holder) return
+    if (!grid || !holder || !grid.rows.length || !grid.rows[0].cells.length) return
     const area = grid.getBoundingClientRect()
     const clip = view.scrollDOM.getBoundingClientRect()
     if (!area.width || area.top >= clip.bottom || area.bottom <= clip.top) return
@@ -363,10 +377,29 @@ class TableControls {
       summary.style.maxWidth = bar.style.maxWidth
       summary.style.left = Math.max(clip.left, Math.min(area.left, clip.right - summary.offsetWidth)) + 'px'
     }
-    const above = area.top - bar.offsetHeight - 17
     const below = area.bottom + 24
     const combined = bar.offsetHeight + (summary ? summary.offsetHeight + 4 : 0)
-    const y = below + combined < clip.bottom ? below : Math.max(clip.top, above - combined + bar.offsetHeight)
+    const width = Math.max(bar.offsetWidth, summary?.offsetWidth ?? 0)
+    // Two consecutive tables may have just one quoted line between them.
+    // Keep the next heading and the first row clickable when space permits.
+    const block = holder.closest('.cm-callout-frame, .cm-quote-frame') ?? holder
+    let next = block.nextElementSibling
+    while (next?.matches('.cm-line') && !next.textContent?.trim()) next = next.nextElementSibling
+    const room = Math.min(clip.bottom, next?.getBoundingClientRect().top ?? clip.bottom)
+    let y = below
+    if (below + combined > room) {
+      if (area.right + 28 + width < clip.right) {
+        bar.style.left = area.right + 28 + 'px'
+        if (summary) summary.style.left = bar.style.left
+        y = Math.max(clip.top, Math.min(area.top, clip.bottom - combined))
+      } else if (area.top - combined - 17 > clip.top) {
+        y = area.top - combined - 17
+      } else {
+        // A tall table in a narrow pane: keep the tools away from the active row.
+        const row = grid.rows[range.head.row]?.getBoundingClientRect()
+        y = row && row.top < clip.top + combined ? clip.bottom - combined : clip.top
+      }
+    }
     bar.style.top = y + 'px'
     if (summary) summary.style.top = y + bar.offsetHeight + 4 + 'px'
     this.analysis.place(this.overlay, grid, clip)

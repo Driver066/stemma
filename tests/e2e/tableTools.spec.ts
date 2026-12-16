@@ -13,7 +13,7 @@ async function openTable(rows: string[]): Promise<void> {
   await fs.writeFile(path.join(workspace, 'sample.md'), ['# Trials', '', ...rows, '', 'end of note'].join('\n'))
   await treeItem('sample.md').click()
   await editor('sample.md').getByText('end of note').click()
-  await expect(grid()).toBeVisible()
+  await expect(grid().first()).toBeVisible()
 }
 
 test('extends a series, summarizes a column and sorts whole rows', async () => {
@@ -83,4 +83,14 @@ test('fills missing examples and commits highlights only when requested', async 
   await expect(grid().locator('mark')).toHaveCount(0)
   await panel.getByTitle('Highlight matches').click()
   await expect(grid().locator('mark')).toHaveText('14')
+})
+
+test('keeps the next callout grid clickable when the summary needs more space', async () => {
+  const rows = ['> | Run | Time |', '> | --- | --- |', '> | 1 | 2 |']
+  await openTable(['> [!info] Samples', ...rows, '>', ...rows])
+  await grid().first().locator('td').first().dragTo(grid().first().locator('td').last())
+  const next = grid().last().locator('th').first()
+  await expect(page.locator('.grid-summary')).toBeVisible()
+  await next.click()
+  await expect(next.locator('.cm-content')).toBeFocused()
 })
