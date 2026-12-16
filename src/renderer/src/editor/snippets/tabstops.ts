@@ -21,6 +21,8 @@ interface StopGroup {
   ranges: readonly StopRange[]
   /** Started out holding text, which is selected so that typing replaces it. */
   placeholder: boolean
+  /** The final, empty stop after a formula inserted from the library. */
+  formulaEnd?: boolean
 }
 
 interface Tabstops {
@@ -45,7 +47,7 @@ export function startedStops(transactions: readonly Transaction[], offset: numbe
       if (!effect.is(startStops)) continue
       const groups = effect.value
         .map((group) => ({
-          placeholder: group.placeholder,
+          ...group,
           ranges: group.ranges
             .filter(({ from, to }) => from >= offset && to <= offset + length)
             .map(({ from, to }) => ({ from: from - offset, to: to - offset }))
@@ -59,6 +61,7 @@ export function startedStops(transactions: readonly Transaction[], offset: numbe
 
 function mapGroups(groups: readonly StopGroup[], changes: ChangeDesc): StopGroup[] {
   return groups.map((group) => ({
+    ...group,
     // Once its text is edited, a placeholder is ordinary text.
     placeholder:
       group.placeholder && !group.ranges.some(({ from, to }) => changes.touchesRange(from, to)),
@@ -222,9 +225,11 @@ export function insertExpansion(
   state: EditorState,
   from: number,
   to: number,
-  expansion: Expansion
+  expansion: Expansion,
+  kind: 'snippet' | 'formula' = 'snippet'
 ): TransactionSpec {
   const groups = groupsOf(expansion, from)
+  if (kind === 'formula' && groups.length) groups[groups.length - 1].formulaEnd = true
   const active = state.field(tabstopField, false) ?? null
   const effects: StateEffect<unknown>[] = []
   // A single stop needs no remembering, unless other stops are waiting
@@ -254,13 +259,15 @@ export function atPlaceholder(state: EditorState): boolean {
 }
 
 /**
- * The move to the next stop (`step` 1) or the previous one (-1), or null if
- * there is none. Arriving at the last stop ends the snippet.
+ * Move one stop, or skip to the end of the inserted formula on Escape.
+ * An outer snippet can still have stops after that formula.
  */
-export function moveStop(state: EditorState, step: 1 | -1): TransactionSpec | null {
+export function moveStop(state: EditorState, step: 1 | -1 | 'formulaEnd'): TransactionSpec | null {
   const value = state.field(tabstopField, false)
   if (!value) return null
-  const index = value.index + step
+  const index = step === 'formulaEnd'
+    ? value.groups.findIndex((group, i) => i > value.index && group.formulaEnd)
+    : value.index + step
   const group = value.groups[index]
   if (!group) return null
   const last = index === value.groups.length - 1

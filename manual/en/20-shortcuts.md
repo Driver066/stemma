@@ -57,6 +57,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | Cmd+Opt+E | Simplify (symbolic math) |
 | Cmd+Opt+P | Plot math |
 | Cmd+Opt+O | Recognize math or text and math in a screenshot |
+| Esc | Skip the remaining symbols and move past the formula inserted from the library |
 | Tab / Enter / Shift+Enter in a matrix | Out of a bracket or into an empty `{}` first, else the next cell / new row / out of the environment |
 | `U` `O` `B` `C` `S` over a selection in math | Wrap it: brace under, brace over, text under, cancel, square root |
 

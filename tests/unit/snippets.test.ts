@@ -11,8 +11,9 @@ import type { Step } from '../../src/renderer/src/editor/snippets/index'
 import { autoFraction, bracketsToEnlarge, trimSnippetEnd } from '../../src/renderer/src/editor/snippets/mathKeys'
 import { compileSnippets, findSnippet } from '../../src/renderer/src/editor/snippets/snippet'
 import type { SnippetDefinition } from '../../src/renderer/src/editor/snippets/snippet'
-import { tabstopField } from '../../src/renderer/src/editor/snippets/tabstops'
+import { insertExpansion, moveStop, tabstopField } from '../../src/renderer/src/editor/snippets/tabstops'
 import { parseTemplate } from '../../src/renderer/src/editor/snippets/template'
+import { formulaExpansion } from '../../src/shared/formulas/latex'
 
 const snippets = compileSnippets(DEFAULT_SNIPPETS)
 
@@ -314,6 +315,19 @@ describe('typing math', () => {
     expect(show(state)).toBe('$\\frac{\\sqrt{ x }|}{}$')
     state = tab(state)
     expect(show(state)).toBe('$\\frac{\\sqrt{ x }}{|}$')
+  })
+
+  it('skips a library formula without skipping the next stop of an outer snippet', () => {
+    let state = type(editor('$|$'), '//')
+    expect(moveStop(state, 'formulaEnd')).toBeNull()
+    const pos = state.selection.main.head
+    const formula = formulaExpansion('m g h', ['m', 'g', 'h'])
+    state = state.update(insertExpansion(state, pos, pos, formula, 'formula')).state
+    state = type(state, '123')
+    state = state.update(moveStop(state, 'formulaEnd')!).state
+    expect(show(state)).toBe('$\\frac{123 g h|}{}$')
+    expect(moveStop(state, 'formulaEnd')).toBeNull()
+    expect(show(tab(state))).toBe('$\\frac{123 g h}{|}$')
   })
 
   it('edits the stops that share a number together', () => {

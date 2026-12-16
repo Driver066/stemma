@@ -112,6 +112,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'ocr-screenshot', group: 'math', label: 'menu.ocr.screenshot', keys: [['Alt', 'Mod', 'O']], where: 'app', menu: 0 },
   { id: 'next-stop', group: 'math', label: 'shortcuts.nextStop', keys: [['Tab']], where: 'editor' },
   { id: 'previous-stop', group: 'math', label: 'shortcuts.previousStop', keys: [['Shift', 'Tab']], where: 'editor' },
+  { id: 'leave-formula', group: 'math', label: 'shortcuts.leaveFormula', keys: [['Esc']], where: 'other' },
   { id: 'next-cell', group: 'math', label: 'shortcuts.nextCell', keys: [['Tab']], where: 'editor' },
   { id: 'next-row', group: 'math', label: 'shortcuts.nextRow', keys: [['Enter']], where: 'editor' },
   { id: 'leave-environment', group: 'math', label: 'shortcuts.leaveEnvironment', keys: [['Shift', 'Enter']], where: 'editor' },

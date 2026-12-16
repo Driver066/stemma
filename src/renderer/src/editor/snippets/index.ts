@@ -1,4 +1,5 @@
 import { recordKey } from '../../exercises/facts'
+import { currentCompletions } from '@codemirror/autocomplete'
 import { isolateHistory } from '@codemirror/commands'
 import { EditorSelection, Prec } from '@codemirror/state'
 import type { EditorState, Extension, TransactionSpec } from '@codemirror/state'
@@ -314,6 +315,19 @@ function run(view: EditorView, steps: Step[] | null): boolean {
   return true
 }
 
+// CodeMirror handles Escape even while it is still looking for completions
+// after a keystroke. Give it Escape only when there is a list to dismiss.
+const formulaEscape = Prec.highest(keymap.of([{ key: 'Escape', run: leaveFormula }]))
+
+function leaveFormula(view: EditorView): boolean {
+  if (currentCompletions(view.state).length) return false
+  const spec = moveStop(view.state, 'formulaEnd')
+  if (!spec) return false
+  view.dispatch(spec)
+  recordKey('leave-formula')
+  return true
+}
+
 /**
  * The typing aids for math. `current` gives the snippets in use, asked at
  * every key so that a change of snippets applies at once; by default they
@@ -328,6 +342,7 @@ export function mathSnippets(
   return [
     tabstopField,
     tabstopTheme,
+    formulaEscape,
     // Ahead of the editor's own handling of brackets, Tab and Enter.
     Prec.high([
       EditorView.inputHandler.of((view, from, to, text) => {
@@ -362,6 +377,7 @@ export function insertionStops(): Extension {
   return [
     tabstopField,
     tabstopTheme,
+    formulaEscape,
     Prec.high(keymap.of([
       { key: 'Tab', run: move(1) },
       { key: 'Shift-Tab', run: move(-1) }

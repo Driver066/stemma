@@ -264,8 +264,8 @@ function countsHere(shortcut: Shortcut, place: ReturnType<typeof placeOf>): bool
   }
   if (shortcut.group === 'browser') return false
   if (shortcut.where === 'editor') return place === 'editor' || (place === 'cell' && shortcut.group !== 'latex')
-  // Keys typed over a selection in math are checked by what they do to the text.
-  if (shortcut.id === 'wrap') return false
+  // Only the editor knows whether the key wrapped a selection or left a library formula.
+  if (shortcut.id === 'wrap' || shortcut.id === 'leave-formula') return false
   return true
 }
 
