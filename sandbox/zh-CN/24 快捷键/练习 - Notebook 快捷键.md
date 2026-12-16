@@ -4,42 +4,42 @@
 
 ## 运行
 
-> [!exercise] 运行并跳到下一格 %%key cell-run-next%%
+> [!exercise] 运行并跳到下一格 %%key cell-run-next in 快捷键练习.ipynb%%
 > 光标放进第一个代码格，按 Shift+Enter。
 
-> [!exercise] 运行并留在这一格 %%key cell-run%%
+> [!exercise] 运行并留在这一格 %%key cell-run in 快捷键练习.ipynb%%
 > 光标放进第二个代码格，按 Cmd+Enter。
 
-> [!exercise] 运行并在下面加一格 %%key cell-run-insert%%
+> [!exercise] 运行并在下面加一格 %%key cell-run-insert in 快捷键练习.ipynb%%
 > 按 Opt+Enter：运行完在下面加一个空格子。
 
 ## 命令模式
 
-> [!exercise] 进命令模式 %%key cell-command%%
+> [!exercise] 进命令模式 %%key cell-command in 快捷键练习.ipynb%%
 > 光标在一个格子里时按 Esc。
 
-> [!exercise] 上面加一格、下面加一格 %%key cell-above%% %%key cell-below%%
+> [!exercise] 上面加一格、下面加一格 %%key cell-above in 快捷键练习.ipynb%% %%key cell-below in 快捷键练习.ipynb%%
 > 在命令模式里按 A 在上面加一格，再按 B 在下面加一格。
 
-> [!exercise] 改成 Markdown，再改回代码 %%key cell-markdown%% %%key cell-code%%
+> [!exercise] 改成 Markdown，再改回代码 %%key cell-markdown in 快捷键练习.ipynb%% %%key cell-code in 快捷键练习.ipynb%%
 > 选中一个空格子，在命令模式里按 M 改成 Markdown，再按 Y 改回代码。
 
-> [!exercise] 改成原始格 %%key cell-raw%%
+> [!exercise] 改成原始格 %%key cell-raw in 快捷键练习.ipynb%%
 > 在命令模式里按 R 把一个空格子改成原始（Raw）格。
 
-> [!exercise] 删除和撤销删除 %%key cell-delete%% %%key cell-undo-delete%%
+> [!exercise] 删除和撤销删除 %%key cell-delete in 快捷键练习.ipynb%% %%key cell-undo-delete in 快捷键练习.ipynb%%
 > 选中「可以删掉这一格」那一格，在命令模式里连按两下 D 删除，再按 Z 把它找回来。
 
-> [!exercise] 和下一格合并 %%key cell-merge%%
+> [!exercise] 和下一格合并 %%key cell-merge in 快捷键练习.ipynb%%
 > 选中一格，在命令模式里按 Shift+M，和下面那一格合并成一格。
 
-> [!exercise] 中断内核 %%key cell-interrupt%%
+> [!exercise] 中断内核 %%key cell-interrupt in 快捷键练习.ipynb%%
 > 运行最后那个 `time.sleep(30)` 的格子，在命令模式里连按两下 I 中断它。
 
-> [!exercise] 重启内核 %%key cell-restart%%
+> [!exercise] 重启内核 %%key cell-restart in 快捷键练习.ipynb%%
 > 在命令模式里连按两下 0（零）重启内核。
 
 ## 拆分
 
-> [!exercise] 在光标处拆分 %%key cell-split%%
+> [!exercise] 在光标处拆分 %%key cell-split in 快捷键练习.ipynb%%
 > 光标放在 `second = 2` 这一行开头，按 Ctrl+Shift+-（Mac 上也是 Ctrl）：这一格从光标处拆成两格。

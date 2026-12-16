@@ -1,3 +1,4 @@
+import { recordEvent } from '../exercises/facts'
 import { syntaxTree } from '@codemirror/language'
 import { StateEffect } from '@codemirror/state'
 import type { EditorState, Extension, Range } from '@codemirror/state'
@@ -346,6 +347,7 @@ function clickHandler(hideMarks: boolean): Extension {
       if (web) {
         // The app's window sends it to a tab of the browser, or to the system's browser.
         window.open(web)
+        recordEvent('link:web')
         event.preventDefault()
         return true
       }

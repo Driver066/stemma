@@ -6,10 +6,14 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > Open Settings > Math, find Your own math commands, and paste `\newcommand{\abs}[1]{\left\lvert #1 \right\rvert}`. Then $\abs{G}$ here is no longer red. Settings are not part of the sandbox: delete it there if you don't want it.
 
 > [!exercise] A theorem from the formula library %%re /^> \[!theorem\]/m%%
-> Put the cursor on the empty line below, press Cmd+Shift+M, search for "Lagrange's theorem" or "residue theorem" and click it: it goes in as a theorem callout.
+> Put the cursor on the middle of the three blank lines below. Press Cmd+Shift+M and search for “Lagrange's theorem” or “Sylow”. Click the insert arrow beside a result marked Theorem to insert a theorem callout.
+
+
 
 > [!exercise] The ∎ at the end of a proof %%re /^> \[!proof\]/m%%
-> Write a `> [!proof]` callout below with a sentence of proof: a ∎ is drawn at the right of its last line.
+> Start a `> [!proof]` callout on the middle of the three blank lines below and write a sentence of proof. A ∎ appears on the right of the last line.
+
+
 
 ## Complex numbers
 

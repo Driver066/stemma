@@ -4,6 +4,7 @@ import { baseName, parentDir } from '../../../shared/paths'
 import { MARKDOWN_DRAFT_PATH } from '../../../shared/drafts'
 import { documentText, editDocument } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
+import { recordLink } from '../exercises/facts'
 import { describeError } from '../errors'
 import { diskChanges, notices } from '../fileOps'
 import { navigate, navigationOrigin } from '../navigation/navigate'
@@ -132,7 +133,9 @@ export async function openWikiLink(target: string, subpath: string | null, from:
     }
     await refreshFiles()
   }
-  await openAt(path, subpath, openInFor(from, newTab), origin)
+  const where = openInFor(from, newTab)
+  await openAt(path, subpath, where, origin)
+  recordLink(where === 'tab' ? 'link:tab' : 'link:here', path)
 }
 
 /** Follows a Markdown link to a file of the workspace. False if it does not lead to one. */

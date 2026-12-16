@@ -71,7 +71,7 @@ The templates folder is set under Templates folder in Settings > General > Files
 
 ## File history
 
-Each time a file is saved, Stemma keeps a copy of it, at most one every 5 minutes, for 14 days.
+Stemma takes snapshots of changes on save, normally one every 5 minutes. It keeps up to 100 snapshots per file for up to 14 days. Text longer than 2,097,152 UTF-16 code units is skipped.
 
 - File > File History… shows an earlier version beside the current one, line by line, and can bring it back. Brought back into an open file, it is an edit that Cmd/Ctrl+Z takes back.
 - Deleted files can be brought back from the file history too.
