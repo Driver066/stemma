@@ -3,6 +3,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { EXERCISE_EVENTS, LINK_EVENTS, exerciseDone, findExercises } from '../../src/shared/exercises'
 import type { Exercise, ExerciseFacts } from '../../src/shared/exercises'
+import { blocksOf, lineOfSubpath } from '../../src/shared/links'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 import { SHORTCUTS } from '../../src/shared/shortcuts'
 import { isNotebookAction } from '../../src/shared/languageMenu'
@@ -82,6 +83,20 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
       expect(text.slice(answerFrom, answerTo), folder).toBe('\n\n')
       expect(check(index, { events: ['formula-ocr-insert'] }, '\n' + block + '\n'), folder).toBe(true)
     }
+  })
+
+  it('offers the block from the previous exercise and accepts a link without a note name', async () => {
+    const { text, exercises, check } = await practice('05')
+    const index = exercises.findIndex((e) => e.title === (language === 'en' ? 'A block id' : '块 ID'))
+    const { answerFrom, answerTo } = exercises[index]
+    const answer = text.slice(answerFrom, answerTo).trimEnd() + ' ^my-id'
+    expect(check(index, {}, answer)).toBe(true)
+    expect(check(index, {}, answer.replace('my-id', 'my_id'))).toBe(false)
+    const doc = text.slice(0, answerFrom) + answer + '\n' + text.slice(answerTo)
+    const line = doc.slice(0, doc.indexOf('^my-id')).split('\n').length
+    expect(blocksOf(doc)).toContainEqual({ id: 'my-id', line })
+    expect(lineOfSubpath(doc, '^my-id')).toBe(line)
+    expect(check(index + 1, {}, '[[#^my-id]]')).toBe(true)
   })
 
   it('accepts the comment the editor inserts and the error made by deleting just the percent sign', async () => {

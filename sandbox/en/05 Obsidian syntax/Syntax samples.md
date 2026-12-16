@@ -26,7 +26,7 @@ Kepler's third law[^kepler] ties the period to the semi-major axis. Footnotes ca
 
 Other notes can link to this paragraph alone. ^energy
 
-A link back to it: [[Syntax samples#^energy]]
+A link back to it: [[#^energy]]
 
 ## HTML
 

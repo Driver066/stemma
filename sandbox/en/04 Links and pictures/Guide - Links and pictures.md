@@ -10,7 +10,7 @@
 In live preview, click a link to follow it; in the other modes, Cmd/Ctrl+click.
 
 > [!example] Try it
-> 1. Type `[[` on an empty line below: files are suggested, and after `#`, sections.
+> 1. Type `[[` on an empty line below to see files. After a note name, type `#` for sections or `#^` for block ids. Try `[[Newton's laws#^`, select `^third-law` and press Enter.
 > 2. Hold Cmd/Ctrl with the mouse over a link above: a preview of the note, or of the section, shows. The Preview links setting can show it whenever the mouse rests on a link.
 >    - Click the text in a preview to edit it there; what you type is saved to that note. The preview then stays until you click outside it or press Esc.
 >    - Links in a preview have previews too: in the preview of [[Newton's laws#Second law]], rest on "Momentum" and another box opens on top, and so on, as deep as you like.
