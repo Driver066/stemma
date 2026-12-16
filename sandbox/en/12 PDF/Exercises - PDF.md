@@ -9,7 +9,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > In the PDF press Cmd+F and search for "momentum"; press Enter for the next match.
 
 > [!exercise] Highlighter and pen %%event pdf-marks%%
-> Mark some text with the highlighter on the toolbar, or write with the pen: the change is saved into the PDF by itself. Select a mark to delete it with the bin button.
+> Highlight some text or draw a stroke with the pen. Select the mark, click × beside the bin, then draw on a blank part of the page. Check that the first mark stays in place and the color stays the same. Press Esc to put the tool away.
 
 > [!exercise] Invert %%event pdf-invert%%
 > Click the half-black, half-white Invert button at the right end of the toolbar: black text on white turns white on black. Click it again to turn it back.

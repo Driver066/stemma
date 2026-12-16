@@ -207,7 +207,7 @@ test('draws with the pen and highlights text, and saves the marks in the PDF', a
   await page.waitForTimeout(800)
   await expect(viewer.locator('.page[data-page-number="1"] .inkEditor')).toHaveCount(1)
   await page.keyboard.press('Escape')
-  await expect(viewer.locator('.pdf-tool[data-tool="ink"]')).toHaveAttribute('aria-pressed', 'false')
+  await expect(viewer.locator('.pdf-tool[data-tool="highlight"]')).toHaveAttribute('aria-pressed', 'false')
 
   // Opened again, the PDF has the marks.
   await page.locator('.dv-tab', { hasText: 'marked.pdf' }).hover()
@@ -323,6 +323,34 @@ test('draws a stroke begun on the mark just made, and moves a mark only once it 
   await page.mouse.up()
   await expect.poll(async () => (await one.boundingBox())!.x - picked.x).toBeGreaterThan(40)
   await expect(marks).toHaveCount(2)
+})
+
+test('dismisses a mark without putting away the pen or highlighter', async () => {
+  await fs.writeFile(path.join(workspace, 'dismiss.pdf'), pdf(['Momentum']))
+  await treeItem('dismiss.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="dismiss.pdf"]')
+  await expect(viewer.locator('.textLayer').first()).toContainText('Momentum', { timeout: 10000 })
+
+  for (const tool of ['ink', 'highlight']) {
+    const button = viewer.locator(`.pdf-tool[data-tool="${tool}"]`)
+    const marks = viewer.locator(`.${tool}Editor`)
+    await button.click()
+    const color = viewer.locator('.pdf-color').nth(1)
+    await color.click()
+    const y = tool === 'ink' ? 220 : 390
+    await penStroke(viewer, 150, y)
+    await expect(marks).toHaveClass(/selectedEditor/)
+    const close = marks.getByRole('button', { name: 'Deselect mark' })
+    expect(await close.evaluate((node) => getComputedStyle(node, '::before').maskImage)).not.toBe('none')
+    await close.click()
+    await expect(marks).not.toHaveClass(/selectedEditor/)
+    await expect(marks.locator('.editToolbar')).toBeHidden()
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await expect(color).toHaveAttribute('aria-pressed', 'true')
+
+    await penStroke(viewer, 150, y + 80)
+    await expect(marks).toHaveCount(2)
+  }
 })
 
 test('shows the delete icon in the toolbar of a selected mark', async () => {

@@ -12,7 +12,7 @@
 | `[[Newton's laws\|shown text]]` | Other text to show |
 | `[[A note not yet written]]` | Following it makes the note |
 
-- Type `[[` to see files. After a note name, type `#` for sections or `#^` for block ids.
+- Type `[[` and part of a name, then press Enter to insert the highlighted file name. After a note name, type `#` for sections or `#^` for block ids.
 - The file list omits the current note. Type `[[#` for its sections or `[[#^` for its block ids, as in `[[#^third-law]]`.
 - With a Chinese input method, `【【` becomes `[[`, and `】】` leaves the link.
 - Markdown links such as `[text](path.md)` can be followed too.

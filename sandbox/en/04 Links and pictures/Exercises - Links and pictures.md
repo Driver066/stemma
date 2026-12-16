@@ -3,7 +3,7 @@ Each exercise says "To do" beside its title, and turns into "✓ Done" once you 
 ## Writing links
 
 > [!exercise] A link by completion %%re /\[{2}Momentum\]{2}/%%
-> On the line below, type `[[`; when the list of files comes up, type "Mom", choose Momentum and press Enter.
+> On the line below, type `[[Mom`. When Momentum is highlighted, press Enter to complete the link.
 
 Conservation of momentum:
 
