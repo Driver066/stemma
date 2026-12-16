@@ -107,3 +107,21 @@ Insert here:
 | | 2.51 |
 | | 2.49 |
 | | 2.50 |
+
+> [!exercise] Split a reading into value and unit %%re /^\| *2520 ms *\| *2520 *\| *ms *\|/m%%
+> Click the handle above Period, then Analyze. The mean should be 2.5 s. Click Flash fill, check the preview and fill the two columns on the right.
+
+| Period (s) | Value | Unit |
+| --- | --- | --- |
+| 2.48 s | 2.48 | s |
+| 2520 ms | | |
+| 2.50 s | | |
+
+> [!exercise] Highlight the largest reading %%re /^\| *==2\.52== *\|/m%%
+> Select the column below, choose Maximum in Analyze, check the plot and click Highlight matches.
+
+| Period (s) |
+| --- |
+| 2.49 |
+| 2.52 |
+| 2.48 |

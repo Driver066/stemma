@@ -1,19 +1,17 @@
+import { measurements, numberOf } from './tableAnalysis'
 import type { Table } from './tableFormat'
-
-const numeric = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$/
-export function numberOf(value: string): number | null {
-  return numeric.test(value) && Number.isFinite(Number(value)) ? Number(value) : null
-}
 
 /** Stable, whole-row sort. Empty values stay at the end in either direction. */
 export function sortBody(table: Table, column: number, descending: boolean, locale: string): void {
   const collator = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' })
   const rows = table.rows.slice(1)
-  const numbers = rows.every((row) => !row[column] || numberOf(row[column]) !== null)
+  const values = rows.map((row) => row[column]).filter(Boolean)
+  const data = measurements(table.rows[0][column], values)
+  const numbers = data && new Map(values.map((text, i) => [text, data.values[i]]))
   rows.sort((a, b) => {
     const left = a[column], right = b[column]
     if (!left || !right) return Number(!left) - Number(!right)
-    const order = numbers ? Number(left) - Number(right) : collator.compare(left, right)
+    const order = numbers ? numbers.get(left)! - numbers.get(right)! : collator.compare(left, right)
     return descending ? -order : order
   })
   table.rows = [table.rows[0], ...rows]

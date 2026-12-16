@@ -857,7 +857,7 @@ const focusCell = EditorView.domEventHandlers({
  * those two: `scrollIntoView` would also scroll the window's other boxes,
  * which moves the note from under the mouse.
  */
-function revealCell(view: EditorView, element: HTMLElement): void {
+export function revealCell(view: EditorView, element: HTMLElement): void {
   const margin = 8
   view.requestMeasure({
     read: () => {

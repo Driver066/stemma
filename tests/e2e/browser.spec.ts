@@ -16,6 +16,7 @@ let origin: string
 let filters: string
 
 const PAGES: Record<string, string> = {
+  '/home': '<title>Local home</title>',
   '/': '<title>Start page</title><h1>Start</h1><a id="next" href="/second">Second</a> <a id="popup" href="/second" target="_blank">New tab</a><script src="/ads/banner.js"></script><script src="/app.js"></script>',
   '/second': '<title>Second page</title><p>Second</p>',
   '/ads/banner.js': 'window.adLoaded = true',
@@ -49,9 +50,13 @@ test.afterAll(async () => {
 useWorkspace()
 
 async function newBrowserTab(): Promise<void> {
+  // Wait for the webview to attach and finish its first navigation before
+  // typing a new address. Keep that first load on the local server too.
+  await page.evaluate((url) => window.stemma.settings.update({ browserHomePage: url }), `${origin}/home`)
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', 'new-browser-tab')
   })
+  await expect(page.locator('.editor-tab', { hasText: 'Local home' })).toBeVisible()
 }
 
 /** Runs script in the page of the browser tab whose address starts with `prefix`. */

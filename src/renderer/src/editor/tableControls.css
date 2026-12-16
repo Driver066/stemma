@@ -46,3 +46,34 @@
 .grid-summary button { padding: 5px; border-radius: 4px; font: inherit }
 .grid-summary button:hover { background: var(--hover) }
 .grid-summary span { color: var(--text-muted); margin-right: 4px }
+.grid-analysis {
+  width: 340px; font-size: 12px; line-height: 1.55; position: absolute; pointer-events: auto;
+  border: 1px solid var(--border); box-shadow: var(--shadow); background: var(--surface);
+  border-radius: 12px; font-variant-numeric: tabular-nums; padding: 14px; overflow: auto;
+}
+.grid-analysis header, .grid-analysis footer, .grid-analysis .grid-rules { display: flex; gap: 6px; align-items: center }
+.grid-analysis header strong { font-size: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.grid-analysis header b { background: var(--selection); border-radius: 4px; color: var(--accent); padding: 1px 6px }
+.grid-analysis header button { margin-left: auto; font-size: 18px; padding: 0 5px }
+.grid-analysis p, .grid-analysis small { display: block; color: var(--text-muted); margin: 6px 0 0 }
+.grid-analysis small { font-size: 11px }
+.grid-analysis h4 { font-size: 12px; margin: 12px 0 6px }
+.grid-analysis svg { display: block; width: 100%; margin: 8px 0; fill: var(--text-muted); font-size: 10px }
+.grid-analysis button { padding: 4px 7px; border-radius: 5px; font-size: 12px }
+.grid-analysis button:hover, .grid-analysis .grid-rules button:hover { background: var(--hover) }
+.grid-analysis .grid-rules { flex-wrap: wrap }
+.grid-analysis .grid-rules button { background: var(--chrome) }
+.grid-analysis .grid-rules [aria-pressed=true] { background: var(--selection); color: var(--accent) }
+.grid-analysis footer { margin-top: 12px; justify-content: flex-end }
+.grid-analysis footer button { background: var(--accent); color: var(--on-accent); padding: 6px 10px }
+.grid-analysis footer button:disabled { opacity: .5 }
+.grid-analysis footer button:hover { opacity: .88 }
+.grid-analysis .grid-metrics button { width: 100%; display: flex; justify-content: space-between; text-align: left; padding: 4px 0 }
+.grid-analysis .grid-metrics span { color: var(--text-muted) }
+.grid-analysis .grid-metrics b { overflow-wrap: anywhere }
+.grid-suggestions { overflow: auto; max-height: 260px }
+.grid-suggestions > div { display: grid; grid-template-columns: 2fr 20px 1fr 1fr; gap: 4px; overflow-wrap: anywhere; padding: 5px 0; border-bottom: 1px solid var(--border) }
+.grid-suggestions b { color: var(--accent) }
+.cm-table-preview .grid-match::after { background: var(--highlight) }
+
+.table-tools:has(.grid-analysis) :is(.grid-bar, .grid-summary) { display: none }
