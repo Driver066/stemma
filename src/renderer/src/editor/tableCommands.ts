@@ -1,7 +1,8 @@
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { cellBars } from '../../../shared/tableRows'
 import { cellOffset, changeTable, formatTable, parseRow, parseTable } from '../../../shared/tableFormat'
-import type { TableChange } from '../../../shared/tableFormat'
+import { alignGrid, gridRange } from './tableRanges'
+import type { Align, TableChange } from '../../../shared/tableFormat'
 
 /**
  * The changes of Obsidian's Advanced Tables plugin, for the table around
@@ -52,6 +53,10 @@ function columnAt(text: string, prefix: number, offset: number): number {
  */
 export function tableEdit(state: EditorState, change: TableChange): TransactionSpec | null {
   if (state.selection.ranges.length !== 1) return null
+  const range = state.field(gridRange, false)
+  if (range && change.startsWith('align-')) {
+    return alignGrid(state, range, change === 'align-none' ? null : change.slice(6) as Align)
+  }
   const head = state.selection.main.head
   const found = tableAround(state, head)
   if (!found) return null

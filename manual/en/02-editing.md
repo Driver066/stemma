@@ -127,11 +127,18 @@ Tables show as a grid in Live Preview, and you edit them right in their cells, a
 - When one empty quoted line separates two tables in a quote or callout, arrows at the edge enter the adjacent table. Press Esc in the upper table to type between them.
 - On the line above a table, press ↓ anywhere or → at the end of the line to enter the top-left cell.
 - On the line below, press ↑ to enter the first cell of the last row. Press ← at the start of the line to enter the bottom-right cell.
-- A `|` typed in a cell is written `\|`, so that it does not split the cell; a `|` in math stays as it is. Pasted lines are joined with spaces.
+- A `|` typed in a cell is written `\|`, so that it does not split the cell; a `|` in math stays as it is. Plain text lines pasted into one cell are joined with spaces.
 - To see a table's source, switch to Source mode (the editing mode button in the status bar). When the cursor gets into a table some other way, as from a search, its source shows too.
 - Markdown > Table adds, deletes and moves rows and columns, and aligns them, also from inside a cell.
 - The bar in `$|x|$` and in `[[note|alias]]` inside a table does not split the cell.
 - Turn off Line up tables under Settings > Editor if you do not want the columns lined up.
+
+### Selecting cells and aligning columns
+
+- Drag across cells or Shift-click the opposite corner. Cmd-click (Ctrl-click on Windows and Linux) adds separate cells. Click a handle above or to the left for a column or row. Extend a range with Shift and the arrows. Esc edits the starting cell, then leaves the table.
+- The toolbar names the columns that alignment affects, including headers and cells outside the selection. Reset removes the colons in the separator. Format Table Source only lines up spaces.
+- B, I and H toggle bold, italic and highlighting. Delete clears contents without dropping rows or columns. Cmd+Z undoes the whole edit.
+- Copy, cut and paste keep the grid shape when moving data to or from Excel. A single value fills the selection. Pasting several cells overwrites from the top left of one rectangle, adding rows and columns if needed. Stemma asks before replacing data outside your selection. Right-click to transpose on paste or copy as a Markdown table.
 
 ## Find and replace
 

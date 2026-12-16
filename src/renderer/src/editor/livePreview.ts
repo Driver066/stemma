@@ -16,6 +16,7 @@ import { equationField } from './equationNumbers'
 import { notePath } from './notePath'
 import { selectionTouches } from './reading'
 import { CellHost, cellTable, pressCell, tableCells } from './tableCells'
+import { gridControls, gridSources } from './tableControls'
 import { t } from '../i18n'
 
 /**
@@ -208,6 +209,7 @@ class TableDom {
     readonly holder: HTMLElement,
     public widget: TableWidget
   ) {
+    gridSources.set(holder, () => this.widget.lines)
     this.render()
     if (widget.editing) this.host = this.makeHost(widget.marks)
     holder.addEventListener('mousedown', (event) => this.press(event))
@@ -675,5 +677,5 @@ const theme = EditorView.baseTheme({
  */
 export function livePreview(marks: boolean): Extension {
   // The cells being edited first, for the tables to know.
-  return [tableCells, marks ? blocks.hidden : blocks.shown, marks ? listsAndRules : [], theme]
+  return [tableCells, gridControls, marks ? blocks.hidden : blocks.shown, marks ? listsAndRules : [], theme]
 }
