@@ -4342,6 +4342,10 @@ button.link-preview-title:hover { color: var(--accent); }
   margin-bottom: 0.3em;
 }
 
+.nb-markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-heading, inherit);
+}
+
 .nb-markdown h1,
 .nb-markdown h2,
 .nb-markdown h3 {

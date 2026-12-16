@@ -69,4 +69,4 @@ As in Jupyter: Esc goes to command mode, Enter back to editing.
 
 While editing a cell, Ctrl+Shift+- splits it at the cursor.
 
-Markdown cells typeset math and callouts as notes do.
+Markdown cells typeset math and callouts as notes do. Headings use the same font while editing and reading. Click an inline formula to edit its source with a live preview above it.
