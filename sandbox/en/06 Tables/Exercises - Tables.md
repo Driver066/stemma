@@ -125,3 +125,11 @@ Insert here:
 | 2.49 |
 | 2.52 |
 | 2.48 |
+
+> [!exercise] Find the longest time in one row %%re /^\| *Group A \(s\) *\| *1\.2 *\| *==1600 ms== *\| *1\.4 *\|/m%%
+> Click the handle to the left of Group A and choose Analyze row. The mean should be 1.4 s. Choose Maximum, then Highlight matches. Check that Group B stays unchanged.
+
+| Group | First | Second | Third |
+| --- | --- | --- | --- |
+| Group A (s) | 1.2 | 1600 ms | 1.4 |
+| Group B (s) | 1.5 | 1.8 | 1.2 |

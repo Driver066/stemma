@@ -1,10 +1,10 @@
 import type { EditorView } from '@codemirror/view'
-import { applySuggestion, experiment, matching, measurements, suggest } from '../../../shared/tableAnalysis'
+import { applySuggestion, experiment, matching, measurements, rowReadings, suggest } from '../../../shared/tableAnalysis'
 import type { Rule, Suggestion } from '../../../shared/tableAnalysis'
 import { t } from '../i18n'
 import { button, columnName } from './gridActions'
-import { contains, gridEdit, gridRange, readGrid } from './tableRanges'
-import type { GridRange } from './tableRanges'
+import { contains, gridEdit, gridRange, readGrid, selectedColumns, selectedRow } from './tableRanges'
+import type { GridRange, Point } from './tableRanges'
 
 function element(tag: string, text = '', className = ''): HTMLElement {
   const node = document.createElement(tag)
@@ -15,11 +15,11 @@ function element(tag: string, text = '', className = ''): HTMLElement {
 
 const pretty = (n: number) => String(Number(n.toPrecision(8)))
 
-function plot(values: number[], mean: number, highlighted: Set<number>): SVGSVGElement {
+function plot(values: number[], mean: number, highlighted: Set<number>, columns?: string[]): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   svg.setAttribute('viewBox', '0 0 310 110')
   svg.setAttribute('role', 'img')
-  svg.setAttribute('aria-label', t('grid.trend'))
+  svg.setAttribute('aria-label', t(columns ? 'grid.rowTrend' : 'grid.trend'))
   const high = values.reduce((a, b) => Math.max(a, b)), low = values.reduce((a, b) => Math.min(a, b))
   const x = (i: number) => 64 + (i * 236) / (values.length - 1)
   const y = (n: number) => high === low ? 47 : 83 - (n - low) * 70 / (high - low)
@@ -41,7 +41,7 @@ function plot(values: number[], mean: number, highlighted: Set<number>): SVGSVGE
   })
   values.forEach((v, i) => {
     if (values.length <= 12 || i === 0 || i === values.length - 1) {
-      shape('text', { x: x(i), y: 103, 'text-anchor': 'middle' }, String(i + 1))
+      shape('text', { x: x(i), y: 103, 'text-anchor': 'middle' }, columns?.[i] ?? String(i + 1))
     }
     if (values.length > 150 && !highlighted.has(i)) return
     const dot = shape('circle', {
@@ -93,11 +93,33 @@ export class GridAnalysis {
     const area = grid.getBoundingClientRect()
     overlay.append(this.panel)
     const panel = this.panel
+    panel.classList.remove('grid-wide')
+    panel.style.bottom = ''
     panel.style.maxHeight = Math.max(120, clip.height - 18) + 'px'
     panel.style.maxWidth = Math.max(180, clip.width - 12) + 'px'
     const right = area.right + 26
     const left = area.left - panel.offsetWidth - 22
-    const x = right + panel.offsetWidth < clip.right ? right : left >= clip.left ? left : clip.right - panel.offsetWidth - 6
+    const fitsRight = right + panel.offsetWidth <= clip.right
+    if (!fitsRight && left < clip.left && selectedRow(this.range, selectedColumns(this.range)) !== null) {
+      // Keep the readings and conditional highlights visible in a narrow pane.
+      const row = grid.rows[this.range.anchor.row].getBoundingClientRect()
+      panel.classList.toggle('grid-wide', clip.width >= 520)
+      // Leave room for the save action that appears after choosing a rule.
+      const needed = panel.offsetHeight + (this.rule ? 0 : 44) + 16
+      const top = area.top - clip.top >= needed ? area.top : Math.min(row.top, clip.bottom)
+      const bottom = clip.bottom - area.bottom >= needed ? area.bottom : Math.max(row.bottom, clip.top)
+      const above = top - clip.top - 16
+      const below = clip.bottom - bottom - 16
+      if (Math.max(above, below) >= 120) {
+        panel.style.left = Math.max(clip.left + 6, Math.min(area.left, clip.right - panel.offsetWidth - 6)) + 'px'
+        panel.style.maxHeight = Math.max(above, below) + 'px'
+        panel.style.top = below >= above ? bottom + 10 + 'px' : 'auto'
+        if (above > below) panel.style.bottom = window.innerHeight - top + 10 + 'px'
+        return
+      }
+      panel.classList.remove('grid-wide')
+    }
+    const x = fitsRight ? right : left >= clip.left ? left : clip.right - panel.offsetWidth - 6
     panel.style.left = x + 'px'
     panel.style.top = Math.max(clip.top + 6, Math.min(area.top, clip.bottom - panel.offsetHeight - 6)) + 'px'
   }
@@ -107,17 +129,23 @@ export class GridAnalysis {
     if (!range || range !== this.view.state.field(gridRange)) return this.close()
     const table = readGrid(this.view.state, range)
     if (!table) return this.close()
+    const columns = selectedColumns(range)
+    const row = selectedRow(range, columns)
     const c = range.anchor.column
-    const rows = table.rows.flatMap((_, r) => r && contains(range, r, c) ? [r] : [])
-    const filled = rows.filter((r) => table.rows[r][c])
-    const header = table.rows[0][c]
-    const data = measurements(header, filled.map((r) => table.rows[r][c]))
+    const horizontal = row === null ? null : rowReadings(table, row, columns)
+    const cells: Point[] = horizontal
+      ? horizontal.columns.map((column) => ({ row: range.anchor.row, column }))
+      : table.rows.flatMap((_, r) => r && contains(range, r, c) ? [{ row: r, column: c }] : [])
+    const filled = cells.filter((p) => table.rows[p.row][p.column])
+    const header = horizontal ? horizontal.label || t('grid.analyzeRow') : table.rows[0][c]
+    const name = row === null ? columnName(c) : t('grid.rowName', { n: String(row + 1) })
+    const data = horizontal ? horizontal.data : measurements(header, filled.map((p) => table.rows[p.row][c]))
     const stats = data && experiment(data.values)
-    const suggestion = suggest(table, c, rows)
+    const suggestion = horizontal ? null : suggest(table, c, cells.map((p) => p.row))
     const panel = this.panel
     this.unmark()
     const title = element('header')
-    title.append(element('b', columnName(c)), element('strong', header || t('grid.analyze')), button(t('grid.close'), '×', this.close))
+    title.append(element('b', name), element('strong', header || t('grid.analyze')), button(t('grid.close'), '×', this.close))
     panel.replaceChildren(title)
     const commit = (next: GridRange) => {
       if (this.view.state.field(gridRange) !== range) return this.close()
@@ -137,7 +165,7 @@ export class GridAnalysis {
       return
     }
     if (!data || !stats) {
-      panel.append(element('p', t('grid.note')))
+      panel.append(element('p', t(horizontal ? 'grid.rowNote' : 'grid.note')))
       return
     }
     const { unit, values } = data
@@ -145,7 +173,10 @@ export class GridAnalysis {
     if (unit) info.push(t('grid.convert', { unit }))
     panel.append(element('p', info.join(' · ')))
     const matches = this.rule ? matching(values, this.rule) : new Set<number>()
-    if (values.length > 1) panel.append(plot(values, stats.mean, matches))
+    if (values.length > 1) {
+      const labels = horizontal ? filled.map((p) => columnName(p.column)) : undefined
+      panel.append(plot(values, stats.mean, matches, labels))
+    }
     const metrics = element('div', '', 'grid-metrics')
     for (const key of ['mean', 'median', 'deviation', 'variance', 'uncertainty'] as const) {
       const n = stats[key]
@@ -170,20 +201,20 @@ export class GridAnalysis {
     }
     panel.append(rules)
     const grid = this.view.dom.querySelector('.grid-selected')?.closest('table')
-    const pending: number[] = []
+    const pending: Point[] = []
     for (const i of matches) {
-      const row = filled[i]
-      const cell = grid?.rows[row]?.cells[c]
+      const { row, column } = filled[i]
+      const cell = grid?.rows[row]?.cells[column]
       if (cell) {
         cell.classList.add('grid-match')
         this.marked.push(cell)
       }
-      if (!table.rows[row][c].startsWith('==')) pending.push(row)
+      if (!table.rows[row][column].startsWith('==')) pending.push(filled[i])
     }
     const actions = element('footer')
     if (this.rule) {
       const save = button(t('grid.saveMark'), t('grid.saveMark') + ' (' + pending.length + ')', () => {
-        for (const r of pending) table.rows[r][c] = '==' + table.rows[r][c] + '=='
+        for (const { row, column } of pending) table.rows[row][column] = '==' + table.rows[row][column] + '=='
         commit(range)
       })
       save.disabled = !pending.length

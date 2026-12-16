@@ -17,7 +17,7 @@ function unit(text: string): UnitValue | null {
   }
 }
 
-function quantity(raw: string) {
+function unwrapped(raw: string): string {
   // Highlight matches can wrap a reading that already contains bold or math.
   let text = raw.trim()
   for (;;) {
@@ -25,6 +25,11 @@ function quantity(raw: string) {
     if (!marker || text.length <= 2 * marker.length || !text.endsWith(marker)) break
     text = text.slice(marker.length, -marker.length).trim()
   }
+  return text
+}
+
+function quantity(raw: string) {
+  const text = unwrapped(raw)
   const match = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(.*)$/.exec(text)
   if (!match || numberOf(match[1]) === null) return null
   const suffix = match[2]
@@ -38,36 +43,53 @@ export interface Measurements {
   unit: string
 }
 
-/** A header unit applies to bare numbers. Without it, never assume a
- * missing unit in a mixed column. The original strings stay untouched. */
-export function measurements(header: string, cells: string[]): Measurements | null {
-  const hint = /[（(\[]([^（）()\[\]]+)[）)\]]$/.exec(header)?.[1]?.trim() ?? ''
+function headerHint(header: string): string {
+  return /[（(\[]([^（）()\[\]]+)[）)\]]$/.exec(header)?.[1]?.trim() ?? ''
+}
+
+/** For a horizontal series, each bare reading uses its own column's
+ * unit first, then the row label's. Never carry a unit across a gap. */
+export function measurements(header: string, cells: string[], columnHeaders?: string[]): Measurements | null {
+  const hint = headerHint(header)
   const headerUnit = unit(hint)
   let reference = headerUnit
   let label = reference ? hint : ''
-  let hasBare = false
   const values: number[] = []
-  for (const text of cells) {
+  for (const [i, text] of cells.entries()) {
     if (!text) continue
     const item = quantity(text)
     if (!item) return null
-    if (!item.parsed) {
-      if (reference && !headerUnit) return null
-      hasBare = true
+    const columnHint = columnHeaders ? headerHint(columnHeaders[i]) : ''
+    const columnUnit = unit(columnHint)
+    if (item.parsed && columnUnit && !sameDimension(columnUnit.dimension, item.parsed.dimension)) return null
+    const source = item.parsed ?? columnUnit ?? headerUnit
+    if (!source) {
+      if (reference) return null
       values.push(Number(item.number))
-    } else {
-      if (!reference) {
-        if (hasBare) return null
-        reference = item.parsed
-        label = item.suffix
-      }
-      if (!sameDimension(reference.dimension, item.parsed.dimension)) return null
-      const converted = Number(item.number) * (item.parsed.factor / reference.factor)
-      if (!Number.isFinite(converted)) return null
-      values.push(converted)
+      continue
     }
+    if (!reference) {
+      if (values.length) return null
+      reference = columnUnit ?? source
+      label = columnUnit ? columnHint : item.suffix
+    }
+    if (!sameDimension(reference.dimension, source.dimension)) return null
+    const converted = Number(item.number) * (source.factor / reference.factor)
+    if (!Number.isFinite(converted)) return null
+    values.push(converted)
   }
   return values.length ? { values, unit: label } : null
+}
+
+/** Keep a numeric first cell, including a formatted one. A number with
+ * an unknown unit must not silently disappear as if it were a row name. */
+export function rowReadings(table: Table, row: number, selected: number[]) {
+  const first = unwrapped(table.rows[row][0])
+  const label = /^[+-]?(?:\d|\.\d)/.test(first) ? '' : first
+  const columns = label ? selected.filter((c) => c !== 0) : selected
+  const values = columns.map((c) => table.rows[row][c])
+  const data = measurements(label, values, columns.map((c) => table.rows[0][c]))
+  return { label, columns, values, data }
 }
 
 /** Sample variance (n − 1) and type A standard uncertainty of the mean

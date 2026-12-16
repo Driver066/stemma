@@ -1,4 +1,4 @@
-import { measurements, numberOf } from './tableAnalysis'
+import { measurements } from './tableAnalysis'
 import type { Table } from './tableFormat'
 
 /** Stable, whole-row sort. Empty values stay at the end in either direction. */
@@ -94,11 +94,13 @@ export interface Summary {
   max?: number
 }
 
-export function summarize(cells: string[]): Summary {
+export function summarize(cells: string[], data = measurements('', cells)): Summary {
   const values = cells.filter(Boolean)
-  const result = { count: values.length, empty: cells.length - values.length, unique: new Set(values).size }
-  const numbers = values.map(numberOf)
-  if (!numbers.length || !numbers.every((n): n is number => n !== null)) return result
+  const result = {
+    count: values.length, empty: cells.length - values.length, unique: data ? new Set(data.values).size : new Set(values).size
+  }
+  if (!data) return result
+  const numbers = data.values
   const sum = numbers.reduce((a, b) => a + b, 0)
   if (!Number.isFinite(sum)) return result
   return {

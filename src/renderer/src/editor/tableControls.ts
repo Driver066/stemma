@@ -9,7 +9,7 @@ import { cellTable, editCells, isTableInput, revealCell, startCell } from './tab
 import { cellAt, cellOfTable } from './tablePlaces'
 import {
   alignGrid, bounds, contains, copyGrid, formatGrid, gridRange, parseClipboard, pasteGrid,
-  readGrid, selectedColumns, selectGrid
+  readGrid, selectedColumns, selectedRow, selectGrid
 } from './tableRanges'
 import type { GridRange } from './tableRanges'
 import './tableControls.css'
@@ -458,11 +458,15 @@ class TableControls {
       bar.append(button(t('grid.fillDown'), t('grid.fillDown'), (event) =>
         this.actions.fill(range, true, table.rows.length - 1, event.altKey)))
     }
-    if (selected && columns.length === 1) {
-      bar.append(button(t('grid.analyze'), t('grid.analyze'), () => {
+    const row = selectedRow(range, columns)
+    if (selected && (columns.length === 1 || row !== null)) {
+      const analyze = t(row !== null ? 'grid.analyzeRow' : 'grid.analyze')
+      const action = button(analyze, analyze, () => {
         this.analysis.toggle(range)
         this.schedule()
-      }))
+      })
+      action.className = 'grid-analyze'
+      bar.append(action)
     }
     return bar
   }

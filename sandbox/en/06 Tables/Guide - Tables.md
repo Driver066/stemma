@@ -19,3 +19,5 @@ In [[Table practice]], drag across the last two columns of the first grid and ce
 Try the + buttons and drag row and column handles to reorder the table. Select a column of numbers, check its sum and click the mean to copy it.
 
 Select the period column with units. Under Analyze, highlight values above the mean and compare them with the plot. Preview the values and units with Flash fill.
+
+Drag across several readings in one row or click its left handle. Choose Analyze row, then Maximum. Match the column letter on the plot to the highlighted cell.
