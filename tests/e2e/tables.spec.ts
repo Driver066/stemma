@@ -37,6 +37,21 @@ async function editCell(cell: ReturnType<typeof table>): Promise<void> {
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
 }
 
+test('table highlights match the surrounding note in both themes', async () => {
+  await openNote('A ==key== idea\n\n| Term |\n| --- |\n| ==高亮== |\n\nlast line\n')
+  const prose = panel().getByText('key', { exact: true })
+  const cell = table().locator('td mark')
+  const highlight = (element: Element) => {
+    const { backgroundColor, color, borderRadius } = getComputedStyle(element)
+    return { backgroundColor, color, borderRadius }
+  }
+  for (const theme of ['dark', 'light'] as const) {
+    await page.evaluate((theme) => window.stemma.settings.update({ theme }), theme)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    expect(await cell.evaluate(highlight)).toEqual(await prose.evaluate(highlight))
+  }
+})
+
 test('edits a cell in place, with the rest of the table typeset', async () => {
   await openNote()
   await editCell(table().locator('td', { hasText: '3' }))
