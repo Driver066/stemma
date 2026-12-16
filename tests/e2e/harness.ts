@@ -1,5 +1,6 @@
 import { _electron as electron, test } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -16,6 +17,16 @@ export let app: ElectronApplication
 export let page: Page
 
 export const modifier = process.platform === 'darwin' ? 'Meta' : 'Control'
+
+/** Whether a program can be started, including .exe launchers on Windows. */
+export function installed(command: string): boolean {
+  try {
+    execFileSync(command, ['--version'], { stdio: 'ignore', timeout: 20000 })
+    return true
+  } catch {
+    return false
+  }
+}
 
 /**
  * Starts the app on the test's folder. `beforeWindow` runs in the test once
