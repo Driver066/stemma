@@ -1,0 +1,31 @@
+import { EditorState } from '@codemirror/state'
+import { expect, it } from 'vitest'
+import { alignGrid, copyGrid, formatGrid, gridRange, parseClipboard, pasteGrid, readGrid } from '../../src/renderer/src/editor/tableRanges'
+
+const doc = '> | A | B | C |\n> | --- | --- | --- |\n> | 1 | 2 | 3 |\n> | 4 | 5 | 6 |'
+const state = EditorState.create({ doc, extensions: [gridRange] })
+const area = { from: 0, to: doc.length, anchor: { row: 2, column: 2 }, head: { row: 1, column: 1 }, extra: [] }
+
+it('aligns all columns of a reversed range including their headers', () => {
+  const next = state.update(alignGrid(state, area, 'center')!).state
+  const selection = next.field(gridRange)!
+  expect(readGrid(next, selection)?.aligns).toEqual([null, 'center', 'center'])
+  expect(selection.to).toBe(next.doc.length)
+  expect(copyGrid(readGrid(next, selection)!, selection)).toBe('2\t3\n5\t6')
+})
+
+it('wraps nonempty cells only once even for overlapping selections', () => {
+  const spec = formatGrid(state, { ...area, extra: [area] }, '**')!
+  const next = state.update(spec).state
+  expect(readGrid(next, next.field(gridRange)!)?.rows[1]).toEqual(['1', '**2**', '**3**'])
+  expect(state.update(pasteGrid(state, area, [['ok']])!).state.sliceDoc()).toContain('> | 1   | ok  | ok  |')
+})
+
+it('handles quoted spreadsheet fields, blank cells, formulas and wiki links', () => {
+  expect(parseClipboard('a\t"b""c\nd"\r\n2\t\r\n')).toEqual([['a', 'b"c<br>d'], ['2', '']])
+  const next = state.update(pasteGrid(state, area, [['$|x|$', '[[A|B]]', 'a|b']])!).state
+  const table = readGrid(next, next.field(gridRange)!)!
+  expect(table.rows[1]).toEqual(['1', '$|x|$', '[[A|B]]', 'a\\|b'])
+  expect(table.rows[2]).toEqual(['4', '5', '6', ''])
+  expect(table.prefix).toBe('> ')
+})

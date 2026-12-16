@@ -87,3 +87,11 @@ Insert here:
 
 > [!exercise] Turn lining up off %%setting tableFormat = false%%
 > In Settings > Editor, turn off Line up tables, and see whether Tab still moves the table. Turn it on again afterwards.
+
+> [!exercise] Align two columns at once %%re /^\| *-+ *\| *-+: *\| *-+: *\|/m%%
+> Drag from 0.1 to 19.6 and choose Align Column Right on the floating toolbar. Check both headings.
+
+| Trial | Time | Distance |
+| --- | --- | --- |
+| 1 | 0.1 | 4.9 |
+| 2 | 0.2 | 19.6 |

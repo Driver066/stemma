@@ -37,6 +37,53 @@ async function editCell(cell: ReturnType<typeof table>): Promise<void> {
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
 }
 
+test('selects a rectangle, aligns whole columns, copies, clears and undoes as one edit', async () => {
+  await openNote('| A | B | C |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n| 4 | 5 | 6 |\n| 7 | 8 | 9 |\n\nlast line\n')
+  const cells = table().locator('td')
+  await cells.nth(1).dragTo(cells.nth(5))
+  const selected = table().locator('.grid-selected')
+  await expect(selected).toHaveCount(4)
+  await page.locator('.grid-align.right').click()
+  await expect(table().locator('th').nth(1)).toHaveCSS('text-align', 'right')
+  await expect(cells.last()).toHaveCSS('text-align', 'right')
+  await expect(cells.first()).not.toHaveCSS('text-align', 'right')
+  await page.keyboard.press(mod + '+c')
+  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText().replace(/\r/g, ''))).toBe('2\t3\n5\t6')
+  await page.keyboard.press('Delete')
+  await expect(selected).toHaveText(['', '', '', ''])
+  await page.keyboard.press(mod + '+z')
+  await expect(cells.nth(5)).toHaveText('6')
+  await expect(cells.last()).toHaveCSS('text-align', 'right')
+})
+
+test('adds disjoint cells and selects entire rows or columns without selecting source marks', async () => {
+  await openNote()
+  await editCell(table().locator('th').first())
+  await table().locator('td').last().click({ modifiers: [mod] })
+  const selected = table().locator('.grid-selected')
+  await expect(selected).toHaveText(['量', '3'])
+  await page.locator('.grid-style-B').click()
+  await expect(selected.locator('strong')).toHaveCount(2)
+  await page.locator('.grid-column').nth(1).click()
+  await expect(selected).toHaveCount(3)
+  await page.locator('.grid-row').nth(1).click()
+  await expect(selected).toHaveCount(2)
+  await page.keyboard.press('Shift+ArrowDown')
+  await expect(selected).toHaveCount(4)
+  await page.keyboard.press('Escape')
+  await expect(active().locator('.cm-content')).toBeFocused()
+})
+
+test('pastes spreadsheet cells as a grid and expands the callout table', async () => {
+  await openNote('> [!info] Data\n> | Key | Value |\n> | --- | --- |\n> | a | |\n\nlast line\n')
+  await editCell(table().locator('td').last())
+  await app.evaluate(({ clipboard }) => clipboard.writeText('1\t2\n3\t4\n'))
+  await page.keyboard.press(mod + '+v')
+  await expect(table().locator('tr')).toHaveCount(3)
+  await expect(table().locator('.grid-selected')).toHaveText(['1', '2', '3', '4'])
+  await expect.poll(() => readFile('note.md')).toMatch(/> \|\s+\|\s*3\s*\|\s*4\s*\|/)
+})
+
 test('table highlights match the surrounding note in both themes', async () => {
   await openNote('A ==key== idea\n\n| Term |\n| --- |\n| ==高亮== |\n\nlast line\n')
   const prose = panel().getByText('key', { exact: true })

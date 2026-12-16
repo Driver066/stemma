@@ -13,3 +13,5 @@ Tables show as grids in live preview. Click a cell to edit it right there, while
 The bars in `$|x|$` or `[[note|alias]]` in a table do not split cells (Obsidian gets these wrong; Stemma differs on purpose). Tables in callouts are edited the same way.
 
 To see a table's source, switch to Source mode. Settings > Editor > Line up tables turns the lining up off.
+
+In [[Table practice]], drag across the last two columns of the first grid and center them. Check the headings and values, then try Reset. Cmd-click two separate units and highlight them with H.

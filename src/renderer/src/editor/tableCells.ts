@@ -10,6 +10,7 @@ import type { Diagnostic } from '@codemirror/lint'
 import { drawSelection, EditorView, keymap } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
 import { fromNote, notePath, noteCell, noteChanged } from './notePath'
+import { gridRange } from './tableRanges'
 import { equationField } from './equationNumbers'
 import { moveTableCell, tableLineUp } from './tableEditing'
 import { cellAt, cellOfTable, escapeInserted, keepCellWhole, rowAt, rowCount } from './tablePlaces'
@@ -678,7 +679,7 @@ function syncCells(update: ViewUpdate): void {
     }
     return
   }
-  if (!table) {
+  if (!table || view.state.field(gridRange, false)) {
     host.close()
     return
   }
@@ -904,6 +905,7 @@ const editingTheme = EditorView.baseTheme({
 /** Editing tables in their cells, for live preview. */
 export const tableCells: Extension = [
   cellTable,
+  gridRange,
   EditorView.updateListener.of(syncCells),
   focusCell,
   editingTheme

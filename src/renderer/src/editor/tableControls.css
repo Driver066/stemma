@@ -1,0 +1,33 @@
+.table-tools { position: fixed; inset: 0; z-index: 16; pointer-events: none; color: var(--text); font: 12px var(--font-ui); }
+.table-tools button { background: none; border: none; color: inherit; padding: 0; cursor: pointer; pointer-events: auto; }
+.table-tools .grid-row, .table-tools .grid-column { position: absolute; display: grid; place-items: center; }
+.grid-row::after, .grid-column::after { content: ''; background: var(--border-strong); border-radius: 3px; }
+.grid-row::after { width: 4px; height: min(20px, 70%); }
+.grid-column::after { height: 4px; width: min(30px, 70%); }
+.grid-row:hover::after, .grid-column:hover::after { background: var(--accent); }
+.grid-bar {
+  position: absolute; display: flex; align-items: center; gap: 2px; padding: 4px; pointer-events: auto;
+  background: var(--surface); box-shadow: var(--shadow); border: 1px solid var(--border); border-radius: 8px; overflow-x: auto;
+}
+.grid-bar span { color: var(--accent); padding: 0 8px; white-space: nowrap; max-width: 130px; flex-shrink: 0; text-overflow: ellipsis; overflow: hidden; }
+.grid-bar button { height: 26px; min-width: 27px; padding: 0 6px; font-size: 12px; border-radius: 5px; white-space: nowrap; flex: none; }
+.grid-bar button:hover { background: var(--hover); }
+.grid-bar button[aria-pressed=true] { background: var(--selection); color: var(--accent); }
+.grid-align { display: flex; flex-direction: column; justify-content: center; gap: 2px }
+.grid-align.left { align-items: flex-start }
+.grid-align.center { align-items: center }
+.grid-align.right { align-items: flex-end }
+.grid-align i { width: 15px; height: 1.5px; background: currentColor; border-radius: 2px }
+.grid-align i:nth-child(even) { width: 9px }
+.grid-bar .grid-style-B { font-weight: 750; margin-left: 5px }
+.grid-bar .grid-style-I { font: italic bold 15px Georgia, serif }
+.grid-bar .grid-style-H { text-decoration: underline 4px var(--highlight) }
+.cm-table-preview .grid-selected { position: relative; }
+.cm-table-preview .grid-selected::after {
+  content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 0 solid var(--accent); pointer-events: none;
+}
+.cm-table-preview .grid-top::after { border-top-width: 2px }
+.cm-table-preview .grid-bottom::after { border-bottom-width: 2px }
+.cm-table-preview .grid-left::after { border-left-width: 2px }
+.cm-table-preview .grid-right::after { border-right-width: 2px }

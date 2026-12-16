@@ -1,0 +1,383 @@
+import { EditorView, ViewPlugin } from '@codemirror/view'
+import type { ViewUpdate } from '@codemirror/view'
+import type { TransactionSpec } from '@codemirror/state'
+import type { Align } from '../../../shared/tableFormat'
+import { t } from '../i18n'
+import { cellTable, editCells } from './tableCells'
+import { cellAt, cellOfTable } from './tablePlaces'
+import {
+  alignGrid, bounds, contains, copyGrid, formatGrid, gridRange, parseClipboard, pasteGrid,
+  readGrid, selectedColumns, selectGrid
+} from './tableRanges'
+import type { GridRange } from './tableRanges'
+import './tableControls.css'
+
+export const gridSources = new WeakMap<HTMLElement, () => { from: number; text: string }[]>()
+
+const arrows: Record<string, [number, number]> = {
+  ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0]
+}
+
+function stop(event: Event): void {
+  event.preventDefault()
+  event.stopImmediatePropagation()
+}
+
+function columnName(index: number): string {
+  let name = ''
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + (n - 1) % 26) + name
+  return name
+}
+
+function hit(target: EventTarget | null): GridRange | null {
+  const cell = target instanceof Element && target.closest<HTMLTableCellElement>('th, td')
+  if (!cell || !(cell.parentElement instanceof HTMLTableRowElement)) return null
+  const holder = cell.closest<HTMLElement>('.cm-table-preview')
+  const lines = holder && gridSources.get(holder)?.()
+  if (!lines?.length || cell.closest('table') !== holder?.querySelector('table')) return null
+  const last = lines.at(-1)!
+  const anchor = { row: cell.parentElement.rowIndex, column: cell.cellIndex }
+  return { from: lines[0].from, to: last.from + last.text.length, anchor, head: anchor, extra: [] }
+}
+
+function button(label: string, text: string, click: (event: MouseEvent) => void): HTMLButtonElement {
+  const item = document.createElement('button')
+  item.type = 'button'
+  item.title = label
+  item.setAttribute('aria-label', label)
+  item.textContent = text
+  item.onclick = click
+  return item
+}
+
+class TableControls {
+  private readonly overlay = document.createElement('div')
+  private readonly events = new AbortController()
+  private frame = 0
+  private drag: GridRange | null = null
+  private hover: GridRange | null = null
+  private painted: Element[] = []
+
+  constructor(readonly view: EditorView) {
+    this.overlay.className = 'table-tools'
+    this.overlay.onmousedown = (event) => event.preventDefault()
+    const options = { capture: true, signal: this.events.signal }
+    view.dom.addEventListener('mousedown', this.down, options)
+    view.dom.addEventListener('keydown', this.key, options)
+    view.dom.addEventListener('copy', this.copy, options)
+    view.dom.addEventListener('cut', this.copy, options)
+    view.dom.addEventListener('paste', this.paste, options)
+    view.dom.addEventListener('contextmenu', this.context, options)
+    view.dom.addEventListener('mousemove', this.move, options)
+    view.dom.addEventListener('mouseleave', this.leave, options)
+    this.overlay.addEventListener('mouseleave', this.leave, options)
+    window.addEventListener('mouseup', () => { this.drag = null }, options)
+    window.addEventListener('blur', () => { this.drag = null }, { signal: this.events.signal })
+    window.addEventListener('scroll', this.schedule, options)
+    window.addEventListener('resize', this.schedule, options)
+    this.schedule()
+  }
+
+  destroy(): void {
+    this.events.abort()
+    cancelAnimationFrame(this.frame)
+    this.overlay.remove()
+    this.clearPaint()
+  }
+
+  update(update: ViewUpdate): void {
+    if (update.docChanged || update.viewportChanged) this.hover = null
+    if (update.docChanged || update.selectionSet || update.geometryChanged || update.focusChanged ||
+        update.startState.field(gridRange) !== update.state.field(gridRange)) this.schedule()
+  }
+
+  private schedule = (): void => {
+    if (this.frame) return
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0
+      this.draw()
+    })
+  }
+
+  private current(): GridRange | null {
+    const { state } = this.view
+    const selected = state.field(gridRange)
+    if (selected) return selected
+    const table = state.field(cellTable)
+    const place = table && cellAt(state.doc, table, state.selection.main.head)
+    if (!place || !table) return null
+    const anchor = { row: place.row, column: place.column }
+    return { ...table, anchor, head: anchor, extra: [] }
+  }
+
+  private select(range: GridRange, edit = false): void {
+    const { view } = this
+    const { row, column } = range.anchor
+    const place = cellOfTable(view.state.doc, range, row, column)
+    if (!place) return
+    view.dispatch({
+      selection: { anchor: place.from, head: edit ? place.to : place.from },
+      effects: [editCells.of({ from: range.from, to: range.to }), selectGrid.of(edit ? null : range)],
+      userEvent: 'select'
+    })
+    if (!edit) view.focus()
+  }
+
+  private apply(spec: TransactionSpec | null): void {
+    if (!spec) return
+    this.view.dispatch(spec)
+    if (this.view.state.field(gridRange)) this.view.focus()
+  }
+
+  private down = (event: MouseEvent): void => {
+    this.drag = null
+    const target = event.target as HTMLElement
+    const next = hit(target)
+    if (!next || target.closest('a') || !readGrid(this.view.state, next)) return
+    const current = this.current()
+    const selected = this.view.state.field(gridRange)
+    if (event.button === 2 && selected?.from === next.from && contains(selected, next.head.row, next.head.column)) {
+      stop(event)
+      return
+    }
+    if (event.button !== 0) return
+    if (current?.from === next.from && (event.shiftKey || event.metaKey || event.ctrlKey)) {
+      stop(event)
+      if (event.shiftKey) this.drag = { ...current, head: next.head }
+      else this.drag = { ...next, extra: [...current.extra, { anchor: current.anchor, head: current.head }] }
+      this.select(this.drag)
+    } else {
+      // Let CellHost place the text caret. Only a move into another cell
+      // promotes this press to a grid selection.
+      this.drag = next
+    }
+  }
+
+  private move = (event: MouseEvent): void => {
+    const next = hit(event.target)
+    if (this.drag && event.buttons === 1 && next?.from === this.drag.from) {
+      const { row, column } = next.head
+      if (row === this.drag.head.row && column === this.drag.head.column) return
+      stop(event)
+      this.drag = { ...this.drag, head: next.head }
+      this.select(this.drag)
+      return
+    }
+    if (this.hover?.from !== next?.from) {
+      this.hover = next
+      this.schedule()
+    }
+  }
+
+  private leave = (event: MouseEvent): void => {
+    const target = event.relatedTarget
+    if (target instanceof Node && (this.overlay.contains(target) || this.view.dom.contains(target))) return
+    this.hover = null
+    this.schedule()
+  }
+
+  private key = (event: KeyboardEvent): void => {
+    const { state } = this.view
+    const current = this.current()
+    if (!current || event.isComposing) return
+    const selected = state.field(gridRange)
+    const { key } = event
+    const delta = arrows[key]
+    const mod = event.metaKey || event.ctrlKey
+    if (delta && !mod && !event.altKey && (selected || event.shiftKey)) {
+      const { head } = current
+      if (!selected) {
+        const place = cellAt(state.doc, current, state.selection.main.head)
+        const caret = state.selection.main
+        if (!place || !caret.empty || (delta[1] && caret.head !== (delta[1] > 0 ? place.to : place.from))) return
+      }
+      const table = readGrid(state, current)
+      if (!table) return
+      const row = Math.max(0, Math.min(table.rows.length - 1, head.row + delta[0]))
+      const column = Math.max(0, Math.min(table.aligns.length - 1, head.column + delta[1]))
+      stop(event)
+      this.select(event.shiftKey ? { ...current, head: { row, column } }
+        : { ...current, anchor: { row, column }, head: { row, column }, extra: [] }, !event.shiftKey)
+      return
+    }
+    if (!selected) return
+    if (mod && key.toLowerCase() === 'a') {
+      const table = readGrid(state, selected)
+      if (!table) return
+      stop(event)
+      this.select({ ...selected, anchor: { row: 0, column: 0 },
+        head: { row: table.rows.length - 1, column: table.aligns.length - 1 }, extra: [] })
+    } else if (mod && ['b', 'i'].includes(key.toLowerCase())) {
+      stop(event)
+      this.apply(formatGrid(state, selected, key.toLowerCase() === 'b' ? '**' : '*'))
+    } else if (key === 'Backspace' || key === 'Delete') {
+      stop(event)
+      this.apply(formatGrid(state, selected, ''))
+    } else if (key === 'Enter' || key === 'Escape' || key === 'Tab') {
+      stop(event)
+      this.select(selected, true)
+    } else if (!mod && !event.altKey && key.length === 1) {
+      this.select(selected, true)
+    }
+  }
+
+  private copy = (event: ClipboardEvent): void => {
+    const { state } = this.view
+    const range = state.field(gridRange)
+    const table = range && readGrid(state, range)
+    if (!range || !table || !event.clipboardData) return
+    stop(event)
+    event.clipboardData.setData('text/plain', copyGrid(table, range))
+    if (event.type === 'cut') this.apply(formatGrid(state, range, ''))
+  }
+
+  private paste = (event: ClipboardEvent): void => {
+    const range = this.current()
+    const text = event.clipboardData?.getData('text/plain')
+    if (!range || text === undefined || !text || event.clipboardData?.files.length) return
+    const sheet = /<table\b/i.test(event.clipboardData?.getData('text/html') ?? '')
+    if (!this.view.state.field(gridRange) && !text.includes('\t') && !sheet) return
+    stop(event)
+    this.put(range, parseClipboard(text))
+  }
+
+  private put(range: GridRange, data: string[][]): void {
+    const { state } = this.view
+    const table = readGrid(state, range)
+    if (!table) return
+    if (range.extra.length && (data.length > 1 || data[0].length > 1)) {
+      window.alert(t('grid.pasteArea'))
+      return
+    }
+    const { top, left } = bounds(range)
+    let count = 0
+    data.forEach((row, r) => row.forEach((_, c) => {
+      if (!contains(range, top + r, left + c) && table.rows[top + r]?.[left + c]) count++
+    }))
+    if (count && !window.confirm(t('grid.overwrite', { count: String(count) }))) return
+    this.apply(pasteGrid(state, range, data))
+  }
+
+  private context = (event: MouseEvent): void => {
+    const { view } = this
+    const range = view.state.field(gridRange)
+    if (!range || !hit(event.target)) return
+    stop(event)
+    void window.stemma.showContextMenu([
+      { role: 'cut', label: t('menu.cut') }, { role: 'copy', label: t('menu.copy') },
+      { role: 'paste', label: t('menu.paste') },
+      { id: 'markdown', label: t('grid.copyMd') }, { id: 'transpose', label: t('grid.transpose') }, { id: 'clear', label: t('grid.clear') }
+    ]).then((id) => {
+      if (view.state.field(gridRange, false) !== range || !id) return
+      const table = readGrid(view.state, range)
+      if (id === 'markdown' && table) void navigator.clipboard.writeText(copyGrid(table, range, true))
+      if (id === 'transpose') void navigator.clipboard.readText().then((text) => {
+        if (!text || view.state.field(gridRange, false) !== range) return
+        const data = parseClipboard(text)
+        const width = Math.max(...data.map((row) => row.length))
+        this.put(range, Array.from({ length: width }, (_, c) => data.map((row) => row[c] ?? '')))
+      })
+      if (id === 'clear') this.apply(formatGrid(view.state, range, ''))
+    })
+  }
+
+  private clearPaint(): void {
+    for (const el of this.painted) el.classList.remove('grid-selected', 'grid-top', 'grid-bottom', 'grid-left', 'grid-right')
+    this.painted = []
+  }
+
+  private draw(): void {
+    this.clearPaint()
+    this.overlay.replaceChildren()
+    const { view } = this
+    const range = this.current()
+    const active = view.hasFocus || view.dom.contains(document.activeElement)
+    const visible = active && range ? range : this.hover
+    if (!visible || !view.dom.isConnected || view.state.readOnly) return
+    const holder = [...view.dom.querySelectorAll<HTMLElement>('.cm-table-preview')]
+      .find((el) => gridSources.get(el)?.()[0]?.from === visible.from)
+    const grid = holder?.querySelector('table')
+    if (!grid || !holder) return
+    const area = grid.getBoundingClientRect()
+    const clip = view.scrollDOM.getBoundingClientRect()
+    if (!area.width || area.top >= clip.bottom || area.bottom <= clip.top) return
+    const selected = view.state.field(gridRange)
+    if (selected && selected.from === visible.from) {
+      for (const row of grid.rows) for (const cell of row.cells) {
+        const r = row.rowIndex, c = cell.cellIndex
+        if (!contains(selected, r, c)) continue
+        cell.classList.add('grid-selected')
+        if (!contains(selected, r - 1, c)) cell.classList.add('grid-top')
+        if (!contains(selected, r + 1, c)) cell.classList.add('grid-bottom')
+        if (!contains(selected, r, c - 1)) cell.classList.add('grid-left')
+        if (!contains(selected, r, c + 1)) cell.classList.add('grid-right')
+        this.painted.push(cell)
+      }
+    }
+    if (!this.overlay.isConnected) document.body.append(this.overlay)
+    const box = holder.getBoundingClientRect()
+    const last = { row: grid.rows.length - 1, column: grid.rows[0].cells.length - 1 }
+    const axis = (column: boolean, i: number, rect: DOMRect): void => {
+      const left = column ? Math.max(rect.left, box.left) : area.left - 14
+      const top = column ? area.top - 14 : Math.max(rect.top, clip.top)
+      const width = column ? Math.min(rect.right, box.right) - left : 14
+      const height = column ? 14 : Math.min(rect.bottom, clip.bottom) - top
+      if (width < 8 || height < 8 || left < clip.left || top < clip.top || left > clip.right || top > clip.bottom) return
+      const name = column ? columnName(i) : String(i + 1)
+      const item = button(t(column ? 'grid.selectColumn' : 'grid.selectRow', { name }), '', () => {
+        const anchor = column ? { row: 0, column: i } : { row: i, column: 0 }
+        const head = column ? { ...last, column: i } : { ...last, row: i }
+        this.select({ ...visible, anchor, head, extra: [] })
+      })
+      item.className = column ? 'grid-column' : 'grid-row'
+      Object.assign(item.style, { left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px' })
+      this.overlay.append(item)
+    }
+    for (const cell of grid.rows[0].cells) axis(true, cell.cellIndex, cell.getBoundingClientRect())
+    if (area.left >= box.left) for (const row of grid.rows) axis(false, row.rowIndex, row.getBoundingClientRect())
+    if (!range || !active) return
+    const bar = this.toolbar(range, !!selected)
+    this.overlay.append(bar)
+    bar.style.maxWidth = Math.min(clip.width, window.innerWidth - 12) + 'px'
+    bar.style.left = Math.max(clip.left, Math.min(area.left, clip.right - bar.offsetWidth)) + 'px'
+    const above = area.top - bar.offsetHeight - 17
+    const below = area.bottom + 8
+    bar.style.top = (below + bar.offsetHeight < clip.bottom ? below : Math.max(clip.top, above)) + 'px'
+  }
+
+  private toolbar(range: GridRange, selected: boolean): HTMLElement {
+    const bar = document.createElement('div')
+    bar.className = 'grid-bar'
+    const columns = selectedColumns(range)
+    const names = columns.map(columnName)
+    const label = document.createElement('span')
+    label.textContent = t('grid.scope', { names: columns.length > 1 && columns.at(-1)! - columns[0] + 1 === columns.length
+      ? names[0] + '–' + names.at(-1) : names.join(', ') })
+    label.title = label.textContent
+    bar.append(label)
+    const table = readGrid(this.view.state, range)
+    const alignments: Align[] = ['left', 'center', 'right', null]
+    for (const align of alignments) {
+      const b = button(t(`langMenu.md.table.align-${align ?? 'none'}`), align ? '' : t('grid.default'), () =>
+        this.apply(alignGrid(this.view.state, range, align, selected)))
+      if (align) {
+        b.className = 'grid-align ' + align
+        for (let i = 0; i < 4; i++) b.append(document.createElement('i'))
+      }
+      b.setAttribute('aria-pressed', String(columns.every((c) => table?.aligns[c] === align)))
+      bar.append(b)
+    }
+    if (selected) {
+      for (const [label, text, marker] of [
+        [t('grid.bold'), 'B', '**'], [t('grid.italic'), 'I', '*'], [t('grid.highlight'), 'H', '=='], [t('grid.clear'), t('grid.clear'), '']
+      ]) {
+        const b = button(label, text, () => this.apply(formatGrid(this.view.state, range, marker)))
+        if (marker) b.className = 'grid-style-' + text
+        bar.append(b)
+      }
+    }
+    return bar
+  }
+}
+
+export const gridControls = ViewPlugin.fromClass(TableControls)

@@ -1,4 +1,5 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
+import { formatGrid, gridRange } from './tableRanges'
 import { Tree } from '@lezer/common'
 import { ChangeSet, EditorSelection, EditorState } from '@codemirror/state'
 import type { ChangeSpec, SelectionRange, TransactionSpec } from '@codemirror/state'
@@ -23,7 +24,10 @@ import type { Expansion } from './snippets/template'
 
 /** The change an aid makes to the text, or null if it has nothing to do. */
 export function applyFormat(state: EditorState, entry: FormatEntry, kind: FileKind): TransactionSpec | null {
-  return applyAction(state, entry.action, kind)
+  const range = state.field(gridRange, false)
+  const action = entry.action
+  if (range && action.kind === 'wrap' && action.before === action.after) return formatGrid(state, range, action.before)
+  return applyAction(state, action, kind)
 }
 
 /** Applies the aid with this id; null if there is no such aid. */
@@ -184,6 +188,8 @@ function wrapHtml(state: EditorState, before: string, after: string): Transactio
 
 /** Puts `before` and `after` around the selection, or takes them away: see `wrap`. */
 export function toggleWrap(state: EditorState, before: string, after: string): TransactionSpec {
+  const range = state.field(gridRange, false)
+  if (range && before === after) return formatGrid(state, range, before) ?? {}
   return wrap(state, before, after)
 }
 
