@@ -11,6 +11,8 @@ import { completion } from '../editor/completion'
 import { notebookCodeIntelligence } from '../editor/codeIntelligence'
 import type { NotebookCode } from '../editor/embeddedCode'
 import { languageSupport } from '../editor/languages'
+import { mathHighlight } from '../editor/mathHighlight'
+import { mathPreview } from '../editor/mathPreview'
 import { insertionStops, mathSnippets } from '../editor/snippets'
 import { getActiveSnippets } from '../editor/snippets/active'
 import { spellCheck } from '../editor/spellCheck'
@@ -63,6 +65,8 @@ async function kindExtensions(type: CellType, code: () => NotebookCode | null): 
         ? mathSnippets(() => getActiveSnippets().compiled, () => getSettings())
         : insertionStops(),
       await languageSupport('markdown'),
+      mathHighlight,
+      mathPreview,
       settings.codeCompletion ? completion('markdown') : [],
       spellCheck('note'),
       EditorView.lineWrapping,

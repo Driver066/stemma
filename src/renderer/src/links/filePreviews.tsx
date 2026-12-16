@@ -1,4 +1,6 @@
 import { createRoot } from 'react-dom/client'
+import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist'
+import type { PdfTarget } from '../../../shared/filePreview'
 import { workspaceFileUrl } from '../../../shared/api'
 import { parseNotebook } from '../../../shared/notebook'
 import type { Notebook } from '../../../shared/notebook'
@@ -10,8 +12,8 @@ import { Outputs } from '../notebook/outputs'
 import { fileVersion } from './fileIndex'
 
 /**
- * The bodies of link previews that are drawn rather than edited: a page of
- * a PDF, and the cells of a notebook with their outputs.
+ * The bodies of link previews that are drawn rather than edited: a PDF
+ * and the cells of a notebook with their outputs.
  */
 
 /**
@@ -27,11 +29,70 @@ export const previewMessage = (text: string): string => `<p class="link-preview-
 
 // -------------------------------------------------------------------- PDF
 
-/** Draws page `page` of the PDF at `path`, as wide as the box. */
-export function pdfPageDraw(path: string, page: number): Draw {
+/** Keep canvases only for sheets in or near the scrollable preview. */
+function observePages(body: HTMLElement, pdf: PDFDocumentProxy): () => void {
+  type Job = { page?: PDFPageProxy; render?: RenderTask }
+  const active = new Map<HTMLElement, Job>()
+
+  async function draw(sheet: HTMLElement): Promise<void> {
+    const job: Job = {}
+    active.set(sheet, job)
+    try {
+      const page = await pdf.getPage(Number(sheet.dataset.page))
+      if (active.get(sheet) !== job) return
+      job.page = page
+      const natural = page.getViewport({ scale: 1 })
+      // Mixed page sizes can change the height of a sheet above the one in view.
+      const bounds = sheet.getBoundingClientRect()
+      const scroll = body.scrollTop
+      // scrollTop rounds to whole pixels, so the previous page may just touch the top.
+      const above = bounds.bottom <= body.getBoundingClientRect().top + 1
+      sheet.style.aspectRatio = `${natural.width} / ${natural.height}`
+      if (above) body.scrollTop = scroll + sheet.getBoundingClientRect().height - bounds.height
+      const viewport = page.getViewport({ scale: (sheet.clientWidth / natural.width) * window.devicePixelRatio })
+      const canvas = document.createElement('canvas')
+      canvas.className = 'link-preview-page'
+      canvas.width = Math.floor(viewport.width)
+      canvas.height = Math.floor(viewport.height)
+      job.render = page.render({ canvas, viewport })
+      await job.render.promise
+      job.render = undefined
+      if (active.get(sheet) === job) sheet.replaceChildren(canvas)
+    } catch (error) {
+      if (active.get(sheet) === job) sheet.innerHTML = previewMessage(t('preview.cannotShow', { error: describeError(error) }))
+    }
+  }
+
+  function release(sheet: HTMLElement): void {
+    const job = active.get(sheet)
+    if (!job) return
+    active.delete(sheet)
+    job.render?.cancel()
+    job.page?.cleanup()
+    sheet.replaceChildren()
+  }
+
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      const sheet = entry.target as HTMLElement
+      if (!entry.isIntersecting) release(sheet)
+      else if (!active.has(sheet)) void draw(sheet)
+    }
+  }, { root: body, rootMargin: '500px 0px' })
+  for (const sheet of body.children) observer.observe(sheet)
+  return () => {
+    observer.disconnect()
+    observer.takeRecords()
+    for (const sheet of active.keys()) release(sheet)
+  }
+}
+
+/** Start at the linked page or bookmark, restricting the preview only for an explicit range. */
+export function pdfDraw(path: string, { page, end }: PdfTarget): Draw {
   return (body, changed) => {
     let gone = false
     let destroy: () => void = () => undefined
+    let stop: () => void = () => undefined
     body.innerHTML = previewMessage(t('preview.loading'))
     void (async () => {
       const { loadPdfJs, PDFJS_DATA } = await import('../components/FileViewers')
@@ -46,29 +107,33 @@ export function pdfPageDraw(path: string, page: number): Draw {
         iccUrl: PDFJS_DATA + 'iccs/'
       })
       destroy = () => void task.destroy()
-      const document = await task.promise
+      const pdf = await task.promise
       if (gone) return
-      if (page > document.numPages) {
-        body.innerHTML = previewMessage(t('preview.noPage', { page: String(page), pages: String(document.numPages) }))
+      if (page > pdf.numPages) {
+        body.innerHTML = previewMessage(t('preview.noPage', { page: String(page), pages: String(pdf.numPages) }))
         changed()
         return
       }
-      const pdfPage = await document.getPage(page)
+      // Reserve space using the destination's size so even a late bookmark
+      // opens directly, without fetching all the pages that precede it.
+      const target = await pdf.getPage(page)
       if (gone) return
-      const width = Math.max(body.clientWidth, 200)
-      const natural = pdfPage.getViewport({ scale: 1 })
-      const ratio = window.devicePixelRatio || 1
-      const viewport = pdfPage.getViewport({ scale: (width / natural.width) * ratio })
-      const canvas = window.document.createElement('canvas')
-      canvas.className = 'link-preview-page'
-      canvas.width = Math.floor(viewport.width)
-      canvas.height = Math.floor(viewport.height)
-      canvas.style.width = `${width}px`
-      canvas.style.aspectRatio = `${viewport.width} / ${viewport.height}`
-      await pdfPage.render({ canvas, viewport }).promise
-      if (gone) return
-      body.replaceChildren(canvas)
+      const { width, height } = target.getViewport({ scale: 1 })
+      const first = end === undefined ? 1 : page
+      const last = Math.min(end ?? pdf.numPages, pdf.numPages)
+      const sheets: HTMLElement[] = []
+      for (let number = first; number <= last; number++) {
+        const sheet = document.createElement('div')
+        sheet.className = 'link-preview-sheet'
+        sheet.dataset.page = String(number)
+        sheet.style.aspectRatio = `${width} / ${height}`
+        sheets.push(sheet)
+      }
+      body.classList.add('link-preview-pdf')
+      body.replaceChildren(...sheets)
       changed()
+      body.scrollTop = sheets[page - first].offsetTop - sheets[0].offsetTop
+      stop = observePages(body, pdf)
     })().catch((error: unknown) => {
       if (gone) return
       body.innerHTML = previewMessage(t('preview.cannotShow', { error: describeError(error) }))
@@ -76,6 +141,7 @@ export function pdfPageDraw(path: string, page: number): Draw {
     })
     return () => {
       gone = true
+      stop()
       destroy()
     }
   }

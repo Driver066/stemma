@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { codeRange, notebookCell, pdfPage, previewKind } from '../../src/shared/filePreview'
+import { codeRange, notebookCell, pdfPage, pdfTarget, previewKind } from '../../src/shared/filePreview'
 import { emptyNotebook, newCell, serializeNotebook } from '../../src/shared/notebook'
 
 describe('previews of files that are not notes', () => {
@@ -23,6 +23,16 @@ describe('previews of files that are not notes', () => {
     expect(pdfPage('zoom=2&page=4')).toBe(4)
     expect(pdfPage('page=0')).toBe(1)
     expect(pdfPage('Intro')).toBe(1)
+  })
+
+  it('limits a PDF preview only when a range is explicit', () => {
+    expect(pdfTarget(null)).toEqual({ page: 1 })
+    expect(pdfTarget('page=2')).toEqual({ page: 2 })
+    expect(pdfTarget('#page=2-5')).toEqual({ page: 2, end: 5 })
+    expect(pdfTarget('zoom=2&pages=2-2')).toEqual({ page: 2, end: 2 })
+    expect(pdfTarget('pages=5-2')).toEqual({ page: 2, end: 5 })
+    expect(pdfTarget('page=0-3')).toEqual({ page: 1 })
+    expect(pdfPage('pages=2-5')).toBe(2)
   })
 
   const code = [
