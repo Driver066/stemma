@@ -1,16 +1,16 @@
 import { StateEffect } from '@codemirror/state'
-import type { EditorState, Extension, Range } from '@codemirror/state'
+import type { Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { exerciseDone, findExercises } from '../../../shared/exercises'
 import type { Exercise } from '../../../shared/exercises'
 import { findWikiLinks, resolveWikiTarget } from '../../../shared/links'
 import { splitExtension } from '../../../shared/paths'
-import { currentFacts, factChanges, keepProgress, noteProgress, progressChanges, progressScope } from '../exercises/store'
+import { currentFacts, factChanges, keepProgress, lastDone, noteProgress, progressChanges, progressScope } from '../exercises/store'
 import { t } from '../i18n'
 import { workspaceFiles } from '../links/fileIndex'
 import { notePath } from './notePath'
-import { readingField, selectionTouches } from './reading'
+import { selectionTouches } from './reading'
 
 /**
  * Exercises that check themselves (see `shared/exercises.ts`): each one's
@@ -38,17 +38,25 @@ export function progressName(path: string): string {
 }
 
 /** Each exercise of a note with whether it is done now, was done before, or not yet. */
-export function exerciseStates(text: string, path: string): { exercise: Exercise; state: ExerciseState }[] {
+export function exerciseStates(text: string, path: string, preview = false): { exercise: Exercise; state: ExerciseState }[] {
   const exercises = findExercises(text)
   if (exercises.length === 0) return []
-  const facts = currentFacts()
   const name = progressName(path)
-  const now = exercises.map((exercise) => exerciseDone(exercise, text, path, facts) === true)
-  keepProgress(
-    name,
-    exercises.map((exercise) => exercise.title),
-    exercises.filter((_, index) => now[index]).map((exercise) => exercise.title)
-  )
+  let now: boolean[]
+  if (preview) {
+    // A preview only displays the last result. Even a check that already
+    // matches the text waits until the note is opened in a tab.
+    const last = lastDone(name)
+    now = exercises.map((exercise, index) => last[index] === exercise.title)
+  } else {
+    const facts = currentFacts()
+    now = exercises.map((exercise) => exerciseDone(exercise, text, path, facts) === true)
+    keepProgress(
+      name,
+      exercises.map((exercise) => exercise.title),
+      now
+    )
+  }
   const before = new Set(noteProgress(name)?.done ?? [])
   return exercises.map((exercise, index) => ({
     exercise,
@@ -110,26 +118,16 @@ class ProgressWidget extends WidgetType {
   }
 }
 
-/** Hovering should hide the checks without running them or recording progress. */
-export const exercisePreview = EditorView.decorations.compute(['doc', 'selection', readingField], (state) => build(state, 'preview'))
+type ExerciseMode = 'live' | 'source' | 'preview'
 
-function build(state: EditorState, mode: 'preview' | 'live' | 'source'): DecorationSet {
+function build(view: EditorView, mode: ExerciseMode): DecorationSet {
+  const hide = mode !== 'source'
+  const { state } = view
   const text = state.doc.toString()
   if (!text.includes('%%')) return Decoration.none
   const path = state.facet(notePath)()
   const decorations: Range<Decoration>[] = []
-  const items = mode === 'preview'
-    ? findExercises(text).map((exercise) => ({ exercise, state: null }))
-    : exerciseStates(text, path)
-  for (const { exercise, state: done } of items) {
-    if (mode !== 'source' && !selectionTouches(state, exercise.lineFrom, exercise.lineTo)) {
-      for (const comment of exercise.comments) {
-        // The space before a hidden comment goes with it.
-        const from = text[comment.from - 1] === ' ' ? comment.from - 1 : comment.from
-        decorations.push(Decoration.replace({}).range(from, comment.to))
-      }
-    }
-    if (done === null) continue
+  for (const { exercise, state: done } of exerciseStates(text, path, mode === 'preview')) {
     const firstLine = state.doc.lineAt(exercise.lineFrom).number
     const lastLine = state.doc.lineAt(Math.max(exercise.lineFrom, exercise.answerFrom - 1)).number
     if (done === 'done') {
@@ -139,6 +137,14 @@ function build(state: EditorState, mode: 'preview' | 'live' | 'source'): Decorat
         decorations.push(Decoration.line({ class: 'cm-exercise-done' }).range(line.from))
       }
     }
+    const touched = selectionTouches(state, exercise.lineFrom, exercise.lineTo)
+    if (hide && !touched) {
+      for (const comment of exercise.comments) {
+        // The space before a hidden comment goes with it.
+        const from = text[comment.from - 1] === ' ' ? comment.from - 1 : comment.from
+        decorations.push(Decoration.replace({}).range(from, comment.to))
+      }
+    }
     decorations.push(
       Decoration.widget({ widget: new BadgeWidget(done, exercise.broken.length > 0), side: 2 }).range(exercise.lineTo)
     )
@@ -146,11 +152,10 @@ function build(state: EditorState, mode: 'preview' | 'live' | 'source'): Decorat
   if (text.includes(PROGRESS_MARKER)) {
     for (let number = 1; number <= state.doc.lines; number++) {
       const line = state.doc.line(number)
-      if (mode !== 'source' && line.text.trim() === PROGRESS_MARKER && !selectionTouches(state, line.from, line.to)) {
+      if (hide && line.text.trim() === PROGRESS_MARKER && !selectionTouches(state, line.from, line.to)) {
         decorations.push(Decoration.replace({}).range(line.from, line.to))
         continue
       }
-      if (mode === 'preview') continue
       const link = findWikiLinks(line.text)[0]
       const target = link ? resolveWikiTarget(link.target, path, workspaceFiles()) : null
       if (target === null) continue
@@ -194,12 +199,10 @@ const theme = EditorView.baseTheme({
 })
 
 /**
- * Shows whether each exercise of a note is done. With `hide`, as in the
- * live preview modes, the checks on an exercise's title line are hidden
- * while the cursor is elsewhere.
+ * Live editors and hover previews hide checks while the cursor is elsewhere.
+ * Only tabs run checks. A hover preview follows the progress they report.
  */
-export function exercises(hide: boolean): Extension {
-  const mode = hide ? 'live' : 'source'
+export function exercises(mode: ExerciseMode): Extension {
   return [
     theme,
     ViewPlugin.fromClass(
@@ -209,12 +212,16 @@ export function exercises(hide: boolean): Extension {
         private readonly stops: (() => void)[]
 
         constructor(readonly view: EditorView) {
-          this.decorations = build(view.state, mode)
+          this.decorations = build(view, mode)
           // Later, as progress can change while an editor draws itself.
           const again = (): void => {
             setTimeout(() => {
               if (!this.destroyed) view.dispatch({ effects: recheck.of(null) })
             })
+          }
+          if (mode === 'preview') {
+            this.stops = [progressChanges.subscribe(again)]
+            return
           }
           this.stops = [
             factChanges.subscribe(again),
@@ -233,7 +240,7 @@ export function exercises(hide: boolean): Extension {
             update.selectionSet ||
             update.transactions.some((transaction) => transaction.effects.some((effect) => effect.is(recheck)))
           ) {
-            this.decorations = build(update.state, mode)
+            this.decorations = build(update.view, mode)
           }
         }
 

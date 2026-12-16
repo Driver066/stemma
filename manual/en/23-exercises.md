@@ -21,6 +21,7 @@ Each sandbox topic has a guide and one or more exercise notes. Learning path at 
 - The exercises that ask for keys check that the keys were pressed, and, where they name a file, that this file was in front. Keys of the menus count too, and so does doing the same from the menus or the command palette where the exercise asks for a command.
 - Exercises at the right of the status bar shows how many of the note in front are done. Click it to go to the next one not done.
 - Stemma remembers the exercises you have done. The sandbox starts afresh each time it opens, and what you did before says Done before; do it again to see it turn green. Help > Reset Exercise Progress… forgets them all.
+- Hover over a link with Cmd or Ctrl held down to see the last result beside each exercise. Previewing a note does not run its checks or update its progress.
 - A few exercises have a Hint folded below them: click it to open it.
 
 ## Writing your own

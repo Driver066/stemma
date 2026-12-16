@@ -60,7 +60,7 @@ import { chemistryCheck, chemistryHover } from '../editor/chemistry'
 import { equationCheck } from '../editor/equationNumbers'
 import { flashMarks } from '../editor/flash'
 import { stepCheck } from '../editor/stepCheck'
-import { exercisePreview, exercises } from '../editor/exercises'
+import { exercises } from '../editor/exercises'
 import { fileEdited } from '../exercises/store'
 import { spellCheck } from '../editor/spellCheck'
 import { problemReporter } from '../problems/store'
@@ -183,7 +183,7 @@ function kindExtensions(
     kind === 'markdown' ? equationCheck : [],
     kind === 'markdown' ? chemistryHover : [],
     // Only a tab checks exercises and records progress.
-    kind === 'markdown' && !inPreview ? exercises(mode === 'live' || mode === 'live-marks') : [],
+    kind === 'markdown' && !inPreview ? exercises(mode === 'live' || mode === 'live-marks' ? 'live' : 'source') : [],
     // English spelling and grammar, apart from previews; it follows its settings by itself.
     inPreview ? [] : kind === 'markdown' ? spellCheck('note') : kind === 'python' || kind === 'cpp' ? spellCheck(kind) : [],
     kind === 'markdown' ? markdownTheme(mode) : editorTheme(prose)
@@ -197,7 +197,7 @@ setPreviewEditor(async (kind, path) => {
   const language = await languageSupport(kind, path)
   const mode = getSettings().editingMode === 'live-marks' ? 'live-marks' : 'live'
   const noRun = { note: [], file: [], tex: [] }
-  return [baseExtensions(), kindExtensions(kind, language, mode, [], noRun, true), kind === 'markdown' ? exercisePreview : []]
+  return [baseExtensions(), kindExtensions(kind, language, mode, [], noRun, true), kind === 'markdown' ? exercises('preview') : []]
 })
 
 /**
