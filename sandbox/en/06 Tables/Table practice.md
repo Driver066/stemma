@@ -1,6 +1,6 @@
 ## A table that is not lined up
 
-Click any cell and press Tab:
+Click the blank line just above the table. Press → to enter “Quantity”, then Tab to line up the columns. Press Esc to leave the table, then ← to return to “W” at the bottom right.
 
 | Quantity | Symbol | Unit |
 |---|:-:|--:|

@@ -124,7 +124,8 @@ Tables show as a grid in Live Preview, and you edit them right in their cells, a
 - Tab moves to the next cell (selecting its text) and lines up the columns; Shift+Tab goes back a cell. Tab in the last cell adds a row.
 - Enter moves to the cell below, and in the last row adds a row; Shift+Enter breaks the line within the cell (written `<br>`).
 - The arrow keys move to the next cell at either end of a cell's text, and Up and Down to the cell above or below; going up from the first row or down from the last leaves the table. Esc leaves it too, for the line below.
-- Down on the line above a table (or Up on the line below) goes straight into its cells.
+- On the line above a table, press ↓ anywhere or → at the end of the line to enter the top-left cell.
+- On the line below, press ↑ to enter the first cell of the last row. Press ← at the start of the line to enter the bottom-right cell.
 - A `|` typed in a cell is written `\|`, so that it does not split the cell; a `|` in math stays as it is. Pasted lines are joined with spaces.
 - To see a table's source, switch to Source mode (the editing mode button in the status bar). When the cursor gets into a table some other way, as from a search, its source shows too.
 - Markdown > Table adds, deletes and moves rows and columns, and aligns them, also from inside a cell.
