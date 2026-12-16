@@ -2403,7 +2403,8 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
       // Nothing more is kept, and the window waits for what was kept to be gone, so that a quit cannot leave it behind.
       state.recoveryEnded = true
       state.holdClose?.()
-      void endRecovery(state).then(() => {
+      // Closing the last window can quit the app while a timer action is still being saved.
+      void Promise.all([endRecovery(state), timers?.flush()]).then(() => {
         if (window.isDestroyed()) return
         finish()
       })
