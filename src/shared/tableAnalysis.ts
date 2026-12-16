@@ -18,7 +18,13 @@ function unit(text: string): UnitValue | null {
 }
 
 function quantity(raw: string) {
-  const text = raw.replace(/^(\*\*|==|\$)(.+)\1$/, '$2').trim()
+  // Highlight matches can wrap a reading that already contains bold or math.
+  let text = raw.trim()
+  for (;;) {
+    const marker = /^(\*\*|==|\$)/.exec(text)?.[0]
+    if (!marker || text.length <= 2 * marker.length || !text.endsWith(marker)) break
+    text = text.slice(marker.length, -marker.length).trim()
+  }
   const match = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(.*)$/.exec(text)
   if (!match || numberOf(match[1]) === null) return null
   const suffix = match[2]

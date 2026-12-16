@@ -18,6 +18,15 @@ it('normalizes compatible units without guessing a missing unit', () => {
   expect(table.rows[1][0]).toBe('2300 ms')
 })
 
+it('keeps highlighted bold and math readings numeric without changing their Markdown', () => {
+  const cells = ['**10 s**', '==**2 s**==', '==$ 500 ms $==']
+  expect(measurements('Time', cells)).toEqual({ unit: 's', values: [10, 2, 0.5] })
+  const table = grid([['Time'], ...cells.map((text) => [text])])
+  sortBody(table, 0, false, 'en')
+  expect(table.rows.slice(1).flat()).toEqual([cells[2], cells[1], cells[0]])
+  expect(measurements('Time', ['==**2 s=='])).toBeNull()
+})
+
 it('computes sample statistics and never reports zero uncertainty for a single reading', () => {
   const data = [2.48, 2.52, 2.51, 2.49, 2.5]
   const stats = experiment(data)!
