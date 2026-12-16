@@ -605,3 +605,27 @@ test('pairs quotes in a cell as in the rest of the note', async () => {
   await page.evaluate(() => window.stemma.settings.update({ pairQuotes: false }))
   await page.keyboard.press('Escape')
 })
+
+test('arrows cross the empty quote line between two callout tables in both directions', async () => {
+  const grid = '> | A | B |\n> | --- | --- |\n> | x | y |'
+  const note = `> [!info] Values\n${grid}\n> \n${grid}\n\nlast line\n`
+  await openNote(note)
+  const first = table().first()
+  const second = table().last()
+  await expect(table()).toHaveCount(2)
+  await editCell(first.locator('td').last())
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowRight')
+  await expect(second.locator('th').first()).toHaveClass(/cm-table-cell-active/)
+  await page.keyboard.press('ArrowLeft')
+  await expect(first.locator('td').last()).toHaveClass(/cm-table-cell-active/)
+  await page.keyboard.press('ArrowDown')
+  await expect(second.locator('th').first()).toHaveClass(/cm-table-cell-active/)
+  await page.keyboard.press('ArrowUp')
+  await expect(first.locator('td').first()).toHaveClass(/cm-table-cell-active/)
+  await page.keyboard.press('Escape')
+  await expect(active()).toHaveCount(0)
+  await page.keyboard.press('ArrowDown')
+  await expect(second.locator('th').first().locator('.cm-content')).toBeFocused()
+  expect(await readFile('note.md')).toBe(note)
+})

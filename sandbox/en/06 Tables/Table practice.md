@@ -28,12 +28,19 @@ Fill in the cells that say "to fill": write a fraction in the velocity row with 
 
 ## A table in a callout
 
-> [!info] Common integrals
+> [!info] Integrals and derivatives
 > | $f(x)$ | $\int f(x)\,dx$ |
 > | --- | --- |
 > | $x^n$ | $\dfrac{x^{n+1}}{n+1} + C$ |
 > | $\dfrac{1}{x}$ | $\ln\lvert x\rvert + C$ |
 > | $e^x$ | $e^x + C$ |
+>
+> | $f(x)$ | $f'(x)$ |
+> | --- | --- |
+> | $x^2$ | $2x$ |
+> | $e^x$ | $e^x$ |
+
+Press → at the end of the upper table’s last cell, then ← to return. Try ↓ and ↑ too. Press Esc in the upper table to type between the tables.
 
 ## Make one
 
