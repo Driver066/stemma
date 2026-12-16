@@ -138,7 +138,7 @@ Writing notes, math, formulas, plots and PDF export need nothing else. Some feat
 | Use symbolic math and exact step checks | [SymPy](https://www.sympy.org): `python -m pip install sympy` |
 | Run Jupyter notebooks | `python -m pip install ipykernel` |
 | Run C and C++, and complete their names | A compiler and clangd. On a Mac: `xcode-select --install`. On Windows: [LLVM](https://llvm.org) or MinGW. On Debian or Ubuntu: `sudo apt install build-essential clangd`. |
-| Build LaTeX | [Tectonic](https://tectonic-typesetting.github.io) or a TeX distribution with latexmk, such as MacTeX, MiKTeX or TeX Live (on Debian or Ubuntu: `sudo apt install latexmk texlive-latex-recommended texlive-xetex`) |
+| Build LaTeX | [Tectonic](https://tectonic-typesetting.github.io) or a TeX distribution with latexmk, such as MacTeX, MiKTeX or TeX Live (on Debian or Ubuntu: `sudo apt install texlive-latex-extra texlive-xetex texlive-lang-chinese latexmk`) |
 
 Newer Linux distributions refuse `pip install` into the system's Python. Use a virtual environment (`python3 -m venv .venv` in your folder: Settings > Run lists it), conda, or the distribution's packages, such as `sudo apt install python3-sympy python3-ipykernel`.
 

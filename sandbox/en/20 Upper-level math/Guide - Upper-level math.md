@@ -18,8 +18,8 @@ Settings are not part of the sandbox, so these commands stay after you leave. De
 
 ## Theorems in the formula library
 
-4. Press Cmd/Ctrl+Shift+M and search for "Sylow" or "residue theorem". Theorems, lemmas and definitions are marked with their kind and show their statement.
-5. Click one with the cursor on an empty line: it goes in as a `> [!theorem]` callout.
+4. Press Cmd/Ctrl+Shift+M and search for "Sylow" or "Lagrange's theorem". Theorems, lemmas and definitions are marked with their kind and show their statement.
+5. With the cursor on an empty line, click the insert arrow beside a result marked Theorem to insert a `> [!theorem]` callout.
 6. Choose **My notes** in the list above: the `[!theorem]` and `[!definition]` callouts of [[Group theory notes]] are there too.
 
 ## Proofs end with ∎

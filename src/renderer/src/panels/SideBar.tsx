@@ -177,9 +177,13 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
     items.push({ id: 'reset', label: t('panels.reset') })
     const chosen = await window.stemma.showContextMenu(items)
     if (chosen === 'move' && panel) panels.move(panel, other, null)
-    else if (chosen === 'hide' && panel) panels.setHidden(panel, true)
-    else if (chosen === 'reset') panels.setLayout(DEFAULT_PANEL_LAYOUT)
-    else if (chosen?.startsWith('toggle:')) {
+    else if (chosen === 'hide' && panel) {
+      panels.setHidden(panel, true)
+      recordEvent(`panel-hidden:${panel}`)
+    } else if (chosen === 'reset') {
+      panels.setLayout(DEFAULT_PANEL_LAYOUT)
+      recordEvent('panels:reset')
+    } else if (chosen?.startsWith('toggle:')) {
       const each = chosen.slice('toggle:'.length) as PanelId
       panels.setHidden(each, !isHidden(layout, each))
     }

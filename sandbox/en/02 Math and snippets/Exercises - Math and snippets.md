@@ -47,7 +47,7 @@ $ $
 
 $v$
 
-> [!exercise] Shift+Tab goes back %%key previous-stop%%
+> [!exercise] Shift+Tab goes back %%key previous-stop in Exercises - Math and snippets.md%%
 > In the math below, type `//`, write a numerator, press Tab to the denominator, then Shift+Tab back to the numerator.
 
 $ $
@@ -105,7 +105,7 @@ $$
 
 $$
 
-> [!exercise] Leave the environment %%key leave-environment%%
+> [!exercise] Leave the environment %%key leave-environment in Exercises - Math and snippets.md%%
 > In the matrix of the last exercise, with the cursor after 4, press Shift+Enter to go past `\end{pmatrix}`.
 
 > [!exercise] Leave brackets before the next cell %%re /\\right\)\s*&\s*b/%%
@@ -125,7 +125,7 @@ $$
 $$
 
 > [!exercise] Aligned working %%re /\\begin\{aligned\}[\s\S]*&=[\s\S]*\\\\[\s\S]*&=[\s\S]*\\end\{aligned\}/%%
-> In the display math below, type `align` and write two lines of working, each with `&` before its equals sign, Enter between them.
+> In the display math below, type `align`. The built-in snippet expands it to an `aligned` environment. Write two lines with `&` before each equals sign and Enter between them.
 
 $$
 

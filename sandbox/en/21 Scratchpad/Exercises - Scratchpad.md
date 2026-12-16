@@ -41,8 +41,8 @@ Problem: a block of mass $m = 2\,\mathrm{kg}$ slides from rest down a smooth slo
 
 ## Arranging the sidebar tabs
 
-> [!exercise] Hide a tab %%setting-has panelLayout "hidden":["functions"%%
+> [!exercise] Hide a tab %%event panel-hidden:functions%%
 > Right-click the Functions tab of the right sidebar > Hide This Tab. Then press Ctrl+Cmd+7 (Windows and Linux: Ctrl+Shift+7): it comes back, in front, and the exercise is remembered.
 
-> [!exercise] Restore the default layout %%did settings%%
-> Press Cmd+, for Settings > Appearance > Sidebar tabs: choose the side of each tab and whether it shows; Restore Default Layout puts everything back.
+> [!exercise] Restore the default layout %%event panels:reset%%
+> Press Cmd+, and open Settings > Appearance > Sidebar tabs. If the default layout is already in use, move Functions to the left first. Click Restore Default Layout to restore the positions and visibility of all tabs.

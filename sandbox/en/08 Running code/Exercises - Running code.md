@@ -3,7 +3,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 ## Running with one key
 
 > [!exercise] Run Python %%did run in greet.py%%
-> Open [[greet.py]] and click the run button in the tab bar, or press Cmd+Enter. It asks for your name: type it in the output panel below and press Enter.
+> Open [[greet.py]] and click Run on the tab bar or press Cmd+Enter. In the output panel, enter your name and then your age as a whole number. Press Enter after each.
 
 > [!exercise] Go to the line of an error %%did run in error_demo.py%%
 > Run [[error_demo.py]]: the file and line in the error can be clicked, and take you to that line.
@@ -28,7 +28,7 @@ for k in range(1, 4):
     print(k, k ** 2)
 ```
 
-> [!exercise] See which interpreter is used %%did settings%%
+> [!exercise] See which interpreter is used %%event settings:run%%
 > Press Cmd+, for the settings and look at the Pythons and C/C++ compilers listed under Run (no need to change them). The Python menu of the menu bar can switch interpreters too.
 
 ## Formatting code
@@ -48,7 +48,7 @@ print(area( 2 ))
 ```
 
 > [!exercise] Format on save %%setting formatOnSave = true%%
-> Turn on Format code when pressing Save under Settings > Run. You may turn it off afterwards: the exercise is remembered.
+> Turn on Format code when pressing Save under Settings > General > Saving. You may turn it off afterwards: the exercise is remembered.
 
 ## Terminals
 

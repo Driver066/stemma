@@ -33,7 +33,7 @@ Center this line.
 > [!exercise] Focus mode %%key focus-mode%% %%key focus-unit%%
 > Press Cmd+Opt+F to turn focus mode on, Cmd+Opt+Shift+F to go from block to section to line, and Cmd+Opt+F again to turn it off.
 
-> [!exercise] Comment %%key toggle-comment%% %%key toggle-comment in keys_demo.py%%
+> [!exercise] Comment %%key toggle-comment in Exercises - Editing and math shortcuts.md%% %%key toggle-comment in keys_demo.py%%
 > First put the cursor on the line below and press Cmd+/; then open [[keys_demo.py]] and press Cmd+/ on any line to comment it, and again to take it back.
 
 This line becomes a comment.

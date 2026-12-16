@@ -14,6 +14,7 @@ import {
 import type { BarKind } from '../../../shared/formatBarLayout'
 import { subscribeCalloutKinds } from '../editor/callouts'
 import { vaultCallouts } from '../editor/calloutSources'
+import { recordEvent } from '../exercises/facts'
 import { t, useLocale } from '../i18n'
 import { updateSettings, useSettings } from '../settings'
 import { BarIconView, barItemName, onSettingsBarKind, settingsBarKind, showBarInSettings } from './FormatBar'
@@ -47,6 +48,10 @@ export function FormatBarSettings() {
   const [over, setOver] = useState<number | null>(null)
   const layout = currentLayout(kind, formatBarLayout[kind])
   const save = (next: string[] | null): void => void updateSettings({ formatBarLayout: { ...formatBarLayout, [kind]: next } })
+  const reset = async (): Promise<void> => {
+    await updateSettings({ formatBarLayout: { ...formatBarLayout, [kind]: null } })
+    if (kind === 'markdown') recordEvent('format-bar:reset')
+  }
   const shown = new Set(layout)
   const add = (id: string): void => {
     save([...layout, id])
@@ -80,7 +85,7 @@ export function FormatBarSettings() {
                   </label>
                 ))}
               </div>
-              <button type="button" className="settings-button" disabled={isDefaultLayout(kind, formatBarLayout[kind])} onClick={() => save(null)}>
+              <button type="button" className="settings-button" disabled={isDefaultLayout(kind, formatBarLayout[kind])} onClick={() => void reset()}>
                 {t('formatBar.reset')}
               </button>
             </div>
