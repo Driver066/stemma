@@ -140,6 +140,12 @@ Tables show as a grid in Live Preview, and you edit them right in their cells, a
 - B, I and H toggle bold, italic and highlighting. Delete clears contents without dropping rows or columns. Cmd+Z undoes the whole edit.
 - Copy, cut and paste keep the grid shape when moving data to or from Excel. A single value fills the selection. Pasting several cells overwrites from the top left of one rectangle, adding rows and columns if needed. Stemma asks before replacing data outside your selection. Right-click to transpose on paste or copy as a Markdown table.
 
+### Fill, sort and summarize
+
+- Click + at the right or bottom to add a column or row. Drag a handle to move a column or body row. Select a column and click ↑ or ↓ to sort whole rows, keeping the heading fixed and blanks last.
+- Drag the blue square at the bottom right of a cell down or right to copy. Start with two cells to extend a pattern of numbers, labels or dates such as 2026-03-01. Alt-drag always copies. Fill down continues to the bottom.
+- The summary beside the toolbar counts filled, empty and distinct values per column, excluding the header. Numeric columns also show sum, mean, minimum and maximum. Click a result to copy it. Summaries are temporary.
+
 ## Find and replace
 
 Cmd/Ctrl+F finds in the file in front. The find bar can match case, whole words or a regular expression, and replace. To search many files, see [Organizing notes](16-organizing.md#search); to replace in many files, see [Replace in files](16-organizing.md#replace-in-files).

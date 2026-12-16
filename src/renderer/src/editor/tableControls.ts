@@ -2,6 +2,7 @@ import { EditorView, ViewPlugin } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
 import type { TransactionSpec } from '@codemirror/state'
 import type { Align } from '../../../shared/tableFormat'
+import { button, columnName, GridActions, summaryBox } from './gridActions'
 import { t } from '../i18n'
 import { cellTable, editCells } from './tableCells'
 import { cellAt, cellOfTable } from './tablePlaces'
@@ -23,12 +24,6 @@ function stop(event: Event): void {
   event.stopImmediatePropagation()
 }
 
-function columnName(index: number): string {
-  let name = ''
-  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + (n - 1) % 26) + name
-  return name
-}
-
 function hit(target: EventTarget | null): GridRange | null {
   const cell = target instanceof Element && target.closest<HTMLTableCellElement>('th, td')
   if (!cell || !(cell.parentElement instanceof HTMLTableRowElement)) return null
@@ -40,25 +35,17 @@ function hit(target: EventTarget | null): GridRange | null {
   return { from: lines[0].from, to: last.from + last.text.length, anchor, head: anchor, extra: [] }
 }
 
-function button(label: string, text: string, click: (event: MouseEvent) => void): HTMLButtonElement {
-  const item = document.createElement('button')
-  item.type = 'button'
-  item.title = label
-  item.setAttribute('aria-label', label)
-  item.textContent = text
-  item.onclick = click
-  return item
-}
-
 class TableControls {
   private readonly overlay = document.createElement('div')
   private readonly events = new AbortController()
   private frame = 0
+  private readonly actions: GridActions
   private drag: GridRange | null = null
   private hover: GridRange | null = null
   private painted: Element[] = []
 
   constructor(readonly view: EditorView) {
+    this.actions = new GridActions(view)
     this.overlay.className = 'table-tools'
     this.overlay.onmousedown = (event) => event.preventDefault()
     const options = { capture: true, signal: this.events.signal }
@@ -79,6 +66,7 @@ class TableControls {
   }
 
   destroy(): void {
+    this.actions.cancel()
     this.events.abort()
     cancelAnimationFrame(this.frame)
     this.overlay.remove()
@@ -329,20 +317,54 @@ class TableControls {
         const head = column ? { ...last, column: i } : { ...last, row: i }
         this.select({ ...visible, anchor, head, extra: [] })
       })
+      item.onmousedown = (event) => {
+        if (event.button === 0) this.actions.move(grid, visible, column, i)
+      }
       item.className = column ? 'grid-column' : 'grid-row'
       Object.assign(item.style, { left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px' })
       this.overlay.append(item)
     }
     for (const cell of grid.rows[0].cells) axis(true, cell.cellIndex, cell.getBoundingClientRect())
     if (area.left >= box.left) for (const row of grid.rows) axis(false, row.rowIndex, row.getBoundingClientRect())
+    const edgeButton = (item: HTMLButtonElement, name: string, x: number, y: number): void => {
+      if (x < clip.left || x > clip.right || y < clip.top || y > clip.bottom) return
+      item.className = name
+      item.style.left = x + 'px'
+      item.style.top = y + 'px'
+      this.overlay.append(item)
+    }
+    if (area.right <= box.right + 1) edgeButton(
+      button(t('grid.appendColumn'), '+', () => this.actions.append(visible, true)),
+      'grid-plus column', area.right + 11, area.top + 16
+    )
+    edgeButton(button(t('grid.appendRow'), '+', () => this.actions.append(visible, false)),
+      'grid-plus row', Math.max(area.left, box.left) + 16, area.bottom + 11)
     if (!range || !active) return
+    const { bottom, right, top } = bounds(range)
+    const corner = grid.rows[bottom]?.cells[right]?.getBoundingClientRect()
+    if (!range.extra.length && top > 0 && corner && corner.right <= box.right + 1 && corner.right > box.left) {
+      const fill = button(t('grid.fill'), '', () => {})
+      fill.onmousedown = (event) => {
+        if (event.button === 0) this.actions.fillHandle(grid, range)
+      }
+      edgeButton(fill, 'grid-fill', corner.right, corner.bottom)
+    }
     const bar = this.toolbar(range, !!selected)
     this.overlay.append(bar)
     bar.style.maxWidth = Math.min(clip.width, window.innerWidth - 12) + 'px'
     bar.style.left = Math.max(clip.left, Math.min(area.left, clip.right - bar.offsetWidth)) + 'px'
+    const summary = selected && summaryBox(view, selected)
+    if (summary) {
+      this.overlay.append(summary)
+      summary.style.maxWidth = bar.style.maxWidth
+      summary.style.left = Math.max(clip.left, Math.min(area.left, clip.right - summary.offsetWidth)) + 'px'
+    }
     const above = area.top - bar.offsetHeight - 17
-    const below = area.bottom + 8
-    bar.style.top = (below + bar.offsetHeight < clip.bottom ? below : Math.max(clip.top, above)) + 'px'
+    const below = area.bottom + 24
+    const combined = bar.offsetHeight + (summary ? summary.offsetHeight + 4 : 0)
+    const y = below + combined < clip.bottom ? below : Math.max(clip.top, above - combined + bar.offsetHeight)
+    bar.style.top = y + 'px'
+    if (summary) summary.style.top = y + bar.offsetHeight + 4 + 'px'
   }
 
   private toolbar(range: GridRange, selected: boolean): HTMLElement {
@@ -375,6 +397,14 @@ class TableControls {
         if (marker) b.className = 'grid-style-' + text
         bar.append(b)
       }
+    }
+    if (columns.length === 1 && table && table.rows.length > 2) {
+      bar.append(button(t('grid.ascending'), '↑', () => this.actions.sort(range, false)),
+        button(t('grid.descending'), '↓', () => this.actions.sort(range, true)))
+    }
+    if (table && !range.extra.length && bounds(range).top > 0 && bounds(range).bottom < table.rows.length - 1) {
+      bar.append(button(t('grid.fillDown'), t('grid.fillDown'), (event) =>
+        this.actions.fill(range, true, table.rows.length - 1, event.altKey)))
     }
     return bar
   }
