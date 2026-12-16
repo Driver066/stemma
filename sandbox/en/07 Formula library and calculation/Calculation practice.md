@@ -132,13 +132,15 @@ $\sin 30^\circ =$
 
 $\cos 45^\circ =$
 
-A function defined before is put in:
+Define a function, then find its value at 3.
 
 $f(x) = x^2 + 1$
 
 $f(3) =$
 
-$f(x) = 10$
+Which values of $x$ give 10? Put the cursor after the last `=` and press Cmd/Ctrl+Shift+E.
+
+$f(x) = 10 \implies x =$
 
 A derivative at a point:
 
