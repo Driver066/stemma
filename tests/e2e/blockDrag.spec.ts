@@ -34,6 +34,33 @@ async function drag(text: string, onto: string, below = false, sideways = false)
   await page.mouse.up()
 }
 
+test('keeps the block handle clear of line numbers with and without a side margin', async () => {
+  await open('# Title\n\n> [!note] A callout\n> Body\n\nEnd\n')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Editor', exact: true }).click()
+  await page.getByRole('switch', { name: 'Show line numbers in notes' }).check()
+  await page.locator('.dv-tab', { hasText: 'blocks.md' }).click()
+  const numbers = panel().locator('.cm-lineNumbers')
+  await expect(numbers).toBeVisible()
+  const title = panel().locator('.cm-callout-title')
+
+  // Give the column space on both sides, then none, regardless of the screen size.
+  for (const width of ['60%', '100%']) {
+    await panel().evaluate((el, value) => el.style.setProperty('--note-width', value), width)
+    await title.hover({ position: { x: 60, y: 10 } })
+    await expect(handle()).toBeVisible()
+    const grip = (await handle().boundingBox())!
+    const gutter = (await numbers.boundingBox())!
+    if (width === '60%') {
+      expect(grip.x).toBeGreaterThanOrEqual((await panel().boundingBox())!.x)
+      expect(grip.x + grip.width).toBeLessThanOrEqual(gutter.x)
+    } else {
+      expect(grip.x).toBeGreaterThanOrEqual(gutter.x + gutter.width)
+      expect(grip.x + grip.width).toBeLessThanOrEqual((await title.locator('.cm-callout-mark').boundingBox())!.x)
+    }
+  }
+})
+
 test('drags a paragraph to another place, and an item within its list', async () => {
   await open('# Title\n\nFirst paragraph.\n\nSecond paragraph.\n\n1. one\n2. two\n3. three\n\nEnd\n')
   await panel().getByText('End', { exact: true }).click()
