@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -105,4 +105,60 @@ test('keeps the column grips off the formula preview while editing a header', as
   await expect(page.locator('.grid-column')).toHaveCount(0)
   await page.keyboard.press('ArrowDown')
   await expect(page.locator('.grid-column')).toHaveCount(2)
+})
+
+test('analyzes one row, skips a label and gaps, and highlights only the selected readings', async () => {
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(850, 760))
+  await openTable(['| Run | Trial A | Trial B | Trial C | Trial D |', '| --- | --- | --- | --- | --- |',
+    '| Time (s) | 2 | | 3000 ms | 4 |', '| Other | 7 | 8 | 9 | 10 |'])
+  await cell(1, 1).hover()
+  await page.locator('.grid-row').nth(1).click()
+  const summary = page.locator('.grid-summary')
+  await expect(summary.locator('div')).toHaveCount(1)
+  await expect(summary).toContainText('Row 2 · s')
+  await expect(summary).toContainText('Mean3')
+  await expect(tools().getByTitle('Analyze', { exact: true })).toHaveCount(0)
+  await tools().getByTitle('Analyze row').click()
+  const panel = page.locator('.grid-analysis')
+  await expect(panel.locator('header')).toContainText('Time (s)')
+  await expect(panel).toContainText('Sample SD1 s')
+  await expect(panel.locator('svg text').filter({ hasText: /^[A-Z]+$/ })).toHaveText(['B', 'D', 'E'])
+  await panel.getByTitle('Above mean').click()
+  await expect(grid().locator('.grid-match')).toHaveText(['4'])
+  const match = (await grid().locator('.grid-match').boundingBox())!
+  const box = (await panel.boundingBox())!
+  expect(box.y >= match.y + match.height || box.y + box.height <= match.y).toBe(true)
+  await panel.getByTitle('Highlight matches').click()
+  await expect(cell(1, 4).locator('mark')).toHaveText('4')
+  await expect(grid().locator('mark')).toHaveCount(1)
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z')
+  await expect(grid().locator('mark')).toHaveCount(0)
+  await cell(1, 3).dragTo(cell(1, 1))
+  await expect(summary).toContainText('Mean2.5')
+  await cell(1, 1).dragTo(cell(2, 2))
+  await expect(tools().getByTitle('Analyze row')).toHaveCount(0)
+  await expect(summary.locator('div')).toHaveCount(2)
+})
+
+test('keeps the accent background on analysis actions when hovering in the dark Glacier theme', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'dark', colorTheme: 'glacier' }))
+  await openTable(['| Time |', '| --- |', '| 1 s |', '| 2 s |'])
+  await cell(1, 0).hover()
+  await page.locator('.grid-column').first().click()
+  await tools().getByTitle('Analyze').click()
+  const panel = page.locator('.grid-analysis')
+  await panel.getByTitle('Maximum').click()
+  for (const title of ['Highlight matches', 'Flash fill', 'Apply fill']) {
+    const action = panel.getByTitle(title)
+    await page.mouse.move(1, 1)
+    const colors = () => action.evaluate((el) => {
+      const { backgroundColor, color } = getComputedStyle(el)
+      return { backgroundColor, color }
+    })
+    const before = await colors()
+    expect(before.backgroundColor).toBe('rgb(0, 179, 255)')
+    await action.hover()
+    expect(await colors()).toEqual(before)
+    if (title === 'Flash fill') await action.click()
+  }
 })

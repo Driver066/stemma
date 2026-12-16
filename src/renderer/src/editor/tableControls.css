@@ -12,6 +12,11 @@
 .grid-bar span { color: var(--accent); padding: 0 8px; white-space: nowrap; max-width: 130px; flex-shrink: 0; text-overflow: ellipsis; overflow: hidden; }
 .grid-bar button { height: 26px; min-width: 27px; padding: 0 6px; font-size: 12px; border-radius: 5px; white-space: nowrap; flex: none; }
 .grid-bar button:hover { background: var(--hover); }
+.grid-bar .grid-analyze {
+  position: sticky; right: 0; margin-left: 4px; background: var(--surface); color: var(--accent);
+  box-shadow: -1px 0 var(--border), -5px 0 var(--surface);
+}
+.grid-bar .grid-analyze:hover { background: color-mix(in srgb, var(--accent) 12%, var(--surface)) }
 .grid-bar button[aria-pressed=true] { background: var(--selection); color: var(--accent); }
 .grid-align { display: flex; flex-direction: column; justify-content: center; gap: 2px }
 .grid-align.left { align-items: flex-start }
@@ -53,24 +58,29 @@
 }
 .grid-analysis header, .grid-analysis footer, .grid-analysis .grid-rules { display: flex; gap: 6px; align-items: center }
 .grid-analysis header strong { font-size: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-.grid-analysis header b { background: var(--selection); border-radius: 4px; color: var(--accent); padding: 1px 6px }
+.grid-analysis header b { white-space: nowrap; background: var(--selection); border-radius: 4px; color: var(--accent); padding: 1px 6px }
 .grid-analysis header button { margin-left: auto; font-size: 18px; padding: 0 5px }
 .grid-analysis p, .grid-analysis small { display: block; color: var(--text-muted); margin: 6px 0 0 }
 .grid-analysis small { font-size: 11px }
 .grid-analysis h4 { font-size: 12px; margin: 12px 0 6px }
 .grid-analysis svg { display: block; width: 100%; margin: 8px 0; fill: var(--text-muted); font-size: 10px }
 .grid-analysis button { padding: 4px 7px; border-radius: 5px; font-size: 12px }
-.grid-analysis button:hover, .grid-analysis .grid-rules button:hover { background: var(--hover) }
+.grid-analysis :is(header, .grid-metrics, .grid-rules) button:hover { background: var(--hover) }
 .grid-analysis .grid-rules { flex-wrap: wrap }
 .grid-analysis .grid-rules button { background: var(--chrome) }
 .grid-analysis .grid-rules [aria-pressed=true] { background: var(--selection); color: var(--accent) }
 .grid-analysis footer { margin-top: 12px; justify-content: flex-end }
 .grid-analysis footer button { background: var(--accent); color: var(--on-accent); padding: 6px 10px }
-.grid-analysis footer button:disabled { opacity: .5 }
-.grid-analysis footer button:hover { opacity: .88 }
+.grid-analysis footer button:disabled { opacity: .5; cursor: default }
+.grid-analysis footer button:hover:enabled { box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 26%, transparent) }
 .grid-analysis .grid-metrics button { width: 100%; display: flex; justify-content: space-between; text-align: left; padding: 4px 0 }
 .grid-analysis .grid-metrics span { color: var(--text-muted) }
 .grid-analysis .grid-metrics b { overflow-wrap: anywhere }
+.grid-analysis.grid-wide:has(svg) {
+  width: 610px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  column-gap: 18px; align-items: center;
+}
+.grid-analysis.grid-wide > :not(svg, .grid-metrics) { grid-column: 1 / -1 }
 .grid-suggestions { overflow: auto; max-height: 260px }
 .grid-suggestions > div { display: grid; grid-template-columns: 2fr 20px 1fr 1fr; gap: 4px; overflow-wrap: anywhere; padding: 5px 0; border-bottom: 1px solid var(--border) }
 .grid-suggestions b { color: var(--accent) }

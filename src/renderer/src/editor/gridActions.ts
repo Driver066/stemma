@@ -1,10 +1,10 @@
 import type { EditorView } from '@codemirror/view'
 import type { Table } from '../../../shared/tableFormat'
-import { measurements } from '../../../shared/tableAnalysis'
+import { measurements, rowReadings, type Measurements } from '../../../shared/tableAnalysis'
 import { fillSeries, moveAxis, sortBody, summarize } from '../../../shared/tableSeries'
 import type { Summary } from '../../../shared/tableSeries'
 import { getLocale, t } from '../i18n'
-import { bounds, contains, gridEdit, readGrid, selectedColumns } from './tableRanges'
+import { bounds, contains, gridEdit, readGrid, selectedColumns, selectedRow } from './tableRanges'
 import type { GridRange, Point } from './tableRanges'
 import { editCells } from './tableCells'
 
@@ -34,18 +34,11 @@ export function summaryBox(view: EditorView, range: GridRange): HTMLElement | nu
   const box = document.createElement('div')
   box.className = 'grid-summary'
   const columns = selectedColumns(range)
-  for (const c of columns) {
-    const values = table.rows.slice(1).flatMap((row, i) => contains(range, i + 1, c) ? [row[c]] : [])
-    if (!values.length) continue
-    const data = measurements(table.rows[0][c], values)
-    const info = summarize(values)
-    if (data) {
-      const converted = summarize(data.values.map(String))
-      Object.assign(info, converted, { empty: info.empty })
-    }
+  const add = (name: string, values: string[], data: Measurements | null): void => {
+    const info = summarize(values, data)
     const line = document.createElement('div')
     const heading = document.createElement('b')
-    heading.textContent = columnName(c) + (data?.unit ? ' · ' + data.unit : '')
+    heading.textContent = name + (data?.unit ? ' · ' + data.unit : '')
     line.append(heading)
     for (const key of Object.keys(info) as (keyof Summary)[]) {
       if (key === 'empty' && !info[key]) continue
@@ -59,6 +52,16 @@ export function summaryBox(view: EditorView, range: GridRange): HTMLElement | nu
       line.append(item)
     }
     box.append(line)
+  }
+  const row = selectedRow(range, columns)
+  if (row !== null) {
+    const { values, data } = rowReadings(table, row, columns)
+    add(t('grid.rowName', { n: String(row + 1) }), values, data)
+  } else {
+    for (const c of columns) {
+      const values = table.rows.slice(1).flatMap((row, i) => contains(range, i + 1, c) ? [row[c]] : [])
+      if (values.length) add(columnName(c), values, measurements(table.rows[0][c], values))
+    }
   }
   return box.childElementCount ? box : null
 }

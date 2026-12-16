@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import { applySuggestion, experiment, matching, measurements, suggest } from '../../src/shared/tableAnalysis'
+import { applySuggestion, experiment, matching, measurements, rowReadings, suggest } from '../../src/shared/tableAnalysis'
 import type { Table } from '../../src/shared/tableFormat'
-import { sortBody } from '../../src/shared/tableSeries'
+import { sortBody, summarize } from '../../src/shared/tableSeries'
 
 const grid = (rows: string[][]): Table => ({ rows, aligns: rows[0].map(() => null), hasDelimiter: true, prefix: '> ' })
 
@@ -56,4 +56,24 @@ it('learns field extraction from consistent examples and writes only blanks', ()
   applySuggestion(table, result, [])
   expect(table.rows[2]).toEqual(['C2 / Li', 'Li'])
   expect(suggest(table, 1, [1, 2, 3])).toBeNull()
+})
+
+it('reads horizontal units from the label and each column without losing blank positions', () => {
+  const table = grid([['Run', 'A', 'B (ms)', 'C', 'D'], ['Time (s)', '2', '3500', '', '==**4 s**==']])
+  const { label, columns, values, data } = rowReadings(table, 1, [0, 1, 2, 3, 4])
+  expect(label).toBe('Time (s)')
+  expect(columns).toEqual([1, 2, 3, 4])
+  expect(data).toEqual({ values: [2, 3.5, 4], unit: 's' })
+  expect(summarize(values, data)).toMatchObject({ count: 3, empty: 1, sum: 9.5 })
+  expect(rowReadings(table, 1, [1, 4]).data).toEqual({ values: [2, 4], unit: 's' })
+})
+
+it('keeps the first number and rejects mixed dimensions even for bare numbers', () => {
+  const table = grid([['A (s)', 'B (ms)', 'C (m)'], ['==**-2**==', '500', '3']])
+  expect(rowReadings(table, 1, [0, 1]).data).toEqual({ values: [-2, 0.5], unit: 's' })
+  const { values, data } = rowReadings(table, 1, [1, 2])
+  expect(data).toBeNull()
+  expect(summarize(values, data)).toEqual({ count: 2, empty: 0, unique: 2 })
+  table.rows[1][0] = '3 bogus'
+  expect(rowReadings(table, 1, [0, 1]).data).toBeNull()
 })

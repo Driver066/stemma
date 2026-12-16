@@ -45,6 +45,14 @@ export function selectedColumns(range: GridRange): number[] {
   return [...columns].sort((a, b) => a - b)
 }
 
+/** Horizontal analysis is only for a single body row, even with Ctrl-clicks. */
+export function selectedRow(range: GridRange, columns: number[]): number | null {
+  const row = range.anchor.row
+  return row > 0 && columns.length > 1 && [range, ...range.extra].every(
+    (area) => area.anchor.row === row && area.head.row === row
+  ) ? row : null
+}
+
 export function readGrid(state: EditorState, range: CellTable): Table | null {
   const table = parseTable(state.sliceDoc(range.from, range.to).split('\n'))
   return table?.hasDelimiter ? table : null
