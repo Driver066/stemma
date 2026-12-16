@@ -8280,6 +8280,17 @@ mark.links-match {
   padding: 6px 8px 12px;
 }
 
+.calculator-panel sup {
+  font-size: 75%;
+  vertical-align: 0.48em;
+  line-height: 0;
+}
+
+/* Keep the sign with the digits even when long results wrap in a narrow panel. */
+.calc-numeric-power {
+  white-space: nowrap;
+}
+
 .calc-history {
   flex: 1 1 auto;
   min-height: 60px;
