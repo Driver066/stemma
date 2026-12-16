@@ -1,3 +1,4 @@
+import { recordEvent } from '../exercises/facts'
 import { ChevronDown, ChevronRight, Pencil, Pin, SquareCode } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
@@ -383,8 +384,12 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
 
   const go = (row: Row, index: number, beside: boolean): void => {
     if (path === null) return
-    if (given) given.source.go(index)
-    else if (row.line === undefined) return
+    if (given) {
+      given.source.go(index)
+      if (pdf) recordEvent('outline:pdf-bookmark')
+      return
+    }
+    if (row.line === undefined) return
     else if (beside) onOpenBeside(path, { line: row.line })
     else onOpenFile(path, { line: row.line })
   }

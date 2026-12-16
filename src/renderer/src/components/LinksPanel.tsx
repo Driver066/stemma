@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, TextQuote } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
+import { recordLink } from '../exercises/facts'
 import type { Backlink, BacklinkResult, LinkPlace, PlaceGroup } from '../../../shared/backlinks'
 import { filterGroups, HIT_CLOSE, HIT_MARKERS, HIT_OPEN, markHits, outgoingLinks, previewMarkup } from '../../../shared/backlinks'
 import { isNote } from '../../../shared/links'
@@ -427,7 +428,10 @@ export function LinksPanel({ active, activePath, onOpenFile }: LinksPanelProps) 
           context={context}
           query={query}
           onToggle={() => toggle(key)}
-          onOpen={(place) => onOpenFile(group.placesIn, { line: place.line, column: place.column, length: place.length })}
+          onOpen={(place) => {
+            onOpenFile(group.placesIn, { line: place.line, column: place.column, length: place.length })
+            if (section === 'linked') recordLink('link:backlink', group.placesIn)
+          }}
           onOpenNote={() => onOpenFile(group.path)}
         />
       )

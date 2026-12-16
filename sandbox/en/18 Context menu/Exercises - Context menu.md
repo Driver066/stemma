@@ -18,7 +18,9 @@ All mixed: **bold**, *italic*, ==highlight== and `code`.
 Make this line a heading
 
 > [!exercise] Insert a callout %%re /^> \[!\w+\]/m%%
-> Right-click the empty line below > Insert > a callout.
+> Right-click the middle of the three blank lines below and choose Insert > a callout.
+
+
 
 > [!exercise] Work out math %%re /2 \\cdot 3 \+ 4 = 10/%% %%did evaluate-math%%
 > Right-click the math below > Work Out Result.
@@ -55,5 +57,5 @@ print("run from the right-click menu")
 > [!exercise] Rename on the tab %%file menu_demo2.py%%
 > Right-click the tab of menu_demo.py > Rename…, change it to `menu_demo2.py` and press Enter: the name in the file tree changes with it. You may rename it back afterwards: the exercise is remembered.
 
-> [!exercise] Show in the file sidebar %%did toggle-sidebar%%
+> [!exercise] Show in the file sidebar %%event tab:show-in-tree%%
 > Press Cmd+\ to close the left sidebar, then right-click a tab > Show in File Sidebar: the sidebar opens at that file.

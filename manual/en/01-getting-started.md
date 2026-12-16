@@ -61,7 +61,7 @@ When you cannot remember which menu has a command or what its keys are, press Cm
 
 ## Arranging the sidebar tabs
 
-Each icon at the top of a sidebar is a tab. View lists every tab with keys of its own (Files, Outline, Links, Formulas, Constants, Chemistry, Functions, Variables and Assumptions, and Problems are Ctrl+Cmd+1–9, on Windows and Linux Ctrl+Shift+1–9): wherever the tab is, its keys show that sidebar with the tab in front.
+Each icon at the top of a sidebar is a tab. In View, Ctrl+Cmd+1–9 (Ctrl+Shift+1–9 on Windows and Linux) open Files, Outline, Links, Formulas, Constants, Chemistry, Functions, Variables and Assumptions, and Problems on whichever side they are on. Open Timer, To-Do and Web Page from the View menu.
 
 - **Reorder:** drag a tab's icon along its row; a blue line shows where it will go.
 - **Move to the other side:** drag the tab onto the other sidebar's row of icons, or right-click it and choose Move to Right Sidebar or Move to Left Sidebar.

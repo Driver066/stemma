@@ -22,14 +22,14 @@ See:
 
 The three laws:
 
-> [!exercise] Make a note by clicking %%file A note made here.md%%
-> The link below leads to a note that does not exist yet. Click it (Cmd/Ctrl-click in source mode) and Stemma makes it.
+> [!exercise] Make a note by clicking %%file /A note made here.md%%
+> Click the link below (Cmd/Ctrl-click in source mode) to create a note in the root of the sandbox.
 
 [[A note made here]]
 
 ## Following links, back and forward
 
-> [!exercise] Follow a link %%opened Newton's laws.md%%
+> [!exercise] Follow a link %%event link:here Newton's laws.md%%
 > Click the link below: this tab shows that note instead.
 
 [[Newton's laws#Third law]]
@@ -40,14 +40,14 @@ The three laws:
 > [!exercise] Forward %%key navigate-forward%%
 > Press Cmd+Opt+→ (Ctrl+Alt+→) to go forward again, then come back.
 
-> [!exercise] Open in a new tab %%opened Momentum.md%%
+> [!exercise] Open in a new tab %%event link:tab Momentum.md%%
 > Cmd/Ctrl-click the link below: Momentum opens in a new tab, and these exercises stay open.
 
 [[Momentum]]
 
 ## Previews on hover
 
-> [!exercise] Preview a note %%event link-preview%%
+> [!exercise] Preview a note %%event link-preview:note%%
 > Hold Cmd/Ctrl and rest the mouse on the link below: a preview of that section comes up. Click in it to edit right there; click outside or press Esc to close it.
 
 [[Newton's laws#Second law]]
@@ -56,7 +56,7 @@ The three laws:
 > In the preview of the last exercise, rest the mouse on the link to Momentum (still holding Cmd/Ctrl): another preview comes up over it.
 
 > [!exercise] Preview as soon as the mouse rests %%setting linkPreview = "hover"%%
-> In Settings > Editor, set Preview links to When the mouse rests on a link. Set it back afterwards if you like.
+> In Settings > General > Files and links, set Preview links to When the mouse rests on a link. Set it back afterwards if you like.
 
 ## Links follow a rename
 
@@ -72,7 +72,7 @@ The three laws:
 
 Write here:
 
-> [!exercise] A picture of a given width %%re /!\[{2}projectile\.png\|\d+\]{2}|!\x5b[^\]]*\|\d+\]\([^)]*projectile\.png\)/%%
+> [!exercise] A picture of a given width %%re /!\[{2}projectile\.png\|200\]{2}|!\x5b[^\]]*\|200\]\([^)]*projectile\.png\)/%%
 > Embed it again, 200 pixels wide this time: `![[projectile.png|200]]`.
 
 Write here:
@@ -90,5 +90,5 @@ Paste here:
 > [!exercise] Open the links panel %%event panel:links%%
 > Use View > Links (or the links icon at the top of the left bar) to show the links panel.
 
-> [!exercise] Go there from a backlink %%opened Momentum.md%% %%opened Newton's laws.md%%
+> [!exercise] Go there from a backlink %%event link:backlink Momentum.md%% %%opened Newton's laws.md%%
 > Open [[Newton's laws]], and under Backlinks in the links panel click the place in Momentum: it opens with that link selected.

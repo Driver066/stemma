@@ -53,7 +53,7 @@ Above today's count is a small picture of your focus, which you can fold away wi
 - **Week**: the days from Sunday to Saturday, each with its trees and, under them, the day of the week. Point at a day to see how many sessions and minutes it had.
 - **20 weeks**: a square for each day, darker the more minutes of focus it had, like a year of contributions on GitHub. Point at a square for its day.
 
-While a timer's ring is going round, a few small specks drift off its end. Settings > Appearance > Motion picks the forest, the squares alone, or nothing for this picture, and turns the specks off with the rest of the [motion](19-settings.md#motion). The days are kept with the timers, for the last year.
+While a timer's ring is going round, a few small specks drift off its end. Settings > Appearance > Motion picks the forest, the squares alone, or nothing for this picture, and turns the specks off with the rest of the [motion](19-settings.md#motion). The days are kept with the timers, for the last 380 days, up to 200 sessions per day.
 
 ## Chime and notifications
 

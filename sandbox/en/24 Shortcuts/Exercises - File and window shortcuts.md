@@ -15,7 +15,7 @@ Press the right keys and the exercise turns green. The keys are a Mac's; on Wind
 > Press Cmd+Shift+H for the replace box, have a look, and press Esc (no need to replace anything).
 
 > [!exercise] Search the formula library %%key formulas%%
-> Press Cmd+Shift+M: the left bar shows the formula library, with the cursor in its search box. Type "kinetic".
+> Press Cmd+Shift+M: the formula library opens (on the right by default), with the cursor in its search box. Type "kinetic".
 
 > [!exercise] Offline documentation %%key docs-open%%
 > Press Cmd+Shift+D for the offline documentation.

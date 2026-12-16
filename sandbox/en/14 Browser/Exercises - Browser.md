@@ -5,10 +5,10 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] A new browser tab %%did new-browser-tab%%
 > Press Cmd+T (File > New Browser Tab) for an empty web tab.
 
-> [!exercise] Open a page %%event browser-page%%
+> [!exercise] Open a page %%event browser-address%%
 > Type an address in the address bar and press Enter, or type words to search for and press Enter.
 
-> [!exercise] A link in a note %%event browser-page%%
+> [!exercise] A link in a note %%event link:web%%
 > Come back to this note and click [Euler's formula (Wikipedia)](https://en.wikipedia.org/wiki/Euler%27s_formula): it opens in the built-in browser.
 
 > [!exercise] Find in the page %%key browser-find%%

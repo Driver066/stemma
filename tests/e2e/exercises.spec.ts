@@ -131,3 +131,30 @@ test('is in Chinese for a Chinese interface', async () => {
   await expect(badges().first()).toHaveText('○ 待做')
   await expect(status()).toHaveText('练习 0/4')
 })
+
+test('checks the destination and tab of a link, not just whether the note was open', async () => {
+  await fs.writeFile(path.join(workspace, 'Target.md'), 'Target note\n')
+  await fs.writeFile(path.join(workspace, 'practice.md'), [
+    '> [!exercise] Here %%event link:here Target.md%%',
+    '',
+    '> [!exercise] New tab %%event link:tab Target.md%%',
+    '',
+    '[[Target]]',
+    '',
+    'Last line'
+  ].join('\n'))
+  await treeItem('Target.md').click()
+  await expect(editor('Target.md')).toBeVisible()
+  await treeItem('practice.md').click()
+  await expect(status()).toHaveText('Exercises 0/2')
+  await panel().getByText('Last line').click()
+  await panel().locator('.cm-wikilink').click()
+  await expect(editor('Target.md')).toBeVisible()
+  await page.locator('.nav-back').click()
+  await expect(status()).toHaveText('Exercises 1/2')
+  await panel().getByText('Last line').click()
+  await panel().locator('.cm-wikilink').click({ modifiers: [modifier] })
+  await expect(editor('Target.md')).toBeVisible()
+  await page.locator('.dv-tab', { hasText: 'practice.md' }).click()
+  await expect(status()).toHaveText('✓ Exercises 2/2')
+})

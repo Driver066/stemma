@@ -13,11 +13,11 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 ## Replace in files
 
-> [!exercise] Change several files at once %%did replace-in-files%% %%file Replace practice/Kinematics.md re /^(?![\s\S]*acceleraton)/%%
-> Press Cmd+Shift+H, search for "acceleraton" and replace with "acceleration". The match in the callout of [[Dynamics]] is left on purpose: point at that line and click × to take it off the list. Then click Replace All.
+> [!exercise] Change several files at once %%did replace-in-files%% %%file Replace practice/Kinematics.md re /^(?![\s\S]*accelerat[o]n)/%%
+> Press Cmd+Shift+H, search for “acceleration” without the i and replace with "acceleration". The match in the callout of [[Dynamics]] is left on purpose: point at that line and click × to take it off the list. Then click Replace All.
 
-> [!exercise] The match left on purpose %%file Replace practice/Dynamics.md has the acceleration grows%% %%file Replace practice/Dynamics.md has "acceleraton" here%%
-> Open [[Dynamics]]: the text is fixed, and the callout still says "acceleraton". If it was replaced too, press Undo in the replace box and try again.
+> [!exercise] The match left on purpose %%file Replace practice/Dynamics.md has the acceleration grows%% %%file Replace practice/Dynamics.md re /"accelerat[o]n" here/%%
+> Open [[Dynamics]]: the text is fixed, and the callout still has the typo. If it was replaced too, press Undo in the replace box and try again.
 
 > [!exercise] Replace with a regular expression %%file Replace practice/Kinematics.md has \mathbf{%%
 > Turn on `.*`, search for `\\vec\{(\w)\}` and replace with `\mathbf{$1}`, pressing only the button on the row of [[Kinematics]], so that only that file changes.

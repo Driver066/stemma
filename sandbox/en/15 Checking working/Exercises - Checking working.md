@@ -9,7 +9,7 @@ $$
 a = (b + c)^2 = b^2 + c^2
 $$
 
-> [!exercise] Check a value solved for %%re /v = 2\.3/%%
+> [!exercise] Check a value solved for %%re /v = 2\.(?:309\d*|31)(?![\d.])/%%
 > A $v$ solved for after `\implies` is put back into the equation before it. The $v$ below is worked out wrong and marked: work it out again from the given $M$ (Shift+Cmd+E lets Stemma do it) and fix it.
 
 > [!given]

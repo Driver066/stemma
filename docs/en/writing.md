@@ -27,7 +27,7 @@ What Stemma does for each subject is in [math](math.md), [physics](physics.md), 
 - **Resize pictures by dragging** their corner; the width is written as Obsidian writes it.
 - **Text color** in eight colors that suit both looks, **centering**, and **pasting a web address over text** to make a link.
 - A **format bar** above the editor with the buttons you choose, and a **context menu** that offers what fits where you click: formatting, Work Out Result on a formula, documentation for a name in code.
-- **Spaces between Chinese and English** added with one command, or each time you save.
+- **Spaces between Chinese and English** added with one command, or when you press Cmd/Ctrl+S. Autosave leaves the spacing alone.
 - **Saving when you say so:** edits wait for ⌘S (Ctrl+S), and closing asks about unsaved files. Turn on saving as you type in the settings if you prefer.
 - **File history** keeps snapshots of the kinds of file you choose, and can bring back deleted files.
 

@@ -90,6 +90,7 @@ interface NotePart {
 }
 
 interface Preview {
+  kind?: 'note' | 'footnote' | 'drawing'
   title: string
   /** True if the part of the title after ` › ` is a heading as written, whose math and styles are shown so. */
   heading?: boolean
@@ -158,14 +159,14 @@ async function filePreview(path: string | null, target: string, subpath: string 
     case 'note': {
       const note = await notePart(path, (text) => previewRange(text, subpath))
       const heading = part !== null && !part.startsWith('^')
-      return note ? { title, heading, note, open } : { title, heading, html: message(t('preview.notFound')), open }
+      return note ? { kind: 'note', title, heading, note, open } : { title, heading, html: message(t('preview.notFound')), open }
     }
     case 'image':
       return { title, html: `<img src="${escape(workspaceFileUrl(path, fileVersion(path)))}" alt="">`, open }
     case 'structure':
       return { title: baseName(path), html: `<img class="structure-picture" data-structure-file="${escape(path)}" alt="">`, open }
     case 'drawing':
-      return { title: baseName(path), html: `<img class="drawing-picture" data-drawing-file="${escape(path)}" alt="">`, wide: true, open }
+      return { kind: 'drawing', title: baseName(path), html: `<img class="drawing-picture" data-drawing-file="${escape(path)}" alt="">`, wide: true, open }
     case 'pdf': {
       const page = pdfPage(subpath)
       const pageTitle = subpath ? `${baseName(path)} › ${t('preview.page', { page: String(page) })}` : baseName(path)
@@ -231,7 +232,7 @@ async function footnotePreview(
 ): Promise<Preview> {
   const from = view.state.facet(notePath)()
   const note = followable(from) ? await notePart(from, () => range) : null
-  return note ? { title, note, open } : { title, html: render(text, from), open }
+  return { kind: 'footnote', title, open, ...(note ? { note } : { html: render(text, from) }) }
 }
 
 /**
@@ -720,6 +721,7 @@ function showBox(level: number, anchor: HTMLElement, view: EditorView | null, fr
   document.body.append(box.element)
   box.place()
   recordEvent(level > 0 ? 'link-preview-nested' : 'link-preview')
+  if (preview.kind && !beside) recordEvent(`link-preview:${preview.kind}`)
   return true
 }
 
