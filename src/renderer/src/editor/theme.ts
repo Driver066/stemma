@@ -160,7 +160,14 @@ const belowTitleBar = tooltips({
   tooltipSpace: (view) => {
     const win = view.dom.ownerDocument.defaultView ?? window
     const bar = view.dom.ownerDocument.querySelector('.title-bar')
-    return { top: bar ? bar.getBoundingClientRect().bottom : 0, left: 0, bottom: win.innerHeight, right: win.innerWidth }
+    const top = bar ? bar.getBoundingClientRect().bottom : 0
+    // A code hover shares its tooltip host with diagnostics. Keep that host in
+    // the editor column, even when the pointer is right beside a divider.
+    if (view.dom.querySelector('.cm-lsp-hover-tooltip')) {
+      const { left, right, width } = view.dom.getBoundingClientRect()
+      if (width >= 240) return { top, left: Math.max(0, left + 6), bottom: win.innerHeight, right: Math.min(win.innerWidth, right - 6) }
+    }
+    return { top, left: 0, bottom: win.innerHeight, right: win.innerWidth }
   }
 })
 

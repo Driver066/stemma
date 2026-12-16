@@ -55,6 +55,8 @@ In code files and in the code of notes, notebooks and the scratchpad:
 - F12, or Cmd+click on a name, goes to its definition: in the same file, another cell, or another file of the folder. Press Cmd+Opt+Left to [go back](05-links.md#following-links-back-and-forward) to where you were.
 - Typing `(` or `,` in a call shows its parameters, with the one being typed highlighted; Cmd+Shift+Space shows them again.
 
+Move the pointer into the card to select and copy text. Press Esc to close it. The definition link can appear a moment after the signature. In a split view, the card stays in the same pane when there is room.
+
 ## Terminals
 
 Ctrl+\` opens a terminal below, in the open folder; Ctrl+Shift+\` opens another. You can have several, and programs and colors work as in the system's terminal.
