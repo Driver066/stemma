@@ -12,6 +12,9 @@ This is a **temporary folder** of guides and samples for Stemma's features. Chan
 
 Each folder is named for the feature its files let you try. Open a folder, read its Guide first, then do its Exercises, or follow the steps in the Guide with the sample files. Click a file in the tree on the left to open it in the current tab, or Cmd/Ctrl-click it for a new tab; or press Cmd/Ctrl+P to find files by name.
 
+> [!tip] Try selecting a range
+> With folders 01 to 03 collapsed, click folder 01 to expand it. Hold Shift and click folder 03. The selection includes folder 01, its visible contents and folders 02 and 03. Shift-click 02 to shorten the range. Right-click a selected row and choose Copy Relative Paths, then paste below to see one path per line.
+
 Outside the sandbox, Manual at the left of the status bar (or F1) explains every feature, and can be searched.
 
 > [!tip] Before running code

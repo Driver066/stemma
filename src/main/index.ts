@@ -1031,21 +1031,40 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.fsTrash, (event, target: unknown) =>
     localized(async () => {
-      const relPath = asString(target)
-      const absolute = await resolveExistingEntry(requireWorkspace(event.sender), relPath)
+      if (!Array.isArray(target) || !target.length) throw new TypeError('Expected paths')
+      const paths = target.map(asString)
+      const root = requireWorkspace(event.sender)
+      const trashed: string[] = []
       const owner = BrowserWindow.fromWebContents(event.sender)
-      if (!owner) return false
+      if (!owner) return { trashed }
+      // Validate the entire selection before asking, then resolve each entry
+      // again just before moving it in case the folder changed meanwhile.
+      for (const path of paths) await resolveExistingEntry(root, path)
+      const multiple = paths.length > 1
       const { response } = await dialog.showMessageBox(owner, {
         type: 'question',
         buttons: [t('dialog.cancel'), t('dialog.trash.confirm')],
-        defaultId: 1,
+        defaultId: multiple ? 0 : 1,
         cancelId: 0,
-        message: t('dialog.trash.message', { name: baseName(relPath) }),
-        detail: t('dialog.trash.detail')
+        message: multiple
+          ? t('dialog.trash.many', { count: String(paths.length) })
+          : t('dialog.trash.message', { name: baseName(paths[0]) }),
+        detail: multiple
+          ? paths.slice(0, 10).join('\n') + (paths.length > 10 ? '\n…' : '')
+          : t('dialog.trash.detail')
       })
-      if (response !== 1) return false
-      await shell.trashItem(absolute)
-      return true
+      if (response !== 1) return { trashed }
+      for (const path of paths) {
+        try {
+          const absolute = await localized(() => resolveExistingEntry(root, path))
+          await shell.trashItem(absolute)
+          trashed.push(path)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          return { trashed, error: `${path}: ${message}` }
+        }
+      }
+      return { trashed }
     })
   )
 

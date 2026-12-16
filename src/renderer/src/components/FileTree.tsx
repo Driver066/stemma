@@ -7,7 +7,6 @@ import type { DragEvent, KeyboardEvent, MouseEvent } from 'react'
 import type { ContextMenuItem, DirEntry, EntryKind } from '../../../shared/api'
 import { WORKSPACE_PATH_TYPE } from '../editor/attachments'
 import {
-  baseName,
   isSameOrInside,
   isValidName,
   joinPath,
@@ -17,7 +16,7 @@ import {
 } from '../../../shared/paths'
 import { describeError } from '../errors'
 import { carriesFiles, importDropped } from '../fileImport'
-import { copyPath, createPath, diskChanges, movePath, moves, notices, renamePath, trashPath } from '../fileOps'
+import { copyPaths, createPath, diskChanges, movePaths, moves, renamePath, trashPaths } from '../fileOps'
 import { t, useLocale } from '../i18n'
 import { FileIcon } from './FileIcon'
 
@@ -49,6 +48,24 @@ const isMac = /Mac/.test(navigator.platform)
 
 type Listing = { entries: DirEntry[] } | { error: string }
 
+type TreeEntry = Pick<DirEntry, 'path' | 'kind'>
+type Selection = { anchor: string; end: TreeEntry; paths: Set<string> }
+
+function single(entry: TreeEntry): Selection {
+  return { anchor: entry.path, end: entry, paths: new Set([entry.path]) }
+}
+
+/** A selected folder already takes all its contents along on a move or deletion. */
+function topLevel(entries: DirEntry[]): string[] {
+  const paths = new Set(entries.map((entry) => entry.path))
+  return [...paths].filter((path) => {
+    for (let dir = parentDir(path); dir; dir = parentDir(dir)) {
+      if (paths.has(dir)) return false
+    }
+    return true
+  })
+}
+
 /** The name that is being typed in the tree, for a new entry or a rename. */
 type Editing =
   | { mode: 'create'; dir: string; kind: EntryKind; extension?: string }
@@ -65,7 +82,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
   // Folder listings by folder path. '' is the workspace root.
   const [listings, setListings] = useState<Record<string, Listing>>({})
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
-  const [selected, setSelected] = useState<{ path: string; kind: EntryKind } | null>(null)
+  const [selected, setSelected] = useState<Selection | null>(null)
   const [editing, setEditing] = useState<Editing | null>(null)
   const [dropDir, setDropDir] = useState<string | null>(null)
   // The entry to scroll to and focus once its row is drawn.
@@ -74,7 +91,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
 
   const expandedRef = useRef(expanded)
   expandedRef.current = expanded
-  const dragged = useRef<string | null>(null)
+  const dragged = useRef<string[] | null>(null)
   // The newest request per folder, so that a slow answer cannot replace a newer one.
   const requests = useRef(new Map<string, number>())
 
@@ -103,7 +120,9 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
 
   // The tab that is in front is also the selected entry.
   useEffect(() => {
-    if (activePath !== null) setSelected({ path: activePath, kind: 'file' })
+    if (activePath === null) return
+    // A plain click can finish opening its file after the next Shift-click.
+    setSelected((current) => current?.anchor === activePath ? current : single({ path: activePath, kind: 'file' }))
   }, [activePath])
 
   // Keep the tree in step with the disk, whoever changes it.
@@ -137,7 +156,12 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
         if (destination !== '') next.add(destination)
         expandedRef.current = next
         setExpanded(next)
-        setSelected((current) => (current ? { ...current, path: pathAfterMove(current.path, from, to) ?? current.path } : current))
+        const moved = (path: string): string => pathAfterMove(path, from, to) ?? path
+        setSelected((current) => current && {
+          anchor: moved(current.anchor),
+          end: { path: moved(current.end.path), kind: current.end.kind },
+          paths: new Set([...current.paths].map(moved))
+        })
         for (const dir of next) void load(dir)
       }),
     [load]
@@ -169,7 +193,8 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
   /** The folder a new entry goes into: the selected folder, or the selected file's folder. */
   const targetDir = (): string => {
     if (!selected) return ''
-    return selected.kind === 'dir' ? selected.path : parentDir(selected.path)
+    const { path, kind } = selected.end
+    return kind === 'dir' ? path : parentDir(path)
   }
 
   /** Asks for the name of a new entry; a file typed without an extension gets `extension`. */
@@ -183,7 +208,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     for (let dir = parentDir(path); dir !== ''; dir = parentDir(dir)) dirs.unshift(dir)
     if (kind === 'dir' && !rename) dirs.push(path)
     for (const dir of dirs) expand(dir)
-    setSelected({ path, kind })
+    setSelected(single({ path, kind }))
     setRevealing(path)
     if (rename) setEditing({ mode: 'rename', path, kind })
   }
@@ -221,7 +246,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
       const error = await createPath(path, editing.kind)
       if (error !== null) return error
       setEditing(null)
-      setSelected({ path, kind: editing.kind })
+      setSelected(single({ path, kind: editing.kind }))
       if (editing.kind === 'file') onOpenFile(path, 'tab')
       return null
     }
@@ -231,7 +256,24 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     return null
   }
 
+  // Filled by renderDir in display order, excluding collapsed children and name fields.
+  const visible: DirEntry[] = []
+  const selectRange = (end: DirEntry, fallback = end): void => {
+    // Keyboard selection can start on a focused row before any click.
+    const anchor = visible.find((entry) => entry.path === selected?.anchor) ?? fallback
+    const start = visible.indexOf(anchor)
+    const last = visible.indexOf(end)
+    const range = visible.slice(Math.min(start, last), Math.max(start, last) + 1)
+    setSelected({ anchor: anchor.path, end, paths: new Set(range.map((entry) => entry.path)) })
+  }
+
+  const targets = (entry: DirEntry): DirEntry[] =>
+    selected?.paths.has(entry.path) ? visible.filter((row) => selected.paths.has(row.path)) : [entry]
+
   const showMenu = async (entry: DirEntry | null): Promise<void> => {
+    const entries = entry ? targets(entry) : []
+    const multiple = entries.length > 1
+    const paths = entries.map((row) => row.path)
     const dir = entry === null ? '' : entry.kind === 'dir' ? entry.path : parentDir(entry.path)
     const items: ContextMenuItem[] = [
       { id: 'new-file', label: t('tree.newFile') },
@@ -239,20 +281,23 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
       { id: 'new-folder', label: t('tree.newFolder') }
     ]
     if (entry) {
-      items.push(
-        { type: 'separator' },
-        ...(entry.kind === 'file' ? [{ id: 'open-tab', label: t('tree.openInNewTab') }] : []),
-        ...(entry.kind === 'file' && isToolFile(entry.path) ? [{ id: 'pdf-tools', label: t('tree.openInPdfTools') }] : []),
-        ...(entry.kind === 'file' ? [{ type: 'separator' as const }] : []),
-        { id: 'rename', label: t('tree.rename') },
-        { id: 'trash', label: t('tree.trash') },
-        { type: 'separator' },
-        {
+      items.push({ type: 'separator' })
+      if (entries.every((row) => row.kind === 'file')) {
+        items.push({ id: 'open-tab', label: t(multiple ? 'tree.openInNewTabs' : 'tree.openInNewTab') })
+        if (paths.every(isToolFile)) items.push({ id: 'pdf-tools', label: t('tree.openInPdfTools') })
+        items.push({ type: 'separator' })
+      }
+      if (!multiple) items.push({ id: 'rename', label: t('tree.rename') })
+      items.push({ id: 'trash', label: t('tree.trash') }, { type: 'separator' })
+      if (!multiple) {
+        items.push({
           id: 'reveal',
           label: t(window.stemma.platform === 'darwin' ? 'tree.revealMac' : 'tree.reveal')
-        },
-        { id: 'copy-path', label: t('tree.copyPath') },
-        { id: 'copy-relative-path', label: t('tree.copyRelativePath') }
+        })
+      }
+      items.push(
+        { id: 'copy-path', label: t(multiple ? 'tree.copyPaths' : 'tree.copyPath') },
+        { id: 'copy-relative-path', label: t(multiple ? 'tree.copyRelativePaths' : 'tree.copyRelativePath') }
       )
     }
     const choice = await window.stemma.showContextMenu(items)
@@ -260,27 +305,30 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     else if (choice === 'new-drawing') startCreate(dir, 'file', '.excalidraw')
     else if (choice === 'new-folder') startCreate(dir, 'dir')
     else if (!entry) return
-    else if (choice === 'open-tab') activate(entry, 'tab')
-    else if (choice === 'pdf-tools') openPdfTools([entry.path])
+    else if (choice === 'open-tab') {
+      for (const path of paths) onOpenFile(path, 'tab')
+    } else if (choice === 'pdf-tools') openPdfTools(paths)
     else if (choice === 'rename') setEditing({ mode: 'rename', path: entry.path, kind: entry.kind })
-    else if (choice === 'trash') void trashPath(entry.path)
+    else if (choice === 'trash') void trashPaths(topLevel(entries))
     else if (choice === 'reveal') void window.stemma.fs.reveal(entry.path)
-    else if (choice === 'copy-path') copyPath(entry.path, true)
-    else if (choice === 'copy-relative-path') copyPath(entry.path, false)
+    else if (choice === 'copy-path') copyPaths(paths, true)
+    else if (choice === 'copy-relative-path') copyPaths(paths, false)
   }
 
   const activate = (entry: DirEntry, openIn: 'here' | 'tab' = 'here'): void => {
-    setSelected({ path: entry.path, kind: entry.kind })
+    setSelected(single(entry))
     if (entry.kind === 'dir') toggle(entry.path)
     else onOpenFile(entry.path, openIn)
   }
 
   const onRowKeyDown = (event: KeyboardEvent<HTMLElement>, entry: DirEntry): void => {
     if (event.target !== event.currentTarget) return // typing in the name field
-    const row = event.currentTarget
     const moveFocus = (step: number): void => {
-      const rows = [...(row.closest('.file-tree')?.querySelectorAll<HTMLElement>('.tree-row') ?? [])]
-      rows[rows.indexOf(row) + step]?.focus()
+      const index = visible.indexOf(entry) + step
+      const next = visible[index]
+      if (!next) return
+      if (event.shiftKey) selectRange(next, entry)
+      treeElement.current?.querySelectorAll<HTMLElement>('.tree-row[data-path]')[index]?.focus()
     }
     switch (event.key) {
       case 'Enter':
@@ -299,15 +347,17 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
       case 'ArrowLeft':
         if (entry.kind === 'dir' && expanded.has(entry.path)) toggle(entry.path)
         break
+      case 'Escape':
+        setSelected(single(entry))
+        break
       case 'F2':
+        setSelected(single(entry))
         setEditing({ mode: 'rename', path: entry.path, kind: entry.kind })
         break
       case 'Delete':
-        void trashPath(entry.path)
-        break
       case 'Backspace':
-        if (!event.metaKey) return
-        void trashPath(entry.path)
+        if (event.key === 'Backspace' && !event.metaKey) return
+        void trashPaths(topLevel(targets(entry)))
         break
       default:
         return
@@ -319,7 +369,11 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
 
   const canDropInto = (dir: string): boolean => {
     const from = dragged.current
-    return from !== null && parentDir(from) !== dir && !isSameOrInside(dir, from)
+    return (
+      from !== null &&
+      from.some((path) => parentDir(path) !== dir) &&
+      !from.some((path) => isSameOrInside(dir, path))
+    )
   }
 
   const onDragOver = (event: DragEvent, dir: string): void => {
@@ -358,9 +412,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     event.stopPropagation()
     setDropDir(null)
     if (!canDropInto(dir)) return
-    void movePath(from, joinPath(dir, baseName(from))).then((error) => {
-      if (error !== null) notices.publish(error)
-    })
+    void movePaths(from, dir)
   }
 
   const renderDir = (dir: string, depth: number) => {
@@ -396,6 +448,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
       )
     }
     for (const entry of listing.entries) {
+      visible.push(entry)
       const open = entry.kind === 'dir' && expanded.has(entry.path)
       const renaming = editing?.mode === 'rename' && editing.path === entry.path
       const intoDir = entry.kind === 'dir' ? entry.path : dir
@@ -406,7 +459,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
             tabIndex={0}
             className="tree-row"
             aria-expanded={entry.kind === 'dir' ? open : undefined}
-            aria-selected={entry.path === selected?.path}
+            aria-selected={selected?.paths.has(entry.path) ?? false}
             aria-label={entry.name}
             data-kind={entry.kind}
             data-path={entry.path}
@@ -414,7 +467,11 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
             style={{ paddingLeft: indent(depth) }}
             title={entry.name}
             draggable={!renaming}
-            onClick={(event) => !renaming && activate(entry, (isMac ? event.metaKey : event.ctrlKey) ? 'tab' : 'here')}
+            onClick={(event) => {
+              if (renaming) return
+              if (event.shiftKey) selectRange(entry)
+              else activate(entry, (isMac ? event.metaKey : event.ctrlKey) ? 'tab' : 'here')
+            }}
             onMouseDown={(event) => {
               // The middle button would start scrolling instead.
               if (event.button === 1) event.preventDefault()
@@ -426,11 +483,11 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
             onContextMenu={(event: MouseEvent) => {
               event.preventDefault()
               event.stopPropagation()
-              setSelected({ path: entry.path, kind: entry.kind })
+              if (!selected?.paths.has(entry.path)) setSelected(single(entry))
               void showMenu(entry)
             }}
             onDragStart={(event) => {
-              dragged.current = entry.path
+              dragged.current = topLevel(targets(entry))
               // Moved within the tree; dropped into a note, it becomes a link.
               event.dataTransfer.effectAllowed = 'copyMove'
               event.dataTransfer.setData('text/plain', entry.name)
@@ -485,7 +542,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
           <HeaderButton label={t('tree.refresh')} icon={RotateCw} onClick={refresh} />
         </span>
       </div>
-      <ul role="tree" className="tree-root">
+      <ul role="tree" aria-multiselectable="true" className="tree-root">
         {renderDir('', 0)}
       </ul>
     </nav>

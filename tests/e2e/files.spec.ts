@@ -325,3 +325,78 @@ test('moves between the title and the text with the arrow keys', async () => {
   await expect(editor('notes/hw1 v2.md').locator('.cm-content')).toBeFocused()
   expect(await readFile('notes/hw1 v2.md')).toContain('Homework 1')
 })
+
+test('Shift selects visible rows from a fixed anchor without opening files or toggling folders', async () => {
+  const tree = page.locator('.tree-root')
+  const selection = tree.getByRole('treeitem', { selected: true })
+  await expect(tree).toHaveAttribute('aria-multiselectable', 'true')
+  await treeItem('code').press('Shift+ArrowDown')
+  await expect(selection).toHaveText(['code', 'notes'])
+  await treeItem('notes').click()
+  await expect(selection).toHaveText(['notes'])
+  await treeItem('README.md').click()
+  await expect(editor('README.md')).toBeVisible()
+
+  await treeItem('code').click({ modifiers: ['Shift'] })
+  await expect(selection).toHaveText(['code', 'notes', 'hw1.md', 'README.md'])
+  await expect(treeItem('code')).toHaveAttribute('aria-expanded', 'false')
+  await treeItem('hw1.md').click({ modifiers: ['Shift'] })
+  await expect(selection).toHaveText(['hw1.md', 'README.md'])
+  await expect(editor('README.md')).toBeVisible()
+  await expect(page.locator('.dv-tab')).toHaveCount(1)
+
+  await chooseFromNextMenu('Copy Relative Paths')
+  await treeItem('README.md').click({ button: 'right' })
+  await expect.poll(() => app.evaluate(async ({ clipboard }) => (await clipboard.readText()).replace(/\r\n/g, '\n')))
+    .toBe('notes/hw1.md\nREADME.md')
+  await treeItem('hw1.md').press('Shift+ArrowUp')
+  await expect(selection).toHaveText(['notes', 'hw1.md', 'README.md'])
+  await page.keyboard.press('Escape')
+  await expect(selection).toHaveText(['notes'])
+
+  await treeItem('README.md').click({ modifiers: ['Shift'] })
+  await expect(selection).toHaveText(['notes', 'hw1.md', 'README.md'])
+  await treeItem('hw1.md').click({ modifiers: [modifier] })
+  await expect(page.locator('.dv-tab')).toHaveCount(2)
+  await expect(selection).toHaveText(['hw1.md'])
+})
+
+test('drags a range together and moves a selected folder with its children only once', async () => {
+  await treeItem('notes').click()
+  await expect(treeItem('hw1.md')).toBeVisible()
+  await treeItem('README.md').click({ modifiers: ['Shift'] })
+  await treeItem('hw1.md').dragTo(treeItem('code'))
+  await expect.poll(() => readFile('code/README.md')).toBe('Coursework\n')
+  expect(await readFile('code/notes/hw1.md')).toContain('Homework 1')
+  expect(await readFile('code/hw1.md')).toBeNull()
+  await expect(page.locator('.app-notice')).toHaveCount(0)
+})
+
+test('opens a range in tabs and confirms trash once, keeping failed files open', async () => {
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  await treeItem('README.md').click({ modifiers: ['Shift'] })
+  await chooseFromNextMenu('Open in New Tabs')
+  await treeItem('hw1.md').click({ button: 'right' })
+  await expect(page.locator('.dv-tab')).toHaveCount(2)
+  await expect(editor('README.md')).toBeVisible()
+
+  await app.evaluate(({ dialog, shell }) => {
+    const state = globalThis as { prompts?: string[] }
+    state.prompts = []
+    dialog.showMessageBox = (async (_owner: unknown, options: { message: string }) => {
+      state.prompts?.push(options.message)
+      return { response: 1, checkboxChecked: false }
+    }) as never
+    shell.trashItem = async (target) => {
+      if (target.endsWith('README.md')) throw new Error('Trash unavailable')
+    }
+  })
+  await treeItem('hw1.md').click({ modifiers: ['Shift'] })
+  await treeItem('hw1.md').press('Delete')
+  await expect(page.locator('.app-notice')).toContainText('Trash unavailable')
+  await expect(page.locator('.dv-tab')).toHaveCount(1)
+  await expect(editor('README.md')).toBeVisible()
+  expect(await app.evaluate(() => (globalThis as { prompts?: string[] }).prompts))
+    .toEqual(['Move 2 items to the Trash?'])
+})

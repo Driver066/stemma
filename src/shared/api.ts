@@ -400,10 +400,10 @@ export interface StemmaApi {
     /** Renames or moves a file or folder. Never replaces an existing one. */
     move(from: string, to: string): Promise<void>
     /**
-     * Asks for confirmation and moves a file or folder to the system trash.
-     * Resolves to false if the user cancels.
+     * Confirms once, then trashes entries in order. Returns the completed
+     * paths (none on cancel) and any error that stopped the operation.
      */
-    trash(path: string): Promise<boolean>
+    trash(paths: string[]): Promise<{ trashed: string[]; error?: string }>
     /** Shows a file or folder in the system file manager. */
     reveal(path: string): Promise<void>
     /** Every file in the workspace that the file tree can show. */
