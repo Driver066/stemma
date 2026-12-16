@@ -109,7 +109,9 @@ export function copyGrid(table: Table, range: GridRange, markdown = false): stri
     return selected.some(Boolean) ? [columns.map((c, i) => selected[i] ? row[c] : '')] : []
   })
   if (markdown) return formatTable({ rows, aligns: columns.map((c) => table.aligns[c]), prefix: '', hasDelimiter: true }).join('\n')
-  return rows.map((row) => row.map((s) => /["\t]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s).join('\t')).join('\n')
+  // A final unquoted empty row looks like a spreadsheet's row terminator.
+  return rows.map((row) => row.length === 1 && !row[0] ? '""'
+    : row.map((s) => /["\t]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s).join('\t')).join('\n')
 }
 
 // Excel quotes cells containing newlines or tabs and doubles literal quotes.

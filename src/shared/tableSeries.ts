@@ -48,19 +48,31 @@ export function series(seed: string[]): (index: number) => string {
   const fields = seed.map((s) => /^([^\d.]*?)([+-]?\d+(?:\.\d+)?|[零一二三四五六七八九十]+)([^\d.]*)$/.exec(s))
   const first = fields[0]
   if (!first || fields.some((m) => !m || first[1] !== m[1] || first[3] !== m[3])) return repeat
-  const han = chinese.includes(first[2])
   const parts = fields.map((m) => m![2])
-  const values = parts.map((s) => han ? chinese.indexOf(s) : Number(s))
-  const step = values[1] - values[0]
-  if (values.some((n, i) => !Number.isFinite(n) || (han && n < 0) ||
-    Math.abs(values[0] + i * step - n) > 1e-10 * Math.max(1, Math.abs(n)))) return repeat
+  if (chinese.includes(first[2])) {
+    const values = parts.map((s) => chinese.indexOf(s))
+    const step = values[1] - values[0]
+    if (values.some((n, i) => n < 0 || n !== values[0] + i * step)) return repeat
+    return (i) => {
+      const n = values[0] + i * step
+      return first[1] + (chinese[n] ?? String(n)) + first[3]
+    }
+  }
+  // Compare exact decimal steps at the finest precision in the selection.
   const decimals = Math.max(...parts.map((s) => s.split('.')[1]?.length ?? 0))
-  const pad = /^0\d/.test(parts[0]) ? parts[0].length : 0
-  if (decimals > 14 || values.some((n) => Math.abs(n) > Number.MAX_SAFE_INTEGER)) return repeat
+  if (decimals > 14 || !parts.every((s) => Math.abs(Number(s)) <= Number.MAX_SAFE_INTEGER)) return repeat
+  const values = parts.map((s) => {
+    const [whole, fraction = ''] = s.split('.')
+    return BigInt(whole + fraction.padEnd(decimals, '0'))
+  })
+  const step = values[1] - values[0]
+  if (values.some((n, i) => values[0] + BigInt(i) * step !== n)) return repeat
+  const width = /^[+-]?(0\d+)/.exec(parts[0])?.[1].length ?? 1
   return (i) => {
-    const n = values[0] + i * step
-    const text = han ? chinese[n] ?? String(n) : n.toFixed(decimals).padStart(pad, '0')
-    return first[1] + text + first[3]
+    const n = values[0] + BigInt(i) * step
+    const digits = (n < 0n ? -n : n).toString().padStart(width + decimals, '0')
+    const text = decimals ? digits.slice(0, -decimals) + '.' + digits.slice(-decimals) : digits
+    return first[1] + (n < 0n ? '-' : '') + text + first[3]
   }
 }
 

@@ -18,6 +18,16 @@ Fill in the cells that say "to fill": write a fraction in the velocity row with 
 | Acceleration | $a = \dfrac{\Delta v}{\Delta t}$ | to fill |
 | Time | $t$ | to fill |
 
+## Copy a column with a blank at the end
+
+Drag from `run001` through the empty cell below `run000` and copy. Click the first cell marked “old” and paste. Confirm the overwrite. The last “old” should disappear. Now select the two copied labels and drag the blue square down one row to get `run-001`.
+
+| Run | Copy |
+| --- | --- |
+| run001 | old |
+| run000 | old |
+| | old |
+
 ## Math and bars in tables
 
 | Math | Read as |

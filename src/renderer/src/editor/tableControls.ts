@@ -5,7 +5,7 @@ import type { Align } from '../../../shared/tableFormat'
 import { GridAnalysis } from './gridAnalysis'
 import { button, columnName, GridActions, summaryBox } from './gridActions'
 import { t } from '../i18n'
-import { cellTable, editCells, revealCell } from './tableCells'
+import { cellTable, editCells, isTableInput, revealCell, startCell } from './tableCells'
 import { cellAt, cellOfTable } from './tablePlaces'
 import {
   alignGrid, bounds, contains, copyGrid, formatGrid, gridRange, parseClipboard, pasteGrid,
@@ -15,6 +15,8 @@ import type { GridRange } from './tableRanges'
 import './tableControls.css'
 
 export const gridSources = new WeakMap<HTMLElement, () => { from: number; text: string }[]>()
+
+const gridType = 'application/x-stemma-grid'
 
 const arrows: Record<string, [number, number]> = {
   ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0]
@@ -111,14 +113,18 @@ class TableControls {
   private select(range: GridRange, edit = false): void {
     const { view } = this
     const { row, column } = range.anchor
+    if (edit) {
+      if (!view.state.readOnly) startCell(view, range, row, column, 'all')
+      return
+    }
     const place = cellOfTable(view.state.doc, range, row, column)
     if (!place) return
     view.dispatch({
-      selection: { anchor: place.from, head: edit ? place.to : place.from },
-      effects: [editCells.of({ from: range.from, to: range.to }), selectGrid.of(edit ? null : range)],
+      selection: { anchor: place.from },
+      effects: [editCells.of({ from: range.from, to: range.to }), selectGrid.of(range)],
       userEvent: 'select'
     })
-    if (!edit) view.focus()
+    view.focus()
   }
 
   private holderAt(from: number): HTMLElement | undefined {
@@ -180,6 +186,7 @@ class TableControls {
   }
 
   private key = (event: KeyboardEvent): void => {
+    if (!isTableInput(this.view, event)) return
     const { state } = this.view
     const current = this.current()
     if (!current || event.isComposing) return
@@ -227,21 +234,24 @@ class TableControls {
   }
 
   private copy = (event: ClipboardEvent): void => {
+    if (!isTableInput(this.view, event)) return
     const { state } = this.view
     const range = state.field(gridRange)
     const table = range && readGrid(state, range)
     if (!range || !table || !event.clipboardData) return
     stop(event)
     event.clipboardData.setData('text/plain', copyGrid(table, range))
+    event.clipboardData.setData(gridType, '1')
     if (event.type === 'cut') this.apply(formatGrid(state, range, ''))
   }
 
   private paste = (event: ClipboardEvent): void => {
+    if (!isTableInput(this.view, event)) return
     const range = this.current()
     const text = event.clipboardData?.getData('text/plain')
     if (!range || text === undefined || !text || event.clipboardData?.files.length) return
     const sheet = /<table\b/i.test(event.clipboardData?.getData('text/html') ?? '')
-    if (!this.view.state.field(gridRange) && !text.includes('\t') && !sheet) return
+    if (!this.view.state.field(gridRange) && !text.includes('\t') && !sheet && !event.clipboardData?.types.includes(gridType)) return
     stop(event)
     this.put(range, parseClipboard(text))
   }

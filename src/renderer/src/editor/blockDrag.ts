@@ -182,10 +182,11 @@ class BlockDrag {
     const editor = view.dom.getBoundingClientRect()
     const line = view.lineBlockAt(hovered.from)
     const lineHeight = Math.min(line.height, view.defaultLineHeight)
-    // Beside the text column where the window leaves room, so the handle
-    // never covers the start of a line; otherwise in the line's padding, clear
-    // of its outer edge, where a click puts the cursor at the line's start.
-    let left = content.left - editor.left >= 24 ? content.left - 22 : content.left + 5
+    // The line numbers sit immediately before the text column. Keep the
+    // handle outside both, or in the line's padding when the margin is narrow.
+    const gutter = view.contentDOM.previousElementSibling
+    const edge = gutter?.classList.contains('cm-gutters') ? gutter.getBoundingClientRect().left : content.left
+    let left = edge - editor.left >= 24 ? edge - 22 : content.left + 5
     if (hovered.block.kind === 'item') {
       const marker = view.coordsAtPos(hovered.from + hovered.block.indent)
       if (marker) left = marker.left - 20

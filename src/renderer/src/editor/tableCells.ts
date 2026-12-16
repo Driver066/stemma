@@ -157,6 +157,14 @@ const pendingPoints = new WeakMap<EditorView, { x: number; y: number }>()
 /** The table shown with cells to edit in each note, at most one. */
 const hosts = new WeakMap<EditorView, CellHost>()
 
+/** The note and its nested cell editor share grid shortcuts, but their panels do not. */
+export function isTableInput(view: EditorView, event: Event): boolean {
+  // Chromium may target a line inside the editable element for copy and paste.
+  if (!(event.target instanceof Element)) return false
+  const input = event.target.closest('[contenteditable], input, textarea, select, button')
+  return input === view.contentDOM || input === hosts.get(view)?.editor?.contentDOM
+}
+
 const inlineLanguages = new WeakMap<Language, Language>()
 
 /**
@@ -872,12 +880,12 @@ export function revealCell(view: EditorView, element: HTMLElement): void {
   })
 }
 
-function startCell(
+export function startCell(
   view: EditorView,
   table: CellTable,
   row: number,
   column: number,
-  caret: 'start' | 'end',
+  caret: 'start' | 'end' | 'all',
   point?: { x: number; y: number }
 ): boolean {
   // Adding cells to a short row can move the table's end but not its last line number.

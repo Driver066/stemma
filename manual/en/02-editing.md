@@ -139,11 +139,12 @@ Tables show as a grid in Live Preview, and you edit them right in their cells, a
 - The toolbar names the columns that alignment affects, including headers and cells outside the selection. Reset removes the colons in the separator. Format Table Source only lines up spaces.
 - B, I and H toggle bold, italic and highlighting. Delete clears contents without dropping rows or columns. Cmd+Z undoes the whole edit.
 - Copy, cut and paste keep the grid shape when moving data to or from Excel. A single value fills the selection. Pasting several cells overwrites from the top left of one rectangle, adding rows and columns if needed. Stemma asks before replacing data outside your selection. Right-click to transpose on paste or copy as a Markdown table.
+- To copy part of a column, drag over the cells, copy, then click the first destination cell and paste. An empty cell at the end clears the corresponding destination.
 
 ### Fill, sort and summarize
 
 - Click + at the right or bottom to add a column or row. Drag a handle to move a column or body row. Select a column and click ↑ or ↓ to sort whole rows, keeping the heading fixed and blanks last.
-- Drag the blue square at the bottom right of a cell down or right to copy. Start with two cells to extend a pattern of numbers, labels or dates such as 2026-03-01. Alt-drag always copies. Fill down continues to the bottom.
+- Drag the blue square at the bottom right of a cell down or right to copy. Select two or more numbers, labels or dates with a constant step to continue the pattern. Uneven steps repeat the selected block. Alt-drag always copies. Fill down continues to the bottom.
 - The summary beside the toolbar counts filled, empty and distinct values per column, excluding the header. Numeric columns also show sum, mean, minimum and maximum. Click a result to copy it. Summaries are temporary.
 
 ### Analyze readings and use Flash fill
