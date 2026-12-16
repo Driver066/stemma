@@ -5,7 +5,7 @@ import type { ValueScope } from '../../../shared/check/scope'
 import { evaluateMath, quantitiesIn, solveLedTo } from '../../../shared/formulas/calculate'
 import type { Known, MathResult } from '../../../shared/formulas/calculate'
 import { splitMath } from '../../../shared/check/structure'
-import { callsDefined, definedFunctions, inlineFunctions, quantitiesCalled, usesVariable } from '../../../shared/symbolic'
+import { callsDefined, definedFunctions, inlineFunctions, positiveBefore, quantitiesCalled, usesVariable } from '../../../shared/symbolic'
 import { lawsIn, numberLatex, solveProbability, withProbabilities } from '../../../shared/stats/evaluate'
 import type { ProbabilityWork } from '../../../shared/stats/evaluate'
 import type { FunctionDefinition } from '../../../shared/symbolic'
@@ -151,7 +151,8 @@ export function evaluateAtCursor(
   }
   // Where the formula is, which need not be in mathItems, as a block whose closing $$ is not typed yet.
   const place = scope === 'file' ? { section: 0 } : placeOf(state, math.from)
-  const before = visibleBefore(scoped(mathItems(state), scope), math.from, place).map((item) => item.latex)
+  const items = scoped(mathItems(state), scope)
+  const before = visibleBefore(items, math.from, place).map((item) => item.latex)
   const significant = countsSignificantFigures(state.sliceDoc(0, Math.min(state.doc.length, FRONT_MATTER_READ)))
   const assigning = (texts: string[]): string[] => texts.filter((text) => /=|\\approx|\\coloneqq|\\equiv/.test(text))
   const ledKnown = led && quantitiesIn([...before, ...assigning([earlier[0], led.before])])
@@ -184,11 +185,18 @@ export function evaluateAtCursor(
     : withProbabilities(source, laws, chances)
   if (chance && 'failure' in chance) return { result: { kind: 'failure', reason: 'probability', problem: chance }, change: null, known: plainKnown, expression: '', significant }
   if (chance && !chanceSolved) source = chance.text
-  const solved = chanceSolved ? null : led && ledKnown ? solveLedTo(using(solving)(led.equation), source, ledKnown, { significant }) : null
-  const inlined = using(defined)
+  // A function can take the same value at both x and -x. Keep both inputs unless the note says x > 0.
+  const optionsFor = (original: string, expanded: string) => {
+    if (original === expanded) return { significant }
+    const positive = positiveBefore(items, math.from, place)
+    return { significant, acceptRoot: (name: string, value: number) => value > 0 || !positive.includes(name) }
+  }
+  const equation = led && !chanceSolved ? using(solving)(led.equation) : null
+  const solved = led && ledKnown && equation ? solveLedTo(equation, source, ledKnown, optionsFor(led.equation, equation)) : null
   // Its own value, figures and all, left out of what SymPy is given too.
   const known = solved ? solved.known : quantitiesIn([...before, ...assigning(earlier)])
-  const result = chanceSolved && chance ? evaluateMath(chance.text, known, { significant }) : (solved?.result ?? evaluateMath(inlined(source), known, { significant }))
+  const expanded = using(defined)(source)
+  const result = chanceSolved && chance ? evaluateMath(chance.text, known, { significant }) : (solved?.result ?? evaluateMath(expanded, known, optionsFor(source, expanded)))
   // What is worked out: the last side, before a relation the line ends with.
   const expression = splitMath(source.replace(/(?:=|\\approx)\s*$/, '')).statements.at(-1)?.sides.at(-1)?.text.trim() ?? ''
   if (result.kind !== 'value' && result.kind !== 'solved') return { result, change: null, known, expression, significant }
