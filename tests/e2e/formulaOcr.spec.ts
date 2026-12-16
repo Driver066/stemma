@@ -214,7 +214,8 @@ class TextFormulaOCR:
 `)
     await dialog.locator('.ocr-missing-actions button').first().click()
     await expect(dialog.getByRole('textbox')).toHaveValue('$y_1$ and $y_2$')
-    await page.keyboard.press('Escape')
+    // The result receives focus on the next frame. Close independently of keyboard focus.
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(dialog).toBeHidden()
     await command('settings')
     await page.getByRole('tab', { name: 'Math' }).click()
