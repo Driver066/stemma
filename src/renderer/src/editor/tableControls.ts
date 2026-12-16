@@ -2,6 +2,7 @@ import { EditorView, ViewPlugin } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
 import type { TransactionSpec } from '@codemirror/state'
 import type { Align } from '../../../shared/tableFormat'
+import { GridAnalysis } from './gridAnalysis'
 import { button, columnName, GridActions, summaryBox } from './gridActions'
 import { t } from '../i18n'
 import { cellTable, editCells } from './tableCells'
@@ -40,11 +41,13 @@ class TableControls {
   private readonly events = new AbortController()
   private frame = 0
   private readonly actions: GridActions
+  private readonly analysis: GridAnalysis
   private drag: GridRange | null = null
   private hover: GridRange | null = null
   private painted: Element[] = []
 
   constructor(readonly view: EditorView) {
+    this.analysis = new GridAnalysis(view)
     this.actions = new GridActions(view)
     this.overlay.className = 'table-tools'
     this.overlay.onmousedown = (event) => event.preventDefault()
@@ -66,6 +69,7 @@ class TableControls {
   }
 
   destroy(): void {
+    this.analysis.close()
     this.actions.cancel()
     this.events.abort()
     cancelAnimationFrame(this.frame)
@@ -365,6 +369,7 @@ class TableControls {
     const y = below + combined < clip.bottom ? below : Math.max(clip.top, above - combined + bar.offsetHeight)
     bar.style.top = y + 'px'
     if (summary) summary.style.top = y + bar.offsetHeight + 4 + 'px'
+    this.analysis.place(this.overlay, grid, clip)
   }
 
   private toolbar(range: GridRange, selected: boolean): HTMLElement {
@@ -405,6 +410,12 @@ class TableControls {
     if (table && !range.extra.length && bounds(range).top > 0 && bounds(range).bottom < table.rows.length - 1) {
       bar.append(button(t('grid.fillDown'), t('grid.fillDown'), (event) =>
         this.actions.fill(range, true, table.rows.length - 1, event.altKey)))
+    }
+    if (selected && columns.length === 1) {
+      bar.append(button(t('grid.analyze'), t('grid.analyze'), () => {
+        this.analysis.toggle(range)
+        this.schedule()
+      }))
     }
     return bar
   }

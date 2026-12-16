@@ -1,5 +1,6 @@
 import type { EditorView } from '@codemirror/view'
 import type { Table } from '../../../shared/tableFormat'
+import { measurements } from '../../../shared/tableAnalysis'
 import { fillSeries, moveAxis, sortBody, summarize } from '../../../shared/tableSeries'
 import type { Summary } from '../../../shared/tableSeries'
 import { getLocale, t } from '../i18n'
@@ -36,10 +37,15 @@ export function summaryBox(view: EditorView, range: GridRange): HTMLElement | nu
   for (const c of columns) {
     const values = table.rows.slice(1).flatMap((row, i) => contains(range, i + 1, c) ? [row[c]] : [])
     if (!values.length) continue
+    const data = measurements(table.rows[0][c], values)
     const info = summarize(values)
+    if (data) {
+      const converted = summarize(data.values.map(String))
+      Object.assign(info, converted, { empty: info.empty })
+    }
     const line = document.createElement('div')
     const heading = document.createElement('b')
-    heading.textContent = columnName(c)
+    heading.textContent = columnName(c) + (data?.unit ? ' · ' + data.unit : '')
     line.append(heading)
     for (const key of Object.keys(info) as (keyof Summary)[]) {
       if (key === 'empty' && !info[key]) continue

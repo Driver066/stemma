@@ -145,6 +145,13 @@ Tables show as a grid in Live Preview, and you edit them right in their cells, a
 - Drag the blue square at the bottom right of a cell down or right to copy. Start with two cells to extend a pattern of numbers, labels or dates such as 2026-03-01. Alt-drag always copies. Fill down continues to the bottom.
 - The summary beside the toolbar counts filled, empty and distinct values per column, excluding the header. Numeric columns also show sum, mean, minimum and maximum. Click a result to copy it. Summaries are temporary.
 
+### Analyze readings and use Flash fill
+
+- Select one column or part of it and click Analyze. The plot follows nonblank readings in row order. The dashed line is the mean. Click a result to copy it. Put a unit in the header, as in Period (s), or after a reading, as in 2520 ms. Summaries and sorting use the header unit or the first reading’s unit. Unknown or incompatible units prevent numeric analysis, as do bare numbers mixed with units without a header unit.
+- The panel gives the median, sample variance and sample standard deviation. For independent repeated measurements, the type A standard uncertainty of the mean is $s/\sqrt{n}$, with $n-1$ in the denominator of the sample variance. Variance, deviation and uncertainty require two or more readings.
+- Conditional formatting previews maxima, minima, above-mean values or duplicates. Highlight matches writes static `==…==` marks to the matching cells. Charts, rules and calculations stay out of the file.
+- Flash fill splits measurements into their original values and units, preserving precision. To extract numbers or delimited fields, enter an example in the column immediately to the right, select that target column and click Analyze. Check the preview before applying. Existing values are preserved.
+
 ## Find and replace
 
 Cmd/Ctrl+F finds in the file in front. The find bar can match case, whole words or a regular expression, and replace. To search many files, see [Organizing notes](16-organizing.md#search); to replace in many files, see [Replace in files](16-organizing.md#replace-in-files).
