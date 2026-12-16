@@ -148,6 +148,8 @@ test('edits cells with the keys of Jupyter', async () => {
   await expect(page.locator('.nb-cell')).toHaveCount(5)
   // A double-click shows the source of a Markdown cell again.
   await cellAt(3).locator('.nb-markdown').dblclick()
+  await expect(cellAt(3).locator('.cm-math-inline annotation')).toHaveText('v = g t')
+  await cellAt(3).locator('.cm-math-inline .katex-html').click()
   await expect(cellAt(3).locator('.cm-content')).toHaveText('Speed is $v = g t$.')
   await page.keyboard.press('Escape')
 
@@ -386,4 +388,26 @@ test('the Jupyter menu runs up to the selected cell, and restarts and runs every
   await cell('old').click()
   await menu('run')
   await expect(cell('old').locator('.nb-count')).toHaveText('[1]', { timeout: 60_000 })
+})
+
+test('keeps the heading font and previews math while editing a Markdown cell', async () => {
+  await page.evaluate(() => window.stemma.settings.update({
+    fonts: { latin: 'theme', cjk: 'theme', heading: 'smiley', code: 'theme' }
+  }))
+  await openNotebook()
+  const intro = cell('intro')
+  const heading = intro.locator('h1')
+  await expect(heading).toHaveCSS('font-family', /Smiley Sans/)
+  await heading.dblclick()
+  await expect(intro.locator('.cm-math-inline annotation')).toHaveText('d = \\frac{1}{2} g t^2')
+  await intro.locator('.cm-math-inline .katex-html').click()
+  const tooltip = intro.locator('.cm-math-tooltip annotation')
+  await expect(tooltip).toHaveText('d = \\frac{1}{2} g t^2')
+  await page.keyboard.type('x')
+  await expect(tooltip).toContainText('x')
+  await page.keyboard.press(`${modifier}+z`)
+  await page.keyboard.press('Shift+Enter')
+  await expect(heading).toHaveCSS('font-family', /Smiley Sans/)
+  await expect(intro.locator('.nb-markdown .katex')).toBeVisible()
+  expect((await stored()).cells[0].source).toEqual(NOTEBOOK.cells[0].source)
 })
