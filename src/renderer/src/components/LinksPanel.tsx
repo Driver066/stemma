@@ -1,3 +1,5 @@
+import { ensureSyntaxTree } from '@codemirror/language'
+import { EditorState, StateEffect } from '@codemirror/state'
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, TextQuote } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
@@ -11,12 +13,15 @@ import { macrosVersion } from '../../../shared/mathMacros'
 import { baseName, splitExtension } from '../../../shared/paths'
 import { fillStructures } from '../chemistry/structurePictures'
 import { calloutLook, defaultTitle, subscribeCalloutKinds } from '../editor/callouts'
+import { equationField } from '../editor/equationNumbers'
+import { languageSupport } from '../editor/languages'
 import { describeError } from '../errors'
 import { createChannel } from '../events'
-import { documentText, subscribeStatus } from '../editor/registry'
+import { documentText, editorViewAt, subscribeStatus } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
 import { getLocale, t, useLocale } from '../i18n'
 import { fileListChanges, fileVersion, workspaceFiles } from '../links/fileIndex'
+import type { RenderContext } from '../print/renderNote'
 import { renderNote } from '../print/renderNote'
 import { useSettings } from '../settings'
 import { FileIcon } from './FileIcon'
@@ -226,12 +231,59 @@ const inputsChanged = (): void => {
 fileListChanges.subscribe(inputsChanged)
 subscribeCalloutKinds(inputsChanged)
 
-function contextHtml(path: string, place: LinkPlace): string {
+type Equations = Pick<RenderContext, 'equationLabels' | 'equationDisplay'>
+type EquationsFor = (place: LinkPlace) => Equations
+type EquationCache = Map<string, Promise<EquationsFor>>
+
+/** Number a source note once, including formulas before and after the excerpt. */
+async function noteEquations(path: string): Promise<EquationsFor> {
+  let state = editorViewAt(path)?.state
+  if (!state?.field(equationField, false)) {
+    const text = documentText(path) ?? (await window.stemma.fs.read(path)).content
+    state = EditorState.create({ doc: text, extensions: await languageSupport('markdown') })
+    // No editor view will finish parsing a long note in the background.
+    while (!ensureSyntaxTree(state, state.doc.length, 20)) await new Promise((resolve) => setTimeout(resolve, 0))
+    state = state.update({ effects: StateEffect.appendConfig.of(equationField) }).state
+  }
+  const { index, plan } = state.field(equationField)
+  const { doc } = state
+  return (place) => {
+    if (place.line > doc.lines || !place.contextHits.length) return {}
+    // The first hit is the same point in the full document and the excerpt.
+    // CodeMirror and the excerpt both use LF, including on Windows.
+    const start = doc.line(place.line).from + place.column - place.contextHits[0][0]
+    const end = start + place.context.length
+    const display: string[] = []
+    for (const [at, i] of index) if (start <= at && at < end) display.push(plan.display[i])
+    return { equationLabels: plan.labels, equationDisplay: display }
+  }
+}
+
+function useEquations(cache: EquationCache, path: string, place: LinkPlace): Equations | undefined {
+  const [equations, setEquations] = useState<Equations>()
+  useEffect(() => {
+    setEquations(undefined)
+    if (!/\$\$|\\(?:eq)?ref\s*\{/.test(place.context)) return
+    let current = true
+    const pending = cache.get(path) ?? noteEquations(path)
+    cache.set(path, pending)
+    // A source can disappear after the search. Keep the excerpt in that case.
+    void pending.then((resolve) => {
+      if (current) setEquations(resolve(place))
+    }, () => {})
+    return () => { current = false }
+  }, [cache, path, place])
+  return equations
+}
+
+function contextHtml(path: string, place: LinkPlace, equations?: Equations): string {
   // The interface language (callout titles, chemistry words) and the user's math commands are part of how it renders.
   const key = `${getLocale()}\u0000${macrosVersion()}\u0000${path}\u0000${JSON.stringify(place.contextHits)}\u0000${place.context}`
-  let html = renderedContexts.get(key)
+  // A change outside an excerpt can renumber it without changing its text.
+  let html = equations ? undefined : renderedContexts.get(key)
   if (html === undefined) {
     html = renderNote(markHits(place.context, place.contextHits), {
+      ...equations,
       notePath: path,
       files: workspaceFiles(),
       calloutLook,
@@ -241,7 +293,7 @@ function contextHtml(path: string, place: LinkPlace): string {
       .replace(/\uE010/g, '<mark class="links-hit">')
       .replace(/\uE011/g, '</mark>')
     if (renderedContexts.size > 400) renderedContexts.clear()
-    renderedContexts.set(key, html)
+    if (!equations) renderedContexts.set(key, html)
   }
   return html
 }
@@ -276,7 +328,8 @@ function markQuery(root: HTMLElement, query: string): void {
 }
 
 /** The lines around a place, rendered as the note reads. */
-function ContextPreview({ path, place, query }: { path: string; place: LinkPlace; query: string }) {
+function ContextPreview({ path, place, query, cache }: { path: string; place: LinkPlace; query: string; cache: EquationCache }) {
+  const equations = useEquations(cache, path, place)
   const ref = useRef<HTMLDivElement>(null)
   // Rendered again when the user's math commands or the interface language change (both are in the cache's key).
   const { mathMacros } = useSettings()
@@ -284,7 +337,7 @@ function ContextPreview({ path, place, query }: { path: string; place: LinkPlace
   // And when files, pictures or kinds of callout change.
   const [inputs, setInputs] = useState(0)
   useEffect(() => renderInputs.subscribe(() => setInputs((count) => count + 1)), [])
-  const html = useMemo(() => contextHtml(path, place), [path, place, mathMacros, locale, inputs])
+  const html = useMemo(() => contextHtml(path, place, equations), [path, place, equations, mathMacros, locale, inputs])
   useLayoutEffect(() => {
     const element = ref.current
     if (!element) return
@@ -311,6 +364,7 @@ function Section(props: { title: string; count: number; children: React.ReactNod
 }
 
 interface PlacesProps {
+  cache: EquationCache
   group: Group
   collapsed: boolean
   context: boolean
@@ -320,7 +374,7 @@ interface PlacesProps {
   onOpenNote(): void
 }
 
-function Places({ group, collapsed, context, query, onToggle, onOpen, onOpenNote }: PlacesProps) {
+function Places({ cache, group, collapsed, context, query, onToggle, onOpen, onOpenNote }: PlacesProps) {
   const keyOpen = (place: LinkPlace) => (event: ReactKeyboardEvent) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
@@ -362,7 +416,7 @@ function Places({ group, collapsed, context, query, onToggle, onOpen, onOpenNote
             onClick={clickOpen(place)}
             onKeyDown={keyOpen(place)}
           >
-            {context ? <ContextPreview path={group.placesIn} place={place} query={query} /> : <LinePreview place={place} query={query} />}
+            {context ? <ContextPreview cache={cache} path={group.placesIn} place={place} query={query} /> : <LinePreview place={place} query={query} />}
           </div>
         ))}
     </div>
@@ -376,6 +430,8 @@ export function LinksPanel({ active, activePath, onOpenFile }: LinksPanelProps) 
   const state = useBacklinks(activePath, active)
   const outgoing = useOutgoing(activePath, active)
   const result = state.kind === 'done' ? state.result : null
+  const { equationNumbers } = useSettings()
+  const cache: EquationCache = useMemo(() => new Map(), [result, outgoing, equationNumbers])
   const [query, setQuery] = useState('')
   const [context, setContext] = useStoredFlag('stemma.links.context')
   const [allCollapsed, setAllCollapsed] = useStoredFlag('stemma.links.collapsed')
@@ -423,6 +479,7 @@ export function LinksPanel({ active, activePath, onOpenFile }: LinksPanelProps) 
       return (
         <Places
           key={group.path}
+          cache={cache}
           group={group}
           collapsed={isCollapsed(key)}
           context={context}
