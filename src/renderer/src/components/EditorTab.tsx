@@ -7,7 +7,7 @@ import type { MouseEvent } from 'react'
 import type { ContextMenuItem } from '../../../shared/api'
 import { baseName } from '../../../shared/paths'
 import { accelerator } from '../../../shared/shortcuts'
-import { copyPath, notices, openPathInView, renamePath, revealInTree, trashPath } from '../fileOps'
+import { copyPaths, notices, openPathInView, renamePath, revealInTree, trashPaths } from '../fileOps'
 import { viewerFor } from './FileViewers'
 import { useDocumentStatus } from '../hooks'
 import { attachTabPreview } from '../editor/linkPreview'
@@ -252,13 +252,13 @@ async function showTabMenu(
       void window.stemma.fs.reveal(path)
       break
     case 'copy-path':
-      copyPath(path, true)
+      copyPaths([path], true)
       break
     case 'copy-relative-path':
-      copyPath(path, false)
+      copyPaths([path], false)
       break
     case 'trash':
-      void trashPath(path)
+      void trashPaths([path])
       break
   }
 }

@@ -7,6 +7,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | 快捷键 | 作用 |
 | --- | --- |
 | Cmd+N | 新建文件 |
+| 文件树中 Shift+单击或 Shift+↑/↓ | 连选可见的文件和文件夹。按 Esc 只保留焦点所在行。 |
 | Cmd+Shift+N | 新建窗口 |
 | Cmd+Opt+Shift+T（Windows 和 Linux：Ctrl+Alt+Shift+T） | [快速记录](25-tasks.md#快速记录)待办，在任何应用里都能用；可以在「设置 > 通用」里换键 |
 | Cmd+O | 打开文件夹 |

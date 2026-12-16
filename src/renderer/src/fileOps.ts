@@ -199,42 +199,53 @@ export function setWorkspaceRoot(root: string | null): void {
   workspaceRoot = root
 }
 
-/**
- * Copies a workspace path to the clipboard: as it is, relative to the open
- * folder, or as the system writes the whole path.
- */
-export function copyPath(path: string, absolute: boolean): void {
-  let text = path
-  if (absolute && workspaceRoot !== null) {
-    const windows = window.stemma.platform === 'win32'
-    const separator = windows ? '\\' : '/'
-    const root = workspaceRoot.replace(/[\\/]+$/, '')
-    text = path === '' ? root : `${root}${separator}${windows ? path.replace(/\//g, '\\') : path}`
+/** Move in order so that each move sees the previous one's link updates. */
+export async function movePaths(paths: string[], dir: string): Promise<void> {
+  const root = workspaceRoot
+  for (const path of paths) {
+    if (root !== workspaceRoot) return
+    const error = await movePath(path, joinPath(dir, baseName(path)))
+    if (error !== null) {
+      notices.publish(paths.length > 1 ? `${path}: ${error}` : error)
+      return
+    }
   }
+}
+
+/** Copies one workspace path per line, relative to the open folder or absolute. */
+export function copyPaths(paths: string[], absolute: boolean): void {
+  const windows = window.stemma.platform === 'win32'
+  const root = workspaceRoot?.replace(/[\\/]+$/, '')
+  const text = paths.map((path) => {
+    if (!absolute || root === undefined) return path
+    if (path === '') return root
+    return windows ? `${root}\\${path.replace(/\//g, '\\')}` : `${root}/${path}`
+  }).join('\n')
   void navigator.clipboard.writeText(text).then(
     () => toasts.publish(t('tree.pathCopied')),
     (error: unknown) => notices.publish(describeError(error))
   )
 }
 
-/** Moves a file or folder to the trash after asking, and closes its tabs. */
-export async function trashPath(path: string): Promise<void> {
-  // A save that is under way, or that starts while the confirmation is
-  // showing, could write the file back after it was deleted. So saving stops
-  // first and only continues if the file stays.
-  const resume = await pauseDocumentsUnder(path)
-  let trashed = false
+/** Ask once for the selection. Only discard edits for entries actually trashed. */
+export async function trashPaths(paths: string[]): Promise<void> {
+  // A save in progress could write a file back after deletion.
+  const resume = await Promise.all(paths.map(pauseDocumentsUnder))
+  const trashed = new Set<string>()
   try {
-    trashed = await window.stemma.fs.trash(path)
+    const result = await window.stemma.fs.trash(paths)
+    for (const path of result.trashed) trashed.add(path)
+    if (result.error) notices.publish(result.error)
   } catch (error) {
     notices.publish(describeError(error))
   }
-  if (!trashed) {
-    resume()
-    return
-  }
-  // Unsaved edits belong to a file that is now in the trash.
-  discardDocumentsUnder(path)
-  tabs()?.closePath(path)
-  diskChanges.publish([path])
+  paths.forEach((path, index) => {
+    if (!trashed.has(path)) {
+      resume[index]()
+      return
+    }
+    discardDocumentsUnder(path)
+    tabs()?.closePath(path)
+  })
+  if (trashed.size > 0) diskChanges.publish([...trashed])
 }

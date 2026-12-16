@@ -14,6 +14,8 @@ Stemma works on a folder. Until one is open, the welcome page has a [getting-sta
 
 - An Obsidian vault opens as it is: the attachment folder, the templates folder and the Callout Manager plugin's settings are read from `.obsidian/`.
 - Click a file in the file tree to open it in the current tab, in place of the file there (as in Obsidian); Cmd/Ctrl-click it, click it with the middle button, or right-click > Open in New Tab to open it in a new tab. A file already open in another tab is brought to the front.
+- To select a range, click the first file or folder, then Shift-click the last. Only visible rows count. Shift-click another row or press Shift+↑/↓ to adjust the range from the same starting point. Esc keeps just the focused row.
+- Drag the selection to a folder in the tree to move it, or right-click a selected row to copy paths (one per line) or move the selection to the Trash. A selected folder takes its contents with it. If the selection contains only files, you can also open them in separate tabs.
 - New file: Cmd/Ctrl+N, or right-click in the file tree. A name without an extension makes a note (`.md`).
 - The icon before each file tells its type: notes, LaTeX, Python, C/C++, notebooks, Mathematica notebooks, chemical structures, data, pictures and so on. A gray TeX icon is a file a LaTeX build leaves beside the `.tex` file (`.aux`, `.toc`, `.synctex.gz`…).
 - Drag a file from the file tree onto the tab bar at the top to open it in a new tab there (dropped on a tab, it takes that tab's place in the row); a file that is open already has its tab moved there. Dropped into the text of a note, it is linked instead.

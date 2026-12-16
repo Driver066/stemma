@@ -7,6 +7,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | Keys | Do |
 | --- | --- |
 | Cmd+N | New file |
+| Shift+click or Shift+↑/↓ in the file tree | Select a range of visible files and folders. Esc keeps only the focused row. |
 | Cmd+Shift+N | New window |
 | Cmd+Opt+Shift+T (Windows and Linux: Ctrl+Alt+Shift+T) | [Quick capture](25-tasks.md#quick-capture) of a task, from any app; the key can be changed in Settings > General |
 | Cmd+O | Open a folder |
