@@ -424,6 +424,36 @@ test('moves sideways only through the cells the table shows', async () => {
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| x | y! | z |')
 })
 
+test('previews an aliased link while the cursor is in another table cell', async () => {
+  await fs.writeFile(path.join(workspace, '表格练习.md'), '# 示例\n\n练习表的内容\n')
+  await openNote('| 链接 | 说明 |\n| --- | --- |\n| [[表格练习|练习表]] | 带别名 |\n\nlast line\n')
+  await editCell(table().locator('th').first())
+  const preview = page.locator('.link-preview')
+  await table().getByText('练习表', { exact: true }).hover()
+  await page.keyboard.down(mod)
+  await expect(preview).toContainText('练习表的内容')
+  await page.keyboard.up(mod)
+  await expect(active().locator('.cm-content')).toBeFocused()
+  await preview.locator('.link-preview-title').click()
+  await expect(editor('表格练习.md')).toBeVisible()
+})
+
+test('distinguishes neighboring links in a rendered callout table on hover', async () => {
+  await fs.writeFile(path.join(workspace, 'One.md'), '# Intro\n\nFirst part\n\n# Details\n\nDetails only\n')
+  await fs.writeFile(path.join(workspace, 'Two.md'), 'Second note\n')
+  await openNote('> [!info] Table\n> | A | B |\n> | --- | --- |\n> | [[One#Details\\|first]] [second](Two.md) | Other |\n\nlast line\n')
+  await page.evaluate(() => window.stemma.settings.update({ linkPreview: 'hover' }))
+  const preview = page.locator('.link-preview')
+  await table().getByText('first', { exact: true }).hover()
+  await expect(preview.locator('.link-preview-title')).toContainText('Details')
+  await expect(preview).toContainText('Details only')
+  await table().getByText('second', { exact: true }).hover()
+  await expect(preview).toContainText('Second note')
+  await page.mouse.move(0, 0)
+  await expect(preview).toHaveCount(0)
+  await expect(active()).toHaveCount(0)
+})
+
 test('numbers footnotes and previews links in the cell being edited, as in the note', async () => {
   await fs.writeFile(path.join(workspace, 'Other.md'), '# Other\n\nOther text here\n')
   await openNote('| A | B |\n| --- | --- |\n| v[^s] see [[Other]] | z |\n\nlast line\n\n[^s]: The source.\n')

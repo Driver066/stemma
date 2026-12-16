@@ -40,6 +40,8 @@ export interface RenderContext {
   calloutLook(kind: string): { color: string; icon: string }
   /** The title of a callout that does not give one. */
   calloutTitle(kind: string): string
+  /** Keep the targets of typeset links for hover previews in the editor. */
+  previewLinks?: boolean
   /** The picture of an `attachment:` address, for a notebook's Markdown cell. */
   attachment?(name: string): string | null
   /**
@@ -293,10 +295,15 @@ export function renderNote(text: string, context: RenderContext): string {
     const shown = isTexReference(shownText) ? tex(`\\text{${shownText}}`, false) : escape(shownText)
     return `<span class="equation-ref${labels().has(name) ? '' : ' equation-ref-missing'}">${shown}</span>`
   }
+  const internalLink = (link: WikiLink, shown: string): string => {
+    const target = context.previewLinks ? ` data-wiki-target="${escape(link.target)}"` : ''
+    const heading = context.previewLinks && link.heading ? ` data-wiki-heading="${escape(link.heading)}"` : ''
+    return `<span class="internal-link"${target}${heading}>${escape(shown)}</span>`
+  }
   md.renderer.rules.wiki_link = (tokens, index) => {
     const { link } = tokens[index].meta as { link: WikiLink }
     const shown = link.alias || [link.target, link.heading].filter(Boolean).join(' › ')
-    return `<span class="internal-link">${escape(shown)}</span>`
+    return internalLink(link, shown)
   }
   md.renderer.rules.wiki_embed = (tokens, index) => {
     const { link } = tokens[index].meta as { link: WikiLink }
@@ -313,7 +320,7 @@ export function renderNote(text: string, context: RenderContext): string {
       const alt = link.alias !== null && imageSize(link.alias) === null ? link.alias : link.target
       return drawingTag(path, alt, link.alias)
     }
-    return `<span class="internal-link">${escape(link.alias || link.target)}</span>`
+    return internalLink(link, link.alias || link.target)
   }
   const defaultImage = md.renderer.rules.image!
   md.renderer.rules.image = (tokens: Token[], index, options, env, self) => {

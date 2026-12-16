@@ -32,6 +32,13 @@ describe('rendering a note for print', () => {
     expect(html).toContain('<img src="stemma-file://workspace/attachments/graph.png" alt="graph" style="width:60px">')
   })
 
+  it('keeps escaped targets only for interactive table previews', () => {
+    const source = '| Note |\n| --- |\n| [[A & B#Say "hi"|alias]] |'
+    const html = renderNote(source, { ...context, previewLinks: true })
+    expect(html).toContain('data-wiki-target="A &amp; B" data-wiki-heading="Say &quot;hi&quot;">alias</span>')
+    expect(render(source)).not.toContain('data-wiki-')
+  })
+
   it('draws `---` under the title of a callout as a rule', () => {
     expect(render('> [!tip] 笔记\n> ---\n> body')).toMatch(/<span>笔记<\/span><\/div>\n<hr>\n<p>body<\/p>\n<\/div>/)
     expect(render('> [!tip]\n> body\n> ---')).toMatch(/<span>Tip<\/span><\/div>\n<h2>body<\/h2>\n<\/div>/)
