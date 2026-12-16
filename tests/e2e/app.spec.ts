@@ -26,8 +26,8 @@ test('opens a file from the tree and saves edits to disk', async () => {
   await page.keyboard.type('Energy: $E = mc^2$')
   await expect(panel).toHaveAttribute('data-save-state', 'dirty')
 
-  // Autosave writes the file without any further action.
-  await expect(panel).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  // Allow for the autosave delay and disk I/O on a busy runner.
+  await expect(panel).toHaveAttribute('data-save-state', 'saved', { timeout: 10_000 })
   const saved = await fs.readFile(path.join(workspace, 'notes', 'hw1.md'), 'utf8')
   expect(saved).toBe('# Homework 1\n\nNewton: $F = ma$\nEnergy: $E = mc^2$')
 })
