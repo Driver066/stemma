@@ -1,13 +1,14 @@
 import { autocompletion, pickedCompletion } from '@codemirror/autocomplete'
 import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete'
 import { syntaxTree } from '@codemirror/language'
-import { EditorState } from '@codemirror/state'
+import { EditorState, Prec } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
-import type { EditorView } from '@codemirror/view'
+import { keymap, type EditorView } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { headingsOf, isNote, resolveWikiTarget, suggestLinkTargets, wikiTargetFor } from '../../../shared/links'
 import { baseName, parentDir } from '../../../shared/paths'
-import { workspaceFiles } from '../links/fileIndex'
+import { fileExists, workspaceFiles } from '../links/fileIndex'
+import { shownCompletion } from './completionRanking'
 import { documentText } from './registry'
 import { notePath, wholeNote } from './notePath'
 
@@ -50,20 +51,26 @@ function insertTarget(view: EditorView, completion: Completion, from: number, to
   })
 }
 
-function fileOptions(query: string, from: string): Completion[] {
+const fileTargets = new WeakMap<Completion, { file: string; start: number }>()
+
+function fileOptions(query: string, from: string, start: number): Completion[] {
   const files = workspaceFiles()
   return suggestLinkTargets(query, files)
     .filter((file) => file !== from)
     .map((file) => {
       const name = baseName(file)
-      const text = query.includes('/') ? file.replace(/\.md$/i, '') : wikiTargetFor(file, files)
-      return {
+      const option: Completion = {
         label: isNote(file) ? name.replace(/\.(md|markdown)$/i, '') : name,
         detail: parentDir(file),
         type: isNote(file) ? 'text' : 'file',
-        apply: (view: EditorView, completion: Completion, start: number, end: number) =>
+        apply: (view, completion, start, end) => {
+          const typed = view.state.sliceDoc(start, end)
+          const text = typed.includes('/') ? file.replace(/\.md$/i, '') : wikiTargetFor(file, workspaceFiles())
           insertTarget(view, completion, start, end, text, /^[^\]|#\n]*/)
+        }
       }
+      fileTargets.set(option, { file, start })
+      return option
     })
 }
 
@@ -87,16 +94,20 @@ async function headingOptions(target: string, query: string, state: EditorState)
     }))
 }
 
-export async function wikiLinkCompletion(context: CompletionContext): Promise<CompletionResult | null> {
-  const line = context.state.doc.lineAt(context.pos)
-  const before = context.state.sliceDoc(line.from, context.pos)
+function linkQuery(state: EditorState, pos: number): string | null {
+  const before = state.sliceDoc(state.doc.lineAt(pos).from, pos)
   const match = /!?\[\[([^[\]\n|]*)$/.exec(before)
-  if (!match || inCodeOrMath(context.state, context.pos)) return null
-  const typed = match[1]
+  return match && !inCodeOrMath(state, pos) ? match[1] : null
+}
+
+export async function wikiLinkCompletion(context: CompletionContext): Promise<CompletionResult | null> {
+  const typed = linkQuery(context.state, context.pos)
+  if (typed === null) return null
   const hash = typed.indexOf('#')
   if (hash === -1) {
-    const options = fileOptions(typed, context.state.facet(notePath)())
-    return { from: context.pos - typed.length, options, filter: false }
+    const from = context.pos - typed.length
+    const options = fileOptions(typed, context.state.facet(notePath)(), from)
+    return { from, options, filter: false }
   }
   const query = typed.slice(typed.lastIndexOf('#') + 1)
   const options = await headingOptions(typed.slice(0, hash), query, context.state)
@@ -171,10 +182,32 @@ export const fullWidthClose = EditorState.transactionFilter.of((tr) => {
   return { selection: { anchor: start.head + typed.length }, scrollIntoView: true, userEvent: 'input.type' }
 })
 
+/**
+ * Enter can arrive while CodeMirror still shows the previous list but has
+ * disabled it for the next query. Only take the highlighted file if the
+ * text is still a file target in the same link and still matches that file.
+ */
+function acceptShownFile(view: EditorView): boolean {
+  const option = view.plugin(shownCompletion)?.current
+  if (!option || typeof option.apply !== 'function') return false
+  const target = fileTargets.get(option)
+  const { state } = view
+  if (!target || state.readOnly || state.selection.ranges.length !== 1 || !state.selection.main.empty) return false
+  const { file, start } = target
+  const { head } = state.selection.main
+  const typed = linkQuery(state, head)
+  if (!typed?.trim() || typed.includes('#') || head - typed.length !== start) return false
+  if (!fileExists(file) || suggestLinkTargets(typed, [file]).length === 0) return false
+  option.apply(view, option, start, head)
+  return true
+}
+
 /** Link completion for notes, with or without the rest of completion. */
 export const linkCompletion: Extension = [
   autocompletion({ icons: false, maxRenderedOptions: 60, filterStrict: true }),
   EditorState.languageData.of(() => [{ autocomplete: wikiLinkCompletion }]),
+  shownCompletion,
+  Prec.highest(keymap.of([{ key: 'Enter', run: acceptShownFile }])),
   fullWidthBrackets,
   fullWidthClose
 ]

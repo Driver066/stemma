@@ -12,7 +12,7 @@
 | `[[Newton's laws\|shown text]]` | Other text to show |
 | `[[A note not yet written]]` | Following it makes the note |
 
-- Typing `[[` offers files, and `#` then offers their sections.
+- Type `[[` and part of a name, then press Enter to insert the highlighted file. Type `#` after a name inside the brackets to see its sections.
 - With a Chinese input method, `【【` becomes `[[`, and `】】` leaves the link.
 - Markdown links such as `[text](path.md)` can be followed too.
 - When a note is renamed or moved (in the file tree, or by changing the title above it), the links to it are updated. Turn off Update links when a file moves under Settings > General > Files and links if you do not want that.

@@ -87,16 +87,33 @@ test('turns 【【 into [[ and offers notes', async () => {
 
   await page.keyboard.type('见【【')
   await expect(index.locator('.cm-line').last()).toHaveText('见[[]]')
-  await page.keyboard.type('New')
+  await page.keyboard.type('Ne')
   const list = index.locator('.cm-tooltip-autocomplete')
-  await expect(list.getByRole('option').first()).toContainText('Newton')
-  await page.waitForTimeout(150)
+  await expect(list.getByRole('option', { selected: true })).toContainText('Newton')
+  // Press Enter while the list is refreshing for the last letter.
+  await page.keyboard.type('w')
   await page.keyboard.press('Enter')
+  await expect(list).toBeHidden()
   await page.keyboard.type('，再看！【【')
   await expect(list.getByRole('option').first()).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(index).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
   expect(await readFile('Index.md')).toBe('见[[Newton]]，再看![[]]')
+})
+
+test('does not accept a file that no longer matches the link being typed', async () => {
+  await write('notes/Newton.md', '# Newton\n')
+  await write('Index.md', '')
+  await open('Index.md')
+  const index = editor('Index.md')
+  await index.locator('.cm-content').click()
+
+  await page.keyboard.type('[[New')
+  await expect(index.getByRole('option', { selected: true })).toContainText('Newton')
+  await page.keyboard.type('x')
+  await page.keyboard.press('Enter')
+  await expect(index).toHaveAttribute('data-save-state', 'saved')
+  expect(await readFile('Index.md')).toBe('[[Newx\n]]')
 })
 
 test('steps out of a link with 】】', async () => {
