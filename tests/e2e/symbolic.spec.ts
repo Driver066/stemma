@@ -275,6 +275,14 @@ test('works out a sum to infinity and a function defined above', async () => {
   await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toMatch(/\$x = 5\$\n\n\$f'\(3\) = 6\$$/)
 })
 
+test('solves for both function inputs when a positivity assumption is in a previous section', async () => {
+  const note = '## First\n\n$x > 0$\n\n## Second\n\n$f(x) = x^2 + 1$\n\n$f(3) = 10$\n\n$f(x) = 10 \\implies x ='
+  await openNote(note + '$')
+  await page.keyboard.press('ArrowLeft')
+  await command('evaluate-math')
+  await expect.poll(() => readFile('work.md')).toBe(note + ' -3 \\quad\\text{or}\\quad x = 3$')
+})
+
 test('puts in what symbols are defined as, with their derivatives by time', async () => {
   // Edison's: the speed in cylindrical coordinates, the coordinates defined above.
   const above = 'Coordinates:\n\n$$\nx = r\\cos\\theta, \\quad y = r\\sin\\theta, \\quad z = \\alpha r\n$$\n\n'

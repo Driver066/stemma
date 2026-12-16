@@ -185,6 +185,20 @@ describe('an orbit problem, as Edison wrote it', () => {
 })
 
 describe('an equation with more than one solution', () => {
+  it('keeps both inputs of a defined function unless the input is known to be positive', () => {
+    const fn = '$f(x) = x^2 + 1$\n\n$f(3) = 10$\n\n'
+    const solve = '$f(x) = 10 \\implies x =|$'
+    const earlier = '$x^2 - 5x + 6 = 0 \\quad\\Rightarrow\\quad x = 2 \\quad\\text{or}\\quad x = 3$\n\n'
+    expect(workedOut(earlier + fn + solve)).toBe(' -3 \\quad\\text{or}\\quad x = 3')
+    const sections = '## 1\n\n$x > 0$\n\n## 2\n\n' + fn + solve
+    expect(workedOut(sections)).toBe(' -3 \\quad\\text{or}\\quad x = 3')
+    expect(workedOut(sections, 'file')).toBe(' 3')
+    expect(workedOut(fn + '$f(x) = 1 \\implies x =|$')).toBe(' 0')
+    expect(workedOut(fn + '$10 = f(t) \\implies t \\approx|$')).toBe(' -3 \\quad\\text{or}\\quad t \\approx 3')
+    expect(workedOut(fn + '$x > 0$\n\n' + solve)).toBe(' 3')
+    expect(workedOut(fn + '$x > 0$\n\n$f(x) = 1 \\implies x =|$')).toBe('no-solution')
+  })
+
   it('gives each, and asks for exact forms when the numbers are exact', () => {
     const quadratic = '$$\n-\\frac{9}{2} r^2 + 36 r - 36 = 0 \\quad\\Rightarrow\\quad r =|\n$$'
     expect(workedOut(quadratic)).toBe(' 1.172 \\quad\\text{or}\\quad r = 6.828')

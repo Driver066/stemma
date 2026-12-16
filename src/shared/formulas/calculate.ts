@@ -684,6 +684,13 @@ function failureOf(error: unknown): MathResult {
   throw error
 }
 
+interface EvaluationOptions {
+  significant?: boolean
+  decimal?: boolean
+  /** When solving for a function input, its domain decides which roots to keep. */
+  acceptRoot?: (symbol: string, value: number) => boolean
+}
+
 /**
  * Works out the math that ends at the cursor. `known` holds the values and
  * units the note gave symbols earlier, as `quantitiesIn` finds them; units
@@ -700,7 +707,7 @@ function failureOf(error: unknown): MathResult {
 export function evaluateMath(
   source: string,
   known: Known | ReadonlyMap<string, number>,
-  options: { significant?: boolean; decimal?: boolean } = {}
+  options: EvaluationOptions = {}
 ): MathResult {
   return withSign(source, (text) => evaluateOne(text, known, options))
 }
@@ -734,16 +741,10 @@ function withSign(source: string, work: (text: string) => MathResult): MathResul
   return { ...positive, value: plus.value, text: positive.text.replace(/^(\s*(?:= |\\approx )?)/, `$1${symbol} `) }
 }
 
-/** Whether `x` is nearer 1 than `other`, as solveFor reckons it: positive before negative, then on a log scale. */
-function nearer(x: number, other: number): boolean {
-  const distance = (value: number): number => (value > 0 ? 0 : 1000) + Math.abs(Math.log(Math.abs(value) || 1e-300))
-  return distance(x) < distance(other)
-}
-
 function evaluateOne(
   source: string,
   known: Known | ReadonlyMap<string, number>,
-  options: { significant?: boolean; decimal?: boolean }
+  options: EvaluationOptions
 ): MathResult {
   const note: Known =
     known instanceof Map ? { values: known as Map<string, number>, units: new Map<string, Dimension>() } : (known as Known)
@@ -809,9 +810,11 @@ function evaluateOne(
       const unit = unitOfUnknown(sides, unknown, units)
       // Every solution, as 4 - 2\\sqrt{2} and 4 + 2\\sqrt{2} of `-\\frac{9}{2} r^2 + 36 r - 36 = 0`.
       const { roots, unsure } = solveForEvery(sides, unknown, values)
-      // Of one, the one nearest 1, as before; of a pair ±a, as v of `8 = \\frac{1}{2} v^2`, a, as a speed is.
-      const value = roots.length > 1 ? roots.reduce((best, x) => (nearer(x, best) ? x : best)) : roots[0]
-      if (typeof value !== 'number' || !Number.isFinite(value)) return { kind: 'failure', reason: 'no-solution' }
+      // Without a domain for the roots, keep the usual positive branch for a pair ±a, as for a speed.
+      const each = roots.filter((x) =>
+        options.acceptRoot ? options.acceptRoot(unknown, x) : !(x < 0 && roots.some((y) => y > 0 && Math.abs(x + y) <= 1e-9 * y))
+      )
+      if (!Number.isFinite(each[0])) return { kind: 'failure', reason: 'no-solution' }
       const inEquation = new Set(sides.flatMap((side) => symbolsIn(side)))
       const uncertain = new Map([...uncertainty].filter(([name]) => inEquation.has(name)))
       /** How uncertain the solution at `x` is: each solution of `x^2 - a x + b = 0` moves its own way with a. */
@@ -838,8 +841,6 @@ function evaluateOne(
           ? significanceOf(sides[1 - alone], values, counted).figures
           : Math.min(...sides.map((side) => leastFigures(side, counted)))
       const exactly = !options.significant && !options.decimal && sides.every((side) => exactInput(side, [unknown]))
-      const kept = roots.filter((x) => !(x < 0 && roots.some((y) => y > 0 && Math.abs(x + y) <= 1e-9 * y)))
-      const each = kept.length > 1 ? kept : [value]
       const exacts = each.map((x) => (exactly ? exactLatex(x) : null))
       const results = each.map((x, i) => exacts[i] ?? resultLatex(x, unit, { figures, uncertainty: spreadAt(x), written }))
       const result = results.join(` \\quad\\text{or}\\quad ${symbolLatex(unknown)} ${options.decimal ? '\\approx' : '='} `)
@@ -893,7 +894,7 @@ export function solveLedTo(
   equation: string,
   wanted: string,
   known: Known,
-  options: { significant?: boolean } = {}
+  options: Omit<EvaluationOptions, 'decimal'> = {}
 ): { result: MathResult; known: Known } | null {
   const open = /^(.*?)\s*(?:=|\\approx)\s*$/s.exec(wanted)
   if (!open) return null

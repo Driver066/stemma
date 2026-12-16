@@ -15,6 +15,11 @@ let server: http.Server
 let origin: string
 let filters: string
 
+// The first webview and extension service can take several seconds to start on Windows CI.
+// Only their startup checks need the longer wait.
+if (process.platform === 'win32') test.setTimeout(120_000)
+const startupTimeout = process.platform === 'win32' ? 45_000 : 5_000
+
 const PAGES: Record<string, string> = {
   '/home': '<title>Local home</title>',
   '/': '<title>Start page</title><h1>Start</h1><a id="next" href="/second">Second</a> <a id="popup" href="/second" target="_blank">New tab</a><script src="/ads/banner.js"></script><script src="/app.js"></script>',
@@ -56,7 +61,7 @@ async function newBrowserTab(): Promise<void> {
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', 'new-browser-tab')
   })
-  await expect(page.locator('.editor-tab', { hasText: 'Local home' })).toBeVisible()
+  await expect(page.locator('.editor-tab', { hasText: 'Local home' })).toBeVisible({ timeout: startupTimeout })
 }
 
 /** Runs script in the page of the browser tab whose address starts with `prefix`. */
@@ -160,7 +165,7 @@ test('loads an extension from a folder, runs it in pages, and removes it', async
     dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog
   }, folder)
   await page.getByRole('button', { name: 'Folder…' }).click()
-  await expect(page.getByText('Added Marker.')).toBeVisible()
+  await expect(page.getByText('Added Marker.')).toBeVisible({ timeout: startupTimeout })
   const row = page.locator('.settings-extension')
   await expect(row).toContainText('Marker')
   await expect(row).toContainText('From your computer')

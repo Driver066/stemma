@@ -621,6 +621,19 @@ function rootsNear(f: (x: number) => Residual, guess: number, step = 0.25, every
     }
     previous = { x, y }
   }
+  // For x^2 + 1 = 1, a whole run of samples around zero is within tolerance. Count that run as
+  // one root at zero, not many solutions with a small positive sample chosen in their place.
+  if (every && found.length > MOST_SOLUTIONS && f(0).y === 0) {
+    const hits = new Set(found.map((root) => root.x))
+    let first = sorted.indexOf(0)
+    let last = first
+    while (first > 0 && hits.has(sorted[first - 1])) first--
+    while (last + 1 < sorted.length && hits.has(sorted[last + 1])) last++
+    if (first > 0 && last + 1 < sorted.length && first < last) {
+      const outside = found.filter(({ x }) => x < sorted[first] || x > sorted[last])
+      return [...outside, { x: 0, distance: distanceOf(0), unsure: true }]
+    }
+  }
   return found
 }
 
