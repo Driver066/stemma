@@ -6,10 +6,10 @@ Stemma reads what Obsidian vaults commonly use, the same way in the editor and i
 | --- | --- |
 | `==highlight==` | A highlight |
 | `%%comment%%` | Seen only while editing, left out of exports |
-| `[^1]` and below it `[^1]: text` | A footnote, shown as a raised number; click it to go to the footnote |
+| `[^1]` and below it `[^1]: text` | Click the raised number to go to the footnote. Click the number beside the footnote to return to its first reference. Hold Cmd/Ctrl and hover over either number to preview the destination |
 | `^[inline footnote]` | A footnote written in the text |
 | `#tag` | A tag; typing `#` offers the tags already in the vault |
-| `^block-id` | A block id, so that `[[note#^block-id]]` can link to the block |
+| `^block-id` | Write a block id after a space at the end of a paragraph or on its own line. Type `[[#^` to complete ids in this note or `[[note#^` for another note. |
 | `- [ ] to do`, `- [x] done` | Task lists |
 | `<u>underline</u>`, `<br>`, `<sup>`, `<sub>`, `<span style>` | The usual formatting HTML |
 | `<span style="color: var(--color-red)">` | Colored text: see [Editing notes](02-editing.md#text-color) |

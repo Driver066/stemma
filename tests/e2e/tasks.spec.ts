@@ -223,18 +223,17 @@ test('offers the groups as a #word is typed, in the panel and in the quick captu
   const capture = await openCapture()
   const field = capture.getByRole('textbox', { name: 'Quick capture' })
   await expect(field).toBeFocused()
-  // Complete a group in the middle, then type before the existing suffix.
+  // Completing a group in the middle keeps the caret before the remaining text.
   await field.fill('Read  notes')
   await field.evaluate((input: HTMLInputElement) => input.setSelectionRange(5, 5))
   await capture.keyboard.type('#ph')
   await expect(capture.locator('.quick-capture-suggest').getByRole('option')).toHaveText(['Physics lab'])
   await capture.keyboard.press('Tab')
-  await expect(field).toHaveValue('Read #Physicslab notes')
-  await capture.keyboard.type('new ')
-  await expect(field).toHaveValue('Read #Physicslab new notes')
+  await capture.keyboard.type('lab ')
+  await expect(field).toHaveValue('Read #Physicslab lab notes')
   await expect(capture.locator('.quick-capture-target')).toContainText('To Physics lab')
   const closed = capture.waitForEvent('close')
   await field.press('Enter').catch(() => {})
   await closed
-  await expect(group('Physics lab').locator('.task-row', { hasText: 'Read' })).toBeVisible()
+  await expect(group('Physics lab').locator('.task-row', { hasText: 'Read lab notes' })).toBeVisible()
 })

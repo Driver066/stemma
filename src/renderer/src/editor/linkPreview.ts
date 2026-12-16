@@ -1,4 +1,4 @@
-import { recordEvent } from '../exercises/facts'
+import { recordEvent, recordLink } from '../exercises/facts'
 import { syntaxTree } from '@codemirror/language'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
@@ -6,7 +6,7 @@ import { EditorView, keymap, ViewPlugin } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { workspaceFileUrl } from '../../../shared/api'
-import { codeRange, notebookCell, pdfPage, previewKind } from '../../../shared/filePreview'
+import { codeRange, notebookCell, pdfTarget, previewKind } from '../../../shared/filePreview'
 import { findMarkdownLinks, findWikiLinks, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import { previewRange, sectionRange } from '../../../shared/notePreview'
 import { notebookSection, outlineOf } from '../../../shared/outline'
@@ -17,7 +17,7 @@ import { fileOpens } from '../fileOps'
 import { t } from '../i18n'
 import { buildAfterSave } from '../latex/builds'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
-import { notebookDraw, pdfPageDraw, previewMessage } from '../links/filePreviews'
+import { notebookDraw, pdfDraw, previewMessage } from '../links/filePreviews'
 import type { Draw } from '../links/filePreviews'
 import { openMarkdownLink, openWikiLink } from '../links/openLink'
 import { fillStructures } from '../chemistry/structurePictures'
@@ -30,7 +30,7 @@ import { fileKind } from './languages'
 import type { FileKind } from './languages'
 import { detectLineBreak } from './lineBreaks'
 import { noteCell, notePath } from './notePath'
-import { cellStart, footnoteField, goToDefinition } from './obsidianMarkup'
+import { cellStart, firstFootnoteReference, footnoteField, goToDefinition, goToReference } from './obsidianMarkup'
 import { labeledFormulas } from './equationNumbers'
 import { formulaHtml } from './formulaHtml'
 import { showOnly } from './previewEditor'
@@ -44,9 +44,9 @@ import { appendHeading } from '../headingText'
 /**
  * A preview of what a link leads to, shown in a small floating box while
  * the mouse is over the link: the note (or the section or block the link
- * names), a picture, a structure, a page of a PDF, the cells of a notebook,
+ * names), a picture, a structure, a PDF, the cells of a notebook,
  * a code file (or the function or lines the link names), or the text of a
- * footnote. By default it shows while
+ * footnote or the line that cites it. By default it shows while
  * Cmd (Ctrl on Windows and Linux) is held, as in Obsidian; the settings can
  * make it show on hover alone, or never. A click on its title follows the
  * link.
@@ -62,7 +62,7 @@ const isMac = /Mac/.test(navigator.platform)
 
 /** What the mouse can be over that has a preview. */
 const ANCHORS =
-  '.cm-wikilink, .cm-filelink, .cm-footnote-ref, .cm-footnote-widget-ref, .cm-footnote-widget-inline, .cm-inline-footnote, .cm-equation-ref'
+  '.cm-wikilink, .cm-filelink, .cm-footnote-widget, .cm-footnote-ref, .cm-footnote-def, .cm-inline-footnote, .cm-equation-ref'
 
 /** What a click follows instead of starting to edit. */
 const FOLLOWED = `${ANCHORS}, .cm-link, a`
@@ -90,7 +90,7 @@ interface NotePart {
 }
 
 interface Preview {
-  kind?: 'note' | 'footnote' | 'drawing'
+  kind?: 'note' | 'footnote' | 'footnote-reference' | 'drawing'
   title: string
   /** True if the part of the title after ` › ` is a heading as written, whose math and styles are shown so. */
   heading?: boolean
@@ -168,9 +168,12 @@ async function filePreview(path: string | null, target: string, subpath: string 
     case 'drawing':
       return { kind: 'drawing', title: baseName(path), html: `<img class="drawing-picture" data-drawing-file="${escape(path)}" alt="">`, wide: true, open }
     case 'pdf': {
-      const page = pdfPage(subpath)
-      const pageTitle = subpath ? `${baseName(path)} › ${t('preview.page', { page: String(page) })}` : baseName(path)
-      return { title: pageTitle, draw: pdfPageDraw(path, page), wide: true, open }
+      const pdf = pdfTarget(subpath)
+      const label = pdf.end === undefined
+        ? t('preview.page', { page: String(pdf.page) })
+        : t('preview.pages', { first: String(pdf.page), last: String(pdf.end) })
+      const pageTitle = subpath ? `${baseName(path)} › ${label}` : baseName(path)
+      return { title: pageTitle, draw: pdfDraw(path, pdf), wide: true, open }
     }
     case 'notebook': {
       const text = await readText(path)
@@ -210,7 +213,7 @@ function decoded(text: string): string {
 
 /** The link or footnote node at `pos`. */
 function nodeAt(view: EditorView, pos: number): SyntaxNode | null {
-  const names = new Set(['WikiLink', 'Embed', 'Link', 'Image', 'FootnoteRef', 'InlineFootnote'])
+  const names = new Set(['WikiLink', 'Embed', 'Link', 'Image', 'FootnoteRef', 'FootnoteDefLabel', 'InlineFootnote'])
   for (const side of [1, -1] as const) {
     for (let node: SyntaxNode | null = syntaxTree(view.state).resolveInner(pos, side); node; node = node.parent) {
       if (names.has(node.name)) return node
@@ -220,19 +223,20 @@ function nodeAt(view: EditorView, pos: number): SyntaxNode | null {
 }
 
 /**
- * A footnote's text, shown in an editor of the note it is in when that note
- * is open, which it is when its footnote is pointed at; else as HTML.
+ * A footnote or the line that cites it, shown in the open note's editor
+ * when possible, otherwise as HTML.
  */
 async function footnotePreview(
   view: EditorView,
   title: string,
   range: PreviewRange,
   text: string,
-  open: (() => void) | null
+  open: (() => void) | null,
+  kind: 'footnote' | 'footnote-reference' = 'footnote'
 ): Promise<Preview> {
   const from = view.state.facet(notePath)()
   const note = followable(from) ? await notePart(from, () => range) : null
-  return { kind: 'footnote', title, open, ...(note ? { note } : { html: render(text, from) }) }
+  return { kind, title, open, ...(note ? { note } : { html: render(text, from) }) }
 }
 
 /**
@@ -295,18 +299,34 @@ async function previewOf(view: EditorView, element: HTMLElement): Promise<Previe
       const subpath = hash === -1 ? null : decoded(link.address.slice(hash + 1))
       return filePreview(path, path, subpath, () => void openMarkdownLink(link.address, from))
     }
-    case 'FootnoteRef': {
+    case 'FootnoteRef':
+    case 'FootnoteDefLabel': {
       const notes = state.field(footnoteField, false)
-      const label = text.slice(2, -1)
+      const back = node.name === 'FootnoteDefLabel'
+      const label = text.slice(2, back ? -2 : -1)
+      const number = String(notes?.numbers.get(label) ?? label)
+      // Positions in the footnote index belong to the whole note, even in a table cell.
+      const doc = (state.facet(noteCell)?.main.state ?? state).doc
+      // A preview's editor disappears when the boxes close. Follow its title in a tab.
+      const inPreview = levelOf(view.dom) !== -1
+      const go = (line: number): void => {
+        if (inPreview) void navigate(from, { line }, 'here')
+        else if (back) goToReference(view, label)
+        else goToDefinition(view, label)
+      }
+      if (back) {
+        // Match the first occurrence that clicking the definition number goes to.
+        const reference = firstFootnoteReference(state, label)
+        if (!reference) return null
+        const line = doc.lineAt(reference.from)
+        const title = t('preview.footnoteReference', { number })
+        return footnotePreview(view, title, line, line.text, () => go(line.number), 'footnote-reference')
+      }
       const definition = notes?.definitions.get(label)
-      const number = notes?.numbers.get(label)
-      const title = t('preview.footnote', { number: number === undefined ? label : String(number) })
+      const title = t('preview.footnote', { number })
       if (!definition) return { title, html: message(t('preview.noDefinition', { label })), open: null }
-      // An editor in a box is gone once the boxes close, so from there the note opens in a tab.
-      // Its place is in the note: from a table cell's editor, in the note's editor.
-      const line = (state.facet(noteCell)?.main.state ?? state).doc.lineAt(definition.textFrom).number
-      const go = levelOf(view.dom) === -1 ? () => void goToDefinition(view, label) : () => void navigate(from, { line }, 'here')
-      return footnotePreview(view, title, { from: definition.textFrom, to: definition.to }, definition.text, go)
+      const line = doc.lineAt(definition.textFrom).number
+      return footnotePreview(view, title, { from: definition.textFrom, to: definition.to }, definition.text, () => go(line))
     }
     case 'InlineFootnote': {
       const start = cellStart(state)
@@ -335,7 +355,7 @@ class PreviewBox {
   constructor(
     /** The element of the link the box belongs to. The editor may draw it anew. */
     public anchor: HTMLElement,
-    /** The editor the link is in, and where in it the link starts; none for a heading of the outline. */
+    /** The editor the link is in, and where in it the link starts; none for an outline entry or tab. */
     readonly view: EditorView | null,
     public from: number,
     preview: Preview,
@@ -712,16 +732,23 @@ function keep(level: number): void {
 }
 
 /** Shows a box at `level`, in place of any box there and above it. */
-function showBox(level: number, anchor: HTMLElement, view: EditorView | null, from: number, preview: Preview, beside = false): boolean {
+function showBox(
+  level: number,
+  anchor: HTMLElement,
+  view: EditorView | null,
+  from: number,
+  preview: Preview,
+  source: 'link' | 'outline' | 'tab' = 'link'
+): boolean {
   // A box being edited is not taken away by pointing at another link.
   if (highestBusy() >= level) return false
   closeIdleFrom(level)
-  const box = new PreviewBox(anchor, view, from, preview, beside)
+  const box = new PreviewBox(anchor, view, from, preview, source === 'outline')
   stack.push(box)
   document.body.append(box.element)
   box.place()
-  recordEvent(level > 0 ? 'link-preview-nested' : 'link-preview')
-  if (preview.kind && !beside) recordEvent(`link-preview:${preview.kind}`)
+  if (source !== 'tab') recordEvent(level > 0 ? 'link-preview-nested' : 'link-preview')
+  if (preview.kind && source === 'link') recordEvent(`link-preview:${preview.kind}`)
   return true
 }
 
@@ -744,7 +771,7 @@ async function showSection(anchor: HTMLElement, key: string, kind: 'note' | 'not
   const request = ++sectionRequest
   const preview = await make()
   if (request !== sectionRequest || !preview || !anchor.isConnected || !anchor.matches(':hover')) return
-  if (!showBox(0, anchor, null, -1, preview, true)) return
+  if (!showBox(0, anchor, null, -1, preview, 'outline')) return
   shownSection = { box: stack[0], key }
   recordEvent(`outline-preview:${kind}`)
 }
@@ -774,7 +801,7 @@ export function previewSection(anchor: HTMLElement, path: string, line: number, 
 /**
  * Shows, to the right of `anchor`, the entry `index` of `items`, the
  * outline of the notebook or PDF at `path`: the cells under a notebook's
- * heading, a code cell with its output, or the page a bookmark leads to.
+ * heading, a code cell with its output, or the PDF at a bookmark.
  * `open` goes to the entry, as a click on it in the outline does.
  */
 export function previewOutlineItem(anchor: HTMLElement, path: string, items: readonly OutlineItem[], index: number, open: () => void): Promise<void> {
@@ -786,7 +813,7 @@ export function previewOutlineItem(anchor: HTMLElement, path: string, items: rea
       if (typeof item.page !== 'number') return null
       return {
         title: `${baseName(path)} › ${item.text} · ${t('preview.page', { page: String(item.page) })}`,
-        draw: pdfPageDraw(path, item.page),
+        draw: pdfDraw(path, { page: item.page }),
         wide: true,
         open
       }
@@ -811,6 +838,65 @@ export function leaveSection(into: EventTarget | null): void {
   sectionRequest++
   if (levelOf(into) === -1) hideSoon(0)
 }
+
+// ------------------------------------------------------------------ Tabs
+
+/** Preview a file without switching tabs. Only the tab under the pointer listens for Cmd/Ctrl. */
+export function attachTabPreview(label: HTMLElement, path: string, open: () => void): () => void {
+  // Include the padding Dockview puts around the label.
+  const tab = label.closest<HTMLElement>('.dv-tab') ?? label
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let request = 0
+  const cancel = (): void => {
+    clearTimeout(timer)
+    request++
+  }
+  const show = (): void => {
+    if (getSettings().linkPreview === 'off') return
+    // The native path tooltip would cover the preview title.
+    label.removeAttribute('title')
+    if (stack[0]?.anchor === tab) {
+      keep(0)
+      return
+    }
+    cancel()
+    const current = request
+    timer = setTimeout(async () => {
+      const preview = await filePreview(path, path, null, open).catch(() => null)
+      if (!preview || current !== request || !tab.isConnected || !tab.matches(':hover')) return
+      if (showBox(0, tab, null, -1, preview, 'tab')) recordLink('tab:preview', path)
+    }, SHOW_DELAY.key)
+  }
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') cancel()
+    if (event.key === (isMac ? 'Meta' : 'Control') && !event.repeat) show()
+  }
+  const enter = (event: MouseEvent): void => {
+    if (event.buttons) return
+    window.addEventListener('keydown', onKey, true)
+    if (modifierHeld(event)) show()
+  }
+  const leave = (event?: MouseEvent): void => {
+    cancel()
+    if (!label.hasAttribute('title')) label.title = path
+    window.removeEventListener('keydown', onKey, true)
+    if (stack[0]?.anchor === tab && levelOf(event?.relatedTarget) === -1) hideSoon(0)
+  }
+  tab.addEventListener('mouseenter', enter)
+  tab.addEventListener('mouseleave', leave)
+  tab.addEventListener('mousedown', cancel)
+  return () => {
+    leave()
+    tab.removeEventListener('mouseenter', enter)
+    tab.removeEventListener('mouseleave', leave)
+    tab.removeEventListener('mousedown', cancel)
+  }
+}
+
+// Escape also works when no Markdown editor is mounted, as with only PDF tabs.
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && stack.length > 0 && levelOf(event.target) === -1) void closeFrom(0)
+}, true)
 
 // A press outside the boxes closes them; a press in one closes those above it.
 document.addEventListener(
@@ -951,11 +1037,6 @@ export const linkPreview: Extension = ViewPlugin.fromClass(
     }
 
     onKey = (event: KeyboardEvent): void => {
-      // In a box's editor, Escape is the editor's own.
-      if (event.key === 'Escape' && stack.length > 0 && levelOf(event.target) === -1) {
-        void closeFrom(0)
-        return
-      }
       // Pressing the key while the mouse rests on a link shows its preview.
       const key = isMac ? 'Meta' : 'Control'
       if (event.key !== key || this.hovered === -1 || getSettings().linkPreview !== 'modifier') return

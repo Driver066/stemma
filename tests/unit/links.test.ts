@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   attachmentFolder,
   attachmentName,
+  blocksOf,
   freePath,
   imageSize,
   pastedImageName,
@@ -142,6 +143,20 @@ describe('places inside a note', () => {
       { level: 1, text: 'Laws', line: 1 },
       { level: 2, text: 'First law', line: 6 }
     ])
+  })
+
+  it('lists inline and standalone block ids and jumps past examples with the same id', () => {
+    const text = [
+      '---', 'title: Example ^demo', '---',
+      '```md', 'Code ^demo', '```',
+      '$$', 'x ^demo', '$$',
+      '%%', 'Comment ^demo', '%%',
+      'A ^demo `suffix`', 'No space^demo', 'Body ^Demo  ',
+      'Table', '', '^table-1'
+    ].join('\r\n')
+    expect(blocksOf(text)).toEqual([{ id: 'Demo', line: 15 }, { id: 'table-1', line: 16 }])
+    expect(lineOfSubpath(text, '^demo')).toBe(15)
+    expect(lineOfSubpath(text, '^TABLE-1')).toBe(16)
   })
 
   it('finds a heading or a block by its id', () => {

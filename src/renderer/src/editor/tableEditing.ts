@@ -5,7 +5,7 @@ import { keymap } from '@codemirror/view'
 import type { EditorView } from '@codemirror/view'
 import { getSettings } from '../settings'
 import { tableEdit } from './tableCommands'
-import { enterCellsAt } from './tableCells'
+import { enterCellsAt, type TableArrow } from './tableCells'
 import { cellRange, rowAt } from './tablePlaces'
 import type { Row } from './tablePlaces'
 
@@ -143,26 +143,26 @@ function moveCell(view: EditorView, forward: boolean): boolean {
   return true
 }
 
-/**
- * Up and Down into a table that Live Preview shows as a grid, which the
- * cursor would otherwise pass over as one block: to the row next to the
- * line the cursor leaves, where the table shows its source.
- */
-function enterTable(view: EditorView, forward: boolean): boolean {
+// Left and Right cross a line break only at its edge. Up and Down need
+// help only when vertical motion would skip the entire grid.
+function enterTable(view: EditorView, direction: TableArrow): boolean {
   const { state } = view
   const { main } = state.selection
   if (state.selection.ranges.length !== 1 || !main.empty) return false
   const line = state.doc.lineAt(main.head)
+  const forward = direction === 'down' || direction === 'right'
+  const sideways = direction === 'left' || direction === 'right'
+  if (sideways && main.head !== (forward ? line.to : line.from)) return false
   const number = line.number + (forward ? 1 : -1)
-  if (number < 1 || number > state.doc.lines || rowAt(line)) return false
+  if (number < 1 || number > state.doc.lines || (!sideways && rowAt(line))) return false
   const next = state.doc.line(number)
   const row = rowAt(next)
   if (!row) return false
-  // Only where the cursor would pass the row by.
+  if (sideways) return enterCellsAt(view, row.bars[0] + 1, direction)
+
   const moved = state.doc.lineAt(view.moveVertically(main, forward).head).number
   if (forward ? moved <= number : moved >= number) return false
-  // Where the table's cells can be edited, into its first cell from above, its last row's from below.
-  if (enterCellsAt(view, row.bars[0] + 1, forward)) return true
+  if (enterCellsAt(view, row.bars[0] + 1, direction)) return true
   view.dispatch({ selection: { anchor: Math.min(row.bars[0] + 2, next.to) }, scrollIntoView: true, userEvent: 'select' })
   return true
 }
@@ -200,7 +200,9 @@ export const tableEditing: Extension = Prec.high(
     { key: 'Enter', run: formatted(enter, true) },
     { key: 'Tab', run: formatted((view) => moveCell(view, true)) },
     { key: 'Shift-Tab', run: formatted((view) => moveCell(view, false)) },
-    { key: 'ArrowDown', run: (view) => enterTable(view, true) },
-    { key: 'ArrowUp', run: (view) => enterTable(view, false) }
+    { key: 'ArrowDown', run: (view) => enterTable(view, 'down') },
+    { key: 'ArrowUp', run: (view) => enterTable(view, 'up') },
+    { key: 'ArrowRight', run: (view) => enterTable(view, 'right') },
+    { key: 'ArrowLeft', run: (view) => enterTable(view, 'left') }
   ])
 )
