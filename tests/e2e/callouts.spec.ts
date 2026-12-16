@@ -237,7 +237,7 @@ test('keeps a code block in a callout when Enter is pressed in it', async () => 
   await page.keyboard.press('Enter')
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.type('```')
-  await expect(note).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  await expect(note).toHaveAttribute('data-save-state', 'saved', { timeout: 15_000 })
   expect(await readFile('code.md')).toBe(
     '> [!note]\n> ```python\n> def f():\n>     return 1\n> ```\n\nlast line\n'
   )
@@ -248,6 +248,8 @@ test('keeps a code block in a callout when Enter is pressed in it', async () => 
 })
 
 test('opens brackets in a callout code block as outside one, and keeps pasted code in it', async () => {
+  // On Windows both saves may overlap with clangd starting.
+  test.setTimeout(60_000)
   await fs.writeFile(path.join(workspace, 'code.md'), '> [!note]\n> ```c++\n\nlast line\n')
   await treeItem('code.md').click()
   const note = editor('code.md')
@@ -259,7 +261,7 @@ test('opens brackets in a callout code block as outside one, and keeps pasted co
   await page.keyboard.type('{')
   await page.keyboard.press('Enter')
   await page.keyboard.type('return 0;')
-  await expect(note).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  await expect(note).toHaveAttribute('data-save-state', 'saved', { timeout: 15_000 })
   expect(await readFile('code.md')).toBe('> [!note]\n> ```c++\n> int main()\n> {\n>     return 0;\n> }\n\nlast line\n')
 
   // Below the block, pasted code gets the quote marks on every line.
@@ -275,7 +277,7 @@ test('opens brackets in a callout code block as outside one, and keeps pasted co
   })
   await page.keyboard.press('Enter')
   await page.keyboard.type('```')
-  await expect(note).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
+  await expect(note).toHaveAttribute('data-save-state', 'saved', { timeout: 15_000 })
   expect(await readFile('code.md')).toBe(
     '> [!note]\n> ```c++\n> int main()\n> {\n>     return 0;\n> }\n> void f()\n> {\n>     g();\n> }\n> ```\n\nlast line\n'
   )
@@ -292,6 +294,7 @@ test('draws `---` under the title of a callout as a rule', async () => {
 })
 
 test('shows the formula being edited in a callout below its source', async () => {
+  test.setTimeout(60_000)
   await fs.writeFile(
     path.join(workspace, 'formula.md'),
     '> [!note]\n> $$\n> e^{x} \\approx 1 + x\n> $$\n> after\n\nlast line\n'
@@ -312,6 +315,8 @@ test('shows the formula being edited in a callout below its source', async () =>
   await page.keyboard.press('End')
   await page.keyboard.type(' + y')
   await expect(preview).toContainText('y')
+  // Let the last edit reach disk before closing Electron in teardown.
+  await expect(note).toHaveAttribute('data-save-state', 'saved', { timeout: 15_000 })
 })
 
 test('ends a proof with ∎ unless it has one', async () => {

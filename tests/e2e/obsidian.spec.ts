@@ -238,6 +238,8 @@ test('previews a second link to the same note right after the first', async () =
   await index.locator('.cm-line').last().click()
   const preview = page.locator('.link-preview')
   const links = index.locator('.cm-wikilink')
+  // The file tree can show Index.md before the link index knows about Newton.md.
+  await expect(index.locator('.cm-wikilink:not(.cm-wikilink-missing)')).toHaveCount(2, { timeout: 15_000 })
 
   await page.keyboard.down(modifier)
   for (let round = 0; round < 3; round++) {
