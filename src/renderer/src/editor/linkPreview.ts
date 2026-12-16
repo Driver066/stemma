@@ -60,9 +60,14 @@ import { appendHeading } from '../headingText'
 
 const isMac = /Mac/.test(navigator.platform)
 
+// A rendered table is one replacement widget. Its links have distinct DOM
+// elements but the same document position. An active cell has its own editor.
+const TABLE_LINK = '.cm-table-preview [data-wiki-target], .cm-table-preview a[href]'
+type LinkOrigin = number | HTMLElement
+
 /** What the mouse can be over that has a preview. */
 const ANCHORS =
-  '.cm-wikilink, .cm-filelink, .cm-footnote-widget, .cm-footnote-ref, .cm-footnote-def, .cm-inline-footnote, .cm-equation-ref'
+  `${TABLE_LINK}, .cm-wikilink, .cm-filelink, .cm-footnote-widget, .cm-footnote-ref, .cm-footnote-def, .cm-inline-footnote, .cm-equation-ref`
 
 /** What a click follows instead of starting to edit. */
 const FOLLOWED = `${ANCHORS}, .cm-link, a`
@@ -271,33 +276,44 @@ function equationPreview(view: EditorView, element: HTMLElement): Preview {
   }
 }
 
+function wikiPreview(from: string, target: string, heading: string | null): Promise<Preview> {
+  const path = resolveWikiTarget(target, from, workspaceFiles())
+  // `[[#heading]]` previews a heading of this note.
+  return filePreview(path, target || from, heading, () => void openWikiLink(target, heading, from))
+}
+
+function markdownPreview(from: string, address: string): Promise<Preview> | null {
+  const path = resolveMarkdownAddress(address, from, workspaceFiles())
+  if (path === null) return null
+  const hash = address.indexOf('#')
+  const subpath = hash === -1 ? null : decoded(address.slice(hash + 1))
+  return filePreview(path, path, subpath, () => void openMarkdownLink(address, from))
+}
+
 /** What the link at `element` leads to, or null if it leads nowhere that can be shown. */
 async function previewOf(view: EditorView, element: HTMLElement): Promise<Preview | null> {
   if (element.matches('.cm-equation-ref')) return equationPreview(view, element)
-  const node = nodeAt(view, view.posAtDOM(element))
-  if (!node) return null
   const { state } = view
   const from = state.facet(notePath)()
+  if (element.matches(TABLE_LINK)) {
+    const { wikiTarget, wikiHeading } = element.dataset
+    if (wikiTarget !== undefined) return wikiPreview(from, wikiTarget, wikiHeading ?? null)
+    const address = element.getAttribute('href')
+    return address && !/^[a-z][a-z0-9+.-]*:/i.test(address) ? markdownPreview(from, address) : null
+  }
+  const node = nodeAt(view, view.posAtDOM(element))
+  if (!node) return null
   const text = state.sliceDoc(node.from, node.to)
   switch (node.name) {
     case 'WikiLink':
     case 'Embed': {
       const [link] = findWikiLinks(text)
-      if (!link) return null
-      const path = resolveWikiTarget(link.target, from, workspaceFiles())
-      // `[[#heading]]` previews a heading of this note.
-      const target = link.target === '' ? from : link.target
-      return filePreview(path, target, link.heading, () => void openWikiLink(link.target, link.heading, from))
+      return link ? wikiPreview(from, link.target, link.heading) : null
     }
     case 'Link':
     case 'Image': {
       const [link] = findMarkdownLinks(text)
-      if (!link) return null
-      const path = resolveMarkdownAddress(link.address, from, workspaceFiles())
-      if (path === null) return null
-      const hash = link.address.indexOf('#')
-      const subpath = hash === -1 ? null : decoded(link.address.slice(hash + 1))
-      return filePreview(path, path, subpath, () => void openMarkdownLink(link.address, from))
+      return link ? markdownPreview(from, link.address) : null
     }
     case 'FootnoteRef':
     case 'FootnoteDefLabel': {
@@ -357,7 +373,7 @@ class PreviewBox {
     public anchor: HTMLElement,
     /** The editor the link is in, and where in it the link starts; none for an outline entry or tab. */
     readonly view: EditorView | null,
-    public from: number,
+    public from: LinkOrigin,
     preview: Preview,
     /** True to show the box to the right of the anchor rather than below or above it. */
     private readonly beside = false
@@ -736,7 +752,7 @@ function showBox(
   level: number,
   anchor: HTMLElement,
   view: EditorView | null,
-  from: number,
+  from: LinkOrigin,
   preview: Preview,
   source: 'link' | 'outline' | 'tab' = 'link'
 ): boolean {
@@ -956,12 +972,12 @@ export const linkPreview: Extension = ViewPlugin.fromClass(
   class {
     /**
      * Where the mouse is, and the start of the link under it, or -1. The
-     * link is known by its place in the text rather than by its element,
+     * link outside a table widget is known by its place in the text,
      * which the editor may draw anew at any time, as when the list of
      * files arrives.
      */
     mouse: { x: number; y: number } | null = null
-    hovered = -1
+    hovered: LinkOrigin = -1
     showTimer: ReturnType<typeof setTimeout> | undefined
     /** Counts requests, so that a preview that is ready late is dropped. */
     request = 0
@@ -990,9 +1006,10 @@ export const linkPreview: Extension = ViewPlugin.fromClass(
       return element.closest('.cm-editor') === this.view.dom
     }
 
-    /** Where the link drawn as `anchor` starts, or -1. */
-    linkFrom(anchor: HTMLElement | null): number {
+    /** Where the link starts, its element for a rendered table, or -1. */
+    linkFrom(anchor: HTMLElement | null): LinkOrigin {
       if (!anchor?.isConnected) return -1
+      if (anchor.matches(TABLE_LINK)) return anchor
       // A reference to a formula is no node of the syntax tree: it starts where it is drawn.
       if (anchor.matches('.cm-equation-ref')) return this.view.posAtDOM(anchor)
       return nodeAt(this.view, this.view.posAtDOM(anchor))?.from ?? -1
@@ -1068,7 +1085,7 @@ export const linkPreview: Extension = ViewPlugin.fromClass(
       if (!child || !update.docChanged) return
       // A change that came from a preview keeps the previews; the link only moves.
       if (update.transactions.some((transaction) => transaction.annotation(mirrored))) {
-        child.from = update.changes.mapPos(child.from)
+        if (typeof child.from === 'number') child.from = update.changes.mapPos(child.from)
       } else {
         closeIdleFrom(this.level)
       }

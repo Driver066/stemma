@@ -72,6 +72,7 @@ Insert here:
 
 > [!exercise] A link with an alias in a table %%re /\[{2}[^\]|]+\\?\|[^\]]+\]{2}/%%
 > In the empty cell of the table below, write a link with an alias, such as `[[Table practice|practice table]]`.
+> Click the first column heading, then hold Cmd/Ctrl over “practice table” to preview the note.
 
 | link | note |
 | --- | --- |

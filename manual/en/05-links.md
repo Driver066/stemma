@@ -46,6 +46,8 @@ You can always go back:
 
 Hold Cmd/Ctrl and rest the mouse on a link to see the note, or the section, it leads to. Preview links under Settings > General can show it when the mouse rests there, or never.
 
+In a table, you can preview wiki links and Markdown links to workspace files without clicking into the cell. For example, hold Cmd/Ctrl over “practice table” in `[[Table practice|practice table]]` to preview the note “Table practice”.
+
 - Click text in the preview to edit it there; changes are saved to that note. The preview then stays until you click outside it or press Esc.
 - Links in a preview can be previewed too, one over the other.
 - With Cmd/Ctrl held, hover over a raised number to read the footnote. Hover over the number at the start of the footnote to see the line that first cites it.

@@ -220,6 +220,7 @@ class TableDom {
     const box = document.createElement('div')
     box.innerHTML = renderNote(this.widget.source, {
       notePath: this.widget.note,
+      previewLinks: true,
       files: workspaceFiles(),
       calloutLook,
       calloutTitle: defaultTitle,
