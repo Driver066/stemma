@@ -8,6 +8,7 @@ import { EditorView, hoverTooltip, keymap, showTooltip, ViewPlugin } from '@code
 import type { Tooltip, ViewUpdate } from '@codemirror/view'
 import type { RunLanguage } from '../../../shared/run'
 import { t } from '../i18n'
+import { renderCodeHover } from './codeHoverCard'
 import {
   connectAll,
   connectEmbedded,
@@ -268,9 +269,7 @@ async function hoverSource(view: EditorView, pos: number): Promise<Tooltip | nul
       create: () => {
         const dom = document.createElement('div')
         dom.className = 'cm-lsp-hover-tooltip cm-lsp-documentation'
-        const body = document.createElement('div')
-        body.innerHTML = html
-        dom.appendChild(body)
+        renderCodeHover(dom, html)
         // Where it is defined, as a link, unless that is right here.
         if (destination && !(location && sameFile(location.uri, place.uri) && place.toPos(location.range.start) === start)) {
           const link = document.createElement('button')
