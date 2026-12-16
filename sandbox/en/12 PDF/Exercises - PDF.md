@@ -17,7 +17,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] Invert by default in the dark look %%setting pdfInvertDark = true%%
 > Under Settings > Appearance, turn on inverting PDFs by default in the dark look. You may turn it off afterwards: the exercise is remembered.
 
-> [!exercise] A PDF's outline %%event panel:outline%%
+> [!exercise] A PDF's outline %%event outline:pdf-bookmark%%
 > With the PDF in front, open View > Outline: it lists the bookmarks with their pages. Click "2. Energy" to go to page 3.
 
 > [!exercise] Preview a bookmark's page %%event outline-preview:pdf%%

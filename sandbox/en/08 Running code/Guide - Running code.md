@@ -10,7 +10,7 @@ Open a Python, C or C++ file and press the run button on the tab bar, or Cmd/Ctr
 | Cmd/Ctrl+J | Show or hide the output panel |
 
 > [!example] Try it
-> 1. Run `greet.py`: it asks for your name. Type it in the output panel and press Enter.
+> 1. Run `greet.py`. Enter your name and then your age as a whole number in the output panel. Press Enter after each.
 > 2. Run `error_demo.py`: the file and line in the error can be clicked, and lead to the line that failed.
 > 3. Run `primes.c` (C, linked to the math library) and `stats.cpp` (C++, reading numbers you type).
 > 4. Open [[Code blocks in notes]]: each code block has a run button.
@@ -35,7 +35,7 @@ Opt/Alt+Shift+F (Edit > Format Code) lays code out in one style: Python with ruf
 
 ## Terminals
 
-Ctrl+` opens a terminal below, in the sandbox folder. You can keep several; colors and programs that ask for input work as in a terminal app. Try `python3 greet.py`.
+Ctrl+` opens a terminal below, in the sandbox folder. You can keep several; colors and programs that ask for input work as in a terminal app. Try `python3 "08 Running code/greet.py"`.
 
 ## Completion
 

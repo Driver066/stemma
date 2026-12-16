@@ -37,7 +37,7 @@ Links can lead to more than notes. Rest the mouse on the links below (holding Cm
 - A structure file, drawn: [[Caffeine.cdxml]], [[Aspirin.mol]]
 - A code file, colored and with line numbers: [[geometry.py]]
   - `#name` shows only that function: [[geometry.py#triangle_area]], and methods too: [[geometry.py#Polygon.area]]
-  - `#L5-L20` shows only those lines: [[geometry.py#L1-L4]]
+  - `#L6-L7` shows only those lines: [[geometry.py#L6-L7]]
   - As with notes, a click in the preview edits the code there, and it is saved; the title opens the file at the function
 - A Jupyter notebook, its cells and their outputs (plots too): [[sample.ipynb]]; `#cell=3` shows only the third cell: [[sample.ipynb#cell=3]], and `#name` the cell that defines that function
 

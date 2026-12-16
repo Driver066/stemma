@@ -15,13 +15,13 @@ Hide closes the guide until you click Show the getting-started guide, which take
 
 ## Exercises in the sandbox
 
-Every folder of the sandbox has a Guide, to read, and Exercises, to do. Learning path at the top of the sandbox lists the Exercises in the order we suggest, with the number done after each one. The folder 24 Shortcuts has an exercise for each shortcut of [Keyboard shortcuts](20-shortcuts.md), in groups: practise a group when you get to its feature.
+Each sandbox topic has a guide and one or more exercise notes. Learning path at the top of the sandbox lists the Exercises in the order we suggest, with the number done after each one. The folder 24 Shortcuts has an exercise for each shortcut of [Keyboard shortcuts](20-shortcuts.md), in groups: practise a group when you get to its feature.
 
 - Each exercise is a box with To do beside its title. Do what it asks just below it, in the note, or in the app: once every check holds, the box turns green and says ✓ Done.
 - The exercises that ask for keys check that the keys were pressed, and, where they name a file, that this file was in front. Keys of the menus count too, and so does doing the same from the menus or the command palette where the exercise asks for a command.
 - Exercises at the right of the status bar shows how many of the note in front are done. Click it to go to the next one not done.
 - Stemma remembers the exercises you have done. The sandbox starts afresh each time it opens, and what you did before says Done before; do it again to see it turn green. Help > Reset Exercise Progress… forgets them all.
-- Many exercises have a Hint folded below them: click it to open it.
+- A few exercises have a Hint folded below them: click it to open it.
 
 ## Writing your own
 
@@ -49,9 +49,17 @@ This sentence is important.
 | `did command`, `did command in file` | A command of the menus was carried out, by its key, the menus, the command palette or the right-click menu (and for `run` and `check`, the run button) |
 | `opened file` | A file of that name was opened |
 | `event name` | Something else happened: an editing mode chosen (`mode:live`, `mode:source`…), a link preview shown (`link-preview`), a preview from the outline of a section, a notebook's cells or a PDF's page (`outline-preview:note`, `outline-preview:notebook`, `outline-preview:pdf`), a panel of a sidebar shown (`panel:outline`…), text searched or marked in a PDF (`pdf-find`, `pdf-marks`), a note exported to PDF (`pdf-exported`), homework exported a page per problem (`homework-exported`), a PDF saved or split in the PDF toolbox (`pdf-tools-saved`, `pdf-tools-split`), a web page opened (`browser-page`), a page or a selection clipped (`web-clip`, `web-clip-selection`), math recognized in a picture and inserted (`formula-ocr`, `formula-ocr-insert`), a box drawn round math on a PDF (`pdf-pick-formula`) |
-| `file path`, `file path has text`, `file path re /pattern/` | A file exists at that path from the note's folder (`*` stands for any characters but `/`), and has that text in it if one is given |
+| `file path`, `file path has text`, `file path re /pattern/` | A file exists at that path relative to the note's folder or, with a leading `/`, the workspace root (`*` stands for any characters but `/`), and has that text in it if one is given |
 | `no-file path` | No file has that path, as when a file has been renamed |
 | `setting key = value` | A setting has that value, written as JSON (`"dark"`, `true`, `16`) |
 | `setting-has key text` | A setting written as text or as a list contains the text |
 
-Keys, commands, opened files and events count from when the folder was opened. An exercise whose check cannot be read says so beside its title.
+Keys, commands, opened files and events count from when the folder was opened. Exercises that share a check can turn green together. A malformed argument or regular expression in a recognized check is flagged beside the title. Unknown keywords are treated as ordinary comments. A callout with only such comments does not count as an exercise.
+
+These events distinguish actions that can otherwise look alike.
+
+- `link:here filename` and `link:tab filename` check a wiki link followed in the current tab or a new tab. `link:backlink filename` checks a jump from a backlink. Include the extension, as in `event link:tab Momentum.md`.
+- `tab:preview filename` checks a preview of that file from the tab bar, as in `event tab:preview Momentum.md`.
+- `link-preview:note`, `link-preview:footnote` and `link-preview:drawing` check the kind of preview. `link:web` checks a web link clicked in a note and `browser-address` an address or search submitted in the browser.
+- `outline:pdf-bookmark` checks a bookmark chosen in a PDF outline and `tab:show-in-tree` a file shown in the tree from its tab.
+- `settings:run` and `settings:latex` check which settings page was opened. `panel-hidden:functions` checks hiding Functions from its tab menu. `panels:reset` and `format-bar:reset` check restoring the default sidebar layout and the default buttons for notes.

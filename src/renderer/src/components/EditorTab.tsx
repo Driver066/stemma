@@ -1,3 +1,4 @@
+import { recordEvent } from '../exercises/facts'
 import type { DockviewApi, DockviewPanelApi, IDockviewPanelHeaderProps } from 'dockview-react'
 import { recordCommand } from '../exercises/facts'
 import { BookOpen, CircleHelp, Files, FlaskConical, Globe, Settings, X } from 'lucide-react'
@@ -244,6 +245,7 @@ async function showTabMenu(
       else revealInTree(path, 'file', true)
       break
     case 'show-in-tree':
+      recordEvent('tab:show-in-tree')
       revealInTree(path, 'file')
       break
     case 'reveal':

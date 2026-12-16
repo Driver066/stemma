@@ -10,10 +10,10 @@
 
 ## Replace in files
 
-Cmd/Ctrl+Shift+H (File > Replace in Files…) adds a Replace with field below the search box, to change many files at once. The two notes in the Replace practice folder spell "acceleration" as "acceleraton".
+Cmd/Ctrl+Shift+H (File > Replace in Files…) adds a Replace with field below the search box, to change many files at once. The two notes in the Replace practice folder both misspell “acceleration” by leaving out the i.
 
 > [!example] Try it
-> 1. Press Cmd/Ctrl+Shift+H, search for `acceleraton` and replace it with `acceleration`. The list is grouped by file; red is what goes, green what comes.
+> 1. Press Cmd/Ctrl+Shift+H, search for “acceleration” without the i and replace it with `acceleration`. The list is grouped by file; red is what goes, green what comes.
 > 2. The match in the callout of [[Dynamics]] is meant to stay: with the mouse on its line, click × and it leaves the list.
 > 3. Click Replace All. The box says how many were replaced; click Undo to put them all back, then replace again.
 > 4. Turn on `.*` (regular expression), search for `\\vec\{(\w)\}` and replace with `\mathbf{$1}`: each line shows `\vec{a}` turning into `\mathbf{a}`. This time click the Replace button of one line only, to replace just that match, or the button on a file's row to replace in that file alone.
@@ -62,7 +62,7 @@ Files are not saved by themselves at first: a file with unsaved changes shows a 
 
 ## File history
 
-Each time a file is saved, Stemma keeps a snapshot of it, at most one every 5 minutes, for 14 days. Only notes have a history at first; tick code, notebooks, drawings and the rest under Settings > General > Saving > Keep history of.
+Stemma takes snapshots of changes on save, normally one every 5 minutes. It keeps up to 100 snapshots per file for up to 14 days. Text longer than 2,097,152 UTF-16 code units is skipped. Only notes have a history at first; tick code, notebooks, drawings and the rest under Settings > General > Saving > Keep history of.
 
 > [!example] Try it
 > 1. Open [[Long note]], delete a large part and save.

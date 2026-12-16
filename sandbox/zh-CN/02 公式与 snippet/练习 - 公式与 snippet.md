@@ -47,7 +47,7 @@ $ $
 
 $v$
 
-> [!exercise] Shift+Tab 回到上一个空 %%key previous-stop%%
+> [!exercise] Shift+Tab 回到上一个空 %%key previous-stop in 练习 - 公式与 snippet.md%%
 > 在下面的公式里输入 `//`，写分子后按 Tab 到分母，再按 Shift+Tab 回到分子。
 
 $ $
@@ -105,7 +105,7 @@ $$
 
 $$
 
-> [!exercise] 跳出环境 %%key leave-environment%%
+> [!exercise] 跳出环境 %%key leave-environment in 练习 - 公式与 snippet.md%%
 > 在上一题的矩阵里，光标放在 4 后面，按 Shift+Enter 跳到 `\end{pmatrix}` 后面。
 
 > [!exercise] 格子里先跳出括号 %%re /\\right\)\s*&\s*b/%%
@@ -125,7 +125,7 @@ $$
 $$
 
 > [!exercise] 对齐环境 %%re /\\begin\{aligned\}[\s\S]*&=[\s\S]*\\\\[\s\S]*&=[\s\S]*\\end\{aligned\}/%%
-> 在下面的块公式里输入 `align`，写两行推导，每行等号前加 `&`，用回车换行。
+> 在下面的块公式里输入 `align`，内置 snippet 会把它展开成 `aligned` 环境。写两行推导，每行等号前加 `&`，用回车换行。
 
 $$
 

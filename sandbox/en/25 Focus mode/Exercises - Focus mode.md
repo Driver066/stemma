@@ -1,4 +1,4 @@
-Do what each exercise says and it turns green. Keep [[Focus practice]] open beside this note (right-click its tab > Open to the Side) to see what each step does there. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt.
+Do what each exercise says and it turns green. Cmd/Ctrl-click [[Focus practice]] to open it in a new tab, then right-click its tab and choose Split Right to see both notes side by side. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt.
 
 > [!exercise] Turn focus mode on %%key focus-mode%% %%setting focusMode = true%%
 > Click in [[Focus practice]] and press Cmd+Opt+F. The status bar says Focus: Block and everything but the paragraph of the cursor dims. Move through the math, the callout and the list with the arrow keys.
