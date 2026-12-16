@@ -497,6 +497,8 @@ function goToCell(main: EditorView, place: CellPlace, select: 'end' | 'start' | 
   main.dispatch({ ...extra, selection: EditorSelection.single(anchor, head), scrollIntoView: false, userEvent: 'select' })
 }
 
+const emptyQuote = /^[ \t]*(?:>[ \t]*)+$/
+
 /** Leaves the table, to the line above it or below it, which is added if there is none. */
 export function leaveTable(main: EditorView, below: boolean): boolean {
   const table = main.state.field(cellTable, false)
@@ -505,10 +507,12 @@ export function leaveTable(main: EditorView, below: boolean): boolean {
   let spec: TransactionSpec
   if (below) {
     const last = doc.lineAt(table.to)
-    spec =
-      last.number < doc.lines
-        ? { selection: { anchor: doc.line(last.number + 1).from } }
-        : { changes: { from: last.to, insert: '\n' }, selection: { anchor: last.to + 1 } }
+    if (last.number < doc.lines) {
+      const next = doc.line(last.number + 1)
+      spec = { selection: { anchor: emptyQuote.test(next.text) ? next.to : next.from } }
+    } else {
+      spec = { changes: { from: last.to, insert: '\n' }, selection: { anchor: last.to + 1 } }
+    }
   } else {
     const first = doc.lineAt(table.from)
     spec =
@@ -579,6 +583,29 @@ function cellTab(main: EditorView, host: CellHost, forward: boolean): boolean {
   return true
 }
 
+/** A visually empty quote line between two grids contains hidden '>' marks.
+ * Cross it by document position, without relying on a visual cursor step
+ * over a block widget. Escape still reaches the separator for typing.
+ */
+function crossTableEdge(main: EditorView, table: CellTable, direction: TableArrow): boolean {
+  const { doc } = main.state
+  const forward = direction === 'down' || direction === 'right'
+  const edge = doc.lineAt(forward ? table.to : table.from)
+  const step = forward ? 1 : -1
+  const target = edge.number + step * 2
+  if (target >= 1 && target <= doc.lines) {
+    const separator = doc.line(edge.number + step).text
+    const depth = (text: string): number => text.split('>').length - 1
+    if (emptyQuote.test(separator)) {
+      const row = rowAt(doc.line(target))
+      if (row && depth(row.prefix) === depth(separator) && depth(rowAt(edge)?.prefix ?? '') === depth(separator)) {
+        if (enterCellsAt(main, row.bars[0] + 1, direction)) return true
+      }
+    }
+  }
+  return leaveTable(main, forward)
+}
+
 /** Up and Down: the cell above or below, or out of the table past its edge. */
 function cellVertical(main: EditorView, host: CellHost, view: EditorView, down: boolean): boolean {
   const place = host.place
@@ -591,7 +618,7 @@ function cellVertical(main: EditorView, host: CellHost, view: EditorView, down: 
   const table = main.state.field(cellTable, false)
   if (!table) return false
   const target = place.row + (down ? 1 : -1)
-  if (target < 0 || target >= rowCount(main.state.doc, table)) return leaveTable(main, down)
+  if (target < 0 || target >= rowCount(main.state.doc, table)) return crossTableEdge(main, table, down ? 'down' : 'up')
   const next = cellMade(main, table, target, place.column)
   if (!next) return leaveTable(main, down)
   goToCell(main, next, 'end')
@@ -619,7 +646,7 @@ function cellSideways(main: EditorView, host: CellHost, view: EditorView, forwar
     row--
     column = shown - 1
   }
-  if (row < 0 || row >= rowCount(doc, table)) return leaveTable(main, forward)
+  if (row < 0 || row >= rowCount(doc, table)) return crossTableEdge(main, table, forward ? 'right' : 'left')
   const next = cellMade(main, table, row, column)
   if (!next) return leaveTable(main, forward)
   goToCell(main, next, forward ? 'start' : 'end')

@@ -182,8 +182,8 @@ function kindExtensions(
     kind === 'markdown' && !inPreview ? flashMarks() : [],
     kind === 'markdown' ? equationCheck : [],
     kind === 'markdown' ? chemistryHover : [],
-    // Exercises that check themselves, as in the sandbox; not in previews, which only show a note.
-    kind === 'markdown' && !inPreview ? exercises(mode === 'live' || mode === 'live-marks') : [],
+    // Only a tab checks exercises and records progress.
+    kind === 'markdown' && !inPreview ? exercises(mode === 'live' || mode === 'live-marks' ? 'live' : 'source') : [],
     // English spelling and grammar, apart from previews; it follows its settings by itself.
     inPreview ? [] : kind === 'markdown' ? spellCheck('note') : kind === 'python' || kind === 'cpp' ? spellCheck(kind) : [],
     kind === 'markdown' ? markdownTheme(mode) : editorTheme(prose)
@@ -197,7 +197,7 @@ setPreviewEditor(async (kind, path) => {
   const language = await languageSupport(kind, path)
   const mode = getSettings().editingMode === 'live-marks' ? 'live-marks' : 'live'
   const noRun = { note: [], file: [], tex: [] }
-  return [baseExtensions(), kindExtensions(kind, language, mode, [], noRun, true)]
+  return [baseExtensions(), kindExtensions(kind, language, mode, [], noRun, true), kind === 'markdown' ? exercises('preview') : []]
 })
 
 /**

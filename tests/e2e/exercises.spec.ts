@@ -75,6 +75,80 @@ test('checks each exercise as it is done, and counts them in the status bar', as
   expect(stored[key ?? '']?.done).toHaveLength(4)
 })
 
+test('shows exercise badges in a hover preview without checking answers or recording progress', async () => {
+  const practice = [
+    '> [!exercise] Make a word bold %%has **word**%% %%key bold%%',
+    '> Select the word below.',
+    '',
+    'A word here.',
+    '',
+    '> [!exercise] Clear formatting %%re /^plain$/m%%',
+    '',
+    'plain',
+    '',
+    '%%exercise-progress%%'
+  ].join('\n')
+  await fs.writeFile(path.join(workspace, 'practice.md'), practice)
+  await fs.writeFile(path.join(workspace, 'Index.md'), '[[practice]]\n\nLast line')
+  await treeItem('Index.md').click()
+  const index = editor('Index.md')
+  await index.getByText('Last line').click()
+  await index.locator('.cm-wikilink').hover()
+  await page.keyboard.down(modifier)
+  const preview = page.locator('.link-preview-body')
+  await expect(preview).toContainText('Clear formatting')
+  await page.keyboard.up(modifier)
+  await expect(preview).toContainText('Make a word bold')
+  await expect(preview).toContainText('Select the word below.')
+  await expect(preview).not.toContainText('%%')
+  // The second answer already matches. A preview must still show it as unchecked.
+  const shown = preview.locator('.cm-exercise-badge')
+  await expect(shown).toHaveText(['○ To do', '○ To do'])
+  expect(await page.evaluate(() => localStorage.getItem('stemma.exercises'))).toBeNull()
+
+  // Editing the title reveals its checks, just as in a tab.
+  await preview.locator('.cm-line').filter({ hasText: 'Make a word bold' }).click()
+  await expect(preview).toContainText('%%has **word**%%')
+  await expect(preview).not.toContainText('%%re')
+  await preview.getByText('A word here.').click()
+  await expect(preview).not.toContainText('%%')
+})
+
+test('previews the latest exercise results and distinguishes earlier completions', async () => {
+  await fs.writeFile(path.join(workspace, 'practice.md'), [
+    '> [!exercise] First %%has one%%',
+    '',
+    'one',
+    '',
+    // Even exercises with the same title can have different current results.
+    '> [!exercise] First %%has two%%',
+    '',
+    'two',
+    '',
+    '> [!exercise] Third %%has three%%',
+    '',
+    'Last line'
+  ].join('\n'))
+  await fs.writeFile(path.join(workspace, 'Index.md'), '[[practice]]\n\nLast line')
+  await treeItem('practice.md').click()
+  await expect(badges()).toHaveText(['✓ Done', '✓ Done', '○ To do'])
+  await panel().getByText('two', { exact: true }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Backspace')
+  await expect(badges()).toHaveText(['✓ Done', '✓ Done before', '○ To do'])
+
+  await treeItem('Index.md').click()
+  const index = editor('Index.md')
+  await index.getByText('Last line').click()
+  await index.locator('.cm-wikilink').hover()
+  await page.keyboard.down(modifier)
+  const preview = page.locator('.link-preview-body')
+  await expect(preview.locator('.cm-exercise-badge')).toHaveText(['✓ Done', '✓ Done before', '○ To do'])
+  await page.keyboard.up(modifier)
+  await expect(preview.locator('.cm-exercise-done')).toContainText('First')
+  await expect(preview).not.toContainText('%%')
+})
+
 test('leads from the welcome page to settings and the learning path', async () => {
   await app.close()
   const packaged = process.env.STEMMA_APP
