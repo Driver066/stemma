@@ -37,6 +37,9 @@ const NOTE = [
 ].join('\n')
 
 test('runs the code blocks of a note from their buttons and with the keyboard', async () => {
+  // The first C++ compile on Windows can take most of the default timeout
+  // on its own, after app startup and two Python runs.
+  test.setTimeout(90_000)
   await write('notes/sums.md', NOTE)
   await treeItem('notes').click()
   await treeItem('sums.md').click()
@@ -56,7 +59,7 @@ test('runs the code blocks of a note from their buttons and with the keyboard', 
   // With the cursor in a block, the key runs that block.
   await panel.getByText('from c++').click()
   await page.keyboard.press(`${modifier}+Enter`)
-  await expect(outputText()).toContainText('from c++', { timeout: 30000 })
+  await expect(outputText()).toContainText('from c++', { timeout: 60_000 })
   await expect(status()).toHaveAttribute('data-state', 'ok', { timeout: 30000 })
   await expect(outputText()).toContainText('$ ')
   // The key ran the code and did not add a line to the note.
