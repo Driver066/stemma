@@ -120,7 +120,9 @@ test('raises powers in the calculator while keeping the original input and full 
   await result.click()
   await expect(input).toHaveValue(String(6.62607015e-34 * 299792458))
 
+  // Replacing the recalled value immediately must keep the new selection intact.
   await input.fill('2^(1+2) + 2^3^2')
+  await expect(input).toHaveValue('2^(1+2) + 2^3^2')
   await input.press('Enter')
   await expect(last.locator('.calc-entry-input > sup').first()).toHaveText('(1 + 2)')
   await expect(last.locator('.calc-entry-input sup sup')).toHaveText('2')

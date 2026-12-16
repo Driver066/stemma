@@ -1,6 +1,7 @@
 import { ArrowDownToLine, Copy } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { calculate, CalcError, CONSTANTS, exactForm, formatNumber, hintsFor } from '../../../shared/calculator'
 import type { Hint, Quantity } from '../../../shared/calculator'
 import type { MessageKey } from '../../../shared/i18n'
@@ -261,20 +262,24 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
     }
   }, [state.input, context])
 
+  // Set the caret as soon as React writes the new value. A callback on the
+  // next frame can collapse a selection made after clicking a key or result.
+  const editInput = (next: string, caret: number): void => {
+    flushSync(() => {
+      setInput(next)
+      setError(null)
+    })
+    inputRef.current?.focus()
+    inputRef.current?.setSelectionRange(caret, caret)
+  }
+
   /** Types `text` where the cursor is, in place of what is selected. */
   const type = (text: string): void => {
     const input = inputRef.current
     const value = state.input
     const from = input?.selectionStart ?? value.length
     const to = input?.selectionEnd ?? value.length
-    const next = value.slice(0, from) + text + value.slice(to)
-    setInput(next)
-    setError(null)
-    const caret = from + text.length
-    requestAnimationFrame(() => {
-      input?.focus()
-      input?.setSelectionRange(caret, caret)
-    })
+    editInput(value.slice(0, from) + text + value.slice(to), from + text.length)
   }
 
   const backspace = (): void => {
@@ -287,12 +292,7 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
       const name = /[A-Za-z]+\($/.exec(value.slice(0, from))
       from = name ? from - name[0].length : Math.max(0, from - 1)
     }
-    setInput(value.slice(0, from) + value.slice(to))
-    setError(null)
-    requestAnimationFrame(() => {
-      input?.focus()
-      input?.setSelectionRange(from, from)
-    })
+    editInput(value.slice(0, from) + value.slice(to), from)
   }
 
   const equals = (): void => {
