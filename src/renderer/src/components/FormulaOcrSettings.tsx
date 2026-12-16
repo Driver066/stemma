@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { OCR_ENGINE_CHOICES, OCR_ENGINE_INFO } from '../../../shared/formulaOcr'
-import type { OcrEngineChoice, OcrStatus } from '../../../shared/formulaOcr'
+import { OCR_ENGINE_CHOICES, OCR_ENGINE_INFO, OCR_MODES } from '../../../shared/formulaOcr'
+import type { OcrEngineChoice, OcrMode, OcrStatus } from '../../../shared/formulaOcr'
 import { t, useLocale } from '../i18n'
 import { recognizeFormula } from '../formulaOcr/request'
 import { updateSettings, useSettings } from '../settings'
@@ -17,6 +17,17 @@ export function FormulaOcrSettings() {
   }
   return (
     <Group title={t('settings.group.ocr')} hint={t('settings.group.ocr.hint')}>
+      <Setting label={t('settings.ocrMode')} hint={t('settings.ocrMode.hint')}>
+        <select
+          aria-label={t('settings.ocrMode')}
+          value={settings.formulaOcrMode}
+          onChange={(event) => void updateSettings({ formulaOcrMode: event.target.value as OcrMode })}
+        >
+          {OCR_MODES.map((mode) => (
+            <option key={mode} value={mode}>{t(`ocr.mode.${mode}`)}</option>
+          ))}
+        </select>
+      </Setting>
       <Setting label={t('settings.ocrEngine')} hint={t('settings.ocrEngine.hint')}>
         <select
           aria-label={t('settings.ocrEngine')}

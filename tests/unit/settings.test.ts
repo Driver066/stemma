@@ -98,6 +98,7 @@ describe('normalizeSettings', () => {
       tableFormat: false,
       browserClipFolder: 'Reading/Web',
       browserClipImages: false,
+      formulaOcrMode: 'mixed',
       formulaOcrEngine: 'pix2text',
       formulaOcrPython: '/opt/venvs/ocr/bin/python',
       motion: 'reduced',

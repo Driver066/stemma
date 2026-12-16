@@ -8,7 +8,7 @@ import { StringDecoder } from 'node:string_decoder'
 import { clipboard, shell } from 'electron'
 import type { WebContents } from 'electron'
 import { OCR_ENGINES } from '../shared/formulaOcr'
-import type { OcrAnswer, OcrEngine, OcrEngineChoice, OcrProgress, OcrStatus, ScreenshotAnswer } from '../shared/formulaOcr'
+import type { OcrAnswer, OcrEngine, OcrEngineChoice, OcrMode, OcrProgress, OcrStatus, ScreenshotAnswer } from '../shared/formulaOcr'
 import type { Settings } from '../shared/settings'
 import { FORMULA_OCR_BRIDGE } from './formulaOcrBridge'
 import { environment, findTools } from './runner'
@@ -175,6 +175,7 @@ let working: { owner: number | undefined; cancel: () => void } | null = null
  */
 export async function recognizeFormula(
   data: Uint8Array,
+  mode: OcrMode,
   settings: Settings,
   progress: (state: OcrProgress) => void,
   /** The window that asks, whose cancel stops it. */
@@ -227,7 +228,7 @@ export async function recognizeFormula(
       }, limit)
     }
     arm(RECOGNIZE_LIMIT_MS)
-    const { answer } = ask(current, { op: 'recognize', image, engine: wanted }, (state) => {
+    const { answer } = ask(current, { op: 'recognize', image, mode, engine: wanted }, (state) => {
       // Loading may download the model, which takes as long as it takes.
       arm(state.state === 'loading' ? LOAD_LIMIT_MS : RECOGNIZE_LIMIT_MS)
       progress(state)
@@ -240,9 +241,10 @@ export async function recognizeFormula(
 }
 
 function toAnswer(message: Message, python: string, wanted: OcrEngineChoice): OcrAnswer {
-  if (message.ok === true && typeof message.latex === 'string') {
-    return { ok: true, latex: message.latex, engine: engines([message.engine])[0] ?? 'texteller', seconds: Number(message.seconds) || 0 }
+  if (message.ok === true && typeof message.text === 'string') {
+    return { ok: true, text: message.text, engine: engines([message.engine])[0] ?? 'texteller', seconds: Number(message.seconds) || 0 }
   }
+  if (message.reason === 'missing-helper') return { ok: false, reason: 'missing-helper', python }
   if (message.reason === 'missing') return { ok: false, reason: 'missing', python, engine: wanted }
   return { ok: false, reason: 'failed', error: String(message.error ?? ''), engine: engines([message.engine])[0] }
 }

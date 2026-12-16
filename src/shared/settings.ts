@@ -22,8 +22,8 @@ import type { ColorTheme, StyleColors } from './colorThemes'
 import { DEFAULT_FONTS, normalizeFonts } from './fonts'
 import type { FontSettings } from './fonts'
 import type { SearchEngine } from './browser'
-import { OCR_ENGINE_CHOICES } from './formulaOcr'
-import type { OcrEngineChoice } from './formulaOcr'
+import { OCR_ENGINE_CHOICES, OCR_MODES } from './formulaOcr'
+import type { OcrEngineChoice, OcrMode } from './formulaOcr'
 import { VALUE_SCOPES } from './check/scope'
 import { DEFAULT_PANEL_LAYOUT, normalizePanelLayout } from './panels'
 import { DEFAULT_FORMAT_BAR_LAYOUTS, normalizeLayouts } from './formatBarLayout'
@@ -356,6 +356,8 @@ export interface Settings {
   browserClipFolder: string
   /** Whether a clipped page's pictures are saved with it, in the attachment folder, rather than linked on the web. */
   browserClipImages: boolean
+  /** Initial recognition mode for all picture sources. */
+  formulaOcrMode: OcrMode
   /** Which model recognizes math in pictures. */
   formulaOcrEngine: OcrEngineChoice
   /** The Python that recognizes math, when not the one code runs with. Empty is that one. */
@@ -453,6 +455,7 @@ export const DEFAULT_SETTINGS: Settings = {
   browserOpenLinks: true,
   browserClipFolder: 'Clippings',
   browserClipImages: true,
+  formulaOcrMode: 'formula',
   formulaOcrEngine: 'auto',
   formulaOcrPython: '',
   motion: 'system',
@@ -630,6 +633,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     browserOpenLinks: flag(input.browserOpenLinks, base.browserOpenLinks),
     browserClipFolder: text(input.browserClipFolder, base.browserClipFolder),
     browserClipImages: flag(input.browserClipImages, base.browserClipImages),
+    formulaOcrMode: oneOf(OCR_MODES, input.formulaOcrMode, base.formulaOcrMode),
     formulaOcrEngine: oneOf(OCR_ENGINE_CHOICES, input.formulaOcrEngine, base.formulaOcrEngine),
     formulaOcrPython: text(input.formulaOcrPython, base.formulaOcrPython),
     motion: oneOf(MOTION_CHOICES, input.motion, base.motion),

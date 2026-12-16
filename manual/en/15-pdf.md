@@ -10,7 +10,7 @@ Click a PDF in the file tree to open it in a tab.
 - Drag the PDF's tab beside a note to write on the left and read on the right.
 - The PDF's bookmarks show in the Outline view of the left sidebar, with their pages: click one to go there, see [Outline](16-organizing.md#notebooks-and-pdfs). You can add, rename, move and delete bookmarks there and save them into the PDF, see [Editing a PDF's bookmarks](16-organizing.md#editing-a-pdfs-bookmarks).
 - The half-dark Invert colors button at the right of the toolbar turns white paper dark and black text light, colors keeping their hue. Only what is shown changes: marks work as before, exports and printing are not affected, and previews of PDF pages from links follow the setting below. With "Invert PDFs in the dark look" on under Settings > Appearance, PDFs open inverted while the app is dark.
-- The Read math button in the toolbar: drag a box on a page, and the math in it is drawn again sharply and [recognized as LaTeX](03-math.md#recognizing-math-in-pictures), to go into the note beside it once you have checked it. Esc stops picking.
+- Click Read math in the toolbar and draw a box around one formula or a paragraph. Stemma redraws the selection at high resolution for [recognition as LaTeX or Markdown](03-math.md#recognizing-math-in-pictures). Press Esc to cancel the selection.
 
 ## Marking PDFs
 
