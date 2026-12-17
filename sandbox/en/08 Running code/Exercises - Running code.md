@@ -67,4 +67,4 @@ print(area( 2 ))
 > Open [[messy_format.py]] and type `print(ke` on a new last line: completion finds `kinetic_energy` by the starts of its words. Pick it and finish the line.
 
 > [!exercise] Point at a name %%key go-to-definition in messy_format.py%%
-> In messy_format.py point at `kinetic_energy` to see its documentation, then press F12 (or hold Cmd and click it) to go to its definition.
+> In messy_format.py point at the call to `kinetic_energy` to see its signature, then press F12 (or hold Cmd and click it) to go to its definition.

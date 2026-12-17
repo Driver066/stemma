@@ -1,4 +1,5 @@
 import { highlightCode, tagHighlighter, tags as t } from '@lezer/highlight'
+import { parser as cppParser } from '@lezer/cpp'
 import { parser as pythonParser } from '@lezer/python'
 
 /**
@@ -22,10 +23,18 @@ const escape = (text: string): string =>
 
 /** Python code as HTML, colored. */
 export function highlightPython(code: string): string {
+  return highlighted(code, pythonParser)
+}
+
+export function highlightCpp(code: string): string {
+  return highlighted(code, cppParser)
+}
+
+function highlighted(code: string, parser: typeof pythonParser): string {
   let html = ''
   highlightCode(
     code,
-    pythonParser.parse(code),
+    parser.parse(code),
     highlighter,
     (text, classes) => {
       html += classes ? `<span class="${classes}">${escape(text)}</span>` : escape(text)

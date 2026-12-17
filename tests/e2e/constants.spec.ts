@@ -100,6 +100,8 @@ test('rounds to the figures chosen, shows other units, and puts plain numbers in
 })
 
 test('puts a plain number into a code block of a note, and keeps inline math apart from a digit after it', async () => {
+  // Wait for both saves, including the first write while the Python server starts.
+  test.setTimeout(60_000)
   await openFile('work.md', '```python\nh = \n```\n\n2 photons')
   // The end of `h = ` in the code block.
   await page.keyboard.press(`${modifier}+Home`)
@@ -108,7 +110,8 @@ test('puts a plain number into a code block of a note, and keeps inline math apa
   await showConstants()
   await search().fill('planck')
   await search().press('Enter')
-  await expect.poll(() => readFile('work.md')).toContain('h = 6.62607015e-34\n```')
+  await expect(content()).toContainText('h = 6.62607015e-34')
+  expect(await saved()).toContain('h = 6.62607015e-34\n```')
 
   await content().click()
   await page.keyboard.press(`${modifier}+End`)

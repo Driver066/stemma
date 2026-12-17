@@ -150,8 +150,12 @@ test('edits a cell in place, with the rest of the table typeset', async () => {
   await expect(table()).toHaveCount(1)
   await expect(panel().locator('.cm-line', { hasText: '| 时间 |' })).toHaveCount(0)
   await expect(table().locator('.katex')).toHaveCount(1)
-  await page.keyboard.press('End')
-  await page.keyboard.type('.5 s')
+  // Target the nested editor and insert the suffix as one undoable edit.
+  // Separate key events can straddle an editor refresh on a busy runner.
+  const input = active().locator('.cm-content')
+  await input.press('End')
+  await expect(input).toBeFocused()
+  await page.keyboard.insertText('.5 s')
   await expect(active()).toHaveText('3.5 s')
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 时间 | 3.5 s |')
   // The formula in the other cell is still typeset.

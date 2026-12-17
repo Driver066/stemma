@@ -92,8 +92,10 @@ test('shows the numbers of the whole note in the table cell being edited', async
   await treeItem('numbers.md').click()
   await panel().getByText('last line').click()
   await panel().locator('.cm-table-preview td', { hasText: 'Newton' }).click()
-  // The keys go to the cell's editor once it has the focus.
   await expect(panel().locator('.cm-table-cell-active .cm-content')).toBeFocused()
+  // As in tables.spec.ts, CellHost.open places the pointer's caret during
+  // the next measurement. Let it finish before moving to the cell's end.
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
   await page.keyboard.press('End')
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('End')
