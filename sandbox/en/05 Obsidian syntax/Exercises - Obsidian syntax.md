@@ -92,3 +92,10 @@ Center this line.
 > Copy the address `https://en.wikipedia.org/wiki/Projectile_motion`, select "projectile motion" below and press Cmd/Ctrl+V.
 
 projectile motion
+
+## Escapes
+
+> [!exercise] A literal backtick %%has Ctrl+Shift+\`%%
+> Type a backslash and then a backtick after the last plus sign below. Move the cursor to the next line. The backslash should disappear and only `python3` should look like code.
+
+Press Ctrl+Shift+ to open a terminal and type `python3`.

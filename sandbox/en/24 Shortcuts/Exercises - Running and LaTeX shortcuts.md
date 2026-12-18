@@ -15,10 +15,10 @@ Press the right keys and the exercise turns green. To really run and compile you
 > Press Cmd+J to hide the output panel, and again to show it.
 
 > [!exercise] The terminal %%key toggle-terminal%%
-> Press Ctrl+` (Ctrl on a Mac too) to show the terminal, and again to hide it.
+> Press Ctrl+\` (Ctrl on a Mac too) to show the terminal, and again to hide it.
 
 > [!exercise] A new terminal %%key new-terminal%%
-> Press Ctrl+Shift+` to open one more terminal.
+> Press Ctrl+Shift+\` to open one more terminal.
 
 > [!exercise] Go to the definition %%key go-to-definition in keys_demo.py%%
 > In the last lines of keys_demo.py, put the cursor inside `area` in `area(3, 4)` and press F12 (or hold Cmd and click it) to jump to the `def area` line.

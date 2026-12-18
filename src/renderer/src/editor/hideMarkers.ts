@@ -2,7 +2,7 @@ import { syntaxTree } from '@codemirror/language'
 import type { Range } from '@codemirror/state'
 import { Decoration, ViewPlugin } from '@codemirror/view'
 import type { DecorationSet, EditorView, ViewUpdate } from '@codemirror/view'
-import type { SyntaxNode } from '@lezer/common'
+import { IterMode, type SyntaxNode } from '@lezer/common'
 import { selectionTouches } from './reading'
 
 /**
@@ -58,9 +58,14 @@ function build(view: EditorView): DecorationSet {
     syntaxTree(state).iterate({
       from: visible.from,
       to: visible.to,
+      // Embedded languages such as JavaScript have their own Escape nodes.
+      mode: IterMode.IgnoreMounts,
       enter(ref) {
         const { name, from, to } = ref
-        if (Object.hasOwn(INLINE_MARKS, name)) {
+        if (name === 'Escape') {
+          // The node covers both the backslash and the literal punctuation.
+          if (!touched(from, to)) hideRange(from, from + 1)
+        } else if (Object.hasOwn(INLINE_MARKS, name)) {
           if (touched(from, to)) return
           for (const child of children(ref.node)) {
             if (child.name === INLINE_MARKS[name]) hideRange(child.from, child.to)

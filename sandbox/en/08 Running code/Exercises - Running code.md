@@ -53,10 +53,10 @@ print(area( 2 ))
 ## Terminals
 
 > [!exercise] Open a terminal %%did toggle-terminal%%
-> Press Ctrl+` (Ctrl on a Mac too) for a terminal; its folder is this sandbox.
+> Press Ctrl+\` (Ctrl on a Mac too) for a terminal; its folder is this sandbox.
 
 > [!exercise] Run in a terminal %%did new-terminal%%
-> Press Ctrl+Shift+` for one more terminal and type `python3 "08 Running code/greet.py"` and Enter (`python` on Windows).
+> Press Ctrl+Shift+\` for one more terminal and type `python3 "08 Running code/greet.py"` and Enter (`python` on Windows).
 
 ## Completion
 

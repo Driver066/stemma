@@ -35,7 +35,7 @@ Opt/Alt+Shift+F (Edit > Format Code) lays code out in one style: Python with ruf
 
 ## Terminals
 
-Ctrl+` opens a terminal below, in the sandbox folder. You can keep several; colors and programs that ask for input work as in a terminal app. Try `python3 "08 Running code/greet.py"`.
+Ctrl+\` opens a terminal below, in the sandbox folder. You can keep several; colors and programs that ask for input work as in a terminal app. Try `python3 "08 Running code/greet.py"`.
 
 ## Completion
 
