@@ -30,6 +30,9 @@ export interface CellKeys {
   move(direction: -1 | 1): boolean
   /** Ctrl+Shift+Minus, as in Jupyter: split the cell at the cursor. */
   split?(): void
+  /** After the editor has run out of text edits, undo adding the empty cell. */
+  undoInsert?(): boolean
+  redoInsert?(): boolean
 }
 
 interface Props {
@@ -141,6 +144,11 @@ export function CellEditor({ type, initial, placeholderText, onChange, onFocus, 
           indentUnit.of('    '),
           placeholder(placeholderText),
           keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+          // Only fall through to the notebook when historyKeymap has no text edit to apply.
+          keymap.of([
+            { key: 'Mod-z', run: () => handlers.current.keys.undoInsert?.() ?? false },
+            { key: 'Mod-Shift-z', run: () => handlers.current.keys.redoInsert?.() ?? false }
+          ]),
           kind.of([]),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) handlers.current.onChange(update.state.doc.toString())

@@ -19,13 +19,15 @@ export function onResizeHandle(event: Event): boolean {
 }
 
 /** The embed node whose picture `wrap` shows: it starts there, or for a picture shown below its source, ends there. */
-function embedAt(view: EditorView, wrap: HTMLElement, below: boolean): SyntaxNode | null {
+function embedAt(view: EditorView, wrap: HTMLElement): SyntaxNode | null {
   let pos: number
   try {
     pos = view.posAtDOM(wrap)
   } catch {
     return null
   }
+  // A picture can move below its source and back without losing its handle.
+  const below = wrap.classList.contains('cm-embed-image-below')
   for (const side of below ? ([-1, 1] as const) : ([1, -1] as const)) {
     for (let node: SyntaxNode | null = syntaxTree(view.state).resolveInner(pos, side); node; node = node.parent) {
       if (node.name === 'Embed' || node.name === 'Image') return node
@@ -43,7 +45,7 @@ function inTable(node: SyntaxNode): boolean {
  * Puts `image` in a frame with a resize handle, in its place in `wrap`.
  * Nothing changes in a note that cannot be edited.
  */
-export function addResizeHandle(view: EditorView, wrap: HTMLElement, image: HTMLElement, below: boolean): void {
+export function addResizeHandle(view: EditorView, wrap: HTMLElement, image: HTMLElement): void {
   if (view.state.readOnly || isReading(view.state)) return
   const frame = document.createElement('span')
   frame.className = 'cm-image-frame'
@@ -84,7 +86,7 @@ export function addResizeHandle(view: EditorView, wrap: HTMLElement, image: HTML
       handle.removeEventListener('pointercancel', finish)
       label.remove()
       frame.classList.remove('cm-image-resizing')
-      const node = done.type === 'pointerup' && width !== Math.round(startWidth) ? embedAt(view, wrap, below) : null
+      const node = done.type === 'pointerup' && width !== Math.round(startWidth) ? embedAt(view, wrap) : null
       const source = node ? view.state.doc.sliceString(node.from, node.to) : ''
       const written = node ? withImageWidth(source, width, inTable(node)) : null
       if (!node || written === null || written === source) {

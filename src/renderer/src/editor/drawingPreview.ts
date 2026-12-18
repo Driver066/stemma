@@ -56,7 +56,7 @@ export class DrawingEmbedWidget extends WidgetType {
     image.draggable = false
     if (this.width !== null) image.style.width = `${this.width}px`
     wrap.append(image, tools)
-    addResizeHandle(view, wrap, image, this.below)
+    addResizeHandle(view, wrap, image)
     void showDrawing(image, filePicture(this.path, this.version), () => view.requestMeasure())
     return wrap
   }

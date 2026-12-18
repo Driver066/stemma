@@ -54,6 +54,28 @@ test('opens a shell in the open folder that runs commands and programs', async (
   await expect(screen()).toContainText('hi Ada', { timeout: 10000 })
 })
 
+test('backspacing over Chinese input clears both columns before typing the age', async () => {
+  test.skip(windows, 'Unix terminal line discipline')
+  await fs.copyFile('sandbox/zh-CN/08 运行代码/greet.py', path.join(workspace, 'greet.py'))
+  await menu('toggle-terminal')
+  await command('python3 greet.py')
+  await expect(screen()).toContainText('你叫什么名字？', { timeout: 10000 })
+  await page.keyboard.insertText('哈哈')
+  await page.keyboard.press('Enter')
+  await expect(screen()).toContainText('你几岁？')
+  await page.keyboard.insertText('嘻嘻')
+  await expect(screen()).toContainText('你几岁？嘻嘻')
+  await page.keyboard.press('Backspace')
+  await expect(screen()).not.toContainText('嘻嘻')
+  await expect(screen()).toContainText('你几岁？嘻')
+  await page.keyboard.press('Backspace')
+  await expect(screen()).not.toContainText('嘻')
+  await page.keyboard.type('18')
+  await expect(screen()).toContainText('你几岁？18')
+  await page.keyboard.press('Enter')
+  await expect(screen()).toContainText('再过 10 年你就 28 岁了。')
+})
+
 test('keeps several terminals, closes them, and says when a shell ends', async () => {
   await menu('toggle-terminal')
   await command('echo first-terminal')

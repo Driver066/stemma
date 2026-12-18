@@ -75,7 +75,7 @@ export class StructureEmbedWidget extends WidgetType {
       button('3D', () => view3d({ path: this.path }, baseName(this.path)))
     )
     wrap.append(image, tools)
-    addResizeHandle(view, wrap, image, this.below)
+    addResizeHandle(view, wrap, image)
     void showPicture(image, filePicture(this.path, this.version), () => view.requestMeasure())
     return wrap
   }

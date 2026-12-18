@@ -18,8 +18,8 @@
 > [!exercise] 进命令模式 %%key cell-command in 快捷键练习.ipynb%%
 > 光标在一个格子里时按 Esc。
 
-> [!exercise] 上面加一格、下面加一格 %%key cell-above in 快捷键练习.ipynb%% %%key cell-below in 快捷键练习.ipynb%%
-> 在命令模式里按 A 在上面加一格，再按 B 在下面加一格。
+> [!exercise] 上面加一格、下面加一格 %%key cell-above in 快捷键练习.ipynb%% %%key undo in 快捷键练习.ipynb%% %%key cell-below in 快捷键练习.ipynb%%
+> 在命令模式里按 A 在上面加一格，直接按 Cmd+Z 撤销，看看是否选回了原来的格子。再按 B 在下面加一格。
 
 > [!exercise] 改成 Markdown，再改回代码 %%key cell-markdown in 快捷键练习.ipynb%% %%key cell-code in 快捷键练习.ipynb%%
 > 选中一个空格子，在命令模式里按 M 改成 Markdown，再按 Y 改回代码。

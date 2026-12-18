@@ -35,11 +35,49 @@ test('shows embedded pictures in the note, in place of their source', async () =
   await expect.poll(() => shownWidths('Index.md')).toEqual([40, 20, 40])
   await expect(index.locator('.cm-line').first()).toHaveText('A graph: ')
 
-  // With the cursor on it, the source shows and the picture stays below it.
+  // Moving into and out of the source keeps the loaded picture.
+  const picture = await index.locator('.cm-embed-image img').first().elementHandle()
   await index.locator('.cm-line').first().click({ position: { x: 5, y: 5 } })
   await page.keyboard.press('End')
   await expect(index.locator('.cm-line').first()).toContainText('![[graph.png]]')
   await expect(index.locator('.cm-embed-image-below')).toHaveCount(1)
+  expect(await picture.evaluate((image) => image.closest('.cm-embed-image-below')?.isConnected)).toBe(true)
+  await index.getByText('End', { exact: true }).click()
+  await expect(index.locator('.cm-embed-image-below')).toHaveCount(0)
+  expect(await picture.evaluate((image) => image.isConnected)).toBe(true)
+})
+
+test('keeps the line being edited in place while embedded pictures refresh', async () => {
+  const graph = (width: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${width / 2}"/>`
+  await write('graph.svg', graph(40))
+  await write('Index.md', 'Intro\n\n![[graph.svg|240]]\n\n![graph|300](graph.svg)\n\nEditing')
+  await open('Index.md')
+  const note = editor('Index.md')
+  await expect.poll(() => shownWidths('Index.md')).toEqual([240, 300])
+  await note.getByText('Editing').click()
+  await page.keyboard.press('End')
+  await page.keyboard.insertText(' here')
+
+  // Measure during the refresh. Once both pictures have loaded, the text
+  // is back where it started even if their lines collapsed in between.
+  const measurements = await note.locator('.cm-content').evaluateHandle((content) => {
+    const top = () => content.lastElementChild!.getBoundingClientRect().top
+    const start = top()
+    let shift = 0
+    const observer = new MutationObserver(() => {
+      shift = Math.max(shift, Math.abs(top() - start))
+    })
+    observer.observe(content, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] })
+    return () => {
+      observer.disconnect()
+      return shift
+    }
+  })
+  await write('graph.svg', graph(80))
+  await expect.poll(() => note.locator('.cm-embed-image img').evaluateAll((images) =>
+    images.map((image) => (image as HTMLImageElement).naturalWidth)
+  )).toEqual([80, 80])
+  expect(await measurements.evaluate((stop) => stop())).toBeLessThan(1)
 })
 
 test('saves a pasted picture in the attachment folder and links it', async () => {

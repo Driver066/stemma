@@ -158,7 +158,7 @@ export async function installDocs(host: DocsHost, id: DocsId, zipFile?: string, 
     const start =
       id === 'python'
         ? 'index.html'
-        : ((await firstExisting(top, [`${language}/index.html`, 'en/Main_Page.html', `${language}/cpp.html`, 'index.html'])) ?? entries[0].path)
+        : ((await firstExisting(top, cppreferencePaths(language, ['index.html', 'Main_Page.html', 'cpp.html']))) ?? entries[0].path)
     if (zipFile) version = (await versionFrom(top, id)) ?? path.basename(zipFile).replace(/\.zip$/i, '')
     else if (version === '') version = (await versionFrom(top, id)) ?? language
     // The pages move to their place, with the index and what the set is beside them.
@@ -378,10 +378,24 @@ export async function cppreferenceIndex(dir: string): Promise<DocsEntry[]> {
 async function languageOf(dir: string, id: DocsId): Promise<DocsLanguage> {
   if (id === 'cpp') {
     const isFolder = (name: string): Promise<boolean> => fs.stat(path.join(dir, name)).then((stat) => stat.isDirectory(), () => false)
-    return !(await isFolder('en')) && (await isFolder('zh')) ? 'zh' : 'en'
+    const hasLanguage = async (language: DocsLanguage): Promise<boolean> =>
+      (await isFolder(language)) || (await isFolder(`reference/${language}`))
+    return !(await hasLanguage('en')) && (await hasLanguage('zh')) ? 'zh' : 'en'
   }
   const head = await fs.readFile(path.join(dir, 'index.html'), 'utf8').then((text) => text.slice(0, 2000), () => '')
   return docsLanguageFor(/<html[^>]*\blang="([^"]*)"/i.exec(head)?.[1] ?? 'en')
+}
+
+/**
+ * The English zip keeps Doxygen files beside reference/, so soleFolder leaves
+ * that prefix intact. Other books start at en/ or zh/, or at the pages themselves.
+ * Resolve paths in place so older installs and their search indexes still work.
+ */
+function cppreferencePaths(language: DocsLanguage, pages: string[]): string[] {
+  const other = language === 'en' ? 'zh' : 'en'
+  return [`${language}/`, `reference/${language}/`, `${other}/`, `reference/${other}/`, ''].flatMap((prefix) =>
+    pages.map((page) => prefix + page)
+  )
 }
 
 /** The C++ and C references of a cppreference set, each where it starts. */
@@ -389,7 +403,7 @@ async function entrances(dir: string, id: DocsId, language: DocsLanguage): Promi
   if (id !== 'cpp') return []
   const found: DocsEntrance[] = []
   for (const part of ['cpp', 'c'] as const) {
-    const page = await firstExisting(dir, [`${language}/${part}.html`, `en/${part}.html`, `zh/${part}.html`])
+    const page = await firstExisting(dir, cppreferencePaths(language, [`${part}.html`]))
     if (page) found.push({ part, path: page })
   }
   return found
