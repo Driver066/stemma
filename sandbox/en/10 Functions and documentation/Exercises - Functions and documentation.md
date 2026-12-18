@@ -8,6 +8,9 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] C++ functions %%opened vectors.hpp%%
 > Leave This file selected and open [[vectors.hpp]]. The list changes to show the functions in that file. Click `dot` to see the parameters and return value from its Doxygen comment. Then open [[use_vectors.cpp]].
 
+> [!exercise] Pin a file while writing %%event functions:pin%%
+> Stay in this note. In Functions, clear the search box and click **Find a file to pin**, search for `geometry.py` and select it. Expand `circle_area` to find out which exception a negative radius raises. Click the pin to unpin the file.
+
 > [!exercise] A function with documentation %%file geometry.py re /def rectangle_area\([^)]*\):\s*\n\s+"""[^"]*Args:/%%
 > At the end of geometry.py, write a function `rectangle_area(w, h)` for the area of a rectangle, with a Google style docstring under it: a sentence, then `Args:` and `Returns:`. Open it in the functions tab to see its usage card.
 > > [!tip]- Hint

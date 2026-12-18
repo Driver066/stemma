@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, FileSearch, Pin } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { FileFunctions } from '../../../shared/api'
 import { functionPreview, matchesFunction } from '../../../shared/docstrings'
@@ -8,13 +8,16 @@ import { baseName } from '../../../shared/paths'
 import { searchTerms, termRanges } from '../../../shared/searchTerms'
 import { documentText, subscribeStatus } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
+import { recordEvent } from '../exercises/facts'
 import { useFolderFunctions } from '../functions'
+import { useFunctionPin, useSavedFunctions } from '../functions/pin'
 import { t, useLocale } from '../i18n'
 import { DocBody } from './DocBody'
+import { FunctionFilePicker } from './FunctionFilePicker'
 
 /**
- * The function list in the sidebar: the functions of the file being edited
- * or of the whole folder, found by name, signature or documentation, each
+ * The function list in the sidebar: the functions of the current file,
+ * a pinned file or the whole folder, found by name, signature or documentation, each
  * with a card made from its docstring. Choosing one goes to its definition.
  */
 
@@ -48,9 +51,9 @@ function useLiveFunctions(path: string | null, active: boolean): FileFunctions |
     let timer: ReturnType<typeof setTimeout> | undefined
     const read = (): void => {
       const now = documentText(path)
-      if (now === null || now === text) return
+      if (now === text) return
       text = now
-      setLive({ path, functions: functionsOf(path, now) })
+      setLive(now === null ? null : { path, functions: functionsOf(path, now) })
     }
     read()
     const unsubscribe = subscribeStatus(() => {
@@ -62,7 +65,7 @@ function useLiveFunctions(path: string | null, active: boolean): FileFunctions |
       unsubscribe()
     }
   }, [path, active])
-  return live
+  return live?.path === path ? live : null
 }
 
 /** Results whose name matches come first: exactly, then from its start, then anywhere. */
@@ -93,22 +96,28 @@ function marked(text: string, terms: readonly string[]) {
 export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelProps) {
   useLocale()
   const [query, setQuery] = useState('')
-  const [scope, setScope] = useState<Scope>(() => (localStorage.getItem(SCOPE_KEY) === 'file' ? 'file' : 'folder'))
+  const [preferredScope, setPreferredScope] = useState<Scope>(() => (localStorage.getItem(SCOPE_KEY) === 'file' ? 'file' : 'folder'))
+  const { pinned, setPinned } = useFunctionPin()
+  const [choosing, setChoosing] = useState(false)
+  const scope = pinned === null ? preferredScope : 'file'
+  const path = pinned ?? activePath
   const [selected, setSelected] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const deferredQuery = useDeferredValue(query)
   const terms = useMemo(() => searchTerms(deferredQuery), [deferredQuery])
   const folder = useFolderFunctions(active && scope === 'folder')
-  const live = useLiveFunctions(activePath, active)
+  const live = useLiveFunctions(path, active)
+  const saved = useSavedFunctions(active && !live ? pinned : null)
+  const file = live ?? (saved && 'functions' in saved ? saved : null)
 
   const sources: readonly FileFunctions[] = useMemo(() => {
-    if (scope === 'file') return live ? [live] : []
+    if (scope === 'file') return file ? [file] : []
     // The open document as it is in its editor, rather than as last saved.
     if (!live) return folder.files
     const others = folder.files.filter((file) => file.path !== live.path)
     return live.functions.length > 0 ? [...others, live] : others
-  }, [scope, live, folder.files])
+  }, [scope, file, live, folder.files])
 
   const results = useMemo(() => {
     const found: (Result & { rank: number; order: number })[] = []
@@ -145,13 +154,24 @@ export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelP
   }
 
   const changeScope = (next: Scope): void => {
-    setScope(next)
+    setPinned(null)
+    setPreferredScope(next)
     localStorage.setItem(SCOPE_KEY, next)
   }
 
+  const pin = (file: string): void => {
+    setPinned(file)
+    setChoosing(false)
+    recordEvent('functions:pin')
+  }
+
+  if (choosing) return <FunctionFilePicker onPick={pin} onCancel={() => setChoosing(false)} />
+
   let empty: string | null = null
   if (shown.length === 0) {
-    if (scope === 'file' && (activePath === null || functionSourceOf(activePath) === null)) empty = t('functions.noCodeFile')
+    if (scope === 'file' && (path === null || functionSourceOf(path) === null)) empty = t('functions.noCodeFile')
+    else if (pinned && saved && 'error' in saved) empty = t('functions.readError', { file: pinned })
+    else if (pinned && !file) empty = t('functions.readingFile')
     else if (scope === 'folder' && !folder.loaded) empty = t('functions.reading')
     else if (query.trim() !== '') empty = t('functions.noMatch')
     else empty = scope === 'file' ? t('functions.noneInFile') : t('functions.noneInFolder')
@@ -160,8 +180,36 @@ export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelP
   let lastPath: string | null = null
   return (
     <section className="function-panel" aria-label={t('functions.title')}>
-      <div className="formula-header">
-        <span>{t('functions.title')}</span>
+      <div className="formula-header outline-header">
+        <span className="outline-heading-title" title={pinned ?? undefined}>
+          {t('functions.title')}
+          {pinned && <span className="outline-pinned-name"> · {baseName(pinned)}</span>}
+        </span>
+        <span className="links-tools">
+          <button
+            type="button"
+            className="outline-pin"
+            aria-label={t('functions.pickFile')}
+            title={t('functions.pickFile')}
+            onClick={() => setChoosing(true)}
+          >
+            <FileSearch size={14} />
+          </button>
+          <button
+            type="button"
+            className="outline-pin"
+            aria-pressed={pinned !== null}
+            aria-label={pinned ? t('functions.unpin') : t('functions.pin')}
+            title={pinned ? t('outline.pinnedTo', { name: pinned }) + '\n' + t('functions.unpin') : t('functions.pin')}
+            disabled={!pinned && (!activePath || functionSourceOf(activePath) === null)}
+            onClick={() => {
+              if (pinned) setPinned(null)
+              else if (activePath) pin(activePath)
+            }}
+          >
+            <Pin size={13} className={pinned ? 'icon-filled' : undefined} />
+          </button>
+        </span>
       </div>
       <div className="formula-controls">
         <input
@@ -199,9 +247,10 @@ export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelP
         <select
           className="formula-scope"
           aria-label={t('functions.scope')}
-          value={scope}
+          value={pinned ? 'pinned' : scope}
           onChange={(event) => changeScope(event.target.value === 'file' ? 'file' : 'folder')}
         >
+          {pinned && <option value="pinned">{t('outline.pinnedTo', { name: baseName(pinned) })}</option>}
           <option value="folder">{t('functions.scope.folder')}</option>
           <option value="file">{t('functions.scope.file')}</option>
         </select>

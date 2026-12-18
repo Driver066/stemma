@@ -9,6 +9,9 @@ The Functions page of the right sidebar lists the functions of the file in front
 > 4. Click `circle_area` to open its usage card. Look for the parameters, return value, exceptions, example and typeset formula.
 > 5. Click the arrow next to the function name to go to its definition. Then search for `kinetic_energy` and click its arrow to jump to the cell in `energy.ipynb` that defines it.
 
+> [!tip] Look up functions while writing
+> Open [[geometry.py]], clear the function search and click the pin at the top of Functions. Return to this guide. The list still shows the functions in `geometry.py`. Click **Find a file to pin** beside the pin and choose `vectors.hpp` to look up its C++ functions without leaving the guide. Click the pin again to restore the previous scope.
+
 Docstrings in the Google, NumPy and reStructuredText styles are read, and Doxygen comments in C and C++. `geometry.py` uses the Google and NumPy styles, `vectors.hpp` Doxygen.
 
 > [!tip] See why a function matched
