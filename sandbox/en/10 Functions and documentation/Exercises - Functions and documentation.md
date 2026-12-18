@@ -3,10 +3,10 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 ## The function index
 
 > [!exercise] Open the functions tab %%event panel:functions%% %%opened geometry.py%%
-> Open [[geometry.py]] and press Ctrl+Cmd+7 (Windows and Linux: Ctrl+Shift+7) for the Functions tab of the right sidebar: the functions of this file are listed in order.
+> Open [[geometry.py]] and press Ctrl+Cmd+7 (Windows and Linux: Ctrl+Shift+7) to open Functions in the right sidebar. Clear the search box, choose This file and find `circle_area` in the list.
 
 > [!exercise] C++ functions %%opened vectors.hpp%%
-> Open [[vectors.hpp]]: the tab lists its functions instead, with the Doxygen comments read as parameters and results. Then have a look at [[use_vectors.cpp]].
+> Leave This file selected and open [[vectors.hpp]]. The list changes to show the functions in that file. Click `dot` to see the parameters and return value from its Doxygen comment. Then open [[use_vectors.cpp]].
 
 > [!exercise] A function with documentation %%file geometry.py re /def rectangle_area\([^)]*\):\s*\n\s+"""[^"]*Args:/%%
 > At the end of geometry.py, write a function `rectangle_area(w, h)` for the area of a rectangle, with a Google style docstring under it: a sentence, then `Args:` and `Returns:`. Open it in the functions tab to see its usage card.

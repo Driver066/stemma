@@ -4,10 +4,11 @@
 
 The Functions view of the right sidebar lists functions (Python, Jupyter notebooks, C, C++):
 
-- Look in This file or in All files.
-- The search box searches names, signatures and documentation.
-- Click a function to go to its definition; in a notebook, to its cell.
-- Open a function for its usage card: parameters, return values, exceptions and examples apart, with `$...$` in the documentation typeset.
+- Choose This file to list only the functions and methods defined in the active file. The list updates when you switch files.
+- Choose All files to browse the whole folder. With the search box empty, functions are grouped by file. When you search, each result shows its file name.
+- Search by function name, signature, documentation or file path.
+- Click a function name to open its usage card. It shows parameters, return values, exceptions and examples separately and typesets `$...$` in the documentation.
+- Double-click a function name or click the arrow beside it to go to its definition. In a notebook, this takes you to the corresponding cell.
 
 The documentation it reads: Python docstrings in the Google, NumPy and reStructuredText styles, and Doxygen or Javadoc style comments (`/** ... */`) in C and C++.
 
