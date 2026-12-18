@@ -18,8 +18,8 @@ A cell has two states: **edit mode** (the cursor is in the cell and you type) an
 > [!exercise] Command mode %%key cell-command in Shortcut practice.ipynb%%
 > With the cursor in a cell, press Esc.
 
-> [!exercise] A cell above and a cell below %%key cell-above in Shortcut practice.ipynb%% %%key cell-below in Shortcut practice.ipynb%%
-> In command mode press A to add a cell above, then B to add one below.
+> [!exercise] A cell above and a cell below %%key cell-above in Shortcut practice.ipynb%% %%key undo in Shortcut practice.ipynb%% %%key cell-below in Shortcut practice.ipynb%%
+> In command mode press A to add a cell above. Press Cmd+Z right away and check that the original cell is selected again. Press B to add a cell below.
 
 > [!exercise] Make it Markdown, then code again %%key cell-markdown in Shortcut practice.ipynb%% %%key cell-code in Shortcut practice.ipynb%%
 > Select an empty cell, press M in command mode to make it Markdown, then Y to make it code again.
