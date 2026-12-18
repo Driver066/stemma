@@ -1,5 +1,5 @@
 import { ensureSyntaxTree } from '@codemirror/language'
-import { Facet } from '@codemirror/state'
+import { ChangeSet, Facet } from '@codemirror/state'
 import type { EditorState } from '@codemirror/state'
 import type { MathRange } from './context'
 import { isDocLiteral } from '../docstring'
@@ -62,4 +62,29 @@ export function docMathAt(state: EditorState, pos: number): MathRange | null {
     }
   }
   return width ? range(end, false) : null
+}
+
+/**
+ * TeX sees one backslash for each pair in an ordinary Python string.
+ * Keep the two directions of the mapping for both edits and cursor motion.
+ */
+export function formulaText(state: EditorState, math: MathRange) {
+  const source = state.sliceDoc(math.from, math.to)
+  if (!math.escapeBackslashes || !source.includes('\\\\')) {
+    return {
+      text: source,
+      offset: (pos: number) => pos - math.from,
+      position: (offset: number) => math.from + offset
+    }
+  }
+  const changes = ChangeSet.of(
+    Array.from(source.matchAll(/\\\\/g), ({ index }) => ({ from: index, to: index + 2, insert: '\\' })),
+    source.length
+  )
+  const inverse = changes.invertedDesc
+  return {
+    text: source.replaceAll('\\\\', '\\'),
+    offset: (pos: number) => changes.mapPos(pos - math.from),
+    position: (offset: number) => math.from + inverse.mapPos(offset)
+  }
 }

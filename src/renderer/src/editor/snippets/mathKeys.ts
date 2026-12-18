@@ -1,6 +1,7 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { EditorSelection } from '@codemirror/state'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
+import { formulaText } from './docMath'
 import { environmentAt } from './context'
 import type { MathRange } from './context'
 import { SNIPPET_VARIABLES } from './snippet'
@@ -296,19 +297,20 @@ export function leaveBracketBeforeStop(
   stop: number
 ): TransactionSpec | null {
   if (stop <= pos || stop > math.to) return null
-  const text = withoutComments(state.sliceDoc(math.from, math.to))
-  const offset = pos - math.from
+  const formula = formulaText(state, math)
+  const text = withoutComments(formula.text)
+  const offset = formula.offset(pos)
   const opened = openedAt(text.slice(0, offset))
   const inner = opened.at(-1)
   if (!inner || inner.key === null) return null
   const end = closingEnd(text.slice(offset), inner.key)
-  if (end === -1 || stop - math.from <= offset + end) return null
+  if (end === -1 || formula.offset(stop) <= offset + end) return null
   // Past the bracket, the stop may still be within what holds it.
   const outside = opened.slice(0, -1)
-  const atStop = openedAt(text.slice(0, stop - math.from))
+  const atStop = openedAt(text.slice(0, formula.offset(stop)))
   if (outside.every((item, index) => atStop[index]?.from === item.from)) return null
   return {
-    selection: EditorSelection.cursor(pos + end),
+    selection: EditorSelection.cursor(formula.position(offset + end)),
     scrollIntoView: true,
     userEvent: 'select'
   }
@@ -328,15 +330,17 @@ export function leaveCellBracket(
   pos: number,
   math: MathRange
 ): TransactionSpec | null {
-  const text = withoutComments(state.sliceDoc(math.from, math.to))
-  const before = text.slice(0, pos - math.from)
-  const after = text.slice(pos - math.from)
+  const formula = formulaText(state, math)
+  const text = withoutComments(formula.text)
+  const offset = formula.offset(pos)
+  const before = text.slice(0, offset)
+  const after = text.slice(offset)
   const open = openBrackets(before).at(-1)
   if (open !== undefined) {
     const end = closingEnd(after, open)
     if (end !== -1) {
       return {
-        selection: EditorSelection.cursor(pos + end),
+        selection: EditorSelection.cursor(formula.position(offset + end)),
         scrollIntoView: true,
         userEvent: 'select'
       }
@@ -362,7 +366,7 @@ export function leaveCellBracket(
   )
   if (!empty) return null
   return {
-    selection: EditorSelection.cursor(pos + empty.index + 1 + empty[1].length),
+    selection: EditorSelection.cursor(formula.position(offset + empty.index + 1 + empty[1].length)),
     scrollIntoView: true,
     userEvent: 'select'
   }

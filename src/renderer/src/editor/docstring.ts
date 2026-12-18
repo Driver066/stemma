@@ -74,7 +74,10 @@ export function docTarget(state: EditorState): DocTarget | null {
   const first = firstStatement(body)
   const empty = !first || first.type.isError
   if (empty && first && first.to > first.from) return null
-  const inline = !empty && first.from <= line.to
+  // Backslash continuations after the colon are part of the inline suite.
+  // When expanding the suite, remove them along with its horizontal space.
+  const inline = !empty && (first.from <= line.to ||
+    /^(?:[ \t]*\\\n)+[ \t]*$/.test(state.sliceDoc(colon.to, first.from)))
   const start = empty ? line.to : first.from
   const indent = empty || inline ? outer + state.facet(indentUnit) : state.sliceDoc(state.doc.lineAt(start).from, start)
   if (/\S/.test(indent)) return null

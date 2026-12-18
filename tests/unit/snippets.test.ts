@@ -776,6 +776,12 @@ describe('math in docstrings', () => {
     expect(show(type(doc('|', true), 'mk dm $@a$ $$xsr$$'))).toBe('mk dm $\\alpha$ $$x^{2}$$|')
   })
 
+  it('enlarges brackets at source offsets after decoding doubled backslashes', () => {
+    const state = type(doc('"""$\\\\pi (x|)$"""'), '/')
+    expect(show(state)).toBe('"""$\\\\pi \\\\left( \\\\frac{x}{|} \\\\right)$"""')
+    expect(show(type(doc('"""$\\\\{x|\\\\}$"""'), '/'))).toBe('"""$\\\\left\\\\{ \\\\frac{x}{|} \\\\right\\\\}$"""')
+  })
+
   it('respects the Python delimiter for primes, matrices and leaving display math', () => {
     const primes = type(doc("'$|$'"), 'tayl').doc.toString()
     expect(primes).toContain("f\\'(x)")

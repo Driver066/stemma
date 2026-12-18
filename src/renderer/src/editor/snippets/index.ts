@@ -6,7 +6,7 @@ import type { EditorState, Extension, TransactionSpec } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { contextAt, openCommands } from './context'
 import type { EditContext } from './context'
-import { docMath } from './docMath'
+import { docMath, formulaText } from './docMath'
 import { CHEMISTRY_COMMANDS, DEFAULT_SNIPPETS } from './defaults'
 import { LATEX_COMMANDS } from './latexCommands'
 import {
@@ -128,11 +128,11 @@ function enlargeAfter(written: string, context: EditContext, aids: MathAids): St
     (state) => {
       const { math } = contextAt(state, state.selection.main.head)
       if (!math) return {}
-      const changes = bracketsToEnlarge(state.sliceDoc(math.from, math.to)).map((change) => ({
-        ...change,
-        insert: math.escapeBackslashes ? change.insert.replace('\\', '\\\\') : change.insert,
-        from: change.from + math.from,
-        to: change.to + math.from
+      const { text, position } = formulaText(state, math)
+      const changes = bracketsToEnlarge(text).map((change) => ({
+        insert: math.escapeBackslashes ? change.insert.replaceAll('\\', '\\\\') : change.insert,
+        from: position(change.from),
+        to: position(change.to)
       }))
       return changes.length > 0 ? { changes, annotations: isolateHistory.of('full') } : {}
     }
@@ -251,7 +251,7 @@ export function onType(
     if (text === '$' && !math.display && pos === math.to) return stepOver
     if (
       state.sliceDoc(pos, pos + 1) === text &&
-      closesPair(state.sliceDoc(math.from, math.to), text)
+      closesPair(formulaText(state, math).text, text)
     ) {
       return stepOver
     }

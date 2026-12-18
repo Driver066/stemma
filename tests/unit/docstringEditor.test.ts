@@ -35,6 +35,13 @@ describe('writing a docstring', () => {
     expect(tuple.update(docTarget(tuple)!.change('Doc')).state.doc.toString()).toContain('    "text", run()')
   })
 
+  it('removes explicit line continuations when expanding an inline suite', () => {
+    const state = editor('def |f(): \\\n    return 1')
+    expect(state.update(docTarget(state)!.change('Doc')).state.doc.toString()).toBe('def f():\n    """Doc"""\n    return 1')
+    const joined = editor('def |f():\\\n "Old"; return 1')
+    expect(joined.update(docTarget(joined)!.change('New')).state.doc.toString()).toBe('def f():\n    """New"""; return 1')
+  })
+
   it('round trips math, embedded delimiters and a trailing backslash', () => {
     for (const text of ['Area $\\pi r^2$.', 'A """ quote', 'Ends in \\', 'Hello\n\n$\\frac{1}{2}$']) {
       expect(pythonFunctions('def f():\n    ' + docLiteral(text, '    '))[0].doc).toBe(text)
