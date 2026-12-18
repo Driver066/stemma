@@ -9,6 +9,7 @@ export function terminalWriter(terminal: Terminal) {
   let backspaces = 0
   let expected = ''
   let wide = false
+  let corrected = false
   let pending: Promise<void> | undefined
 
   // Keep key presses, echo fragments and their acknowledgements in order
@@ -34,6 +35,14 @@ export function terminalWriter(terminal: Terminal) {
 
   async function render(data: string): Promise<void> {
     while (data) {
+      // A line editor may itself send a second BS for the same key, even
+      // in a later read. We have already made that move. A new Backspace
+      // key, on the other hand, starts the next character's erase.
+      if (corrected) {
+        if (!backspaces && data.startsWith('\b')) data = data.slice(1)
+        corrected = false
+      }
+
       // The echo can be split across PTY reads. Show even a lone BS immediately.
       if (expected) {
         if (data === ' ' && expected === ' \b') {
@@ -42,11 +51,11 @@ export function terminalWriter(terminal: Terminal) {
         }
         if (data.startsWith(expected)) {
           data = data.slice(expected.length)
-          // Some line editors already erase both columns for one key.
-          const alreadyDouble = backspaces === 0 && data.startsWith('\b \b')
-          await draw(wide && !alreadyDouble ? expected + '\b' : expected)
+          await draw(wide ? expected + '\b' : expected)
+          corrected = wide
         }
         expected = ''
+        continue
       }
 
       if (!backspaces) break
@@ -70,7 +79,7 @@ export function terminalWriter(terminal: Terminal) {
 
   return (data: string, drawn?: () => void): void => {
     // Keep ordinary output on xterm's own write queue.
-    if (!pending && !backspaces && !expected) return terminal.write(data, drawn)
+    if (!pending && !backspaces && !expected && !corrected) return terminal.write(data, drawn)
     enqueue(async () => {
       await render(data)
       drawn?.()

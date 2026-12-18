@@ -38,8 +38,15 @@ it('recognizes an erase echo split across writes without delaying a bare backspa
 
 it('leaves program output, cursor movement and alternate-screen drawing alone', async () => {
   expect(await screen('>嘻', 0, erase + 'x')).toEqual(['> x', 3])
-  expect(await screen('>嘻', 1, erase + erase + 'x')).toEqual(['>x', 2])
   expect(await screen('>嘻', 1, '\b\b  \b\bx')).toEqual(['>x', 2])
   expect(await screen('\x1b[?1049h>嘻', 1, erase + 'x')).toEqual(['> x', 3])
   expect(await screen('>', 1, '\r\n>嘻' + erase + 'x')).toEqual(['> x', 3])
+})
+
+it('counts a second erase from the line editor only once at every PTY split', async () => {
+  const output = erase + erase + 'x'
+  for (let i = 0; i < output.length; i++) {
+    expect(await screen('>嘻', 1, output.slice(0, i), output.slice(i))).toEqual(['>x', 2])
+  }
+  expect(await screen('>嘻', 1, ...output)).toEqual(['>x', 2])
 })
