@@ -190,7 +190,7 @@ test('keeps the chosen profile when Chinese is only in front matter or comments'
 
 test('exports a note to LaTeX and builds the PDF beside it', async () => {
   test.setTimeout(240_000)
-  await fs.writeFile(path.join(workspace, 'notes', 'hw3.md'), '# Problem 3\n\n$E = mc^2$\n')
+  await fs.writeFile(path.join(workspace, 'notes', 'hw3.md'), '# Problem 3\n\n==Energy== $E = mc^2$\n')
   await treeItem('notes').click()
   await treeItem('hw3.md').click()
   await expect(editor('notes/hw3.md').locator('.cm-content')).toContainText('Problem 3')
@@ -213,9 +213,18 @@ test('exports a note to LaTeX and builds the PDF beside it', async () => {
     return
   }
   // The PDF opens beside the note.
-  await expect(page.locator('.pdf-panel[data-path="notes/hw3.pdf"] .textLayer').first()).toContainText('Problem', {
-    timeout: 180_000
+  const panel = page.locator('.pdf-panel[data-path="notes/hw3.pdf"]')
+  await expect(panel.locator('.textLayer').first()).toContainText('Problem', { timeout: 180_000 })
+  // Check the rendered page. A no-op \hl still puts "Energy" in the text layer.
+  const yellowPixels = () => panel.locator('.canvasWrapper canvas').first().evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+    let count = 0
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] > 235 && data[i + 1] > 220 && data[i + 2] < 190) count++
+    }
+    return count
   })
+  await expect.poll(yellowPixels, { timeout: 10_000 }).toBeGreaterThan(30)
   await expect(page.locator('.dv-groupview')).toHaveCount(2)
   await expect(editor('notes/hw3.md')).toBeVisible()
 })

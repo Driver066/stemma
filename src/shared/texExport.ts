@@ -156,7 +156,23 @@ function relativePath(fromDir: string, to: string): string {
 /** Display math that is an environment of its own, such as `align`, goes in as it is. */
 const OWN_ENVIRONMENT = /^\s*\\begin\{(align|alignat|flalign|gather|multline|equation|eqnarray)\*?\}/
 
+// A colorbox cannot break across lines. Keep spaces between boxes, and give
+// long runs without spaces break points between CJK words.
+const cjkWords = new Intl.Segmenter('zh', { granularity: 'word' })
+
+function highlightedText(text: string): string {
+  return text.replace(/\S+/gu, (word) => {
+    if (word.length <= 12 || !hasCjk(word)) return `\\hl{${escapeTex(word)}}`
+    return Array.from(cjkWords.segment(word), ({ segment, index, isWordLike }) => {
+      // A little flexible space helps TeX justify a line. Keep punctuation with the preceding word.
+      const gap = index && isWordLike ? '\\hspace{0pt plus .15em minus .03em}' : ''
+      return `${gap}\\hl{${escapeTex(segment)}}`
+    }).join('')
+  })
+}
+
 class Writer {
+  hasHighlights = false
   private readonly callouts: Map<string, string>
   /** How many numbered lists the list being written is inside. */
   private enumerations = 0
@@ -405,10 +421,23 @@ class Writer {
   /** The children of an inline token, as LaTeX. */
   inline(children: Token[]): string {
     let out = ''
+    let highlightDepth = 0
+    const paint = (tex: string): string => highlightDepth ? `\\hl{${tex}}` : tex
+    const text = (value: string): string => highlightDepth ? highlightedText(value) : escapeTex(value)
     for (const token of children) {
+      const tag = formatOf(token)
+      if (token.type === 'mark_open' || token.type === 'mark_close' || tag?.name === 'mark') {
+        const closing = token.type === 'mark_close' || tag?.closing
+        this.hasHighlights = true
+        // Box the contents, leaving footnotes and line breaks outside the boxes.
+        // For a fragment the enclosing document decides how to render the whole span.
+        if (this.profile.standalone) highlightDepth += closing ? -1 : 1
+        else out += closing ? '}' : '\\hl{'
+        continue
+      }
       switch (token.type) {
         case 'text':
-          out += escapeTex(token.content)
+          out += text(token.content)
           break
         case 'softbreak':
           out += this.profile.keepLineBreaks ? '\\\\\n' : '\n'
@@ -431,10 +460,10 @@ class Writer {
           out += '}'
           break
         case 'code_inline':
-          out += `\\texttt{${escapeTex(token.content)}}`
+          out += paint(`\\texttt{${escapeTex(token.content)}}`)
           break
         case 'math_inline':
-          out += `$${mathTex(token.content)}$`
+          out += paint(`$${mathTex(token.content)}$`)
           break
         case 'math_display':
           out += `\n${this.displayMath(token.content)}\n`
@@ -456,33 +485,27 @@ class Writer {
           break
         case 'wiki_link': {
           const { link } = token.meta as { link: WikiLink }
-          out += escapeTex(link.alias || [link.target, link.heading].filter(Boolean).join(' › '))
+          out += text(link.alias || [link.target, link.heading].filter(Boolean).join(' › '))
           break
         }
         case 'wiki_embed': {
           const { link } = token.meta as { link: WikiLink }
           const path = resolveWikiTarget(link.target, this.context.notePath, this.context.files)
-          out += path !== null && isImage(path) ? this.picture(path, link.alias) : escapeTex(link.alias || link.target)
+          out += path !== null && isImage(path) ? this.picture(path, link.alias) : text(link.alias || link.target)
           break
         }
         case 'html_inline':
-          out += escapeTex(token.content)
+          out += text(token.content)
           break
         case 'html_format':
           out += this.htmlFormat(token)
           break
-        case 'mark_open':
-          out += '\\hl{'
-          break
-        case 'mark_close':
-          out += '}'
-          break
         case 'hashtag':
-          out += escapeTex(token.content)
+          out += text(token.content)
           break
         case 'eq_ref':
           // LaTeX numbers the formulas itself.
-          out += token.content
+          out += paint(token.content)
           break
         case 'footnote_ref':
           out += this.footnote(token)
@@ -491,7 +514,7 @@ class Writer {
           break
         default:
           if (token.children) out += this.inline(token.children)
-          else out += escapeTex(token.content)
+          else out += text(token.content)
       }
     }
     return out
@@ -619,7 +642,6 @@ const HTML_COMMANDS: Record<string, string> = {
   strong: '\\textbf{',
   i: '\\emph{',
   em: '\\emph{',
-  mark: '\\hl{',
   sub: '\\textsubscript{',
   sup: '\\textsuperscript{',
   small: '{\\small ',
@@ -649,8 +671,7 @@ export function noteToTex(text: string, profile: TexProfile, context: TexExportC
   writer.env = env
   writer.collectFootnotes(tokens)
   let body = writer.blocks(tokens, 0, tokens.length)
-  // `\hl` comes from the soul package, where the profile loads it; otherwise the text stays plain.
-  if (body.includes('\\hl{')) body = `\\providecommand{\\hl}[1]{#1}\n${body}`
+  if (!profile.standalone && writer.hasHighlights) body = `\\providecommand{\\hl}[1]{#1}\n${body}`
   // A body for another file loads no packages: `:=` gets a stand-in, where that file has no mathtools.
   if (!profile.standalone && body.includes('\\coloneqq')) body = `\\providecommand{\\coloneqq}{\\mathrel{\\mathop:}=}\n${body}`
   const name = baseName(context.notePath).replace(/\.md$/i, '')
@@ -670,7 +691,8 @@ export function noteToTex(text: string, profile: TexProfile, context: TexExportC
   if (/\\(?:ce|pu)\s*\{/.test(body) && !loads('mhchem')) add('\\usepackage[version=4]{mhchem}')
   // What `:=`, plots and their legends use, where the profile does not load it.
   if (body.includes('\\coloneqq') && !loads('mathtools')) add('\\usepackage{mathtools}')
-  if ((body.includes('\\textcolor[HTML]') || body.includes('\\colorbox[HTML]')) && !loads('xcolor') && !loads('tikz')) add('\\usepackage{xcolor}')
+  const color = writer.hasHighlights || body.includes('\\textcolor[HTML]') || body.includes('\\colorbox[HTML]')
+  if (color && !loads('xcolor') && !loads('tikz')) add('\\usepackage{xcolor}')
   if (body.includes('\\begin{tikzpicture}') && !loads('tikz')) add('\\usepackage{tikz}')
   if (body.includes('\\includegraphics') && !loads('graphicx')) add('\\usepackage{graphicx}')
   // Commutative diagrams written with `\begin{CD}` need amscd.
@@ -682,6 +704,12 @@ export function noteToTex(text: string, profile: TexProfile, context: TexExportC
     (macro) => !new RegExp(`\\\\(?:newcommand|renewcommand|providecommand|DeclareMathOperator\\*?|def)\\s*\\{?\\${macro.name}(?![a-zA-Z])`).test(preamble)
   )
   if (macros.length > 0) preamble = `${preamble}\n% Your own math commands, from Stemma's settings.\n${preambleLines(macros)}`.trim()
+  if (writer.hasHighlights) {
+    // Keep a profile's own \hl (e.g. soul), and plain text in PDF bookmarks.
+    const box = String.raw`{\setlength{\fboxsep}{0pt}\colorbox[HTML]{FFF3A3}{\rule[-.22em]{0pt}{1.05em}#1}}`
+    const highlight = loads('hyperref') ? `\\texorpdfstring{${box}}{#1}` : box
+    add(`\\providecommand{\\hl}[1]{${highlight}}`)
+  }
   return [
     head.join('\n'),
     `\\documentclass${options ? `[${options}]` : ''}{${profile.documentClass.trim() || 'article'}}`,

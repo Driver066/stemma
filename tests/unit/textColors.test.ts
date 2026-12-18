@@ -1,7 +1,7 @@
-import { ensureSyntaxTree } from '@codemirror/language'
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { EditorSelection, EditorState } from '@codemirror/state'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { applyFormatById, clearFormatting, hasTextColor, removeTextColor, selectedTextColor } from '../../src/renderer/src/editor/formatting'
 import { linkable, linkAddress, linkLabel, pastedAddress } from '../../src/renderer/src/editor/pasteLink'
 import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
@@ -157,10 +157,18 @@ describe('giving text a color', () => {
       selection: EditorSelection.single(0, doc.length),
       extensions: [markdown({ base: markdownLanguage, extensions: [mathSyntax] })]
     })
-    const spec = applyFormatById(state, 'md.color.red', 'markdown')
-    const text = state.update(spec!).state.doc.toString()
-    expect(text.endsWith('```py\nx = 1\n```\n\n$$\ny\n$$')).toBe(true)
-    expect(text.startsWith(`${red}Some text, and then some more of it.</span>`)).toBe(true)
+    // Start with an incomplete tree. Let the command finish parsing even on
+    // runners where the 500 ms CodeMirror budget would otherwise expire.
+    expect(syntaxTree(state).length).toBeLessThan(doc.length)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const spec = applyFormatById(state, 'md.color.red', 'markdown')
+      const text = state.update(spec!).state.doc.toString()
+      expect(text.endsWith('```py\nx = 1\n```\n\n$$\ny\n$$')).toBe(true)
+      expect(text.startsWith(`${red}Some text, and then some more of it.</span>`)).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('never cuts into a link address', () => {
