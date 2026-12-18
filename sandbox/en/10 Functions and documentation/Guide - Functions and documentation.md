@@ -17,6 +17,8 @@ Docstrings in the Google, NumPy and reStructuredText styles are read, and Doxyge
 > [!tip] See why a function matched
 > In All files, search for `area` and look at the highlighted words in the three descriptions from `geometry.py`. Then search for `geometry.py negative`. The list highlights the file name and shows where the parameter description for `circle_area` says “negative”.
 
+Right-click `circle_area` in `geometry.py` and choose **Edit Docstring…**. Switch from Google to NumPy and compare the usage card and source in the preview. Choose Cancel to leave the file as it was.
+
 ## Offline documentation
 
 Cmd/Ctrl+Shift+D (View > Documentation) opens the documentation pane:

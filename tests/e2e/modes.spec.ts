@@ -80,6 +80,39 @@ test('hides markers in live preview until the cursor reaches the formatted text'
   await expect(line(2)).toHaveText('plain bold and soft words')
 })
 
+test('reveals a Markdown escape only at the escaped character and keeps later code spans intact', async () => {
+  const shortcut = 'Ctrl+Shift+\\`'
+  const source = '> ' + shortcut + ' then `python3 "greet.py"` or `python`.'
+  const note = [
+    'start',
+    source,
+    '',
+    '\\*literal\\* and `\\*` and \\alpha',
+    '',
+    '```js',
+    'const text = "\\n";',
+    '```'
+  ].join('\n')
+  await fs.writeFile(path.join(workspace, 'modes.md'), note)
+  await treeItem('modes.md').click()
+  await line(0).click()
+  await expect(line(1)).toHaveText('Ctrl+Shift+` then python3 "greet.py" or python.')
+  await expect(line(3)).toHaveText('*literal* and \\* and \\alpha')
+  await expect(line(6)).toHaveText('const text = "\\n";')
+
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowRight')
+  for (let step = 0; step < source.indexOf('\\'); step++) await page.keyboard.press('ArrowRight')
+  await expect(line(1)).toHaveText('> ' + shortcut + ' then python3 "greet.py" or python.')
+  await page.keyboard.press('ArrowRight')
+  await expect(line(1)).toContainText(shortcut)
+  await page.keyboard.press('End')
+  await expect(line(1)).toHaveText('> Ctrl+Shift+` then python3 "greet.py" or python.')
+
+  await switchMode('Live Preview with Markers')
+  await expect(line(1)).toHaveText(source)
+})
+
 test('keeps the text on disk unchanged while markers are hidden', async () => {
   await openNote()
   await cursorToLastLine()

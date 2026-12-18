@@ -92,3 +92,10 @@
 > 复制网址 `https://zh.wikipedia.org/wiki/抛体运动`，选中下面的「抛体运动」，按 Cmd/Ctrl+V。
 
 抛体运动
+
+## 转义
+
+> [!exercise] 写出反引号 %%has Ctrl+Shift+\`%%
+> 在下面的加号后依次输入反斜杠和反引号。把光标移到下一行，看看反斜杠是否隐藏，`python3` 是否仍然单独显示为代码。
+
+按 Ctrl+Shift+ 打开终端，输入 `python3`。

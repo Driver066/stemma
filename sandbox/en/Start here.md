@@ -64,6 +64,6 @@ Outside the sandbox, Manual at the left of the status bar (or F1) explains every
 | Cmd/Ctrl+Shift+D | Offline documentation |
 | Cmd/Ctrl+Enter or F5 | Run the code in front |
 | Cmd/Ctrl+J | Show or hide the output panel |
-| Ctrl+` | Terminal |
+| Ctrl+\` | Terminal |
 
 On Windows and Linux, Cmd is Ctrl.

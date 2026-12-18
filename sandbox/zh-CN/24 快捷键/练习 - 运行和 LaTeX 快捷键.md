@@ -15,10 +15,10 @@
 > 按 Cmd+J 隐藏输出面板，再按一次显示。
 
 > [!exercise] 终端 %%key toggle-terminal%%
-> 按 Ctrl+`（Mac 上也是 Ctrl）显示终端，再按一次隐藏。
+> 按 Ctrl+\`（Mac 上也是 Ctrl）显示终端，再按一次隐藏。
 
 > [!exercise] 新建终端 %%key new-terminal%%
-> 按 Ctrl+Shift+` 再开一个终端。
+> 按 Ctrl+Shift+\` 再开一个终端。
 
 > [!exercise] 跳到定义 %%key go-to-definition in keys_demo.py%%
 > 在 keys_demo.py 最后几行的 `area(3, 4)` 上，把光标放在 `area` 里按 F12（或按住 Cmd 点它），跳到 `def area` 那一行。

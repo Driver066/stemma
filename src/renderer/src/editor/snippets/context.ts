@@ -1,6 +1,7 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import type { EditorState } from '@codemirror/state'
 import type { SyntaxNode, Tree } from '@lezer/common'
+import { docMath, docMathAt } from './docMath'
 import type { SnippetMode } from './snippet'
 
 /** The formula that a position is in. */
@@ -15,6 +16,10 @@ export interface MathRange {
   /** A block with lines to itself, as opposed to math inside a paragraph. */
   block: boolean
   closed: boolean
+  /** TeX in a non-raw Python literal needs two backslashes for each one. */
+  escapeBackslashes?: boolean
+  /** The delimiter of a docstring being edited directly in Python source. */
+  pythonQuote?: string
 }
 
 export interface EditContext {
@@ -104,7 +109,7 @@ function treeAt(state: EditorState, pos: number): Tree {
 
 function mathOf(state: EditorState, pos: number, math: MathRange): EditContext {
   const source = state.sliceDoc(Math.max(math.from, pos - SCAN_LIMIT), pos)
-  const mode = inTextCommand(source) ? 'mathText' : math.display ? 'block' : 'inline'
+  const mode = inTextCommand(math.escapeBackslashes ? source.replaceAll('\\\\', '\\') : source) ? 'mathText' : math.display ? 'block' : 'inline'
   return { mode, math }
 }
 
@@ -126,6 +131,7 @@ export function mathAt(state: EditorState, pos: number): MathRange | null {
 
 /** Whether `pos` is in math, in code (a code block or inline code), or in text (null). */
 export function placeAt(state: EditorState, pos: number): MathRange | 'code' | null {
+  if (state.facet(docMath)) return docMathAt(state, pos) ?? 'code'
   const tree = treeAt(state, pos)
   for (const side of [-1, 1] as const) {
     for (let node: SyntaxNode | null = tree.resolveInner(pos, side); node; node = node.parent) {

@@ -12,7 +12,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > Stay in this note. In Functions, clear the search box and click **Find a file to pin**, search for `geometry.py` and select it. Expand `circle_area` to find out which exception a negative radius raises. Click the pin to unpin the file.
 
 > [!exercise] A function with documentation %%file geometry.py re /def rectangle_area\([^)]*\):\s*\n\s+[rR]?"""[^"]*Args:/%%
-> At the end of geometry.py, write a function `rectangle_area(w, h)` for the area of a rectangle, with a Google style docstring under it: a sentence, then `Args:` and `Returns:`. Open it in the functions tab to see its usage card.
+> At the end of geometry.py, write `def rectangle_area(w, h):` and an indented `return w * h` on the next line. Right-click the name and choose **Edit Docstring…**. Pick Google, describe the function, width, height and return value, then choose Apply. Open its usage card in Functions.
 > > [!tip]- Hint
 > > ```python
 > > def rectangle_area(w, h):
@@ -29,7 +29,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > > ```
 
 > [!exercise] Math in documentation %%file geometry.py re /def rectangle_area[^"]*"""[^"]*\$[^$"]+\$/%%
-> Put a formula in `$…$` in the first sentence of the docstring of `rectangle_area`. Try `$A = w \cdot h$` and put `r` before the opening `"""` so Python keeps the backslash. The editor highlights all of `\cdot`. Open the function in the Functions tab to see the typeset formula.
+> Reopen **Edit Docstring…** and add `$A = w \cdot h$` to the description. For a square, type `$A = wsr$` one character at a time and watch `sr` expand. Type the dollars yourself. Check the preview and choose Apply. In the source, notice the `r` that preserves backslashes and the highlighting of the whole `\cdot` command. Open the function card to see both formulas.
 
 > [!exercise] Find a function by its parameter description %%re /\btriangle_area\b/%%
 > In Functions, choose All files and search for `geometry.py lengths`. Which function has “lengths” highlighted in its parameter description? Write its name below, then clear the search box.

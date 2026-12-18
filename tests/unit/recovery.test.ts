@@ -67,16 +67,20 @@ describe('crash recovery', () => {
     expect((await store.leftovers(root, new Set())).sessions).toEqual([])
   })
 
+  // The Windows runner can spend more than Vitest's default five seconds on
+  // this sequence of real file writes and reads under parallel test load.
   it('skips files that are broken or about another workspace', async () => {
     await store.keep(root, 'good', [edits('hw.md', 'fine')])
-    const workspaceFolder = path.dirname(path.join(folder, (await fs.readdir(folder))[0], 'x'))
-    await fs.writeFile(path.join(workspaceFolder, 'broken.json'), '{ not json')
-    await fs.writeFile(path.join(workspaceFolder, 'moved.json'), JSON.stringify({ root: other, time: 1, files: [edits('x.md', 'x')] }))
+    const workspaceFolder = path.join(folder, (await fs.readdir(folder))[0])
+    await Promise.all([
+      fs.writeFile(path.join(workspaceFolder, 'broken.json'), '{ not json'),
+      fs.writeFile(path.join(workspaceFolder, 'moved.json'), JSON.stringify({ root: other, time: 1, files: [edits('x.md', 'x')] }))
+    ])
     const left = await store.leftovers(root, new Set())
     expect(left.files.map((file) => file.text)).toEqual(['fine'])
     // All of them are forgotten together once the edits are taken back.
     expect(left.sessions.sort()).toEqual(['broken', 'good', 'moved'])
-  })
+  }, process.platform === 'win32' ? 15_000 : undefined)
 
   it('refuses a session name that could reach outside its folder', () => {
     expect(() => store.keep(root, '../escape', [])).toThrow()
