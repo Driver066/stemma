@@ -7,6 +7,7 @@ import type { Extension } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, placeholder } from '@codemirror/view'
 import { useEffect, useRef } from 'react'
 import type { CellType } from '../../../shared/notebook'
+import { cellDocMenu, rightClickPlacesCursor } from '../editor/contextMenu'
 import { completion } from '../editor/completion'
 import { notebookCodeIntelligence } from '../editor/codeIntelligence'
 import type { NotebookCode } from '../editor/embeddedCode'
@@ -54,6 +55,9 @@ async function kindExtensions(type: CellType, code: () => NotebookCode | null): 
   if (type === 'code') {
     return [
       await languageSupport('python'),
+      rightClickPlacesCursor,
+      cellDocMenu,
+      settings.mathSnippets ? mathSnippets(() => getActiveSnippets().compiled, getSettings, 'python') : [],
       settings.codeCompletion ? [completion('python'), notebookCodeIntelligence(code)] : [],
       spellCheck('python'),
       editorTheme(false)

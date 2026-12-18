@@ -1,3 +1,5 @@
+import { python } from '@codemirror/lang-python'
+import { docMath } from '../../src/renderer/src/editor/snippets/docMath'
 import { history, undo } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { EditorSelection, EditorState } from '@codemirror/state'
@@ -746,3 +748,31 @@ describe('chemistry', () => {
 })
 
 
+
+describe('math in docstrings', () => {
+  function doc(text: string, field = false): EditorState {
+    return EditorState.create({
+      doc: text.replace('|', ''),
+      selection: { anchor: text.indexOf('|') },
+      extensions: [field ? docMath.of('field') : [python(), docMath.of('python')], tabstopField]
+    })
+  }
+
+  it('keeps triggers literal in prose, code and non-docstring strings', () => {
+    for (const source of [
+      'def f():\n    """|"""', 'def f():\n    return "|"', 'value = "$|$"', 'def f():\n    pass\n    "$|$"',
+      '# $|$', 'b"$|$"', 'f"$|$"', 'def f():\n    |', '"""$x$ | $y$"""', 'r"""\\$|"""'
+    ]) {
+      expect(show(type(doc(source), 'mk dm @a sr'))).toBe(source.replace('|', 'mk dm @a sr|'))
+    }
+  })
+
+  it('supports manual delimiters and escapes inserted commands once in Python', () => {
+    expect(show(type(doc('def f():\n    """|"""'), '$@a$'))).toBe('def f():\n    """$\\\\alpha$|"""')
+    expect(show(type(doc('class C:\n    r"""$|$"""'), '@a'))).toBe('class C:\n    r"""$\\alpha|$"""')
+    expect(show(type(doc('"""$$\n|\n$$"""'), 'xsr'))).toBe('"""$$\nx^{2}|\n$$"""')
+    expect(show(type(doc('"""$x|$"""'), '/'))).toBe('"""$\\\\frac{x}{|}$"""')
+    expect(show(tab(type(doc('"""$|$"""'), '//')))).toBe('"""$\\\\frac{}{|}$"""')
+    expect(show(type(doc('|', true), 'mk dm $@a$ $$xsr$$'))).toBe('mk dm $\\alpha$ $$x^{2}$$|')
+  })
+})

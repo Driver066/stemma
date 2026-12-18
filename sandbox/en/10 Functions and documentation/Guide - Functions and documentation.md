@@ -10,6 +10,8 @@ The Functions page of the right sidebar lists the functions of the file in front
 
 Docstrings in the Google, NumPy and reStructuredText styles are read, and Doxygen comments in C and C++. `geometry.py` uses the Google and NumPy styles, `vectors.hpp` Doxygen.
 
+Right-click `circle_area` in `geometry.py` and choose **Edit Docstring…**. Switch from Google to NumPy and compare the usage card and source in the preview. Choose Cancel to leave the file as it was.
+
 ## Offline documentation
 
 Cmd/Ctrl+Shift+D (View > Documentation) opens the documentation pane:

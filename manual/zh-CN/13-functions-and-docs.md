@@ -11,6 +11,14 @@
 
 能读的文档格式：Google、NumPy、reStructuredText 风格的 Python docstring，以及 C/C++ 的 Doxygen 或 Javadoc 风格注释（`/** ... */`）。
 
+## 编辑 Python docstring
+
+在 Python 文件或 Jupyter 代码单元里，右键点函数或类的定义，选「编辑 docstring…」。写说明，按需填写参数、返回值、异常和示例。参数名来自函数签名，留空的行会省略。右上角可以切换 Google、NumPy 和 reStructuredText。右侧同时预览用法卡片和 Python 源码。
+
+点「应用」会补齐引号和缩进，已有的 docstring 会原地更新。按 Cmd/Ctrl+Z 可以整次撤销。已有文档如果带有表单无法保留的排版，编辑器会直接显示正文。
+
+启用公式 snippet 后，在表单或代码里的 docstring 中手打 `$…$` 或 `$$…$$`。试着输入 `$xsr$`，得到 `$x^{2}$`。在公式里输入 `//` 可以写分数，按 Tab 跳到分母。`mk` 和 `dm` 在这里保持原样。表单里写 LaTeX 命令只用一个反斜杠，应用时会自动处理 Python 转义。
+
 ## 离线文档
 
 Cmd/Ctrl+Shift+D（「视图 > 文档」）打开文档面板：

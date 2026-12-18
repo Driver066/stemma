@@ -149,8 +149,8 @@ function kindExtensions(
   const numbered = [lineNumbers(), highlightActiveLineGutter()]
   return [
     // First, so that its keys come before the ones for Markdown lists and quotes.
-    kind === 'markdown' && settings.mathSnippets
-      ? mathSnippets(() => getActiveSnippets().compiled, () => getSettings())
+    (kind === 'markdown' || kind === 'python') && settings.mathSnippets
+      ? mathSnippets(() => getActiveSnippets().compiled, () => getSettings(), kind === 'python' ? kind : undefined)
       : insertionStops(),
     kind === 'markdown' ? run.note : kind === 'python' || kind === 'cpp' ? run.file : kind === 'latex' ? run.tex : [],
     formatKeys(kind),

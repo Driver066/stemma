@@ -63,7 +63,7 @@ const GREEK_THEN_SPACE = new RegExp(`(${SNIPPET_VARIABLES.GREEK}) ([^ ])`, 'g')
  * before the cursor becomes the numerator. `source` is the formula from its
  * start to the cursor. Null if there is nothing to make a fraction of.
  */
-export function autoFraction(source: string): { length: number; expansion: Expansion } | null {
+export function autoFraction(source: string, escapeBackslashes = false): { length: number; expansion: Expansion } | null {
   // A Greek letter and what follows it, as in "\pi r", stay together.
   const text = source.replace(GREEK_THEN_SPACE, '$1#$2')
   let start = 0
@@ -91,7 +91,7 @@ export function autoFraction(source: string): { length: number; expansion: Expan
   ) {
     numerator = numerator.slice(1, -1)
   }
-  return { length, expansion: expansion([`\\frac{${numerator}}{`, 0, '}', 1]) }
+  return { length, expansion: expansion([escapeBackslashes ? '\\' : '', `\\frac{${numerator}}{`, 0, '}', 1]) }
 }
 
 /** Environments laid out in rows, which Enter starts. */
@@ -392,7 +392,7 @@ export function nextRow(state: EditorState, pos: number, math: MathRange): Trans
   const spaced = /\s$/.test(state.sliceDoc(pos - 1, pos))
   // Math inside a line stays on its line.
   const insert =
-    (spaced ? '' : ' ') + '\\\\' + (math.display ? '\n' + linePrefix(state, pos) : ' ')
+    (spaced ? '' : ' ') + (math.escapeBackslashes ? '\\\\\\\\' : '\\\\') + (math.display ? '\n' + linePrefix(state, pos) : ' ')
   return {
     changes: { from: pos, insert },
     selection: EditorSelection.cursor(pos + insert.length),

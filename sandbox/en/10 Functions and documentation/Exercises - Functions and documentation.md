@@ -8,8 +8,8 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] C++ functions %%opened vectors.hpp%%
 > Open [[vectors.hpp]]: the tab lists its functions instead, with the Doxygen comments read as parameters and results. Then have a look at [[use_vectors.cpp]].
 
-> [!exercise] A function with documentation %%file geometry.py re /def rectangle_area\([^)]*\):\s*\n\s+"""[^"]*Args:/%%
-> At the end of geometry.py, write a function `rectangle_area(w, h)` for the area of a rectangle, with a Google style docstring under it: a sentence, then `Args:` and `Returns:`. Open it in the functions tab to see its usage card.
+> [!exercise] A function with documentation %%file geometry.py re /def rectangle_area\([^)]*\):\s*\n\s+r?"""[^"]*Args:/%%
+> At the end of geometry.py, write `def rectangle_area(w, h):` and an indented `return w * h` on the next line. Right-click the name and choose **Edit Docstring…**. Pick Google, describe the function, width, height and return value, then choose Apply. Open its usage card in Functions.
 > > [!tip]- Hint
 > > ```python
 > > def rectangle_area(w, h):
@@ -26,7 +26,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > > ```
 
 > [!exercise] Math in documentation %%file geometry.py re /def rectangle_area[^"]*"""[^"]*\$[^$"]+\$/%%
-> Put a formula in `$…$` in the first sentence of the docstring of `rectangle_area`. Open it in the functions tab: the formula is typeset.
+> Reopen the editor and add `$A = wh$` to the description. For the special case of a square, type `$A = wsr$` one character at a time and watch `sr` expand to a square. Type the dollars yourself. Check the preview and choose Apply.
 
 ## Offline documentation
 

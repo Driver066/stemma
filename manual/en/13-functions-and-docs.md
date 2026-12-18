@@ -11,6 +11,14 @@ The Functions view of the right sidebar lists functions (Python, Jupyter noteboo
 
 The documentation it reads: Python docstrings in the Google, NumPy and reStructuredText styles, and Doxygen or Javadoc style comments (`/** ... */`) in C and C++.
 
+## Edit a Python docstring
+
+In a Python file or a Jupyter code cell, right-click a function or class definition and choose **Edit Docstring…**. Write a description and fill in any parameters, return value, exceptions and examples you need. Parameter names come from the signature. Empty rows are left out. Switch between Google, NumPy and reStructuredText at the top right. The preview shows both the usage card and the Python source.
+
+**Apply** adds the quotes and indentation, replacing an existing docstring in place. Cmd/Ctrl+Z undoes the whole edit. If the fields cannot preserve the original layout, the editor opens the docstring as text.
+
+With math snippets on, type the dollars yourself in the dialog or in a docstring in code. Inside `$…$` or `$$…$$`, try `xsr` for `x^{2}`, or `//` for a fraction and Tab to reach the denominator. Both `mk` and `dm` stay literal. Use one backslash for LaTeX commands in the dialog. Stemma handles Python escaping when you apply the edit.
+
 ## Offline documentation
 
 Cmd/Ctrl+Shift+D (View > Documentation) opens the documentation panel:
