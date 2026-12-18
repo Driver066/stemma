@@ -979,8 +979,10 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     if (target !== event.currentTarget && !target.dataset.cell) return
     const primary = window.stemma.platform === 'darwin' ? event.metaKey : event.ctrlKey
     if (primary && !event.altKey && event.key.toLowerCase() === 'z') {
-      const handled = event.shiftKey ? redoInsert(selected) : selected && undoInsert(selected)
-      if (handled) event.preventDefault()
+      // Otherwise Chromium can undo typing in the editor we just left.
+      event.preventDefault()
+      if (event.shiftKey) redoInsert(selected)
+      else if (selected) undoInsert(selected)
       return
     }
     if (!selected) return
