@@ -1,5 +1,10 @@
 Each exercise says "To do" beside its title; once you have done what it asks, that turns into "✓ Done". Building needs latexmk or Tectonic installed (Help > Check Environment…). The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt.
 
+## Source colors
+
+> [!exercise] Try a source color %%opened example.tex%% %%event settings:latex-color%%
+> Open [[example.tex]]. Under Settings > Appearance > LaTeX syntax highlighting, change Math commands for the current look. Compare `\frac` in the sample and the file. Choose Follow the theme to reset the color afterwards.
+
 ## Building .tex files
 
 > [!exercise] Build %%did run in example.tex%% %%file example.pdf%%

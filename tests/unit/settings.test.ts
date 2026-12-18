@@ -22,6 +22,7 @@ describe('normalizeSettings', () => {
       colorTheme: 'glacier',
       darkColorTheme: 'catppuccin',
       styleColors: { light: { 'h1-color': '#123456' }, dark: {} },
+      latexColors: { light: {}, dark: { 'latex-math-command': '#123456' } },
       fonts: { latin: 'inter', cjk: 'wenkai', heading: 'smiley', code: 'fira-code' },
       fontSize: 18,
       noteWidth: 70,

@@ -4,6 +4,8 @@ import {
   STYLE_COLORS,
   colorThemeCss,
   hexColor,
+  latexColorsFor,
+  normalizeLatexColors,
   normalizeStyleColors,
   readableOn,
   shownStyleColor,
@@ -38,8 +40,17 @@ describe('color themes', () => {
     expect(dark).toContain('--bold-color: #eba0ac;')
   })
 
-  // At least the contrast that buttons and large text need.
-  it('put readable text on each accent', () => {
+  it('keep LaTeX overrides separate from note colors and from the other look', () => {
+    const themes = { light: 'stemma', dark: 'glacier' } as const
+    const custom = normalizeLatexColors({ light: { 'latex-math': '#ABCDEF', accent: '#123456' }, dark: { 'latex-command': 'red' } })
+    expect(custom).toEqual({ light: { 'latex-math': '#abcdef' }, dark: {} })
+    const [light, dark] = colorThemeCss(themes, undefined, custom).split('\n')
+    expect(light).toContain('--latex-math: #abcdef;')
+    expect(dark).toContain('--latex-math: #f2c5a5;')
+    expect(dark).toContain('--latex-command: #82c5e6;')
+  })
+
+  it('put readable text on each accent and readable LaTeX on each surface', () => {
     const luminance = (hex: string): number => {
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
       const linear = (c: number): number => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
@@ -51,6 +62,11 @@ describe('color themes', () => {
     }
     for (const theme of COLOR_THEME_INFO) {
       for (const look of ['light', 'dark'] as const) {
+        const colors = latexColorsFor({ light: theme.id, dark: theme.id }, look, { light: {}, dark: {} })
+        const surface = theme[look].surface ?? (look === 'light' ? '#ffffff' : '#232221')
+        for (const [key, color] of Object.entries(colors)) {
+          expect(contrast(color, surface), [theme.id, look, key].join(' ')).toBeGreaterThanOrEqual(4.5)
+        }
         const accent = theme[look].accent
         if (!accent) continue
         expect(contrast(accent, theme[look]['on-accent'] ?? '#ffffff'), `${theme.id} ${look}`).toBeGreaterThan(3)

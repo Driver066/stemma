@@ -1,5 +1,10 @@
 每道题标题旁边写着「待做」，照着做完会变成「✓ 完成」。编译要装好 latexmk 或 Tectonic（「帮助 > 检查运行环境…」）。快捷键按 Mac 写；Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt。
 
+## 源码配色
+
+> [!exercise] 试调源码颜色 %%opened example.tex%% %%event settings:latex-color%%
+> 打开 [[example.tex]]，到「设置 > 外观 > LaTeX 语法高亮」里给当前外观的数学命令换个颜色。看看示例和文件里的 `\frac` 有什么变化。试完可以点「跟随主题」还原。
+
 ## 编译 .tex
 
 > [!exercise] 编译 %%did run in example.tex%% %%file example.pdf%%

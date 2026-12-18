@@ -24,9 +24,13 @@ Cmd/Ctrl+Shift+D (View > Documentation) opens the documentation panel:
 
 - The first time, it downloads the Python documentation (for the version of the Python under Settings > Run) and cppreference for C and C++; after that they can be searched and read without a connection. They can also be installed from a zip file you downloaded.
 - With a Chinese interface the Chinese versions are downloaded when there are any. When the installed language is not the interface's, a button offers the other.
-- cppreference has two ways in, Open C++ and Open C.
+- Find **C and C++ reference (cppreference)** at the bottom left of the documentation panel. Click **Download** once for both references. **Open C++** and **Open C** appear side by side below the version number.
 - Libraries installed in Python, such as `numpy.linspace`, are read from their own docstrings, with nothing to download.
-- Right-click a name in code and choose Look Up, or put the cursor on it and use Documentation in the Python or C++ menu.
+
+Right-click a name in code and choose Look Up. You can also look up the name at the cursor from the language menu.
+
+- **Python > Documentation > Show Help for Name at Cursor (pydoc)**
+- **C++ > Documentation > Look Up Name at Cursor (cppreference)**
 
 ## This manual
 

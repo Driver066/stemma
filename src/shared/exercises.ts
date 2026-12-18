@@ -75,6 +75,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'tab:show-in-tree',
   'settings:run',
   'settings:latex',
+  'settings:latex-color',
   'panels:reset',
   'format-bar:reset',
   /** The preview of the formula a reference such as `\eqref{…}` names. */
@@ -86,6 +87,8 @@ export const EXERCISE_EVENTS: readonly string[] = [
   /** In a PDF: text searched, marks saved into the file, pages inverted, bookmarks written. */
   'pdf-find',
   'pdf-marks',
+  'pdf-select',
+  'pdf-erase',
   'pdf-invert',
   'pdf-bookmarks',
   /** A note exported to PDF; one exported in homework mode, with the pages of its problems. */

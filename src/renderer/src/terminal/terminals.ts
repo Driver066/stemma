@@ -8,6 +8,7 @@ import { notices } from '../fileOps'
 import { t } from '../i18n'
 import { showPanel } from '../run/runs'
 import { isDarkTheme, subscribeTheme } from '../theme'
+import { terminalWriter } from './output'
 
 /**
  * The terminals in the panel below the editors. Each keeps its screen while
@@ -21,6 +22,7 @@ export interface TerminalTab {
   /** The shell's exit code once it has ended. */
   exitCode: number | null
   terminal: Terminal
+  write: (data: string, drawn?: () => void) => void
   fit: FitAddon
   /** The element the terminal draws in, moved into the panel while shown. */
   element: HTMLDivElement
@@ -109,12 +111,12 @@ window.stemma.terminal.onEvent((event) => {
   if (event.kind === 'data') {
     // Told once drawn, so that a program that prints without end waits for the screen.
     const drawn = (): void => window.stemma.terminal.ack(event.id, event.data.length)
-    if (tab) tab.terminal.write(event.data, drawn)
+    if (tab) tab.write(event.data, drawn)
     else drawn()
     return
   }
   if (!tab) return
-  tab.terminal.write(`\r\n\x1b[2m${t('terminal.exited', { code: String(event.code) })}\x1b[0m\r\n`)
+  tab.write(`\r\n\x1b[2m${t('terminal.exited', { code: String(event.code) })}\x1b[0m\r\n`)
   set({ ...state, tabs: state.tabs.map((other) => (other.id === tab.id ? { ...other, exitCode: event.code } : other)) })
 })
 
@@ -171,7 +173,8 @@ export async function newTerminal(cwd?: string): Promise<number | null> {
   const { id } = created
   terminal.onData((data) => window.stemma.terminal.write(id, data))
   terminal.onResize(({ cols, rows }) => window.stemma.terminal.resize(id, cols, rows))
-  const tab: TerminalTab = { id, title: created.title, exitCode: null, terminal, fit, element, opened: false }
+  const write = window.stemma.platform === 'win32' ? terminal.write.bind(terminal) : terminalWriter(terminal)
+  const tab: TerminalTab = { id, title: created.title, exitCode: null, terminal, write, fit, element, opened: false }
   set({ tabs: [...state.tabs, tab], active: id })
   return id
 }

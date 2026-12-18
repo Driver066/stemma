@@ -9,10 +9,12 @@ import {
   startCompletion
 } from '@codemirror/autocomplete'
 import type { Completion, CompletionContext, CompletionResult, CompletionSource } from '@codemirror/autocomplete'
+import { syntaxTree } from '@codemirror/language'
 import { EditorState, Prec } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 import type { EditorView } from '@codemirror/view'
+import type { SyntaxNode } from '@lezer/common'
 import { codeBlockAt } from './codeRun'
 import { rankedSource, rankingSupport, serverResults } from './completionRanking'
 import { notePath } from './notePath'
@@ -379,10 +381,51 @@ async function merged(context: CompletionContext, sources: CompletionSource[]): 
   return { from, options, validFor: /^\w*$/ }
 }
 
+/** The kind of local that CodeMirror collects here, even in an unfinished declaration. */
+function pythonDeclarationType(name: SyntaxNode): string | null {
+  const parent = name.parent
+  if (name.name !== 'VariableName' || !parent) return null
+  switch (parent.name) {
+    case 'FunctionDefinition':
+      return 'function'
+    case 'ClassDefinition':
+      return 'class'
+    case 'CapturePattern':
+    case 'AsPattern':
+      return 'variable'
+    case 'ParamList':
+      return ['AssignOp', '*', '**'].includes(name.prevSibling?.name ?? '') ? null : 'variable'
+    case 'AssignStatement':
+    case 'ForStatement': {
+      const end = parent.getChild(parent.name === 'ForStatement' ? 'in' : 'AssignOp')
+      return end && name.from > end.from ? null : 'variable'
+    }
+    case 'ImportStatement': {
+      const keyword = parent.getChild('import')
+      if (!keyword || name.from < keyword.to || name.nextSibling?.name === 'as') return null
+      return parent.firstChild?.name === 'from' ? 'variable' : 'namespace'
+    }
+    default:
+      return null
+  }
+}
+
+/** Drop just this declaration before merging, so another definition or a built-in survives. */
+function withoutDeclaration(context: CompletionContext, local: CompletionResult | null): CompletionResult | null {
+  if (!local?.options.length) return local
+  const name = syntaxTree(context.state).resolveInner(context.pos, -1)
+  const type = pythonDeclarationType(name)
+  if (!type) return local
+  const label = context.state.sliceDoc(name.from, name.to)
+  const self = local.options.find((option) => option.label === label && option.type === type)
+  return self ? { ...local, options: local.options.filter((option) => option !== self) } : local
+}
+
 /** What the editor knows of Python by itself: the file's names, the built-ins, keywords and a few modules. */
-async function pythonLocal(context: CompletionContext): Promise<CompletionResult | null> {
+export async function pythonLocal(context: CompletionContext): Promise<CompletionResult | null> {
   python ??= await import('@codemirror/lang-python')
-  return merged(context, [python.localCompletionSource, python.globalCompletion, pythonCompletion])
+  const local = withoutDeclaration(context, python.localCompletionSource(context))
+  return merged(context, [() => local, python.globalCompletion, pythonCompletion])
 }
 
 /** What the editor knows of C++ by itself. */

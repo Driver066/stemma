@@ -16,7 +16,7 @@ vi.mock('../../src/renderer/src/editor/languageServer', () => ({ serverSuggestio
 vi.mock('../../src/renderer/src/editor/codeIntelligence', () => ({ noteCodeIntelligence: () => [] }))
 vi.mock('../../src/renderer/src/editor/embeddedCode', () => ({ embeddedSuggestions: async () => null }))
 
-const { cppCompletion, latexFileCompletion, noteMathCompletion, pythonCompletion } = await import(
+const { cppCompletion, latexFileCompletion, noteMathCompletion, pythonCompletion, pythonLocal } = await import(
   '../../src/renderer/src/editor/completion'
 )
 const { languageSupport } = await import('../../src/renderer/src/editor/languages')
@@ -118,6 +118,36 @@ describe('Typeset samples', () => {
 })
 
 describe('Python', () => {
+  it('leaves the name being defined out of local suggestions, even when completion starts mid-name', async () => {
+    const python = await languageSupport('python')
+    for (const marked of [
+      'def rectangle_are|\n\ndef distance(p, q): pass',
+      'async def rectangle_are|',
+      'class rectangle_are|',
+      'def area(rectangle_are|): pass',
+      'rectangle_are| = 10',
+      'for rectangle_are| in sizes: pass',
+      'import rectangle_are|',
+      'from geometry import rectangle_are|',
+      'def rectangle_a|re(w, h): pass'
+    ]) {
+      const result = await complete(pythonLocal, marked, python)
+      expect(result?.labels, marked).not.toContain('rectangle_are')
+    }
+  })
+
+  it('keeps other definitions, built-ins and references when excluding a declaration', async () => {
+    const python = await languageSupport('python')
+    const result = await complete(pythonLocal, 'def rectangle_area(): pass\ndef rectangle_are|', python)
+    expect(result?.labels).toContain('rectangle_area')
+    expect(result?.labels).not.toContain('rectangle_are')
+    expect((await complete(pythonLocal, 'value = 1\nvalue| = 2', python))?.labels).toContain('value')
+    expect((await complete(pythonLocal, 'value = 1\nx = value|', python))?.labels).toContain('value')
+    expect((await complete(pythonLocal, 'value = 1\ndef area(x=value|): pass', python))?.labels).toContain('value')
+    expect((await complete(pythonLocal, 'import math|', python))?.labels).toContain('math')
+    expect((await complete(pythonLocal, 'def print|', python))?.labels).toContain('print')
+  })
+
   it('offers keywords, modules after import, and the parts of math after a dot', async () => {
     const python = await languageSupport('python')
     expect((await complete(pythonCompletion, 'ret|', python))?.labels).toContain('return')

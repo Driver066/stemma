@@ -15,6 +15,7 @@ import { plotPreview } from './plotPreview'
 import { diagramPreview } from './diagramPreview'
 import { smilesPreview } from './structurePreview'
 import { chemBlockPreview } from './chemBlockPreview'
+import { latexStyles } from './latexSyntax'
 import { mathMarkTag, mathTag } from './mathSyntax'
 import { centered } from './centered'
 import { obsidianMarkup } from './obsidianMarkup'
@@ -221,6 +222,7 @@ const sourceTheme = EditorView.theme({
 
 /** Colors for program text, in code files and in the code blocks of notes. */
 const codeColors = [
+  ...latexStyles,
   { tag: [t.comment, t.lineComment, t.blockComment], color: 'var(--syntax-comment)', fontStyle: 'italic' },
   { tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.operatorKeyword, t.definitionKeyword], color: 'var(--syntax-keyword)' },
   { tag: [t.string, t.special(t.string), t.character], color: 'var(--syntax-string)' },
