@@ -45,6 +45,29 @@ describe('noteToTex', () => {
     expect(tex.trimEnd().endsWith('Hello.')).toBe(true)
   })
 
+  it('gives Markdown and HTML highlights a background in both built-in profiles', () => {
+    for (const profile of DEFAULT_TEX_PROFILES) {
+      const tex = noteToTex('==判别式==决定了根的个数[^1]。 <mark>**key**</mark>\n\n[^1]: 在实数范围内。', profile, context)
+      expect(tex).toContain('\\usepackage{xcolor}')
+      expect(tex).toMatch(/\\providecommand\{\\hl\}\[1\].*\\colorbox\[HTML\]\{FFF3A3\}\{.*#1\}/)
+      expect(tex).toContain('\\hl{判别式}决定了根的个数\\footnote{在实数范围内。')
+      expect(tex).toContain('\\textbf{\\hl{key}}')
+    }
+  })
+
+  it('keeps breaks and footnotes outside highlight boxes', () => {
+    const tex = noteToTex('==two words[^1]\n判别式决定了二次方程有多少个实数根。==\n\n[^1]: See $x$.', article, context)
+    expect(tex).toContain('\\hl{two} \\hl{words}\\footnote{See $x$.\\label{stemma-fn-1}}\\\\\n\\hl{')
+    expect(tex).toMatch(/\}\\hspace\{[^}]+\}\\hl\{/)
+  })
+
+  it('adds no highlight package to plain notes or body-only exports', () => {
+    const plain = noteToTex('plain\n\n```tex\n\\hl{example}\n```', article, context)
+    expect(plain).not.toContain('\\usepackage{xcolor}')
+    expect(plain).not.toContain('\\providecommand{\\hl}')
+    expect(convert('==key==')).toBe('\\providecommand{\\hl}[1]{#1}\n\\hl{key}')
+  })
+
   it('turns headings into the commands of the profile', () => {
     expect(convert('# A\n## B\n####### not a heading\n')).toBe('\\section{A}\n\n\\subsection{B}\n\n\\#\\#\\#\\#\\#\\#\\# not a heading')
     expect(convert('# A\n## B\n', { headings: ['chapter', 'section'], numbered: false })).toBe(

@@ -26,7 +26,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > Open [[Export practice]] and choose File > Export to LaTeX: a `.tex` of the same name appears beside it and opens, ready to build.
 
 > [!exercise] Export and build a PDF %%did export-tex-build%% %%file Export practice.pdf%%
-> In Export practice choose File > Export to LaTeX and Build PDF: it builds right after the export, and the PDF opens beside the note.
+> In Export practice choose File > Export to LaTeX and Build PDF: it builds right after the export, and the PDF opens beside the note. In “Footnotes and highlights”, check that “discriminant” has a pale yellow background and the footnote appears at the bottom of the page.
 
 > [!exercise] The export profiles %%event settings:latex%%
 > Press Cmd+, for the settings and look at the export profiles under LaTeX: the document class, the preamble, the command for each level of heading and the environment for each kind of callout.
