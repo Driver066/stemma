@@ -85,6 +85,9 @@ export function pythonDocsZip(version = '3.12.7', lang = 'en'): Buffer {
 /** A small cppreference book, as its zip comes. */
 export function cppreferenceZip(): Buffer {
   return zipFiles({
+    // The official HTML book keeps these beside reference/, so soleFolder cannot strip it.
+    'cppreference-doxygen-local.tag.xml': '<tagfile/>',
+    'cppreference-doxygen-web.tag.xml': '<tagfile/>',
     'reference/en/index.html': '<html><head><title>cppreference.com</title></head><body>Main</body></html>',
     'reference/en/cpp/container/vector.html': '<html><head><title>std::vector - cppreference.com</title></head><body><h1>std::vector</h1></body></html>',
     'reference/en/cpp/numeric/math/sin.html':

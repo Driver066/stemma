@@ -6,6 +6,20 @@ import { describe, expect, it } from 'vitest'
 import { languageSupport } from '../../src/renderer/src/editor/languages'
 import { continueQuotedCode, quotedCode, quotedLineStart } from '../../src/renderer/src/editor/quotedCode'
 
+async function note(marked: string): Promise<EditorState> {
+  const markdown = await languageSupport('markdown')
+  const state = EditorState.create({
+    doc: marked.replace('|', ''),
+    selection: { anchor: marked.indexOf('|') },
+    // As in the app.
+    extensions: [quotedCode, markdown, indentUnit.of('    ')]
+  })
+  ensureSyntaxTree(state, state.doc.length, 5000)
+  // A slow first parse can exhaust CodeMirror's initial time budget. Like
+  // forceParsing in a real view, publish the completed tree to the next state.
+  return state.update({}).state
+}
+
 /** Presses Enter at `|` in a note, and gives the note after it with `|` at the cursor, or null if Enter is left to Markdown. */
 async function enter(marked: string): Promise<string | null> {
   return press(marked, (view) => continueQuotedCode(view))
@@ -21,21 +35,8 @@ async function tab(marked: string, shift = false): Promise<string | null> {
   })
 }
 
-async function noteState(marked: string): Promise<EditorState> {
-  const markdown = await languageSupport('markdown')
-  const state = EditorState.create({
-    doc: marked.replace('|', ''),
-    selection: { anchor: marked.indexOf('|') },
-    // As in the app.
-    extensions: [quotedCode, markdown, indentUnit.of('    ')]
-  })
-  // Without a mounted view, publish the completed parse before the command reads syntaxTree.
-  ensureSyntaxTree(state, state.doc.length, 5000)
-  return state.update({}).state
-}
-
 async function press(marked: string, command: (view: EditorView) => boolean): Promise<string | null> {
-  let state = await noteState(marked)
+  let state = await note(marked)
   const view = {
     get state() {
       return state
@@ -119,7 +120,7 @@ describe('Enter between brackets in a code block in a quote', () => {
 /** Types `text` at `|` through the editor's input handlers, the way a key press does. */
 async function type(marked: string, text: string): Promise<string> {
   const { EditorView } = await import('@codemirror/view')
-  let state = await noteState(marked)
+  let state = await note(marked)
   const view = {
     get state() {
       return state
@@ -155,7 +156,7 @@ describe('a closing bracket typed in a code block in a quote', () => {
 
 /** Pastes `text` at `|` the way the editor does, and gives the note with `|` at the cursor. */
 async function paste(marked: string, text: string): Promise<string> {
-  let state = await noteState(marked)
+  let state = await note(marked)
   state = state.update(state.replaceSelection(text), { userEvent: 'input.paste', scrollIntoView: true }).state
   const result = state.doc.toString()
   const at = state.selection.main.head

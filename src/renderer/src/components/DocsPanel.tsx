@@ -234,7 +234,7 @@ function Source({ source, title, onOpen }: { source: DocsSource; title: string; 
         </>
       ) : installed ? (
         <div className="docs-source-actions">
-          <span className="docs-hit-kind">
+          <span className="docs-hit-kind docs-version">
             {t('docs.installed', {
               version: installed.version,
               language: t(installed.language === 'zh' ? 'docs.language.zh' : 'docs.language.en'),

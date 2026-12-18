@@ -453,7 +453,7 @@ function markdownMenu({ t, locale, settings, context, platform }: MenuInput): Me
       kind: 'submenu',
       label: t('langMenu.docs'),
       items: [
-        item('docs-open', t('langMenu.md.docsOpen')),
+        item('lang:docs-open', t('langMenu.md.docsOpen')),
         item('lang:open-url:https://help.obsidian.md/Editing+and+formatting/Callouts', t('langMenu.md.docsCallouts')),
         item('lang:open-url:https://katex.org/docs/supported', t('langMenu.md.docsKatex'))
       ]
@@ -528,7 +528,7 @@ function latexMenu({ t, locale, settings, platform }: MenuInput): MenuSpec[] {
         item('docs-lookup', t('langMenu.tex.docsLookup')),
         item('lang:texdoc:symbols-a4', t('langMenu.tex.docsSymbols')),
         item(`lang:texdoc:${locale.startsWith('zh') ? 'lshort-zh-cn' : 'lshort'}`, t('langMenu.tex.docsLshort')),
-        item('docs-open', t('langMenu.tex.docsOpen'))
+        item('lang:docs-open', t('langMenu.tex.docsOpen'))
       ]
     }
   ]
