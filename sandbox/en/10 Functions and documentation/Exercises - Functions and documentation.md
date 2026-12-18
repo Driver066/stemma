@@ -8,12 +8,12 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] C++ functions %%opened vectors.hpp%%
 > Open [[vectors.hpp]]: the tab lists its functions instead, with the Doxygen comments read as parameters and results. Then have a look at [[use_vectors.cpp]].
 
-> [!exercise] A function with documentation %%file geometry.py re /def rectangle_area\([^)]*\):\s*\n\s+"""[^"]*Args:/%%
+> [!exercise] A function with documentation %%file geometry.py re /def rectangle_area\([^)]*\):\s*\n\s+[rR]?"""[^"]*Args:/%%
 > At the end of geometry.py, write a function `rectangle_area(w, h)` for the area of a rectangle, with a Google style docstring under it: a sentence, then `Args:` and `Returns:`. Open it in the functions tab to see its usage card.
 > > [!tip]- Hint
 > > ```python
 > > def rectangle_area(w, h):
-> >     """The area of a rectangle, $A = w h$.
+> >     r"""The area of a rectangle, $A = w \cdot h$.
 > >
 > >     Args:
 > >         w (float): The width.
@@ -26,7 +26,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > > ```
 
 > [!exercise] Math in documentation %%file geometry.py re /def rectangle_area[^"]*"""[^"]*\$[^$"]+\$/%%
-> Put a formula in `$…$` in the first sentence of the docstring of `rectangle_area`. Open it in the functions tab: the formula is typeset.
+> Put a formula in `$…$` in the first sentence of the docstring of `rectangle_area`. Try `$A = w \cdot h$` and put `r` before the opening `"""` so Python keeps the backslash. The editor highlights all of `\cdot`. Open the function in the Functions tab to see the typeset formula.
 
 ## Offline documentation
 
