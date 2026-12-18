@@ -59,10 +59,18 @@ export const ALL_AIDS: MathAids = {
 /** How much text before the cursor a trigger may span. */
 const LOOK_BEHIND = 250
 
-/** Some patterns include the opening dollar in the match as a word boundary. */
-function triggerStart(state: EditorState, context: EditContext, pos: number): number {
-  const start = state.facet(docMath) && context.math ? context.math.from - 1 : 0
-  return Math.max(start, pos - LOOK_BEHIND)
+/** Match decoded TeX, but replace the entire Python escape that each character came from. */
+function triggerAt(state: EditorState, context: EditContext, pos: number) {
+  const { math } = context
+  // Some patterns include the opening dollar in the match as a word boundary.
+  const start = state.facet(docMath) && math ? math.from - 1 : 0
+  if (math?.escapeBackslashes) {
+    const from = Math.max(start, pos - 2 * LOOK_BEHIND - 1)
+    const { text, position } = formulaText(state, { ...math, from, to: pos })
+    return { before: text.slice(-LOOK_BEHIND), from: (length: number) => position(text.length - length) }
+  }
+  const before = state.sliceDoc(Math.max(start, pos - LOOK_BEHIND), pos)
+  return { before, from: (length: number) => pos - length }
 }
 
 const COMMANDS = new Set(LATEX_COMMANDS)
@@ -191,7 +199,8 @@ export function onType(
   }
 
   const pos = main.head
-  const before = state.sliceDoc(triggerStart(state, context, pos), pos) + text
+  const trigger = triggerAt(state, context, pos)
+  const before = trigger.before + text
   if (isMath(context)) {
     // A command typed by hand, such as \varepsilon, must not set off the
     // snippets for the names inside it. A letter that cannot continue the
@@ -213,7 +222,7 @@ export function onType(
     scope: scopeOf(state, pos, context)
   })
   if (found) {
-    const from = pos - (found.length - 1)
+    const from = trigger.from(found.length - 1)
     const fitted = shaped(found.template, context, aids, state.sliceDoc(pos, pos + 1))
     if (fitted === null) return null
     return [
@@ -268,8 +277,9 @@ export function onTab(
   const pos = cursorOf(state)
   const context = pos === null ? null : contextAt(state, pos)
   if (pos !== null && context && (!state.facet(docMath) || context.math)) {
+    const trigger = triggerAt(state, context, pos)
     const found = findSnippet(snippets, {
-      before: state.sliceDoc(triggerStart(state, context, pos), pos),
+      before: trigger.before,
       after: state.sliceDoc(pos, Math.min(pos + 1, state.doc.lineAt(pos).to)),
       mode: context.mode,
       auto: false,
@@ -277,7 +287,7 @@ export function onTab(
       scope: scopeOf(state, pos, context)
     })
     if (found) {
-      const from = pos - found.length
+      const from = trigger.from(found.length)
       const fitted = shaped(found.template, context, aids, state.sliceDoc(pos, pos + 1))
       if (fitted === null) return null
       return [expand(from, pos, templateAt(state, from, fitted)), ...enlargeAfter(fitted, context, aids)]

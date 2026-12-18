@@ -782,6 +782,15 @@ describe('math in docstrings', () => {
     expect(show(type(doc('"""$\\\\{x|\\\\}$"""'), '/'))).toBe('"""$\\\\left\\\\{ \\\\frac{x}{|} \\\\right\\\\}$"""')
   })
 
+  it('matches whole Python escapes when one expansion triggers another', () => {
+    expect(show(type(doc('"""$|$"""'), '@a34'))).toBe('"""$\\\\alpha_{34}|$"""')
+    expect(show(type(doc('"""$|$"""'), '@a,.'))).toBe('"""$\\\\boldsymbol{\\\\alpha}|$"""')
+    expect(show(type(doc('"""$|$"""'), 'alphahat'))).toBe('"""$\\\\hat{\\\\alpha}|$"""')
+    const custom = compileSnippets([{ trigger: '\\alpha', replacement: '\\beta', options: 'm' }])
+    const state = type(doc('"""$|$"""'), '@a')
+    expect(show(apply(state, onTab(state, custom)!))).toBe('"""$\\\\beta|$"""')
+  })
+
   it('respects the Python delimiter for primes, matrices and leaving display math', () => {
     const primes = type(doc("'$|$'"), 'tayl').doc.toString()
     expect(primes).toContain("f\\'(x)")
