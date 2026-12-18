@@ -5,6 +5,7 @@ import { tags as t } from '@lezer/highlight'
 import type { EditingMode } from '../../../shared/settings'
 import { callouts } from './callouts'
 import { codeBlocks } from './codeBlocks'
+import { pythonHighlight } from './pythonHighlight'
 import { mathBracketMatching, mathHighlight } from './mathHighlight'
 import { livePreview } from './livePreview'
 import { hideMarkers } from './hideMarkers'
@@ -31,6 +32,7 @@ const baseRules = EditorView.theme({
     fontSize: '15px'
   },
   '&.cm-focused': { outline: 'none' },
+  '.cm-python-escape, .cm-python-escape span': { color: 'var(--syntax-keyword)' },
   '.cm-scroller': {
     fontFamily: 'var(--font-mono)',
     lineHeight: '1.6',
@@ -273,7 +275,7 @@ const highlightStyle = HighlightStyle.define([
 
 export function editorTheme(prose: boolean): Extension {
   // Earlier themes win, so the prose overrides come first.
-  return [prose ? proseTheme : [], baseTheme, syntaxHighlighting(highlightStyle)]
+  return [prose ? proseTheme : [], baseTheme, syntaxHighlighting(highlightStyle), pythonHighlight]
 }
 
 /** The look of a Markdown note in each editing mode. */
@@ -284,6 +286,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         proseTheme,
         baseTheme,
         syntaxHighlighting(highlightStyle),
+        pythonHighlight,
         codeBlocks,
         mathHighlight,
         mathPreview,
@@ -304,6 +307,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         proseTheme,
         baseTheme,
         syntaxHighlighting(highlightStyle),
+        pythonHighlight,
         codeBlocks,
         mathHighlight,
         mathPreview,
@@ -323,6 +327,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         sourceTheme,
         baseTheme,
         syntaxHighlighting(sourceHighlightStyle),
+        pythonHighlight,
         mathHighlight,
         wikiLinks({ hideMarks: false, images: false }),
         obsidianMarkup({ hideMarks: false, colored: true })

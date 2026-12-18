@@ -11,7 +11,7 @@
 - The toolbar has Run all, Interrupt, Restart and Clear outputs, and adds, moves and deletes cells. Restart forgets the kernel's variables.
 - A cell that calls `input()` shows a box for the answer below it.
 - Output can be text, pictures, tables, HTML and Markdown.
-- Text keeps the terminal colors a program prints, as IPython's errors, pytest, rich or colorama write them, in shades that suit the light or dark theme. A carriage return goes back to the start of the line, so progress bars update in place.
+- Text keeps the terminal colors a program prints, as IPython's errors, pytest, rich or colorama write them, in shades that suit the light or dark theme. A carriage return goes back to the start of the line, so progress bars update in place. For example, in `print("\033[1;32mpassed\033[0m")` the editor highlights each sequence, `\033[1;32m` and `\033[0m`, as a unit. Run the cell to see “passed” in bold green.
 
 ## The status bar
 

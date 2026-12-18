@@ -11,12 +11,12 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] Pin a file while writing %%event functions:pin%%
 > Stay in this note. In Functions, clear the search box and click **Find a file to pin**, search for `geometry.py` and select it. Expand `circle_area` to find out which exception a negative radius raises. Click the pin to unpin the file.
 
-> [!exercise] A function with documentation %%file geometry.py re /def rectangle_area\([^)]*\):\s*\n\s+"""[^"]*Args:/%%
+> [!exercise] A function with documentation %%file geometry.py re /def rectangle_area\([^)]*\):\s*\n\s+[rR]?"""[^"]*Args:/%%
 > At the end of geometry.py, write a function `rectangle_area(w, h)` for the area of a rectangle, with a Google style docstring under it: a sentence, then `Args:` and `Returns:`. Open it in the functions tab to see its usage card.
 > > [!tip]- Hint
 > > ```python
 > > def rectangle_area(w, h):
-> >     """The area of a rectangle, $A = w h$.
+> >     r"""The area of a rectangle, $A = w \cdot h$.
 > >
 > >     Args:
 > >         w (float): The width.
@@ -29,7 +29,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > > ```
 
 > [!exercise] Math in documentation %%file geometry.py re /def rectangle_area[^"]*"""[^"]*\$[^$"]+\$/%%
-> Put a formula in `$…$` in the first sentence of the docstring of `rectangle_area`. Open it in the functions tab: the formula is typeset.
+> Put a formula in `$…$` in the first sentence of the docstring of `rectangle_area`. Try `$A = w \cdot h$` and put `r` before the opening `"""` so Python keeps the backslash. The editor highlights all of `\cdot`. Open the function in the Functions tab to see the typeset formula.
 
 > [!exercise] Find a function by its parameter description %%re /\btriangle_area\b/%%
 > In Functions, choose All files and search for `geometry.py lengths`. Which function has “lengths” highlighted in its parameter description? Write its name below, then clear the search box.
