@@ -46,6 +46,11 @@ const AUTOSAVE_DELAY_MS = 1200
 
 type LoadState = { kind: 'loading' } | { kind: 'ready' } | { kind: 'failed'; message: string }
 type RunState = 'queued' | 'running'
+interface CellInsertion {
+  cell: NotebookCell
+  index: number
+  previous: string | null
+}
 interface InputRequest {
   cell: string
   prompt: string
@@ -158,6 +163,13 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const latestExec = useRef(new Map<string, string>()).current
   const clearOnNext = useRef(new Set<string>()).current
   const deleted = useRef<{ cell: NotebookCell; index: number }[]>([])
+  // Keep only consecutive insertions. Other structural edits invalidate their positions.
+  const inserted = useRef<CellInsertion[]>([])
+  const undone = useRef<CellInsertion[]>([])
+  const resetInsertions = (): void => {
+    inserted.current = []
+    undone.current = []
+  }
   const lastKey = useRef<{ key: string; at: number } | null>(null)
   // The outline panel hears of each change to the cells and of each cell selected.
   const outlineChanges = useRef(sourceListeners()).current
@@ -213,6 +225,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
 
   /** Shows a notebook read from disk. */
   const show = (notebook: Notebook): void => {
+    resetInsertions()
     notebookRef.current = notebook
     cellsRef.current = notebook.cells
     setCells(notebook.cells)
@@ -657,19 +670,52 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     target.scrollIntoView({ block: 'start' })
   }
 
-  const insertCell = (type: CellType, where: 'above' | 'below', edit = true): void => {
+  const addCell = (entry: CellInsertion): void => {
+    const { cell, index } = entry
+    inserted.current.push(entry)
+    changeCells((list) => [...list.slice(0, index), cell, ...list.slice(index)])
+    focusCell(cell.id, true, 'start')
+  }
+
+  const insertCell = (type: CellType, where: 'above' | 'below', previous = selected): void => {
     const taken = new Set(cellsRef.current.map((cell) => cell.id))
     const cell = newCell(type, '', taken)
-    const index = cellsRef.current.findIndex((value) => value.id === selected)
+    const index = cellsRef.current.findIndex((value) => value.id === previous)
     const at = index === -1 ? cellsRef.current.length : where === 'above' ? index : index + 1
-    changeCells((list) => [...list.slice(0, at), cell, ...list.slice(at)])
-    if (type === 'markdown') setUnrendered((set) => new Set(set).add(cell.id))
-    focusCell(cell.id, edit, 'start')
+    undone.current = []
+    addCell({ cell, index: at, previous })
+  }
+
+  const undoInsert = (id: string): boolean => {
+    const last = inserted.current.at(-1)
+    if (!last || last.cell.id !== id) return false
+    const cell = cellsRef.current[last.index]
+    if (cell?.id !== id || cell.source || cell.outputs.length || cell.execution_count !== null || runningRef.current[id]) return false
+    inserted.current.pop()
+    undone.current.push(last)
+    changeCells((list) => list.filter((value) => value.id !== id))
+    if (last.previous) focusCell(last.previous, false)
+    else {
+      ++focusRequest.current
+      setSelected(null)
+      setEditing(null)
+      container.current?.focus()
+    }
+    return true
+  }
+
+  const redoInsert = (id: string | null): boolean => {
+    const next = undone.current.at(-1)
+    if (!next || next.previous !== id) return false
+    undone.current.pop()
+    addCell(next)
+    return true
   }
 
   const deleteCell = (id: string): void => {
     const index = cellsRef.current.findIndex((cell) => cell.id === id)
     if (index === -1) return
+    resetInsertions()
     deleted.current.push({ cell: cellsRef.current[index], index })
     changeCells((list) => list.filter((cell) => cell.id !== id))
     const next = cellsRef.current[Math.min(index, cellsRef.current.length - 1)]
@@ -680,6 +726,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const undoDelete = (): void => {
     const last = deleted.current.pop()
     if (!last) return
+    resetInsertions()
     changeCells((list) => [...list.slice(0, last.index), last.cell, ...list.slice(last.index)])
     focusCell(last.cell.id, false)
   }
@@ -688,6 +735,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     const index = cellsRef.current.findIndex((cell) => cell.id === id)
     const target = index + direction
     if (index === -1 || target < 0 || target >= cellsRef.current.length) return
+    resetInsertions()
     changeCells((list) => {
       const next = [...list]
       ;[next[index], next[target]] = [next[target], next[index]]
@@ -698,6 +746,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const changeType = (id: string, type: CellType): void => {
     const cell = cellsRef.current.find((value) => value.id === id)
     if (!cell || cell.cell_type === type) return
+    resetInsertions()
     changeCell(id, (value) => ({
       ...value,
       cell_type: type,
@@ -761,6 +810,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       taken.add(fresh.id)
       return fresh
     })
+    resetInsertions()
     setSource(id, parts[0])
     if (cell.cell_type === 'markdown' && cell.rest.attachments) changeCell(id, (value) => ({ ...value, rest: withPictures(parts[0]) }))
     clearCellOutputs(id)
@@ -780,6 +830,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     const [upper, lower] = direction === 1 ? [cellsRef.current[index], cellsRef.current[otherIndex]] : [cellsRef.current[otherIndex], cellsRef.current[index]]
     const { source: lowerSource, attachments } = mergedAttachments(upper, lower)
     const text = [upper.source, lowerSource].filter((part) => part.trim()).join('\n\n')
+    resetInsertions()
     setSource(upper.id, text)
     if (attachments) changeCell(upper.id, (cell) => ({ ...cell, rest: { ...cell.rest, attachments } }))
     clearCellOutputs(upper.id)
@@ -897,11 +948,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         return
       }
       if (then === 'insert' || index === cellsRef.current.length - 1) {
-        setSelected(id)
-        const taken = new Set(cellsRef.current.map((cell) => cell.id))
-        const cell = newCell('code', '', taken)
-        changeCells((list) => [...list.slice(0, index + 1), cell, ...list.slice(index + 1)])
-        focusCell(cell.id, true, 'start')
+        insertCell('code', 'below', id)
         return
       }
       focusCell(cellsRef.current[index + 1].id, false)
@@ -918,6 +965,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       focusCell(next.id, true, direction === 1 ? 'start' : 'end')
       return true
     },
+    undoInsert: () => undoInsert(id),
+    redoInsert: () => redoInsert(id),
     split() {
       splitCell(id)
     }
@@ -927,7 +976,14 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     // Only keys pressed on a cell itself, not in its editor or in an input of its outputs.
     const target = event.target as HTMLElement
-    if (!selected || !(target === event.currentTarget || target.dataset.cell)) return
+    if (target !== event.currentTarget && !target.dataset.cell) return
+    const primary = window.stemma.platform === 'darwin' ? event.metaKey : event.ctrlKey
+    if (primary && !event.altKey && event.key.toLowerCase() === 'z') {
+      const handled = event.shiftKey ? redoInsert(selected) : selected && undoInsert(selected)
+      if (handled) event.preventDefault()
+      return
+    }
+    if (!selected) return
     const index = cellsRef.current.findIndex((cell) => cell.id === selected)
     const mod = event.metaKey || event.ctrlKey
     const key = event.key
@@ -1172,7 +1228,10 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                       type={cell.cell_type}
                       initial={cellsRef.current.find((value) => value.id === cell.id)?.source ?? cell.source}
                       placeholderText={t(cell.cell_type === 'markdown' ? 'notebook.markdownPlaceholder' : 'notebook.codePlaceholder')}
-                      onChange={(text) => changeCell(cell.id, (value) => ({ ...value, source: text }), false)}
+                      onChange={(text) => {
+                        undone.current = []
+                        changeCell(cell.id, (value) => ({ ...value, source: text }), false)
+                      }}
                       onFocus={() => {
                         setSelected(cell.id)
                         setEditing(cell.id)

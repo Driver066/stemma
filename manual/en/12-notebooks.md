@@ -69,6 +69,8 @@ As in Jupyter: Esc goes to command mode, Enter back to editing.
 | `00` | Restart the kernel |
 | Up and down arrows | To the cell above / below |
 
+After `A` or `B`, you can type in the new cell right away. Press `Cmd+Z` (`Ctrl+Z` on Windows and Linux) to undo the insertion and return to the original cell. If you typed anything, undo the text first, then press the shortcut once more when the cell is empty. Press `Cmd+Shift+Z` (`Ctrl+Shift+Z`) to redo the insertion.
+
 While editing a cell, Ctrl+Shift+- splits it at the cursor.
 
 Markdown cells typeset math and callouts as notes do. Headings use the same font while editing and reading. Click an inline formula to edit its source with a live preview above it.
