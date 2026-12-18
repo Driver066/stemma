@@ -2342,7 +2342,7 @@ button.link-preview-title:hover { color: var(--accent); }
 }
 .link-preview-body pre.link-preview-code code { font-size: inherit; background: none; padding: 0; }
 .hl-comment { color: var(--syntax-comment); font-style: italic; }
-.hl-keyword { color: var(--syntax-keyword); }
+.hl-keyword, .hl-escape { color: var(--syntax-keyword); }
 .hl-string { color: var(--syntax-string); }
 .hl-number { color: var(--syntax-number); }
 .hl-function { color: var(--syntax-function); }
@@ -5176,6 +5176,19 @@ button.link-preview-title:hover { color: var(--accent); }
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 100%;
+}
+
+.function-item :is(.function-name, .function-signature, .formula-meta) mark {
+  background: var(--search-match);
+  color: var(--text);
+  border-radius: 2px;
+}
+
+.function-signature:has(mark),
+.function-summary:has(mark),
+.function-path {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .function-card-signature,

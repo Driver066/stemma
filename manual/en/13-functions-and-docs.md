@@ -4,12 +4,19 @@
 
 The Functions view of the right sidebar lists functions (Python, Jupyter notebooks, C, C++):
 
-- Look in This file or in All files.
-- The search box searches names, signatures and documentation.
-- Click a function to go to its definition; in a notebook, to its cell.
-- Open a function for its usage card: parameters, return values, exceptions and examples apart, with `$...$` in the documentation typeset.
+- Choose This file to list only the functions and methods defined in the active file. The list updates when you switch files.
+- Choose All files to browse the whole folder. With the search box empty, functions are grouped by file. When you search, each result shows its file name.
+- Search by function name, signature, documentation or file path.
+- Click a function name to open its usage card. It shows parameters, return values, exceptions and examples separately and typesets `$...$` in the documentation.
+- Double-click a function name or click the arrow beside it to go to its definition. In a notebook, this takes you to the corresponding cell.
+
+**Keep a function list beside your report.** Open a code file and click the pin at the top of Functions. Switch to your report. You can still search the file’s functions, read their cards and click an arrow to jump to a definition, even after closing the code tab.
+
+If you’re already writing, click **Find a file to pin** beside the pin. Search by name or path and choose a code file or notebook without leaving the report. Click the pin again to restore the previous scope, or choose **This file** or **All files** to unpin.
 
 The documentation it reads: Python docstrings in the Google, NumPy and reStructuredText styles, and Doxygen or Javadoc style comments (`/** ... */`) in C and C++.
+
+Separate search words with spaces to find functions that match all of them in any order. The list highlights matches in names, signatures, documentation and file paths. For a match deep in a description or example, the list shows the surrounding text.
 
 ## Offline documentation
 
@@ -19,7 +26,11 @@ Cmd/Ctrl+Shift+D (View > Documentation) opens the documentation panel:
 - With a Chinese interface the Chinese versions are downloaded when there are any. When the installed language is not the interface's, a button offers the other.
 - cppreference has two ways in, Open C++ and Open C.
 - Libraries installed in Python, such as `numpy.linspace`, are read from their own docstrings, with nothing to download.
-- Right-click a name in code and choose Look Up, or put the cursor on it and use Documentation in the Python or C++ menu.
+
+Right-click a name in code and choose Look Up. You can also look up the name at the cursor from the language menu.
+
+- **Python > Documentation > Show Help for Name at Cursor (pydoc)**
+- **C++ > Documentation > Look Up Name at Cursor (cppreference)**
 
 ## This manual
 

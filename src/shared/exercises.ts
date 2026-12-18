@@ -71,6 +71,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'link:web',
   'browser-address',
   'outline:pdf-bookmark',
+  'functions:pin',
   'tab:show-in-tree',
   'settings:run',
   'settings:latex',

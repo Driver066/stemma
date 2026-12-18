@@ -11,7 +11,7 @@
 - The toolbar has Run all, Interrupt, Restart and Clear outputs, and adds, moves and deletes cells. Restart forgets the kernel's variables.
 - A cell that calls `input()` shows a box for the answer below it.
 - Output can be text, pictures, tables, HTML and Markdown.
-- Text keeps the terminal colors a program prints, as IPython's errors, pytest, rich or colorama write them, in shades that suit the light or dark theme. A carriage return goes back to the start of the line, so progress bars update in place.
+- Text keeps the terminal colors a program prints, as IPython's errors, pytest, rich or colorama write them, in shades that suit the light or dark theme. A carriage return goes back to the start of the line, so progress bars update in place. For example, in `print("\033[1;32mpassed\033[0m")` the editor highlights each sequence, `\033[1;32m` and `\033[0m`, as a unit. Run the cell to see “passed” in bold green.
 
 ## The status bar
 
@@ -68,6 +68,8 @@ As in Jupyter: Esc goes to command mode, Enter back to editing.
 | `II` | Interrupt the kernel |
 | `00` | Restart the kernel |
 | Up and down arrows | To the cell above / below |
+
+After `A` or `B`, you can type in the new cell right away. Press `Cmd+Z` (`Ctrl+Z` on Windows and Linux) to undo the insertion and return to the original cell. If you typed anything, undo the text first, then press the shortcut once more when the cell is empty. Press `Cmd+Shift+Z` (`Ctrl+Shift+Z`) to redo the insertion.
 
 While editing a cell, Ctrl+Shift+- splits it at the cursor.
 

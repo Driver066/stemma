@@ -93,6 +93,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Cmd+Enter | 运行并留在这一格 |
 | Opt+Enter | 运行并在下面加一格 |
 | Esc，然后 `A` / `B` / `M` / `Y` / `R` / `DD` | 命令模式：上加一格 / 下加一格 / 改 Markdown / 改代码 / 改原始（Raw） / 删除 |
+| Cmd+Z / Cmd+Shift+Z | 撤销 / 重做新增空单元格 |
 | Esc，然后 `Z` / `Shift+M` | 命令模式：撤销删除 / 和下一格合并 |
 | Esc，然后 `II` / `00` | 命令模式：中断内核 / 重启内核 |
 | Ctrl+Shift+- | 在光标处拆分这一格（Mac 上也是 Ctrl） |

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchesFunction, parseDoc } from '../../src/shared/docstrings'
+import { functionPreview, matchesFunction, parseDoc } from '../../src/shared/docstrings'
 import { cFunctions, changesFunctions, functionSourceOf, functionsOf, pythonFunctions } from '../../src/shared/functions'
 import { emptyNotebook, newCell, serializeNotebook } from '../../src/shared/notebook'
 
@@ -272,5 +272,20 @@ describe('matchesFunction', () => {
     expect(matchesFunction(entry, 'mech/bodies.py', 'drops mech')).toBe(true)
     expect(matchesFunction(entry, 'mech/bodies.py', 'rise')).toBe(false)
     expect(matchesFunction(entry, 'mech/bodies.py', '  ')).toBe(true)
+  })
+})
+
+describe('functionPreview', () => {
+  it('keeps the usual summary unless a word matches the documentation', () => {
+    const doc = '@brief Returns a value.\n@param x Length in metres.'
+    expect(functionPreview(doc, [])).toBe('Returns a value.')
+    expect(functionPreview(doc, ['other'])).toBe('Returns a value.')
+    expect(functionPreview(doc, ['metres'])).toBe('@param x Length in metres.')
+  })
+
+  it('shows nearby hits together and distant hits in order without splitting emoji', () => {
+    const doc = 'Summary.\n\n' + '🎯' + 'a'.repeat(23) + '面积 (m²)' + 'b'.repeat(80) + 'Result.\n\n>>> measure()'
+    const preview = functionPreview(doc, ['result', '面积', '(m²)', '>>>'])
+    expect(preview).toBe('🎯' + 'a'.repeat(23) + '面积 (m²)' + 'b'.repeat(32) + ' … ' + 'b'.repeat(24) + 'Result. … >>> measure()')
   })
 })
