@@ -72,12 +72,15 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
   }
 
   it('accepts both plain and raw docstrings for the rectangle exercises', async () => {
-    const { check, note } = await practice('10')
+    const { check, note, exercises } = await practice('10')
+    const rectangles = exercises.flatMap(({ checks }, index) =>
+      checks.some((rule) => rule.kind === 'file' && rule.pattern?.source.includes('rectangle_area')) ? [index] : []
+    )
+    expect(rectangles).toHaveLength(2)
     const files = [path.posix.join(path.posix.dirname(note), 'geometry.py')]
     for (const prefix of ['', 'r']) {
       const file = () => `def rectangle_area(w, h):\n    ${prefix}"""$A = w \\cdot h$\n\n    Args:\n        w: width\n    """`
-      expect(check(2, { file, files })).toBe(true)
-      expect(check(3, { file, files })).toBe(true)
+      for (const index of rectangles) expect(check(index, { file, files })).toBe(true)
     }
   })
 
