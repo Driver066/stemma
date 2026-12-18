@@ -71,6 +71,19 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     return { note, text, exercises, check }
   }
 
+  it('accepts both plain and raw docstrings for the rectangle exercises', async () => {
+    const { check, note, exercises } = await practice('10')
+    const rectangles = exercises.flatMap((exercise, index) =>
+      exercise.checks.some((c) => c.kind === 'file' && c.pattern?.source.includes('rectangle_area')) ? [index] : []
+    )
+    expect(rectangles).toHaveLength(2)
+    const files = [path.posix.join(path.posix.dirname(note), 'geometry.py')]
+    for (const prefix of ['', 'r']) {
+      const file = () => `def rectangle_area(w, h):\n    ${prefix}"""$A = w \\cdot h$\n\n    Args:\n        w: width\n    """`
+      for (const index of rectangles) expect(check(index, { file, files })).toBe(true)
+    }
+  })
+
   it('leaves a middle line for block answers outside the exercise callout', async () => {
     for (const [folder, index, block] of [
       ['07', 3, '> [!formula] Energy\n> $E = mc^2$'],

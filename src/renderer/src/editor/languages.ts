@@ -49,17 +49,19 @@ function streamed(
   })
 }
 
+export const pythonDescription = LanguageDescription.of({
+  name: 'python',
+  alias: ['py', 'python3'],
+  load: async () => (await import('@codemirror/lang-python')).python()
+})
+
 /**
  * The languages that are highlighted inside a note's code blocks, found by
  * the word after the opening fence, as in "```python". Each one is loaded
  * the first time a note uses it.
  */
 const CODE_LANGUAGES: LanguageDescription[] = [
-  LanguageDescription.of({
-    name: 'python',
-    alias: ['py', 'python3'],
-    load: async () => (await import('@codemirror/lang-python')).python()
-  }),
+  pythonDescription,
   LanguageDescription.of({
     name: 'cpp',
     alias: ['c++', 'c', 'cc', 'cxx', 'h', 'hpp'],
@@ -162,10 +164,8 @@ export async function languageSupport(kind: FileKind, path = ''): Promise<Extens
       const { latexBrackets } = await import('./mathBrackets')
       return [StreamLanguage.define(stex), latexBrackets]
     }
-    case 'python': {
-      const { python } = await import('@codemirror/lang-python')
-      return python()
-    }
+    case 'python':
+      return pythonDescription.load()
     case 'cpp': {
       const { cpp } = await import('@codemirror/lang-cpp')
       return cpp()

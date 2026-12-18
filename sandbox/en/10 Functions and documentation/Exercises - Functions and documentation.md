@@ -8,12 +8,15 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] C++ functions %%opened vectors.hpp%%
 > Leave This file selected and open [[vectors.hpp]]. The list changes to show the functions in that file. Click `dot` to see the parameters and return value from its Doxygen comment. Then open [[use_vectors.cpp]].
 
-> [!exercise] A function with documentation %%file geometry.py re /def rectangle_area\([^)]*\):\s*\n\s+r?"""[^"]*Args:/%%
+> [!exercise] Pin a file while writing %%event functions:pin%%
+> Stay in this note. In Functions, clear the search box and click **Find a file to pin**, search for `geometry.py` and select it. Expand `circle_area` to find out which exception a negative radius raises. Click the pin to unpin the file.
+
+> [!exercise] A function with documentation %%file geometry.py re /def rectangle_area\([^)]*\):\s*\n\s+[rR]?"""[^"]*Args:/%%
 > At the end of geometry.py, write `def rectangle_area(w, h):` and an indented `return w * h` on the next line. Right-click the name and choose **Edit Docstring…**. Pick Google, describe the function, width, height and return value, then choose Apply. Open its usage card in Functions.
 > > [!tip]- Hint
 > > ```python
 > > def rectangle_area(w, h):
-> >     """The area of a rectangle, $A = w h$.
+> >     r"""The area of a rectangle, $A = w \cdot h$.
 > >
 > >     Args:
 > >         w (float): The width.
@@ -26,7 +29,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > > ```
 
 > [!exercise] Math in documentation %%file geometry.py re /def rectangle_area[^"]*"""[^"]*\$[^$"]+\$/%%
-> Reopen the editor and add `$A = wh$` to the description. For the special case of a square, type `$A = wsr$` one character at a time and watch `sr` expand to a square. Type the dollars yourself. Check the preview and choose Apply.
+> Reopen **Edit Docstring…** and add `$A = w \cdot h$` to the description. For a square, type `$A = wsr$` one character at a time and watch `sr` expand. Type the dollars yourself. Check the preview and choose Apply. In the source, notice the `r` that preserves backslashes and the highlighting of the whole `\cdot` command. Open the function card to see both formulas.
 
 > [!exercise] Find a function by its parameter description %%re /\btriangle_area\b/%%
 > In Functions, choose All files and search for `geometry.py lengths`. Which function has “lengths” highlighted in its parameter description? Write its name below, then clear the search box.

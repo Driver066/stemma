@@ -1,6 +1,7 @@
-import { highlightCode, tagHighlighter, tags as t } from '@lezer/highlight'
+import { highlightTree, tagHighlighter, tags as t } from '@lezer/highlight'
 import { parser as cppParser } from '@lezer/cpp'
 import { parser as pythonParser } from '@lezer/python'
+import { pythonEscapes } from './pythonEscapes'
 
 /**
  * Code as HTML in the colors of the editor, for code shown without an
@@ -8,7 +9,7 @@ import { parser as pythonParser } from '@lezer/python'
  * colored in styles.css with the editor's syntax colors.
  */
 
-const highlighter = tagHighlighter([
+const colors = [
   { tag: [t.comment, t.lineComment, t.blockComment], class: 'hl-comment' },
   { tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.operatorKeyword, t.definitionKeyword], class: 'hl-keyword' },
   { tag: [t.string, t.special(t.string), t.character], class: 'hl-string' },
@@ -16,7 +17,10 @@ const highlighter = tagHighlighter([
   { tag: [t.function(t.variableName), t.function(t.propertyName), t.macroName], class: 'hl-function' },
   { tag: [t.typeName, t.className, t.namespace], class: 'hl-type' },
   { tag: [t.operator, t.punctuation, t.bracket], class: 'hl-punctuation' }
-])
+]
+
+const highlighter = tagHighlighter(colors)
+const pythonHighlighter = tagHighlighter([...colors, { tag: t.escape, class: 'hl-string' }])
 
 const escape = (text: string): string =>
   text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char] as string)
@@ -31,17 +35,24 @@ export function highlightCpp(code: string): string {
 }
 
 function highlighted(code: string, parser: typeof pythonParser): string {
+  const tree = parser.parse(code)
+  const escapes = parser === pythonParser ? pythonEscapes(tree) : null
   let html = ''
-  highlightCode(
-    code,
-    parser.parse(code),
-    highlighter,
-    (text, classes) => {
-      html += classes ? `<span class="${classes}">${escape(text)}</span>` : escape(text)
-    },
-    () => {
-      html += '\n'
+  let pos = 0
+  highlightTree(tree, escapes ? pythonHighlighter : highlighter, (from, to, classes) => {
+    html += escape(code.slice(pos, from))
+    const text = code.slice(from, to)
+    html += `<span class="${classes}">`
+    let at = 0
+    if (escapes && classes === 'hl-string') {
+      for (const range of escapes(text, from)) {
+        html += escape(text.slice(at, range.from))
+        html += `<span class="hl-escape">${escape(text.slice(range.from, range.to))}</span>`
+        at = range.to
+      }
     }
-  )
-  return html
+    html += escape(text.slice(at)) + '</span>'
+    pos = to
+  })
+  return html + escape(code.slice(pos))
 }
