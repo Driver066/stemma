@@ -392,7 +392,8 @@ export function nextRow(state: EditorState, pos: number, math: MathRange): Trans
   const spaced = /\s$/.test(state.sliceDoc(pos - 1, pos))
   // Math inside a line stays on its line.
   const insert =
-    (spaced ? '' : ' ') + (math.escapeBackslashes ? '\\\\\\\\' : '\\\\') + (math.display ? '\n' + linePrefix(state, pos) : ' ')
+    (spaced ? '' : ' ') + (math.escapeBackslashes ? '\\\\\\\\' : '\\\\') +
+    (math.display && math.pythonQuote?.length !== 1 ? '\n' + linePrefix(state, pos) : ' ')
   return {
     changes: { from: pos, insert },
     selection: EditorSelection.cursor(pos + insert.length),

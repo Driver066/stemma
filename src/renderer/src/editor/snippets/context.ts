@@ -18,6 +18,8 @@ export interface MathRange {
   closed: boolean
   /** TeX in a non-raw Python literal needs two backslashes for each one. */
   escapeBackslashes?: boolean
+  /** The delimiter of a docstring being edited directly in Python source. */
+  pythonQuote?: string
 }
 
 export interface EditContext {

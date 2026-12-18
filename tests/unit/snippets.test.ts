@@ -775,4 +775,16 @@ describe('math in docstrings', () => {
     expect(show(tab(type(doc('"""$|$"""'), '//')))).toBe('"""$\\\\frac{}{|}$"""')
     expect(show(type(doc('|', true), 'mk dm $@a$ $$xsr$$'))).toBe('mk dm $\\alpha$ $$x^{2}$$|')
   })
+
+  it('respects the Python delimiter for primes, matrices and leaving display math', () => {
+    const primes = type(doc("'$|$'"), 'tayl').doc.toString()
+    expect(primes).toContain("f\\'(x)")
+    expect(primes).toContain("f\\'\\'(x)")
+    const matrix = type(doc('"$|$"'), 'iden2').doc.toString()
+    expect(matrix).toContain('\\\\begin{pmatrix}\\n')
+    expect(matrix).not.toContain('\n')
+    expect(show(type(doc("r'$|$'"), 'tayl'))).toBe("r'$tayl|$'")
+    expect(show(type(doc('r"$|$"'), 'iden2'))).toBe('r"$iden2|$"')
+    expect(show(tab(doc('"$$x|$$ end"')))).toBe('"$$x$$| end"')
+  })
 })

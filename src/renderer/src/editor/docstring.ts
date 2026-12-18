@@ -149,7 +149,10 @@ export function formatDoc(draft: Draft, style: DocStyle): string {
       : (p.name + (p.type ? ' (' + p.type + ')' : '') + ': ' + inline(p.text)).trimEnd()))
     if (value.text.trim() || value.type) {
       const type = value.type ?? ''
-      section('Returns', [numpy && type ? type + continued(value.text) : ((type ? type + ': ' : '') + inline(value.text)).trimEnd()])
+      const result = numpy
+        ? (type ? type + continued(value.text) : indented(value.text.trim()))
+        : ((type ? type + ': ' : '') + inline(value.text)).trimEnd()
+      section('Returns', [result])
     }
     section('Raises', raises.map((p) => numpy ? p.name + continued(p.text) : (p.name + ': ' + inline(p.text)).trimEnd()))
     if (examples) section('Examples', [examples])

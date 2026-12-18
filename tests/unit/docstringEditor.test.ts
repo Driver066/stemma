@@ -59,4 +59,17 @@ describe('writing a docstring', () => {
     const target = docTarget(editor('def |f():\n    """Summary\n\n    Warnings\n    --------\n    Careful!\n    """'))!
     expect(initialDraft(target).freeform).toBe(true)
   })
+
+  it('keeps an untyped NumPy return description when a type is added later', () => {
+    const state = editor('def |area(): pass')
+    const target = docTarget(state)!
+    const { draft } = initialDraft(target)
+    draft.returns.text = 'Area of the circle.'
+    const text = formatDoc(draft, 'NumPy')
+    const reopened = initialDraft(docTarget(state.update(target.change(text)).state)!)
+    expect(reopened.freeform).toBe(false)
+    expect(reopened.draft.returns).toEqual({ text: 'Area of the circle.' })
+    reopened.draft.returns.type = 'float'
+    expect(formatDoc(reopened.draft, 'NumPy')).toContain('float\n    Area of the circle.')
+  })
 })

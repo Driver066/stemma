@@ -14,6 +14,7 @@ export function docMathAt(state: EditorState, pos: number): MathRange | null {
   let start = 0
   let end = state.doc.length
   let escapeBackslashes = false
+  let pythonQuote: string | undefined
   if (state.facet(docMath) === 'python') {
     const tree = ensureSyntaxTree(state, Math.min(pos + 1, end), 20)
     let node = tree?.resolveInner(pos, -1)
@@ -21,6 +22,7 @@ export function docMathAt(state: EditorState, pos: number): MathRange | null {
     if (!node || !isDocLiteral(node)) return null
     const open = /^([rRuU]?)("""|'''|"|')/.exec(state.sliceDoc(node.from, node.from + 4))
     if (!open) return null
+    pythonQuote = open[2]
     start = node.from + open[0].length
     end = node.to - open[2].length
     if (pos < start || pos > end) return null
@@ -32,7 +34,8 @@ export function docMathAt(state: EditorState, pos: number): MathRange | null {
   const range = (to: number, closed: boolean): MathRange | null =>
     pos < from || pos > to ? null : {
       from, to, closed, outerTo: closed ? to + width : to,
-      display: width === 2, block: width === 2, escapeBackslashes
+      // Tab leaves the formula inside the string, even for display math.
+      display: width === 2, block: false, escapeBackslashes, pythonQuote
     }
   for (let i = 0; i < source.length; i++) {
     const c = source[i]

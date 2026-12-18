@@ -102,8 +102,17 @@ function templateAt(state: EditorState, pos: number, template: string, visual = 
 }
 
 /** A snippet's text as it goes in where the cursor is: without its last space in math inside a line, if asked. */
-function shaped(template: string, context: EditContext, aids: MathAids, next: string): string {
-  if (context.math?.escapeBackslashes) template = template.replaceAll('\\', '\\\\')
+function shaped(template: string, context: EditContext, aids: MathAids, next: string): string | null {
+  const quote = context.math?.pythonQuote
+  if (quote) {
+    // A raw literal cannot escape a delimiter without changing the TeX.
+    if (context.math?.escapeBackslashes) {
+      template = template.replaceAll('\\', '\\\\').replaceAll(quote[0], '\\' + quote[0])
+      if (quote.length === 1) template = template.replaceAll('\n', '\\n')
+    } else if (template.includes(quote) || (quote.length === 1 && template.includes('\n'))) {
+      return null
+    }
+  }
   return aids.removeSnippetWhitespace && context.mode === 'inline' ? trimSnippetEnd(template, next) : template
 }
 
@@ -170,10 +179,11 @@ export function onType(
       scopeOf(state, main.from, context)
     )
     if (template === null) return null
-    // The exercises count wrapping a selection as the shortcut it is.
-    recordKey('wrap')
     const visual = state.sliceDoc(main.from, main.to)
     const fitted = shaped(template, context, aids, state.sliceDoc(main.to, main.to + 1))
+    if (fitted === null) return null
+    // The exercises count wrapping a selection as the shortcut it is.
+    recordKey('wrap')
     return [
       expand(main.from, main.to, templateAt(state, main.from, fitted, visual)),
       ...enlargeAfter(fitted, context, aids)
@@ -205,6 +215,7 @@ export function onType(
   if (found) {
     const from = pos - (found.length - 1)
     const fitted = shaped(found.template, context, aids, state.sliceDoc(pos, pos + 1))
+    if (fitted === null) return null
     return [
       insert(pos, text),
       expand(from, pos + 1, templateAt(state, from, fitted)),
@@ -268,6 +279,7 @@ export function onTab(
     if (found) {
       const from = pos - found.length
       const fitted = shaped(found.template, context, aids, state.sliceDoc(pos, pos + 1))
+      if (fitted === null) return null
       return [expand(from, pos, templateAt(state, from, fitted)), ...enlargeAfter(fitted, context, aids)]
     }
   }

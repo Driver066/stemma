@@ -225,6 +225,11 @@ function setReturnType(doc: FunctionDoc, type: string): void {
 function readSection(section: Section, lines: string[], doc: FunctionDoc, prose: string[], numpy = false): void {
   const body = trimBlank(dedent(lines))
   if (body.length === 0) return
+  // In NumPy style the type is flush left. A description can stand alone at its usual indent.
+  if (numpy && section === 'returns' && lines.every((line) => !line || /^\s/.test(line))) {
+    doc.returns.push({ text: body.join('\n') })
+    return
+  }
   if (section === 'examples') {
     doc.examples.push(body.join('\n'))
     return
