@@ -8,6 +8,9 @@ The Functions page of the right sidebar lists the functions of the file in front
 > 3. Click a function to go to its definition; in a notebook, to its cell (try the notebook in folder 09).
 > 4. Open a function to see its usage card: parameters, return values, exceptions and examples apart, with `$...$` in the documentation typeset.
 
+> [!tip] Look up functions while writing
+> Open [[geometry.py]], clear the function search and click the pin at the top of Functions. Return to this guide. The list still shows the functions in `geometry.py`. Click **Find a file to pin** beside the pin and choose `vectors.hpp` to look up its C++ functions without leaving the guide. Click the pin again to restore the previous scope.
+
 Docstrings in the Google, NumPy and reStructuredText styles are read, and Doxygen comments in C and C++. `geometry.py` uses the Google and NumPy styles, `vectors.hpp` Doxygen.
 
 ## Offline documentation

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, modifier, page, readFile, showPanel, treeItem, useWorkspace, workspace } from './harness'
+import { chooseFromNextMenu, editor, modifier, page, readFile, showPanel, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -99,12 +99,83 @@ test('lists the functions of the folder, finds them by their docs, and shows a u
   await expect.poll(cursorLine).toBe('def drop_time(height):')
 })
 
+test('pins the current file across tab replacement and follows a rename until unpinned', async () => {
+  await write('energy.py', PYTHON)
+  await treeItem('energy.py').click()
+  await expect(editor('energy.py')).toBeVisible()
+  await showPanel('functions')
+  await panel().getByRole('button', { name: 'Pin functions to this file' }).click()
+  const scope = panel().getByRole('combobox', { name: 'Where to look' })
+  await expect(scope).toHaveValue('pinned')
+  await expect(panel().locator('.function-name')).toHaveText(['kinetic_energy', 'Pendulum.period'])
+  await item('kinetic_energy').click()
+
+  await page.getByRole('tab', { name: 'Files' }).click()
+  await treeItem('README.md').click()
+  await expect(editor('README.md')).toBeVisible()
+  await showPanel('functions')
+  await expect(item('kinetic_energy').locator('.function-card')).toBeVisible()
+
+  await chooseFromNextMenu('Rename')
+  await treeItem('energy.py').click({ button: 'right' })
+  const name = page.getByRole('textbox', { name: 'Name' })
+  await name.fill('physics.py')
+  await name.press('Enter')
+  await expect(panel().locator('.outline-pinned-name')).toContainText('physics.py')
+  await panel().getByRole('button', { name: 'Go to definition: kinetic_energy' }).click()
+  await expect(editor('physics.py')).toBeVisible()
+  await expect(page.locator('.status-bar')).toContainText('Ln 3')
+  await panel().getByRole('button', { name: 'Unpin functions' }).click()
+  await expect(scope).toHaveValue('folder')
+  await expect(item('area')).toBeVisible()
+})
+
+test('searches for a file to pin from a note, follows disk edits and releases a deleted file', async () => {
+  await write('mech/util.py', PYTHON)
+  await write('work/lab.ipynb', JSON.stringify(NOTEBOOK))
+  await treeItem('README.md').click()
+  await expect(editor('README.md')).toBeVisible()
+  await showPanel('functions')
+  await expect(panel().getByRole('button', { name: 'Pin functions to this file' })).toBeDisabled()
+  const pick = panel().getByRole('button', { name: 'Find a file to pin' })
+  const query = panel().getByRole('combobox', { name: 'Find a file to pin' })
+  await pick.click()
+  await query.fill('README.md')
+  await expect(panel()).toContainText('Nothing found')
+  await query.fill('util.py')
+  await expect(panel().getByRole('option')).toHaveCount(2)
+  await query.fill('mech util')
+  await expect(panel().getByRole('option')).toHaveCount(1)
+  await query.press('Enter')
+  await expect(item('kinetic_energy')).toBeVisible()
+  await expect(item('area')).toHaveCount(0)
+  await expect(editor('README.md')).toBeVisible()
+  await expect(editor('mech/util.py')).toHaveCount(0)
+  await write('mech/util.py', 'def power():\n    pass\n')
+  await expect(panel().locator('.function-name')).toHaveText(['power'])
+  await search().fill('pow')
+  await pick.click()
+  await query.press('Escape')
+  await expect(search()).toHaveValue('pow')
+  await expect(item('power')).toBeVisible()
+  await search().fill('')
+
+  await pick.click()
+  await panel().getByRole('option', { name: /lab.ipynb/ }).click()
+  await expect(panel().locator('.function-name')).toHaveText(['drop_time'])
+  await expect(editor('README.md')).toBeVisible()
+  await fs.unlink(path.join(workspace, 'work/lab.ipynb'))
+  await expect(panel().getByRole('combobox', { name: 'Where to look' })).toHaveValue('folder')
+  await expect(item('area')).toBeVisible()
+})
+
 test('lists the functions of the file being edited, as they are typed', async () => {
   await write('calc.py', 'def first():\n    pass\n')
   await treeItem('calc.py').click()
   await showPanel('functions')
   await panel().getByRole('combobox', { name: 'Where to look' }).selectOption('file')
   await expect(panel().locator('.function-item')).toHaveText([/first/])
+  await panel().getByRole('button', { name: 'Pin functions to this file' }).click()
 
   await editor('calc.py').locator('.cm-content').click()
   await page.keyboard.press(`${modifier}+End`)
@@ -118,6 +189,9 @@ test('lists the functions of the file being edited, as they are typed', async ()
   await search().press('Enter')
   await expect(page.locator('.status-bar')).toContainText('Ln 3, Col 1')
   await expect(editor('calc.py').locator('.cm-content')).toBeFocused()
+
+  await panel().getByRole('button', { name: 'Unpin functions' }).click()
+  await expect(panel().getByRole('combobox', { name: 'Where to look' })).toHaveValue('file')
 
   // Replacing this tab waits for the edited file to save. Let the file
   // switch finish before sending the menu command to reopen Functions.

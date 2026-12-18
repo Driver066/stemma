@@ -9,6 +9,10 @@ The Functions view of the right sidebar lists functions (Python, Jupyter noteboo
 - Click a function to go to its definition; in a notebook, to its cell.
 - Open a function for its usage card: parameters, return values, exceptions and examples apart, with `$...$` in the documentation typeset.
 
+**Keep a function list beside your report.** Open a code file and click the pin at the top of Functions. Switch to your report. You can still search the file’s functions, read their cards and click an arrow to jump to a definition, even after closing the code tab.
+
+If you’re already writing, click **Find a file to pin** beside the pin. Search by name or path and choose a code file or notebook without leaving the report. Click the pin again to restore the previous scope, or choose **This file** or **All files** to unpin.
+
 The documentation it reads: Python docstrings in the Google, NumPy and reStructuredText styles, and Doxygen or Javadoc style comments (`/** ... */`) in C and C++.
 
 ## Offline documentation
