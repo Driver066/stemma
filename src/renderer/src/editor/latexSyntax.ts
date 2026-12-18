@@ -31,13 +31,19 @@ interface State {
   literalEnd?: string
 }
 
+/** A missing brace in a formula must not color the paragraphs after its end. */
+function closeMath(state: State, delimiter: string): void {
+  const index = state.frames.findLastIndex((frame) => frame.close === delimiter)
+  if (index >= 0) state.frames.length = index
+}
+
 function environment(state: State): void {
   const name = state.name ?? ''
   if (state.environment === 'begin' && literalEnvironments.test(name)) {
     state.literalEnd = '\\end{' + name + '}'
   } else if (mathEnvironments.test(name)) {
     if (state.environment === 'begin') state.frames.push({ close: name, mode: 'math' })
-    else if (state.frames.at(-1)?.close === name) state.frames.pop()
+    else closeMath(state, name)
   }
   state.environment = undefined
   state.name = undefined
@@ -52,7 +58,7 @@ function command(stream: StringStream, state: State, mode: Mode): string {
       return 'latex-delimiter'
     }
     if (symbol === ')' || symbol === ']') {
-      if (state.frames.at(-1)?.close === '\\' + symbol) state.frames.pop()
+      closeMath(state, '\\' + symbol)
       return 'latex-delimiter'
     }
     return 'latex-command'
@@ -119,8 +125,12 @@ function token(stream: StringStream, state: State): string | null {
   if (ch === '\\') return command(stream, state, mode)
   if (ch === '$') {
     // In adjacent inline formulas $a$$b$, the middle dollars close and reopen.
-    if (top?.close === '$') state.frames.pop()
-    else if (top?.close === '$$' && stream.eat('$')) state.frames.pop()
+    // Look through unfinished math groups, stopping at a text argument
+    // where a dollar may legitimately introduce a nested formula.
+    let i = state.frames.length - 1
+    while (i >= 0 && state.frames[i].mode === 'math' && state.frames[i].close === '}') i--
+    const close = state.frames[i]?.close
+    if (close === '$' || (close === '$$' && stream.eat('$'))) state.frames.length = i
     else state.frames.push({ close: stream.eat('$') ? '$$' : '$', mode: 'math' })
     return 'latex-delimiter'
   }

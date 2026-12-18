@@ -1,6 +1,7 @@
 import { LanguageDescription, LanguageSupport, StreamLanguage } from '@codemirror/language'
 import type { StreamParser } from '@codemirror/language'
 import type { Extension } from '@codemirror/state'
+import { latexLanguage } from './latexSyntax'
 
 export type FileKind = 'markdown' | 'latex' | 'python' | 'cpp' | 'text'
 
@@ -158,7 +159,6 @@ export async function languageSupport(kind: FileKind, path = ''): Promise<Extens
       ]
     }
     case 'latex': {
-      const { latexLanguage } = await import('./latexSyntax')
       const { latexBrackets } = await import('./mathBrackets')
       return [latexLanguage, latexBrackets]
     }

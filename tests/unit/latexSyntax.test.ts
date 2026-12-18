@@ -54,6 +54,14 @@ describe('LaTeX source highlighting', () => {
     expect(color('% $')).toBe('latex-comment')
   })
 
+  it.each([
+    ['$', '$'], ['$$', '$$'], ['\\(', '\\)'], ['\\[', '\\]'], ['\\begin{align}', '\\end{align}']
+  ])('recovers at the end of %s while a brace is missing', (open, close) => {
+    const color = colors(open + '\\frac{x}{y' + close + ' normal')
+    expect(color('y')).toBe('latex-math')
+    expect(color('normal')).toBe('')
+  })
+
   it('recovers after an unfinished inline formula and recognizes adjacent formulas', () => {
     const color = colors('$unfinished\n\nprose $a$$b$ after')
     expect(color('prose')).toBe('')
