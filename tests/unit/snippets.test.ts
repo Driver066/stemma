@@ -1,3 +1,5 @@
+import { python } from '@codemirror/lang-python'
+import { docMath } from '../../src/renderer/src/editor/snippets/docMath'
 import { history, undo } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { EditorSelection, EditorState } from '@codemirror/state'
@@ -746,3 +748,58 @@ describe('chemistry', () => {
 })
 
 
+
+describe('math in docstrings', () => {
+  function doc(text: string, field = false): EditorState {
+    return EditorState.create({
+      doc: text.replace('|', ''),
+      selection: { anchor: text.indexOf('|') },
+      extensions: [field ? docMath.of('field') : [python(), docMath.of('python')], tabstopField]
+    })
+  }
+
+  it('keeps triggers literal in prose, code and non-docstring strings', () => {
+    for (const source of [
+      'def f():\n    """|"""', 'def f():\n    return "|"', 'value = "$|$"', 'def f():\n    pass\n    "$|$"',
+      '# $|$', 'b"$|$"', 'f"$|$"', 'def f():\n    |', '"""$x$ | $y$"""', 'r"""\\$|"""'
+    ]) {
+      expect(show(type(doc(source), 'mk dm @a sr'))).toBe(source.replace('|', 'mk dm @a sr|'))
+    }
+  })
+
+  it('supports manual delimiters and escapes inserted commands once in Python', () => {
+    expect(show(type(doc('def f():\n    """|"""'), '$@a$'))).toBe('def f():\n    """$\\\\alpha$|"""')
+    expect(show(type(doc('class C:\n    r"""$|$"""'), '@a'))).toBe('class C:\n    r"""$\\alpha|$"""')
+    expect(show(type(doc('"""$$\n|\n$$"""'), 'xsr'))).toBe('"""$$\nx^{2}|\n$$"""')
+    expect(show(type(doc('"""$x|$"""'), '/'))).toBe('"""$\\\\frac{x}{|}$"""')
+    expect(show(tab(type(doc('"""$|$"""'), '//')))).toBe('"""$\\\\frac{}{|}$"""')
+    expect(show(type(doc('|', true), 'mk dm $@a$ $$xsr$$'))).toBe('mk dm $\\alpha$ $$x^{2}$$|')
+  })
+
+  it('enlarges brackets at source offsets after decoding doubled backslashes', () => {
+    const state = type(doc('"""$\\\\pi (x|)$"""'), '/')
+    expect(show(state)).toBe('"""$\\\\pi \\\\left( \\\\frac{x}{|} \\\\right)$"""')
+    expect(show(type(doc('"""$\\\\{x|\\\\}$"""'), '/'))).toBe('"""$\\\\left\\\\{ \\\\frac{x}{|} \\\\right\\\\}$"""')
+  })
+
+  it('matches whole Python escapes when one expansion triggers another', () => {
+    expect(show(type(doc('"""$|$"""'), '@a34'))).toBe('"""$\\\\alpha_{34}|$"""')
+    expect(show(type(doc('"""$|$"""'), '@a,.'))).toBe('"""$\\\\boldsymbol{\\\\alpha}|$"""')
+    expect(show(type(doc('"""$|$"""'), 'alphahat'))).toBe('"""$\\\\hat{\\\\alpha}|$"""')
+    const custom = compileSnippets([{ trigger: '\\alpha', replacement: '\\beta', options: 'm' }])
+    const state = type(doc('"""$|$"""'), '@a')
+    expect(show(apply(state, onTab(state, custom)!))).toBe('"""$\\\\beta|$"""')
+  })
+
+  it('respects the Python delimiter for primes, matrices and leaving display math', () => {
+    const primes = type(doc("'$|$'"), 'tayl').doc.toString()
+    expect(primes).toContain("f\\'(x)")
+    expect(primes).toContain("f\\'\\'(x)")
+    const matrix = type(doc('"$|$"'), 'iden2').doc.toString()
+    expect(matrix).toContain('\\\\begin{pmatrix}\\n')
+    expect(matrix).not.toContain('\n')
+    expect(show(type(doc("r'$|$'"), 'tayl'))).toBe("r'$tayl|$'")
+    expect(show(type(doc('r"$|$"'), 'iden2'))).toBe('r"$iden2|$"')
+    expect(show(tab(doc('"$$x|$$ end"')))).toBe('"$$x$$| end"')
+  })
+})

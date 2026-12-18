@@ -156,7 +156,7 @@ function pythonDocstring(body: SyntaxNode, code: string): string {
 }
 
 /** The text of a Python string literal, without its prefix and quotes, with the common escapes read. */
-function unquote(literal: string): string {
+export function unquote(literal: string): string {
   const match = /^([rRuUbBfF]*)("""|'''|"|')([\s\S]*?)\2$/.exec(literal)
   if (!match) return literal
   const raw = /r/i.test(match[1])

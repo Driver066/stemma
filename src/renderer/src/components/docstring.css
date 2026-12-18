@@ -1,0 +1,114 @@
+.doc-dialog {
+  padding: 0;
+  width: min(920px, 94vw);
+  height: min(680px, 90vh);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.doc-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.doc-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.doc-dialog header,
+.doc-dialog footer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 18px;
+}
+
+.doc-dialog header code {
+  color: var(--accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.doc-dialog select,
+.doc-dialog footer .settings-hint {
+  margin-left: auto;
+  flex: none;
+}
+
+.doc-dialog footer .settings-hint {
+  flex: 1;
+}
+
+.doc-columns {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: 55% 45%;
+  border-block: 1px solid var(--border);
+}
+
+.doc-columns section {
+  overflow: auto;
+  padding: 16px 18px;
+  overflow-wrap: anywhere;
+}
+
+.doc-preview {
+  border-left: 1px solid var(--border);
+  background: var(--chrome);
+  user-select: text;
+}
+
+.doc-dialog h3,
+.doc-dialog h4 {
+  font-size: 13px;
+  margin: 18px 0 8px;
+}
+
+.doc-dialog h3:first-child {
+  margin-top: 0;
+}
+
+.doc-parameter code {
+  display: block;
+  margin-bottom: 4px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+
+.doc-row {
+  display: grid;
+  grid-template-columns: 32% minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.doc-row input {
+  height: 34px;
+  min-width: 0;
+}
+
+.doc-field .cm-editor {
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 2px 5px;
+  background: var(--chrome);
+  user-select: text;
+}
+
+.doc-field .cm-editor.cm-focused {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.doc-field .cm-scroller {
+  font: 13px/20px var(--font-ui);
+}
+
+.doc-field .cm-placeholder {
+  color: var(--text-muted);
+}

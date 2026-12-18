@@ -65,7 +65,7 @@ export function parseDoc(doc: string): FunctionDoc {
   let sectionLines: string[] = []
 
   const flush = (): void => {
-    if (section !== null) readSection(section, sectionLines, result, prose)
+    if (section !== null) readSection(section, sectionLines, result, prose, numpySection)
     section = null
     sectionLines = []
   }
@@ -73,6 +73,14 @@ export function parseDoc(doc: string): FunctionDoc {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     const trimmed = line.trim()
+    // A reStructuredText literal block of examples.
+    if (line === 'Examples::' && lines[i + 1]?.trim() === '') {
+      flush()
+      const examples: string[] = []
+      while (i + 1 < lines.length && /^(?:\s|$)/.test(lines[i + 1])) examples.push(lines[++i])
+      readSection('examples', examples, result, prose)
+      continue
+    }
     // NumPy: a heading over a line of dashes.
     const underline = lines[i + 1]?.trim() ?? ''
     const numpy = /^-{3,}$/.test(underline) ? HEADINGS[trimmed.toLowerCase()] : undefined
@@ -216,9 +224,14 @@ function setReturnType(doc: FunctionDoc, type: string): void {
 }
 
 /** The lines of a Google or NumPy section, read into the doc. */
-function readSection(section: Section, lines: string[], doc: FunctionDoc, prose: string[]): void {
+function readSection(section: Section, lines: string[], doc: FunctionDoc, prose: string[], numpy = false): void {
   const body = trimBlank(dedent(lines))
   if (body.length === 0) return
+  // In NumPy style the type is flush left. A description can stand alone at its usual indent.
+  if (numpy && section === 'returns' && lines.every((line) => !line || /^\s/.test(line))) {
+    doc.returns.push({ text: body.join('\n') })
+    return
+  }
   if (section === 'examples') {
     doc.examples.push(body.join('\n'))
     return
@@ -235,7 +248,9 @@ function readSection(section: Section, lines: string[], doc: FunctionDoc, prose:
       last.text = last.text ? `${last.text} ${line.trim()}` : line.trim()
       continue
     }
-    items.push(readItem(line.trim(), section))
+    if (numpy && section === 'params' && !line.includes(':')) items.push({ name: line.trim(), text: '' })
+    else if (numpy && section === 'returns' && !line.includes(':')) items.push({ type: line.trim(), text: '' })
+    else items.push(readItem(line.trim(), section))
   }
   doc[section].push(...items)
 }

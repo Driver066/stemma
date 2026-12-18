@@ -1,6 +1,7 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { EditorSelection } from '@codemirror/state'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
+import { formulaText } from './docMath'
 import { environmentAt } from './context'
 import type { MathRange } from './context'
 import { SNIPPET_VARIABLES } from './snippet'
@@ -63,7 +64,7 @@ const GREEK_THEN_SPACE = new RegExp(`(${SNIPPET_VARIABLES.GREEK}) ([^ ])`, 'g')
  * before the cursor becomes the numerator. `source` is the formula from its
  * start to the cursor. Null if there is nothing to make a fraction of.
  */
-export function autoFraction(source: string): { length: number; expansion: Expansion } | null {
+export function autoFraction(source: string, escapeBackslashes = false): { length: number; expansion: Expansion } | null {
   // A Greek letter and what follows it, as in "\pi r", stay together.
   const text = source.replace(GREEK_THEN_SPACE, '$1#$2')
   let start = 0
@@ -91,7 +92,7 @@ export function autoFraction(source: string): { length: number; expansion: Expan
   ) {
     numerator = numerator.slice(1, -1)
   }
-  return { length, expansion: expansion([`\\frac{${numerator}}{`, 0, '}', 1]) }
+  return { length, expansion: expansion([escapeBackslashes ? '\\' : '', `\\frac{${numerator}}{`, 0, '}', 1]) }
 }
 
 /** Environments laid out in rows, which Enter starts. */
@@ -296,19 +297,20 @@ export function leaveBracketBeforeStop(
   stop: number
 ): TransactionSpec | null {
   if (stop <= pos || stop > math.to) return null
-  const text = withoutComments(state.sliceDoc(math.from, math.to))
-  const offset = pos - math.from
+  const formula = formulaText(state, math)
+  const text = withoutComments(formula.text)
+  const offset = formula.offset(pos)
   const opened = openedAt(text.slice(0, offset))
   const inner = opened.at(-1)
   if (!inner || inner.key === null) return null
   const end = closingEnd(text.slice(offset), inner.key)
-  if (end === -1 || stop - math.from <= offset + end) return null
+  if (end === -1 || formula.offset(stop) <= offset + end) return null
   // Past the bracket, the stop may still be within what holds it.
   const outside = opened.slice(0, -1)
-  const atStop = openedAt(text.slice(0, stop - math.from))
+  const atStop = openedAt(text.slice(0, formula.offset(stop)))
   if (outside.every((item, index) => atStop[index]?.from === item.from)) return null
   return {
-    selection: EditorSelection.cursor(pos + end),
+    selection: EditorSelection.cursor(formula.position(offset + end)),
     scrollIntoView: true,
     userEvent: 'select'
   }
@@ -328,15 +330,17 @@ export function leaveCellBracket(
   pos: number,
   math: MathRange
 ): TransactionSpec | null {
-  const text = withoutComments(state.sliceDoc(math.from, math.to))
-  const before = text.slice(0, pos - math.from)
-  const after = text.slice(pos - math.from)
+  const formula = formulaText(state, math)
+  const text = withoutComments(formula.text)
+  const offset = formula.offset(pos)
+  const before = text.slice(0, offset)
+  const after = text.slice(offset)
   const open = openBrackets(before).at(-1)
   if (open !== undefined) {
     const end = closingEnd(after, open)
     if (end !== -1) {
       return {
-        selection: EditorSelection.cursor(pos + end),
+        selection: EditorSelection.cursor(formula.position(offset + end)),
         scrollIntoView: true,
         userEvent: 'select'
       }
@@ -362,7 +366,7 @@ export function leaveCellBracket(
   )
   if (!empty) return null
   return {
-    selection: EditorSelection.cursor(pos + empty.index + 1 + empty[1].length),
+    selection: EditorSelection.cursor(formula.position(offset + empty.index + 1 + empty[1].length)),
     scrollIntoView: true,
     userEvent: 'select'
   }
@@ -392,7 +396,8 @@ export function nextRow(state: EditorState, pos: number, math: MathRange): Trans
   const spaced = /\s$/.test(state.sliceDoc(pos - 1, pos))
   // Math inside a line stays on its line.
   const insert =
-    (spaced ? '' : ' ') + '\\\\' + (math.display ? '\n' + linePrefix(state, pos) : ' ')
+    (spaced ? '' : ' ') + (math.escapeBackslashes ? '\\\\\\\\' : '\\\\') +
+    (math.display && math.pythonQuote?.length !== 1 ? '\n' + linePrefix(state, pos) : ' ')
   return {
     changes: { from: pos, insert },
     selection: EditorSelection.cursor(pos + insert.length),

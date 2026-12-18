@@ -6,6 +6,7 @@ import type { EditorState, Extension, TransactionSpec } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { contextAt, openCommands } from './context'
 import type { EditContext } from './context'
+import { docMath, formulaText } from './docMath'
 import { CHEMISTRY_COMMANDS, DEFAULT_SNIPPETS } from './defaults'
 import { LATEX_COMMANDS } from './latexCommands'
 import {
@@ -58,6 +59,20 @@ export const ALL_AIDS: MathAids = {
 /** How much text before the cursor a trigger may span. */
 const LOOK_BEHIND = 250
 
+/** Match decoded TeX, but replace the entire Python escape that each character came from. */
+function triggerAt(state: EditorState, context: EditContext, pos: number) {
+  const { math } = context
+  // Some patterns include the opening dollar in the match as a word boundary.
+  const start = state.facet(docMath) && math ? math.from - 1 : 0
+  if (math?.escapeBackslashes) {
+    const from = Math.max(start, pos - 2 * LOOK_BEHIND - 1)
+    const { text, position } = formulaText(state, { ...math, from, to: pos })
+    return { before: text.slice(-LOOK_BEHIND), from: (length: number) => position(text.length - length) }
+  }
+  const before = state.sliceDoc(Math.max(start, pos - LOOK_BEHIND), pos)
+  return { before, from: (length: number) => pos - length }
+}
+
 const COMMANDS = new Set(LATEX_COMMANDS)
 
 function isMath(context: EditContext): boolean {
@@ -69,7 +84,9 @@ const SCOPE_LIMIT = 4000
 
 /** The formula from its start up to `pos`, or '' outside math. */
 function scopeOf(state: EditorState, pos: number, context: EditContext): string {
-  return context.math ? state.sliceDoc(Math.max(context.math.from, pos - SCOPE_LIMIT), pos) : ''
+  if (!context.math) return ''
+  const source = state.sliceDoc(Math.max(context.math.from, pos - SCOPE_LIMIT), pos)
+  return context.math.escapeBackslashes ? source.replaceAll('\\\\', '\\') : source
 }
 
 /** The cursor, if the selection is a single cursor. */
@@ -93,7 +110,17 @@ function templateAt(state: EditorState, pos: number, template: string, visual = 
 }
 
 /** A snippet's text as it goes in where the cursor is: without its last space in math inside a line, if asked. */
-function shaped(template: string, context: EditContext, aids: MathAids, next: string): string {
+function shaped(template: string, context: EditContext, aids: MathAids, next: string): string | null {
+  const quote = context.math?.pythonQuote
+  if (quote) {
+    // A raw literal cannot escape a delimiter without changing the TeX.
+    if (context.math?.escapeBackslashes) {
+      template = template.replaceAll('\\', '\\\\').replaceAll(quote[0], '\\' + quote[0])
+      if (quote.length === 1) template = template.replaceAll('\n', '\\n')
+    } else if (template.includes(quote) || (quote.length === 1 && template.includes('\n'))) {
+      return null
+    }
+  }
   return aids.removeSnippetWhitespace && context.mode === 'inline' ? trimSnippetEnd(template, next) : template
 }
 
@@ -109,10 +136,11 @@ function enlargeAfter(written: string, context: EditContext, aids: MathAids): St
     (state) => {
       const { math } = contextAt(state, state.selection.main.head)
       if (!math) return {}
-      const changes = bracketsToEnlarge(state.sliceDoc(math.from, math.to)).map((change) => ({
-        ...change,
-        from: change.from + math.from,
-        to: change.to + math.from
+      const { text, position } = formulaText(state, math)
+      const changes = bracketsToEnlarge(text).map((change) => ({
+        insert: math.escapeBackslashes ? change.insert.replaceAll('\\', '\\\\') : change.insert,
+        from: position(change.from),
+        to: position(change.to)
       }))
       return changes.length > 0 ? { changes, annotations: isolateHistory.of('full') } : {}
     }
@@ -145,6 +173,8 @@ export function onType(
   if (ranges.length !== 1) return null
   const context = contextAt(state, main.from)
 
+  if (state.facet(docMath) && (!context.math || main.to > context.math.to)) return null
+
   if (!main.empty) {
     // A snippet that wraps the selection. The text of a stop is selected
     // for replacing, not for wrapping.
@@ -157,10 +187,11 @@ export function onType(
       scopeOf(state, main.from, context)
     )
     if (template === null) return null
-    // The exercises count wrapping a selection as the shortcut it is.
-    recordKey('wrap')
     const visual = state.sliceDoc(main.from, main.to)
     const fitted = shaped(template, context, aids, state.sliceDoc(main.to, main.to + 1))
+    if (fitted === null) return null
+    // The exercises count wrapping a selection as the shortcut it is.
+    recordKey('wrap')
     return [
       expand(main.from, main.to, templateAt(state, main.from, fitted, visual)),
       ...enlargeAfter(fitted, context, aids)
@@ -168,7 +199,8 @@ export function onType(
   }
 
   const pos = main.head
-  const before = state.sliceDoc(Math.max(0, pos - LOOK_BEHIND), pos) + text
+  const trigger = triggerAt(state, context, pos)
+  const before = trigger.before + text
   if (isMath(context)) {
     // A command typed by hand, such as \varepsilon, must not set off the
     // snippets for the names inside it. A letter that cannot continue the
@@ -190,8 +222,9 @@ export function onType(
     scope: scopeOf(state, pos, context)
   })
   if (found) {
-    const from = pos - (found.length - 1)
+    const from = trigger.from(found.length - 1)
     const fitted = shaped(found.template, context, aids, state.sliceDoc(pos, pos + 1))
+    if (fitted === null) return null
     return [
       insert(pos, text),
       expand(from, pos + 1, templateAt(state, from, fitted)),
@@ -208,7 +241,7 @@ export function onType(
     aids.autoFraction &&
     !openCommands(scopeOf(state, pos, context)).some((name) => CHEMISTRY_COMMANDS.includes(name))
   ) {
-    const fraction = autoFraction(state.sliceDoc(math.from, pos))
+    const fraction = autoFraction(state.sliceDoc(math.from, pos), math.escapeBackslashes)
     if (fraction) {
       return [
         insert(pos, text),
@@ -227,7 +260,7 @@ export function onType(
     if (text === '$' && !math.display && pos === math.to) return stepOver
     if (
       state.sliceDoc(pos, pos + 1) === text &&
-      closesPair(state.sliceDoc(math.from, math.to), text)
+      closesPair(formulaText(state, math).text, text)
     ) {
       return stepOver
     }
@@ -243,9 +276,10 @@ export function onTab(
 ): Step[] | null {
   const pos = cursorOf(state)
   const context = pos === null ? null : contextAt(state, pos)
-  if (pos !== null && context) {
+  if (pos !== null && context && (!state.facet(docMath) || context.math)) {
+    const trigger = triggerAt(state, context, pos)
     const found = findSnippet(snippets, {
-      before: state.sliceDoc(Math.max(0, pos - LOOK_BEHIND), pos),
+      before: trigger.before,
       after: state.sliceDoc(pos, Math.min(pos + 1, state.doc.lineAt(pos).to)),
       mode: context.mode,
       auto: false,
@@ -253,8 +287,9 @@ export function onTab(
       scope: scopeOf(state, pos, context)
     })
     if (found) {
-      const from = pos - found.length
+      const from = trigger.from(found.length)
       const fitted = shaped(found.template, context, aids, state.sliceDoc(pos, pos + 1))
+      if (fitted === null) return null
       return [expand(from, pos, templateAt(state, from, fitted)), ...enlargeAfter(fitted, context, aids)]
     }
   }
@@ -335,11 +370,13 @@ function leaveFormula(view: EditorView): boolean {
  */
 export function mathSnippets(
   current?: () => readonly Snippet[],
-  currentAids: () => MathAids = () => ALL_AIDS
+  currentAids: () => MathAids = () => ALL_AIDS,
+  docMode?: 'python' | 'field'
 ): Extension {
   const builtIn = current ? null : compileSnippets(DEFAULT_SNIPPETS)
   const snippets = (): readonly Snippet[] => builtIn ?? current!()
   return [
+    docMode ? docMath.of(docMode) : [],
     tabstopField,
     tabstopTheme,
     formulaEscape,

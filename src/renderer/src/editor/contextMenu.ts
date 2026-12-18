@@ -1,5 +1,5 @@
 import { EditorSelection } from '@codemirror/state'
-import type { EditorState, TransactionSpec } from '@codemirror/state'
+import type { EditorState, Text, TransactionSpec } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import type { Extension } from '@codemirror/state'
 import type { ContextMenuItem, ContextMenuRole, MenuCommand } from '../../../shared/api'
@@ -13,6 +13,9 @@ import { TABLE_CHANGES } from '../../../shared/tableFormat'
 import type { TableChange } from '../../../shared/tableFormat'
 import { getLocale, t } from '../i18n'
 import { docsNameAt, lookUpName } from '../languageCommands'
+import { createChannel } from '../events'
+import { docTarget } from './docstring'
+import type { DocTarget } from './docstring'
 import { pageCommands } from '../pageCommands'
 import { getSettings, updateSettings } from '../settings'
 import { codeBlockAt } from './codeRun'
@@ -346,6 +349,34 @@ function wordItems(menu: Menu, view: EditorView, selected: boolean): void {
 // Code and LaTeX
 // ---------------------------------------------------------------------------
 
+export interface DocRequest {
+  view: EditorView
+  original: Text
+  target: DocTarget
+}
+
+export const docRequests = createChannel<DocRequest>()
+
+function docItem(menu: Menu, view: EditorView): void {
+  const original = view.state.doc
+  const target = docTarget(view.state)
+  if (target) menu.item(t('doc.edit'), () => docRequests.publish({ view, original, target }))
+}
+
+/** Notebook cells have no file-level run or format commands. */
+export const cellDocMenu = EditorView.domEventHandlers({
+  contextmenu(event, view) {
+    const menu = new Menu()
+    docItem(menu, view)
+    if (!menu.items.length) return false
+    event.preventDefault()
+    menu.separator()
+    clipboard(menu, view)
+    void window.stemma.showContextMenu(menu.done()).then((id) => menu.run(id))
+    return true
+  }
+})
+
 function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   const { view, kind } = target
   const { state } = view
@@ -355,6 +386,7 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
     menu.item(t('editorMenu.lookUp', { name: shortName(name) }), command('docs-lookup'))
   }
   if (kind === 'python') {
+    docItem(menu, view)
     menu.item(t(state.selection.main.empty ? 'editorMenu.runLine' : 'editorMenu.runSelection'), command('lang:run-selection'))
   }
   menu.item(t('editorMenu.runFile'), command('run'), { accelerator: keys('run') })

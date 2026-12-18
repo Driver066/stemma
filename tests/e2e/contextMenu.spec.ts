@@ -185,3 +185,51 @@ test('colored text loses its color from the context menu in one click', async ()
   expect(format.find((item) => item.label === 'Text Color')?.items?.map((item) => item.label)).toContain('Remove Color')
   await expect.poll(() => readFile('note.md')).toBe('one red word two\n\nlast\n')
 })
+
+test('the docstring editor fills in the signature, previews math and updates a single literal', async () => {
+  const original = 'def area(radius):\n    return 3.14 * radius**2\n'
+  await open('area.py', original)
+  const line = editor('area.py').locator('.cm-line', { hasText: 'def area' })
+  const edit = async (): Promise<void> => {
+    await rightClick(line, ['Edit Docstring…'], await pointAt(line, 'area'))
+  }
+  await edit()
+  const box = page.getByRole('dialog', { name: 'Edit Docstring…' })
+  await box.getByRole('textbox', { name: 'Description' }).pressSequentially('mk dm $@a rsr$')
+  await box.getByRole('textbox', { name: 'radius', exact: true }).pressSequentially('Radius')
+  await expect(box.locator('.katex-html')).toHaveCount(1)
+  await box.getByRole('button', { name: 'Apply' }).click()
+  await expect.poll(() => readFile('area.py')).toBe('def area(radius):\n    r"""mk dm $\\alpha r^{2}$\n\n    Args:\n        radius: Radius\n    """\n    return 3.14 * radius**2\n')
+  await edit()
+  await box.getByRole('combobox').selectOption('NumPy')
+  await box.getByRole('button', { name: 'Apply' }).click()
+  await expect.poll(() => readFile('area.py')).toContain('Parameters\n    ----------\n    radius\n        Radius')
+  await edit()
+  await box.getByRole('button', { name: 'Cancel' }).click()
+  await expect(editor('area.py').locator('.cm-content')).toBeFocused()
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z')
+  await expect.poll(() => readFile('area.py')).toContain('Args:')
+})
+
+test('a notebook code cell edits its docstring and expands math only in it', async () => {
+  const notebook = {
+    cells: [{
+      cell_type: 'code', execution_count: null, id: 'square', metadata: {}, outputs: [],
+      source: ['def square(x):\n', '    """Square."""\n', '    return x*x']
+    }],
+    metadata: {}, nbformat: 4, nbformat_minor: 5
+  }
+  await open('square.ipynb', JSON.stringify(notebook))
+  const cell = editor('square.ipynb')
+  const line = cell.locator('.cm-line', { hasText: 'def square' })
+  await rightClick(line, ['Edit Docstring…'], await pointAt(line, 'square'))
+  const box = page.getByRole('dialog', { name: 'Edit Docstring…' })
+  await box.getByRole('textbox', { name: 'x', exact: true }).pressSequentially('Number')
+  await box.getByRole('button', { name: 'Apply' }).click()
+  const summary = cell.locator('.cm-line', { hasText: 'Square.' })
+  await summary.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' mk dm $xsr$')
+  await expect(summary).toContainText('Square. mk dm $x^{2}$')
+  await expect.poll(() => readFile('square.ipynb')).toContain('x: Number')
+})

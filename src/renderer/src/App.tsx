@@ -67,6 +67,7 @@ import { useMode } from './editor/modes'
 import { beforeSave, formatCodeIn, languageCommand, menuLanguageOf } from './languageCommands'
 import { cjkSpacingChange } from './editor/cjkSpacing'
 import { notebookCommand } from './notebook/commands'
+import { DocstringDialog } from './components/DocstringDialog'
 import { CommandPromptDialog } from './components/CommandPromptDialog'
 import { FormulaOcrDialog } from './components/FormulaOcrDialog'
 import { followMathTarget, leaveFolderForRecognizer, mathTarget, recognizeFormula } from './formulaOcr/request'
@@ -1161,6 +1162,7 @@ export function App() {
             : undefined
         }
       />
+      <DocstringDialog />
       <CommandPromptDialog />
       <SymbolPicker />
       <FormulaOcrDialog />
