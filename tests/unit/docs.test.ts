@@ -98,23 +98,42 @@ describe('installing documentation', () => {
     expect(cpp.installed).toMatchObject({
       version: 'html-book-20250101',
       language: 'en',
-      start: 'en/index.html',
+      start: 'reference/en/index.html',
       // The C++ and C references open each at its own start, not at whichever page comes first.
       entrances: [
-        { part: 'cpp', path: 'en/cpp.html' },
-        { part: 'c', path: 'en/c.html' }
+        { part: 'cpp', path: 'reference/en/cpp.html' },
+        { part: 'c', path: 'reference/en/c.html' }
       ],
       entries: 9
     })
     expect((await searchAllDocs(host, 'sqrt', 'cpp')).map((hit) => [hit.name, hit.kind, hit.path])).toEqual([
-      ['sqrt', 'C', 'en/c/numeric/math/sqrt.html'],
-      ['sqrtf', 'C', 'en/c/numeric/math/sqrt.html'],
-      ['sqrtl', 'C', 'en/c/numeric/math/sqrt.html']
+      ['sqrt', 'C', 'reference/en/c/numeric/math/sqrt.html'],
+      ['sqrtf', 'C', 'reference/en/c/numeric/math/sqrt.html'],
+      ['sqrtl', 'C', 'reference/en/c/numeric/math/sqrt.html']
     ])
     expect((await searchAllDocs(host, 'vector')).map((hit) => hit.name)).toEqual(['std::vector'])
     await removeDocs(host, 'cpp')
     expect((await listDocs(host))[1].installed).toBeNull()
     expect(await searchAllDocs(host, 'vector')).toEqual([])
+  })
+
+  it('finds both references in existing installations, even when the saved start is C', async () => {
+    const folder = path.join(host.root, 'cpp')
+    for (const prefix of ['reference/en', 'en', '']) {
+      const files = path.join(folder, 'files', prefix)
+      await fs.mkdir(files, { recursive: true })
+      const cpp = path.posix.join(prefix, 'cpp.html')
+      const c = path.posix.join(prefix, 'c.html')
+      await fs.writeFile(path.join(files, 'cpp.html'), 'C++')
+      await fs.writeFile(path.join(files, 'c.html'), 'C')
+      const manifest = { id: 'cpp', version: '20250209', start: c, size: 4, entries: 2 }
+      await fs.writeFile(path.join(folder, 'manifest.json'), JSON.stringify(manifest))
+      expect((await listDocs(host))[1].installed?.entrances).toEqual([
+        { part: 'cpp', path: cpp },
+        { part: 'c', path: c }
+      ])
+      await removeDocs(host, 'cpp')
+    }
   })
 
   it('downloads the Python documentation in Chinese when the interface is in Chinese', async () => {

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, base, launch, page, useWorkspace } from './harness'
+import { app, base, editor, launch, page, treeItem, useWorkspace } from './harness'
 import { cppreferenceZip, pythonDocsZip } from '../zipFiles'
 
 useWorkspace()
@@ -75,6 +75,33 @@ test('opens the C++ and the C reference of cppreference each at its own start', 
 
   await cpp.getByRole('button', { name: 'Remove' }).click()
   await expect(cpp.getByRole('button', { name: 'Download' })).toBeVisible()
+})
+
+test('opens both cached references from a Chinese Markdown guide without reinstalling', async () => {
+  await app.close()
+  const folder = path.join(base, 'user-data', 'docs', 'cpp')
+  const files = path.join(folder, 'files', 'reference', 'en')
+  await fs.mkdir(files, { recursive: true })
+  await fs.writeFile(path.join(files, 'cpp.html'), '<h1>C++ reference</h1>')
+  await fs.writeFile(path.join(files, 'c.html'), '<h1>C reference</h1>')
+  const manifest = { id: 'cpp', version: '20250209', language: 'en', start: 'reference/en/c.html', size: 353079516, entries: 8444 }
+  await fs.writeFile(path.join(folder, 'manifest.json'), JSON.stringify(manifest))
+  await launch('zh-CN')
+  await treeItem('README.md').click()
+  await expect(editor('README.md')).toBeVisible()
+  await openDocs()
+
+  const cpp = docs().locator('.docs-source[data-source="cpp"]')
+  const openCpp = cpp.getByRole('button', { name: '打开 C++' })
+  const openC = cpp.getByRole('button', { name: '打开 C', exact: true })
+  await expect(openCpp).toBeInViewport()
+  await expect(openC).toBeInViewport()
+  expect((await openCpp.boundingBox())?.y).toBe((await openC.boundingBox())?.y)
+  const frame = page.frameLocator('.docs-frame')
+  await openCpp.click()
+  await expect(frame.locator('h1')).toHaveText('C++ reference')
+  await openC.click()
+  await expect(frame.locator('h1')).toHaveText('C reference')
 })
 
 test('offers the Chinese version of a set in English when the interface is in Chinese', async () => {
