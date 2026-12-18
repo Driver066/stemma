@@ -37,8 +37,12 @@ const WIKI_LINK = /(!?)\[\[([^[\]\n|#]*?)(?:#([^[\]\n|]*?))?(?:\\?\|([^[\]\n]*))
 export function maskCode(text: string): string {
   const blank = (match: string): string => match.replace(/[^\n]/g, ' ')
   const fenced = text.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1?\2[ \t]*$|(?![\s\S]))/gm, blank)
-  // An inline span may go over several lines of a paragraph, not over a blank line.
-  return maskIndentedCode(fenced).replace(/(`+)((?:(?!\n[ \t]*\n)[^`]|(?!\1)`+)*?[^`])\1(?!`)/g, blank)
+  // Skip escaped backslashes and backticks before looking for an opener.
+  // Inside code, backslashes are literal. A span stops at a blank line.
+  return maskIndentedCode(fenced).replace(
+    /\\[\\`]|(`+)(?:(?!\n[ \t]*\n)[^`]|(?!\1)`+)*?[^`]\1(?!`)/g,
+    (match, ticks) => ticks ? blank(match) : match
+  )
 }
 
 /**

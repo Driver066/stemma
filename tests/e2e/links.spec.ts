@@ -115,7 +115,12 @@ test('shows web links as links, also in a callout, and opens them in the browser
     await links.filter({ hasText: 'Search' }).click()
     await expect(page.locator(`.browser-panel[data-url="${origin}/find?a=1&b=*"]`)).toHaveCount(1)
   } finally {
-    await new Promise((resolve) => server.close(resolve))
+    // The browser tabs are still open until afterEach. A speculative
+    // connection with no request can otherwise keep close() waiting.
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve())
+      server.closeAllConnections()
+    })
   }
 })
 

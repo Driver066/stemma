@@ -13,6 +13,8 @@ The mode button at the top right of a note's tab bar switches that tab to anothe
 
 In Live Preview a click on a link follows it; in the other modes hold Cmd/Ctrl and click.
 
+To show a literal backtick or asterisk in prose, put a backslash before it. For example, type `` Ctrl+Shift+\` `` so the shortcut’s backtick won’t pair with the one before a command. Live Preview shows the backslash when the cursor is next to the symbol and hides it when you move away. Backslashes in inline code and code blocks stay visible.
+
 ## Title and properties
 
 - The big title above a note is its file name. Click into it and change it, and the file is renamed when you press Enter. To hide it, turn off Show the title above a note under Settings > Editor.
