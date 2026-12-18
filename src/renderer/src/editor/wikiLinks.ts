@@ -5,7 +5,7 @@ import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
-import { workspaceFileUrl } from '../../../shared/api'
+import { FILE_SCHEME, workspaceFileUrl } from '../../../shared/api'
 import { isDrawing } from '../../../shared/drawing'
 import {
   findMarkdownLinks,
@@ -84,26 +84,47 @@ class ImageWidget extends WidgetType {
     )
   }
 
+  updateDOM(wrap: HTMLElement, view: EditorView, previous: ImageWidget): boolean {
+    // Keep the loaded picture in place while the browser fetches a new
+    // version. Replacing the img collapses its line until the load event.
+    const refresh = previous.url !== this.url
+    if (refresh) {
+      // Only a workspace file's version may be ignored. A query string
+      // on a web address can name an entirely different picture.
+      if (!this.url.startsWith(`${FILE_SCHEME}:`) || previous.url.split('?')[0] !== this.url.split('?')[0]) return false
+    }
+    const image = wrap.querySelector('img')
+    if (!image) return false
+    this.show(wrap, image)
+    // A link preview may have become editable since this image was created.
+    if (!wrap.querySelector('.cm-image-frame')) addResizeHandle(view, wrap, image)
+    if (refresh) image.src = this.url
+    return true
+  }
+
+  private show(wrap: HTMLElement, image: HTMLImageElement): void {
+    wrap.classList.toggle('cm-embed-image-below', this.below)
+    image.alt = this.alt
+    image.style.width = this.size ? `${this.size.width}px` : ''
+    image.style.height = this.size?.height != null ? `${this.size.height}px` : ''
+  }
+
   toDOM(view: EditorView): HTMLElement {
     const wrap = document.createElement('span')
-    wrap.className = this.below ? 'cm-embed-image cm-embed-image-below' : 'cm-embed-image'
+    wrap.className = 'cm-embed-image'
     const image = document.createElement('img')
     image.src = this.url
-    image.alt = this.alt
+    this.show(wrap, image)
     image.draggable = false
-    if (this.size) {
-      image.style.width = `${this.size.width}px`
-      if (this.size.height !== null) image.style.height = `${this.size.height}px`
-    }
     // The line's height changes once the picture is there.
     image.addEventListener('load', () => view.requestMeasure())
     image.addEventListener('error', () => {
       wrap.classList.add('cm-embed-broken')
-      wrap.textContent = this.alt
+      wrap.textContent = image.alt
       view.requestMeasure()
     })
     wrap.append(image)
-    addResizeHandle(view, wrap, image, this.below)
+    addResizeHandle(view, wrap, image)
     return wrap
   }
 
