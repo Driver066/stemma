@@ -1,5 +1,5 @@
 import type { IDockviewPanelProps } from 'dockview-react'
-import { Files } from 'lucide-react'
+import { Eraser, Files, MousePointer2, ScanText } from 'lucide-react'
 import type { AnnotationEditorUIManager } from 'pdfjs-dist'
 import { openPdfTools } from '../pdfTools/open'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -25,9 +25,8 @@ import { registerOutlineSource, sourceListeners } from '../outlineSources'
 import type { BookmarkEditing } from '../outlineSources'
 import { readBookmarks } from '../pdfOutline'
 import type { PdfTarget } from '../pdfOutline'
-import { letPenDrawOverMarks } from '../pdfPenOverMarks'
+import { handleMarkTools, type PdfTool as Tool } from '../pdfMarkTools'
 import { publishDetail } from '../statusDetails'
-import { ScanText } from 'lucide-react'
 import { recognizeFormula } from '../formulaOcr/request'
 import { PdfRegionPicker } from './PdfRegionPicker'
 import type { RegionPageView } from './PdfRegionPicker'
@@ -242,11 +241,9 @@ interface FindState {
   total: number
 }
 
-/** The marking tools: none (reading), the highlighter and the pen. */
-type Tool = 'none' | 'highlight' | 'ink'
-
-/** pdf.js's numbers for the marking tools and their settings. */
-const EDITOR_MODE: Record<Tool, number> = { none: 0, highlight: 9, ink: 15 }
+/** Select and erase need the editable annotation layer without text selection. */
+const EDITOR_MODE: Record<Tool, number> = { none: 0, highlight: 9, ink: 15, eraser: 15, select: 15 }
+const TOOL_LABELS = { highlight: 'viewer.highlighter', ink: 'viewer.pen', eraser: 'viewer.eraser', select: 'viewer.selectMark' } as const
 const PARAM_HIGHLIGHT_COLOR = 31
 const PARAM_INK_COLOR = 21
 const PARAM_INK_THICKNESS = 22
@@ -263,9 +260,6 @@ const INK_COLORS = ['#E5484D', '#2F6FED', '#1F1F1F', '#30A46C'] as const
 
 /** How long after the last mark the PDF is saved. */
 const SAVE_DELAY_MS = 800
-
-/** A pause in drawing this long ends a run of pen strokes. */
-const STROKE_PAUSE_MS = 1500
 
 type EventBus = InstanceType<PdfViewerModule['EventBus']>
 
@@ -344,20 +338,16 @@ export function PdfPanel(props: ViewerProps) {
   const editors = useRef<AnnotationEditorUIManager | null>(null)
   /** Saves the marks into the file at once, as before the toolbox reads it. */
   const flushMarks = useRef<() => Promise<void>>(() => Promise.resolve())
-  /** Ends a run of pen strokes a moment after the last, so that they are saved. */
-  const strokeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   /**
    * Where the reader was when the file changed on disk, as when a LaTeX
    * build writes it again, so that the new version opens at the same place.
    */
   const keep = useRef<{ path: string; scale: string; top: number; left: number } | null>(null)
 
-  // A stroke begun on a mark already there draws, rather than only selecting the mark.
   useEffect(() => {
     const element = container.current
-    if (!element) return
-    return letPenDrawOverMarks(element, () => tools.current.tool === 'ink')
-  }, [])
+    if (element) return handleMarkTools(element, tool, () => editors.current)
+  }, [tool])
 
   // pdf.js builds each mark's toolbar on first selection, adding Delete last.
   // Dismiss the selection through the same manager, leaving the tool active.
@@ -437,6 +427,18 @@ export function PdfPanel(props: ViewerProps) {
         eventBus.on('annotationeditoruimanager', ({ uiManager }: { uiManager: AnnotationEditorUIManager }) => {
           editors.current = uiManager
         })
+        // pdf.js selects each completed stroke or highlight. Clear that
+        // selection before another gesture or a change of drawing colour.
+        eventBus.on('editingstateschanged', ({ details }: { details: { hasSelectedEditor: boolean } }) => {
+          if (!details.hasSelectedEditor) return
+          if (tools.current.tool === 'select') {
+            recordEvent('pdf-select')
+            return
+          }
+          queueMicrotask(() => {
+            if (!disposed && tools.current.tool !== 'select' && editors.current?.hasSelection) editors.current.unselectAll()
+          })
+        })
         // A tool takes its colour once pdf.js has switched to it.
         eventBus.on('annotationeditormodechanged', () => applyParams(eventBus, tools.current))
         eventBus.on('pagesinit', () => {
@@ -482,7 +484,6 @@ export function PdfPanel(props: ViewerProps) {
           stopOutline()
           // Marks not saved yet are taken from the page before it goes,
           // with the pen strokes still being made.
-          if (strokeTimer.current !== null) clearTimeout(strokeTimer.current)
           try {
             editors.current?.endCurrentEditing()
           } catch {
@@ -681,8 +682,15 @@ export function PdfPanel(props: ViewerProps) {
       if (timer !== null) clearTimeout(timer)
       timer = setTimeout(() => void save(), SAVE_DELAY_MS)
     }
-    // Every change to the marks, including taking one away, which pdf.js
-    // does not count as a modification.
+    // Dragging, resizing or recolouring an existing mark mutates its
+    // stored editor in place. Check its hash after the gesture, including
+    // when a drag ends outside the page.
+    const edited = (): void => {
+      if (tools.current.tool === 'select' && editors.current?.hasSelection) changed()
+    }
+    window.addEventListener('pointerup', edited, true)
+    window.addEventListener('keyup', edited, true)
+    // Watch additions and removals too. pdf.js does not flag every removal as a modification.
     const setValue = storage.setValue.bind(storage)
     const remove = storage.remove.bind(storage)
     storage.setValue = (key, value) => {
@@ -696,7 +704,6 @@ export function PdfPanel(props: ViewerProps) {
     /** Saves at once what is marked, the pen strokes being made too. */
     const flush = async (): Promise<void> => {
       if (stopped || retired) return
-      if (strokeTimer.current !== null) clearTimeout(strokeTimer.current)
       try {
         editors.current?.endCurrentEditing()
       } catch {
@@ -744,6 +751,8 @@ export function PdfPanel(props: ViewerProps) {
     return {
       stop: () => {
         stopped = true
+        window.removeEventListener('pointerup', edited, true)
+        window.removeEventListener('keyup', edited, true)
         removeSaver()
         return dirty() ? save() : saving.current
       },
@@ -772,6 +781,7 @@ export function PdfPanel(props: ViewerProps) {
   useEffect(() => {
     const viewer = viewerRef.current
     const bus = busRef.current
+    if (tool !== 'select') editors.current?.unselectAll()
     if (viewer && bus && viewer.pagesCount > 0) applyMarking(viewer, bus, { tool, highlightColor, inkColor })
   }, [tool, highlightColor, inkColor])
 
@@ -947,7 +957,7 @@ export function PdfPanel(props: ViewerProps) {
         </button>
         <span className="pdf-separator" />
         <div className="pdf-tools" role="group" aria-label={t('viewer.marking')}>
-          {(['highlight', 'ink'] as const).map((name) => (
+          {(['highlight', 'ink', 'eraser', 'select'] as const).map((name) => (
             <button
               key={name}
               type="button"
@@ -955,37 +965,43 @@ export function PdfPanel(props: ViewerProps) {
               data-tool={name}
               aria-pressed={tool === name}
               disabled={rewriting}
-              title={t(name === 'highlight' ? 'viewer.highlighter' : 'viewer.pen')}
-              onClick={() => setTool((current) => (current === name ? 'none' : name))}
+              aria-label={t(TOOL_LABELS[name])}
+              title={t(TOOL_LABELS[name])}
+              onClick={() => {
+                setPicking(false)
+                setTool((current) => (current === name ? 'none' : name))
+              }}
             >
-              {name === 'highlight' ? <HighlighterIcon color={highlightColor} /> : <PenIcon color={inkColor} />}
-              <span>{t(name === 'highlight' ? 'viewer.highlighter' : 'viewer.pen')}</span>
+              {name === 'highlight' && <HighlighterIcon color={highlightColor} />}
+              {name === 'ink' && <PenIcon color={inkColor} />}
+              {name === 'eraser' && <Eraser size={14} aria-hidden="true" />}
+              {name === 'select' && <MousePointer2 size={14} aria-hidden="true" />}
+              <span>{t(TOOL_LABELS[name])}</span>
             </button>
           ))}
-          {tool !== 'none' && (
-            <span className="pdf-colors">
-              {(tool === 'highlight' ? HIGHLIGHT_COLORS.map(([, color]) => color) : INK_COLORS).map((color) => {
-                const chosen = (tool === 'highlight' ? highlightColor : inkColor) === color
-                return (
-                  <button
-                    key={color}
-                    type="button"
-                    className="pdf-color"
-                    style={{ background: color }}
-                    aria-label={color}
-                    aria-pressed={chosen}
-                    onClick={() => (tool === 'highlight' ? setHighlightColor(color) : setInkColor(color))}
-                  />
-                )
-              })}
-            </span>
-          )}
+          <span className="pdf-colors" hidden={tool !== 'ink' && tool !== 'highlight'}>
+            {(tool === 'highlight' ? HIGHLIGHT_COLORS.map(([, color]) => color) : INK_COLORS).map((color) => {
+              const chosen = (tool === 'highlight' ? highlightColor : inkColor) === color
+              return (
+                <button
+                  key={color}
+                  type="button"
+                  className="pdf-color"
+                  style={{ background: color }}
+                  aria-label={color}
+                  aria-pressed={chosen}
+                  onClick={() => (tool === 'highlight' ? setHighlightColor(color) : setInkColor(color))}
+                />
+              )
+            })}
+          </span>
         </div>
         <button
           type="button"
           className="pdf-button pdf-tool pdf-pick-formula"
           aria-pressed={picking}
           disabled={page.pages === 0}
+          aria-label={t('viewer.pickFormula')}
           title={t('viewer.pickFormula.hint')}
           onClick={() => {
             setPicking((current) => !current)
@@ -1070,24 +1086,7 @@ export function PdfPanel(props: ViewerProps) {
         </p>
       )}
       <div className="pdf-scroller">
-        <div
-          ref={container}
-          className="pdf-container"
-          onClick={onClick}
-          onPointerDown={() => {
-            if (strokeTimer.current !== null) clearTimeout(strokeTimer.current)
-          }}
-          onPointerUp={() => {
-            // The pen's strokes become one mark only when drawing stops: a
-            // pause ends them, as switching tools does, and they are saved.
-            if (tool !== 'ink') return
-            if (strokeTimer.current !== null) clearTimeout(strokeTimer.current)
-            strokeTimer.current = setTimeout(() => {
-              strokeTimer.current = null
-              editors.current?.endCurrentEditing()
-            }, STROKE_PAUSE_MS)
-          }}
-        >
+        <div ref={container} className="pdf-container" onClick={onClick}>
           <div className="pdfViewer" />
         </div>
         {picking && (

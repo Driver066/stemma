@@ -4026,6 +4026,7 @@ button.link-preview-title:hover { color: var(--accent); }
 }
 
 .pdf-panel {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -4626,6 +4627,7 @@ button.link-preview-title:hover { color: var(--accent); }
 
 .pdf-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
 }
@@ -4640,6 +4642,24 @@ button.link-preview-title:hover { color: var(--accent); }
 .pdf-invert[aria-pressed='true'] {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--text);
+}
+
+/* Keep the palette's space so switching tools never shifts the page. */
+.pdf-colors[hidden] {
+  display: flex;
+  visibility: hidden;
+}
+
+@container (max-width: 1100px) {
+  .pdf-tool:is([data-tool='select'], [data-tool='eraser']) span {
+    display: none;
+  }
+}
+
+@container (max-width: 950px) {
+  .pdf-tool span {
+    display: none;
+  }
 }
 
 .pdf-colors {
@@ -4696,9 +4716,19 @@ button.link-preview-title:hover { color: var(--accent); }
   box-sizing: content-box;
 }
 
-/* While a marking tool is picked, the page takes the pen rather than selecting. */
-.pdf-panel[data-tool='ink'] .pdf-container {
+/* Draw directly on the page. Even the first pointer sample must be
+ * relative to the page, including when it lands on a previous mark. */
+.pdf-panel:is([data-tool='ink'], [data-tool='highlight'], [data-tool='eraser']) .annotationEditorLayer * {
+  pointer-events: none !important;
+}
+
+.pdf-panel[data-tool='select'] .annotationEditorLayer.inkEditing {
+  cursor: default;
+}
+
+.pdf-panel[data-tool='eraser'] .annotationEditorLayer.inkEditing {
   cursor: crosshair;
+  touch-action: none;
 }
 
 /*

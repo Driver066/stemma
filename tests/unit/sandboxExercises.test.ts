@@ -73,8 +73,8 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
 
   it('accepts both plain and raw docstrings for the rectangle exercises', async () => {
     const { check, note, exercises } = await practice('10')
-    const rectangles = exercises.flatMap((exercise, index) =>
-      exercise.checks.some((c) => c.kind === 'file' && c.pattern?.source.includes('rectangle_area')) ? [index] : []
+    const rectangles = exercises.flatMap(({ checks }, index) =>
+      checks.some((rule) => rule.kind === 'file' && rule.pattern?.source.includes('rectangle_area')) ? [index] : []
     )
     expect(rectangles).toHaveLength(2)
     const files = [path.posix.join(path.posix.dirname(note), 'geometry.py')]

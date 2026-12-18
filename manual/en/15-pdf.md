@@ -14,12 +14,13 @@ Click a PDF in the file tree to open it in a tab.
 
 ## Marking PDFs
 
-The toolbar has a highlighter and a pen:
+Pick a tool in the toolbar. Press Esc or click the active tool again to return to reading.
 
-- Drag the highlighter over text to highlight it; draw freely with the pen.
-- Marks are saved in the PDF file, so other PDF readers show them too.
-- Click a mark to select it, then press the bin to delete it or drag it to move it. With the pen, a stroke begun on a mark already there draws a new stroke rather than selecting or moving that mark.
-- Click × beside the bin to deselect the mark and keep using the same tool. Press Esc to put the tool away.
+- **Pen and Highlighter** let you keep drawing, even when you start on an existing mark. Each stroke ends when you lift the pen, without opening a selection frame. Drag the highlighter over text to highlight the words.
+- **Eraser** removes a whole stroke or highlight with a click. Drag across several marks to erase them together. If an older PDF groups several strokes into one mark, they erase together.
+- **Select** lets you drag pen strokes. Click a mark to change its color or delete it with the bin. Click × or a blank area to deselect it. Highlights stay in place.
+
+Stemma saves your changes in the PDF so other PDF readers can show them.
 
 ## Exporting a note to PDF
 

@@ -184,7 +184,7 @@ test('draws with the pen and highlights text, and saves the marks in the PDF', a
   await page.mouse.down()
   for (let step = 1; step <= 10; step++) await page.mouse.move(box.x + 100 + step * 15, box.y + 300 + step * 5)
   await page.mouse.up()
-  // Strokes join into one mark once drawing pauses.
+  // Lifting the pen commits one mark.
   await expect(viewer.locator('.page[data-page-number="1"] .inkEditor')).toHaveCount(1)
 
   // The highlighter marks selected text.
@@ -231,7 +231,7 @@ test('saves a pen stroke still being drawn when the window closes', async () => 
   for (let step = 1; step <= 10; step++) await page.mouse.move(box.x + 100 + step * 15, box.y + 300 + step * 5)
   await page.mouse.up()
 
-  // Closed at once, before the pause that ends the stroke and the save after it.
+  // Closed at once, before the scheduled save.
   const windowClosed = page.waitForEvent('close')
   await app
     .evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close())
@@ -288,7 +288,7 @@ test('draws a stroke begun on a mark that was in the PDF when it opened again', 
   expect(await keptAt(viewer.locator('.page[data-page-number="1"] .inkEditor'), first)).toBe(true)
 })
 
-test('draws a stroke begun on the mark just made, and moves a mark only once it is picked', async () => {
+test('draws over a pen mark without a stray line and moves it only with Select', async () => {
   const file = path.join(workspace, 'over.pdf')
   await fs.writeFile(file, pdf(['Momentum']))
   await treeItem('over.pdf').click()
@@ -297,35 +297,60 @@ test('draws a stroke begun on the mark just made, and moves a mark only once it 
   await viewer.locator('.pdf-tool[data-tool="ink"]').click()
   const marks = viewer.locator('.page[data-page-number="1"] .inkEditor')
   await penStroke(viewer, 100, 300)
-  // After the pause pdf.js selects the new mark; a stroke begun on it still draws.
   await expect(marks).toHaveCount(1)
-  await expect(marks).toHaveClass(/selectedEditor/)
+  await expect(marks).not.toHaveClass(/selectedEditor/)
   const first = (await marks.boundingBox())!
-  await penStroke(viewer, 110, 305)
+  await penStroke(viewer, 145, 315)
   await expect(marks).toHaveCount(2)
   await expect.poll(() => inkMarks(file), { timeout: 10000 }).toBe(2)
   expect(await keptAt(marks, first)).toBe(true)
+  // An offset relative to the old mark would send the new stroke towards the top left.
+  const strokes = viewer.locator('svg.draw')
+  await expect(strokes).toHaveCount(2)
+  const second = (await strokes.last().boundingBox())!
+  expect(second.x - first.x).toBeCloseTo(45, 0)
+  expect(second.y - first.y).toBeCloseTo(15, 0)
+  expect(Math.abs(second.width - first.width)).toBeLessThan(3)
+  expect(Math.abs(second.height - first.height)).toBeLessThan(3)
 
-  // A click on a mark picks it, and draws nothing.
-  await page.keyboard.press('Escape')
-  await viewer.locator('.pdf-tool[data-tool="ink"]').click()
-  const mark = viewer.locator('.page[data-page-number="1"] .inkEditor:not(.selectedEditor)').last()
-  const id = await mark.getAttribute('id')
-  const one = viewer.locator(`[id="${id}"]`)
-  await one.click()
-  await expect(one).toHaveClass(/selectedEditor/)
-  await expect(marks).toHaveCount(2)
-  // Dragged once picked, it moves rather than drawing.
-  const picked = (await one.boundingBox())!
-  await page.mouse.move(picked.x + picked.width / 2, picked.y + picked.height / 2)
+  await expect(viewer.locator('.selectedEditor')).toHaveCount(0)
+  await viewer.locator('.pdf-tool[data-tool="select"]').click()
+  await expect(viewer.locator('.pdf-colors')).toBeHidden()
+  const beforeMove = await fs.readFile(file)
+  // Use the part of the first stroke clear of the overlapping mark.
+  const x = first.x + 20
+  const y = first.y + 10
+  await page.mouse.move(x, y)
   await page.mouse.down()
-  await page.mouse.move(picked.x + picked.width / 2 + 60, picked.y + picked.height / 2 + 40, { steps: 8 })
+  await page.mouse.move(x + 60, y + 80, { steps: 8 })
   await page.mouse.up()
-  await expect.poll(async () => (await one.boundingBox())!.x - picked.x).toBeGreaterThan(40)
   await expect(marks).toHaveCount(2)
+  const moved = (await viewer.locator('.inkEditor.selectedEditor').boundingBox())!
+  expect(Math.abs(moved.x - first.x - 60)).toBeLessThan(2)
+  expect(Math.abs(moved.y - first.y - 80)).toBeLessThan(2)
+  expect(moved.width).toBeCloseTo(first.width, 0)
+  expect(moved.height).toBeCloseTo(first.height, 0)
+  expect(await keptAt(strokes, moved)).toBe(true)
+  await expect.poll(async () => (await fs.readFile(file)).equals(beforeMove), { timeout: 10000 }).toBe(false)
+  // A drag on blank paper clears the selection and draws nothing.
+  await penStroke(viewer, 110, 170)
+  await expect(viewer.locator('.selectedEditor')).toHaveCount(0)
+  await expect(strokes).toHaveCount(2)
+
+  await page.locator('.dv-tab', { hasText: 'over.pdf' }).hover()
+  await page.locator('.dv-tab', { hasText: 'over.pdf' }).locator('.editor-tab-close').click()
+  await expect(viewer).toHaveCount(0)
+  await treeItem('over.pdf').click()
+  await expect(viewer.locator('.inkAnnotation')).toHaveCount(2, { timeout: 10000 })
+  await viewer.locator('.pdf-tool[data-tool="eraser"]').click()
+  await expect(marks).toHaveCount(2)
+  expect(await keptAt(marks, moved)).toBe(true)
+  await page.mouse.click(moved.x + 80, moved.y + 30)
+  await expect(marks).toHaveCount(1)
+  expect(await keptAt(marks, second)).toBe(true)
 })
 
-test('dismisses a mark without putting away the pen or highlighter', async () => {
+test('keeps drawing in colour and offers mark controls only with Select', async () => {
   await fs.writeFile(path.join(workspace, 'dismiss.pdf'), pdf(['Momentum']))
   await treeItem('dismiss.pdf').click()
   const viewer = page.locator('.pdf-panel[data-path="dismiss.pdf"]')
@@ -339,18 +364,57 @@ test('dismisses a mark without putting away the pen or highlighter', async () =>
     await color.click()
     const y = tool === 'ink' ? 220 : 390
     await penStroke(viewer, 150, y)
-    await expect(marks).toHaveClass(/selectedEditor/)
-    const close = marks.getByRole('button', { name: 'Deselect mark' })
-    expect(await close.evaluate((node) => getComputedStyle(node, '::before').maskImage)).not.toBe('none')
-    await close.click()
+    await expect(marks).toHaveCount(1)
     await expect(marks).not.toHaveClass(/selectedEditor/)
-    await expect(marks.locator('.editToolbar')).toBeHidden()
+    await penStroke(viewer, 195, y + 15)
+    await expect(marks).toHaveCount(2)
+    await expect(viewer.locator('.selectedEditor')).toHaveCount(0)
     await expect(button).toHaveAttribute('aria-pressed', 'true')
     await expect(color).toHaveAttribute('aria-pressed', 'true')
 
-    await penStroke(viewer, 150, y + 80)
-    await expect(marks).toHaveCount(2)
+    await viewer.locator('.pdf-tool[data-tool="select"]').click()
+    const box = (await viewer.locator('.page').boundingBox())!
+    await page.mouse.click(box.x + 180, box.y + y + 10)
+    const close = marks.getByRole('button', { name: 'Deselect mark' })
+    await expect(close).toBeVisible()
+    expect(await close.evaluate((node) => getComputedStyle(node, '::before').maskImage)).not.toBe('none')
+    await close.click()
+    await expect(viewer.locator('.selectedEditor')).toHaveCount(0)
+    await expect(viewer.locator('.pdf-tool[data-tool="select"]')).toHaveAttribute('aria-pressed', 'true')
   }
+})
+
+test('erases only marks touched by a click or sweep and saves the result', async () => {
+  const file = path.join(workspace, 'erase.pdf')
+  await fs.writeFile(file, pdf(['Momentum']))
+  await treeItem('erase.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="erase.pdf"]')
+  await expect(viewer.locator('.textLayer').first()).toContainText('Momentum', { timeout: 10000 })
+  const ink = viewer.locator('.inkEditor')
+  await viewer.locator('.pdf-tool[data-tool="ink"]').click()
+  await penStroke(viewer, 100, 200)
+  await penStroke(viewer, 100, 300)
+  await expect(ink).toHaveCount(2)
+  await viewer.locator('.pdf-tool[data-tool="highlight"]').click()
+  await penStroke(viewer, 100, 400)
+  await expect(viewer.locator('.highlightEditor')).toHaveCount(1)
+
+  await viewer.locator('.pdf-tool[data-tool="eraser"]').click()
+  const box = (await viewer.locator('.page').boundingBox())!
+  // Inside the first mark's box but clear of its diagonal line.
+  await page.mouse.click(box.x + 120, box.y + 240)
+  await expect(ink).toHaveCount(2)
+  await page.mouse.move(box.x + 175, box.y + 280)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 175, box.y + 460)
+  await page.mouse.up()
+  await expect(ink).toHaveCount(1)
+  await expect(viewer.locator('.highlightEditor')).toHaveCount(0)
+  await expect(viewer.locator('.selectedEditor')).toHaveCount(0)
+  await expect.poll(() => inkMarks(file), { timeout: 10000 }).toBe(1)
+  await page.mouse.click(box.x + 175, box.y + 225)
+  await expect(ink).toHaveCount(0)
+  await expect.poll(() => inkMarks(file), { timeout: 10000 }).toBe(0)
 })
 
 test('shows the delete icon in the toolbar of a selected mark', async () => {
@@ -365,6 +429,7 @@ test('shows the delete icon in the toolbar of a selected mark', async () => {
   for (let step = 1; step <= 10; step++) await page.mouse.move(box.x + 100 + step * 15, box.y + 300 + step * 5)
   await page.mouse.up()
   await expect(viewer.locator('.inkEditor')).toHaveCount(1)
+  await viewer.locator('.pdf-tool[data-tool="select"]').click()
   await viewer.locator('.inkEditor').click()
   const remove = viewer.locator('.editToolbar .deleteButton')
   await expect(remove).toBeVisible()
@@ -399,6 +464,7 @@ test('frames a dot made with the pen around the dot', async () => {
   await page.mouse.click(at.x, at.y)
   const mark = viewer.locator('.inkEditor')
   await expect(mark).toHaveCount(1)
+  await viewer.locator('.pdf-tool[data-tool="select"]').click()
   await mark.click()
   await expect(mark).toHaveClass(/selectedEditor/)
 
@@ -412,6 +478,9 @@ test('frames a dot made with the pen around the dot', async () => {
     expect(Math.abs(x - at.x)).toBeLessThan(2)
     expect(Math.abs(y - at.y)).toBeLessThan(2)
   }
+  await viewer.locator('.pdf-tool[data-tool="eraser"]').click()
+  await page.mouse.click(at.x, at.y)
+  await expect(mark).toHaveCount(0)
 })
 
 test('inverts the pages of a PDF from its toolbar, and by itself in the dark look', async () => {
