@@ -75,6 +75,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'tab:show-in-tree',
   'settings:run',
   'settings:latex',
+  'settings:latex-color',
   'panels:reset',
   'format-bar:reset',
   /** The preview of the formula a reference such as `\eqref{…}` names. */

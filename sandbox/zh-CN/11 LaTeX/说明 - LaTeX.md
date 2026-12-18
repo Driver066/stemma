@@ -1,3 +1,7 @@
+## 看源码配色
+
+打开 [[example.tex]]，找到 Projectile motion。对比行内公式和 `equation` 里的 `\theta`，再找找 `\label` 和 `\eqref` 里同色的 `eq:height`。到「设置 > 外观 > LaTeX 语法高亮」里点色块，可以边调边看示例。这个练习不需要安装 LaTeX。
+
 ## 编译 .tex
 
 打开 `example.tex`，按 Cmd/Ctrl+Enter 编译。PDF 在右边分栏打开，之后每次保存都会自动重新编译，PDF 停在原来的位置。

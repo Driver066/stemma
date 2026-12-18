@@ -1,9 +1,13 @@
-import { useState } from 'react'
-import { COLOR_THEME_INFO, STYLE_COLORS, colorThemeInfo, hexColor, shownStyleColor, themesByLook } from '../../../shared/colorThemes'
-import type { ColorTheme, ColorThemeInfo, Look, StyleColor } from '../../../shared/colorThemes'
+import { useId, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { highlightCode, tagHighlighter } from '@lezer/highlight'
+import { latexLanguage, latexStyles } from '../editor/latexSyntax'
+import { COLOR_THEME_INFO, LATEX_COLORS, STYLE_COLORS, latexColorsFor, colorThemeInfo, hexColor, shownStyleColor, themesByLook } from '../../../shared/colorThemes'
+import type { ColorTheme, ColorThemeInfo, Look, LatexColor } from '../../../shared/colorThemes'
 import type { Label } from '../../../shared/formatting'
 import { CJK_FONTS, CODE_FONTS, HEADING_FONTS, LATIN_FONTS } from '../../../shared/fonts'
 import type { FontChoice, FontSettings } from '../../../shared/fonts'
+import { recordEvent } from '../exercises/facts'
 import { getLocale, t } from '../i18n'
 import { getSettings, updateSettings, useSettings } from '../settings'
 import { isDarkTheme, useDarkTheme } from '../theme'
@@ -96,29 +100,113 @@ export function themeDescription(id: ColorTheme): string {
   return text(colorThemeInfo(id).description)
 }
 
+/** Render the sample with the same parser and classes as an open file. */
+const sample = String.raw`\section{Projectile motion}
+\begin{align}
+  h &= \frac{v_0^2 \sin^2\theta}{2g} \label{eq:height} \\
+  R &= \frac{v_0^2 \sin 2\theta}{g}
+\end{align}
+See \eqref{eq:height} at $\theta = 90^\circ$. % height`
+const sampleParts: ReactNode[] = []
+highlightCode(
+  sample, latexLanguage.parser.parse(sample), tagHighlighter(latexStyles),
+  (content, classes) => sampleParts.push(<span key={sampleParts.length} className={classes}>{content}</span>),
+  () => sampleParts.push('\n')
+)
+
+const latexExamples: Record<LatexColor, string> = {
+  'latex-structure': '\\section, \\begin, \\end',
+  'latex-environment': 'equation, align*, figure',
+  'latex-command': '\\textit, \\label, \\eqref',
+  'latex-math-command': '\\frac, \\theta, \\sin',
+  'latex-math': 'v_0, 2g, +, =',
+  'latex-delimiter': '$, \\[, &, \\\\',
+  'latex-reference': 'eq:height, fig:motion',
+  'latex-comment': '% …'
+}
+
+export function LatexColorSettings() {
+  const settings = useSettings()
+  const dark = useDarkTheme()
+  const [look, setLook] = useState<Look>(dark ? 'dark' : 'light')
+  const themes = themesByLook(settings)
+  const theme = colorThemeInfo(themes[look])
+  const colors = latexColorsFor(themes, look, settings.latexColors)
+  const style = {
+    backgroundColor: themeColor(theme, look, 'surface', SURFACE),
+    color: themeColor(theme, look, 'text', TEXT),
+    ...Object.fromEntries(Object.entries(colors).map(([name, value]) => ['--' + name, value])),
+    '--text-muted': themeColor(theme, look, 'text-muted', { light: '#6f6c64', dark: '#a09c92' })
+  } as CSSProperties
+  return (
+    <Group title={t('settings.group.latexColors')} hint={t('settings.group.latexColors.hint')}>
+      <ColorRows
+        keys={LATEX_COLORS}
+        look={look}
+        setLook={setLook}
+        chosen={settings.latexColors[look]}
+        save={(next) => {
+          recordEvent('settings:latex-color')
+          void updateSettings({ latexColors: { ...settings.latexColors, [look]: next } })
+        }}
+        label={(key) => t(`settings.styleColor.${key}`)}
+        hint={(key) => latexExamples[key]}
+        value={(key) => colors[key]}
+        preview={<pre className="settings-latex-sample" style={style}>{sampleParts}</pre>}
+      />
+    </Group>
+  )
+}
+
 /** Colors of notes chosen one by one, over the theme, for the light or the dark look. */
 export function StyleColorSettings() {
   const settings = useSettings()
   const dark = useDarkTheme()
   const [look, setLook] = useState<Look>(dark ? 'dark' : 'light')
-  const chosen = settings.styleColors[look]
-  const anyChosen = Object.keys(chosen).length > 0
+  return (
+    <Group title={t('settings.group.styleColors')} hint={t('settings.group.styleColors.hint')}>
+      <ColorRows
+        keys={STYLE_COLORS}
+        look={look}
+        setLook={setLook}
+        chosen={settings.styleColors[look]}
+        save={(next) => void updateSettings({ styleColors: { ...settings.styleColors, [look]: next } })}
+        label={(key) => t(`settings.styleColor.${key}`)}
+        hint={(key) => t(`settings.styleColor.${key}.hint`)}
+        value={(key) => shownStyleColor(themesByLook(settings), look, key, settings.styleColors)}
+      />
+    </Group>
+  )
+}
 
-  const choose = (key: StyleColor, value: string | null): void => {
+function ColorRows<K extends string>({ keys, look, setLook, chosen, save, label, hint, value, preview }: {
+  keys: readonly K[]
+  look: Look
+  setLook(look: Look): void
+  chosen: Partial<Record<K, string>>
+  save(colors: Partial<Record<K, string>>): void
+  label(key: K): string
+  hint(key: K): string
+  value(key: K): string
+  preview?: ReactNode
+}) {
+  const group = useId()
+  const anyChosen = Object.keys(chosen).length > 0
+  const choose = (key: K, color: string | null): void => {
     const colors = { ...chosen }
-    if (value === null) delete colors[key]
-    else colors[key] = value
-    void updateSettings({ styleColors: { ...settings.styleColors, [look]: colors } })
+    if (color === null) delete colors[key]
+    else colors[key] = color
+    save(colors)
   }
 
   return (
-    <Group title={t('settings.group.styleColors')} hint={t('settings.group.styleColors.hint')}>
+    <>
       <Setting label={t('settings.styleColors.look')} hint={t('settings.styleColors.look.hint')}>
         {anyChosen && (
           <button
             type="button"
             className="settings-button"
-            onClick={() => void updateSettings({ styleColors: { ...settings.styleColors, [look]: {} } })}
+            onClick={() => save({})}
           >
             {t('settings.styleColors.resetAll')}
           </button>
@@ -126,17 +214,17 @@ export function StyleColorSettings() {
         <div className="settings-segmented" role="radiogroup" aria-label={t('settings.styleColors.look')}>
           {(['light', 'dark'] as const).map((item) => (
             <label key={item} data-checked={look === item}>
-              <input type="radio" name="style-colors-look" checked={look === item} onChange={() => setLook(item)} />
+              <input type="radio" name={group} checked={look === item} onChange={() => setLook(item)} />
               {t(`settings.theme.${item}`)}
             </label>
           ))}
         </div>
       </Setting>
-      {STYLE_COLORS.map((key) => {
-        const label = t(`settings.styleColor.${key}`)
-        const value = shownStyleColor(themesByLook(settings), look, key, settings.styleColors)
+      {preview}
+      {keys.map((key) => {
+        const name = label(key)
         return (
-          <Setting key={key} label={label} hint={t(`settings.styleColor.${key}.hint`)}>
+          <Setting key={key} label={name} hint={hint(key)}>
             {chosen[key] && (
               <button type="button" className="settings-button" onClick={() => choose(key, null)}>
                 {t('settings.styleColors.reset')}
@@ -145,15 +233,15 @@ export function StyleColorSettings() {
             <input
               type="color"
               className="settings-color"
-              aria-label={label}
+              aria-label={name}
               data-chosen={chosen[key] !== undefined}
-              value={hexColor(value) ?? '#000000'}
+              value={hexColor(value(key)) ?? '#000000'}
               onChange={(event) => choose(key, event.target.value)}
             />
           </Setting>
         )
       })}
-    </Group>
+    </>
   )
 }
 
