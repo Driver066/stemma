@@ -1,10 +1,11 @@
 import { ArrowRight } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { FileFunctions } from '../../../shared/api'
-import { matchesFunction, parseDoc } from '../../../shared/docstrings'
+import { functionPreview, matchesFunction } from '../../../shared/docstrings'
 import { functionSourceOf, functionsOf } from '../../../shared/functions'
 import type { FunctionEntry } from '../../../shared/functions'
 import { baseName } from '../../../shared/paths'
+import { searchTerms, termRanges } from '../../../shared/searchTerms'
 import { documentText, subscribeStatus } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
 import { useFolderFunctions } from '../functions'
@@ -65,14 +66,28 @@ function useLiveFunctions(path: string | null, active: boolean): FileFunctions |
 }
 
 /** Results whose name matches come first: exactly, then from its start, then anywhere. */
-function rank(entry: FunctionEntry, query: string): number {
-  const word = query.trim().toLowerCase()
-  if (word === '' || /\s/.test(word)) return 0
+function rank(entry: FunctionEntry, terms: readonly string[]): number {
+  if (terms.length !== 1) return 0
+  const [word] = terms
   const name = entry.name.toLowerCase()
   if (name === word || entry.qualifiedName.toLowerCase() === word) return 0
   if (name.startsWith(word)) return 1
   if (entry.qualifiedName.toLowerCase().includes(word)) return 2
   return 3
+}
+
+function marked(text: string, terms: readonly string[]) {
+  if (!terms.length) return text
+  const parts = []
+  let offset = 0
+  for (const [from, to] of termRanges(text, terms)) {
+    if (to <= offset) continue
+    if (from > offset) parts.push(text.slice(offset, from))
+    parts.push(<mark key={to}>{text.slice(Math.max(offset, from), to)}</mark>)
+    offset = to
+  }
+  parts.push(text.slice(offset))
+  return parts
 }
 
 export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelProps) {
@@ -83,6 +98,7 @@ export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelP
   const [open, setOpen] = useState<string | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const deferredQuery = useDeferredValue(query)
+  const terms = useMemo(() => searchTerms(deferredQuery), [deferredQuery])
   const folder = useFolderFunctions(active && scope === 'folder')
   const live = useLiveFunctions(activePath, active)
 
@@ -98,18 +114,18 @@ export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelP
     const found: (Result & { rank: number; order: number })[] = []
     for (const file of sources) {
       for (const entry of file.functions) {
-        if (!matchesFunction(entry, file.path, deferredQuery)) continue
+        if (!matchesFunction(entry, file.path, terms)) continue
         found.push({
           key: `${file.path}\u0000${entry.cell ?? ''}\u0000${entry.line}\u0000${entry.qualifiedName}`,
           path: file.path,
           entry,
-          rank: rank(entry, deferredQuery),
+          rank: rank(entry, terms),
           order: found.length
         })
       }
     }
     return found.sort((a, b) => a.rank - b.rank || a.order - b.order)
-  }, [sources, deferredQuery])
+  }, [sources, terms])
   const shown = results.slice(0, MAX_RESULTS)
 
   // Keep the selected result in view while moving with the keyboard.
@@ -195,9 +211,14 @@ export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelP
           const { entry, path } = result
           const expanded = open === result.key
           // In the folder, each file's functions follow its name, unless the search mixed them.
-          const heading = scope === 'folder' && deferredQuery.trim() === '' && path !== lastPath
+          const heading = scope === 'folder' && !terms.length && path !== lastPath
           lastPath = path
-          const summary = entry.doc === '' ? '' : parseDoc(entry.doc).summary
+          // A name repeated in an example needn't displace the summary.
+          const summary = functionPreview(entry.doc, terms.filter((term) => !entry.qualifiedName.toLowerCase().includes(term)))
+          const file = baseName(path)
+          const inPath = terms.filter((term) => path.toLowerCase().includes(term))
+          const showFile = terms.length > 0 && (scope === 'folder' || inPath.length > 0)
+          const label = inPath.some((term) => !file.toLowerCase().includes(term)) ? path : file
           return [
             heading && (
               <li key={`${path}\u0000heading`} className="function-file" role="presentation" title={path}>
@@ -218,7 +239,7 @@ export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelP
               onDoubleClick={() => go(result)}
             >
               <div className="formula-item-head">
-                <span className="formula-name function-name">{entry.qualifiedName}</span>
+                <span className="formula-name function-name">{marked(entry.qualifiedName, terms)}</span>
                 <button
                   type="button"
                   className="icon-button formula-insert"
@@ -232,11 +253,11 @@ export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelP
                   <ArrowRight size={14} />
                 </button>
               </div>
-              <div className="function-signature">{entry.signature}</div>
-              {(summary || scope === 'folder' || deferredQuery.trim() !== '') && (
+              <div className="function-signature">{marked(entry.signature, terms)}</div>
+              {(summary || showFile) && (
                 <div className="formula-meta">
-                  {summary && <span className="function-summary">{summary.split('\n')[0]}</span>}
-                  {(scope === 'folder' && deferredQuery.trim() !== '') && <span>{baseName(path)}</span>}
+                  {summary && <span className="function-summary">{marked(summary, terms)}</span>}
+                  {showFile && <span className="function-path">{marked(label, terms)}</span>}
                 </div>
               )}
               {expanded && <FunctionCard entry={entry} path={path} onGo={() => go(result)} />}

@@ -28,6 +28,9 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] Math in documentation %%file geometry.py re /def rectangle_area[^"]*"""[^"]*\$[^$"]+\$/%%
 > Put a formula in `$…$` in the first sentence of the docstring of `rectangle_area`. Open it in the functions tab: the formula is typeset.
 
+> [!exercise] Find a function by its parameter description %%re /\btriangle_area\b/%%
+> In Functions, choose All files and search for `geometry.py lengths`. Which function has “lengths” highlighted in its parameter description? Write its name below, then clear the search box.
+
 ## Offline documentation
 
 > [!exercise] Open the offline documentation %%did docs-open%%
