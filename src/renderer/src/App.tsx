@@ -825,9 +825,10 @@ export function App() {
           goForward()
           break
         case 'docs-open': {
-          // The documentation of the language in front, or the panel as it is.
+          // View > Documentation always opens the offline panel, even from a sandbox note.
           const path = workspaceRef.current?.activeFile() ?? null
-          if (path !== null && menuLanguageOf(path) !== null) {
+          const language = menuLanguageOf(path)
+          if (language === 'python' || language === 'notebook' || language === 'cpp') {
             languageCommand(command, { path, tabId: activeTabRef.current, root: workspaceRootRef.current })
           } else openDocs()
           break

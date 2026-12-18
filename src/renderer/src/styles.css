@@ -6154,6 +6154,11 @@ button.link-preview-title:hover { color: var(--accent); }
   gap: 6px;
 }
 
+.docs-source[data-source='cpp'] .docs-version {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
 .docs-progress {
   width: 100%;
 }
