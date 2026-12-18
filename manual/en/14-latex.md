@@ -1,5 +1,11 @@
 # LaTeX
 
+## Source colors
+
+In a `.tex` file, section commands and environment names appear in bold. Inline math and environments such as `equation` and `align` share a palette. Math commands such as `\frac` and `\theta` stand out from variables and numbers. Words in `\text{…}` use the normal text color. The key `eq:height` has the same color in `\label{eq:height}` and `\eqref{eq:height}`.
+
+Preview and change the colors under Settings > Appearance > LaTeX syntax highlighting. The colors apply only to the source. The PDF stays the same.
+
 ## Building .tex files
 
 Open a `.tex` file and press Cmd/Ctrl+Enter or the build button in its tab bar. The PDF opens in a split to the right; after that every save builds it again, and the PDF stays where it was.

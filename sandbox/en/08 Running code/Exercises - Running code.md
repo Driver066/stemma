@@ -57,6 +57,7 @@ print(area( 2 ))
 
 > [!exercise] Run in a terminal %%did new-terminal%%
 > Press Ctrl+Shift+\` for one more terminal and type `python3 "08 Running code/greet.py"` and Enter (`python` on Windows).
+> At the age prompt, paste `嘻嘻`, press Backspace twice, then type `18` and press Enter. Check that the program says you will be 28 in ten years.
 
 ## Completion
 

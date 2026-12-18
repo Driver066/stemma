@@ -123,6 +123,14 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(check(index + 1, {}, '[[#^my-id]]')).toBe(true)
   })
 
+  it('requires both the example and a LaTeX color change for the source color exercise', async () => {
+    const { check } = await practice('11')
+    const opened = ['example.tex']
+    expect(check(0, { opened })).toBe(false)
+    expect(check(0, { opened, events: ['settings:latex'] })).toBe(false)
+    expect(check(0, { opened, events: ['settings:latex-color'] })).toBe(true)
+  })
+
   it('accepts the comment the editor inserts and the error made by deleting just the percent sign', async () => {
     const note = await practice('05')
     const comment = language === 'en' ? '<!-- Not needed for now -->' : '<!-- 这一行先不要了 -->'
@@ -132,7 +140,7 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     const tex = await practice('11')
     const file = path.posix.join(path.posix.dirname(tex.note), 'example.tex')
     const source = await fs.readFile(path.join(root, file), 'utf8')
-    expect(tex.check(1, { files: [file], file: () => source.replace('% The range', ' The range') })).toBe(true)
+    expect(tex.check(2, { files: [file], file: () => source.replace('% The range', ' The range') })).toBe(true)
   })
 
   it('counts a new note at the root and distinguishes the route to each link target', async () => {

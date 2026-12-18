@@ -1,3 +1,7 @@
+## Read the source colors
+
+Open [[example.tex]] at Projectile motion. Compare `\theta` in the paragraph and in the equation, then find the matching `eq:height` keys in `\label` and `\eqref`. Under Settings > Appearance > LaTeX syntax highlighting, change a swatch and watch the sample update. You can try this without installing LaTeX.
+
 ## Building .tex files
 
 Open `example.tex` and press Cmd/Ctrl+Enter to build it. The PDF opens in a split on the right, and each save builds it again, with the PDF kept where it was.

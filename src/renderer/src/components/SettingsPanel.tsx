@@ -45,7 +45,7 @@ import { ShortcutList, SnippetList } from './CheatSheets'
 import { SnippetEditor } from './SnippetEditor'
 import { SpellingSettings } from './SpellingSettings'
 import { WORD_COUNT_SKIPS } from '../../../shared/settings'
-import { FontSettingsGroup, StyleColorSettings, ThemePicker, splitColorThemes, themeDescription } from './ThemeSettings'
+import { FontSettingsGroup, LatexColorSettings, StyleColorSettings, ThemePicker, splitColorThemes, themeDescription } from './ThemeSettings'
 import { updateSettings, useSettings } from '../settings'
 import { BrowserSettings } from './BrowserSettings'
 import { EnvironmentCheck } from './EnvironmentCheck'
@@ -753,6 +753,7 @@ function AppearanceSettings() {
       </Group>
 
       <StyleColorSettings />
+      <LatexColorSettings />
 
       <FontSettingsGroup />
 

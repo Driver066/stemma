@@ -17,8 +17,8 @@ import type { PdfExportOptions } from './pdfExport'
 import { DEFAULT_TEX_PROFILES, normalizeTexProfiles } from './texProfiles'
 import type { TexProfile } from './texProfiles'
 import { SEARCH_ENGINES } from './browser'
-import { COLOR_THEMES, NO_STYLE_COLORS, normalizeStyleColors } from './colorThemes'
-import type { ColorTheme, StyleColors } from './colorThemes'
+import { COLOR_THEMES, NO_STYLE_COLORS, normalizeLatexColors, normalizeStyleColors } from './colorThemes'
+import type { ColorTheme, LatexColors, StyleColors } from './colorThemes'
 import { DEFAULT_FONTS, normalizeFonts } from './fonts'
 import type { FontSettings } from './fonts'
 import type { SearchEngine } from './browser'
@@ -155,6 +155,8 @@ export interface Settings {
   darkColorTheme: ColorTheme | null
   /** Colors of notes chosen one by one, over the theme's (headings, bold, math…). */
   styleColors: StyleColors
+  /** Highlighting in LaTeX source files, separately for each look. */
+  latexColors: LatexColors
   /** The fonts of notes and code (shared/fonts.ts). */
   fonts: FontSettings
   /** Size of the text in notes, in pixels. Code is shown slightly smaller. */
@@ -379,6 +381,7 @@ export const DEFAULT_SETTINGS: Settings = {
   colorTheme: 'stemma',
   darkColorTheme: null,
   styleColors: NO_STYLE_COLORS,
+  latexColors: { light: {}, dark: {} },
   fonts: DEFAULT_FONTS,
   fontSize: FONT_SIZE.default,
   noteWidth: 'readable',
@@ -536,6 +539,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
           : (COLOR_THEMES as readonly unknown[]).includes(input.darkColorTheme)
             ? (input.darkColorTheme as ColorTheme)
             : base.darkColorTheme,
+    latexColors: input.latexColors === undefined ? base.latexColors : normalizeLatexColors(input.latexColors),
     styleColors: input.styleColors === undefined ? base.styleColors : normalizeStyleColors(input.styleColors),
     fonts: input.fonts === undefined ? base.fonts : normalizeFonts(input.fonts),
     fontSize:
