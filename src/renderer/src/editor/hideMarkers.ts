@@ -55,6 +55,7 @@ function build(view: EditorView): DecorationSet {
   }
 
   for (const visible of view.visibleRanges) {
+    let tableEnd = 0
     syntaxTree(state).iterate({
       from: visible.from,
       to: visible.to,
@@ -62,9 +63,13 @@ function build(view: EditorView): DecorationSet {
       mode: IterMode.IgnoreMounts,
       enter(ref) {
         const { name, from, to } = ref
-        if (name === 'Escape') {
+        if (name === 'Table') {
+          // In raw table rows, keep escapes visible to distinguish \| from
+          // a cell divider. Rendered cells have their own preview.
+          tableEnd = to
+        } else if (name === 'Escape') {
           // The node covers both the backslash and the literal punctuation.
-          if (!touched(from, to)) hideRange(from, from + 1)
+          if (from >= tableEnd && !touched(from, to)) hideRange(from, from + 1)
         } else if (Object.hasOwn(INLINE_MARKS, name)) {
           if (touched(from, to)) return
           for (const child of children(ref.node)) {
