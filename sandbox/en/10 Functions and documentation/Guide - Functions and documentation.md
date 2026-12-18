@@ -10,6 +10,9 @@ The Functions page of the right sidebar lists the functions of the file in front
 
 Docstrings in the Google, NumPy and reStructuredText styles are read, and Doxygen comments in C and C++. `geometry.py` uses the Google and NumPy styles, `vectors.hpp` Doxygen.
 
+> [!tip] See why a function matched
+> In All files, search for `area` and look at the highlighted words in the three descriptions from `geometry.py`. Then search for `geometry.py negative`. The list highlights the file name and shows where the parameter description for `circle_area` says “negative”.
+
 ## Offline documentation
 
 Cmd/Ctrl+Shift+D (View > Documentation) opens the documentation pane:

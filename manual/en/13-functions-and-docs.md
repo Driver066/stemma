@@ -11,6 +11,8 @@ The Functions view of the right sidebar lists functions (Python, Jupyter noteboo
 
 The documentation it reads: Python docstrings in the Google, NumPy and reStructuredText styles, and Doxygen or Javadoc style comments (`/** ... */`) in C and C++.
 
+Separate search words with spaces to find functions that match all of them in any order. The list highlights matches in names, signatures, documentation and file paths. For a match deep in a description or example, the list shows the surrounding text.
+
 ## Offline documentation
 
 Cmd/Ctrl+Shift+D (View > Documentation) opens the documentation panel:
