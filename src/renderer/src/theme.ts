@@ -69,7 +69,7 @@ function mark(): void {
   const themes = themesByLook(getSettings())
   // The theme of the look shown now, which the light and the dark look may take from different themes.
   if (root.colorTheme !== themes[look]) root.colorTheme = themes[look]
-  const css = colorThemeCss(themes, getSettings().styleColors)
+  const css = colorThemeCss(themes, getSettings().styleColors, getSettings().latexColors)
   if (themeColors.textContent !== css) themeColors.textContent = css
   // The fonts chosen in the settings, over the theme's.
   const theme = lookColors(themes, look)

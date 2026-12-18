@@ -1,5 +1,11 @@
 # LaTeX
 
+## 源码配色
+
+在 `.tex` 文件里，章节命令和环境名会加粗。行内公式和 `equation`、`align` 等环境用同一套配色。`\frac` 和 `\theta` 等数学命令与变量、数字分色，`\text{…}` 里的文字用正文色。`\label{eq:height}` 和 `\eqref{eq:height}` 中的引用键 `eq:height` 颜色相同。
+
+在「设置 > 外观 > LaTeX 语法高亮」里可以预览和调整颜色。配色只影响源码，编译出的 PDF 保持原样。
+
 ## 编译 .tex
 
 打开 `.tex` 文件，按 Cmd/Ctrl+Enter 或点标签栏的编译按钮。PDF 在右边分栏打开；之后每次保存都会自动重新编译，PDF 停在原来的位置。

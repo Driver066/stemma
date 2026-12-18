@@ -62,16 +62,79 @@ export type StyleColors = Record<Look, Partial<Record<StyleColor, string>>>
 
 export const NO_STYLE_COLORS: StyleColors = { light: {}, dark: {} }
 
+/** LaTeX source colors are independent of the colors of typeset math in notes. */
+export const LATEX_COLORS = [
+  'latex-structure', 'latex-environment', 'latex-command', 'latex-math-command',
+  'latex-math', 'latex-delimiter', 'latex-reference', 'latex-comment'
+] as const
+export type LatexColor = (typeof LATEX_COLORS)[number]
+export type LatexColors = Record<Look, Partial<Record<LatexColor, string>>>
+
+function latexPalette(
+  structure: string, command: string, mathCommand: string, math: string,
+  delimiter: string, reference: string, comment: string
+): Record<LatexColor, string> {
+  return {
+    'latex-structure': structure,
+    'latex-environment': command,
+    'latex-command': command,
+    'latex-math-command': mathCommand,
+    'latex-math': math,
+    'latex-delimiter': delimiter,
+    'latex-reference': reference,
+    'latex-comment': comment
+  }
+}
+
+const LATEX_PALETTES: Record<ColorTheme, Record<Look, Record<LatexColor, string>>> = {
+  stemma: {
+    light: latexPalette('#a23a8f', '#1d7a85', '#2e7d4f', '#6d3c1e', '#2f5fc4', '#aa4758', '#78756e'),
+    dark: latexPalette('#d08ad0', '#6fc3cc', '#8dc891', '#e3c1a5', '#8ab4f8', '#d895a1', '#8f8c85')
+  },
+  glacier: {
+    light: latexPalette('#57368b', '#1c777c', '#08704e', '#854f31', '#3559af', '#994669', '#537275'),
+    dark: latexPalette('#c279f5', '#82c5e6', '#78d6b0', '#f2c5a5', '#a6afff', '#efa4cc', '#95819f')
+  },
+  paper: {
+    light: latexPalette('#627c0b', '#916e01', '#237e77', '#382857', '#bc5215', '#626153', '#757470'),
+    dark: latexPalette('#879a39', '#d0a215', '#3aa99f', '#aca5c6', '#da702c', '#898c7f', '#878580')
+  },
+  catppuccin: {
+    light: latexPalette('#8839ef', '#966012', '#327c23', '#a15737', '#1d62ec', '#ae4573', '#686b7b'),
+    dark: latexPalette('#cba6f7', '#f9e2af', '#a6e3a1', '#e4c4bc', '#89b4fa', '#e2acc0', '#9399b2')
+  },
+  'rose-pine': {
+    light: latexPalette('#286983', '#457880', '#9a6115', '#746691', '#a25a6e', '#5b7196', '#6f6b78'),
+    dark: latexPalette('#529bb9', '#9ccfd8', '#f6c177', '#d2c2ed', '#ea9a97', '#809bcb', '#928fa4')
+  },
+  graph: {
+    light: latexPalette('#8a3f8f', '#1d7a85', '#2e7d4f', '#6a3f21', '#1b4a8a', '#9e4958', '#67746c'),
+    dark: latexPalette('#f5a3c0', '#f6dc6b', '#b9e3a5', '#f1d5b6', '#9fd3f2', '#f5b1a6', '#8b9f96')
+  }
+}
+
+export function latexColorsFor(themes: ThemesByLook, look: Look, colors: LatexColors): Record<LatexColor, string> {
+  return { ...LATEX_PALETTES[themes[look]][look], ...colors[look] }
+}
+
 const HEX = /^#[0-9a-f]{6}$/i
 
 /** Valid style colors from anything, such as a settings file edited by hand. */
 export function normalizeStyleColors(raw: unknown): StyleColors {
-  const result: StyleColors = { light: {}, dark: {} }
+  return normalizeColors(raw, STYLE_COLORS)
+}
+
+export function normalizeLatexColors(raw: unknown): LatexColors {
+  return normalizeColors(raw, LATEX_COLORS)
+}
+
+function normalizeColors<K extends string>(raw: unknown, keys: readonly K[]): Record<Look, Partial<Record<K, string>>> {
+  const result: Record<Look, Partial<Record<K, string>>> = { light: {}, dark: {} }
   if (typeof raw !== 'object' || raw === null) return result
   for (const look of ['light', 'dark'] as const) {
     const colors = (raw as Record<string, unknown>)[look]
     if (typeof colors !== 'object' || colors === null) continue
-    for (const key of STYLE_COLORS) {
+    for (const key of keys) {
       const value = (colors as Record<string, unknown>)[key]
       if (typeof value === 'string' && HEX.test(value)) result[look][key] = value.toLowerCase()
     }
@@ -504,12 +567,13 @@ const declarations = (vars: Vars): string =>
  * The CSS of a theme with the colors chosen in the settings over it. The
  * page laid out for export to PDF keeps the light colors of styles.css.
  */
-export function colorThemeCss(themes: ColorTheme | ThemesByLook, style: StyleColors = NO_STYLE_COLORS): string {
+export function colorThemeCss(themes: ColorTheme | ThemesByLook, style: StyleColors = NO_STYLE_COLORS, latex?: LatexColors): string {
   const light = lookColors(themes, 'light')
   const dark = lookColors(themes, 'dark')
   return (['light', 'dark'] as const)
     .map((look) => {
       const vars: Vars = { ...(look === 'light' ? light : dark), ...style[look] }
+      if (latex) Object.assign(vars, latexColorsFor(byLook(themes), look, latex))
       // The paper of each look in both, for the structure editor and drawing
       // boards, which can show the other look than the app's.
       if (light.surface) vars['canvas-light'] = light.surface

@@ -158,9 +158,9 @@ export async function languageSupport(kind: FileKind, path = ''): Promise<Extens
       ]
     }
     case 'latex': {
-      const { stex } = await import('@codemirror/legacy-modes/mode/stex')
+      const { latexLanguage } = await import('./latexSyntax')
       const { latexBrackets } = await import('./mathBrackets')
-      return [StreamLanguage.define(stex), latexBrackets]
+      return [latexLanguage, latexBrackets]
     }
     case 'python': {
       const { python } = await import('@codemirror/lang-python')
