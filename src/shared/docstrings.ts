@@ -1,3 +1,5 @@
+import { searchTerms, termRanges } from './searchTerms'
+
 /**
  * Reads the parts of a docstring or a doc comment, so that a function's
  * card can show its parameters, what it returns and its examples apart
@@ -298,10 +300,35 @@ function trimBlank(lines: string[]): string[] {
 export function matchesFunction(
   entry: { qualifiedName: string; signature: string; doc: string },
   path: string,
-  query: string
+  query: string | readonly string[]
 ): boolean {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const words = typeof query === 'string' ? searchTerms(query) : query
   if (words.length === 0) return true
   const haystack = `${entry.qualifiedName}\n${entry.signature}\n${entry.doc}\n${path}`.toLowerCase()
   return words.every((word) => haystack.includes(word))
+}
+
+/** Show a little of each matching line, even when the hit is buried in a parameter or example. */
+export function functionPreview(doc: string, terms: readonly string[]): string {
+  if (!doc) return ''
+  const hits = terms.length ? termRanges(doc, terms, true) : []
+  if (!hits.length) return parseDoc(doc).summary.split('\n')[0]
+
+  const snippets: [number, number][] = []
+  for (const [from, to] of hits) {
+    let start = Math.max(from - 24, doc.lastIndexOf('\n', from) + 1)
+    const newline = doc.indexOf('\n', to)
+    let end = Math.min(to + 32, newline < 0 ? doc.length : newline)
+    // Keep surrogate pairs together at the edges of the excerpt.
+    if (/[\uDC00-\uDFFF]/.test(doc.charAt(start))) start--
+    if (/[\uDC00-\uDFFF]/.test(doc.charAt(end))) end++
+    const previous = snippets.at(-1)
+    if (previous && previous[1] >= start) previous[1] = Math.max(previous[1], end)
+    else snippets.push([start, end])
+  }
+  const start = snippets[0][0]
+  const end = snippets[snippets.length - 1][1]
+  const before = start > 0 && doc[start - 1] !== '\n' ? '…' : ''
+  const after = end < doc.length && doc[end] !== '\n' ? '…' : ''
+  return before + snippets.map(([from, to]) => doc.slice(from, to).trim()).join(' … ') + after
 }

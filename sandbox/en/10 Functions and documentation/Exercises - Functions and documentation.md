@@ -3,10 +3,10 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 ## The function index
 
 > [!exercise] Open the functions tab %%event panel:functions%% %%opened geometry.py%%
-> Open [[geometry.py]] and press Ctrl+Cmd+7 (Windows and Linux: Ctrl+Shift+7) for the Functions tab of the right sidebar: the functions of this file are listed in order.
+> Open [[geometry.py]] and press Ctrl+Cmd+7 (Windows and Linux: Ctrl+Shift+7) to open Functions in the right sidebar. Clear the search box, choose This file and find `circle_area` in the list.
 
 > [!exercise] C++ functions %%opened vectors.hpp%%
-> Open [[vectors.hpp]]: the tab lists its functions instead, with the Doxygen comments read as parameters and results. Then have a look at [[use_vectors.cpp]].
+> Leave This file selected and open [[vectors.hpp]]. The list changes to show the functions in that file. Click `dot` to see the parameters and return value from its Doxygen comment. Then open [[use_vectors.cpp]].
 
 > [!exercise] A function with documentation %%file geometry.py re /def rectangle_area\([^)]*\):\s*\n\s+r?"""[^"]*Args:/%%
 > At the end of geometry.py, write `def rectangle_area(w, h):` and an indented `return w * h` on the next line. Right-click the name and choose **Edit Docstring…**. Pick Google, describe the function, width, height and return value, then choose Apply. Open its usage card in Functions.
@@ -27,6 +27,9 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 > [!exercise] Math in documentation %%file geometry.py re /def rectangle_area[^"]*"""[^"]*\$[^$"]+\$/%%
 > Reopen the editor and add `$A = wh$` to the description. For the special case of a square, type `$A = wsr$` one character at a time and watch `sr` expand to a square. Type the dollars yourself. Check the preview and choose Apply.
+
+> [!exercise] Find a function by its parameter description %%re /\btriangle_area\b/%%
+> In Functions, choose All files and search for `geometry.py lengths`. Which function has “lengths” highlighted in its parameter description? Write its name below, then clear the search box.
 
 ## Offline documentation
 

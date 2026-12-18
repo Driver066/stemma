@@ -3,12 +3,16 @@
 The Functions page of the right sidebar lists the functions of the file in front or of the whole folder: Python, Jupyter notebooks, C and C++.
 
 > [!example] Try it
-> 1. Open `geometry.py` and open Functions in the right sidebar: its functions are listed.
-> 2. Set Where to look to All files and search for `area`: names, signatures and documentation are all searched.
-> 3. Click a function to go to its definition; in a notebook, to its cell (try the notebook in folder 09).
-> 4. Open a function to see its usage card: parameters, return values, exceptions and examples apart, with `$...$` in the documentation typeset.
+> 1. Open [[geometry.py]] and select Functions in the right sidebar. Clear the search box and choose This file. The list shows only functions and methods defined in `geometry.py`, including `circle_area` and `triangle_area`.
+> 2. Switch to All files and leave the search box empty. Functions are now grouped by file. Find `dot` under `vectors.hpp`.
+> 3. Search for `radius`. Each result shows its file name. You can find `circle_area` because `radius` appears in its signature and documentation.
+> 4. Click `circle_area` to open its usage card. Look for the parameters, return value, exceptions, example and typeset formula.
+> 5. Click the arrow next to the function name to go to its definition. Then search for `kinetic_energy` and click its arrow to jump to the cell in `energy.ipynb` that defines it.
 
 Docstrings in the Google, NumPy and reStructuredText styles are read, and Doxygen comments in C and C++. `geometry.py` uses the Google and NumPy styles, `vectors.hpp` Doxygen.
+
+> [!tip] See why a function matched
+> In All files, search for `area` and look at the highlighted words in the three descriptions from `geometry.py`. Then search for `geometry.py negative`. The list highlights the file name and shows where the parameter description for `circle_area` says “negative”.
 
 Right-click `circle_area` in `geometry.py` and choose **Edit Docstring…**. Switch from Google to NumPy and compare the usage card and source in the preview. Choose Cancel to leave the file as it was.
 

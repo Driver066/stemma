@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { searchTerms, settingMatches, termRanges } from '../../src/shared/settingsSearch'
+import { settingMatches } from '../../src/shared/settingsSearch'
+import { searchTerms, termRanges } from '../../src/shared/searchTerms'
 
 describe('settingMatches', () => {
   it('finds a setting by its name, its explanation or the titles above it', () => {
@@ -29,6 +30,10 @@ describe('settingMatches', () => {
 })
 
 describe('termRanges', () => {
+  it('keeps offsets in the original text when lowercase takes more space', () => {
+    expect(termRanges('İ Area', ['area', 'i'])).toEqual([[0, 1], [2, 6]])
+  })
+
   it('gives where each word is written, in order, ignoring case', () => {
     expect(termRanges('Format code when pressing Save', ['save', 'code'])).toEqual([
       [7, 11],

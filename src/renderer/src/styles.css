@@ -5178,6 +5178,19 @@ button.link-preview-title:hover { color: var(--accent); }
   max-width: 100%;
 }
 
+.function-item :is(.function-name, .function-signature, .formula-meta) mark {
+  background: var(--search-match);
+  color: var(--text);
+  border-radius: 2px;
+}
+
+.function-signature:has(mark),
+.function-summary:has(mark),
+.function-path {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .function-card-signature,
 .function-example {
   margin: 0 0 6px;

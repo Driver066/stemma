@@ -129,3 +129,33 @@ test('lists the functions of the file being edited, as they are typed', async ()
   await expect(panel()).toContainText('Open a Python, notebook, C or C++ file to list its functions.')
   await panel().getByRole('combobox', { name: 'Where to look' }).selectOption('folder')
 })
+
+test('highlights the matching text in function results, including hits beyond the summary', async () => {
+  await write('maths/geometry.py', [
+    'def circle_area(radius):',
+    '    """圆的面积。',
+    '',
+    '    Args:',
+    '        radius: ' + '很长的说明'.repeat(30) + '半径必须非负。',
+    '    """',
+    '    return 3.14 * radius ** 2'
+  ].join('\n'))
+  await showPanel('functions')
+  const circle = item('circle_area')
+  await search().fill('面积')
+  await expect(circle.locator('.function-summary mark')).toHaveText('面积')
+  await expect(circle.locator('.function-summary')).toHaveText('圆的面积。')
+
+  await search().fill('MATHS/ CirCLE RADIUS 半径')
+  await expect(circle.locator('.function-name mark')).toHaveText('circle')
+  await expect(circle.locator('.function-signature mark')).toHaveText(['circle', 'radius'])
+  await expect(circle.locator('.function-path mark')).toHaveText('maths/')
+  const summary = circle.locator('.function-summary')
+  await expect(summary.locator('mark')).toHaveText(['radius', '半径'])
+  await expect(summary).not.toContainText('很长的说明'.repeat(20))
+  expect(await summary.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+
+  await search().press('Escape')
+  await expect(circle.locator('mark')).toHaveCount(0)
+  await expect(summary).toHaveText('圆的面积。')
+})
