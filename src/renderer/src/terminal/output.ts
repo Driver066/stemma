@@ -9,7 +9,7 @@ export function terminalWriter(terminal: Terminal) {
   let backspaces = 0
   let expected = ''
   let wide = false
-  let corrected = false
+  let extraColumns = 0
   let pending: Promise<void> | undefined
 
   // Keep key presses, echo fragments and their acknowledgements in order
@@ -35,14 +35,6 @@ export function terminalWriter(terminal: Terminal) {
 
   async function render(data: string): Promise<void> {
     while (data) {
-      // A line editor may itself send a second BS for the same key, even
-      // in a later read. We have already made that move. A new Backspace
-      // key, on the other hand, starts the next character's erase.
-      if (corrected) {
-        if (!backspaces && data.startsWith('\b')) data = data.slice(1)
-        corrected = false
-      }
-
       // The echo can be split across PTY reads. Show even a lone BS immediately.
       if (expected) {
         if (data === ' ' && expected === ' \b') {
@@ -52,13 +44,25 @@ export function terminalWriter(terminal: Terminal) {
         if (data.startsWith(expected)) {
           data = data.slice(expected.length)
           await draw(wide ? expected + '\b' : expected)
-          corrected = wide
+          if (wide) extraColumns++
         }
         expected = ''
         continue
       }
 
-      if (!backspaces) break
+      // Count columns across the entire run. The kernel sends one erase
+      // per key, but line editors can send one per column. Once each key
+      // has erased a glyph, any extra erases cover columns we already
+      // moved over, even if the echoes arrived in different reads.
+      if (!data.startsWith('\b')) extraColumns = 0
+      if (!backspaces) {
+        if (!extraColumns) break
+        extraColumns--
+        data = data.slice(1)
+        wide = false
+        expected = ' \b'
+        continue
+      }
       const index = data.search(/[\b\r\n\x1b]/)
       if (index < 0) break
       if (data[index] !== '\b') {
@@ -79,7 +83,7 @@ export function terminalWriter(terminal: Terminal) {
 
   return (data: string, drawn?: () => void): void => {
     // Keep ordinary output on xterm's own write queue.
-    if (!pending && !backspaces && !expected && !corrected) return terminal.write(data, drawn)
+    if (!pending && !backspaces && !expected && !extraColumns) return terminal.write(data, drawn)
     enqueue(async () => {
       await render(data)
       drawn?.()

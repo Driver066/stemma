@@ -50,3 +50,13 @@ it('counts a second erase from the line editor only once at every PTY split', as
   }
   expect(await screen('>嘻', 1, ...output)).toEqual(['>x', 2])
 })
+
+it('handles a run of queued keys whether the program erases characters or columns', async () => {
+  for (const [input, cells] of [['>a嘻', 3], ['>嘻a', 3], ['>嘻嘻', 4]] as const) {
+    for (const count of [2, cells]) {
+      const output = erase.repeat(count) + 'x'
+      expect(await screen(input, 2, output)).toEqual(['>x', 2])
+      expect(await screen(input, 2, ...output)).toEqual(['>x', 2])
+    }
+  }
+})
