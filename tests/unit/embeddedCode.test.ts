@@ -14,8 +14,9 @@ const { languageSupport } = await import('../../src/renderer/src/editor/language
 
 async function note(text: string): Promise<EditorState> {
   const state = EditorState.create({ doc: text, extensions: await languageSupport('markdown') })
+  // Publish the completed tree as a mounted editor would before looking up fences.
   ensureSyntaxTree(state, state.doc.length, 5000)
-  return state
+  return state.update({}).state
 }
 
 describe('the code blocks of a note', () => {
