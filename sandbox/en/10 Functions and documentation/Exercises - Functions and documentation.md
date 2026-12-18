@@ -34,7 +34,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > Press Cmd+Shift+D (View > Documentation) for the documentation panel. The first time it downloads; after that it works offline.
 
 > [!exercise] Look up the name at the cursor %%did docs-lookup in geometry.py%%
-> In geometry.py put the cursor on `pi` in `math.pi` and choose **Python > Show Help for Name at Cursor (pydoc)** in the menu bar.
+> In geometry.py put the cursor on `pi` in `math.pi` and choose **Python > Documentation > Show Help for Name at Cursor (pydoc)** in the menu bar.
 
 > [!exercise] Look up a C++ name %%did docs-lookup in use_vectors.cpp%%
-> In use_vectors.cpp put the cursor on `cout` in `std::cout` and choose **C++ > Look Up Name at Cursor (cppreference)** in the menu bar.
+> In use_vectors.cpp put the cursor on `cout` in `std::cout` and choose **C++ > Documentation > Look Up Name at Cursor (cppreference)** in the menu bar.
