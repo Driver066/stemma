@@ -2,7 +2,30 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2 and 0.13.3 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3 and 0.14.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.14.0 — Python docstrings, pinned function lists, LaTeX colors and PDF annotations
+
+### Writing and reading code
+
+- Right-click a function or class in a Python file or Jupyter code cell and choose **Edit Docstring…**. Parameter names come from the signature. Preview the usage card and Python source side by side, then apply the edit in Google, NumPy or reStructuredText style. Cmd/Ctrl+Z undoes the whole edit.
+- Math snippets work inside `$…$` and `$$…$$` in docstrings. In the dialog, type a single backslash for a LaTeX command. Stemma handles Python escaping when you apply the edit. Python strings now highlight complete TeX commands and ANSI escape sequences.
+- Pin a file or notebook in **Functions** to keep its list beside a report, even after closing the code tab. Search with several words in any order. Matches are highlighted in names, signatures, paths and documentation, with excerpts from longer examples.
+- Hover over a function for its signature and typeset equations, or a variable for its type. You can select text in the card and jump to a definition in another notebook cell.
+- Python completion skips the name being defined. **Open C++** and **Open C** are available together for existing and new offline cppreference downloads. Backspacing over Chinese text in the terminal keeps the cursor aligned.
+
+### LaTeX and PDF
+
+- Under **Settings > Appearance > LaTeX syntax highlighting**, preview and adjust the colors of commands, formulas, reference keys and comments separately for light and dark themes.
+- Both built-in LaTeX export profiles preserve Markdown `==highlights==` on a pale yellow background in the compiled PDF.
+- In a PDF, keep drawing across previous marks with **Pen** or **Highlighter**. Drag **Eraser** across several marks to remove them. Use **Select** to move pen strokes or change a mark’s color.
+
+### Notes, calculations and navigation
+
+- Select readings across one row of a Markdown table and click **Analyze row**. The plot follows the columns from left to right, skipping blanks. Click a summary value to copy it.
+- In calculations, `\sin 30\degree` gives the same result as `\sin 30^\circ`. After inserting a library formula, press Esc to skip the remaining symbols and continue writing.
+- Shift-click or press Shift+↑/↓ to select a range of visible files and folders. In notebooks, Cmd/Ctrl+Z undoes adding an empty cell.
+- Live Preview keeps escaped backticks literal and text stays in place as embedded images refresh. The sandbox learning path shows current exercise counts before you open a note.
 
 ## 0.13.3 — Table editing, measurement analysis and text with math
 
