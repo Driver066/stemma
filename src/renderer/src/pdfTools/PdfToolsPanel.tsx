@@ -197,7 +197,8 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
         const saved = clean.current
         if (pagesRef.current.length === 0) return false
         if (pagesRef.current !== saved.pages) return true
-        if (currentRule.current !== defaultRule && currentRule.current !== savedRule.current) return true
+        if (JSON.stringify(currentRule.current) !== JSON.stringify(savedRule.current)) return true
+        if (currentNames.current.size !== savedNames.current.size) return true
         for (const [id, name] of currentNames.current) {
           if (savedNames.current.get(id) !== name) return true
         }
@@ -579,6 +580,11 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
       if (announce(await window.stemma.pdfTools.saveMany(firstSource()?.folder ?? '', files))) {
         recordEvent('pdf-tools-split')
         savedRule.current = rule
+        // Resetting names or reapplying a rule can remove a saved override.
+        // Keep drafts for groups outside this save dirty until exported.
+        for (const id of savedNames.current.keys()) {
+          if (!editsByGroup.has(id)) savedNames.current.delete(id)
+        }
         for (const { id } of rows) {
           const name = editsByGroup.get(id)
           if (name !== undefined) savedNames.current.set(id, name)
