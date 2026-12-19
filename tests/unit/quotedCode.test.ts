@@ -35,8 +35,8 @@ async function tab(marked: string, shift = false): Promise<string | null> {
   })
 }
 
-async function press(marked: string, command: (view: EditorView) => boolean): Promise<string | null> {
-  let state = await note(marked)
+async function press(marked: string | EditorState, command: (view: EditorView) => boolean): Promise<string | null> {
+  let state = typeof marked === 'string' ? await note(marked) : marked
   const view = {
     get state() {
       return state
@@ -52,6 +52,16 @@ async function press(marked: string, command: (view: EditorView) => boolean): Pr
 }
 
 describe('Enter in a code block in a quote', () => {
+  it('keeps the quote when Enter arrives before the parser reaches the code', async () => {
+    const doc = 'Earlier paragraph.\n\n'.repeat(200) + '> [!note]\n> ```c++\n> int main()'
+    const state = EditorState.create({
+      doc,
+      selection: { anchor: doc.length },
+      extensions: await languageSupport('markdown')
+    })
+    expect(await press(state, continueQuotedCode)).toBe(doc + '\n> |')
+  })
+
   it('keeps the new line in the callout after the opening fence', async () => {
     expect(await enter('> [!note]\n> ```python|')).toBe('> [!note]\n> ```python\n> |')
     expect(await enter('> [!note]\n> ```python|\n> ```')).toBe('> [!note]\n> ```python\n> |\n> ```')
