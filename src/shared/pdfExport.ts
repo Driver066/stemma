@@ -38,6 +38,13 @@ export const PRESET_MARGINS: Record<Exclude<MarginPreset, 'custom'>, Margins> = 
 export const PDF_FONTS = ['sans', 'serif'] as const
 export type PdfFont = (typeof PDF_FONTS)[number]
 
+const PAGE_BREAK = /^(?:\\newpage|\\pagebreak|<div\s[^>]*page-break-(?:after|before)[^>]*>\s*<\/div>)$/i
+
+/** Explicit PDF breaks occupy a line of their own, even between two lines of prose. */
+export function isPageBreak(line: string): boolean {
+  return PAGE_BREAK.test(line.trim())
+}
+
 /** The headings that start a new page: none, each `#`, or each `#` and `##`. */
 export const PAGE_BREAKS = ['none', 'h1', 'h2'] as const
 export type PageBreak = (typeof PAGE_BREAKS)[number]

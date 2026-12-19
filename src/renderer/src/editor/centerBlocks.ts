@@ -17,9 +17,16 @@ const CONTAINERS = new Set(['Document', 'Blockquote', 'BulletList', 'OrderedList
 
 /** The pairs of tags of the centered blocks of a note, in order. */
 export function centerPairs(state: EditorState): [CenterTagAt, CenterTagAt][] {
+  return blockMarkers(state).centers
+}
+
+/** Collect the markers for live preview in one walk, skipping code and other leaf blocks. */
+export function blockMarkers(state: EditorState) {
+  const pageBreaks: { from: number; to: number }[] = []
   const found: CenterTagAt[] = []
   syntaxTree(state).iterate({
     enter(node) {
+      if (node.name === 'PageBreak') pageBreaks.push({ from: node.from, to: node.to })
       if (node.name === 'CenterTag') {
         const tag = readCenterTag(state.sliceDoc(node.from, node.to))
         const parent = node.node.parent
@@ -29,5 +36,5 @@ export function centerPairs(state: EditorState): [CenterTagAt, CenterTagAt][] {
       return CONTAINERS.has(node.name)
     }
   })
-  return pairCenterTags(found)
+  return { centers: pairCenterTags(found), pageBreaks }
 }

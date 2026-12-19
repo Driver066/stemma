@@ -21,6 +21,7 @@ const NAMES = new Set([
   'Link',
   'InlineMath',
   'HorizontalRule',
+  'PageBreak',
   'SetextHeading2'
 ])
 
@@ -89,6 +90,17 @@ describe('Obsidian syntax', () => {
     expect(blocks('> ordinary\n>\n> [!note] x\n> ---')).toEqual(['SetextHeading2:[!note] x\n> ---'])
     expect(blocks('> [!note]\n> > [!tip] t\n> > ---')).toEqual(['HorizontalRule:---'])
     expect(blocks('[!note] not in a quote\n---')).toEqual(['SetextHeading2:[!note] not in a quote\n---'])
+  })
+
+  it('recognizes explicit PDF breaks between lines of prose, outside code, comments and math', () => {
+    const div = '<div style="page-break-after: always;"></div>'
+    expect(nodes(`one\n\\newpage\ntwo\n\\pagebreak\n${div}\n# three`)).toEqual([
+      'PageBreak:\\newpage',
+      'PageBreak:\\pagebreak',
+      `PageBreak:${div}`
+    ])
+    expect(nodes('see \\newpage here\n\\pagebreak here\n\n    \\newpage\n\n~~~\n\\pagebreak\n~~~')).toEqual([])
+    expect(nodes('$$\n\\newpage\n$$\n%%\n\\pagebreak\n%%')).toEqual(['PercentCommentBlock:%%\n\\pagebreak\n%%'])
   })
 
   it('reads block ids at the end of a line', () => {

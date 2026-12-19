@@ -54,7 +54,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 ## Page breaks
 
 > [!exercise] A page break %%re /^\\newpage[ \t]*$/m%%
-> Write `\newpage` on a line of its own below, then export this note to PDF with page breaks only at marks: what comes after the mark starts a new page.
+> Write `\newpage` on its own line between the two paragraphs below. In Live Preview, move the cursor away, then click the “Page break” label to see the mark again. Export this note to PDF with “Only where marked” selected and check that the second paragraph starts on a new page.
 
 This paragraph comes before the page break.
 

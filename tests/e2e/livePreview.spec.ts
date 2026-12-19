@@ -76,6 +76,19 @@ test('shows tasks as boxes that a click ticks, bullets as dots and rules as line
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('- [x] 证明的骨架')
 })
 
+test('shows page break labels and reveals the original marker for editing', async () => {
+  const note = 'first\n\\pagebreak\n\\newpage\n<div style="page-break-before: always;"></div>\nlast line\n'
+  await openNote(note)
+  const labels = panel().locator('.cm-block-label')
+  await expect(labels).toHaveText(['Page break', 'Page break', 'Page break'])
+  await labels.first().click()
+  await expect(panel().locator('.cm-block-marker')).toHaveText('\\pagebreak')
+  await expect(labels).toHaveCount(2)
+  await panel().getByText('last line').click()
+  await expect(labels).toHaveCount(3)
+  expect(await readFile('note.md')).toBe(note)
+})
+
 test('shows tables, in callouts too, and edits their cells in place', async () => {
   await openNote()
   const tables = panel().locator('.cm-table-preview table')

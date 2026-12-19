@@ -22,6 +22,7 @@ import { buildScene, themedPlotColor } from '../../../shared/plot/scene'
 import { sceneSvg, valueTex } from '../../../shared/plot/svg'
 import { buildSolidScene } from '../../../shared/plot/solid'
 import { solidSvg } from '../../../shared/plot/solidDraw'
+import { isPageBreak } from '../../../shared/pdfExport'
 import { symbolLatex } from '../../../shared/symbolic'
 
 /**
@@ -177,17 +178,10 @@ function taskLists(state: StateCore): void {
   }
 }
 
-/**
- * A line that is only `\newpage`, `\pagebreak` or Obsidian's
- * `<div style="page-break-after: always"></div>` starts a new page, also
- * where it ends a paragraph or one follows it.
- */
-const PAGE_BREAK = /^(?:\\newpage|\\pagebreak|<div\s[^>]*page-break-(?:after|before)[^>]*>\s*<\/div>)$/i
-
 function pageBreak(state: StateBlock, startLine: number, _endLine: number, silent: boolean): boolean {
   if (state.sCount[startLine] - state.blkIndent >= 4) return false
-  const text = state.src.slice(state.bMarks[startLine] + state.tShift[startLine], state.eMarks[startLine]).trim()
-  if (!PAGE_BREAK.test(text)) return false
+  const text = state.src.slice(state.bMarks[startLine] + state.tShift[startLine], state.eMarks[startLine])
+  if (!isPageBreak(text)) return false
   if (silent) return true
   const token = state.push('html_block', '', 0)
   token.content = '<div class="page-break"></div>\n'
