@@ -91,6 +91,8 @@ The Links view of the left sidebar (or View > Links) lists, for the note in fron
 - **Outgoing links**: the files it links to;
 - **Unlinked mentions**: notes that name it without a link.
 
+Hold Cmd/Ctrl over a file name in any of these groups to preview the file on the right. Click the preview title to open it. Under Settings > General, Preview links lets you preview on hover alone or turn previews off here too.
+
 Each place reads as the note does: math typeset, bold and highlights shown, links as their text, and the link to the note in front (or the mention of its name) marked in blue. Clicking a place opens that note with the link selected.
 
 - **Search**: the box at the top keeps only the places that have its words; when a note's name has them, all of that note stays. The words found are marked in orange; Esc clears the box.

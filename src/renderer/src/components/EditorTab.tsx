@@ -2,7 +2,7 @@ import { recordEvent } from '../exercises/facts'
 import type { DockviewApi, DockviewPanelApi, IDockviewPanelHeaderProps } from 'dockview-react'
 import { recordCommand } from '../exercises/facts'
 import { BookOpen, CircleHelp, Files, FlaskConical, Globe, Settings, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import type { ContextMenuItem } from '../../../shared/api'
 import { baseName } from '../../../shared/paths'
@@ -10,7 +10,7 @@ import { accelerator } from '../../../shared/shortcuts'
 import { copyPaths, notices, openPathInView, renamePath, revealInTree, trashPaths } from '../fileOps'
 import { viewerFor } from './FileViewers'
 import { useDocumentStatus } from '../hooks'
-import { attachTabPreview } from '../editor/linkPreview'
+import { attachFilePreview } from '../editor/linkPreview'
 import { confirmCloseTabs } from '../editor/unsaved'
 import { motionLevel } from '../motion'
 import { getSettings } from '../settings'
@@ -61,9 +61,9 @@ export function EditorTab({
 
   // The name is typed in the tab itself.
   const [renaming, setRenaming] = useState(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!root.current || !path || renaming || tabLocation !== 'header') return
-    return attachTabPreview(root.current, path, () => api.setActive())
+    return attachFilePreview(root.current, path, () => api.setActive(), 'tab')
   }, [api, path, renaming, tabLocation])
 
   // A tab can be dragged, which would take the presses meant for the field.
