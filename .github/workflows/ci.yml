@@ -11,17 +11,21 @@ concurrency:
 
 jobs:
   test:
-    name: Test (${{ matrix.os }})
+    name: Test (${{ matrix.os }}, shard ${{ matrix.shard }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
+        # Electron tests share window focus and the clipboard. Split files
+        # across runners and keep one Playwright worker on each.
+        shard: [1, 2, 3]
+        include:
+          # Shard 3 currently has the fewest tests. Run the other checks
+          # there once per OS.
+          - shard: 3
+            checks: true
     runs-on: ${{ matrix.os }}
-    # The end-to-end tests run one at a time and keep growing: by December 2026
-    # (525 tests) a passing macOS job took 50 to 66 minutes, so 60 cut off runs
-    # that were passing. 90 leaves room for now; splitting the tests over
-    # several jobs is the next step if passing runs come near it again.
-    timeout-minutes: 90
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,7 +39,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install ipykernel jupyter_client sympy ruff clang-format
       - name: Check OCR regions without downloading model weights
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.checks
         run: |
           python -m pip install numpy pillow opencv-python-headless
           python -m unittest discover -s tests/unit -p '*_test.py'
@@ -61,22 +65,23 @@ jobs:
             "$tool" --version
           done
       - run: npm run typecheck
+        if: matrix.checks
       # The later steps run even when an earlier one fails, to show every failure at once.
       - run: npm test
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.checks }}
       - run: npm run build
         if: ${{ !cancelled() }}
       - name: End-to-end tests
         if: ${{ !cancelled() && runner.os == 'Linux' }}
-        run: xvfb-run -a npx playwright test --trace off
+        run: xvfb-run -a npx playwright test --trace off --shard=${{ matrix.shard }}/3
       - name: End-to-end tests
         if: ${{ !cancelled() && runner.os != 'Linux' }}
-        run: npx playwright test --trace off
+        run: npx playwright test --trace off --shard=${{ matrix.shard }}/3
       - name: Keep the failures
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results-${{ matrix.os }}
+          name: test-results-${{ matrix.os }}-${{ matrix.shard }}
           path: test-results/
           if-no-files-found: ignore
 
