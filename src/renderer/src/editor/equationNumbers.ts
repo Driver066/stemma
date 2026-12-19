@@ -233,7 +233,7 @@ function escaped(before: string): boolean {
 }
 
 /** Kinds of node whose text is not prose, where `\eqref` is not a reference. */
-const NOT_PROSE = /^(?:InlineCode|FencedCode|CodeBlock|InlineMath|BlockMath|HTMLBlock|PercentComment|PercentCommentBlock|FrontMatter|URL|WikiLink|Embed)$/
+const NOT_PROSE = /^(?:InlineCode|FencedCode|CodeBlock|InlineMath|BlockMath|HTMLBlock|PageBreak|PercentComment|PercentCommentBlock|FrontMatter|URL|WikiLink|Embed)$/
 
 function buildReferences(view: EditorView): DecorationSet {
   const { state } = view
@@ -295,7 +295,7 @@ export const equationReferences = [
 ]
 
 /** Kinds of node where nothing is a reference or a label: code, comments and front matter. */
-const UNCHECKED = /^(?:InlineCode|FencedCode|CodeBlock|HTMLBlock|PercentComment|PercentCommentBlock|FrontMatter)$/
+const UNCHECKED = /^(?:InlineCode|FencedCode|CodeBlock|HTMLBlock|PageBreak|PercentComment|PercentCommentBlock|FrontMatter)$/
 
 /**
  * Marks references to a label no formula has, and a label that a formula

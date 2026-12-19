@@ -857,6 +857,7 @@ const NO_COLOR_BLOCKS = new Set([
   'BlockMath',
   'HTMLBlock',
   'CenterTag',
+  'PageBreak',
   'FrontMatter',
   'Table',
   'HorizontalRule',
