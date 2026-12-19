@@ -605,6 +605,11 @@ button {
   direction: rtl;
 }
 
+/* Keep spaces just before the match from moving to the RTL edge of the prefix. */
+.replace-before bdi::after {
+  content: '\200e';
+}
+
 .replace-snippet del,
 .replace-snippet ins {
   flex: 0 1 auto;
