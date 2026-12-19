@@ -68,6 +68,38 @@ test('walks through the stops of a snippet and shows where Tab goes next', async
   expect(await saved()).toBe('Work\n\nstart $\\int_{a}^{b} x^{2} \\, dt$.')
 })
 
+test('counts snippet stops and matrix keys only when they do the requested work', async () => {
+  const keys = ['next-stop', 'previous-stop', 'next-cell', 'next-row', 'leave-environment']
+  await openNote(keys.map((id) => `> [!exercise] ${id} %%key ${id}%%`).join('\n\n') + '\n\nstart')
+  const badges = panel().locator('.cm-exercise-badge')
+  const todo = '○ To do'
+  const done = '✓ Done'
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.type('mk')
+  await expect(content()).toContainText('$□$')
+  await expect(badges).toHaveText([todo, todo, todo, todo, todo])
+
+  await page.keyboard.type('//1')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Shift+Tab')
+  await expect(badges).toHaveText([done, done, todo, todo, todo])
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('dm')
+  await page.keyboard.type('pmat')
+  await page.keyboard.type('1')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('2')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('3')
+  await page.keyboard.press('Shift+Enter')
+  await expect(badges).toHaveText([done, done, done, done, done])
+})
+
 test('writes a block with a matrix, using Tab and Enter for cells and rows', async () => {
   await openNote()
 
