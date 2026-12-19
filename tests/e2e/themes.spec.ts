@@ -140,3 +140,23 @@ test('graph paper rules the paper of notes, not of code', async () => {
   await treeItem('hw1.md').click()
   await expect.poll(() => note.evaluate((node) => getComputedStyle(node).backgroundImage)).toContain('radial-gradient')
 })
+
+test('switching the look for note and LaTeX colors keeps the controls in place', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'light' }))
+  await openAppearance()
+  for (const title of ['Note colors', 'LaTeX syntax highlighting']) {
+    const group = page.locator('.settings-group').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+    const looks = group.getByRole('radiogroup', { name: 'Colors of' })
+    await looks.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    const top = () => looks.evaluate((element) => element.getBoundingClientRect().top)
+    const before = await top()
+    for (const name of ['Dark', 'Light']) {
+      await looks.getByText(name, { exact: true }).click()
+      await expect(looks.getByRole('radio', { name })).toBeChecked()
+      expect(await top(), title).toBeCloseTo(before, 0)
+    }
+    await looks.getByRole('radio', { name: 'Light' }).press('ArrowRight')
+    await expect(looks.getByRole('radio', { name: 'Dark' })).toBeChecked()
+    expect(await top(), title).toBeCloseTo(before, 0)
+  }
+})
