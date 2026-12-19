@@ -1,3 +1,4 @@
+import { showActions } from '../actions'
 import { CornerDownLeft } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { pick } from '../../../shared/formulas/model'
@@ -174,6 +175,11 @@ export function ConstantPanel({ activePath }: ConstantPanelProps) {
         aria-expanded={expanded}
         className="formula-item constant-item"
         data-constant={constant.id}
+        onContextMenu={(event) => void showActions(event, [
+          { label: t('constants.insert'), run: () => insert(constant) },
+          { label: t('ctx.number'), run: () => copy(plainNumber(constant, figures)) },
+          { label: t('ctx.quantity'), run: () => copy([plainNumber(constant, figures), constant.unit].filter(Boolean).join(' ')) }
+        ])}
         onClick={() => {
           setSelected(constant.id)
           setOpen(expanded ? null : constant.id)

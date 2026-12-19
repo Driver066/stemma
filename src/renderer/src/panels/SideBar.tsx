@@ -6,7 +6,7 @@ import { ALL_PANELS, DEFAULT_PANEL_LAYOUT, draftOf, isHidden, panelKind, sideOf 
 import type { PanelId, Side, ViewPanelId } from '../../../shared/panels'
 import type { ContextMenuItem } from '../../../shared/api'
 import { t, useLocale } from '../i18n'
-import { ClearButton, SaveButton, useEmpty } from '../drafts/DraftActions'
+import { ClearButton, SaveButton, saveAs, useEmpty } from '../drafts/DraftActions'
 import { DRAFT_TABS } from '../drafts/tabs'
 import type { DraftPageHandle, DraftTab } from '../drafts/types'
 import { barPanels, hasPanel, panelInfo } from './panels'
@@ -159,6 +159,14 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
   const other: Side = side === 'left' ? 'right' : 'left'
   const menu = async (panel: PanelId | null): Promise<void> => {
     const items: ContextMenuItem[] = []
+    const draft = panel && draftTab(panel)?.draft
+    if (draft) {
+      items.push(
+        { id: 'save', label: t('drafts.saveAs'), enabled: !draft.isEmpty() },
+        { label: t('drafts.clear'), enabled: !draft.isEmpty(), items: [{ id: 'clear', label: t('ctx.clear') }] },
+        { type: 'separator' }
+      )
+    }
     if (panel !== null) {
       items.push(
         { id: 'move', label: t(other === 'right' ? 'panels.moveRight' : 'panels.moveLeft') },
@@ -176,7 +184,9 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
     })
     items.push({ id: 'reset', label: t('panels.reset') })
     const chosen = await window.stemma.showContextMenu(items)
-    if (chosen === 'move' && panel) panels.move(panel, other, null)
+    if (chosen === 'save' && draft) void saveAs(draft)
+    else if (chosen === 'clear' && draft) draft.reset()
+    else if (chosen === 'move' && panel) panels.move(panel, other, null)
     else if (chosen === 'hide' && panel) {
       panels.setHidden(panel, true)
       recordEvent(`panel-hidden:${panel}`)

@@ -20,6 +20,21 @@ export function openPdfTools(paths: string[] = []): void {
   opener?.(paths)
 }
 
+/** A menu can open a PDF whose visible annotations are still waiting for the save timer. */
+const pending = new Map<string, () => Promise<void>>()
+export function registerPdfFlush(path: string, flush: () => Promise<void>): () => void {
+  pending.set(path, flush)
+  return () => {
+    if (pending.get(path) === flush) pending.delete(path)
+  }
+}
+
+export async function openSavedPages(paths: string[]): Promise<void> {
+  const current = opener
+  await Promise.all(paths.map((path) => pending.get(path)?.()))
+  if (current === opener) openPdfTools(paths)
+}
+
 /** The toolbox tabs open, by tab id: whether each has pages put together and not saved. */
 const toolboxes = new Map<string, () => boolean>()
 

@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  duplicateFile,
   listDir,
   MAX_FILE_BYTES,
   readTextFile,
@@ -171,4 +172,14 @@ describe('writeTextFile', () => {
     })
     expect(await fs.readFile(path.join(base, 'secret.txt'), 'utf8')).toBe('outside')
   })
+})
+
+it('duplicates saved bytes exclusively, preserving a drawing suffix and rejecting outside files', async () => {
+  const name = 'notes/map.excalidraw.md'
+  const bytes = Buffer.from([0, 255, 10])
+  await fs.writeFile(path.join(root, name), bytes)
+  const copies = await Promise.all([duplicateFile(root, name, 'copy'), duplicateFile(root, name, 'copy')])
+  expect(new Set(copies)).toEqual(new Set(['notes/map copy.excalidraw.md', 'notes/map copy 2.excalidraw.md']))
+  for (const copy of copies) expect(await fs.readFile(path.join(root, copy))).toEqual(bytes)
+  await expect(duplicateFile(root, '../secret.txt', 'copy')).rejects.toThrow()
 })

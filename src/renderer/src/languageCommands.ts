@@ -27,6 +27,7 @@ import { describeError } from './errors'
 import { notices, openPath, toasts } from './fileOps'
 import { t } from './i18n'
 import { buildOf, stopBuild } from './latex/builds'
+import { exportPython } from './notebook/export'
 import { notebookCommand } from './notebook/commands'
 import { showInPdf } from './latex/sync'
 import { showPanel } from './run/runs'
@@ -599,7 +600,10 @@ async function run(command: string, target: CommandTarget): Promise<void> {
   if (path === null || language === null) return
   switch (action) {
     case 'nb':
-      if (isNotebookAction(argument) && !notebookCommand(argument, target.tabId, path)) notices.publish(t('langMenu.nb.noCell'))
+      if (isNotebookAction(argument) && !notebookCommand(argument, target.tabId, path)) {
+        if (argument === 'export-python') await exportPython(path)
+        else notices.publish(t('langMenu.nb.noCell'))
+      }
       return
     case 'insert': {
       const kind = fileKind(path)

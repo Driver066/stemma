@@ -170,3 +170,10 @@ describe('searchText', () => {
     expect(result).toEqual({ matches: [], truncated: false })
   })
 })
+
+it('limits matches and replacements to the selected folder and its descendants', async () => {
+  await write('notes-old/news.md', 'Newton')
+  await write('notes/lab/news.md', 'Newton')
+  const result = await searchText(root, 'Newton', undefined, { folder: 'notes', options: { every: true, replace: 'Hooke' } })
+  expect(result.matches.map((match) => match.path).sort()).toEqual(['notes/hw1.md', 'notes/lab/news.md'])
+})

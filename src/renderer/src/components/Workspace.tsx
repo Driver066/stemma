@@ -12,7 +12,11 @@ import type { TabsHandle } from '../fileOps'
 import { useDarkTheme } from '../theme'
 import { t, useLocale } from '../i18n'
 import { EditorPanel } from './EditorPanel'
-import { EditorTab } from './EditorTab'
+import { showActions } from '../actions'
+import { openBrowserTab } from '../browser/tabs'
+import { openPath } from '../fileOps'
+import { pageCommands } from '../pageCommands'
+import { closedTabs, EditorTab, type ClosedTab } from './EditorTab'
 import { ModeButton } from './ModeButton'
 import { ImagePanel, PdfPanel, viewerFor } from './FileViewers'
 import { NotebookPanel, setNotebookWorkspace } from '../notebook/NotebookPanel'
@@ -103,6 +107,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
   const apiRef = useRef<DockviewApi | null>(null)
   const disposers = useRef<Array<() => void>>([])
   const dark = useDarkTheme()
+  const closed = useRef<ClosedTab[]>([])
 
   const saveLayout = useRef<() => void>(() => undefined)
 
@@ -343,6 +348,9 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
         return id
       },
       movePath(from, to) {
+        for (const tab of closed.current) {
+          if ('path' in tab) tab.path = pathAfterMove(tab.path, from, to) ?? tab.path
+        }
         navigationHistory.movePath(from, to)
         for (const panel of apiRef.current?.panels ?? []) {
           const current = pathOf(panel)
@@ -412,7 +420,42 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
       openInGroup(path, api.panels.length > 0 ? event.group : undefined, event.index)
     })
 
+    // Only user closes go on the stack. Replacing a tab on navigation and
+    // removing a file from disk also remove panels from Dockview.
+    const remember = closedTabs.subscribe((tab) => {
+      closed.current.push(tab)
+      if (closed.current.length > 30) closed.current.shift()
+    })
+    const reopen = async (): Promise<void> => {
+      while (closed.current.length) {
+        const last = closed.current.pop()!
+        if ('url' in last) {
+          openBrowserTab(last.url)
+          return
+        }
+        if ((await window.stemma.fs.mtime(last.path)) !== null && apiRef.current === api) {
+          openPath(last.path)
+          return
+        }
+      }
+    }
+    const barMenu = (event: MouseEvent): void => {
+      const target = event.target as Element
+      if (!target.closest('.workspace .dv-tabs-and-actions-container, .workspace .watermark') || target.closest('.dv-tab, button, input')) return
+      void showActions(event, [
+        { label: t('menu.newFile'), run: () => pageCommands.publish('new-file') },
+        { label: t('menu.newBrowserTab'), run: () => pageCommands.publish('new-browser-tab') },
+        null,
+        { label: t('ctx.reopen'), enabled: closed.current.length > 0, run: reopen }
+      ])
+    }
+    document.addEventListener('contextmenu', barMenu)
     disposers.current = [
+      remember,
+      () => {
+        document.removeEventListener('contextmenu', barMenu)
+        apiRef.current = null
+      },
       () => dragSubscription.dispose(),
       () => dropSubscription.dispose(),
       () => layoutSubscription.dispose(),

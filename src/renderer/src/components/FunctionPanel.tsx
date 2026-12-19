@@ -1,3 +1,4 @@
+import { showActions } from '../actions'
 import { ArrowRight, FileSearch, Pin } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { FileFunctions } from '../../../shared/api'
@@ -6,7 +7,7 @@ import { functionSourceOf, functionsOf } from '../../../shared/functions'
 import type { FunctionEntry } from '../../../shared/functions'
 import { baseName } from '../../../shared/paths'
 import { searchTerms, termRanges } from '../../../shared/searchTerms'
-import { documentText, subscribeStatus } from '../editor/registry'
+import { documentText, editorViewAt, subscribeStatus } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
 import { recordEvent } from '../exercises/facts'
 import { useFolderFunctions } from '../functions'
@@ -281,6 +282,21 @@ export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelP
               aria-expanded={expanded}
               className="formula-item function-item"
               data-function={entry.qualifiedName}
+              onContextMenu={(event) => {
+                const view = activePath ? editorViewAt(activePath) : undefined
+                void showActions(event, [
+                  { label: t('functions.goTo'), run: () => go(result) },
+                  { label: t('ctx.signature'), run: () => navigator.clipboard.writeText(entry.signature) },
+                  { label: t('ctx.documentation'), run: () => { setOpen(result.key); setSelected(result.key) } },
+                  { label: t('ctx.call'), enabled: !!view, run: () => {
+                    if (!view) return
+                    const call = entry.qualifiedName + '()'
+                    const { from, to } = view.state.selection.main
+                    view.dispatch({ changes: { from, to, insert: call }, selection: { anchor: from + call.length - 1 }, userEvent: 'input' })
+                    view.focus()
+                  } }
+                ])
+              }}
               onClick={() => {
                 setSelected(result.key)
                 setOpen(expanded ? null : result.key)

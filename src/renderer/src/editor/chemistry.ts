@@ -86,11 +86,11 @@ function element(tag: string, className: string, html?: string): HTMLElement {
 }
 
 /** The formula as written, without the count in front. */
-function formulaOf(species: Species): string {
+export function formulaOf(species: Species): string {
   return species.text.slice(species.coefficientTo - species.from).trim()
 }
 
-function massLine(species: Species): string {
+export function massLine(species: Species): string {
   const mass = massNumberText(molarMass(species.atoms))
   return hasEstimatedMass(species.atoms) ? `≈ ${mass}` : mass
 }

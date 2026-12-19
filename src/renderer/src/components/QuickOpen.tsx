@@ -11,6 +11,8 @@ import { t, useLocale } from '../i18n'
 import { vaultConfig } from '../links/obsidianConfig'
 import { recentFiles } from '../links/recentFiles'
 import { useSettings } from '../settings'
+import { showActions } from '../actions'
+import { linkActions } from '../fileActions'
 import { revealInTree } from '../fileOps'
 import { matchKey, moveKeys, replaceInFiles, undoReplace } from '../search/replaceInFiles'
 import type { ReplacedFile, ReplaceTarget } from '../search/replaceInFiles'
@@ -21,6 +23,7 @@ import { showKeys } from '../../../shared/shortcuts'
 import { paletteMode } from '../../../shared/commandSearch'
 
 interface QuickOpenProps {
+  folder?: string
   onClose(): void
   onOpenFile(path: string, target?: RevealTarget): void
   /** Opens the settings where folders are left out of search. */
@@ -83,7 +86,7 @@ const FILE_LIMIT = 12
  * The search box that drops down from the title bar. It finds files by
  * name or path and lines of text inside files, and opens what is chosen.
  */
-export function QuickOpen({ onClose, onOpenFile, onOpenSettings, onSwitchToPalette, contents: contentsOnly = false, replace = false }: QuickOpenProps) {
+export function QuickOpen({ folder, onClose, onOpenFile, onOpenSettings, onSwitchToPalette, contents: contentsOnly = false, replace = false }: QuickOpenProps) {
   useLocale()
   const contents = contentsOnly || replace
   const [replacing, setReplacing] = useState(replace)
@@ -105,7 +108,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, onSwitchToPalet
   // Where the keyboard was when the box opened, for the command palette to give it back to.
   const opener = useRef<Element | null>(document.activeElement)
   const replaceRef = useRef<HTMLInputElement>(null)
-  const [filter, setFilter] = useState<Filter>(lastKind)
+  const [filter, setFilter] = useState<Filter>(folder ? 'all' : lastKind)
   const setKind = (next: Filter): void => {
     if (next !== 'folders') lastKind = next
     setFilter(next)
@@ -199,7 +202,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, onSwitchToPalet
     if (needle.length < minimum || folderMode || problem !== null) return
     let current = true
     const timer = setTimeout(() => {
-      void window.stemma.fs.search(needle, { exclude: excludeKey.split('\n'), kind, options: JSON.parse(optionsKey) as SearchMatchOptions }).then(
+      void window.stemma.fs.search(needle, { folder, exclude: excludeKey.split('\n'), kind, options: JSON.parse(optionsKey) as SearchMatchOptions }).then(
         (result) => {
           if (current) setText({ query: textKey, ...result })
         },
@@ -210,7 +213,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, onSwitchToPalet
       current = false
       clearTimeout(timer)
     }
-  }, [needle, minimum, kind, excludeKey, folderMode, problem, optionsKey, textKey])
+  }, [folder, needle, minimum, kind, excludeKey, folderMode, problem, optionsKey, textKey])
   // A new search starts with every match in it again; a new replacement text keeps what was left out.
   const matchingKey = JSON.stringify(options)
   useEffect(() => {
@@ -343,6 +346,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, onSwitchToPalet
         data-replacing={replacing || undefined}
         onMouseDown={(event) => event.stopPropagation()}
       >
+        {folder && <div className="quick-open-heading">{t('ctx.scope', { folder })}</div>}
         <div className="quick-open-field">
           {contents && (
             <button
@@ -539,12 +543,21 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, onSwitchToPalet
                 <div
                   id={`quick-open-${index}`}
                   className="quick-open-item"
+                  onContextMenu={(event) => {
+                    if (result.kind === 'folder') return
+                    const entries = result.kind === 'file'
+                      ? linkActions(result.path, at ? { line: at.line, column: (at.column ?? 1) - 1 } : undefined)
+                      : linkActions(result.match.path, result.match)
+                    void showActions(event, entries.map((entry) => entry && 'run' in entry ? {
+                      ...entry, run: () => { onClose(); return entry.run() }
+                    } : entry))
+                  }}
                   role="option"
                   aria-selected={index === active}
                   // Chosen on press, before the input loses focus and closes the box.
                   onMouseDown={(event) => {
                     event.preventDefault()
-                    choose(result)
+                    if (event.button !== 2) choose(result)
                   }}
                   onMouseMove={(event) => {
                     setActive(index)

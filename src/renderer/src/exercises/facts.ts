@@ -35,9 +35,9 @@ export function changed(): void {
   })
 }
 
-function push(list: Done[], id: string): void {
-  if (list.some((done) => done.id === id && done.file === front)) return
-  list.push({ id, file: front })
+function push(list: Done[], id: string, file = front): void {
+  if (list.some((done) => done.id === id && done.file === file)) return
+  list.push({ id, file })
   changed()
 }
 
@@ -47,8 +47,8 @@ export function recordKey(id: string): void {
 }
 
 /** A command of the menus was carried out. */
-export function recordCommand(id: string): void {
-  push(commands, id)
+export function recordCommand(id: string, path?: string): void {
+  push(commands, id, path === undefined ? front : exerciseBaseName(path))
 }
 
 /** Something else that an exercise may ask for happened, such as a link preview shown. */

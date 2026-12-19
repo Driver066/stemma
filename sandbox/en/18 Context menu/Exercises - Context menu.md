@@ -54,6 +54,9 @@ print("run from the right-click menu")
 
 ## Tabs
 
+> [!exercise] Check history without switching tabs %%did file-history in Context menu practice.md%%
+> Cmd-click [[Context menu practice]] and return to these exercises. Right-click the other tab and choose File History… Check that the dialog names Context menu practice.md. You can finish even without snapshots.
+
 > [!exercise] Rename on the tab %%file menu_demo2.py%%
 > Right-click the tab of menu_demo.py > Rename…, change it to `menu_demo2.py` and press Enter: the name in the file tree changes with it. You may rename it back afterwards: the exercise is remembered.
 

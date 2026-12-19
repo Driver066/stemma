@@ -1,3 +1,15 @@
+import { checkReaction } from '../../../shared/chemistry/check'
+import { chemGroups, parseReaction } from '../../../shared/chemistry/reaction'
+import { parseSpecies } from '../../../shared/chemistry/formula'
+import { findWikiLinks, resolveWikiTarget, lineOfSubpath } from '../../../shared/links'
+import { sendCalculation, sendCode, sendPlot } from '../drafts/send'
+import { openBeside } from '../fileActions'
+import { revealInTree } from '../fileOps'
+import { workspaceFiles } from '../links/fileIndex'
+import { formulaOf, massLine } from './chemistry'
+import { notePath } from './notePath'
+import { copyFormula } from './pictures'
+import { documentText } from './registry'
 import { EditorSelection } from '@codemirror/state'
 import type { EditorState, Text, TransactionSpec } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
@@ -7,6 +19,8 @@ import { BACKGROUND_ENTRIES, calloutEntries, HTML_STYLES, formatEntry, labelIn, 
 import type { MessageKey } from '../../../shared/i18n'
 import { EDITING_MODES } from '../../../shared/settings'
 import type { NoteWidth } from '../../../shared/settings'
+import type { NotebookAction } from '../../../shared/languageMenu'
+import type { CellType } from '../../../shared/notebook'
 import { MATRIX_MENU, SYMBOLIC_COMMANDS, symbolicEntry } from '../../../shared/languageMenu'
 import { accelerator, keysOf, toAccelerator } from '../../../shared/shortcuts'
 import { TABLE_CHANGES } from '../../../shared/tableFormat'
@@ -271,32 +285,72 @@ function noteContext(menu: Menu, view: EditorView, inDraft: boolean): void {
   if (link) {
     menu.item(t('editorMenu.openLink'), () => followLinkAt(view, link.from, link.to))
     menu.item(t('editorMenu.openLinkNewTab'), () => followLinkAt(view, link.from, link.to, true))
+    const written = state.sliceDoc(link.from, link.to)
+    const [wiki] = findWikiLinks(written)
+    if (wiki) {
+      menu.item(t('ctx.copyLink'), () => void navigator.clipboard.writeText(written))
+      const path = resolveWikiTarget(wiki.target, state.facet(notePath)(), workspaceFiles())
+      if (path) {
+        menu.item(t('outline.openBeside'), async () => {
+          const text = wiki.heading ? documentText(path) ?? await window.stemma.fs.read(path).then((file) => file.content, () => '') : ''
+          const line = wiki.heading && text ? lineOfSubpath(text, wiki.heading) : null
+          openBeside(path, line ? { line } : undefined)
+        })
+        menu.item(t('tabMenu.showInTree'), () => revealInTree(path, 'file'))
+      }
+    }
   }
 
   const context = contextAt(state, head)
   if (context.math) {
+    const { from, to } = context.math
+    const latex = state.sliceDoc(from, to).replace(/\n[ \t]*(?:>[ \t]?)+/g, '\n').trim()
+    const groups = chemGroups(state.sliceDoc(from, to)).filter((group) => group.command === 'ce')
+    const group = groups.find((g) => head >= from + g.from && head <= from + g.to) ?? (groups.length === 1 ? groups[0] : null)
+    if (group) {
+      const result = checkReaction(group.text)
+      if (result?.edits) {
+        const changes = result.edits.map((change) => ({
+          from: from + group.from + change.from, to: from + group.from + change.to, insert: change.insert
+        }))
+        menu.item(t('chem.balance'), () => {
+          if (view.state.doc === state.doc) view.dispatch({ changes, userEvent: 'input' })
+        })
+      }
+      const species = parseReaction(group.text)?.sides.flat() ?? [parseSpecies(group.text)]
+      menu.submenu(t('ctx.mass'), (inner) => {
+        for (const part of species) {
+          if (!part || part.electron || part.isotope) continue
+          const mass = massLine(part) + ' g/mol'
+          inner.item(formulaOf(part) + '   ' + mass, () => void navigator.clipboard.writeText(mass))
+        }
+      })
+      menu.separator()
+    }
     menu.item(t('menu.evaluateMath'), command('evaluate-math'), { accelerator: keys('evaluate-math') })
     menu.item(t('menu.sigfigs'), command('toggle-sigfigs'), {
       checked: countsSignificantFigures(state.sliceDoc(0, Math.min(state.doc.length, FRONT_MATTER_READ)))
     })
     menu.submenu(t('menu.symbolic'), symbolic)
     menu.item(t('menu.plotMath'), command('plot-math'), { accelerator: keys('plot-math') })
+    menu.item(t('ctx.copyLatex'), () => void navigator.clipboard.writeText(latex))
+    menu.item(t('ctx.formulaImage'), () => copyFormula(latex))
+    menu.item(t('ctx.calculator'), () => sendCalculation(latex))
+    menu.item(t('ctx.plot'), () => sendPlot(latex))
   }
 
   const block = context.mode === 'code' ? codeBlockAt(state, head) : null
-  if (block) {
-    // The draft's code is not run: the scratchpad has a code draft for that.
-    if (block.language && !inDraft) menu.item(t('editorMenu.runBlock'), command('run'), { accelerator: toAccelerator(keysOf('run', platform)[0]) })
-    const language = block.language === 'python' ? 'python' : block.language === 'cpp' || block.language === 'c' ? 'cpp' : null
-    if (language) {
-      const name = docsNameAt(state, language)
-      if (name) {
-        const docsLanguage = block.language === 'c' ? 'c' : language
-        menu.item(t('editorMenu.lookUp', { name: shortName(name) }), () => lookUpName(name, docsLanguage, block.code))
-      }
-      // The draft is no file, whose folder a formatter would read its settings from.
-      if (!inDraft) menu.item(t('menu.formatCode'), command('format-code'), { accelerator: keys('format-code') })
+  if (block?.language) {
+    const lang = block.language
+    if (!inDraft) {
+      menu.item(t('editorMenu.runBlock'), command('run'), { accelerator: toAccelerator(keysOf('run', platform)[0]) })
+      menu.item(t('run.checkBlock'), command('check'))
     }
+    menu.item(t('ctx.code'), () => sendCode(block.code, lang))
+    const language = lang === 'python' ? 'python' : 'cpp'
+    const name = docsNameAt(state, language)
+    if (name) menu.item(t('editorMenu.lookUp', { name: shortName(name) }), () => lookUpName(name, lang, block.code))
+    if (!inDraft) menu.item(t('menu.formatCode'), command('format-code'), { accelerator: keys('format-code') })
   }
 
   if (!block && inTableRow(state)) menu.submenu(t('langMenu.md.table'), (inner) => tableChanges(inner, view))
@@ -363,19 +417,42 @@ function docItem(menu: Menu, view: EditorView): void {
   if (target) menu.item(t('doc.edit'), () => docRequests.publish({ view, original, target }))
 }
 
-/** Notebook cells have no file-level run or format commands. */
-export const cellDocMenu = EditorView.domEventHandlers({
-  contextmenu(event, view) {
-    const menu = new Menu()
-    docItem(menu, view)
-    if (!menu.items.length) return false
-    event.preventDefault()
+/** The cell that was clicked stays the target, including when the menu was opened on its gutter. */
+export function showCellMenu(view: EditorView | undefined, kind: CellType, index: number, count: number, run: (action: NotebookAction) => void): void {
+  const menu = new Menu()
+  const add = (to: Menu, action: NotebookAction, enabled = true) =>
+    to.item(t(`langMenu.nb.${action}`), () => run(action), { enabled })
+  if (view && kind === 'code') docItem(menu, view)
+  add(menu, 'run')
+  add(menu, 'run-above', index > 0)
+  add(menu, 'run-to-here')
+  add(menu, 'run-below')
+  menu.separator()
+  menu.submenu(t('ctx.insertCell'), (inner) => {
+    add(inner, 'insert-code-above')
+    add(inner, 'insert-code-below')
+    add(inner, 'insert-markdown-above')
+    add(inner, 'insert-markdown-below')
+  })
+  menu.submenu(t('ctx.cellType'), (inner) => {
+    add(inner, 'to-code', kind !== 'code')
+    add(inner, 'to-markdown', kind !== 'markdown')
+    add(inner, 'to-raw', kind !== 'raw')
+  })
+  add(menu, 'split', !!view)
+  add(menu, 'merge-above', index > 0)
+  add(menu, 'merge-below', index < count - 1)
+  add(menu, 'move-up', index > 0)
+  add(menu, 'move-down', index < count - 1)
+  if (view) {
     menu.separator()
     clipboard(menu, view)
-    void window.stemma.showContextMenu(menu.done()).then((id) => menu.run(id))
-    return true
   }
-})
+  menu.separator()
+  if (kind === 'code') add(menu, 'clear-cell')
+  add(menu, 'delete')
+  void window.stemma.showContextMenu(menu.done()).then((id) => menu.run(id))
+}
 
 function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   const { view, kind } = target
@@ -390,6 +467,9 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
     menu.item(t(state.selection.main.empty ? 'editorMenu.runLine' : 'editorMenu.runSelection'), command('lang:run-selection'))
   }
   menu.item(t('editorMenu.runFile'), command('run'), { accelerator: keys('run') })
+  menu.item(t(kind === 'python' ? 'langMenu.python.check' : 'langMenu.cpp.check'), command('check'), { accelerator: keys('check') })
+  menu.item(t('langMenu.runInTerminal'), command('lang:run-terminal'))
+  menu.item(t('langMenu.runWithCommand'), command('lang:run-command'))
   menu.separator()
   menu.item(t('langMenu.toggleComment'), command('lang:toggle-comment'), { accelerator: keys('toggle-comment') })
   menu.item(t(kind === 'python' ? 'langMenu.format.python' : 'langMenu.format.cpp'), command('format-code'), { accelerator: keys('format-code') })
@@ -403,9 +483,17 @@ function latexMenu(menu: Menu, target: EditorMenuTarget): void {
   const name = docsNameAt(view.state, 'latex')
   if (name) menu.item(t('editorMenu.texdoc', { name: shortName(name) }), command('docs-lookup'))
   menu.item(t('langMenu.tex.build'), command('run'), { accelerator: keys('tex-build') })
+  menu.item(t('langMenu.tex.stop'), command('lang:tex-stop'))
+  menu.item(t('langMenu.tex.log'), command('lang:tex-log'))
   menu.item(t('langMenu.tex.sync'), command('lang:tex-sync'), { accelerator: keys('tex-sync') })
   menu.separator()
   const apply = (id: string): (() => void) => edit(view, (state) => applyFormatById(state, id, 'latex'))
+  menu.submenu(t('langMenu.tex.environments'), (inner) => {
+    for (const id of ['tex.environment', 'tex.itemize', 'tex.enumerate', 'tex.figure', 'tex.table', 'tex.tabular', 'tex.theorem', 'tex.proof']) inner.item(entryLabel(id), apply(id))
+  })
+  menu.submenu(t('langMenu.tex.references'), (inner) => {
+    for (const id of ['tex.label', 'tex.ref', 'tex.eqref', 'tex.cite']) inner.item(entryLabel(id), apply(id))
+  })
   const texts = ['tex.bold', 'tex.italic', 'tex.underline', 'tex.emph', 'tex.mono']
   if (!view.state.selection.main.empty) for (const id of texts) menu.item(entryLabel(id), apply(id))
   else menu.submenu(t('editorMenu.format'), (inner) => texts.forEach((id) => inner.item(entryLabel(id), apply(id))))
@@ -461,6 +549,9 @@ function viewChoices(menu: Menu, target: EditorMenuTarget): void {
   const settings = getSettings()
   if (isProse(target.kind)) {
     widths(menu)
+    menu.separator()
+    menu.item(t('menu.focusMode'), () => void updateSettings({ focusMode: !settings.focusMode }), { checked: settings.focusMode })
+    menu.item(t('menu.typewriterScroll'), () => void updateSettings({ typewriterScroll: !settings.typewriterScroll }), { checked: settings.typewriterScroll })
     menu.separator()
   }
   if (target.kind === 'markdown' && target.tabId !== null) {
@@ -545,7 +636,7 @@ export async function showEditorMenu(target: EditorMenuTarget): Promise<void> {
 export const rightClickPlacesCursor: Extension = EditorView.domEventHandlers({
   mousedown(event, view) {
     const target = event.target as HTMLElement | null
-    if (event.button !== 2 || target?.closest('input, textarea, select')) return false
+    if (event.button !== 2 || target?.closest('input, textarea, select, .cm-embed-image')) return false
     // Fields of their own inside the text, such as the note's title, keep their own ways.
     const editable = target?.closest('[contenteditable]:not([contenteditable="false"])')
     if (editable && editable !== view.contentDOM) return false
