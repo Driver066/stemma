@@ -142,8 +142,12 @@ test('pastes a ChemDraw drawing as a CDX file', async () => {
     ])
   }, process.platform)
   await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+V`)
-  await expect.poll(() => read('chem.md')).toMatch(/^From ChemDraw:!\[\[Structure \d{14}\.cdx\]\]\n/)
-  const name = /Structure \d{14}\.cdx/.exec(await read('chem.md'))![0]
+  // Wait for the paste first, then let autosave replace the file before reading it on Windows.
+  await expect(note.locator('.cm-content')).toContainText(/Structure \d{14}\.cdx/, { timeout: 30_000 })
+  await expect(note).toHaveAttribute('data-save-state', 'saved', { timeout: 15_000 })
+  const text = await read('chem.md')
+  expect(text).toMatch(/^From ChemDraw:!\[\[Structure \d{14}\.cdx\]\]\n/)
+  const name = /Structure \d{14}\.cdx/.exec(text)![0]
   const saved = await fs.readFile(path.join(workspace, name))
   expect(saved.subarray(0, 8).toString('latin1')).toBe('VjCD0100')
 })

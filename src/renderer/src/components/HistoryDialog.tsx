@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { historyKindOf } from '../../../shared/historyKinds'
 import { canKeepHistory } from '../fileActions'
 import { updateSettings, useSettings } from '../settings'
@@ -48,15 +48,17 @@ export function HistoryDialog({ path, onClose, onOpenFile }: HistoryDialogProps)
   const [error, setError] = useState<string | null>(null)
   const filePath = shown.kind === 'file' ? shown.path : null
 
-  useEffect(() => {
+  // Handle Escape from the first paint, before the still-focused editor can consume it.
+  useLayoutEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         event.preventDefault()
+        event.stopPropagation()
         onClose()
       }
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [onClose])
 
   // The files with snapshots that are no longer in the workspace.
