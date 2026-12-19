@@ -88,6 +88,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'pdf-find',
   'pdf-marks',
   'pdf-select',
+  'pdf-lasso',
   'pdf-erase',
   'pdf-invert',
   'pdf-bookmarks',

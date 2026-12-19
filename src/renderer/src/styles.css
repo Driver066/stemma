@@ -4723,7 +4723,92 @@ button.link-preview-title:hover { color: var(--accent); }
 }
 
 .pdf-panel[data-tool='select'] .annotationEditorLayer.inkEditing {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.pdf-ink-lasso {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 100002;
+  pointer-events: none;
+  fill: rgb(0 96 223 / 9%);
+  fill-rule: evenodd;
+  stroke: #0060df;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 3;
+}
+
+.pdf-panel .annotationEditorLayer.pdf-grouped .inkEditor.selectedEditor {
+  border-color: rgb(0 96 223 / 22%);
+}
+
+.pdf-panel .annotationEditorLayer.pdf-grouped .inkEditor.selectedEditor :is(.resizers, .editToolbar) {
+  display: none;
+}
+
+.pdf-ink-group {
+  position: absolute;
+  z-index: 100002;
+  outline: 2px solid #0060df;
+  border-radius: 3px;
+  background: rgb(0 96 223 / 6%);
+  touch-action: none;
+  cursor: move;
+}
+
+.pdf-ink-group-bar {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding-left: 10px;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+  background: var(--surface);
+  color: var(--text);
+  font: 500 13px/1 var(--font-ui);
   cursor: default;
+  user-select: none;
+}
+
+.pdf-ink-group-bar.above {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.pdf-ink-group-bar.align-left {
+  left: 0;
+  right: auto;
+}
+
+.pdf-ink-group-bar button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+}
+
+.pdf-ink-group-bar button:hover {
+  background: var(--hover);
+}
+
+.pdf-ink-group-bar button::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  mask: center / contain no-repeat;
 }
 
 .pdf-panel[data-tool='eraser'] .annotationEditorLayer.inkEditing {

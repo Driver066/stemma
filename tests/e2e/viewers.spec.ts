@@ -350,6 +350,152 @@ test('draws over a pen mark without a stray line and moves it only with Select',
   expect(await keptAt(marks, second)).toBe(true)
 })
 
+test('lassos pen strokes, moves them together and deletes the group after reopening', async () => {
+  const file = path.join(workspace, 'lasso.pdf')
+  await fs.writeFile(file, pdf(['Momentum']))
+  const viewer = page.locator('.pdf-panel[data-path="lasso.pdf"]')
+  const sheet = viewer.locator('.page')
+  const marks = sheet.locator('.inkEditor')
+  const selected = sheet.locator('.inkEditor.selectedEditor')
+  const group = sheet.locator('.pdf-ink-group')
+  const select = viewer.locator('.pdf-tool[data-tool="select"]')
+  const open = async (): Promise<void> => {
+    await treeItem('lasso.pdf').click()
+    await expect(viewer.locator('.textLayer')).toContainText('Momentum', { timeout: 10000 })
+  }
+  const close = async (): Promise<void> => {
+    const tab = page.locator('.dv-tab', { hasText: 'lasso.pdf' })
+    await tab.hover()
+    await tab.locator('.editor-tab-close').click()
+    await expect(viewer).toHaveCount(0)
+  }
+  await open()
+  await viewer.locator('.pdf-tool[data-tool="ink"]').click()
+  await penStroke(viewer, 120, 210)
+  await penStroke(viewer, 120, 290)
+  await penStroke(viewer, 325, 285)
+  await expect(marks).toHaveCount(3)
+  await expect.poll(() => inkMarks(file), { timeout: 10000 }).toBe(3)
+  const saved = await fs.readFile(file)
+  await select.click()
+  const box = (await sheet.boundingBox())!
+  const loop = async (dx: number, dy: number): Promise<void> => {
+    const x = box.x + dx
+    const y = box.y + dy
+    await page.mouse.move(x + 90, y + 180)
+    await page.mouse.down()
+    // An L shape. The third stroke is inside the bounding rectangle but outside the loop.
+    for (const [a, b] of [[490, 180], [490, 270], [290, 270], [290, 365], [90, 365]]) {
+      await page.mouse.move(x + a, y + b, { steps: 4 })
+    }
+    await expect(sheet.locator('.pdf-ink-lasso')).toBeVisible()
+    await page.mouse.up()
+    await expect(sheet.locator('.pdf-ink-lasso')).toHaveCount(0)
+    await expect(selected).toHaveCount(2)
+    await expect(group).toBeVisible()
+  }
+  await loop(0, 0)
+  const remove = group.getByRole('button', { name: 'Delete selected strokes' })
+  expect(await remove.evaluate((node) => getComputedStyle(node, '::before').maskImage)).not.toBe('none')
+  const before = await selected.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()))
+  const outside = (await sheet.locator('.inkEditor:not(.selectedEditor)').boundingBox())!
+  // Drag from the gap between the two strokes.
+  await page.mouse.move(box.x + 190, box.y + 275)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 220, box.y + 310, { steps: 6 })
+  await page.mouse.up()
+  await expect(selected).toHaveCount(2)
+  for (const stroke of before) {
+    expect(await keptAt(selected, { x: stroke.x + 30, y: stroke.y + 35 })).toBe(true)
+  }
+  expect(await keptAt(marks, outside)).toBe(true)
+  await expect.poll(async () => (await fs.readFile(file)).equals(saved), { timeout: 10000 }).toBe(false)
+  await close()
+
+  await open()
+  await select.click()
+  await expect(marks).toHaveCount(3)
+  for (const stroke of before) {
+    expect(await keptAt(marks, { x: stroke.x + 30, y: stroke.y + 35 })).toBe(true)
+  }
+  const moved = await fs.readFile(file)
+  await loop(30, 35)
+  await remove.click()
+  await expect(marks).toHaveCount(1)
+  await expect(group).toHaveCount(0)
+  expect(await keptAt(marks, outside)).toBe(true)
+  await expect.poll(async () => (await fs.readFile(file)).equals(moved), { timeout: 10000 }).toBe(false)
+  await close()
+  await open()
+  await expect(sheet.locator('.inkAnnotation')).toHaveCount(1)
+})
+
+test('clears a lasso, keeps dots with the group at a page edge and deletes with the keyboard', async () => {
+  const file = path.join(workspace, 'dots.pdf')
+  await fs.writeFile(file, pdf(['Momentum']))
+  await treeItem('dots.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="dots.pdf"]')
+  const sheet = viewer.locator('.page')
+  await expect(sheet.locator('.textLayer')).toContainText('Momentum', { timeout: 10000 })
+  const originalWidth = (await sheet.boundingBox())!.width
+  await viewer.getByRole('button', { name: 'Zoom out' }).click()
+  await expect.poll(async () => (await sheet.boundingBox())!.width).toBeLessThan(originalWidth)
+  const box = (await sheet.boundingBox())!
+  await viewer.locator('.pdf-tool[data-tool="ink"]').click()
+  await penStroke(viewer, 100, 210)
+  await page.mouse.click(box.x + 220, box.y + 330)
+  const marks = sheet.locator('.inkEditor')
+  await expect(marks).toHaveCount(2)
+  await viewer.locator('.pdf-tool[data-tool="highlight"]').click()
+  await penStroke(viewer, 100, 285)
+  await expect(sheet.locator('.highlightEditor')).toHaveCount(1)
+  const select = viewer.locator('.pdf-tool[data-tool="select"]')
+  await select.click()
+  const group = sheet.locator('.pdf-ink-group')
+  // Cancelling an unfinished loop must leave no drawing or frame behind.
+  await page.mouse.move(box.x + 115, box.y + 250)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 125, box.y + 270)
+  await expect(sheet.locator('.pdf-ink-lasso')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(sheet.locator('.pdf-ink-lasso')).toHaveCount(0)
+  await expect(select).toHaveAttribute('aria-pressed', 'false')
+  await select.click()
+  await expect(marks).toHaveCount(2)
+  const circle = async (): Promise<void> => {
+    await page.mouse.move(box.x + 70, box.y + 270)
+    await page.mouse.down()
+    for (let i = 1; i <= 24; i++) {
+      const angle = i * Math.PI / 12
+      await page.mouse.move(box.x + 185 - Math.cos(angle) * 115, box.y + 270 + Math.sin(angle) * 110)
+    }
+    await page.mouse.up()
+    await expect(group).toBeVisible()
+    await expect(sheet.locator('.inkEditor.selectedEditor')).toHaveCount(2)
+    await expect(sheet.locator('.highlightEditor.selectedEditor')).toHaveCount(0)
+  }
+  await circle()
+  await group.getByRole('button', { name: 'Deselect mark' }).click()
+  await expect(group).toHaveCount(0)
+  await expect(sheet.locator('.selectedEditor')).toHaveCount(0)
+  await expect(select).toHaveAttribute('aria-pressed', 'true')
+  await circle()
+  const before = (await group.boundingBox())!
+  await page.mouse.move(box.x + 120, box.y + 217)
+  await page.mouse.down()
+  await page.mouse.move(box.x - 30, box.y + 217, { steps: 6 })
+  await page.mouse.up()
+  const after = (await group.boundingBox())!
+  expect(after.x).toBeLessThan(before.x - 50)
+  expect(after.x).toBeGreaterThanOrEqual(box.x)
+  expect(Math.abs(after.width - before.width)).toBeLessThan(1)
+  await page.keyboard.press('Delete')
+  await expect(group).toHaveCount(0)
+  await expect(marks).toHaveCount(0)
+  await expect(sheet.locator('.highlightEditor')).toHaveCount(1)
+})
+
 test('keeps drawing in colour and offers mark controls only with Select', async () => {
   await fs.writeFile(path.join(workspace, 'dismiss.pdf'), pdf(['Momentum']))
   await treeItem('dismiss.pdf').click()

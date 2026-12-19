@@ -161,7 +161,8 @@ export function loadPdfJs(): Promise<{ lib: PdfLib; viewer: PdfViewerModule }> {
     const [remove, close, arrow, pen] = icons.map((icon) => icon.default)
     const style = document.createElement('style')
     style.textContent = `.pdf-panel .editToolbar { --editor-toolbar-delete-image: url(${remove}); }
-.pdf-panel .editToolbar .basic.deselectButton::before { mask-image: url("${close}"); }
+.pdf-panel .pdf-ink-group-bar .deleteButton::before { mask-image: url("${remove}"); }
+.pdf-panel .editToolbar .basic.deselectButton::before, .pdf-panel .pdf-ink-group-bar .deselectButton::before { mask-image: url("${close}"); }
 .pdf-panel .editToolbar, .pdf-panel #highlightParamsToolbarContainer { --editor-toolbar-colorpicker-arrow-image: url(${arrow}); }
 .pdf-panel .annotationEditorLayer { --draw-cursor: url(${pen}) 0 16, pointer; }`
     document.head.append(style)
@@ -689,7 +690,7 @@ export function PdfPanel(props: ViewerProps) {
       if (tools.current.tool === 'select' && editors.current?.hasSelection) changed()
     }
     window.addEventListener('pointerup', edited, true)
-    window.addEventListener('keyup', edited, true)
+    window.addEventListener('keydown', edited, true)
     // Watch additions and removals too. pdf.js does not flag every removal as a modification.
     const setValue = storage.setValue.bind(storage)
     const remove = storage.remove.bind(storage)
@@ -752,7 +753,7 @@ export function PdfPanel(props: ViewerProps) {
       stop: () => {
         stopped = true
         window.removeEventListener('pointerup', edited, true)
-        window.removeEventListener('keyup', edited, true)
+        window.removeEventListener('keydown', edited, true)
         removeSaver()
         return dirty() ? save() : saving.current
       },
@@ -966,7 +967,7 @@ export function PdfPanel(props: ViewerProps) {
               aria-pressed={tool === name}
               disabled={rewriting}
               aria-label={t(TOOL_LABELS[name])}
-              title={t(TOOL_LABELS[name])}
+              title={t(name === 'select' ? 'viewer.selectMark.hint' : TOOL_LABELS[name])}
               onClick={() => {
                 setPicking(false)
                 setTool((current) => (current === name ? 'none' : name))
