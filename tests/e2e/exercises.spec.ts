@@ -29,6 +29,8 @@ const NOTE = [
 const panel = () => editor('practice.md')
 const badges = () => panel().locator('.cm-exercise-badge')
 const status = () => page.locator('.status-exercises')
+// The file tree can show Index.md before the link index knows about practice.md.
+const practiceLink = () => editor('Index.md').locator('.cm-wikilink:not(.cm-wikilink-missing)')
 
 async function send(channel: string, value: string): Promise<void> {
   await app.evaluate(
@@ -93,7 +95,7 @@ test('shows exercise badges in a hover preview without checking answers or recor
   await treeItem('Index.md').click()
   const index = editor('Index.md')
   await index.getByText('Last line').click()
-  await index.locator('.cm-wikilink').hover()
+  await practiceLink().hover()
   await page.keyboard.down(modifier)
   const preview = page.locator('.link-preview-body')
   await expect(preview).toContainText('Clear formatting')
@@ -140,7 +142,7 @@ test('previews the latest exercise results and distinguishes earlier completions
   await treeItem('Index.md').click()
   const index = editor('Index.md')
   await index.getByText('Last line').click()
-  await index.locator('.cm-wikilink').hover()
+  await practiceLink().hover()
   await page.keyboard.down(modifier)
   const preview = page.locator('.link-preview-body')
   await expect(preview.locator('.cm-exercise-badge')).toHaveText(['✓ Done', '✓ Done before', '○ To do'])
