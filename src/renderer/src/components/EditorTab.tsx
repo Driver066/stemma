@@ -2,7 +2,7 @@ import { recordEvent } from '../exercises/facts'
 import type { DockviewApi, DockviewPanelApi, IDockviewPanelHeaderProps } from 'dockview-react'
 import { recordCommand } from '../exercises/facts'
 import { BookOpen, CircleHelp, Files, FlaskConical, Globe, Settings, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import type { ContextMenuItem } from '../../../shared/api'
 import { baseName } from '../../../shared/paths'
@@ -61,7 +61,7 @@ export function EditorTab({
 
   // The name is typed in the tab itself.
   const [renaming, setRenaming] = useState(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!root.current || !path || renaming || tabLocation !== 'header') return
     return attachFilePreview(root.current, path, () => api.setActive(), 'tab')
   }, [api, path, renaming, tabLocation])

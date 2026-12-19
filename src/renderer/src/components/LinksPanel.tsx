@@ -378,7 +378,8 @@ interface PlacesProps {
 function Places({ cache, group, collapsed, context, query, onToggle, onOpen, onOpenNote }: PlacesProps) {
   const name = useRef<HTMLButtonElement>(null)
   const path = group.path
-  useEffect(() => {
+  // The pointer can enter a newly listed file as soon as the panel paints.
+  useLayoutEffect(() => {
     if (name.current) return attachFilePreview(name.current, path, () => onOpenNote(path), 'links-panel')
   }, [path, onOpenNote])
 
