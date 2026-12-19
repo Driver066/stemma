@@ -44,9 +44,12 @@ type Phase =
   | { kind: 'no-python'; command: string }
   | { kind: 'error'; message: string }
 
+// Keep the source with the picture so retries and mode changes count the right input.
+type Picture = PreparedPicture & { screenshot: boolean }
+
 function Recognizer({ request }: { request: OcrRequest }) {
   useLocale()
-  const [picture, setPicture] = useState<PreparedPicture | null>(null)
+  const [picture, setPicture] = useState<Picture | null>(null)
   const [phase, setPhase] = useState<Phase>({ kind: 'waiting' })
   const [mode, setMode] = useState(() => getSettings().formulaOcrMode)
   const currentMode = useRef(mode)
@@ -69,7 +72,7 @@ function Recognizer({ request }: { request: OcrRequest }) {
     }
   }, [])
 
-  const recognize = useCallback(async (prepared: PreparedPicture) => {
+  const recognize = useCallback(async (prepared: Picture) => {
     const mine = ++attempt.current
     const mode = currentMode.current
     setPhase({ kind: 'working', progress: null, started: Date.now() })
@@ -82,8 +85,11 @@ function Recognizer({ request }: { request: OcrRequest }) {
       if (answer.ok) {
         setResult(mode === 'mixed' ? answer.text.trim() : tidyRecognized(answer.text))
         setPhase({ kind: 'done', engine: answer.engine, seconds: answer.seconds })
-        recordEvent('formula-ocr')
-        if (mode === 'mixed' && answer.text.trim()) recordEvent('formula-ocr-mixed')
+        if (answer.text.trim()) {
+          recordEvent('formula-ocr')
+          if (prepared.screenshot) recordEvent('formula-ocr-screenshot')
+          if (mode === 'mixed') recordEvent('formula-ocr-mixed')
+        }
         requestAnimationFrame(() => textRef.current?.focus())
       } else if (answer.reason === 'missing-helper') {
         setPhase({ kind: 'missing', python: answer.python, installed: [], helper: true })
@@ -108,11 +114,11 @@ function Recognizer({ request }: { request: OcrRequest }) {
   }, [])
 
   const takePicture = useCallback(
-    async (data: Uint8Array | Blob, type?: string) => {
+    async (data: Uint8Array | Blob, { type, screenshot = false }: { type?: string; screenshot?: boolean } = {}) => {
       // Counted before it is prepared: a picture given later wins, whichever is ready first.
       const mine = ++given.current
       try {
-        const prepared = await preparePicture(data, type)
+        const prepared = { ...(await preparePicture(data, type)), screenshot }
         if (!alive.current || given.current !== mine) {
           URL.revokeObjectURL(prepared.url)
           return
@@ -136,7 +142,7 @@ function Recognizer({ request }: { request: OcrRequest }) {
     const answer = await window.stemma.formulas.screenshot().catch((error: unknown) => ({ ok: false as const, reason: 'failed' as const, error: describeError(error) }))
     if (!alive.current) return
     if (answer.ok) {
-      void takePicture(answer.data)
+      void takePicture(answer.data, { screenshot: true })
       return
     }
     if (answer.reason === 'cancelled') {
@@ -166,7 +172,7 @@ function Recognizer({ request }: { request: OcrRequest }) {
     const { source } = request
     if (source.kind === 'screenshot') void fromScreen()
     else if (source.kind === 'clipboard') void fromClipboard()
-    else if (source.kind === 'picture') void takePicture(source.data, source.type)
+    else if (source.kind === 'picture') void takePicture(source.data, { type: source.type })
     // Once, for the request the dialog opened with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

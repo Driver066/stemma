@@ -880,7 +880,7 @@ const en = {
     'Renaming or moving a file changes the links to it in your notes, so that they keep working.',
   'settings.linkPreview': 'Preview links',
   'settings.linkPreview.hint':
-    'Preview notes, sections, pictures and footnotes. Click text to edit it or follow links to more previews. This setting also controls previews in the formula library and Replace in Files. When enabled, hold {key} over a file in the tree or a file tab to preview it.',
+    'Preview notes, sections, pictures and footnotes. Click text to edit it or preview another link inside. This setting also applies to Files, Links, the formula library and Replace in Files. File tabs always require {key} when previews are enabled.',
   'settings.linkPreview.modifier': 'While holding {key} over a link',
   'settings.linkPreview.hover': 'When the mouse rests on a link',
   'settings.linkPreview.off': 'Never',
@@ -3500,7 +3500,7 @@ const zhCN: Record<MessageKey, string> = {
   'quickOpen.excluded': '已排除 {count} 个',
   'quickOpen.excludeSettings': '排除文件夹…',
   'settings.linkPreview': '链接预览',
-  'settings.linkPreview.hint': '预览链接指向的笔记、段落、图片或脚注。单击文字可以直接编辑，里面的链接也能再预览。此设置也控制公式库和「在文件中替换」的预览。开启后，按住 {key} 悬停在文件树的文件名或顶部的文件标签上也能预览。',
+  'settings.linkPreview.hint': '预览链接指向的笔记、段落、图片或脚注。单击文字可以直接编辑，里面的链接也能再预览。此设置也控制文件树、链接面板、公式库和「在文件中替换」的预览。开启后，顶部的文件标签仍需按住 {key} 预览。',
   'settings.linkPreview.modifier': '按住 {key} 悬停在链接上时',
   'settings.linkPreview.hover': '鼠标停在链接上时',
   'settings.linkPreview.off': '不预览',

@@ -149,6 +149,26 @@ test('undoes a new cell above or below without losing the original selection or 
   await expect(cell('old')).toBeFocused()
 })
 
+test('counts undo in the notebook shortcut exercise even after Escape leaves the new cell', async () => {
+  await fs.writeFile(
+    path.join(workspace, 'practice.md'),
+    'Practice\n\n> [!exercise] Insert and undo %%key cell-above in falling.ipynb%% %%key undo in falling.ipynb%% %%key cell-below in falling.ipynb%%\n'
+  )
+  await openNotebook()
+  await cell('old').locator('.cm-content').click()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('a')
+  await expect(cellAt(1).locator('.cm-content')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(cellAt(1)).toBeFocused()
+  await page.keyboard.press(`${modifier}+z`)
+  await expect(cell('old')).toBeFocused()
+  await page.keyboard.press('b')
+  await expect(cellAt(2).locator('.cm-content')).toBeFocused()
+  await treeItem('practice.md').click()
+  await expect(page.locator('.cm-exercise-badge')).toHaveText('✓ Done')
+})
+
 test('keeps insertion history separate from deleted cells and protects nonempty cells', async () => {
   await openNotebook()
   await cell('calc').locator('.cm-content').click()

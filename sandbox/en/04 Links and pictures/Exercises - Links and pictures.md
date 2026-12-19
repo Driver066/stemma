@@ -96,5 +96,8 @@ Paste here:
 > [!exercise] Open the links panel %%event panel:links%%
 > Use View > Links (or the links icon at the top of the left bar) to show the links panel.
 
+> [!exercise] Preview a note in the Links panel %%event links:preview Momentum.md%% %%opened Newton's laws.md%%
+> Open [[Newton's laws]]. Hold Cmd/Ctrl over the file name “Momentum” under Linked mentions. Look at the formulas in the preview, then press Esc to close it.
+
 > [!exercise] Go there from a backlink %%event link:backlink Momentum.md%% %%opened Newton's laws.md%%
-> Open [[Newton's laws]], and under Backlinks in the links panel click the place in Momentum: it opens with that link selected.
+> Open [[Newton's laws]], and under Linked mentions in the Links panel click the place in Momentum: it opens with that link selected.

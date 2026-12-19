@@ -73,6 +73,36 @@ async function picture(): Promise<Buffer> {
   return Buffer.from(data, 'base64')
 }
 
+test('credits screenshot recognition only for a successful read of the captured image', async () => {
+  test.setTimeout(60000)
+  await fs.writeFile(
+    path.join(workspace, 'work.md'),
+    'Work\n\n> [!exercise] Picture %%event formula-ocr%%\n\n> [!exercise] Screenshot %%event formula-ocr-screenshot%%\n'
+  )
+  await treeItem('work.md').click()
+  const badges = editor('work.md').locator('.cm-exercise-badge')
+  const png = await picture()
+  await app.evaluate(({ ipcMain }, bytes) => {
+    let cancel = true
+    ipcMain.removeHandler('formulas:screenshot')
+    ipcMain.handle('formulas:screenshot', () => {
+      if (!cancel) return { ok: true, data: Uint8Array.from(bytes) }
+      cancel = false
+      return { ok: false, reason: 'cancelled' }
+    })
+  }, [...png])
+  await command('ocr-open')
+  const dialog = page.getByRole('dialog', { name: 'Recognize math' })
+  await dialog.locator('input[type="file"]').setInputFiles({ name: 'formula.png', mimeType: 'image/png', buffer: png })
+  await expect(badges).toHaveText(['✓ Done', '○ To do'], { timeout: 30000 })
+  const capture = dialog.getByRole('button', { name: 'Screenshot' })
+  await capture.click()
+  await expect(dialog.getByRole('textbox')).toHaveCount(0)
+  await expect(badges).toHaveText(['✓ Done', '○ To do'])
+  await capture.click()
+  await expect(badges).toHaveText(['✓ Done', '✓ Done'], { timeout: 30000 })
+})
+
 test('reads the math of a picture, shows it to be changed, and puts it into the note', async () => {
   await fs.writeFile(path.join(workspace, 'work.md'), 'Work\n\n')
   await treeItem('work.md').click()

@@ -61,7 +61,8 @@ test('previews from the right sidebar, except when renaming or previews are off'
   await page.getByRole('tab', { name: 'Files', exact: true }).click({ button: 'right' })
   const row = treeItem('README.md')
   const preview = page.locator('.link-preview')
-  await row.hover({ modifiers: [modifier] })
+  await page.evaluate(() => window.stemma.settings.update({ linkPreview: 'hover' }))
+  await row.hover()
   await expect(preview).toContainText('Coursework')
   const box = (await preview.boundingBox())!
   expect(box.x + box.width).toBeLessThanOrEqual((await row.boundingBox())!.x)

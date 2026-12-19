@@ -63,16 +63,21 @@ test('exports the open note to a PDF as it reads', async () => {
 
 test('credits the PDF exercise when the save dialog uses another path to the same folder', async () => {
   test.setTimeout(60000)
-  await fs.writeFile(path.join(workspace, 'practice.md'), 'Practice\n\n> [!exercise] Export a note %%event pdf-exported%%\n')
+  await fs.writeFile(
+    path.join(workspace, 'practice.md'),
+    'Practice\n\n> [!exercise] Export a note %%event pdf-exported%%\n\n> [!exercise] Title in header %%event pdf-title-header%%\n'
+  )
   await treeItem('practice.md').click()
   const badge = editor('practice.md').locator('.cm-exercise-badge')
-  await expect(badge).toHaveText('○ To do')
+  await expect(badge).toHaveText(['○ To do', '○ To do'])
 
   await treeItem('notes').click()
   await treeItem('hw1.md').click()
   const dialog = page.getByRole('dialog', { name: 'Export to PDF' })
   async function exportTo(file: string | null): Promise<void> {
     await menuCommand('export-pdf')
+    await dialog.getByRole('tab', { name: 'Header and footer', exact: true }).click()
+    await dialog.locator('input[name="header"]').fill('Course||{title}')
     await expect(dialog.locator('.pdf-export-preview-status')).toHaveText('1 page', { timeout: 30000 })
     await saveNextAs(file)
     await dialog.getByRole('button', { name: 'Export…' }).click()
@@ -81,7 +86,7 @@ test('credits the PDF exercise when the save dialog uses another path to the sam
 
   await exportTo(null)
   await treeItem('practice.md').click()
-  await expect(badge).toHaveText('○ To do')
+  await expect(badge).toHaveText(['○ To do', '○ To do'])
   await treeItem('hw1.md').click()
   // Like /var and /private/var on macOS, these names lead to the same directory.
   const alias = path.join(base, 'alias')
@@ -90,7 +95,7 @@ test('credits the PDF exercise when the save dialog uses another path to the sam
   await expect(page.locator('.app-toast')).toHaveText('Exported hw1.pdf.', { timeout: 30000 })
   await expect(treeItem('hw1.pdf')).toBeVisible()
   await treeItem('practice.md').click()
-  await expect(badge).toHaveText('✓ Done')
+  await expect(badge).toHaveText(['✓ Done', '✓ Done'])
 })
 
 /** The size of each page of a PDF, in points, from its page boxes. */

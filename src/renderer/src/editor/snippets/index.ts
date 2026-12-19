@@ -303,6 +303,7 @@ export function onTab(
       const out = leaveBracketBeforeStop(state, pos, context.math, stop)
       if (out) return [() => out]
     }
+    recordKey('next-stop')
     return [() => move]
   }
   // No stop is left to go to: what remains of them is forgotten.
@@ -315,6 +316,7 @@ export function onTab(
       // Out of a bracket or into an empty argument first, when the cell has
       // one: the next cell can wait until this one is written.
       const leave = aids.tabout ? leaveCellBracket(state, pos, math) : null
+      if (!leave) recordKey('next-cell')
       return [...steps, () => leave ?? nextCell(state, pos)]
     }
     const out = aids.tabout ? tabOut(state, pos, math) : null
@@ -326,6 +328,7 @@ export function onTab(
 /** What Shift+Tab does, or null to let the editor unindent as usual. */
 export function onShiftTab(state: EditorState): Step[] | null {
   const move = moveStop(state, -1)
+  if (move) recordKey('previous-stop')
   return move ? [() => move] : null
 }
 
@@ -339,8 +342,12 @@ export function onEnter(state: EditorState, shift: boolean, aids: MathAids = ALL
   if (pos === null || !aids.matrixShortcuts) return null
   const { math } = contextAt(state, pos)
   if (!math || !inMatrix(state, pos, math)) return null
-  if (!shift) return [() => nextRow(state, pos, math)]
+  if (!shift) {
+    recordKey('next-row')
+    return [() => nextRow(state, pos, math)]
+  }
   const leave = leaveEnvironment(state, pos, math)
+  if (leave) recordKey('leave-environment')
   return leave ? [() => leave] : null
 }
 
@@ -409,6 +416,7 @@ export function insertionStops(): Extension {
     const spec = moveStop(view.state, step)
     if (!spec) return false
     view.dispatch(spec)
+    recordKey(step === 1 ? 'next-stop' : 'previous-stop')
     return true
   }
   return [

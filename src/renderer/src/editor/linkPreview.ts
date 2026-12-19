@@ -371,7 +371,7 @@ class PreviewBox {
   constructor(
     /** The element of the link the box belongs to. The editor may draw it anew. */
     public anchor: HTMLElement,
-    /** The editor the link is in, and where in it the link starts; none for an outline entry or tab. */
+    /** The editor the link is in, and where in it the link starts; none for a sidebar entry or tab. */
     readonly view: EditorView | null,
     public from: LinkOrigin,
     preview: Preview,
@@ -634,7 +634,7 @@ class PreviewBox {
       const height = Math.min(natural, room)
       if (natural > room) box.style.maxHeight = `${room}px`
       const top = Math.min(rect.top, window.innerHeight - margin - height)
-      // The file tree and outline can be docked on either side.
+      // Sidebar panels can be docked on either side.
       const left = rect.left > window.innerWidth - rect.right
         ? rect.left - gap - width
         : Math.min(rect.right + gap, window.innerWidth - width - margin)
@@ -750,6 +750,8 @@ function keep(level: number): void {
   if (pendingLevel !== null && pendingLevel <= level) pendingLevel = level + 1
 }
 
+type FilePreviewSource = 'tab' | 'links-panel' | 'tree'
+
 /** Shows a box at `level`, in place of any box there and above it. */
 function showBox(
   level: number,
@@ -757,12 +759,12 @@ function showBox(
   view: EditorView | null,
   from: LinkOrigin,
   preview: Preview,
-  source: 'link' | 'outline' | 'tab' | 'tree' = 'link'
+  source: 'link' | 'outline' | FilePreviewSource = 'link'
 ): boolean {
   // A box being edited is not taken away by pointing at another link.
   if (highestBusy() >= level) return false
   closeIdleFrom(level)
-  const box = new PreviewBox(anchor, view, from, preview, source === 'outline' || source === 'tree')
+  const box = new PreviewBox(anchor, view, from, preview, source !== 'link' && source !== 'tab')
   stack.push(box)
   document.body.append(box.element)
   box.place()
@@ -858,11 +860,11 @@ export function leaveSection(into: EventTarget | null): void {
   if (levelOf(into) === -1) hideSoon(0)
 }
 
-// ----------------------------------------------------- Tabs and file tree
+// ------------------------------------------------------------ File names
 
-/** Only the file under the pointer listens for Cmd/Ctrl. */
-export function attachFilePreview(label: HTMLElement, path: string, open: () => void, source: 'tab' | 'tree'): () => void {
-  // Include the padding Dockview puts around a tab label.
+/** Preview a file from a tab or sidebar. Only the hovered label listens for Cmd/Ctrl. */
+export function attachFilePreview(label: HTMLElement, path: string, open: () => void, source: FilePreviewSource): () => void {
+  // Include the padding Dockview puts around the label.
   const anchor = source === 'tab' ? label.closest<HTMLElement>('.dv-tab') ?? label : label
   const title = label.title
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -871,7 +873,7 @@ export function attachFilePreview(label: HTMLElement, path: string, open: () => 
     clearTimeout(timer)
     request++
   }
-  const show = (): void => {
+  const show = (delay: number): void => {
     if (getSettings().linkPreview === 'off') return
     // The native path tooltip would cover the preview title.
     label.removeAttribute('title')
@@ -884,17 +886,20 @@ export function attachFilePreview(label: HTMLElement, path: string, open: () => 
     timer = setTimeout(async () => {
       const preview = await filePreview(path, path, null, open).catch(() => null)
       if (!preview || current !== request || !anchor.isConnected || !anchor.matches(':hover')) return
-      if (showBox(0, anchor, null, -1, preview, source)) recordLink(`${source}:preview`, path)
-    }, SHOW_DELAY.key)
+      if (showBox(0, anchor, null, -1, preview, source)) {
+        recordLink(source === 'links-panel' ? 'links:preview' : `${source}:preview`, path)
+      }
+    }, delay)
   }
   const onKey = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') cancel()
-    if (event.key === (isMac ? 'Meta' : 'Control') && !event.repeat) show()
+    if (event.key === (isMac ? 'Meta' : 'Control') && !event.repeat) show(SHOW_DELAY.key)
   }
   const enter = (event: MouseEvent): void => {
     if (event.buttons) return
     window.addEventListener('keydown', onKey, true)
-    if (modifierHeld(event)) show()
+    if (modifierHeld(event)) show(SHOW_DELAY.key)
+    else if (source !== 'tab' && getSettings().linkPreview === 'hover') show(SHOW_DELAY.hover)
   }
   const leave = (event?: MouseEvent): void => {
     cancel()
