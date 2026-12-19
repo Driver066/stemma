@@ -39,7 +39,7 @@ Open [[Homework sample]], choose "File > Export to PDF…", and turn on "Homewor
 
 > [!example] Try it
 > 1. Open `sample.pdf` and click "Edit pages" in its toolbar: a thumbnail for each page.
-> 2. Drag `homework-photo.jpg` from the file tree into the toolbox: a phone photo stored on its side comes in upright, on a sheet of Letter. Tick "Scan look" and see.
+> 2. Drag `homework-photo.jpg` from the file tree into the toolbox. Both the image preview and the toolbox use the orientation recorded in the photo, so "Problem 3" is upright in both places. Toggle "Scan look" to see how the paper and writing change.
 > 3. Drag thumbnails into order; with pages chosen, use "Turn left", "Turn right", the bin (or the Delete key) and "Blank page". Shift-click chooses a run of pages, Cmd/Ctrl-click a few apart; the undo button or Cmd/Ctrl+Z takes back a step.
 > 4. "Save as PDF…" writes all the pages as one file (that is how you merge); "Save chosen…" only the chosen pages; "Split…" makes a file per page, per so many pages, or per range such as `1-3, 4-6, 7-`. Splitting asks for a folder, and a name that is taken there gets a number instead of being replaced.
 > 5. The PDF you started from is not changed unless you save over it yourself.
