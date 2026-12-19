@@ -361,9 +361,14 @@ test('shows the alignment chosen from the menu, and keeps a bar pasted into a fo
   // A formula, and |v| pasted into it: an absolute value, not a norm.
   await input.press('End')
   await expect(input).toBeFocused()
-  await page.keyboard.type(' $x$')
-  await page.keyboard.press('ArrowLeft')
-  await page.keyboard.press('Shift+ArrowLeft')
+  // Insert the formula in one edit. A cell refresh between keystrokes can
+  // leave the caret at the start, where Shift+Left selects a grid range.
+  await page.keyboard.insertText(' $x$')
+  await expect.poll(() => readFile('note.md')).toMatch(/\| *3 \$x\$ *\|/)
+  await input.press('End')
+  await input.press('ArrowLeft')
+  await input.press('Shift+ArrowLeft')
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe('x')
   await app.evaluate(({ clipboard }) => clipboard.writeText('|v|'))
   await input.press(`${mod}+v`)
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/\| *3 \$\|v\|\$ *\|/)
