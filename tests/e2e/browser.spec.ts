@@ -4,7 +4,7 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { app, base, modifier, page, useWorkspace } from './harness'
+import { app, base, chooseFromNextMenu, modifier, page, showPanel, useWorkspace } from './harness'
 
 /**
  * The built-in browser: tabs with an address bar, the ad blocker, links
@@ -115,6 +115,27 @@ test('opens pages in a tab, blocks ads, and follows links into new tabs', async 
   await expect(page.locator('.editor-tab', { hasText: 'Second page' })).toBeVisible()
 })
 
+test('keeps and removes a page from a browser tab in the same list as the web panel', async () => {
+  await newBrowserTab()
+  const more = page.locator('.browser-panel').getByRole('button', { name: 'More', exact: true })
+  await chooseFromNextMenu('Keep This Page Here')
+  await more.click()
+  await showPanel('web')
+  const kept = page.locator('.web-start').getByRole('button', { name: 'Local home', exact: true })
+  await expect(kept).toHaveAttribute('title', `${origin}/home`)
+
+  await go(`${origin}/second`)
+  await expect(page.locator('.editor-tab', { hasText: 'Second page' })).toBeVisible()
+  await chooseFromNextMenu('Kept here', 'Local home')
+  await more.click()
+  await expect(page.locator('.editor-tab', { hasText: 'Local home' })).toBeVisible()
+
+  await chooseFromNextMenu('Stop Keeping This Page Here')
+  await more.click()
+  await expect(kept).toHaveCount(0)
+  await expect(page.locator('.web-start')).toBeVisible()
+})
+
 test('typing words searches, and web links from the app open in a tab', async () => {
   await newBrowserTab()
   await go('stemma browser')
@@ -123,6 +144,34 @@ test('typing words searches, and web links from the app open in a tab', async ()
   await page.evaluate((url) => window.open(url), `${origin}/second`)
   await expect(page.locator('.browser-panel')).toHaveCount(2)
   await expect(page.locator('.browser-panel[data-url$="/second"]')).toHaveCount(1)
+})
+
+test('page dark mode inverts just the webview and stays with the tab', async () => {
+  await newBrowserTab()
+  const panel = page.locator('.browser-panel').first()
+  const view = panel.locator('webview')
+  const toggle = panel.getByRole('button', { name: 'Page Dark Mode' })
+  const filter = 'invert(0.88) hue-rotate(180deg)'
+  await expect(view).toHaveCSS('filter', 'none')
+  await inPage(origin, 'window.marker = 42')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await expect(view).toHaveCSS('filter', filter)
+  await expect(panel.locator('.browser-toolbar')).toHaveCSS('filter', 'none')
+  expect(await inPage(origin, 'window.marker')).toBe(42)
+
+  await go(`${origin}/second`)
+  await expect(panel).toHaveAttribute('data-url', `${origin}/second`)
+  await expect(page.locator('.editor-tab', { hasText: 'Second page' })).toBeVisible()
+  await expect(view).toHaveCSS('filter', filter)
+  await newBrowserTab()
+  await expect(page.locator('.browser-panel')).toHaveCount(2)
+  await expect(page.locator('.browser-panel').last().locator('webview')).toHaveCSS('filter', 'none')
+  await page.locator('.editor-tab', { hasText: 'Second page' }).click()
+  await expect(view).toHaveCSS('filter', filter)
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect(view).toHaveCSS('filter', 'none')
 })
 
 test('finds text in the page', async () => {

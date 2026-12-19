@@ -87,19 +87,20 @@ export async function storedSettings(): Promise<Record<string, unknown>> {
 }
 
 /**
- * Makes the next native context menu pick the item with this label, since
+ * Makes the next native context menu pick the item at this path of labels, since
  * native menus cannot be clicked from a test.
  */
-export async function chooseFromNextMenu(label: string): Promise<void> {
+export async function chooseFromNextMenu(label: string, ...submenu: string[]): Promise<void> {
   await app.evaluate(({ Menu }, wanted) => {
     const original = Menu.prototype.popup
     Menu.prototype.popup = function (options) {
       Menu.prototype.popup = original
-      const item = this.items.find((candidate) => candidate.label === wanted)
+      let item = this.items.find((candidate) => candidate.label === wanted[0])
+      for (const name of wanted.slice(1)) item = item?.submenu?.items.find((candidate) => candidate.label === name)
       if (item) item.click()
       else options?.callback?.()
     }
-  }, label)
+  }, [label, ...submenu])
 }
 
 /** Registers the per-test setup and cleanup. Call once at the top of a test file. */

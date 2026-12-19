@@ -7,6 +7,7 @@
 
   --chrome: #f6f5f2;
   --surface: #ffffff;
+  --page-inversion: invert(0.88) hue-rotate(180deg);
   --border: #e3e1db;
   --border-strong: #cfccc4;
   --text: #24231f;
@@ -4246,7 +4247,7 @@ button.link-preview-title:hover { color: var(--accent); }
 
 .pdf-panel[data-invert='true'] .pdfViewer .page .canvasWrapper,
 :root[data-pdf-invert='true'] .link-preview-page {
-  filter: invert(0.88) hue-rotate(180deg);
+  filter: var(--page-inversion);
 }
 
 /* ---- Notebooks ----------------------------------------------------------- */

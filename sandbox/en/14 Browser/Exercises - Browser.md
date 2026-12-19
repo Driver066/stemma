@@ -20,6 +20,9 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] Reload %%key browser-reload%%
 > Press Cmd+R to reload the page.
 
+> [!exercise] Page Dark Mode %%event browser-invert%%
+> On a page with a white background, choose More (⋯) > Page Dark Mode. Compare the background, text and link colors, then click the half-dark circle beside the address bar to restore the original colors.
+
 ## Settings
 
 > [!exercise] Another search engine %%setting browserSearchEngine = "bing"%%
@@ -37,4 +40,4 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > Click a suggestion on its start page, or type an address and press Enter. Play some music, then bring another tab to the front and listen for it.
 
 > [!exercise] Keep a page %%event web:keep%%
-> In the web panel's More (⋯) menu choose Keep This Page Here, then Start Page, and find it in the list.
+> In a browser tab or the Web Page panel, choose More (⋯) > Keep This Page Here next to the address bar. Open More > Kept here and find the page you just saved.

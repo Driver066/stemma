@@ -8,6 +8,7 @@ Stemma has a web browser of its own: pages open in tabs that can sit beside your
 >    - [cppreference](https://en.cppreference.com/)
 > 3. Press Cmd/Ctrl+F on a page to find words in it.
 > 4. Drag a page's tab beside a note to read and write side by side.
+> 5. On a page with a white background, click the half-dark circle beside the address bar to try Page Dark Mode. Click again to restore the original colors.
 
 ## Ad blocking and extensions
 
@@ -27,5 +28,5 @@ The side bars have a Web Page tab (the globe; View > Web Page), good for music.
 > [!example] Try it
 > 1. Open View > Web Page and click a suggestion on its start page, or type an address.
 > 2. Play a song, then bring another tab to the front, put the right bar away, or drag the tab to the left bar: the music goes on and the page does not reload.
-> 3. In the More (⋯) menu, Keep This Page Here puts it on the start page for next time; Mute Page silences it for a while.
+> 3. Choose More (⋯) > Keep This Page Here. In a regular browser tab, choose More > Kept here next to the address bar to see the page you just saved. The music in the side bar keeps playing.
 > 4. Sites with protected music, such as Spotify and Apple Music, do not play here; YouTube Music, SoundCloud and NetEase Cloud Music do.

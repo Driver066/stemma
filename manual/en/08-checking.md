@@ -16,6 +16,12 @@ In a chain `a = b = c = d`, the first `=` states something and each `=` after it
 - A function the section defines, worked out at a value with a unit, is checked too: given $V(x) = V_0 \left[ (x/a)^2 - 1 \right]^2$, $V_0$, $a$ and $x_0 = 2.00\,\mathrm{m}$, $V(x_0) = 1.00\,\mathrm{J}$ is marked. When the function has letters nothing gives values to, as $y(x) = \alpha \sin x + \beta \cos x$, $y(0) = y(1) = 0$ is a condition on $\alpha$ and $\beta$, and is not checked.
 - So are its derivatives written with primes: given $V(r) = cr^4$, $c$ and $r_c$, $V''(r_c)$ is the derivative of the definition at $r_c$ ($12 c r_c^2$). Primes on a function nothing defines, as $y''$, are still not checked, and the hint names what they are on.
 
+## Resume checking
+
+When you move the cursor away, Live Preview shows **Ignored** to the left of display math or a small gray icon after inline math. Hover over the mark to see what it means. Click it and choose **Resume checking** to check the formula again.
+
+In the source, `%%nocheck%%` appears on the line before display math or just after inline math. Resuming removes that marker and leaves the formula as written.
+
 ## Derivatives
 
 Derivatives in a step are worked out before it is checked, so Lagrangian and Hamiltonian working can be checked too:
