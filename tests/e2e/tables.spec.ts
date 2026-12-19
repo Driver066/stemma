@@ -304,7 +304,10 @@ test('horizontal entry respects line boundaries and plain source mode', async ()
   await page.keyboard.press('End')
   await page.keyboard.press('ArrowRight')
   await page.keyboard.type('!')
-  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('above\n!| A | B |')
+  await expect(panel().locator('.cm-line').nth(1)).toHaveText('!| A | B |')
+  // Let autosave replace the file before opening it for reading on Windows.
+  await expect(panel()).toHaveAttribute('data-save-state', 'saved', { timeout: 15_000 })
+  expect(await readFile('note.md')).toContain('above\n!| A | B |')
 })
 
 test('the format bar and the table menu act on the cell being edited', async () => {
