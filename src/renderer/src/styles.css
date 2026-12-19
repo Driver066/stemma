@@ -2984,6 +2984,8 @@ button.link-preview-title:hover { color: var(--accent); }
 }
 
 .settings-segmented label {
+  /* Keep the hidden radio with its label so focusing it cannot scroll the whole tab. */
+  position: relative;
   padding: 3px 12px;
   border-radius: 5px;
   cursor: pointer;
@@ -4915,12 +4917,6 @@ button.link-preview-title:hover { color: var(--accent); }
   display: flex;
   align-items: center;
   gap: 10px;
-}
-
-/* The invisible radio must scroll with its label, or focusing it scrolls
-   the entire editor tab instead of the settings page. */
-.format-bar-settings-top .settings-segmented label {
-  position: relative;
 }
 
 .format-bar-settings-top .settings-button {
