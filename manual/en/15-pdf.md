@@ -34,6 +34,8 @@ Open a note and choose File > Export to PDF…. The options are in sections list
 - Page breaks: before each `#` or `##` heading, and at `---` rules. A line with only `\newpage` or `\pagebreak` always starts a new page. In Live Preview, move the cursor off the line to see a small “Page break” label. Click the label to edit the mark.
 - Extra CSS: CSS of your own.
 
+Click Export…, choose a location and save. Saving the PDF either inside or outside the sandbox completes the "Export a note" exercise. PDFs saved inside the sandbox are deleted along with the samples when you leave.
+
 The options are remembered for next time. When the step, unit, chemistry or code checks still find errors or warnings in the note, the dialog says so at the top; Show Problems opens the [problems panel](08-checking.md#the-problems-panel), or export it as it is. Math, callouts, footnotes, pictures and plots are typeset in the PDF, and `%%comments%%` are left out.
 
 For a PDF typeset by LaTeX, use [Export to LaTeX and Build PDF](14-latex.md#exporting-a-note-to-latex).

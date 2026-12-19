@@ -2,20 +2,20 @@ import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { PDFDocument } from 'pdf-lib'
-import { app, editor, page, treeItem, useWorkspace, workspace } from './harness'
+import { app, base, editor, page, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
 /** A red picture, 40 by 20 pixels. */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAAJElEQVR4nGO44OAwIIhh1OJRi0ctHrV41OJRi0ctHrV45FgMANJfGj0+Ce/eAAAAAElFTkSuQmCC'
 
-/** Makes the next save dialog answer with `file`, since native dialogs cannot be clicked from a test. */
-async function saveNextAs(file: string): Promise<void> {
+/** Answer the next native save dialog with `file`, or cancel it with null. */
+async function saveNextAs(file: string | null): Promise<void> {
   await app.evaluate(({ dialog }, chosen) => {
     const original = dialog.showSaveDialog
     dialog.showSaveDialog = (async () => {
       dialog.showSaveDialog = original
-      return { canceled: false, filePath: chosen }
+      return { canceled: chosen === null, filePath: chosen ?? '' }
     }) as typeof dialog.showSaveDialog
   }, file)
 }
@@ -59,6 +59,38 @@ test('exports the open note to a PDF as it reads', async () => {
   await expect(text).toContainText('unsaved')
   // The pages carry numbers.
   await expect(text).toContainText('1 / 1')
+})
+
+test('credits the PDF exercise when the save dialog uses another path to the same folder', async () => {
+  test.setTimeout(60000)
+  await fs.writeFile(path.join(workspace, 'practice.md'), 'Practice\n\n> [!exercise] Export a note %%event pdf-exported%%\n')
+  await treeItem('practice.md').click()
+  const badge = editor('practice.md').locator('.cm-exercise-badge')
+  await expect(badge).toHaveText('○ To do')
+
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  const dialog = page.getByRole('dialog', { name: 'Export to PDF' })
+  async function exportTo(file: string | null): Promise<void> {
+    await menuCommand('export-pdf')
+    await expect(dialog.locator('.pdf-export-preview-status')).toHaveText('1 page', { timeout: 30000 })
+    await saveNextAs(file)
+    await dialog.getByRole('button', { name: 'Export…' }).click()
+    await expect(dialog).toBeHidden()
+  }
+
+  await exportTo(null)
+  await treeItem('practice.md').click()
+  await expect(badge).toHaveText('○ To do')
+  await treeItem('hw1.md').click()
+  // Like /var and /private/var on macOS, these names lead to the same directory.
+  const alias = path.join(base, 'alias')
+  await fs.symlink(path.join(workspace, 'notes'), alias, 'junction')
+  await exportTo(path.join(alias, 'hw1.pdf'))
+  await expect(page.locator('.app-toast')).toHaveText('Exported hw1.pdf.', { timeout: 30000 })
+  await expect(treeItem('hw1.pdf')).toBeVisible()
+  await treeItem('practice.md').click()
+  await expect(badge).toHaveText('✓ Done')
 })
 
 /** The size of each page of a PDF, in points, from its page boxes. */

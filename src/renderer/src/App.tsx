@@ -186,8 +186,7 @@ async function prepareExport(path: string | null): Promise<boolean> {
 
 /**
  * Exports the note at `path` to PDF with `options`, which are remembered
- * for next time, and says how it went. Resolves to the PDF's path in the
- * workspace, if it was written there.
+ * for next time, and says how it went. Returns null on cancellation or failure.
  */
 async function exportPdf(path: string, options: PdfExportOptions): Promise<PdfExportResult | null> {
   void updateSettings({ pdfExport: options })
@@ -1050,13 +1049,13 @@ export function App() {
           onExport={(options) => {
             setExporting(null)
             void exportPdf(exporting, options).then((result) => {
-              const written = result?.inWorkspace ?? null
-              if (written) recordEvent('pdf-exported')
-              if (result?.problems) {
+              if (!result) return
+              recordEvent('pdf-exported')
+              if (result.problems) {
                 recordEvent('homework-exported')
                 setHandIn({ file: baseName(result.path.replace(/\\/g, '/')), problems: result.problems })
               }
-              if (written && options.openAfter) workspaceRef.current?.openFile(written)
+              if (result.inWorkspace && options.openAfter) workspaceRef.current?.openFile(result.inWorkspace)
             })
           }}
         />

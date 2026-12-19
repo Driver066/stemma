@@ -1,4 +1,4 @@
-import { indentUnit, syntaxTree } from '@codemirror/language'
+import { ensureSyntaxTree, indentUnit, syntaxTree } from '@codemirror/language'
 import { EditorSelection, EditorState, Prec } from '@codemirror/state'
 import type { ChangeSpec, Extension, SelectionRange, Transaction, TransactionSpec } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
@@ -16,11 +16,21 @@ import type { SyntaxNode } from '@lezer/common'
  * code block outside a quote.
  */
 
+/** A key can arrive before the background parser has reached the quoted line. */
+function nodeAt(state: EditorState, pos: number): SyntaxNode {
+  const tree = syntaxTree(state)
+  if (tree.length < pos && /^[ \t]*>/.test(state.doc.lineAt(pos).text)) {
+    const parsed = ensureSyntaxTree(state, Math.min(pos + 1, state.doc.length), 50)
+    if (parsed) return parsed.resolveInner(pos, -1)
+  }
+  return tree.resolveInner(pos, -1)
+}
+
 /** The code block at `pos` and how many quotes hold it, or null if `pos` is not in a code block. */
 function quotedCodeAt(state: EditorState, pos: number): { code: SyntaxNode; quotes: number } | null {
   let code: SyntaxNode | null = null
   let quotes = 0
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
+  for (let node: SyntaxNode | null = nodeAt(state, pos); node; node = node.parent) {
     if (node.name === 'FencedCode') code ??= node
     else if (code && node.name === 'Blockquote') quotes++
   }
@@ -63,7 +73,7 @@ function split(
 ): { changes: ChangeSpec; range: SelectionRange } {
   const line = state.doc.lineAt(range.from)
   // On the fence line itself, the code has not started yet.
-  const node = syntaxTree(state).resolveInner(range.from, -1)
+  const node = nodeAt(state, range.from)
   const isFence = node.name === 'CodeInfo' || node.name === 'CodeMark'
   const unit = state.facet(indentUnit)
   const start = quotedLineStart(line.text, range.from - line.from, quotes, unit, isFence)
@@ -207,7 +217,7 @@ const dedentClosing = EditorView.inputHandler.of((view, from, to, text) => {
 /** The quote marks in front of `pos` on its line, if `pos` is in a quote and after them; empty otherwise. */
 export function quotePrefixAt(state: EditorState, pos: number): string {
   let quotes = 0
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
+  for (let node: SyntaxNode | null = nodeAt(state, pos); node; node = node.parent) {
     if (node.name === 'Blockquote') quotes++
   }
   const line = state.doc.lineAt(pos)
