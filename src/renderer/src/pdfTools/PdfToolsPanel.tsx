@@ -191,6 +191,10 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
   pagesRef.current = pages
   const output = useRef({ paper, scan })
   output.current = { paper, scan }
+  // Saving one combined PDF does not save the names drafted for individual groups.
+  const savedNames = useRef(new Map<string, string>())
+  const currentNames = useRef(editsByGroup)
+  currentNames.current = editsByGroup
   const clean = useRef<Snapshot>({ pages, paper, scan })
   useEffect(
     () =>
@@ -198,6 +202,9 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
         const saved = clean.current
         if (pagesRef.current.length === 0) return false
         if (pagesRef.current !== saved.pages) return true
+        for (const [id, name] of currentNames.current) {
+          if (savedNames.current.get(id) !== name) return true
+        }
         const pictures = [...sourcesRef.current.values()].some((source) => source.tool.kind === 'image')
         return pictures && (output.current.paper !== saved.paper || output.current.scan !== saved.scan)
       }),
@@ -575,6 +582,10 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
       }
       if (announce(await window.stemma.pdfTools.saveMany(firstSource()?.folder ?? '', files))) {
         recordEvent('pdf-tools-split')
+        for (const { id } of rows) {
+          const name = editsByGroup.get(id)
+          if (name !== undefined) savedNames.current.set(id, name)
+        }
         // Pages left out of the ranges are still in no file; pages changed
         // while the files were made are not in them either.
         if (coversAll(parts, pages.length)) clean.current = { pages, paper, scan }
