@@ -14,6 +14,11 @@ import { app, page, readFile, useWorkspace, workspace } from './harness'
 let server: http.Server
 let origin: string
 
+// As in browser.spec.ts, allow for the first webview to start on Windows CI.
+// Keep the usual timeouts for selection, clipping and checking the files.
+if (process.platform === 'win32') test.setTimeout(120_000)
+const startupTimeout = process.platform === 'win32' ? 45_000 : 5_000
+
 /** A small PNG: one red pixel. */
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64')
 
@@ -70,7 +75,7 @@ async function openArticle(): Promise<void> {
     BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', 'new-browser-tab')
   })
   await expect(page.locator('.browser-panel')).toHaveAttribute('data-url', `${origin}/article`)
-  await expect(page.locator('.browser-panel')).not.toHaveAttribute('data-loading', 'true')
+  await expect(page.locator('.browser-panel')).not.toHaveAttribute('data-loading', 'true', { timeout: startupTimeout })
 }
 
 function inArticle<T>(script: string): Promise<T> {

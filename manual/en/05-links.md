@@ -46,6 +46,8 @@ You can always go back:
 
 Hold Cmd/Ctrl and rest the mouse on a link to see the note, or the section, it leads to. Preview links under Settings > General can show it when the mouse rests there, or never.
 
+The file tree follows the same setting. If you choose hover alone, rest the mouse on a file name to preview its contents. File tabs still require Cmd/Ctrl. Turning off Preview links also turns off both file previews.
+
 In a table, you can preview wiki links and Markdown links to workspace files without clicking into the cell. For example, hold Cmd/Ctrl over “practice table” in `[[Table practice|practice table]]` to preview the note “Table practice”.
 
 - Click text in the preview to edit it there; changes are saved to that note. The preview then stays until you click outside it or press Esc.
@@ -91,7 +93,7 @@ The Links view of the left sidebar (or View > Links) lists, for the note in fron
 - **Outgoing links**: the files it links to;
 - **Unlinked mentions**: notes that name it without a link.
 
-Hold Cmd/Ctrl over a file name in any of these groups to preview the file on the right. Click the preview title to open it. Under Settings > General, Preview links lets you preview on hover alone or turn previews off here too.
+Hold Cmd/Ctrl over a file name in any of these groups to preview the file beside the panel. Click the preview title to open it. Under Settings > General, Preview links lets you preview on hover alone or turn previews off here too.
 
 Each place reads as the note does: math typeset, bold and highlights shown, links as their text, and the link to the note in front (or the mention of its name) marked in blue. Clicking a place opens that note with the link selected.
 

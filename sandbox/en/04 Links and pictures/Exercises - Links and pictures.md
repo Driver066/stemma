@@ -48,7 +48,10 @@ The three laws:
 ## Previews on hover
 
 > [!exercise] Preview a file tab %%event tab:preview Momentum.md%%
-> Come back to these exercises, hover over the Momentum tab at the top, then hold Cmd/Ctrl. Find the momentum formula in the preview and press Esc to dismiss it.
+> Come back to these exercises, hover over the Momentum tab at the top, then hold Cmd/Ctrl. Move the pointer into the preview and press Esc to dismiss it.
+
+> [!exercise] Preview a note from the file tree %%event tree:preview Momentum.md%%
+> Expand “04 Links and pictures” in the file tree. Hold Cmd/Ctrl and hover over “Momentum.md”. Find the momentum formula and press Esc to dismiss the preview.
 
 > [!exercise] Preview a note %%event link-preview:note%%
 > Hold Cmd/Ctrl and rest the mouse on the link below: a preview of that section comes up. Click in it to edit right there; click outside or press Esc to close it.
@@ -94,7 +97,7 @@ Paste here:
 > Use View > Links (or the links icon at the top of the left bar) to show the links panel.
 
 > [!exercise] Preview a note in the Links panel %%event links:preview Momentum.md%% %%opened Newton's laws.md%%
-> Open [[Newton's laws]]. Hold Cmd/Ctrl over the file name “Momentum” under Linked mentions. Look at the formulas in the preview on the right, then press Esc to close it.
+> Open [[Newton's laws]]. Hold Cmd/Ctrl over the file name “Momentum” under Linked mentions. Look at the formulas in the preview, then press Esc to close it.
 
 > [!exercise] Go there from a backlink %%event link:backlink Momentum.md%% %%opened Newton's laws.md%%
 > Open [[Newton's laws]], and under Linked mentions in the Links panel click the place in Momentum: it opens with that link selected.

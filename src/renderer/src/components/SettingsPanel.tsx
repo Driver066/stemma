@@ -363,7 +363,7 @@ function GeneralSettings() {
             onChange={(updateLinks) => void updateSettings({ updateLinks })}
           />
         </Setting>
-        <Setting label={t('settings.linkPreview')} hint={t('settings.linkPreview.hint')}>
+        <Setting label={t('settings.linkPreview')} hint={t('settings.linkPreview.hint', { key: MODIFIER_KEY })}>
           <select
             aria-label={t('settings.linkPreview')}
             value={settings.linkPreview}

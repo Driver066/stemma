@@ -31,6 +31,8 @@ As in Obsidian: a click on a link opens it in **the same tab** (in place of this
 
 ## Previews of other files
 
+In the file tree, expand “04 Links and pictures” and its “attachments” folder. Hold Cmd/Ctrl and move from “Momentum.md” to “projectile.png” to see the preview change from a note to a picture. This guide stays in front.
+
 Links can lead to more than notes. Rest the mouse on the links below (holding Cmd/Ctrl, or with previews on hover) and the preview shows the file itself:
 
 - [[sample.pdf]] starts on page 1. Move the pointer into the preview and scroll through the whole PDF.
@@ -73,7 +75,7 @@ View > Links opens the links panel in the left sidebar:
 
 Open [[Newton's laws]] and look at the links panel: this guide and [[Momentum]] link to it.
 
-Hold Cmd/Ctrl over the file name “Momentum” under Linked mentions to see the formulas for momentum and impulse on the right. Click the preview title to open the note. You can also preview file names under Outgoing links and Unlinked mentions.
+Hold Cmd/Ctrl over the file name “Momentum” under Linked mentions to see the formulas for momentum and impulse beside the panel. Click the preview title to open the note. You can also preview file names under Outgoing links and Unlinked mentions.
 
 Each place in the links panel reads as the note does: math typeset, and the link to the note in front marked in blue.
 
