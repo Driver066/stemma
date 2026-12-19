@@ -52,7 +52,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > Open [[sample.pdf]], click "Edit pages" in its toolbar, drag `homework-photo.jpg` in from the file tree, delete a page, and click "Save as PDF…".
 
 > [!exercise] Split a PDF %%event pdf-tools-split%%
-> In the toolbox, click "Split…", choose "Each page", click "Split and save…" and pick a folder.
+> In the toolbox, choose "Split…" and "Each page". Click the first thumbnail to check the page, close the preview, name the first file Introduction and press Tab. Click "Split and save…" and pick a folder.
 
 ## Page breaks
 

@@ -2,6 +2,8 @@ import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent as ReactDragEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
 import { Check, CheckSquare, FileOutput, FilePlus, Files, Image as ImageIcon, Plus, RotateCcw, RotateCw, Save, Scissors, Trash2, Undo2 } from 'lucide-react'
+import { checkNames, fileStem, splitRows } from '../../../shared/splitNames'
+import { SplitNames } from './SplitNames'
 import { workspaceFileUrl } from '../../../shared/api'
 import { baseName, parentDir, splitExtension } from '../../../shared/paths'
 import {
@@ -82,27 +84,27 @@ function whyNot(error: unknown): string {
 }
 
 /** A page's thumbnail: the PDF page drawn small, the picture, or white; turned as the page is. */
-function Thumb({ page, source, scan, paper }: { page: ToolPage; source: Source | undefined; scan: boolean; paper: ImagePaper }) {
+function Thumb({ page, source, scan, paper, side = THUMB }: { side?: number; page: ToolPage; source: Source | undefined; scan: boolean; paper: ImagePaper }) {
   const holder = useRef<HTMLDivElement>(null)
   // A picture shows on the paper it will be put on.
   const tool = source?.tool
   const [paperWidth, paperHeight] = tool?.kind === 'image' ? imagePageSize(paper, tool.width, tool.height) : [page.width, page.height]
   const size = { width: paperWidth, height: paperHeight }
-  const scale = THUMB / Math.max(size.width, size.height, 1)
+  const scale = side / Math.max(size.width, size.height, 1)
   const width = Math.max(1, Math.round(size.width * scale))
   const height = Math.max(1, Math.round(size.height * scale))
 
   useEffect(() => {
     const pdf = source?.pdf
-    if (!pdf) return
+    if (!pdf || !holder.current) return
     let cancelled = false
-    void (async () => {
+    const draw = async () => {
       try {
         const document = await pdf
         const pdfPage = await document.getPage(page.index + 1)
         const base = pdfPage.getViewport({ scale: 1 })
         const ratio = window.devicePixelRatio || 1
-        const viewport = pdfPage.getViewport({ scale: (THUMB / Math.max(base.width, base.height)) * ratio })
+        const viewport = pdfPage.getViewport({ scale: (side / Math.max(base.width, base.height)) * ratio })
         const canvas = window.document.createElement('canvas')
         canvas.width = Math.ceil(viewport.width)
         canvas.height = Math.ceil(viewport.height)
@@ -111,14 +113,23 @@ function Thumb({ page, source, scan, paper }: { page: ToolPage; source: Source |
       } catch {
         // A page that cannot be drawn stays white.
       }
-    })()
+    }
+    // Keep long splits from rendering a second copy of every page at once.
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        observer.disconnect()
+        void draw()
+      }
+    }, { rootMargin: '120px' })
+    observer.observe(holder.current)
     return () => {
       cancelled = true
+      observer.disconnect()
     }
-  }, [source, page.index])
+  }, [source, page.index, side])
 
   return (
-    <div className="pdf-toolbox-thumb-box">
+    <div className="pdf-toolbox-thumb-box" style={{ width: side, height: side }}>
       <div
         className="pdf-toolbox-thumb"
         ref={holder}
@@ -163,6 +174,7 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
   })
   const [scan, setScan] = useState(() => localStorage.getItem(SCAN_KEY) === 'true')
   const [splitting, setSplitting] = useState(false)
+  const [editsByGroup, setEditsByGroup] = useState(new Map<string, string>())
   const [splitMode, setSplitMode] = useState<SplitMode>('each')
   const [every, setEvery] = useState(2)
   const [ranges, setRanges] = useState('')
@@ -179,6 +191,10 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
   pagesRef.current = pages
   const output = useRef({ paper, scan })
   output.current = { paper, scan }
+  // Saving one combined PDF does not save the names drafted for individual groups.
+  const savedNames = useRef(new Map<string, string>())
+  const currentNames = useRef(editsByGroup)
+  currentNames.current = editsByGroup
   const clean = useRef<Snapshot>({ pages, paper, scan })
   useEffect(
     () =>
@@ -186,6 +202,9 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
         const saved = clean.current
         if (pagesRef.current.length === 0) return false
         if (pagesRef.current !== saved.pages) return true
+        for (const [id, name] of currentNames.current) {
+          if (savedNames.current.get(id) !== name) return true
+        }
         const pictures = [...sourcesRef.current.values()].some((source) => source.tool.kind === 'image')
         return pictures && (output.current.paper !== saved.paper || output.current.scan !== saved.scan)
       }),
@@ -499,12 +518,12 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
     }
     return undefined
   }
-  const stemFor = (): string => {
+  const stemFor = (forSplit = false): string => {
     const files = new Set(pages.map((page) => page.source).filter((id): id is string => id !== null))
     const first = firstSource()
     if (files.size === 1 && first?.tool.kind === 'pdf') return splitExtension(first.name).stem
     if (files.size > 0 && [...files].every((id) => sources.get(id)?.tool.kind === 'image')) return t('pdfTools.scanName')
-    return t('pdfTools.mergedName')
+    return forSplit ? t('pdfTools.names.split') : t('pdfTools.mergedName')
   }
 
   const build = async (used: ToolPage[], title: string): Promise<Uint8Array> =>
@@ -545,18 +564,28 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
     return parseRanges(ranges, pages.length)
   }
 
+  const parts = splitting ? groups() : []
+  const rows = splitRows(parts ?? [], pages)
+  const stem = splitting ? stemFor(true) : ''
+  const names = rows.map(row => editsByGroup.get(row.id) ?? fileStem(splitName(stem, row.part)))
+  const errors = checkNames(names)
+  const canSplit = rows.length > 0 && !errors.some(Boolean)
+
   const split = (): Promise<void> =>
     run(t('pdfTools.saving'), async () => {
-      const parts = groups()
-      if (!parts) throw new Error(t('pdfTools.badRanges'))
-      const stem = stemFor()
+      if (!parts || !canSplit) return
       const files: { name: string; data: Uint8Array }[] = []
-      for (const part of parts) {
+      for (const [index, part] of parts.entries()) {
         const used = part.map((number) => pages[number - 1])
-        files.push({ name: splitName(stem, part), data: await build(used, stem) })
+        const title = fileStem(names[index])
+        files.push({ name: title + '.pdf', data: await build(used, title) })
       }
       if (announce(await window.stemma.pdfTools.saveMany(firstSource()?.folder ?? '', files))) {
         recordEvent('pdf-tools-split')
+        for (const { id } of rows) {
+          const name = editsByGroup.get(id)
+          if (name !== undefined) savedNames.current.set(id, name)
+        }
         // Pages left out of the ranges are still in no file; pages changed
         // while the files were made are not in them either.
         if (coversAll(parts, pages.length)) clean.current = { pages, paper, scan }
@@ -565,7 +594,7 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
     })
 
   const hasImages = useMemo(() => [...sources.values()].some((source) => source.tool.kind === 'image'), [sources])
-  const rangesValid = splitMode !== 'ranges' || parseRanges(ranges, pages.length) !== null
+  const rangesValid = parts !== null
   const none = pages.length === 0
   const noChoice = chosen.length === 0
 
@@ -693,12 +722,25 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
             />
           </label>
           <span className="muted">
-            {rangesValid ? t('pdfTools.split.count', { count: String(groups()?.length ?? 0) }) : t('pdfTools.badRanges')}
+            {rangesValid ? t('pdfTools.split.count', { count: String(rows.length) }) : t('pdfTools.badRanges')}
           </span>
-          <button type="button" className="dialog-button" data-primary="true" disabled={!rangesValid || busy !== null} onClick={() => void split()}>
+          <button type="button" className="dialog-button" data-primary="true" disabled={!canSplit || busy !== null} onClick={() => void split()}>
             {t('pdfTools.split.go')}
           </button>
         </div>
+      )}
+      {splitting && rows.length > 0 && (
+        <SplitNames
+          rows={rows}
+          names={names}
+          errors={errors}
+          edits={editsByGroup}
+          setEdits={setEditsByGroup}
+          thumbnail={(n, side) => {
+            const page = pages[n - 1]
+            return <Thumb key={page.id} page={page} source={sourceOf(page)} scan={scan} paper={paper} side={side} />
+          }}
+        />
       )}
       <div
         className="pdf-toolbox-pages"
