@@ -6,10 +6,11 @@ import { Decoration, EditorView, showTooltip, ViewPlugin, WidgetType } from '@co
 import type { DecorationSet, Tooltip } from '@codemirror/view'
 import { macrosVersion } from '../../../shared/mathMacros'
 import 'katex/dist/katex.min.css'
+import { t, translate } from '../i18n'
 import { frameAt } from './callouts'
 import { equationField, equationReferences, formulaSource, numberedTex } from './equationNumbers'
 import { formulaHtml as render } from './formulaHtml'
-import { BRANCH_MARK, macrosChanged, STEP_MARK } from './noteMath'
+import { BRANCH_MARK, ignoreRange, macrosChanged, STEP_MARK } from './noteMath'
 import { isReading, selectionTouches } from './reading'
 
 type Frame = NonNullable<ReturnType<typeof frameAt>>
@@ -43,6 +44,7 @@ class MathWidget extends WidgetType {
      * is shown that far in, as part of the item.
      */
     private readonly indent = '',
+    private readonly ignored = false,
     /** The version of the user's commands it was typeset with. */
     private readonly macros = macrosVersion()
   ) {
@@ -60,6 +62,7 @@ class MathWidget extends WidgetType {
       other.frame?.style === this.frame?.style &&
       other.flag?.message === this.flag?.message &&
       other.flag?.level === this.flag?.level &&
+      other.ignored === this.ignored &&
       other.indent === this.indent
     )
   }
@@ -100,6 +103,10 @@ class MathWidget extends WidgetType {
     ].join(' ')
     node.innerHTML = render(this.tex, this.display)
     if (this.flag) node.title = this.flag.message
+    if (this.ignored) {
+      node.classList.add('cm-math-ignored')
+      node.append(ignoredButton(view, node, this.display, this.indent.length))
+    }
     if (!this.preview) {
       // A press on a formula puts the cursor into its source.
       // A right-click too, so that the menu that follows offers what fits math.
@@ -117,6 +124,39 @@ class MathWidget extends WidgetType {
   ignoreEvent(): boolean {
     return !this.preview
   }
+}
+
+/** Clicking the status opens a menu. Clicking the formula still edits its source. */
+function ignoredButton(view: EditorView, node: HTMLElement, display: boolean, indent: number): HTMLButtonElement {
+  const button = translate(document.createElement('button'), {
+    title: 'steps.ignoredTitle',
+    'aria-label': 'steps.ignored',
+    ...(display ? { text: 'steps.ignored' as const } : {})
+  })
+  button.type = 'button'
+  button.className = 'cm-math-ignore-button'
+  button.setAttribute('aria-haspopup', 'menu')
+  button.addEventListener('mousedown', (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+  })
+  button.addEventListener('click', async (event) => {
+    event.stopPropagation()
+    const { state } = view
+    if (state.readOnly || isReading(state)) return
+    // Widgets can move after edits above them. Find the current opening dollar at click time.
+    const pos = view.posAtDOM(node) + indent
+    const math = syntaxTree(state).resolveInner(pos, 1).parent
+    if (!math || (math.name !== 'InlineMath' && math.name !== 'BlockMath')) return
+    const range = ignoreRange(state, math)
+    if (!range) return
+    const choice = await window.stemma.showContextMenu([{ id: 'resume', label: t('steps.resume') }])
+    if (choice !== 'resume' || !node.isConnected || view.state.doc !== state.doc) return
+    if (view.state.readOnly || isReading(view.state)) return
+    view.dispatch({ changes: range, userEvent: 'delete' })
+    view.focus()
+  })
+  return button
 }
 
 /** What a step check found in a formula: its messages, and whether they are only warnings. */
@@ -144,6 +184,7 @@ function build(state: EditorState): DecorationSet {
   const { doc } = state
   const decorations: Range<Decoration>[] = []
   const flagged = flaggedSteps(state)
+  let lastHiddenLine = -1
   const flagOf = (from: number, to: number): Flag | null => {
     const inside = flagged.filter((step) => step.from >= from && step.to <= to)
     if (inside.length === 0) return null
@@ -211,9 +252,20 @@ function build(state: EditorState): DecorationSet {
           )
         }
       } else {
+        const mark = ignoreRange(state, ref.node)
+        const ignored = mark && !touched(mark.from, mark.to)
+        if (ignored) {
+          if (mark.from >= to) {
+            decorations.push(Decoration.replace({}).range(mark.from, mark.to))
+          } else if (mark.from !== lastHiddenLine) {
+            // One standalone marker can apply to several formulas on the next line.
+            lastHiddenLine = mark.from
+            decorations.push(Decoration.replace({ block: true }).range(mark.from, mark.to - 1))
+          }
+        }
         decorations.push(
           Decoration.replace({
-            widget: new MathWidget(tex, display, ownLines, false, null, flagOf(from, to), indent),
+            widget: new MathWidget(tex, display, ownLines, false, null, mark ? null : flagOf(from, to), indent, !!ignored),
             block: ownLines
           }).range(blockFrom, to)
         )
@@ -370,6 +422,49 @@ export const mathPreview: Extension = [
       pointerEvents: 'none'
     },
     '.cm-math-tooltip .katex-display': { margin: '0' },
+    '.cm-math-ignore-button': {
+      border: 'none',
+      padding: 0,
+      background: 'none',
+      color: 'var(--text-muted)',
+      cursor: 'pointer'
+    },
+    '.cm-math-display.cm-math-ignored': {
+      position: 'relative',
+      boxSizing: 'border-box',
+      paddingInline: '4.5em'
+    },
+    '.cm-math-display .cm-math-ignore-button': {
+      position: 'absolute',
+      left: 0,
+      top: '50%',
+      transform: 'translateY(-50%)',
+      backgroundColor: 'var(--hover)',
+      borderRadius: '5px',
+      fontSize: '0.75em',
+      lineHeight: '1.5',
+      padding: '0 0.45em'
+    },
+    '.cm-math-inline .cm-math-ignore-button': {
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      verticalAlign: 'middle',
+      marginLeft: '0.16em',
+      width: '0.85em',
+      height: '0.85em',
+      fontSize: 'inherit',
+      border: '1.5px solid currentColor',
+      borderRadius: '50%'
+    },
+    '.cm-math-inline .cm-math-ignore-button::before': {
+      content: '""',
+      width: '100%',
+      height: '1.5px',
+      backgroundColor: 'currentColor',
+      transform: 'rotate(-45deg)'
+    },
+    '.cm-math .cm-math-ignore-button:hover': { color: 'var(--text)' },
     '.cm-math-inline': { cursor: 'text' },
     // A wide formula scrolls sideways. Scrolling one way makes the box clip
     // the other way too, and KaTeX draws some marks, such as the parts of a

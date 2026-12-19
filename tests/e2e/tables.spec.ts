@@ -304,7 +304,10 @@ test('horizontal entry respects line boundaries and plain source mode', async ()
   await page.keyboard.press('End')
   await page.keyboard.press('ArrowRight')
   await page.keyboard.type('!')
-  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('above\n!| A | B |')
+  await expect(panel().locator('.cm-line').nth(1)).toHaveText('!| A | B |')
+  // Let autosave replace the file before opening it for reading on Windows.
+  await expect(panel()).toHaveAttribute('data-save-state', 'saved', { timeout: 15_000 })
+  expect(await readFile('note.md')).toContain('above\n!| A | B |')
 })
 
 test('the format bar and the table menu act on the cell being edited', async () => {
@@ -529,11 +532,12 @@ test('moves sideways only through the cells the table shows', async () => {
 })
 
 test('previews an aliased link while the cursor is in another table cell', async () => {
-  await fs.writeFile(path.join(workspace, '表格练习.md'), '# 示例\n\n练习表的内容\n')
   await openNote('| 链接 | 说明 |\n| --- | --- |\n| [[表格练习|练习表]] | 带别名 |\n\nlast line\n')
   await editCell(table().locator('th').first())
   const preview = page.locator('.link-preview')
   await table().getByText('练习表', { exact: true }).hover()
+  // The target can appear on disk before the workspace index has caught up.
+  await fs.writeFile(path.join(workspace, '表格练习.md'), '# 示例\n\n练习表的内容\n')
   await page.keyboard.down(mod)
   await expect(preview).toContainText('练习表的内容')
   await page.keyboard.up(mod)

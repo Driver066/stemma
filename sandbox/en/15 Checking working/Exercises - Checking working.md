@@ -34,6 +34,14 @@ $$
 y = \sqrt{x^2} = x
 $$
 
+> [!exercise] Resume checking %%not-re /%{2}nocheck%{2}/%% %%re /= *4 *t/%%
+> The formula below was ignored. Hover over Ignored on the left, then click it and choose Resume checking. Once the error reappears, change the last term to `4t`.
+
+%%nocheck%%
+$$
+r = 3t + t = 5t
+$$
+
 > [!exercise] Make it a definition %%re /k := 2/%%
 > `:=` makes a definition, which is not checked and shows as ≔. Change `k = 2` below to `k := 2`.
 
