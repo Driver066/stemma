@@ -1,0 +1,30 @@
+import { parseNotebook } from '../../../shared/notebook'
+import type { NotebookCell } from '../../../shared/notebook'
+import { isExportedScript, notebookToScript } from '../../../shared/notebookScript'
+import { baseName, joinPath, parentDir, splitExtension } from '../../../shared/paths'
+import { describeError } from '../errors'
+import { notices, openPath, toasts } from '../fileOps'
+import { t } from '../i18n'
+
+/** Writes the notebook beside itself as a Python script with `# %%` cells, and opens it. */
+export async function exportPython(path: string, cells?: NotebookCell[]): Promise<void> {
+  const target = joinPath(parentDir(path), `${splitExtension(baseName(path)).stem}.py`)
+  try {
+    const there = (await window.stemma.fs.mtime(target)) !== null
+    const existing = there ? await window.stemma.fs.read(target) : null
+    if (existing && !isExportedScript(existing.content)) {
+      notices.publish(t('langMenu.nb.exists', { file: baseName(target) }))
+      return
+    }
+    const source = cells ?? parseNotebook((await window.stemma.fs.read(path)).content).cells
+    const written = await window.stemma.fs.write(target, notebookToScript(source, baseName(path)), existing?.mtimeMs)
+    if (!written.ok) {
+      notices.publish(t('langMenu.nb.exists', { file: baseName(target) }))
+      return
+    }
+    toasts.publish(t('langMenu.nb.exported', { file: baseName(target) }))
+    openPath(target)
+  } catch (error) {
+    notices.publish(describeError(error))
+  }
+}

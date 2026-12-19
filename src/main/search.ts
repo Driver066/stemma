@@ -175,7 +175,7 @@ export async function searchText(
   query: string,
   isCancelled: () => boolean = () => false,
   /** What to leave out, as isExcluded() reads it, which kind of file to search, and how to match. */
-  scope: { exclude?: readonly string[]; kind?: SearchKind; options?: MatchOptions } = {}
+  scope: { folder?: string; exclude?: readonly string[]; kind?: SearchKind; options?: MatchOptions } = {}
 ): Promise<TextSearchResult> {
   const needle = query.slice(0, SEARCH_LIMITS.query)
   // Spaces alone are searched for only when replacing them, or in a pattern.
@@ -188,6 +188,7 @@ export async function searchText(
   let truncated = false
   for (const relPath of await listFiles(root, isCancelled)) {
     if (isCancelled()) return { matches: [], truncated: false }
+    if (scope.folder && !relPath.startsWith(scope.folder + '/')) continue
     if (!isOfKind(relPath, scope.kind ?? 'all') || isExcluded(relPath, scope.exclude ?? [])) continue
     // A notebook's text is JSON: its cells are searched, never replaced in.
     if (options.replace !== undefined && /\.ipynb$/i.test(relPath)) continue

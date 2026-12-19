@@ -61,7 +61,7 @@ const labels = (menu: Shown[]): string[] => menu.map((item) => item.label)
 async function open(name: string, content: string): Promise<void> {
   await fs.writeFile(path.join(workspace, name), content)
   await treeItem(name).click()
-  await expect(editor(name).locator('.cm-content')).toBeVisible()
+  await expect(editor(name).locator('.cm-content').first()).toBeVisible()
 }
 
 /** Where the `index`th character of `text` is in `line`, relative to the line. */
@@ -115,7 +115,7 @@ test('the context menu of a note makes a heading and works out math', async () =
   // A right-click on a formula offers to work it out.
   const math = editor('note.md').locator('.cm-line', { hasText: 'is three' }).locator('.katex-html').first()
   const menu = await rightClick(math)
-  expect(labels(menu)).toEqual(expect.arrayContaining(['Work Out Result', 'Symbolic Math', 'Plot Math']))
+  expect(labels(menu)).toEqual(expect.arrayContaining(['Work Out Result', 'Symbolic Math', 'Plot Math', 'Copy LaTeX', 'Copy Formula as Image', 'Send to Calculator']))
 })
 
 test('a right-click on a name in Python offers its documentation', async () => {
@@ -235,4 +235,34 @@ test('a notebook code cell edits its docstring and expands math only in it', asy
   const saved = await readFile('square.ipynb')
   expect(saved).toContain('x: Number')
   expect(saved).toContain('Square. mk dm $x^{2}$')
+})
+
+test('a cell menu operates on the clicked cell and disables impossible moves', async () => {
+  await open('two.ipynb', JSON.stringify({
+    cells: ['first', 'second'].map((id) => ({
+      cell_type: 'code', execution_count: null, id, metadata: {}, outputs: [], source: [id]
+    })), metadata: {}, nbformat: 4, nbformat_minor: 5
+  }))
+  const cells = editor('two.ipynb').locator('.nb-cell')
+  await cells.first().locator('.cm-line').click()
+  const menu = await rightClick(cells.last().locator('.nb-gutter'), ['Move Cell Up'])
+  expect(menu.find((item) => item.label === 'Move Cell Down')?.enabled).toBe(false)
+  await expect(cells.first()).toHaveAttribute('data-cell', 'second')
+})
+
+test('math goes to the calculator without rewriting the note', async () => {
+  await open('calc.md', 'Start here\n\n$1+2$ is three\n')
+  const math = editor('calc.md').locator('.cm-line', { hasText: 'is three' }).locator('.katex-html').first()
+  await rightClick(math, ['Send to Calculator'])
+  await expect(page.locator('.calc-input')).toHaveValue('1+2')
+  expect(await readFile('calc.md')).toBe('Start here\n\n$1+2$ is three\n')
+})
+
+test('a local picture in a note has image actions and opens in its own tab', async () => {
+  await fs.writeFile(path.join(workspace, 'figure.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60"><rect width="80" height="60"/></svg>')
+  await open('pic.md', 'Picture\n\n![[figure.svg]]\n')
+  const img = editor('pic.md').locator('.cm-embed-image img')
+  const menu = await rightClick(img, ['Open in New Tab'])
+  expect(labels(menu)).toContain('Copy Image')
+  await expect(page.locator('.image-panel[data-path="figure.svg"]')).toBeVisible()
 })

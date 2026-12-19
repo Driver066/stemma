@@ -18,14 +18,15 @@ import {
 } from '../../../shared/notebook'
 import type { CellType, Notebook, NotebookCell, NotebookOutput } from '../../../shared/notebook'
 import type { NotebookAction } from '../../../shared/languageMenu'
-import { isExportedScript, notebookToScript } from '../../../shared/notebookScript'
-import { baseName, joinPath, parentDir, splitExtension } from '../../../shared/paths'
+import { exportPython } from './export'
+import { showCellMenu } from '../editor/contextMenu'
+import { baseName } from '../../../shared/paths'
 import { registerDocument, updateStatus } from '../editor/registry'
 import type { OpenDocument, RevealTarget } from '../editor/registry'
 import { DocumentSaver } from '../editor/saver'
 import type { SaveState } from '../editor/saver'
 import { describeError } from '../errors'
-import { notices, openPath, toasts } from '../fileOps'
+import { notices } from '../fileOps'
 import { t, useLocale } from '../i18n'
 import type { MessageKey } from '../../../shared/i18n'
 import { resyncOwner } from '../editor/embeddedCode'
@@ -288,6 +289,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           reveal: (target) => revealRef.current(target),
           runRequest: () => null,
           edit: () => undefined,
+          view: () => views.get(selectedRef.current ?? ''),
           text: () => serializeNotebook(current()),
           setText: (text) => {
             try {
@@ -765,9 +767,9 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     changeCell(id, (cell) => (cell.cell_type === 'code' ? { ...cell, outputs: [], execution_count: null } : cell))
 
   /** The ids of the cells before the selected one, up to it, or from it on. */
-  const cellsAround = (which: 'above' | 'to-here' | 'below'): string[] => {
+  const cellsAround = (which: 'above' | 'to-here' | 'below', cell: string): string[] => {
     const ids = cellsRef.current.map((cell) => cell.id)
-    const index = ids.indexOf(selectedRef.current ?? '')
+    const index = ids.indexOf(cell)
     if (index === -1) return which === 'below' ? ids : []
     if (which === 'above') return ids.slice(0, index)
     if (which === 'to-here') return ids.slice(0, index + 1)
@@ -838,32 +840,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     focusCell(upper.id, false)
   }
 
-  /** Writes the notebook beside itself as a Python script with `# %%` cells, and opens it. */
-  const exportPython = async (): Promise<void> => {
-    const path = currentPath()
-    const target = joinPath(parentDir(path), `${splitExtension(baseName(path)).stem}.py`)
-    try {
-      const there = (await window.stemma.fs.mtime(target)) !== null
-      const existing = there ? await window.stemma.fs.read(target) : null
-      if (existing && !isExportedScript(existing.content)) {
-        notices.publish(t('langMenu.nb.exists', { file: baseName(target) }))
-        return
-      }
-      const written = await window.stemma.fs.write(target, notebookToScript(cellsRef.current, baseName(path)), existing?.mtimeMs)
-      if (!written.ok) {
-        notices.publish(t('langMenu.nb.exists', { file: baseName(target) }))
-        return
-      }
-      toasts.publish(t('langMenu.nb.exported', { file: baseName(target) }))
-      openPath(target)
-    } catch (error) {
-      notices.publish(describeError(error))
-    }
-  }
-
   /** What the Jupyter menu asks for, on the selected cell. */
-  const menuAction = (action: NotebookAction): void => {
-    const id = selectedRef.current
+  const menuAction = (action: NotebookAction, id = selectedRef.current): void => {
     const needsCell = !['run-all', 'interrupt', 'restart', 'restart-clear', 'restart-run-all', 'choose-kernel', 'clear-all', 'export-python', 'undo-delete', 'insert-code-below', 'insert-markdown-below', 'run-below'].includes(action)
     if (needsCell && (id === null || !cellsRef.current.some((cell) => cell.id === id))) {
       notices.publish(t('langMenu.nb.noCell'))
@@ -880,11 +858,11 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       case 'run-all':
         return runCells(cellsRef.current.map((value) => value.id))
       case 'run-above':
-        return runCells(cellsAround('above'))
+        return runCells(cellsAround('above', cell))
       case 'run-to-here':
-        return runCells(cellsAround('to-here'))
+        return runCells(cellsAround('to-here', cell))
       case 'run-below':
-        return runCells(cellsAround('below'))
+        return runCells(cellsAround('below', cell))
       case 'interrupt':
         return interrupt()
       case 'restart':
@@ -899,13 +877,13 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       case 'choose-kernel':
         return void chooseKernel()
       case 'insert-code-above':
-        return insertCell('code', 'above')
+        return insertCell('code', 'above', id)
       case 'insert-code-below':
-        return insertCell('code', 'below')
+        return insertCell('code', 'below', id)
       case 'insert-markdown-above':
-        return insertCell('markdown', 'above')
+        return insertCell('markdown', 'above', id)
       case 'insert-markdown-below':
-        return insertCell('markdown', 'below')
+        return insertCell('markdown', 'below', id)
       case 'to-code':
         return changeType(cell, 'code')
       case 'to-markdown':
@@ -931,7 +909,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       case 'clear-all':
         return clearOutputs()
       case 'export-python':
-        return void exportPython()
+        return void exportPython(currentPath(), cellsRef.current)
     }
   }
   const menuActionRef = useRef(menuAction)
@@ -1176,7 +1154,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       )}
       {load.kind === 'ready' && (
         <div className="nb-cells" ref={container} tabIndex={-1} onKeyDown={onKeyDown} onClick={onClick}>
-          {cells.map((cell) => {
+          {cells.map((cell, index) => {
             const state = running[cell.id]
             const rendered = cell.cell_type === 'markdown' && !unrendered.has(cell.id)
             return (
@@ -1190,6 +1168,17 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                 data-run={state}
                 tabIndex={-1}
                 onMouseDown={() => setSelected(cell.id)}
+                onContextMenu={(event) => {
+                  if (event.defaultPrevented || (event.target as Element).closest('input, textarea, .nb-output')) return
+                  event.preventDefault()
+                  setSelected(cell.id)
+                  const view = (event.target as Element).closest('.cm-editor') ? views.get(cell.id) : undefined
+                  showCellMenu(view, cell.cell_type, index, cells.length, (action) => {
+                    if (!cellsRef.current.some((item) => item.id === cell.id)) return
+                    recordCommand('lang:nb:' + action, currentPath())
+                    menuActionRef.current(action, cell.id)
+                  })
+                }}
                 onFocus={(event) => {
                   if (event.target === event.currentTarget) setEditing(null)
                 }}

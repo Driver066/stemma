@@ -1,3 +1,4 @@
+import type { DraftId } from '../../shared/drafts'
 import type { MenuCommand } from '../../shared/api'
 import { createChannel } from './events'
 
@@ -6,3 +7,8 @@ import { createChannel } from './events'
  * the items of the editor's context menu that the menus already have.
  */
 export const pageCommands = createChannel<MenuCommand>()
+
+/** A context menu can belong to a file that is not in front, or not open at all. */
+export const fileCommands = createChannel<{ command: MenuCommand; path: string }>()
+export const showDraft = createChannel<DraftId>()
+export const browserCommands = createChannel<{ tabId: string; action: 'reload' | 'mute' | 'clip' }>()

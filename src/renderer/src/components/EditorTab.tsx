@@ -1,6 +1,8 @@
-import { recordEvent } from '../exercises/facts'
+import { createChannel } from '../events'
+import { fileActions } from '../fileActions'
+import { browserCommands } from '../pageCommands'
+import { recordCommand, recordEvent } from '../exercises/facts'
 import type { DockviewApi, DockviewPanelApi, IDockviewPanelHeaderProps } from 'dockview-react'
-import { recordCommand } from '../exercises/facts'
 import { BookOpen, CircleHelp, Files, FlaskConical, Globe, Settings, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
@@ -190,8 +192,11 @@ async function showTabMenu(
   if (path !== null && viewerFor(path) === null) {
     items.push({ id: 'open-view', label: t('tabMenu.openView'), accelerator: accelerator('open-view', window.stemma.platform) })
   }
-  if (path !== null) {
+  const file = path ? fileActions(path, true) : null
+  if (path !== null && file) {
     items.push(
+      { type: 'separator' },
+      ...file.items,
       { type: 'separator' },
       { id: 'rename', label: t('tabMenu.rename') },
       { id: 'show-in-tree', label: t('tabMenu.showInTree') },
@@ -205,10 +210,21 @@ async function showTabMenu(
   }
   const url = (panel.params as { url?: unknown } | undefined)?.url
   if (typeof url === 'string' && url !== '') {
-    items.push({ type: 'separator' }, { id: 'copy-address', label: t('tabMenu.copyAddress') })
+    items.push(
+      { type: 'separator' },
+      { id: 'reload', label: t('browser.reload') },
+      { id: 'mute', label: t('browser.mute') },
+      { id: 'clip', label: t('browser.clipPage') },
+      { id: 'copy-address', label: t('tabMenu.copyAddress') }
+    )
   }
 
   const choice = await window.stemma.showContextMenu(items)
+  if (!containerApi.getPanel(api.id) || pathOfPanel(panel.params) !== path) return
+  if (choice === 'reload' || choice === 'mute' || choice === 'clip') {
+    browserCommands.publish({ tabId: api.id, action: choice })
+  }
+  await file?.choose(choice)
   // Closing goes through each tab's own close, as its close button does.
   const close = (panels: typeof siblings): void =>
     void closeTabs(panels.map((other) => ({ api: other.api, path: pathOfPanel(other.params) })))
@@ -263,6 +279,9 @@ async function showTabMenu(
   }
 }
 
+export type ClosedTab = { path: string } | { url: string }
+export const closedTabs = createChannel<ClosedTab>()
+
 /**
  * Closes tabs, once the user has said what to do with unsaved edits, if
  * edits are not saved by themselves. None closes if the user cancels.
@@ -270,7 +289,12 @@ async function showTabMenu(
 export async function closeTabs(tabs: readonly { api: DockviewPanelApi; path: string | null }[]): Promise<void> {
   const closing = [...tabs]
   if (!(await confirmCloseTabs(closing.map((tab) => ({ id: tab.api.id, path: tab.path }))))) return
-  for (const tab of closing) tab.api.close()
+  for (const tab of closing) {
+    const url = (tab.api.getParameters() as { url?: string } | undefined)?.url
+    if (tab.path) closedTabs.publish({ path: tab.path })
+    else if (typeof url === 'string') closedTabs.publish({ url })
+    tab.api.close()
+  }
 }
 
 function pathOfPanel(params: unknown): string | null {

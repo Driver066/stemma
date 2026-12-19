@@ -61,6 +61,7 @@ const api: StemmaApi = {
       ipcRenderer.invoke(IPC.fsWriteBinary, file, data, expectedMtimeMs),
     mtime: (file) => ipcRenderer.invoke(IPC.fsMtime, file),
     create: (file, kind) => ipcRenderer.invoke(IPC.fsCreate, file, kind),
+    duplicate: (file) => ipcRenderer.invoke(IPC.fsDuplicate, file),
     createBinary: (file, data) => ipcRenderer.invoke(IPC.fsCreateBinary, file, data),
     move: (from, to) => ipcRenderer.invoke(IPC.fsMove, from, to),
     trash: (paths) => ipcRenderer.invoke(IPC.fsTrash, paths),

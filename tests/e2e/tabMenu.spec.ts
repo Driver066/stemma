@@ -78,6 +78,11 @@ test('a file tab has a menu with closing, the file tree and file actions', async
     'Close All Tabs',
     'Split Right',
     'Open Another View on the Right',
+    'Save',
+    'File History…',
+    'Run',
+    'Duplicate Saved File',
+    'Copy Wiki Link',
     'Rename…',
     'Show in File Sidebar',
     expect.stringMatching(/^(Reveal in Finder|Show in File Manager)$/),
@@ -266,4 +271,49 @@ test('opens a file dragged from the file tree onto the tab bar in a tab there', 
   await treeItem('util.py').dragTo(editor('notes/hw1.md').locator('.cm-content'))
   await expect(page.locator('.dv-tab')).toHaveCount(3)
   await expect.poll(() => readFile('notes/hw1.md')).toContain('util.py')
+})
+
+test('history follows the clicked tab or unopened file and does not change the active editor', async () => {
+  await treeItem('README.md').click({ modifiers: [modifier] })
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click({ modifiers: [modifier] })
+  await expect(editor('notes/hw1.md')).toBeVisible()
+  const dialog = page.locator('.history-dialog')
+  await chooseFromNextMenu('File History…')
+  await tab('README.md').click({ button: 'right' })
+  await expect(dialog.locator('header')).toContainText('README.md')
+  await page.keyboard.press('Escape')
+  await treeItem('code').click()
+  await chooseFromNextMenu('File History…')
+  await treeItem('util.py').click({ button: 'right' })
+  await expect(dialog.locator('header')).toContainText('util.py')
+  await dialog.getByRole('button', { name: 'Enable for This File Type' }).click()
+  await expect(dialog).toContainText('No snapshots yet')
+  await page.keyboard.press('Escape')
+  await expect(editor('notes/hw1.md')).toBeVisible()
+  await expect(tab('util.py')).toHaveCount(0)
+})
+
+test('a folder search and a duplicate use the clicked directory', async () => {
+  await fs.writeFile(path.join(workspace, 'other.md'), 'Newton outside')
+  await chooseFromNextMenu('Search in This Folder…')
+  await treeItem('notes').click({ button: 'right' })
+  await page.locator('.quick-open-input').first().fill('Newton')
+  await expect(page.locator('.quick-open-item')).toHaveCount(1)
+  await expect(page.locator('.quick-open-item')).toContainText('hw1.md')
+  await page.keyboard.press('Escape')
+  await treeItem('notes').click()
+  await chooseFromNextMenu('Duplicate Saved File')
+  await treeItem('hw1.md').click({ button: 'right' })
+  await expect.poll(() => readFile('notes/hw1 copy.md')).toContain('Newton')
+})
+
+test('the empty workspace reopens a deliberately closed file', async () => {
+  await treeItem('README.md').click()
+  await expect(editor('README.md')).toBeVisible()
+  await tab('README.md').click({ button: 'middle' })
+  await expect(tab('README.md')).toHaveCount(0)
+  await chooseFromNextMenu('Reopen Closed Tab')
+  await page.locator('.watermark').first().click({ button: 'right' })
+  await expect(editor('README.md')).toBeVisible()
 })

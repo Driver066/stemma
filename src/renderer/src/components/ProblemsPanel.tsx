@@ -1,3 +1,7 @@
+import { showActions } from '../actions'
+import { editorViewAt } from '../editor/registry'
+import { forEachDiagnostic } from '@codemirror/lint'
+import type { Action } from '../actions'
 import { ChevronDown, ChevronRight, CircleX, Info, Lightbulb, TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { countProblems, groupProblems } from '../../../shared/problems'
@@ -198,6 +202,26 @@ export function ProblemsPanel({ activePath, onOpenFile, onOpenSettings }: Proble
                         data-severity={problem.severity}
                         title={t('problems.place', { line: String(problem.line), column: String(problem.column + 1) })}
                         onClick={() => reveal(problem)}
+                        onContextMenu={(event) => {
+                          const view = editorViewAt(problem.path)
+                          const fixes: Action[] = []
+                          if (view && problem.cell === undefined) {
+                            const original = view.state.doc
+                            forEachDiagnostic(view.state, (diagnostic, from, to) => {
+                              if (from !== problem.from || to !== problem.to || diagnostic.message !== problem.message) return
+                              for (const fix of diagnostic.actions ?? []) {
+                                fixes.push({ label: fix.name, run: () => {
+                                  if (view.state.doc === original) fix.apply(view, from, to)
+                                } })
+                              }
+                            })
+                          }
+                          void showActions(event, [
+                            { label: t('ctx.go'), run: () => reveal(problem) },
+                            { label: t('ctx.message'), run: () => navigator.clipboard.writeText(problem.message) },
+                            null, ...fixes
+                          ])
+                        }}
                       >
                         <SeverityIcon severity={problem.severity} />
                         <span className="problem-body">

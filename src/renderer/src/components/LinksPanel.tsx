@@ -1,3 +1,5 @@
+import { showActions } from '../actions'
+import { linkActions } from '../fileActions'
 import { ensureSyntaxTree } from '@codemirror/language'
 import { EditorState, StateEffect } from '@codemirror/state'
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, TextQuote } from 'lucide-react'
@@ -406,7 +408,14 @@ function Places({ cache, group, collapsed, context, query, onToggle, onOpen, onO
         >
           {collapsed ? <ChevronRight size={12} strokeWidth={2.25} /> : <ChevronDown size={12} strokeWidth={2.25} />}
         </button>
-        <button ref={name} type="button" className="links-note-name" title={path} onClick={() => onOpenNote(path)}>
+        <button
+          ref={name}
+          type="button"
+          className="links-note-name"
+          title={path}
+          onClick={() => onOpenNote(path)}
+          onContextMenu={(event) => void showActions(event, linkActions(path))}
+        >
           <FileIcon name={baseName(group.path)} />
           <span>{withQuery(shownName(group.path), query, counter())}</span>
         </button>
@@ -421,6 +430,7 @@ function Places({ cache, group, collapsed, context, query, onToggle, onOpen, onO
             className="links-place"
             data-context={context}
             title={t('links.line', { line: String(place.line) })}
+            onContextMenu={(event) => void showActions(event, linkActions(group.placesIn, { line: place.line, column: place.column, length: place.length }))}
             onClick={clickOpen(place)}
             onKeyDown={keyOpen(place)}
           >

@@ -1,3 +1,5 @@
+import { showActions } from '../actions'
+import { sendCalculation } from '../drafts/send'
 import { Check, CircleHelp, CornerDownLeft, X } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -347,7 +349,13 @@ interface RowProps {
 
 function Row({ latex, whole, name, line, given, note, value, onGo, onInsert }: RowProps) {
   return (
-    <li className="formula-item variables-item" data-name={name} title={line} onClick={onGo}>
+    <li className="formula-item variables-item" data-name={name} title={line} onClick={onGo}
+      onContextMenu={(event) => void showActions(event, [
+        { label: t('functions.goTo'), run: onGo },
+        { label: t('ctx.definition'), run: () => navigator.clipboard.writeText(latex) },
+        { label: t('ctx.calculator'), run: () => sendCalculation(latex) },
+        onInsert ? { label: t('variables.insert'), run: onInsert } : null
+      ])}>
       <div className="formula-item-head">
         <span className="formula-preview variables-math">
           <Tex latex={latex} fallback={whole.replace(/\n/g, ' ')} />

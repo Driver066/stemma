@@ -89,6 +89,7 @@ import { cancelFormulaOcr, clipboardPicture, formulaOcrStatus, progressTo, recog
 import type { SymbolicRequest } from '../shared/symbolic'
 import {
   createBinaryFile,
+  duplicateFile,
   createEntry,
   isInsideFolder,
   fileMtime,
@@ -904,6 +905,9 @@ function registerIpc(): void {
     )
   )
 
+  ipcMain.handle(IPC.fsDuplicate, (event, file: unknown) =>
+    localized(() => duplicateFile(requireWorkspace(event.sender), asString(file), t('ctx.copySuffix')))
+  )
   ipcMain.handle(IPC.fsCreateBinary, (event, target: unknown, data: unknown) =>
     localized(() => {
       if (!(data instanceof Uint8Array)) throw new TypeError('Expected bytes')
@@ -1083,7 +1087,7 @@ function registerIpc(): void {
   ipcMain.handle(IPC.fsSearch, (event, query: unknown, scope: unknown) =>
     localized(() => {
       const outdated = searchRun(event.sender)
-      const given = (typeof scope === 'object' && scope !== null ? scope : {}) as { exclude?: unknown; kind?: unknown; options?: unknown }
+      const given = (typeof scope === 'object' && scope !== null ? scope : {}) as { folder?: unknown; exclude?: unknown; kind?: unknown; options?: unknown }
       const exclude = Array.isArray(given.exclude) ? given.exclude.filter((item): item is string => typeof item === 'string') : []
       const kind = SEARCH_KINDS.find((candidate) => candidate === given.kind) ?? 'all'
       const raw = (typeof given.options === 'object' && given.options !== null ? given.options : {}) as Record<string, unknown>
@@ -1094,7 +1098,8 @@ function registerIpc(): void {
         every: raw.every === true,
         ...(typeof raw.replace === 'string' ? { replace: raw.replace } : {})
       }
-      return searchText(requireWorkspace(event.sender), asString(query), outdated, { exclude, kind, options })
+      const folder = typeof given.folder === 'string' ? given.folder : undefined
+      return searchText(requireWorkspace(event.sender), asString(query), outdated, { folder, exclude, kind, options })
     })
   )
 

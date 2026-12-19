@@ -397,6 +397,8 @@ export interface StemmaApi {
      * folders it needs. Fails if something with that name exists.
      */
     createBinary(path: string, data: Uint8Array): Promise<void>
+    /** Copies the saved bytes next to a file under a new, unused name. */
+    duplicate(path: string): Promise<string>
     /** Renames or moves a file or folder. Never replaces an existing one. */
     move(from: string, to: string): Promise<void>
     /**
@@ -414,7 +416,7 @@ export interface StemmaApi {
      * Searches the text of the workspace's files, ignoring case. A newer
      * search cancels one that is still running, which then resolves empty.
      */
-    search(query: string, scope?: { exclude?: string[]; kind?: SearchKind; options?: SearchMatchOptions }): Promise<TextSearchResult>
+    search(query: string, scope?: { folder?: string; exclude?: string[]; kind?: SearchKind; options?: SearchMatchOptions }): Promise<TextSearchResult>
     /** The tags of the notes in the workspace, most used first, leaving out the files `exclude` names. */
     tags(exclude?: string[]): Promise<TagSummary[]>
     /**
@@ -779,6 +781,7 @@ export const IPC = {
   fsWriteBinary: 'fs:writeBinary',
   fsMtime: 'fs:mtime',
   fsCreate: 'fs:create',
+  fsDuplicate: 'fs:duplicate',
   fsCreateBinary: 'fs:create-binary',
   fsMove: 'fs:move',
   fsTrash: 'fs:trash',

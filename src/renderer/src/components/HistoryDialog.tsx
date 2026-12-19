@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { historyKindOf } from '../../../shared/historyKinds'
+import { canKeepHistory } from '../fileActions'
+import { updateSettings, useSettings } from '../settings'
 import type { HistoryFile, Snapshot } from '../../../shared/api'
 import { diffCounts, lineDiff } from '../../../shared/lineDiff'
 import { baseName } from '../../../shared/paths'
@@ -8,7 +11,7 @@ import { toasts } from '../fileOps'
 import { getLocale, t, useLocale } from '../i18n'
 
 interface HistoryDialogProps {
-  /** The file in front, whose snapshots show first, or null. */
+  /** The chosen file, or null to show deleted files. */
   path: string | null
   onClose(): void
   onOpenFile(path: string): void
@@ -33,6 +36,9 @@ function formatTime(time: number): string {
  */
 export function HistoryDialog({ path, onClose, onOpenFile }: HistoryDialogProps) {
   useLocale()
+  const settings = useSettings()
+  const kind = path ? historyKindOf(path) : null
+  const disabled = kind && (!settings.fileHistory || !settings.historyKinds.includes(kind))
   const [shown, setShown] = useState<Shown>(path ? { kind: 'file', path } : { kind: 'deleted' })
   const [snapshots, setSnapshots] = useState<Snapshot[] | null>(null)
   const [deleted, setDeleted] = useState<HistoryFile[] | null>(null)
@@ -74,6 +80,7 @@ export function HistoryDialog({ path, onClose, onOpenFile }: HistoryDialogProps)
     setSelected(null)
     setText(null)
     setError(null)
+    setCurrent(null)
     if (filePath === null) return
     let live = true
     void window.stemma.history.list(filePath).then(
@@ -141,7 +148,7 @@ export function HistoryDialog({ path, onClose, onOpenFile }: HistoryDialogProps)
       <div className="pdf-export-dialog history-dialog" role="dialog" aria-label={t('history.title')}>
         <header className="pdf-export-header">
           <h2>{t('history.title')}</h2>
-          <span className="muted">{filePath ? baseName(filePath) : t('history.deleted')}</span>
+          <span className="muted history-path" title={filePath ?? undefined}>{filePath ?? t('history.deleted')}</span>
         </header>
         <div className="pdf-export-body">
           <nav className="history-list" aria-label={t('history.snapshots')}>
@@ -160,7 +167,16 @@ export function HistoryDialog({ path, onClose, onOpenFile }: HistoryDialogProps)
                 {snapshots?.map((snapshot) => (
                   <SnapshotItem key={snapshot.time} snapshot={snapshot} selected={selected} onSelect={setSelected} />
                 ))}
-                {snapshots?.length === 0 && <li className="history-empty muted">{t('history.none')}</li>}
+                {path && !canKeepHistory(path) ? (
+                  <li className="history-empty muted">{t('ctx.unsupported')}</li>
+                ) : disabled && kind ? (
+                  <li className="history-empty muted">
+                    {t(settings.fileHistory ? 'ctx.historyOff' : 'ctx.allOff')}
+                    <button type="button" className="settings-button" onClick={() => void updateSettings({
+                      fileHistory: true, historyKinds: [...new Set([...settings.historyKinds, kind])]
+                    })}>{t(settings.fileHistory ? 'ctx.enable' : 'ctx.enableAll')}</button>
+                  </li>
+                ) : snapshots?.length === 0 && <li className="history-empty muted">{t('history.none')}</li>}
               </ul>
             )}
             <button

@@ -44,4 +44,4 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > Turn on Save automatically under Settings > General > Saving, then type: it is saved after a pause. You may turn it off afterwards: the exercise is remembered.
 
 > [!exercise] File history %%did file-history in Long note.md%%
-> In Long note delete a paragraph and save, then choose File > File History…: pick an older version, compare it with the text now, and restore it.
+> In Long note delete a paragraph and save, then right-click its tab and choose File History… (also in the File menu). Pick an older version, compare it with the text now, and restore it.

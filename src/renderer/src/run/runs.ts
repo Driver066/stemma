@@ -5,6 +5,7 @@ import { describeError } from '../errors'
 import { recordCommand } from '../exercises/facts'
 import { notices } from '../fileOps'
 import { t } from '../i18n'
+import { runLanguageOfFile } from '../../../shared/run'
 import { isTexFile } from '../../../shared/latex'
 import { buildTex } from '../latex/builds'
 
@@ -149,10 +150,15 @@ export async function startRun(request: RunRequest): Promise<void> {
  */
 export function runActive(path: string | null, action: RunAction): void {
   // The run button counts as the command, for the sandbox's exercises.
-  recordCommand(action)
+  recordCommand(action, path ?? undefined)
   // A LaTeX document runs by being built.
   if (path !== null && isTexFile(path) && action === 'run') {
     void buildTex(path)
+    return
+  }
+  const language = path && runLanguageOfFile(path)
+  if (path && language) {
+    void startRun({ language, action, source: { kind: 'file', path } })
     return
   }
   const request = path === null ? null : runRequestOf(path, action)

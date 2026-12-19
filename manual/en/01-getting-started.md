@@ -81,7 +81,12 @@ Right-click a tab:
 - Split Right moves the tab into a new split on the right (when its split has more than one tab).
 - Open Another View on the Right shows the same file again in a new split on the right, see [The same file side by side](#the-same-file-side-by-side) below.
 - A file's tab also has Rename… (type the new name in the tab itself, Enter to keep it, Esc to give up; links to the file change with it), Show in File Sidebar (opens the sidebar and the folders above the file, and selects it), Reveal in Finder, Copy Path, Copy Relative Path and Move to Trash.
-- A web page's tab also has Copy Address.
+- Right-click a file tab or a single file in the tree to see its [history](16-organizing.md#file-history), copy a wiki link (an embed link for pictures, drawings, structures and PDFs), or choose Duplicate Saved File. The copy goes beside the original. Stemma adds a number if the name is taken. Choose Save first to include pending edits.
+- Export a note as PDF, LaTeX, LaTeX with a PDF build, or a Mathematica notebook. Run or check a program, run it in a terminal, build a LaTeX file, view build messages or export a Jupyter notebook as a Python script.
+- Open a PDF or supported picture in the PDF toolbox, or recognize math in a local picture.
+- Right-click a web page's tab to reload, mute, clip the page to a note or copy its address.
+
+Right-click empty space on the tab bar or the empty workspace after closing the last tab to create a file, open a browser tab or reopen a closed file or page. Right-click a folder in the file tree to search that folder and its subfolders or start a terminal there.
 
 A middle click on a tab closes it too.
 

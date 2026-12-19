@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, editor, launch, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, editor, launch, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 /**
  * What Stemma takes from popular Obsidian plugins: the outline and links
@@ -70,6 +70,11 @@ test('previews file names in Links without navigating until the preview title is
   const outgoing = names.filter({ hasText: 'README' })
   const mention = names.filter({ hasText: 'todo' })
   const preview = page.locator('.link-preview')
+
+  await chooseFromNextMenu('Copy Wiki Link')
+  await backlink.click({ button: 'right' })
+  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('[[week2]]')
+  await expect(editor('notes/hw1.md')).toBeVisible()
 
   await backlink.hover()
   await page.waitForTimeout(500)

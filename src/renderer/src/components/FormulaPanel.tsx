@@ -1,3 +1,5 @@
+import { showActions } from '../actions'
+import { sendPlot } from '../drafts/send'
 import { CornerDownLeft } from 'lucide-react'
 import { forwardRef, useDeferredValue, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { usePeek } from './usePeek'
@@ -52,6 +54,7 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
   const [scope, setScope] = useState(ALL)
   const [selected, setSelected] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
+  const [calculator, setCalculator] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
@@ -237,6 +240,21 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
               aria-expanded={expanded}
               className="formula-item"
               data-formula={formula.id}
+              onContextMenu={(event) => {
+                if ((event.target as Element).closest('input, textarea, select')) return
+                peek.hide()
+                const latex = formula.forms[0] && formText(formula.forms[0], vectorNotation)
+                void showActions(event, [
+                  { label: t('formulas.insert'), run: () => insert(formula) },
+                  latex ? { label: t('ctx.copyLatex'), run: () => navigator.clipboard.writeText(latex) } : null,
+                  latex ? { label: t('formulas.calculate'), run: () => {
+                    setSelected(formula.id)
+                    setOpen(formula.id)
+                    setCalculator(formula.id)
+                  } } : null,
+                  latex ? { label: t('ctx.plot'), run: () => sendPlot(latex) } : null
+                ])
+              }}
               onClick={() => {
                 setSelected(formula.id)
                 setOpen(expanded ? null : formula.id)
@@ -276,6 +294,8 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
               </div>
               {expanded && (
                 <FormulaDetails
+                  calculating={calculator === formula.id}
+                  setCalculating={(on) => setCalculator(on ? formula.id : null)}
                   formula={formula}
                   locale={locale}
                   notation={vectorNotation}
@@ -413,6 +433,8 @@ function Value({ value }: { value: number }) {
 }
 
 function FormulaDetails(props: {
+  calculating: boolean
+  setCalculating(on: boolean): void
   formula: Formula
   locale: string
   notation: VectorNotation
@@ -422,7 +444,7 @@ function FormulaDetails(props: {
   onOpenFile(path: string, line: number): void
 }) {
   const { formula, locale, notation } = props
-  const [calculating, setCalculating] = useState(false)
+  const { calculating, setCalculating } = props
   return (
     <div className="formula-details" onClick={(event) => event.stopPropagation()}>
       {formula.kind && formula.statement && (

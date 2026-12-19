@@ -1,6 +1,8 @@
+import { fileActions } from '../fileActions'
+import { fileCommands } from '../pageCommands'
 import { ChevronRight, FilePlus, FolderPlus, RotateCw } from 'lucide-react'
 import { isToolFile } from '../pdfTools/images'
-import { openPdfTools } from '../pdfTools/open'
+import { openSavedPages } from '../pdfTools/open'
 import type { LucideIcon } from 'lucide-react'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { DragEvent, KeyboardEvent, MouseEvent } from 'react'
@@ -275,6 +277,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     const multiple = entries.length > 1
     const paths = entries.map((row) => row.path)
     const dir = entry === null ? '' : entry.kind === 'dir' ? entry.path : parentDir(entry.path)
+    const file = entry?.kind === 'file' && !multiple ? fileActions(entry.path, false) : null
     const items: ContextMenuItem[] = [
       { id: 'new-file', label: t('tree.newFile') },
       { id: 'new-drawing', label: t('tree.newDrawing') },
@@ -287,6 +290,12 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
         if (paths.every(isToolFile)) items.push({ id: 'pdf-tools', label: t('tree.openInPdfTools') })
         items.push({ type: 'separator' })
       }
+      if (file) items.push(...file.items, { type: 'separator' })
+      if (!multiple && entry.kind === 'dir') items.push(
+        { id: 'search-folder', label: t('ctx.searchFolder') },
+        { id: 'terminal-folder', label: t('ctx.terminalFolder') },
+        { type: 'separator' }
+      )
       if (!multiple) items.push({ id: 'rename', label: t('tree.rename') })
       items.push({ id: 'trash', label: t('tree.trash') }, { type: 'separator' })
       if (!multiple) {
@@ -301,13 +310,16 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
       )
     }
     const choice = await window.stemma.showContextMenu(items)
-    if (choice === 'new-file') startCreate(dir, 'file')
+    await file?.choose(choice)
+    if (choice === 'search-folder') fileCommands.publish({ command: 'search-contents', path: dir })
+    else if (choice === 'terminal-folder') fileCommands.publish({ command: 'new-terminal', path: dir })
+    else if (choice === 'new-file') startCreate(dir, 'file')
     else if (choice === 'new-drawing') startCreate(dir, 'file', '.excalidraw')
     else if (choice === 'new-folder') startCreate(dir, 'dir')
     else if (!entry) return
     else if (choice === 'open-tab') {
       for (const path of paths) onOpenFile(path, 'tab')
-    } else if (choice === 'pdf-tools') openPdfTools(paths)
+    } else if (choice === 'pdf-tools') void openSavedPages(paths)
     else if (choice === 'rename') setEditing({ mode: 'rename', path: entry.path, kind: entry.kind })
     else if (choice === 'trash') void trashPaths(topLevel(entries))
     else if (choice === 'reveal') void window.stemma.fs.reveal(entry.path)

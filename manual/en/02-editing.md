@@ -54,6 +54,12 @@ While a note is in front, the menu bar has a Markdown menu (clicking Markdown in
 
 ## The context menu
 
+- Right-click a wiki link to copy it, open it beside the note or find its file in the sidebar. Right-click a local picture in a note to copy it, recognize math or open it in a new tab.
+- Right-click math to copy LaTeX or an image, or send it to the calculator or plot draft. Check the calculator input before running it. Complex LaTeX may need editing. For chemistry, choose a molar mass to copy it or balance an unbalanced equation when a solution is available.
+- Check a code block or send it to the code draft. Code in the same language goes after the existing code. Right-click the margin or open View to toggle focus mode and typewriter scrolling.
+- Right-click a formula in the sidebar to calculate or plot it, a constant to copy its value with or without units, a variable to copy its definition or send it to the calculator, or a function to copy its signature, see its documentation or insert a call. Right-click a problem to jump to it, copy the message or ignore a grammar rule where available. Right-click a draft tab to save or clear it.
+- Right-click a search result or an entry in the links panel to open it in a new tab, open it beside the current note or find its file in the sidebar.
+
 Right-click in the editor and the menu offers what fits the place you clicked: first what belongs to the spot (a link, math, a code block, a table, a name in code), then formatting, then Cut, Copy and Paste. A right-click outside the selection first moves the cursor there; a right-click inside the selection keeps it.
 
 | Right-click on | Adds |

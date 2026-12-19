@@ -31,6 +31,8 @@ In a LaTeX file the menu has texdoc, Build PDF, Show Line in PDF, text formattin
 
 ## Tabs
 
+Right-click a formula in [[Context menu practice]] and send it to the calculator. Right-click menu_demo.py in the file tree and explore Run. On this guide’s tab try File History… or export a PDF. Close a file tab, then right-click the empty part of the tab bar and choose Reopen Closed Tab.
+
 1. Right-click the tab of this guide: there is closing (others, to the right, all), Split Right, Rename…, Show in File Sidebar, Reveal in Finder, copying the path and Move to Trash.
 2. Open [[menu_demo.py]], then right-click its tab > Rename…: the name is typed in the tab itself. Make it `menu_demo2.py` and press Enter, and the file tree follows; then change it back. Esc leaves the name as it was.
 3. Hide the left sidebar (Cmd/Ctrl+\\), then right-click a tab > Show in File Sidebar: the left sidebar comes back, opened down to this folder, with the file selected.

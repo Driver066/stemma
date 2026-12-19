@@ -6245,6 +6245,19 @@ button.link-preview-title:hover { color: var(--accent); }
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
+.history-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-empty .settings-button {
+  display: block;
+  max-width: 100%;
+  margin-top: 6px;
+  white-space: normal;
+}
+
 .history-empty {
   padding: 4px 16px;
   font-size: 12.5px;

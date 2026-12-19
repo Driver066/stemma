@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs'
 import type { FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import type { DirEntry, EntryKind, FileContent, WriteResult } from '../shared/api'
-import { isValidName } from '../shared/paths'
+import { isValidName, splitExtension } from '../shared/paths'
 
 /** Files larger than this are not opened in the editor. */
 export const MAX_FILE_BYTES = 5 * 1024 * 1024
@@ -124,6 +124,26 @@ export async function createEntry(root: string, relPath: string, kind: EntryKind
     }
   } catch (error) {
     throw translateFsError(error)
+  }
+}
+
+/** Copy beside the original. Exclusive creation also handles concurrent copies. */
+export async function duplicateFile(root: string, file: string, suffix: string): Promise<string> {
+  const source = await resolveInside(root, file)
+  const name = path.posix.basename(file)
+  const { stem, extension } = /\.excalidraw\.md$/i.test(name)
+    ? { stem: name.slice(0, -14), extension: name.slice(-14) }
+    : splitExtension(name)
+  if (!(await fs.stat(source)).isFile()) throw new Error('Expected a file')
+  for (let i = 1; ; i++) {
+    const copy = path.posix.join(path.posix.dirname(file), `${stem} ${suffix}${i === 1 ? '' : ' ' + i}${extension}`)
+    const target = await resolveEntry(root, copy)
+    try {
+      await fs.copyFile(source, target, fs.constants.COPYFILE_EXCL)
+      return copy
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw translateFsError(error)
+    }
   }
 }
 

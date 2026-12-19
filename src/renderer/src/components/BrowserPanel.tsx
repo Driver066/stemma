@@ -1,3 +1,4 @@
+import { browserCommands } from '../pageCommands'
 import { recordEvent, recordKey } from '../exercises/facts'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Ellipsis, RotateCw, Scissors, Shield, X } from 'lucide-react'
 import type { IDockviewPanelProps } from 'dockview-react'
@@ -358,6 +359,14 @@ export function BrowserView(props: BrowserViewProps) {
   }, [clipping])
   const clipRef = useRef(clip)
   clipRef.current = clip
+
+  useEffect(() => browserCommands.subscribe(({ tabId, action }) => {
+    const view = webviewRef.current
+    if (!view || tabId !== host.current.tabId || contentsId === null) return
+    if (action === 'reload') view.reload()
+    else if (action === 'mute') view.setAudioMuted(!view.isAudioMuted())
+    else clipRef.current()
+  }), [contentsId])
 
   // The menu's Clip Page, while this tab is in front.
   const clipTab = useRef<ClipTab>({ inFront: () => host.current.isActive(), clip: () => clipRef.current() }).current

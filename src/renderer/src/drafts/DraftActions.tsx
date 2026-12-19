@@ -60,7 +60,7 @@ export function ClearButton({ draft }: { draft: Draft }) {
 }
 
 /** Saves a draft as a document of its own, and opens it when it went into the open folder. */
-async function saveAs(draft: Draft): Promise<void> {
+export async function saveAs(draft: Draft): Promise<void> {
   try {
     const file = await draft.toFile()
     const saved = await window.stemma.drafts.saveAs(file.name, file.content)

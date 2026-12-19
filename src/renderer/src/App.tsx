@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { MenuCommand, PdfExportResult, WorkspaceInfo } from '../../shared/api'
-import { pageCommands } from './pageCommands'
+import { pageCommands, fileCommands, showDraft } from './pageCommands'
 import { baseName } from '../../shared/paths'
 import { isTextNote } from '../../shared/drawing'
 import type { PdfExportOptions } from '../../shared/pdfExport'
@@ -287,7 +287,7 @@ export function App() {
   const [pendingFormulaFocus, setPendingFormulaFocus] = useState(false)
   const { fontSize, noteWidth, matchColor } = useSettings()
   /** The search box, if open: by name and text, or only the text of the files. */
-  const [searching, setSearching] = useState<'all' | 'contents' | 'replace' | null>(null)
+  const [searching, setSearching] = useState<'all' | 'contents' | 'replace' | { folder: string } | null>(null)
   // The note the PDF export dialog is open for.
   const [exporting, setExporting] = useState<string | null>(null)
   /** The note a template is being picked for. */
@@ -546,7 +546,8 @@ export function App() {
   useEffect(() => {
     /** The note that the commands for notes act on: the Markdown draft while it has the focus, else the file in front. */
     const noteTarget = (): string | null => (draftIsInFront() ? MARKDOWN_DRAFT_PATH : (workspaceRef.current?.activeFile() ?? null))
-    const handle = (command: MenuCommand): void => {
+    const handle = (command: MenuCommand, file?: string): void => {
+      const target = () => file ?? workspaceRef.current?.activeFile() ?? null
       switch (command) {
         case 'open-folder':
           void openFolder()
@@ -555,7 +556,7 @@ export function App() {
           void openSandbox()
           break
         case 'export-pdf': {
-          const path = workspaceRef.current?.activeFile() ?? null
+          const path = target()
           void prepareExport(path).then((ready) => {
             if (ready && path) setExporting(path)
           })
@@ -568,13 +569,13 @@ export function App() {
           break
         }
         case 'export-tex':
-          void exportTex(workspaceRef.current?.activeFile() ?? null)
+          void exportTex(target())
           break
         case 'export-tex-build':
-          void exportTex(workspaceRef.current?.activeFile() ?? null, { build: true })
+          void exportTex(target(), { build: true })
           break
         case 'export-notebook':
-          void exportNotebook(workspaceRef.current?.activeFile() ?? null)
+          void exportNotebook(target())
           break
         case 'insert-template': {
           const path = noteTarget()
@@ -583,7 +584,7 @@ export function App() {
           break
         }
         case 'file-history':
-          if (workspaceRef.current) setHistoryOf(workspaceRef.current.activeFile() ?? null)
+          if (workspaceRef.current) setHistoryOf(target())
           break
         case 'show-files':
         case 'show-outline':
@@ -603,7 +604,7 @@ export function App() {
           setBarVisible('right', !panelsRef.current.visible.right)
           break
         case 'save': {
-          const path = workspaceRef.current?.activeFile()
+          const path = target()
           // Formatting and spacing, if the settings ask for them, come before the file is written.
           if (path) void beforeSave(path).finally(() => void flushDocument(path))
           break
@@ -679,14 +680,14 @@ export function App() {
           setPalette('')
           break
         case 'search-contents':
-          setSearching('contents')
+          setSearching(file ? { folder: file } : 'contents')
           break
         case 'replace-in-files':
           setSearching('replace')
           break
         case 'run':
         case 'check': {
-          const path = workspaceRef.current?.activeFile() ?? null
+          const path = target()
           // F5 in a notebook runs the selected cell, as the Jupyter menu's Run Cell does.
           if (command === 'run' && menuLanguageOf(path) === 'notebook' && notebookCommand('run', activeTabRef.current, path)) break
           runActive(path, command)
@@ -703,7 +704,7 @@ export function App() {
           break
         case 'new-terminal':
           // A terminal opens in the open folder, in the panel that only a folder has.
-          if (workspaceRef.current) void newTerminal()
+          if (workspaceRef.current) void newTerminal(file)
           break
         case 'toggle-terminal': {
           if (!workspaceRef.current) break
@@ -849,12 +850,12 @@ export function App() {
           }
           // The menu for the language of the file in front, and its documentation.
           if (command.startsWith('lang:') || command === 'docs-lookup') {
-            const active = workspaceRef.current?.activeFile() ?? null
+            const active = target()
             // The Markdown menu's formatting, headings and tables go to the draft while it has the focus.
             const toDraft = /^lang:(insert|table):/.test(command) && menuLanguageOf(active) === 'markdown' && draftIsInFront()
             languageCommand(command, {
               path: toDraft ? MARKDOWN_DRAFT_PATH : active,
-              tabId: activeTabRef.current,
+              tabId: file ? workspaceRef.current?.tabOf(file) ?? null : activeTabRef.current,
               root: workspaceRootRef.current
             })
           }
@@ -866,7 +867,15 @@ export function App() {
       recordCommand(command)
       handle(command)
     }
-    const stops = [window.stemma.onMenuCommand(counted), pageCommands.subscribe(counted)]
+    const stops = [
+      window.stemma.onMenuCommand(counted),
+      pageCommands.subscribe(counted),
+      showDraft.subscribe((draft) => showPanel(draftPanel(draft), { focus: true })),
+      fileCommands.subscribe(({ command, path }) => {
+        recordCommand(command, path)
+        handle(command, path)
+      })
+    ]
     return () => stops.forEach((stop) => stop())
   }, [openFolder, openManual, openSettingsAt, showPanel, setBarVisible])
 
@@ -1013,8 +1022,9 @@ export function App() {
       {workspace && searching && (
         <QuickOpen
           // Results belong to one folder; a new folder starts a new search.
-          key={`${workspace.root}\n${searching}`}
-          contents={searching === 'contents'}
+          key={`${workspace.root}\n${JSON.stringify(searching)}`}
+          folder={typeof searching === 'object' ? searching.folder : undefined}
+          contents={searching === 'contents' || typeof searching === 'object'}
           replace={searching === 'replace'}
           onClose={() => setSearching(null)}
           onOpenFile={jumpTo}

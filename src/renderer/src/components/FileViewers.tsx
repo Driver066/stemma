@@ -1,7 +1,8 @@
+import { pictureMenu } from '../editor/pictures'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { Eraser, Files, MousePointer2, ScanText } from 'lucide-react'
 import type { AnnotationEditorUIManager } from 'pdfjs-dist'
-import { openPdfTools } from '../pdfTools/open'
+import { openPdfTools, registerPdfFlush } from '../pdfTools/open'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { workspaceFileUrl } from '../../../shared/api'
@@ -114,7 +115,7 @@ export function ImagePanel(props: ViewerProps) {
   }, [props.api])
 
   return (
-    <div className="image-panel" data-path={path} data-actual-size={actualSize || undefined}>
+    <div className="image-panel" onContextMenu={(event) => pictureMenu(event, path, false)} data-path={path} data-actual-size={actualSize || undefined}>
       {failed ? (
         <p className="muted" role="alert">
           {t('viewer.cannotShow', { file: baseName(path) })}
@@ -339,6 +340,7 @@ export function PdfPanel(props: ViewerProps) {
   const editors = useRef<AnnotationEditorUIManager | null>(null)
   /** Saves the marks into the file at once, as before the toolbox reads it. */
   const flushMarks = useRef<() => Promise<void>>(() => Promise.resolve())
+  useEffect(() => registerPdfFlush(path, () => flushMarks.current()), [path])
   /**
    * Where the reader was when the file changed on disk, as when a LaTeX
    * build writes it again, so that the new version opens at the same place.

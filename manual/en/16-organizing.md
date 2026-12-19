@@ -72,6 +72,10 @@ The templates folder is set under Templates folder in Settings > General > Files
 
 ## File history
 
+Right-click a tab or a single file in the tree and choose File History… to compare versions without switching away from what you are writing. Check the name and the changes before restoring. Restore changes the file you picked.
+
+If snapshots are off, you can enable them here for this type of file. Turning them off leaves earlier snapshots available until they expire.
+
 Stemma takes snapshots of changes on save, normally one every 5 minutes. It keeps up to 100 snapshots per file for up to 14 days. Text longer than 2,097,152 UTF-16 code units is skipped.
 
 - File > File History… shows an earlier version beside the current one, line by line, and can bring it back. Brought back into an open file, it is an edit that Cmd/Ctrl+Z takes back.
