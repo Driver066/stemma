@@ -1,12 +1,15 @@
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, RotateCcw, X } from 'lucide-react'
+import { SuggestNames } from './SuggestNames'
+import type { DocumentPage } from './SuggestNames'
 import { BatchNames } from './BatchNames'
 import { defaultRule, fileStem, numberDuplicates } from '../../../shared/splitNames'
 import type { checkNames, NamingRule, splitRows } from '../../../shared/splitNames'
 import { t } from '../i18n'
 
 interface Props {
+  documentPage: (n: number) => DocumentPage | null
   rows: ReturnType<typeof splitRows>
   names: string[]
   errors: ReturnType<typeof checkNames>
@@ -47,6 +50,7 @@ export function SplitNames(props: Props) {
         {errors.includes('duplicate') &&
           <button className="dialog-button" onClick={fixDuplicates}>{t('pdfTools.names.number')}</button>}
         {expanded && <BatchNames {...props} />}
+        {expanded && <SuggestNames {...props} />}
         {expanded && <button className="pdf-toolbox-button split-reset" disabled={!edits.size && rule === defaultRule}
           onClick={() => {
             setEdits(new Map())

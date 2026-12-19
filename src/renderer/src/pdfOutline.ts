@@ -10,7 +10,7 @@ export interface PdfTarget {
 type PdfJsOutline = Awaited<ReturnType<PDFDocumentProxy['getOutline']>>
 
 /** The page a destination leads to, counted from 1, or null if it leads nowhere in the file. */
-async function pageOf(document: PDFDocumentProxy, dest: string | unknown[] | null): Promise<number | null> {
+export async function pageOf(document: PDFDocumentProxy, dest: string | unknown[] | null): Promise<number | null> {
   try {
     const explicit = typeof dest === 'string' ? await document.getDestination(dest) : dest
     if (!Array.isArray(explicit) || explicit.length === 0) return null
