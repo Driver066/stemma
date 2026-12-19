@@ -14,6 +14,9 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] Select a stroke %%event pdf-select%%
 > Switch to Select and drag the short line away from the curve. Check that it keeps its shape. Click × to deselect it.
 
+> [!exercise] Lasso several strokes %%event pdf-lasso%%
+> Keep Select active. Start on blank paper and draw a loop around the entire curve and short line. Release and drag inside the frame. Check that the spacing stays the same. Click × to deselect so you can erase the short line in the next exercise.
+
 > [!exercise] Erase a stroke %%event pdf-erase%%
 > Choose Eraser and click the short line. Check that the curve is still there. Press Esc to return to reading.
 

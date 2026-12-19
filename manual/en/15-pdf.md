@@ -18,7 +18,8 @@ Pick a tool in the toolbar. Press Esc or click the active tool again to return t
 
 - **Pen and Highlighter** let you keep drawing, even when you start on an existing mark. Each stroke ends when you lift the pen, without opening a selection frame. Drag the highlighter over text to highlight the words.
 - **Eraser** removes a whole stroke or highlight with a click. Drag across several marks to erase them together. If an older PDF groups several strokes into one mark, they erase together.
-- **Select** lets you drag pen strokes. Click a mark to change its color or delete it with the bin. Click × or a blank area to deselect it. Highlights stay in place.
+- **Select** lets you drag a single stroke. Click a mark to change its color or delete it with the bin. Click × or a blank area outside the frame to deselect.
+- **Lasso several strokes** with Select. Start on blank paper and draw a loop. When you release, the loop closes and selects pen strokes fully inside it on that page. Highlights and strokes crossing the boundary stay in place. Drag anywhere inside the frame to move the strokes together. Click the bin or press Delete or Backspace to delete them together.
 
 Stemma saves your changes in the PDF so other PDF readers can show them.
 

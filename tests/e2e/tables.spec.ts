@@ -355,17 +355,22 @@ test('shows the alignment chosen from the menu, and keeps a bar pasted into a fo
   await expect(table().locator('tr').nth(1).locator('td').nth(1)).toHaveAttribute('style', /right/)
   await expect(active()).toHaveAttribute('style', /right/)
 
+  // Alignment and the first paste can refresh the nested editor. Resolve it
+  // again for each End and paste so the keys go to the cell.
+  const input = active().locator('.cm-content')
   // A formula, and |v| pasted into it: an absolute value, not a norm.
-  await page.keyboard.press('End')
+  await input.press('End')
+  await expect(input).toBeFocused()
   await page.keyboard.type(' $x$')
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('Shift+ArrowLeft')
   await app.evaluate(({ clipboard }) => clipboard.writeText('|v|'))
-  await page.keyboard.press(`${mod}+v`)
+  await input.press(`${mod}+v`)
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/\| *3 \$\|v\|\$ *\|/)
   // Outside math, a pasted bar stays in the cell.
-  await page.keyboard.press('End')
-  await page.keyboard.press(`${mod}+v`)
+  await input.press('End')
+  await expect(input).toBeFocused()
+  await input.press(`${mod}+v`)
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toMatch(/\| *3 \$\|v\|\$\\\|v\\\| *\|/)
 })
 

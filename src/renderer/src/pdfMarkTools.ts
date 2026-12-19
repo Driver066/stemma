@@ -1,39 +1,34 @@
 import type { AnnotationEditorUIManager } from 'pdfjs-dist'
+import { paintedPath, startLasso } from './pdfInkLasso'
 import { recordEvent } from './exercises/facts'
 
 export type PdfTool = 'none' | 'highlight' | 'ink' | 'eraser' | 'select'
 
-/**
- * pdf.js puts each drawing in a separate SVG, with its path in defs and
- * a use element painting it. Test the painted shape so erasing inside
- * a loop leaves the loop alone.
- */
-function eraserTargets(layer: HTMLElement, manager: AnnotationEditorUIManager) {
-  const page = layer.closest('.page')!
-  const targets = []
-  for (const mark of layer.querySelectorAll<HTMLElement>('.inkEditor, .highlightEditor')) {
-    const editor = manager.getEditor(mark.id)
-    if (!editor || !('_drawId' in editor) || typeof editor._drawId !== 'number') continue
-    const path = page.querySelector<SVGPathElement>(`#path_${editor._drawId}`)
-    const use = path?.ownerSVGElement?.querySelector<SVGUseElement>(':scope > use')
-    const matrix = use?.getScreenCTM()
-    if (!path || !use || !matrix) continue
-    const shape = new Path2D()
-    for (const transform of path.transform.baseVal) matrix.multiplySelf(transform.matrix)
-    shape.addPath(new Path2D(path.getAttribute('d') ?? ''), matrix)
-    targets.push({ editor, shape, filled: mark.classList.contains('highlightEditor'), box: use.getBoundingClientRect() })
-  }
-  return targets
+/** Use the painted line for both erasing and deciding where a lasso can start. */
+function targetOf(mark: HTMLElement, manager: AnnotationEditorUIManager) {
+  const editor = manager.getEditor(mark.id)
+  const drawing = paintedPath(mark, editor)
+  if (!drawing) return null
+  const { path, matrix, box } = drawing
+  const shape = new Path2D()
+  shape.addPath(new Path2D(path.getAttribute('d') ?? ''), matrix)
+  return { editor, shape, filled: mark.classList.contains('highlightEditor'), box }
 }
 
 const RADIUS = 5
 
-/** A sweep erases whole marks, including those crossed between pointer samples. */
-function startErasing(layer: HTMLElement, manager: AnnotationEditorUIManager, press: PointerEvent, signal: AbortSignal): void {
-  const targets = eraserTargets(layer, manager)
+function hitContext(): CanvasRenderingContext2D {
   const context = document.createElement('canvas').getContext('2d')!
   context.lineWidth = RADIUS * 2
   context.lineCap = context.lineJoin = 'round'
+  return context
+}
+
+/** A sweep erases whole marks, including those crossed between pointer samples. */
+function startErasing(layer: HTMLElement, manager: AnnotationEditorUIManager, press: PointerEvent, signal: AbortSignal): void {
+  const marks = layer.querySelectorAll<HTMLElement>('.inkEditor, .highlightEditor')
+  const targets = Array.from(marks, (mark) => targetOf(mark, manager)).filter((target) => target !== null)
+  const context = hitContext()
   let previous = press
   const erase = (event: PointerEvent): void => {
     if (event.pointerId !== press.pointerId) return
@@ -77,19 +72,25 @@ export function handleMarkTools(container: HTMLElement, tool: PdfTool, getManage
     if (tool === 'select' && target !== layer) {
       // pdf.js only starts a drag if the pen mark is already selected.
       const mark = target.closest<HTMLElement>('.inkEditor:not(.selectedEditor)')
-      if (mark && !event.shiftKey && !event.metaKey && !event.ctrlKey) {
-        const editor = manager.getEditor(mark.id)
-        if (editor) manager.setSelected(editor)
+      if (!mark || event.shiftKey || event.metaKey || event.ctrlKey) return
+      const hit = targetOf(mark, manager)
+      if (!hit) return
+      if (hitContext().isPointInStroke(hit.shape, event.clientX, event.clientY)) {
+        manager.setSelected(hit.editor)
+        return
       }
-      return
+      // Empty space inside a stroke's rectangular editor still starts a lasso.
     }
     event.preventDefault()
     event.stopPropagation()
     manager.unselectAll()
-    if (tool !== 'eraser') return
     gesture?.abort()
     const ac = new AbortController()
     gesture = ac
+    if (tool === 'select') {
+      startLasso(layer, manager, event, ac.signal)
+      return
+    }
     layer.addEventListener('lostpointercapture', () => ac.abort(), { once: true, signal: ac.signal })
     startErasing(layer, manager, event, ac.signal)
   }
