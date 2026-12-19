@@ -35,7 +35,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 ## Exporting a note to PDF
 
 > [!exercise] Export a note %%event pdf-exported%%
-> Open [[Export sample]] and choose File > Export to PDF…: set the options while the preview shows the pages, then press Export.
+> Open [[Export sample]] and choose File > Export to PDF…. Adjust the options while watching the preview. Click Export…, choose a location and save. To keep the PDF after leaving the sandbox, save it outside the sandbox, for example on your desktop.
 
 > [!exercise] The file name in the header %%setting-has pdfExport {title}%%
 > Export again, with `{title}` (the file name) in the header, and the footer left as `{page} / {pages}`. `|` splits it into left, middle and right.
