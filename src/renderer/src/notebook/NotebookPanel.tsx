@@ -1,6 +1,6 @@
 import { EditorView } from '@codemirror/view'
 import { motionLevel } from '../motion'
-import { recordCommand } from '../exercises/facts'
+import { recordCommand, recordKey } from '../exercises/facts'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
@@ -959,8 +959,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     if (primary && !event.altKey && event.key.toLowerCase() === 'z') {
       // Otherwise Chromium can undo typing in the editor we just left.
       event.preventDefault()
-      if (event.shiftKey) redoInsert(selected)
-      else if (selected) undoInsert(selected)
+      const changed = event.shiftKey ? redoInsert(selected) : selected && undoInsert(selected)
+      if (changed) recordKey(event.shiftKey ? 'redo' : 'undo')
       return
     }
     if (!selected) return

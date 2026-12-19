@@ -157,8 +157,10 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(check(9, { events: ['link-preview:note', 'tab:preview ' + laws] })).toBe(false)
     expect(check(9, { events: ['tab:preview ' + momentum] })).toBe(true)
     expect(check(10, { events: ['tab:preview ' + momentum] })).toBe(false)
-    expect(check(19, { opened })).toBe(false)
-    expect(check(19, { opened, events: ['link:backlink ' + momentum] })).toBe(true)
+    expect(check(19, { opened, events: ['tab:preview ' + momentum, 'links:preview ' + laws, 'link:backlink ' + momentum] })).toBe(false)
+    expect(check(19, { opened, events: ['links:preview ' + momentum] })).toBe(true)
+    expect(check(20, { opened, events: ['links:preview ' + momentum] })).toBe(false)
+    expect(check(20, { opened, events: ['link:backlink ' + momentum] })).toBe(true)
   })
 
   it('checks numerical results rather than accepting an arbitrary number', async () => {
@@ -175,6 +177,30 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     const step = await practice('15')
     expect(step.check(1, {}, 'v = 2.309')).toBe(true)
     expect(step.check(1, {}, 'v = 2.399')).toBe(false)
+  })
+
+  it('credits a whole page clipped to any folder, but not a selection or an existing note', async () => {
+    const { check } = await practice('28')
+    for (const path of ['Clippings/page.md', 'Reading/Physics/page.md', 'page.md']) {
+      expect(check(6, { files: [path], events: ['web-clip'] }), path).toBe(true)
+      expect(check(6, { files: [path], events: ['web-clip-selection'] }), path).toBe(false)
+      expect(check(6, { files: [path] }), path).toBe(false)
+    }
+  })
+
+  it('requires a recognized screenshot even after a different picture was read', async () => {
+    const { check } = await practice('28')
+    const keys = [{ id: 'ocr-screenshot', file: null }]
+    expect(check(3, { keys, events: ['formula-ocr'] })).toBe(false)
+    expect(check(3, { keys, events: ['formula-ocr-screenshot'] })).toBe(true)
+  })
+
+  it('requires a successful export with the file name in the header', async () => {
+    const { check, exercises } = await practice('12')
+    const index = exercises.findIndex((e) => e.checks.some((c) => c.kind === 'event' && c.name === 'pdf-exported')) + 1
+    expect(check(index, { setting: () => ({ header: '{title}' }) })).toBe(false)
+    expect(check(index, { setting: () => ({ footer: '{title}' }), events: ['pdf-exported'] })).toBe(false)
+    expect(check(index, { events: ['pdf-exported', 'pdf-title-header'] })).toBe(true)
   })
 
   it('does not count unrelated actions in the same session', async () => {

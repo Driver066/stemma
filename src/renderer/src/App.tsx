@@ -1061,6 +1061,7 @@ export function App() {
             void exportPdf(exporting, options).then((result) => {
               if (!result) return
               recordEvent('pdf-exported')
+              if (options.header.includes('{title}')) recordEvent('pdf-title-header')
               if (result.problems) {
                 recordEvent('homework-exported')
                 setHandIn({ file: baseName(result.path.replace(/\\/g, '/')), problems: result.problems })
