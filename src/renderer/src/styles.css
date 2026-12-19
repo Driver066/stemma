@@ -10909,6 +10909,106 @@ mark.links-match {
   margin-left: auto;
 }
 
+.split-names {
+  flex: 0 1 auto;
+  max-height: 48%;
+  overflow: auto;
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.split-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 6px 12px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.split-names > .split-actions {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.split-actions .split-reset {
+  margin-left: auto;
+}
+
+.split-list {
+  padding: 0 16px 9px;
+}
+
+.split-row {
+  display: grid;
+  grid-template-columns: minmax(86px, 128px) minmax(60px, 1fr) auto;
+  align-items: center;
+  gap: 3px 7px;
+  padding: 5px 0;
+  border-top: 1px solid var(--border);
+}
+
+.split-preview {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  border: 0;
+  cursor: zoom-in;
+}
+
+.split-preview:hover {
+  color: var(--accent);
+}
+
+.split-names input, .split-names select, .split-names textarea {
+  min-width: 0;
+  padding: 5px 8px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+}
+
+.split-names :is(input, select, textarea):focus {
+  outline: 2px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-color: var(--accent);
+}
+
+.split-names input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.split-error {
+  grid-column: 2 / -1;
+  color: var(--danger);
+}
+
+.split-dialog {
+  background: var(--chrome);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.split-dialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.split-dialog .split-actions {
+  margin-top: 10px;
+  padding: 0;
+  background: transparent;
+}
+
 /* The pages, on a tinted desk so that white pages stand out. */
 .pdf-toolbox-pages {
   flex: 1;

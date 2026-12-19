@@ -1000,6 +1000,8 @@ function registerIpc(): void {
         owner: BrowserWindow.fromWebContents(event.sender),
         root: rootOf(event.sender),
         title: t('pdfTools.splitTitle'),
+        conflict: t('pdfTools.names.conflict'),
+        buttons: [t('dialog.cancel'), t('dialog.save')],
         near,
         files
       })
