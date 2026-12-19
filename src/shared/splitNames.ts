@@ -61,3 +61,35 @@ export function numberDuplicates(values: string[]): string[] {
     return result
   })
 }
+
+export const RULES = ['original', 'prefixPages', 'prefixNumber', 'numberSuffix', 'numberOnly', 'pagesOnly'] as const
+export interface NamingRule {
+  kind: typeof RULES[number]
+  text: string
+  start: number
+  digits: number
+  separator: string
+}
+
+export const defaultRule: NamingRule = { kind: 'original', text: '', start: 1, digits: 2, separator: ' ' }
+
+export function ruleName(rule: NamingRule, original: string, range: string, index: number): string {
+  const number = String(rule.start + index).padStart(rule.digits, '0')
+  const text = rule.text.trim()
+  const join = (a: string, b: string) => [a, b].filter(Boolean).join(rule.separator)
+  switch (rule.kind) {
+    case 'original': return join(original, range)
+    case 'prefixPages': return join(text, range)
+    case 'prefixNumber': return join(text, number)
+    case 'numberSuffix': return join(number, text)
+    case 'numberOnly': return number
+    case 'pagesOnly': return range
+  }
+}
+
+/** Ignore spreadsheet trailing newlines. Empty rows in the middle leave their file alone. */
+export function pastedNames(text: string): string[] {
+  const lines = text.split(/\r\n?|\n/).map(fileStem)
+  while (lines.length && !lines[lines.length - 1]) lines.pop()
+  return lines
+}

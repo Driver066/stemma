@@ -202,13 +202,6 @@ export function chunks(count: number, size: number): number[][] {
   return groups
 }
 
-/** The name of a file split off, by the pages it has: `notes 3.pdf`, `notes 4-6.pdf`. */
-export function splitName(stem: string, pages: readonly number[]): string {
-  const first = pages[0]
-  const last = pages[pages.length - 1]
-  return `${stem} ${first === last ? first : `${first}-${last}`}.pdf`
-}
-
 /** Pages moved to just before the page at `before` of the order (at the end for the length). */
 export function movePages<T extends { id: string }>(pages: readonly T[], ids: ReadonlySet<string>, before: number): T[] {
   const moving = pages.filter((page) => ids.has(page.id))

@@ -9,8 +9,7 @@ import {
   loadToolPdf,
   movePages,
   normalRotation,
-  parseRanges,
-  splitName
+  parseRanges
 } from '../../src/shared/pdfTools'
 import type { ToolPage, ToolSource } from '../../src/shared/pdfTools'
 
@@ -56,8 +55,6 @@ describe('the PDF toolbox', () => {
     expect(coversAll(chunks(5, 2), 5)).toBe(true)
     expect(coversAll([[1, 2], [4]], 4)).toBe(false)
     expect(coversAll([[3, 4], [1, 2, 3]], 4)).toBe(true)
-    expect(splitName('hw', [3])).toBe('hw 3.pdf')
-    expect(splitName('hw', [4, 5, 6])).toBe('hw 4-6.pdf')
   })
 
   it('moves pages to where they are dropped', () => {
