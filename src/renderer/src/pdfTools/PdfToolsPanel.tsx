@@ -192,6 +192,9 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
   const output = useRef({ paper, scan })
   output.current = { paper, scan }
   // Saving one combined PDF does not save the names drafted for individual groups.
+  const savedRule = useRef(defaultRule)
+  const currentRule = useRef(rule)
+  currentRule.current = rule
   const savedNames = useRef(new Map<string, string>())
   const currentNames = useRef(editsByGroup)
   currentNames.current = editsByGroup
@@ -202,6 +205,7 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
         const saved = clean.current
         if (pagesRef.current.length === 0) return false
         if (pagesRef.current !== saved.pages) return true
+        if (currentRule.current !== defaultRule && currentRule.current !== savedRule.current) return true
         for (const [id, name] of currentNames.current) {
           if (savedNames.current.get(id) !== name) return true
         }
@@ -582,6 +586,7 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
       }
       if (announce(await window.stemma.pdfTools.saveMany(firstSource()?.folder ?? '', files))) {
         recordEvent('pdf-tools-split')
+        savedRule.current = rule
         for (const { id } of rows) {
           const name = editsByGroup.get(id)
           if (name !== undefined) savedNames.current.set(id, name)
