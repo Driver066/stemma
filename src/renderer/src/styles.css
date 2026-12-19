@@ -11116,6 +11116,30 @@ mark.links-match {
   margin-bottom: 8px;
 }
 
+.split-suggestions {
+  width: min(610px, 90vw);
+}
+
+.split-choices {
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.split-choices label {
+  display: grid;
+  grid-template-columns: auto minmax(75px, 1fr) 3fr auto;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.split-choices input {
+  accent-color: var(--accent);
+}
+
 .split-dialog {
   background: var(--chrome);
   color: var(--text);

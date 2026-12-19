@@ -52,7 +52,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > Open [[sample.pdf]], click "Edit pages" in its toolbar, drag `homework-photo.jpg` in from the file tree, delete a page, and click "Save as PDF…".
 
 > [!exercise] Split a PDF %%event pdf-tools-split%%
-> In the toolbox, choose "Split…" and "Each page". Preview a page, then try "Naming rule" with a prefix and a number. Apply it. Open "Paste names", enter Introduction on the first line and apply. Check the remaining names and use "Split and save…".
+> Open [[sample.pdf]] in the toolbox, select "Split…" and "Each page", then choose "Suggest from PDF". Check which titles come from bookmarks and apply a suggestion. Try a numbering rule or paste a list of names. Check the names and choose "Split and save…".
 
 ## Page breaks
 

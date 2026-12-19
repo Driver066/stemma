@@ -1,3 +1,4 @@
+import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent as ReactDragEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
@@ -42,15 +43,6 @@ const SCAN_KEY = 'stemma.pdfTools.scan'
 /** Steps that can be undone. */
 const UNDO_LIMIT = 50
 
-interface PdfJsDocument {
-  numPages: number
-  getPage(number: number): Promise<{
-    getViewport(options: { scale: number }): { width: number; height: number }
-    render(options: { canvas: HTMLCanvasElement; viewport: unknown }): { promise: Promise<void> }
-  }>
-  destroy(): Promise<void>
-}
-
 interface Source {
   id: string
   name: string
@@ -58,7 +50,7 @@ interface Source {
   folder: string | null
   tool: ToolSource
   /** For a PDF: pdf.js's copy, which draws the thumbnails. */
-  pdf?: Promise<PdfJsDocument>
+  pdf?: Promise<PDFDocumentProxy>
   /** For a picture: where the page shows it. */
   url?: string
   /** Which colour tells its pages apart from other files'. */
@@ -205,7 +197,8 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
         const saved = clean.current
         if (pagesRef.current.length === 0) return false
         if (pagesRef.current !== saved.pages) return true
-        if (currentRule.current !== defaultRule && currentRule.current !== savedRule.current) return true
+        if (JSON.stringify(currentRule.current) !== JSON.stringify(savedRule.current)) return true
+        if (currentNames.current.size !== savedNames.current.size) return true
         for (const [id, name] of currentNames.current) {
           if (savedNames.current.get(id) !== name) return true
         }
@@ -222,7 +215,7 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
     () => () => {
       for (const source of sourcesRef.current.values()) {
         if (source.url) URL.revokeObjectURL(source.url)
-        void source.pdf?.then((document) => document.destroy()).catch(() => undefined)
+        void source.pdf?.then((document) => document.loadingTask.destroy()).catch(() => undefined)
       }
     },
     []
@@ -272,7 +265,7 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
           standardFontDataUrl: PDFJS_DATA + 'standard_fonts/',
           wasmUrl: PDFJS_DATA + 'wasm/',
           iccUrl: PDFJS_DATA + 'iccs/'
-        }).promise as unknown as Promise<PdfJsDocument>
+        }).promise
         source = { id, name, folder, tool: { kind: 'pdf', bytes }, pdf, hue }
         const proxy = await pdf
         added = []
@@ -587,6 +580,11 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
       if (announce(await window.stemma.pdfTools.saveMany(firstSource()?.folder ?? '', files))) {
         recordEvent('pdf-tools-split')
         savedRule.current = rule
+        // Resetting names or reapplying a rule can remove a saved override.
+        // Keep drafts for groups outside this save dirty until exported.
+        for (const id of savedNames.current.keys()) {
+          if (!editsByGroup.has(id)) savedNames.current.delete(id)
+        }
         for (const { id } of rows) {
           const name = editsByGroup.get(id)
           if (name !== undefined) savedNames.current.set(id, name)
@@ -736,6 +734,11 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
       )}
       {splitting && rows.length > 0 && (
         <SplitNames
+          documentPage={n => {
+            const page = pages[n - 1]
+            const pdf = sourceOf(page)?.pdf
+            return pdf ? { pdf, number: page.index + 1 } : null
+          }}
           rows={rows}
           names={names}
           errors={errors}
