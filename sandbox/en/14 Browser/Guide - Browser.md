@@ -8,6 +8,7 @@ Stemma has a web browser of its own: pages open in tabs that can sit beside your
 >    - [cppreference](https://en.cppreference.com/)
 > 3. Press Cmd/Ctrl+F on a page to find words in it.
 > 4. Drag a page's tab beside a note to read and write side by side.
+> 5. On a page with a white background, click the half-dark circle beside the address bar to try Page Dark Mode. Click again to restore the original colors.
 
 ## Ad blocking and extensions
 

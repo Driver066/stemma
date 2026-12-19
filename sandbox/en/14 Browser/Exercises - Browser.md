@@ -20,6 +20,9 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] Reload %%key browser-reload%%
 > Press Cmd+R to reload the page.
 
+> [!exercise] Page Dark Mode %%event browser-invert%%
+> On a page with a white background, choose More (⋯) > Page Dark Mode. Compare the background, text and link colors, then click the half-dark circle beside the address bar to restore the original colors.
+
 ## Settings
 
 > [!exercise] Another search engine %%setting browserSearchEngine = "bing"%%

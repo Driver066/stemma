@@ -2,7 +2,28 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3 and 0.14.0 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0 and 0.14.1 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.14.1 — PDF split names, lasso selection and file previews
+
+### PDF and page breaks
+
+- In the PDF toolbox, choose **Split…** and click a thumbnail to check the pages before naming each file. **Suggest from PDF** looks for a bookmark, then a table of contents entry, then prominent text on the first page of each part. It works locally and keeps names you entered by hand.
+- Use a naming rule to number files by page or in sequence, or paste one name per line. Blank lines leave names unchanged. Review duplicate names and number them before saving.
+- With **Select** active, start on blank paper and draw a loop around several pen strokes. Drag the frame to move them together or press Delete to remove them. Highlights and strokes that cross the loop stay in place.
+- In Live Preview, a line containing only `\newpage` or `\pagebreak` becomes a small **Page break** label when the cursor leaves it. Click the label to edit the command.
+
+### Previews and right-click menus
+
+- Hold Cmd (Ctrl on Windows and Linux) and hover over a file name in the file tree or the Links panel to preview it. Click the preview title to open the file.
+- **Replace in Files** shows the original line number for each match. Hold Cmd/Ctrl and hover over a result to see the replacement with up to three lines of context on each side.
+- Right-click a tab or file to compare versions, copy a link or duplicate the last saved copy. Right-click a folder to search inside it or open a terminal there.
+- Right-click a notebook cell to run through it or from there to the end. In a note, send an equation to the calculator or plot draft. In the sidebar, copy a constant with its units or insert a function call.
+
+### Settings and sandbox
+
+- Switching between Light and Dark keeps the color settings in place.
+- Try the new exercises on lasso selection, file previews and file history. The sandbox now counts a successful PDF export wherever you save it and checks the actual header, web clipping and screenshot recognition results. It also tracks movement within formulas and undoing cell insertion in notebook command mode.
 
 ## 0.14.0 — Python docstrings, pinned function lists, LaTeX colors and PDF annotations
 

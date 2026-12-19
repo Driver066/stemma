@@ -1,6 +1,6 @@
 import { browserCommands } from '../pageCommands'
 import { recordEvent, recordKey } from '../exercises/facts'
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Ellipsis, RotateCw, Scissors, Shield, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Contrast, Ellipsis, RotateCw, Scissors, Shield, X } from 'lucide-react'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
@@ -182,6 +182,7 @@ export function BrowserView(props: BrowserViewProps) {
   const [blocked, setBlocked] = useState(0)
   const [actions, setActions] = useState<BrowserAction[]>([])
   const [failure, setFailure] = useState<LoadFailure | null>(null)
+  const [inverted, setInverted] = useState(false)
   const [finding, setFinding] = useState(false)
   const [findText, setFindText] = useState('')
   const [matches, setMatches] = useState<{ active: number; total: number } | null>(null)
@@ -475,6 +476,11 @@ export function BrowserView(props: BrowserViewProps) {
     setMatches(null)
   }
 
+  const toggleInversion = (): void => {
+    if (!inverted) recordEvent('browser-invert')
+    setInverted(!inverted)
+  }
+
   const showMenu = async (): Promise<void> => {
     const view = webviewRef.current
     if (!view) return
@@ -501,6 +507,7 @@ export function BrowserView(props: BrowserViewProps) {
       { id: 'clip', label: t('browser.clipPage') },
       { id: 'mute', label: t('browser.mute'), checked: view.isAudioMuted() },
       { type: 'separator' },
+      { id: 'invert', label: t('browser.darkMode'), checked: inverted },
       { id: 'find', label: t('browser.find') },
       { id: 'zoom-in', label: t('menu.zoomIn') },
       { id: 'zoom-out', label: t('menu.zoomOut') },
@@ -539,6 +546,9 @@ export function BrowserView(props: BrowserViewProps) {
         break
       case 'mute':
         view.setAudioMuted(!view.isAudioMuted())
+        break
+      case 'invert':
+        toggleInversion()
         break
       case 'find':
       case 'zoom-in':
@@ -653,6 +663,18 @@ export function BrowserView(props: BrowserViewProps) {
         >
           <Scissors />
         </button>
+        {!compact && (
+          <button
+            type="button"
+            className="browser-button"
+            aria-pressed={inverted}
+            aria-label={t('browser.darkMode')}
+            title={t('browser.darkMode.hint')}
+            onClick={toggleInversion}
+          >
+            <Contrast />
+          </button>
+        )}
         {!compact && <button
           type="button"
           className="browser-shield"
@@ -755,6 +777,7 @@ export function BrowserView(props: BrowserViewProps) {
               webviewRef.current = element as WebviewElement | null
             }}
             className="browser-webview"
+            data-invert={inverted}
             src={initialUrl}
             partition={BROWSER_PARTITION}
             // New windows reach the main process, which opens tabs for them

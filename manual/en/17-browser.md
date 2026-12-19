@@ -12,6 +12,12 @@ Stemma has a browser of its own: web pages open in tabs, beside your notes if yo
 
 Settings > Browser sets the search engine and the home page, whether web links open in Stemma, and clears browsing data (which signs you out of every site).
 
+## Page Dark Mode
+
+If a site has no dark mode, click the half-dark circle beside the address bar or choose More (⋯) > Page Dark Mode. The web panel in the side bar has the same menu option.
+
+As in the PDF viewer, white backgrounds turn dark and black text turns light while colors keep roughly the same hue. This also affects pictures and videos. Clippings keep their original content. The switch applies only to the current tab and stays on when you reload or follow a link in that tab. Click again to restore the original colors.
+
 ## The web panel of the side bars
 
 The side bars also have a Web Page tab (the globe; on the right bar unless you move it; View > Web Page), for music, a live lecture, or a timer page:
