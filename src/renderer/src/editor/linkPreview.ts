@@ -375,7 +375,7 @@ class PreviewBox {
     readonly view: EditorView | null,
     public from: LinkOrigin,
     preview: Preview,
-    /** True to show the box to the right of the anchor rather than below or above it. */
+    /** True to show the box beside the anchor rather than below or above it. */
     private readonly beside = false
   ) {
     const box = document.createElement('div')
@@ -634,7 +634,10 @@ class PreviewBox {
       const height = Math.min(natural, room)
       if (natural > room) box.style.maxHeight = `${room}px`
       const top = Math.min(rect.top, window.innerHeight - margin - height)
-      const left = Math.min(rect.right + gap, window.innerWidth - width - margin)
+      // The file tree and outline can be docked on either side.
+      const left = rect.left > window.innerWidth - rect.right
+        ? rect.left - gap - width
+        : Math.min(rect.right + gap, window.innerWidth - width - margin)
       box.style.top = `${Math.max(margin, top)}px`
       box.style.left = `${Math.max(margin, left)}px`
       return
@@ -754,16 +757,16 @@ function showBox(
   view: EditorView | null,
   from: LinkOrigin,
   preview: Preview,
-  source: 'link' | 'outline' | 'tab' = 'link'
+  source: 'link' | 'outline' | 'tab' | 'tree' = 'link'
 ): boolean {
   // A box being edited is not taken away by pointing at another link.
   if (highestBusy() >= level) return false
   closeIdleFrom(level)
-  const box = new PreviewBox(anchor, view, from, preview, source === 'outline')
+  const box = new PreviewBox(anchor, view, from, preview, source === 'outline' || source === 'tree')
   stack.push(box)
   document.body.append(box.element)
   box.place()
-  if (source !== 'tab') recordEvent(level > 0 ? 'link-preview-nested' : 'link-preview')
+  if (source === 'link' || source === 'outline') recordEvent(level > 0 ? 'link-preview-nested' : 'link-preview')
   if (preview.kind && source === 'link') recordEvent(`link-preview:${preview.kind}`)
   return true
 }
@@ -775,7 +778,7 @@ let shownSection: { box: PreviewBox; key: string } | null = null
 let sectionRequest = 0
 
 /**
- * Shows, to the right of `anchor`, what `make` gives for the outline's
+ * Shows, beside `anchor`, what `make` gives for the outline's
  * entry known as `key`, unless the pointer has left the entry by then.
  */
 async function showSection(anchor: HTMLElement, key: string, kind: 'note' | 'notebook' | 'pdf', make: () => Promise<Preview | null>): Promise<void> {
@@ -793,7 +796,7 @@ async function showSection(anchor: HTMLElement, key: string, kind: 'note' | 'not
 }
 
 /**
- * Shows, to the right of `anchor`, the section of the note or LaTeX file at
+ * Shows, beside `anchor`, the section of the note or LaTeX file at
  * `path` under its heading on `line`: the outline's preview of a heading,
  * shown while Cmd (Ctrl) is held over it. `markup` is the heading as written.
  */
@@ -815,7 +818,7 @@ export function previewSection(anchor: HTMLElement, path: string, line: number, 
 }
 
 /**
- * Shows, to the right of `anchor`, the entry `index` of `items`, the
+ * Shows, beside `anchor`, the entry `index` of `items`, the
  * outline of the notebook or PDF at `path`: the cells under a notebook's
  * heading, a code cell with its output, or the PDF at a bookmark.
  * `open` goes to the entry, as a click on it in the outline does.
@@ -855,12 +858,13 @@ export function leaveSection(into: EventTarget | null): void {
   if (levelOf(into) === -1) hideSoon(0)
 }
 
-// ------------------------------------------------------------------ Tabs
+// ----------------------------------------------------- Tabs and file tree
 
-/** Preview a file without switching tabs. Only the tab under the pointer listens for Cmd/Ctrl. */
-export function attachTabPreview(label: HTMLElement, path: string, open: () => void): () => void {
-  // Include the padding Dockview puts around the label.
-  const tab = label.closest<HTMLElement>('.dv-tab') ?? label
+/** Only the file under the pointer listens for Cmd/Ctrl. */
+export function attachFilePreview(label: HTMLElement, path: string, open: () => void, source: 'tab' | 'tree'): () => void {
+  // Include the padding Dockview puts around a tab label.
+  const anchor = source === 'tab' ? label.closest<HTMLElement>('.dv-tab') ?? label : label
+  const title = label.title
   let timer: ReturnType<typeof setTimeout> | undefined
   let request = 0
   const cancel = (): void => {
@@ -871,7 +875,7 @@ export function attachTabPreview(label: HTMLElement, path: string, open: () => v
     if (getSettings().linkPreview === 'off') return
     // The native path tooltip would cover the preview title.
     label.removeAttribute('title')
-    if (stack[0]?.anchor === tab) {
+    if (stack[0]?.anchor === anchor) {
       keep(0)
       return
     }
@@ -879,8 +883,8 @@ export function attachTabPreview(label: HTMLElement, path: string, open: () => v
     const current = request
     timer = setTimeout(async () => {
       const preview = await filePreview(path, path, null, open).catch(() => null)
-      if (!preview || current !== request || !tab.isConnected || !tab.matches(':hover')) return
-      if (showBox(0, tab, null, -1, preview, 'tab')) recordLink('tab:preview', path)
+      if (!preview || current !== request || !anchor.isConnected || !anchor.matches(':hover')) return
+      if (showBox(0, anchor, null, -1, preview, source)) recordLink(`${source}:preview`, path)
     }, SHOW_DELAY.key)
   }
   const onKey = (event: KeyboardEvent): void => {
@@ -894,18 +898,18 @@ export function attachTabPreview(label: HTMLElement, path: string, open: () => v
   }
   const leave = (event?: MouseEvent): void => {
     cancel()
-    if (!label.hasAttribute('title')) label.title = path
+    if (!label.hasAttribute('title')) label.title = title
     window.removeEventListener('keydown', onKey, true)
-    if (stack[0]?.anchor === tab && levelOf(event?.relatedTarget) === -1) hideSoon(0)
+    if (stack[0]?.anchor === anchor && levelOf(event?.relatedTarget) === -1) hideSoon(0)
   }
-  tab.addEventListener('mouseenter', enter)
-  tab.addEventListener('mouseleave', leave)
-  tab.addEventListener('mousedown', cancel)
+  anchor.addEventListener('mouseenter', enter)
+  anchor.addEventListener('mouseleave', leave)
+  anchor.addEventListener('mousedown', cancel)
   return () => {
     leave()
-    tab.removeEventListener('mouseenter', enter)
-    tab.removeEventListener('mouseleave', leave)
-    tab.removeEventListener('mousedown', cancel)
+    anchor.removeEventListener('mouseenter', enter)
+    anchor.removeEventListener('mouseleave', leave)
+    anchor.removeEventListener('mousedown', cancel)
   }
 }
 

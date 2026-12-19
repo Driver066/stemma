@@ -46,6 +46,8 @@ You can always go back:
 
 Hold Cmd/Ctrl and rest the mouse on a link to see the note, or the section, it leads to. Preview links under Settings > General can show it when the mouse rests there, or never.
 
+In the file tree and on file tabs, hold Cmd/Ctrl to preview a file even when links preview on hover alone. Turning off Preview links also turns off both file previews.
+
 In a table, you can preview wiki links and Markdown links to workspace files without clicking into the cell. For example, hold Cmd/Ctrl over “practice table” in `[[Table practice|practice table]]` to preview the note “Table practice”.
 
 - Click text in the preview to edit it there; changes are saved to that note. The preview then stays until you click outside it or press Esc.

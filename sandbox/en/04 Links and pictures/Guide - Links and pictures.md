@@ -31,6 +31,8 @@ As in Obsidian: a click on a link opens it in **the same tab** (in place of this
 
 ## Previews of other files
 
+In the file tree, expand “04 Links and pictures” and its “attachments” folder. Hold Cmd/Ctrl and move from “Momentum.md” to “projectile.png” to see the preview change from a note to a picture. This guide stays in front.
+
 Links can lead to more than notes. Rest the mouse on the links below (holding Cmd/Ctrl, or with previews on hover) and the preview shows the file itself:
 
 - [[sample.pdf]] starts on page 1. Move the pointer into the preview and scroll through the whole PDF.

@@ -5,6 +5,7 @@ import type { LucideIcon } from 'lucide-react'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { DragEvent, KeyboardEvent, MouseEvent } from 'react'
 import type { ContextMenuItem, DirEntry, EntryKind } from '../../../shared/api'
+import { attachFilePreview } from '../editor/linkPreview'
 import { WORKSPACE_PATH_TYPE } from '../editor/attachments'
 import {
   isSameOrInside,
@@ -456,6 +457,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
         <li key={entry.path} role="none">
           <div
             role="treeitem"
+            ref={entry.kind === 'file' && !renaming ? attachTreePreview : undefined}
             tabIndex={0}
             className="tree-row"
             aria-expanded={entry.kind === 'dir' ? open : undefined}
@@ -548,6 +550,12 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     </nav>
   )
 })
+
+/** A stable callback ref keeps the hover alive across tree updates. The title follows a plain row click. */
+function attachTreePreview(row: HTMLDivElement | null) {
+  const path = row?.dataset.path
+  if (row && path) return attachFilePreview(row, path, () => row.click(), 'tree')
+}
 
 function indent(depth: number): number {
   return 8 + depth * 14

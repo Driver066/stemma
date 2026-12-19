@@ -14,6 +14,7 @@ Stemma works on a folder. Until one is open, the welcome page has a [getting-sta
 
 - An Obsidian vault opens as it is: the attachment folder, the templates folder and the Callout Manager plugin's settings are read from `.obsidian/`.
 - Click a file in the file tree to open it in the current tab, in place of the file there (as in Obsidian); Cmd/Ctrl-click it, click it with the middle button, or right-click > Open in New Tab to open it in a new tab. A file already open in another tab is brought to the front.
+- Hold Cmd/Ctrl and hover over a file in the tree to [preview its contents](05-links.md#previews-on-hover) beside the file name. Keep the key down and move between files to preview each in turn. Clicking the preview title opens the file just like clicking its name.
 - To select a range, click the first file or folder, then Shift-click the last. Only visible rows count. Shift-click another row or press Shift+↑/↓ to adjust the range from the same starting point. Esc keeps just the focused row.
 - Drag the selection to a folder in the tree to move it, or right-click a selected row to copy paths (one per line) or move the selection to the Trash. A selected folder takes its contents with it. If the selection contains only files, you can also open them in separate tabs.
 - New file: Cmd/Ctrl+N, or right-click in the file tree. A name without an extension makes a note (`.md`).

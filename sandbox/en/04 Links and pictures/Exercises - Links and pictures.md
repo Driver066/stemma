@@ -48,7 +48,10 @@ The three laws:
 ## Previews on hover
 
 > [!exercise] Preview a file tab %%event tab:preview Momentum.md%%
-> Come back to these exercises, hover over the Momentum tab at the top, then hold Cmd/Ctrl. Find the momentum formula in the preview and press Esc to dismiss it.
+> Come back to these exercises, hover over the Momentum tab at the top, then hold Cmd/Ctrl. Move the pointer into the preview and press Esc to dismiss it.
+
+> [!exercise] Preview a note from the file tree %%event tree:preview Momentum.md%%
+> Expand “04 Links and pictures” in the file tree. Hold Cmd/Ctrl and hover over “Momentum.md”. Find the momentum formula and press Esc to dismiss the preview.
 
 > [!exercise] Preview a note %%event link-preview:note%%
 > Hold Cmd/Ctrl and rest the mouse on the link below: a preview of that section comes up. Click in it to edit right there; click outside or press Esc to close it.

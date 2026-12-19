@@ -879,7 +879,7 @@ const en = {
     'Renaming or moving a file changes the links to it in your notes, so that they keep working.',
   'settings.linkPreview': 'Preview links',
   'settings.linkPreview.hint':
-    'Shows the note, section, picture or footnote that a link leads to in a small box over the text. Click the text in the box to edit it there; links in the box have previews too.',
+    'Shows the note, section, picture or footnote that a link leads to in a small box over the text. Click text to edit it or preview another link inside. When previews are enabled, hold {key} over a file in the tree or a tab to preview it.',
   'settings.linkPreview.modifier': 'While holding {key} over a link',
   'settings.linkPreview.hover': 'When the mouse rests on a link',
   'settings.linkPreview.off': 'Never',
@@ -3498,7 +3498,7 @@ const zhCN: Record<MessageKey, string> = {
   'quickOpen.excluded': '已排除 {count} 个',
   'quickOpen.excludeSettings': '排除文件夹…',
   'settings.linkPreview': '链接预览',
-  'settings.linkPreview.hint': '在一个小浮层里显示链接指向的笔记、段落、图片或脚注内容。单击浮层里的文字可以直接编辑，浮层里的链接也能再预览。',
+  'settings.linkPreview.hint': '在一个小浮层里显示链接指向的笔记、段落、图片或脚注内容。单击文字可以直接编辑，里面的链接也能再预览。开启后，按住 {key} 悬停在文件树的文件或顶部的文件标签上也能预览。',
   'settings.linkPreview.modifier': '按住 {key} 悬停在链接上时',
   'settings.linkPreview.hover': '鼠标停在链接上时',
   'settings.linkPreview.off': '不预览',
