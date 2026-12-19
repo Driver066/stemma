@@ -4,9 +4,9 @@ Stemma checks your working as you write it: steps whose two sides are not equal 
 
 In a chain `a = b = c = d`, the first `=` states something and each `=` after it is a step. Stemma puts random values in for the symbols, both positive and negative, and sees whether the two sides of each step agree. What was written earlier as `x = …` (or `x := …`, or a number as `x \approx 9.8`) is put in, so later working can use earlier results. By default that is what the same section wrote, with what the headings above it and the lines before the first heading wrote; Values to use under Settings > Math can make it the whole file.
 
-1. Open [[Homework sample]]. Problem 1 has three marks: a bar on the left of a block of math, a wavy line under inline math.
-2. In the source, put the cursor on a marked step and hover over the wavy line: it says why, with values where the two sides differ.
-3. Click **Ignore**: `%%nocheck%%` is written after the math, and it is not checked again.
+1. Open [[Homework sample]] and find the three marks in Problem 1. Two display formulas have a bar on the left. The inline momentum formula has a light red tint and a red wavy underline.
+2. Hover over the momentum formula to see which values make the two sides differ.
+3. Click the formula to show its source, hover over the wavy line and click **Ignore**. Stemma adds `%%nocheck%%` after the formula and skips it from then on.
 4. The step $\sqrt{x^2} = x$ is orange: it only holds for positive x. Click **Assume positive** and $x > 0$ goes into the problem's Given callout.
 
 Some ways physics working is often written are checked too: a value solved for after `\implies` is put back into the equation before it (with $v = \pm 4$, both signs must hold); a step whose sides both start with `\pm` is compared without it; and a function the section defines, worked out at a value with a unit, as $V(x_0) = 0\,\mathrm{J}$. [[Exercises - Checking working]] has one to try, Check a value solved for.

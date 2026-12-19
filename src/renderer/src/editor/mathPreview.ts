@@ -401,26 +401,32 @@ export const mathPreview: Extension = [
       backgroundColor: 'var(--hover)',
       cursor: 'default'
     },
-    // A formula with a step that looks wrong, while it is shown typeset.
-    '.cm-math-flagged': {
-      textDecoration: 'underline wavy var(--danger)',
-      textDecorationSkipInk: 'none',
-      textUnderlineOffset: '4px'
-    },
-    'div.cm-math-flagged, span.cm-math-display.cm-math-flagged': {
-      textDecoration: 'none',
-      boxShadow: 'inset 3px 0 0 var(--danger)',
+    '.cm-math-flagged': { '--step-color': 'var(--danger)' },
+    '.cm-math-flagged-warning': { '--step-color': 'var(--icon-orange)' },
+    '.cm-math-flagged-hint': { '--step-color': 'var(--text-muted)' },
+    '.cm-math-display.cm-math-flagged': {
+      boxShadow: 'inset 3px 0 0 var(--step-color)',
       paddingLeft: '8px'
     },
-    '.cm-math-flagged-warning': { textDecorationColor: 'var(--icon-orange)' },
-    'div.cm-math-flagged-warning, span.cm-math-display.cm-math-flagged-warning': {
-      boxShadow: 'inset 3px 0 0 var(--icon-orange)'
+    '.cm-math-display.cm-math-flagged-hint': { boxShadow: 'inset 2px 0 0 var(--step-color)' },
+    // Text decoration stops at KaTeX's inline blocks. Paint each breakable
+    // piece so tall fractions and wrapped lines keep their own underline.
+    '.cm-math-inline.cm-math-flagged:not(.cm-math-flagged-hint) .katex-html > .katex-base': {
+      backgroundColor: 'color-mix(in srgb, var(--step-color) 10%, transparent)'
     },
-    // Sides that differ only by a choice of branch: a hint, not a mistake.
-    '.cm-math-flagged-hint': { textDecoration: 'underline dotted var(--text-muted)' },
-    'div.cm-math-flagged-hint, span.cm-math-display.cm-math-flagged-hint': {
-      textDecoration: 'none',
-      boxShadow: 'inset 2px 0 0 var(--text-muted)'
+    '.cm-math-inline.cm-math-flagged .katex-html > .katex-base::after': {
+      content: '""',
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: '-5px',
+      height: '4px',
+      pointerEvents: 'none',
+      backgroundColor: 'var(--step-color)',
+      mask: `url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='4'><path d='M0 2 Q2 0 4 2 T8 2' fill='none' stroke='black' stroke-width='1.5'/></svg>") repeat-x`
+    },
+    '.cm-math-inline.cm-math-flagged-hint .katex-html > .katex-base::after': {
+      mask: 'radial-gradient(circle, black 1px, transparent 1.1px) 0 0 / 4px 4px repeat-x'
     },
     '.cm-math .katex-error': { color: 'var(--danger)', fontFamily: 'var(--font-mono)', fontSize: '0.85em' },
     '.cm-math-source, .cm-math-source span': {
