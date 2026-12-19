@@ -1,8 +1,8 @@
-import { ensureSyntaxTree, indentUnit } from '@codemirror/language'
+import { ensureSyntaxTree, indentUnit, syntaxTree } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
 import type { Transaction, TransactionSpec } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { languageSupport } from '../../src/renderer/src/editor/languages'
 import { continueQuotedCode, quotedCode, quotedLineStart } from '../../src/renderer/src/editor/quotedCode'
 
@@ -59,7 +59,15 @@ describe('Enter in a code block in a quote', () => {
       selection: { anchor: doc.length },
       extensions: await languageSupport('markdown')
     })
-    expect(await press(state, continueQuotedCode)).toBe(doc + '\n> |')
+    // Exercise the incomplete-tree path without racing CodeMirror's 50 ms
+    // parsing budget on a busy runner.
+    expect(syntaxTree(state).length).toBeLessThan(doc.length)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      expect(await press(state, continueQuotedCode)).toBe(doc + '\n> |')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('keeps the new line in the callout after the opening fence', async () => {
