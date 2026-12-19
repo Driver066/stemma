@@ -99,8 +99,9 @@ export const EXERCISE_EVENTS: readonly string[] = [
   /** A PDF saved from the PDF toolbox; one split into several files. */
   'pdf-tools-saved',
   'pdf-tools-split',
-  /** A web page opened in the built-in browser. */
+  /** A web page opened in the built-in browser, or shown inverted. */
   'browser-page',
+  'browser-invert',
   /** A web page, or what was selected in it, clipped into a note. */
   'web-clip',
   'web-clip-selection',

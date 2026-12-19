@@ -154,8 +154,12 @@ test('keeps pages at hand and remembers the page across a restart; hiding the ta
   await field.press('Enter')
   await expect(layer().locator('.browser-panel')).toHaveAttribute('data-url', `${origin}/`)
 
-  // Kept here from the menu, by its title, then back to the start page, which lists it.
   await expect.poll(() => inPage('document.title')).toBe('Radio')
+  await chooseFromNextMenu('Page Dark Mode')
+  await layer().getByRole('button', { name: 'More' }).click()
+  await expect(layer().locator('webview')).toHaveCSS('filter', 'invert(0.88) hue-rotate(180deg)')
+
+  // Kept here from the menu, by its title, then back to the start page, which lists it.
   await chooseFromNextMenu('Keep This Page Here')
   await layer().getByRole('button', { name: 'More' }).click()
   await expect.poll(() => page.evaluate(() => localStorage.getItem('stemma.webPanel.sites'))).toContain(`"title":"Radio","url":"${origin}/"`)
