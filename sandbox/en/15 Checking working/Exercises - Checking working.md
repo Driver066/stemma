@@ -1,4 +1,4 @@
-Each exercise says "To do" beside its title; once you have done what it asks, that turns into "✓ Done". Look at the marks in Live Preview: a bar left of display math, a wavy line under inline math; in the source, point at one to see why. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt.
+Each exercise says "To do" beside its title. Once you have done what it asks, that turns into "✓ Done". In Live Preview, look for a bar to the left of display math or a light tint and wavy underline on inline math. Hover over a marked formula to see why. The keys are a Mac's. On Windows and Linux use Ctrl for Cmd and Alt for Opt.
 
 ## Checking step by step
 
@@ -20,7 +20,7 @@ $$
 $$
 
 > [!exercise] Ignore one %%re /%{2}nocheck%{2}/%%
-> The momentum below is wrong, but say you want to keep it for now: in the source, point at the wavy line and click Ignore. A mark not to check it again goes after the math.
+> Hover over the red-tinted momentum formula to see what went wrong. To keep it for now, click the formula to show its source, hover over the wavy line and click Ignore. Check that the tint and underline disappear.
 
 The momentum is $p = mv = 2mv$.
 

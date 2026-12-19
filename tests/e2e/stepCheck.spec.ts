@@ -40,8 +40,8 @@ const NOTE = [
 const panel = () => editor('hw13.md')
 const flagged = () => panel().locator('.cm-math-flagged')
 
-async function openNote(): Promise<void> {
-  await fs.writeFile(path.join(workspace, 'hw13.md'), NOTE)
+async function openNote(note = NOTE): Promise<void> {
+  await fs.writeFile(path.join(workspace, 'hw13.md'), note)
   await treeItem('hw13.md').click()
   await panel().getByText('last line').click()
 }
@@ -65,6 +65,40 @@ test('marks the steps that are wrong, and nothing else', async () => {
   await expect(panel().locator('.cm-callout-gray .cm-math-inline')).toContainText('≔')
   // The kinetic energy that uses v from above the problem is right.
   await expect(panel().locator('.cm-math', { hasText: 'K' }).first()).not.toHaveClass(/cm-math-flagged/)
+})
+
+test('paints inline checks on the typeset math and explains them before editing', async () => {
+  const note = [
+    'Momentum is $p = mv = 2mv$.',
+    'Check $y = \\sqrt{x^2} = x$.',
+    '',
+    '> [!given]',
+    '> $z, w \\in \\mathbb{C}$',
+    '',
+    'Branches: $L = \\log(z w) = \\log z + \\log w$.',
+    '',
+    'last line'
+  ].join('\n')
+  await openNote(note)
+  const marks = panel().locator('.cm-math-inline.cm-math-flagged')
+  await expect(marks).toHaveCount(3)
+  await expect(marks.first()).toHaveAttribute('title', /The two sides of this step are not equal/)
+  await expect(marks.nth(1)).toHaveAttribute('title', /only holds when x is positive/)
+  await expect(marks.last()).toHaveAttribute('title', /choice of branch/)
+
+  // A decoration on the wrapper alone is invisible across KaTeX's inline blocks.
+  const [error, warning, hint] = await marks.evaluateAll((nodes) => nodes.map((node) => {
+    const piece = node.querySelector('.katex-html > .katex-base')!
+    const line = getComputedStyle(piece, '::after')
+    return { tint: getComputedStyle(piece).backgroundColor, color: line.backgroundColor, mask: line.maskImage }
+  }))
+  expect(error.mask).toContain('image/svg+xml')
+  expect(warning.mask).toEqual(error.mask)
+  expect(warning.color).not.toEqual(error.color)
+  expect(hint.mask).toContain('radial-gradient')
+  expect(hint.tint).toBe('rgba(0, 0, 0, 0)')
+  expect(error.tint).not.toEqual(hint.tint)
+  expect(warning.tint).not.toEqual(hint.tint)
 })
 
 test('says why a step is wrong, and leaves it alone when told to', async () => {

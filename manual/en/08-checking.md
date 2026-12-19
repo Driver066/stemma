@@ -6,10 +6,10 @@ Stemma checks your working as you write it: steps whose two sides are not equal,
 
 In a chain `a = b = c = d`, the first `=` states something and each `=` after it is a step. Stemma puts random values in for the symbols, positive and negative, and sees whether the two sides of each step agree. What was written earlier as `x = …` is put in, so later working can use earlier results. By default that is what the same section wrote (the same heading, the headings above it, and what comes before the first heading); Values to use under Settings > Math can make it the whole note.
 
-- Display math with a mistake gets a bar on its left, inline math a wavy underline.
-- Rest the mouse on the mark to see why, such as what each side came to for which values.
-- Click Ignore: `%%nocheck%%` is written after the math, and it is not checked again.
-- An orange mark means the step holds only sometimes, as $\sqrt{x^2} = x$ holds only for positive $x$. Click Assume positive to add $x > 0$ to the problem's givens.
+- Display math gets a bar on the left. Inline math gets a light tint and a wavy underline. Red means a mistake and orange means the step needs an extra condition.
+- In Live Preview, hover over the marked formula to see why, including the values that made the two sides differ.
+- To skip a formula from now on, click it to show its source, hover over the wavy line and click Ignore. Stemma adds `%%nocheck%%`.
+- For example, $\sqrt{x^2} = x$ gets an orange mark. Click Assume positive to add $x > 0$ to the problem's givens.
 - With SymPy installed, a step is checked exactly with SymPy before it is marked as unequal, and what SymPy proves equal is not marked.
 - A value solved for after `\implies`, as $8\,\mathrm{J} = \frac{1}{2} M v^2 \implies v = 2.309\,\mathrm{m/s}$, is put back into the equation before it to see whether it holds; with $v = \pm 4$, both signs must. A case supposed that leads to a contradiction, as $m = 2 \implies m = 3$, is not checked.
 - A step whose sides both start with `\pm`, as $\pm \frac{\sqrt{6}}{2} \approx \pm 1.225$, is compared without it.
@@ -40,7 +40,7 @@ Working with complex numbers is checked by putting complex numbers in:
 - A step is complex when it has the imaginary unit $i$, a conjugate $\bar z$ or $\overline{z}$, $\operatorname{Log}$, $\operatorname{Arg}$ or $\arg$, or $z$, $w$ or $\zeta$ after a Given that says $z \in \mathbb{C}$. Then $z$, $w$ and $\zeta$ are complex and other letters real.
 - $i$ under a sum, in a subscript or in $i = 1$ is an index: such a step is skipped.
 - $\operatorname{Log}$, $\operatorname{Arg}$ and $\sqrt{\ }$ are principal values, with the argument in $(-\pi, \pi]$, and are held to it: $\operatorname{Log}(zw) = \operatorname{Log} z + \operatorname{Log} w$ is marked.
-- $\log$, $\arg$ and powers such as $z^{1/2}$ have many values. When the two sides differ only by a choice of branch, by $2\pi i k$ or a root of unity, the step gets a gray hint instead of a mark.
+- $\log$, $\arg$ and powers such as $z^{1/2}$ have many values. When the two sides differ only by a choice of branch, by $2\pi i k$ or a root of unity, the step gets a gray hint. Inline math gets a dotted gray underline with no tint.
 - A Given can choose a branch: `0 < \arg z \le 2\pi`, or `\arg z \in (0, 2\pi]`. Then $\log$, $\arg$ and powers are worked out on it and held to it.
 
 
