@@ -25,7 +25,7 @@ The format bar and the Markdown menu of the menu bar have a Chemistry group: arr
 An equation in `\ce{}` is checked for the number of each atom and the total charge on its two sides. If they differ, the equation gets a yellow wavy underline; rest the mouse on it to see which atoms differ, as "O is 2 on the left and 1 on the right".
 
 - Click Balance to set the smallest whole counts that balance it: `H2 + O2 -> H2O` becomes `2H2 + O2 -> 2H2O`. Ionic redox equations balance too; write electrons as `e-`.
-- Click Ignore to write `%%nocheck%%` after the math, so that it is not checked again.
+- Click Ignore to skip this equation. To check it again, click the gray mark in Live Preview and choose Resume checking.
 - What it cannot read is left alone: formulas with placeholders such as `R` or `n`, and chains of steps like `A -> B -> C`.
 - Organic steps, written with reagents over the arrow and a compound of two or more carbons, are usually not balanced, and are not checked.
 - Settings > Checking > Check chemical equations turns it off.
