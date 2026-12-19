@@ -112,7 +112,9 @@ test('pins the current file across tab replacement and follows a rename until un
 
   await page.getByRole('tab', { name: 'Files' }).click()
   await treeItem('README.md').click()
-  await expect(editor('README.md')).toBeVisible()
+  // The replacement editor takes focus when it finishes loading. Let it do
+  // that before opening the rename field, which commits on blur.
+  await expect(editor('README.md').locator('.cm-content')).toBeFocused()
   await showPanel('functions')
   await expect(item('kinetic_energy').locator('.function-card')).toBeVisible()
 
