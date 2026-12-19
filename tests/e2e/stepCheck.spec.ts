@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { chooseFromNextMenu, editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -156,4 +156,51 @@ test('checks working with complex numbers, and only hints where a branch is the 
   await expect(hint).toHaveCount(1)
   await expect(hint).toContainText('log')
   await expect(hint).toHaveAttribute('title', /choice of branch/)
+})
+
+test('folds ignore markers into the formula and restores checks without touching nearby text', async () => {
+  const text = [
+    '%%ordinary comment%%',
+    '',
+    '%%nocheck%%',
+    '$$',
+    'a = (b+c)^2 = b^2 + c^2',
+    '$$',
+    '',
+    'Momentum is $p = mv = 2mv$%%nocheck%%.',
+    '',
+    '> [!note]',
+    '> %%nocheck%%',
+    '> $$',
+    '> y = \\sqrt{x^2} = x',
+    '> $$',
+    '',
+    'last line'
+  ].join('\n')
+  await fs.writeFile(path.join(workspace, 'hw13.md'), text)
+  await treeItem('hw13.md').click()
+  await panel().getByText('last line').click()
+  const content = panel().locator('.cm-content')
+  const badge = panel().getByRole('button', { name: 'Ignored', exact: true })
+  await expect(badge).toHaveCount(3)
+  await expect(content).not.toContainText('%%nocheck%%')
+  await expect(content).toContainText('%%ordinary comment%%')
+  await expect(badge.first()).toHaveText('Ignored')
+  await expect(badge.nth(1)).toHaveText('')
+  await expect(badge.nth(1)).toHaveAttribute('title', 'Checking is turned off for this formula.')
+  await panel().locator('.cm-math-inline .katex-html').click()
+  await expect(content).toContainText('%%nocheck%%')
+  await panel().getByText('last line').click()
+  await expect(badge).toHaveCount(3)
+  await expect.poll(() => readFile('hw13.md')).toBe(text)
+
+  let expected = text
+  for (const marker of ['%%nocheck%%\n', '%%nocheck%%', '> %%nocheck%%\n']) {
+    await chooseFromNextMenu('Resume checking')
+    await badge.first().click()
+    expected = expected.replace(marker, '')
+    await expect.poll(() => readFile('hw13.md')).toBe(expected)
+  }
+  await expect(badge).toHaveCount(0)
+  await expect(flagged()).toHaveCount(3)
 })

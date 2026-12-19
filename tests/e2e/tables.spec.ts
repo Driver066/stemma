@@ -529,11 +529,12 @@ test('moves sideways only through the cells the table shows', async () => {
 })
 
 test('previews an aliased link while the cursor is in another table cell', async () => {
-  await fs.writeFile(path.join(workspace, '表格练习.md'), '# 示例\n\n练习表的内容\n')
   await openNote('| 链接 | 说明 |\n| --- | --- |\n| [[表格练习|练习表]] | 带别名 |\n\nlast line\n')
   await editCell(table().locator('th').first())
   const preview = page.locator('.link-preview')
   await table().getByText('练习表', { exact: true }).hover()
+  // The target can appear on disk before the workspace index has caught up.
+  await fs.writeFile(path.join(workspace, '表格练习.md'), '# 示例\n\n练习表的内容\n')
   await page.keyboard.down(mod)
   await expect(preview).toContainText('练习表的内容')
   await page.keyboard.up(mod)

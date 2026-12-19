@@ -112,16 +112,19 @@ async function createNote(path: string): Promise<string | null> {
   return null
 }
 
+/** A newly created note may not have reached the index when previewed or opened. */
+export async function findWikiTarget(target: string, from: string): Promise<string | null> {
+  const path = resolveWikiTarget(target, from, workspaceFiles())
+  if (path !== null) return path
+  await refreshFiles()
+  return resolveWikiTarget(target, from, workspaceFiles())
+}
+
 /** Follows `[[target#subpath]]` written in the note at `from`, in a new tab if `newTab`. */
 export async function openWikiLink(target: string, subpath: string | null, from: string, newTab = false): Promise<void> {
   // Where the link was followed from, before looking up its file takes a moment.
   const origin = navigationOrigin()
-  let path = resolveWikiTarget(target, from, workspaceFiles())
-  if (path === null) {
-    // The list may lag behind a file that was just made.
-    await refreshFiles()
-    path = resolveWikiTarget(target, from, workspaceFiles())
-  }
+  let path = await findWikiTarget(target, from)
   if (path === null) {
     const wanted = target.trim().replace(/\\/g, '/')
     if (wanted === '' || wanted.startsWith('.')) return

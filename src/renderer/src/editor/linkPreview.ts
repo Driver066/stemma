@@ -7,7 +7,7 @@ import type { ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { workspaceFileUrl } from '../../../shared/api'
 import { codeRange, notebookCell, pdfTarget, previewKind } from '../../../shared/filePreview'
-import { findMarkdownLinks, findWikiLinks, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
+import { findMarkdownLinks, findWikiLinks, resolveMarkdownAddress } from '../../../shared/links'
 import { previewRange, sectionRange } from '../../../shared/notePreview'
 import { notebookSection, outlineOf } from '../../../shared/outline'
 import type { OutlineItem } from '../../../shared/outline'
@@ -19,7 +19,7 @@ import { buildAfterSave } from '../latex/builds'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
 import { notebookDraw, pdfDraw, previewMessage } from '../links/filePreviews'
 import type { Draw } from '../links/filePreviews'
-import { openMarkdownLink, openWikiLink } from '../links/openLink'
+import { findWikiTarget, openMarkdownLink, openWikiLink } from '../links/openLink'
 import { fillStructures } from '../chemistry/structurePictures'
 import { renderNote } from '../print/renderNote'
 import { getSettings } from '../settings'
@@ -276,8 +276,8 @@ function equationPreview(view: EditorView, element: HTMLElement): Preview {
   }
 }
 
-function wikiPreview(from: string, target: string, heading: string | null): Promise<Preview> {
-  const path = resolveWikiTarget(target, from, workspaceFiles())
+async function wikiPreview(from: string, target: string, heading: string | null): Promise<Preview> {
+  const path = await findWikiTarget(target, from)
   // `[[#heading]]` previews a heading of this note.
   return filePreview(path, target || from, heading, () => void openWikiLink(target, heading, from))
 }

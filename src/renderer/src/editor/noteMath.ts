@@ -82,7 +82,7 @@ export function mathItems(state: EditorState): MathItem[] {
         section,
         outer: [0, ...open.map((heading) => heading.section).filter((id) => id !== section)],
         given: given.some((range) => range.from <= ref.from && ref.to <= range.to),
-        ignored: ignoredMath(state, ref.node),
+        ignored: ignoreRange(state, ref.node) !== null,
         display: ref.name === 'BlockMath' || marks[0].to - marks[0].from === 2
       })
       return false
@@ -91,15 +91,21 @@ export function mathItems(state: EditorState): MathItem[] {
   return items
 }
 
-/** Whether math is marked to be left unchecked. */
-function ignoredMath(state: EditorState, node: SyntaxNode): boolean {
+/** What to remove to check the formula again, including a standalone marker's line break. */
+export function ignoreRange(state: EditorState, node: SyntaxNode): { from: number; to: number } | null {
   const { doc } = state
   const end = doc.lineAt(node.to)
-  if (doc.sliceString(node.to, end.to).trimStart().startsWith(IGNORE_MARK)) return true
+  const tail = doc.sliceString(node.to, end.to).trimStart()
+  if (tail.startsWith(IGNORE_MARK)) {
+    const from = end.to - tail.length
+    return { from, to: from + IGNORE_MARK.length }
+  }
   const start = doc.lineAt(node.from)
-  if (start.number === 1) return false
-  const before = doc.line(start.number - 1).text
-  return before.slice(quotePrefix(before).length).trim() === IGNORE_MARK
+  if (start.number === 1) return null
+  const before = doc.line(start.number - 1)
+  return before.text.slice(quotePrefix(before.text).length).trim() === IGNORE_MARK
+    ? { from: before.from, to: start.from }
+    : null
 }
 
 /** The section that `pos` is in, counted as `mathItems` counts them. */

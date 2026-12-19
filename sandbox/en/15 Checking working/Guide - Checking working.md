@@ -11,6 +11,8 @@ In a chain `a = b = c = d`, the first `=` states something and each `=` after it
 
 Some ways physics working is often written are checked too: a value solved for after `\implies` is put back into the equation before it (with $v = \pm 4$, both signs must hold); a step whose sides both start with `\pm` is compared without it; and a function the section defines, worked out at a value with a unit, as $V(x_0) = 0\,\mathrm{J}$. [[Exercises - Checking working]] has one to try, Check a value solved for.
 
+Move the cursor away from the ignored momentum formula. Hover over the gray icon at its end, then click it and choose **Resume checking**. For display math, click **Ignored** on the left.
+
 ## Given and definitions
 
 - A `> [!given]` callout at the start of a problem holds what it is given: the math in it is taken as known, not checked.
