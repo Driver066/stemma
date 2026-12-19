@@ -15,6 +15,7 @@ import { fillStructures } from '../chemistry/structurePictures'
 import { calloutLook, defaultTitle, subscribeCalloutKinds } from '../editor/callouts'
 import { equationField } from '../editor/equationNumbers'
 import { languageSupport } from '../editor/languages'
+import { attachFilePreview } from '../editor/linkPreview'
 import { describeError } from '../errors'
 import { createChannel } from '../events'
 import { documentText, editorViewAt, subscribeStatus } from '../editor/registry'
@@ -371,10 +372,16 @@ interface PlacesProps {
   query: string
   onToggle(): void
   onOpen(place: LinkPlace): void
-  onOpenNote(): void
+  onOpenNote(path: string): void
 }
 
 function Places({ cache, group, collapsed, context, query, onToggle, onOpen, onOpenNote }: PlacesProps) {
+  const name = useRef<HTMLButtonElement>(null)
+  const path = group.path
+  useEffect(() => {
+    if (name.current) return attachFilePreview(name.current, path, () => onOpenNote(path), 'links-panel')
+  }, [path, onOpenNote])
+
   const keyOpen = (place: LinkPlace) => (event: ReactKeyboardEvent) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
@@ -398,7 +405,7 @@ function Places({ cache, group, collapsed, context, query, onToggle, onOpen, onO
         >
           {collapsed ? <ChevronRight size={12} strokeWidth={2.25} /> : <ChevronDown size={12} strokeWidth={2.25} />}
         </button>
-        <button type="button" className="links-note-name" title={group.path} onClick={onOpenNote}>
+        <button ref={name} type="button" className="links-note-name" title={path} onClick={() => onOpenNote(path)}>
           <FileIcon name={baseName(group.path)} />
           <span>{withQuery(shownName(group.path), query, counter())}</span>
         </button>
@@ -489,7 +496,7 @@ export function LinksPanel({ active, activePath, onOpenFile }: LinksPanelProps) 
             onOpenFile(group.placesIn, { line: place.line, column: place.column, length: place.length })
             if (section === 'linked') recordLink('link:backlink', group.placesIn)
           }}
-          onOpenNote={() => onOpenFile(group.path)}
+          onOpenNote={onOpenFile}
         />
       )
     })

@@ -10,7 +10,7 @@ import { accelerator } from '../../../shared/shortcuts'
 import { copyPaths, notices, openPathInView, renamePath, revealInTree, trashPaths } from '../fileOps'
 import { viewerFor } from './FileViewers'
 import { useDocumentStatus } from '../hooks'
-import { attachTabPreview } from '../editor/linkPreview'
+import { attachFilePreview } from '../editor/linkPreview'
 import { confirmCloseTabs } from '../editor/unsaved'
 import { motionLevel } from '../motion'
 import { getSettings } from '../settings'
@@ -63,7 +63,7 @@ export function EditorTab({
   const [renaming, setRenaming] = useState(false)
   useEffect(() => {
     if (!root.current || !path || renaming || tabLocation !== 'header') return
-    return attachTabPreview(root.current, path, () => api.setActive())
+    return attachFilePreview(root.current, path, () => api.setActive(), 'tab')
   }, [api, path, renaming, tabLocation])
 
   // A tab can be dragged, which would take the presses meant for the field.

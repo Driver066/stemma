@@ -371,7 +371,7 @@ class PreviewBox {
   constructor(
     /** The element of the link the box belongs to. The editor may draw it anew. */
     public anchor: HTMLElement,
-    /** The editor the link is in, and where in it the link starts; none for an outline entry or tab. */
+    /** The editor the link is in, and where in it the link starts; none for a sidebar entry or tab. */
     readonly view: EditorView | null,
     public from: LinkOrigin,
     preview: Preview,
@@ -754,16 +754,16 @@ function showBox(
   view: EditorView | null,
   from: LinkOrigin,
   preview: Preview,
-  source: 'link' | 'outline' | 'tab' = 'link'
+  source: 'link' | 'outline' | 'tab' | 'links-panel' = 'link'
 ): boolean {
   // A box being edited is not taken away by pointing at another link.
   if (highestBusy() >= level) return false
   closeIdleFrom(level)
-  const box = new PreviewBox(anchor, view, from, preview, source === 'outline')
+  const box = new PreviewBox(anchor, view, from, preview, source === 'outline' || source === 'links-panel')
   stack.push(box)
   document.body.append(box.element)
   box.place()
-  if (source !== 'tab') recordEvent(level > 0 ? 'link-preview-nested' : 'link-preview')
+  if (source === 'link' || source === 'outline') recordEvent(level > 0 ? 'link-preview-nested' : 'link-preview')
   if (preview.kind && source === 'link') recordEvent(`link-preview:${preview.kind}`)
   return true
 }
@@ -855,23 +855,23 @@ export function leaveSection(into: EventTarget | null): void {
   if (levelOf(into) === -1) hideSoon(0)
 }
 
-// ------------------------------------------------------------------ Tabs
+// ------------------------------------------------------------ File names
 
-/** Preview a file without switching tabs. Only the tab under the pointer listens for Cmd/Ctrl. */
-export function attachTabPreview(label: HTMLElement, path: string, open: () => void): () => void {
+/** Preview a file from a tab or the Links panel. Only the hovered label listens for Cmd/Ctrl. */
+export function attachFilePreview(label: HTMLElement, path: string, open: () => void, source: 'tab' | 'links-panel'): () => void {
   // Include the padding Dockview puts around the label.
-  const tab = label.closest<HTMLElement>('.dv-tab') ?? label
+  const anchor = source === 'tab' ? label.closest<HTMLElement>('.dv-tab') ?? label : label
   let timer: ReturnType<typeof setTimeout> | undefined
   let request = 0
   const cancel = (): void => {
     clearTimeout(timer)
     request++
   }
-  const show = (): void => {
+  const show = (delay: number): void => {
     if (getSettings().linkPreview === 'off') return
     // The native path tooltip would cover the preview title.
     label.removeAttribute('title')
-    if (stack[0]?.anchor === tab) {
+    if (stack[0]?.anchor === anchor) {
       keep(0)
       return
     }
@@ -879,33 +879,34 @@ export function attachTabPreview(label: HTMLElement, path: string, open: () => v
     const current = request
     timer = setTimeout(async () => {
       const preview = await filePreview(path, path, null, open).catch(() => null)
-      if (!preview || current !== request || !tab.isConnected || !tab.matches(':hover')) return
-      if (showBox(0, tab, null, -1, preview, 'tab')) recordLink('tab:preview', path)
-    }, SHOW_DELAY.key)
+      if (!preview || current !== request || !anchor.isConnected || !anchor.matches(':hover')) return
+      if (showBox(0, anchor, null, -1, preview, source)) recordLink(source === 'tab' ? 'tab:preview' : 'links:preview', path)
+    }, delay)
   }
   const onKey = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') cancel()
-    if (event.key === (isMac ? 'Meta' : 'Control') && !event.repeat) show()
+    if (event.key === (isMac ? 'Meta' : 'Control') && !event.repeat) show(SHOW_DELAY.key)
   }
   const enter = (event: MouseEvent): void => {
     if (event.buttons) return
     window.addEventListener('keydown', onKey, true)
-    if (modifierHeld(event)) show()
+    if (modifierHeld(event)) show(SHOW_DELAY.key)
+    else if (source === 'links-panel' && getSettings().linkPreview === 'hover') show(SHOW_DELAY.hover)
   }
   const leave = (event?: MouseEvent): void => {
     cancel()
     if (!label.hasAttribute('title')) label.title = path
     window.removeEventListener('keydown', onKey, true)
-    if (stack[0]?.anchor === tab && levelOf(event?.relatedTarget) === -1) hideSoon(0)
+    if (stack[0]?.anchor === anchor && levelOf(event?.relatedTarget) === -1) hideSoon(0)
   }
-  tab.addEventListener('mouseenter', enter)
-  tab.addEventListener('mouseleave', leave)
-  tab.addEventListener('mousedown', cancel)
+  anchor.addEventListener('mouseenter', enter)
+  anchor.addEventListener('mouseleave', leave)
+  anchor.addEventListener('mousedown', cancel)
   return () => {
     leave()
-    tab.removeEventListener('mouseenter', enter)
-    tab.removeEventListener('mouseleave', leave)
-    tab.removeEventListener('mousedown', cancel)
+    anchor.removeEventListener('mouseenter', enter)
+    anchor.removeEventListener('mouseleave', leave)
+    anchor.removeEventListener('mousedown', cancel)
   }
 }
 

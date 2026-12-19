@@ -60,6 +60,7 @@ Keys, commands, opened files and events count from when the folder was opened. E
 These events distinguish actions that can otherwise look alike.
 
 - `link:here filename` and `link:tab filename` check a wiki link followed in the current tab or a new tab. `link:backlink filename` checks a jump from a backlink. Include the extension, as in `event link:tab Momentum.md`.
+- `links:preview filename` checks a preview of that file from the Links panel, as in `event links:preview Momentum.md`.
 - `tab:preview filename` checks a preview of that file from the tab bar, as in `event tab:preview Momentum.md`.
 - `link-preview:note` and `link-preview:drawing` check for a note or drawing preview. `link-preview:footnote` checks for a preview of the footnote text and `link-preview:footnote-reference` for the line that cites it. `link:web` checks a web link clicked in a note and `browser-address` an address or search submitted in the browser.
 - `outline:pdf-bookmark` checks a bookmark chosen in a PDF outline and `tab:show-in-tree` a file shown in the tree from its tab.

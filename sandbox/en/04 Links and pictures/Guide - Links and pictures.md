@@ -73,6 +73,8 @@ View > Links opens the links panel in the left sidebar:
 
 Open [[Newton's laws]] and look at the links panel: this guide and [[Momentum]] link to it.
 
+Hold Cmd/Ctrl over the file name “Momentum” under Linked mentions to see the formulas for momentum and impulse on the right. Click the preview title to open the note. You can also preview file names under Outgoing links and Unlinked mentions.
+
 Each place in the links panel reads as the note does: math typeset, and the link to the note in front marked in blue.
 
 > [!example] Try it
