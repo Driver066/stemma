@@ -40,4 +40,4 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > Click a suggestion on its start page, or type an address and press Enter. Play some music, then bring another tab to the front and listen for it.
 
 > [!exercise] Keep a page %%event web:keep%%
-> In the web panel's More (⋯) menu choose Keep This Page Here, then Start Page, and find it in the list.
+> In a browser tab or the Web Page panel, choose More (⋯) > Keep This Page Here next to the address bar. Open More > Kept here and find the page you just saved.

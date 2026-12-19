@@ -103,8 +103,7 @@ test('turns 【【 into [[ and offers notes', async () => {
   await page.keyboard.type('，再看！【【')
   await expect(list.getByRole('option').first()).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(index).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
-  expect(await readFile('Index.md')).toBe('见[[Newton]]，再看![[]]')
+  await expectSaved('Index.md', '见[[Newton]]，再看![[]]')
 })
 
 test('does not accept a file that no longer matches the link being typed', async () => {
@@ -118,8 +117,7 @@ test('does not accept a file that no longer matches the link being typed', async
   await expect(index.getByRole('option', { selected: true })).toContainText('Newton')
   await page.keyboard.type('x')
   await page.keyboard.press('Enter')
-  await expect(index).toHaveAttribute('data-save-state', 'saved')
-  expect(await readFile('Index.md')).toBe('[[Newx\n]]')
+  await expectSaved('Index.md', '[[Newx\n]]')
 })
 
 test('steps out of a link with 】】', async () => {
@@ -132,8 +130,7 @@ test('steps out of a link with 】】', async () => {
   await page.keyboard.type('1] 见【【Newton')
   await page.keyboard.press('Escape')
   await page.keyboard.type('】】，再看【x】')
-  await expect(index).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
-  expect(await readFile('Index.md')).toBe('1] 见[[Newton]]，再看【x】')
+  await expectSaved('Index.md', '1] 见[[Newton]]，再看【x】')
   // A 】 with no open bracket before it, or in code, is written as typed.
   await page.keyboard.type(' `[a]` 】')
   await page.keyboard.press('ArrowLeft')
@@ -141,8 +138,7 @@ test('steps out of a link with 】】', async () => {
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.type('】')
-  await expect(index).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
-  expect(await readFile('Index.md')).toBe('1] 见[[Newton]]，再看【x】 `[a】]` 】')
+  await expectSaved('Index.md', '1] 见[[Newton]]，再看【x】 `[a】]` 】')
 })
 
 test('previews a linked note while the key is held, or on hover', async () => {

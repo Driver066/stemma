@@ -8,6 +8,7 @@ Stemma has a browser of its own: web pages open in tabs, beside your notes if yo
 - Web links in notes and PDFs open here.
 - In a page, Cmd/Ctrl+F finds, Cmd/Ctrl+L goes to the address bar, Cmd/Ctrl+R reloads, and Cmd/Ctrl+[ and ] go back and forward.
 - Drag a web tab beside a note to read and write at once.
+- Next to the address bar, choose More (⋯) > Keep This Page Here. Web tabs and the Web Page panel share one list. Choose More > Kept here in either place to open a saved page. To remove the current page, choose More > Stop Keeping This Page Here.
 
 Settings > Browser sets the search engine and the home page, whether web links open in Stemma, and clears browsing data (which signs you out of every site).
 
@@ -23,7 +24,7 @@ The side bars also have a Web Page tab (the globe; on the right bar unless you m
 
 - The first time it shows a start page: type an address or words to search for, or click a page kept there or a suggestion (YouTube Music, SoundCloud, NetEase Cloud Music, QQ Music, Bilibili, YouTube).
 - Bringing another tab to the front, putting the bar away, or dragging the tab to the other bar does not reload the page: the music plays on. While the page plays sound, its tab has a small speaker.
-- Its More (⋯) menu has Keep This Page Here, the pages kept, Start Page, Mute Page, and the find, zoom and clip of a web tab.
+- In the side bar, choose More (⋯) > Start Page to return to your saved pages and suggestions. To silence the page for a while, choose More > Mute Page.
 - The next time Stemma starts, the tab comes back at the page it showed (without playing by itself). Hide This Tab, from the tab's menu, closes the page.
 - It shares sign-ins, the ad blocker and extensions with the web tabs.
 - Sites that play only protected (DRM) music, such as Spotify and Apple Music, do not play here, as the built-in browser has no Widevine; YouTube Music, SoundCloud and NetEase Cloud Music do.

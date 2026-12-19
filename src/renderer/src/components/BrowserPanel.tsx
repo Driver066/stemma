@@ -9,6 +9,8 @@ import { BROWSER_PARTITION, googleSignInRejected, homePage, toAddress } from '..
 import type { AdBlockStatus, BrowserAction, BrowserKey } from '../../../shared/browser'
 import { t, useLocale } from '../i18n'
 import { useSettings } from '../settings'
+import { hostOf } from '../../../shared/webPanel'
+import { keepWebSite, removeWebSite, webSites } from '../web/sideWeb'
 import { openSettingsPage } from '../browser/tabs'
 import './browser.css'
 import { browserSteps } from '../navigation/navigate'
@@ -50,8 +52,8 @@ export interface BrowserViewProps {
   url: string
   /** Set when an extension opened the page and waits for it. */
   request?: string
-  /** A narrow bar: the ad blocker's shield goes into the menu. */
-  compact?: boolean
+  /** The side bar opens kept pages in a fresh view and has its own start page. */
+  webPanel?: { open(url: string): void; goStart(): void }
   /** Whether the page is the one in front, for the menu's Clip Page and for extensions. */
   isActive(): boolean
   /** Calls back when the page comes to the front; returns a function that stops. */
@@ -68,8 +70,6 @@ export interface BrowserViewProps {
   onPlaying?(playing: boolean): void
   /** The tab whose back and forward of the app go to this page, if any. */
   tabId?: string
-  /** More items at the top of the menu, and what they do. */
-  menu?: { items(url: string, title: string): ContextMenuItem[]; run(id: string, url: string): void }
 }
 
 /** The parts of Electron's `<webview>` element that the tab uses. */
@@ -163,7 +163,8 @@ export function BrowserView(props: BrowserViewProps) {
   // The callbacks of the latest render, for listeners that are set once.
   const host = useRef(props)
   host.current = props
-  const { compact = false, request } = props
+  const { webPanel, request } = props
+  const compact = !!webPanel
   const webviewRef = useRef<WebviewElement | null>(null)
   const addressRef = useRef<HTMLInputElement | null>(null)
   const findRef = useRef<HTMLInputElement | null>(null)
@@ -483,11 +484,24 @@ export function BrowserView(props: BrowserViewProps) {
   const showMenu = async (): Promise<void> => {
     const view = webviewRef.current
     if (!view) return
-    const extra = host.current.menu
-    const extraItems = extra ? extra.items(url, view.getTitle() || title) : []
+    // Keep the page and the submenu entries as they were when the menu opened.
+    const kept = webSites()
+    const isKept = kept.some((site) => site.url === url)
+    const pageTitle = view.getTitle() || title || hostOf(url)
+    const items: ContextMenuItem[] = []
+    if (/^https?:\/\//i.test(url)) {
+      items.push({ id: 'web:keep', label: t(isKept ? 'web.unkeep' : 'web.keep') })
+    }
+    if (webPanel) items.push({ id: 'web:start', label: t('web.startPage') })
+    if (kept.length > 0) {
+      items.push({
+        label: t('web.kept'),
+        items: kept.map((site, index) => ({ id: `web:site:${index}`, label: site.title }))
+      })
+    }
+    if (items.length > 0) items.push({ type: 'separator' })
     const choice = await window.stemma.showContextMenu([
-      ...extraItems,
-      ...(extraItems.length > 0 ? [{ type: 'separator' as const }] : []),
+      ...items,
       { id: 'external', label: t('browser.openInSystemBrowser') },
       { id: 'copy', label: t('browser.copyAddress') },
       { id: 'clip', label: t('browser.clipPage') },
@@ -502,11 +516,25 @@ export function BrowserView(props: BrowserViewProps) {
       { id: 'devtools', label: t('browser.devTools') },
       { id: 'settings', label: t('browser.settings') }
     ])
-    if (choice && extra && !BUILT_IN_ITEMS.has(choice)) {
-      extra.run(choice, url)
+    if (choice?.startsWith('web:site:')) {
+      const site = kept[Number(choice.slice('web:site:'.length))]
+      if (site) {
+        if (webPanel) webPanel.open(site.url)
+        else navigate(site.url)
+      }
       return
     }
     switch (choice) {
+      case 'web:keep':
+        if (isKept) removeWebSite(url)
+        else {
+          keepWebSite({ title: pageTitle, url })
+          recordEvent('web:keep')
+        }
+        break
+      case 'web:start':
+        webPanel?.goStart()
+        break
       case 'external':
         void window.stemma.browser.openExternal(url)
         break
@@ -774,9 +802,6 @@ export function BrowserView(props: BrowserViewProps) {
     </div>
   )
 }
-
-/** The ids of the menu's own items: any other is one of the holder's. */
-const BUILT_IN_ITEMS = new Set(['external', 'copy', 'clip', 'mute', 'invert', 'find', 'zoom-in', 'zoom-out', 'zoom-reset', 'devtools', 'settings'])
 
 /** Opens an extension's popup or menu under its button. */
 function pressAction(button: HTMLElement, action: BrowserAction, tabId: number, eventType: 'click' | 'contextmenu'): void {

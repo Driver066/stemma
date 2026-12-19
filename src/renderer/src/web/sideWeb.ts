@@ -99,10 +99,9 @@ function storeSites(next: WebSite[]): void {
   sites.set(next)
 }
 
-/** Keeps a page at hand, or forgets it if it is kept already. */
-export function toggleWebSite(site: WebSite): void {
+export function keepWebSite(site: WebSite): void {
   const current = sites.get()
-  storeSites(current.some(({ url }) => url === site.url) ? current.filter(({ url }) => url !== site.url) : [...current, site])
+  if (!current.some(({ url }) => url === site.url)) storeSites([...current, site])
 }
 
 export function removeWebSite(url: string): void {

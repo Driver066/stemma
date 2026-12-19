@@ -2,12 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { Globe, Star, Volume2, X } from 'lucide-react'
-import type { ContextMenuItem } from '../../../shared/api'
 import { toAddress } from '../../../shared/browser'
 import { recordEvent } from '../exercises/facts'
 import { t, useLocale } from '../i18n'
 import { useSettings } from '../settings'
-import { SUGGESTED_SITES, hostOf } from '../../../shared/webPanel'
+import { SUGGESTED_SITES } from '../../../shared/webPanel'
 import type { WebSite } from '../../../shared/webPanel'
 import {
   removeWebSite,
@@ -15,11 +14,9 @@ import {
   savedWebUrl,
   setWebPlaying,
   setWebSlot,
-  toggleWebSite,
   useWebPlaying,
   useWebSites,
-  useWebSlot,
-  webSites
+  useWebSlot
 } from '../web/sideWeb'
 import { BrowserView } from './BrowserPanel'
 
@@ -130,8 +127,6 @@ function WebPage({ shown, onShow }: { shown: boolean; onShow(): void }) {
   const shownRef = useRef(shown)
   shownRef.current = shown
   const listeners = useRef(new Set<(active: boolean) => void>())
-  /** The title of the page the menu was opened for, for Keep Here. */
-  const titleRef = useRef('')
   useEffect(() => {
     for (const listener of listeners.current) listener(shown)
   }, [shown])
@@ -156,40 +151,11 @@ function WebPage({ shown, onShow }: { shown: boolean; onShow(): void }) {
 
   if (url === null) return <WebStart onOpen={open} />
 
-  const menu = {
-    items(current: string, title: string): ContextMenuItem[] {
-      const kept = webSites()
-      const isKept = kept.some((site) => site.url === current)
-      const items: ContextMenuItem[] = [
-        { id: 'web:keep', label: t(isKept ? 'web.unkeep' : 'web.keep') },
-        { id: 'web:start', label: t('web.startPage') }
-      ]
-      if (kept.length > 0) {
-        items.push({
-          label: t('web.kept'),
-          items: kept.map((site, index) => ({ id: `web:site:${index}`, label: site.title }))
-        })
-      }
-      titleRef.current = title
-      return items
-    },
-    run(id: string, current: string): void {
-      if (id === 'web:keep') {
-        toggleWebSite({ title: titleRef.current || hostOf(current), url: current })
-        recordEvent('web:keep')
-      } else if (id === 'web:start') goStart()
-      else if (id.startsWith('web:site:')) {
-        const site = webSites()[Number(id.slice('web:site:'.length))]
-        if (site) open(site.url)
-      }
-    }
-  }
-
   return (
     <BrowserView
       key={generation}
       url={url}
-      compact
+      webPanel={{ open, goStart }}
       isActive={() => shownRef.current}
       onActiveChange={(listener) => {
         listeners.current.add(listener)
@@ -200,7 +166,6 @@ function WebPage({ shown, onShow }: { shown: boolean; onShow(): void }) {
       onClose={closed}
       onFocusRequest={onShow}
       onPlaying={setWebPlaying}
-      menu={menu}
     />
   )
 }
