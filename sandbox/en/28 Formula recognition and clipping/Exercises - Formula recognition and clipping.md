@@ -16,7 +16,7 @@ Each exercise says "to do" beside its title and turns to "✓ done" once you hav
 
 
 
-> [!exercise] From a screenshot %%key ocr-screenshot%% %%event formula-ocr%%
+> [!exercise] From a screenshot %%key ocr-screenshot%% %%event formula-ocr-screenshot%%
 > Press Cmd+Opt+O and draw a box round any math on screen, such as this: $\nabla \times \mathbf{B} = \mu_0 \mathbf{J} + \mu_0 \varepsilon_0 \frac{\partial \mathbf{E}}{\partial t}$
 
 > [!exercise] Draw a box on a PDF %%event pdf-pick-formula%%
@@ -29,8 +29,8 @@ At $t=2$, the distance is $d=3t=6$.
 
 ## Clipping web pages
 
-> [!exercise] Clip a whole page %%event web-clip%% %%file ../Clippings/*.md%%
-> Open [Euler's formula (Wikipedia)](https://en.wikipedia.org/wiki/Euler%27s_formula) in the built-in browser and click the scissors in the toolbar. In the note that opens, the math is back as `$…$`, and the top says where it came from and when.
+> [!exercise] Clip a whole page %%event web-clip%%
+> Open [Euler's formula (Wikipedia)](https://en.wikipedia.org/wiki/Euler%27s_formula) in the built-in browser and click the scissors in the toolbar. Stemma saves the note in your chosen clipping folder. In the note that opens, the math is back as `$…$`, and the top says where it came from and when.
 
 > [!exercise] Clip only a part %%event web-clip-selection%%
 > Select a paragraph on the page, right-click it and choose "Clip Selection to a Note".

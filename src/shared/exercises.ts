@@ -94,6 +94,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'pdf-bookmarks',
   /** A note exported to PDF; one exported in homework mode, with the pages of its problems. */
   'pdf-exported',
+  'pdf-title-header',
   'homework-exported',
   /** A PDF saved from the PDF toolbox; one split into several files. */
   'pdf-tools-saved',
@@ -105,6 +106,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'web-clip-selection',
   /** Math recognized in a picture; put into a note; a box drawn round math on a PDF page. */
   'formula-ocr',
+  'formula-ocr-screenshot',
   'formula-ocr-mixed',
   'formula-ocr-insert',
   'pdf-pick-formula',

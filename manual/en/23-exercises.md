@@ -59,6 +59,10 @@ Keys, commands, opened files and events count from when the folder was opened. E
 
 These events distinguish actions that can otherwise look alike.
 
+- `pdf-title-header` checks that a PDF was saved with `{title}` in its header. Changing the settings or putting the file name only in the footer does not count.
+- `web-clip` checks that a whole page was saved in the chosen clipping location. `formula-ocr-screenshot` checks that recognition returned content from a screenshot.
+- Undoing or redoing a cell insertion counts in both notebook edit mode and command mode.
+- `key next-stop` and `key previous-stop` check movement between placeholders. `key next-cell`, `key next-row` and `key leave-environment` check moving to another cell or row and leaving a math environment. Tab and Enter in ordinary text do not count.
 - `link:here filename` and `link:tab filename` check a wiki link followed in the current tab or a new tab. `link:backlink filename` checks a jump from a backlink. Include the extension, as in `event link:tab Momentum.md`.
 - `tab:preview filename` checks a preview of that file from the tab bar, as in `event tab:preview Momentum.md`.
 - `link-preview:note` and `link-preview:drawing` check for a note or drawing preview. `link-preview:footnote` checks for a preview of the footnote text and `link-preview:footnote-reference` for the line that cites it. `link:web` checks a web link clicked in a note and `browser-address` an address or search submitted in the browser.

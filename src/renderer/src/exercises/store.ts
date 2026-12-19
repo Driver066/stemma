@@ -279,9 +279,10 @@ function countsHere(shortcut: Shortcut, place: ReturnType<typeof placeOf>): bool
     return true
   }
   if (shortcut.group === 'browser') return false
+  // The math editor distinguishes moving a snippet stop or matrix cell from
+  // an ordinary Tab, Enter or character typed in the rest of the document.
+  if (shortcut.group === 'math' && shortcut.where !== 'app') return false
   if (shortcut.where === 'editor') return place === 'editor' || (place === 'cell' && shortcut.group !== 'latex')
-  // Only the editor knows whether the key wrapped a selection or left a library formula.
-  if (shortcut.id === 'wrap' || shortcut.id === 'leave-formula') return false
   return true
 }
 
