@@ -520,9 +520,7 @@ button {
   gap: 2px;
 }
 
-.quick-open-file:hover .quick-open-actions,
-.quick-open-item:hover .quick-open-actions,
-.quick-open-item[aria-selected='true'] .quick-open-actions {
+.quick-open-file:hover .quick-open-actions {
   display: flex;
 }
 
@@ -550,8 +548,110 @@ button {
   cursor: default;
 }
 
+/* Size one line-number column for the whole list, including offscreen rows. */
+.quick-open[data-replacing] .quick-open-results {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  align-content: start;
+}
+
+.quick-open[data-replacing] .quick-open-results > div:not(.quick-open-empty),
 .quick-open[data-replacing] .quick-open-item {
-  padding-left: 20px;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+}
+
+.quick-open[data-replacing] .quick-open-file,
+.quick-open[data-replacing] .quick-open-empty {
+  grid-column: 1 / -1;
+}
+
+.replace-line-number {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.quick-open-item .quick-open-actions {
+  display: flex;
+  visibility: hidden;
+}
+
+.quick-open-item:hover .quick-open-actions,
+.quick-open-item[aria-selected='true'] .quick-open-actions {
+  visibility: visible;
+}
+
+.replace-snippet {
+  display: flex;
+  line-height: 1.45;
+}
+
+.replace-snippet > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.replace-snippet > span {
+  flex: 1 1 0;
+  max-width: max-content;
+}
+
+/* Clip the beginning of the prefix, keeping the text next to the change. */
+.replace-before {
+  direction: rtl;
+}
+
+.replace-snippet del,
+.replace-snippet ins {
+  flex: 0 1 auto;
+}
+
+.replace-preview {
+  position: fixed;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  padding-bottom: 6px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  font-size: 12px;
+}
+
+.replace-preview-title {
+  grid-column: 1 / -1;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.replace-preview-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  gap: 12px;
+  padding: 2px 12px;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.replace-preview-row[data-current] {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.replace-preview-row .quick-open-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .quick-open-line del {

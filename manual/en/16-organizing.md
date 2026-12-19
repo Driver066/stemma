@@ -16,7 +16,8 @@ Cmd/Ctrl+Shift+F (File > Search in Files…) opens the same box for the text of 
 
 Cmd/Ctrl+Shift+H (File > Replace in Files…), or the small arrow at the left of the box that searches the text of the files, adds a Replace with field below it:
 
-- Every match is listed, grouped by file. Each line shows on red what goes and on green what comes in its place, so you see the result before replacing.
+- Results are grouped by file. The number beside the file name counts matches. The label on the left gives the line in that file. Several matches on one line each have their own row with the same line number. Red shows what goes and green shows what replaces it.
+- Hold Cmd (Ctrl on Windows and Linux) and hover over a result to see that change with up to three lines of the original text on either side. Move into the preview to scroll through long lines. Under Settings > General > Preview links, you can also choose to preview on hover alone or turn previews off.
 - With the mouse over a line (or the line picked with the arrow keys), Replace on its right replaces just that match, and × takes it off the list so that it stays as it is. The two buttons on a file's row do the same for the whole file.
 - Replace All replaces every match still listed. Cmd/Ctrl+Enter replaces the match picked, Cmd/Ctrl+Shift+Enter all of them.
 - Afterwards the box says how many were replaced; Undo there puts every file of that replacement back (a file changed since is left alone and named). Files open in an editor are changed there, so Cmd/Ctrl+Z in that file takes the change back too.

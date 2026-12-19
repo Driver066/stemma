@@ -14,7 +14,7 @@ Cmd/Ctrl+Shift+H (File > Replace in Files…) adds a Replace with field below th
 
 > [!example] Try it
 > 1. Press Cmd/Ctrl+Shift+H, search for “acceleration” without the i and replace it with `acceleration`. The list is grouped by file; red is what goes, green what comes.
-> 2. The match in the callout of [[Dynamics]] is meant to stay: with the mouse on its line, click × and it leaves the list.
+> 2. Hold Cmd/Ctrl and hover over each match in [[Dynamics]]. Check the line number on the left and the surrounding text in the preview. Click × on the match under “Leave this one”. Settings > General > Preview links also lets you preview on hover alone or turn previews off.
 > 3. Click Replace All. The box says how many were replaced; click Undo to put them all back, then replace again.
 > 4. Turn on `.*` (regular expression), search for `\\vec\{(\w)\}` and replace with `\mathbf{$1}`: each line shows `\vec{a}` turning into `\mathbf{a}`. This time click the Replace button of one line only, to replace just that match, or the button on a file's row to replace in that file alone.
 > 5. Close the box and press Cmd/Ctrl+Shift+H again: what you typed is still there.

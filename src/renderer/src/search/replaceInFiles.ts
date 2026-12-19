@@ -46,7 +46,7 @@ export function matchKey(path: string, match: { line: number; column: number }):
   return `${path}:${match.line}:${match.column}`
 }
 
-async function readText(path: string): Promise<{ text: string; mtimeMs: number | null } | null> {
+export async function readText(path: string): Promise<{ text: string; mtimeMs: number | null } | null> {
   const open = documentText(path)
   if (open !== null) return { text: open, mtimeMs: null }
   try {
