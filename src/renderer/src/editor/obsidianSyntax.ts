@@ -1,6 +1,7 @@
 import { Tag, tags } from '@lezer/highlight'
 import type { BlockContext, InlineContext, LeafBlock, LeafBlockParser, Line, MarkdownConfig } from '@lezer/markdown'
 import { readCenterTag } from '../../../shared/centered'
+import { isPageBreak } from '../../../shared/pdfExport'
 
 /**
  * Teaches the Markdown parser the rest of what Obsidian writes besides wiki
@@ -17,6 +18,7 @@ import { readCenterTag } from '../../../shared/centered'
  *   reference and disappears.
  * - Tags such as `#topic/sub` (`HashTag`).
  * - Block ids, as in `text ^abc123` at the end of a line (`BlockId`).
+ * - Explicit PDF page breaks, such as `\newpage` on its own line (`PageBreak`).
  * - The tags of a centered block, such as `<div align="center">` and
  *   `</div>` on lines of their own (`CenterTag`, see `shared/centered.ts`).
  *   Each is a block of its own line, rather than the start of an HTML block
@@ -38,6 +40,7 @@ const CARET = 94
 const HASH = 35
 const NEWLINE = 10
 const LESS_THAN = 60
+const BACKSLASH = 92
 
 const isSpace = (text: string): boolean => /^\s?$/.test(text)
 
@@ -102,17 +105,22 @@ function parseCommentBlock(cx: BlockContext, line: Line): boolean {
   return true
 }
 
-// ------------------------------------------------------- Centered blocks
+// ------------------------------------------- Center tags and page breaks
 
-/** A line that is only a tag of a centered block. */
-const isCenterTag = (line: Line): boolean => line.next === LESS_THAN && readCenterTag(line.text.slice(line.pos)) !== null
+function blockMarker(line: Line): 'CenterTag' | 'PageBreak' | null {
+  if (line.indent - line.baseIndent >= 4 || (line.next !== LESS_THAN && line.next !== BACKSLASH)) return null
+  const text = line.text.slice(line.pos)
+  if (isPageBreak(text)) return 'PageBreak'
+  return readCenterTag(text) ? 'CenterTag' : null
+}
 
-function parseCenterTag(cx: BlockContext, line: Line): boolean {
-  if (line.indent - line.baseIndent >= 4 || !isCenterTag(line)) return false
+function parseBlockMarker(cx: BlockContext, line: Line): boolean {
+  const name = blockMarker(line)
+  if (!name) return false
   const from = cx.lineStart + line.pos
   const to = cx.lineStart + line.text.length
   cx.nextLine()
-  cx.addElement(cx.elt('CenterTag', from, to))
+  cx.addElement(cx.elt(name, from, to))
   return true
 }
 
@@ -222,6 +230,7 @@ export const obsidianSyntax: MarkdownConfig = {
     { name: 'FootnoteLabel' },
     { name: 'HashTag', style: hashTagTag },
     { name: 'BlockId', style: blockIdTag },
+    { name: 'PageBreak', block: true },
     { name: 'CenterTag', block: true, style: centerTagTag }
   ],
   parseInline: [
@@ -239,10 +248,10 @@ export const obsidianSyntax: MarkdownConfig = {
       before: 'FencedCode'
     },
     {
-      name: 'CenterTag',
-      parse: parseCenterTag,
-      // A tag right under a line of text still ends its paragraph.
-      endLeaf: (_cx, line) => isCenterTag(line),
+      name: 'BlockMarker',
+      parse: parseBlockMarker,
+      // A marker right under a line of text still ends its paragraph.
+      endLeaf: (_cx, line) => blockMarker(line) !== null,
       before: 'HTMLBlock'
     },
     {

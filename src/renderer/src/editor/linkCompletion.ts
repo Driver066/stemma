@@ -19,7 +19,7 @@ import { notePath, wholeNote } from './notePath'
  */
 
 /** Nodes inside which `[[` is not a link. */
-const NOT_HERE = new Set(['InlineCode', 'FencedCode', 'CodeBlock', 'CodeText', 'InlineMath', 'BlockMath', 'HTMLBlock'])
+const NOT_HERE = new Set(['InlineCode', 'FencedCode', 'CodeBlock', 'CodeText', 'InlineMath', 'BlockMath', 'HTMLBlock', 'PageBreak'])
 
 function inCodeOrMath(state: EditorState, pos: number): boolean {
   for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {

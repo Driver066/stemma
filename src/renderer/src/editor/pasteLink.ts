@@ -32,6 +32,7 @@ const NOT_HERE = new Set([
   'WikiLink',
   'Embed',
   'HTMLBlock',
+  'PageBreak',
   'FrontMatter'
 ])
 

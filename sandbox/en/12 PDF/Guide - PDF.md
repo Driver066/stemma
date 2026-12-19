@@ -52,6 +52,8 @@ With Page breaks set to Only where marked, the PDF starts a new page only where 
 - `\pagebreak`
 - Obsidian's `<div style="page-break-after: always;"></div>`
 
+In Live Preview, all three marks appear as a small “Page break” label when the cursor leaves the line. Click the label to see and edit the original mark.
+
 These marks break the page whichever Page breaks choice you make; the other two choices also break before each # heading (or each # and ## heading).
 
 Tick A --- line starts a new page, and a `---` rule on a line of its own breaks the page too, without drawing the rule in the PDF. Leave a blank line before `---`, or it turns the line above into a ## heading.

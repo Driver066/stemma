@@ -17,7 +17,7 @@ import { smilesPreview } from './structurePreview'
 import { chemBlockPreview } from './chemBlockPreview'
 import { latexStyles } from './latexSyntax'
 import { mathMarkTag, mathTag } from './mathSyntax'
-import { centered } from './centered'
+import { blockLabels } from './blockLabels'
 import { obsidianMarkup } from './obsidianMarkup'
 import { wikiLinks } from './wikiLinks'
 
@@ -301,7 +301,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         hideMarkers,
         wikiLinks({ hideMarks: true, images: true }),
         obsidianMarkup({ hideMarks: true, colored: true }),
-        centered(true),
+        blockLabels(true),
         blockDrag
       ]
     case 'live-marks':
@@ -321,7 +321,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         livePreview(false),
         wikiLinks({ hideMarks: false, images: true }),
         obsidianMarkup({ hideMarks: false, colored: true }),
-        centered(false),
+        blockLabels(false),
         blockDrag
       ]
     case 'source-highlight':

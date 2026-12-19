@@ -48,7 +48,7 @@ test('centers a picture with a key, shows it centered and takes it away again', 
   await expect(line).toHaveCSS('text-align', 'center')
   // Away from the tags, each shows as a small label.
   await panel().locator('.cm-line', { hasText: 'Outro' }).click()
-  await expect(panel().locator('.cm-center-label')).toHaveText(['Centered', 'End of centered'])
+  await expect(panel().locator('.cm-block-label')).toHaveText(['Centered', 'End of centered'])
 
   await line.click()
   await page.keyboard.press(`${modifier}+Shift+C`)

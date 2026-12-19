@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { applyFormatById, clearFormatting, hasTextColor, removeTextColor, selectedTextColor } from '../../src/renderer/src/editor/formatting'
 import { linkable, linkAddress, linkLabel, pastedAddress } from '../../src/renderer/src/editor/pasteLink'
 import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
+import { obsidianSyntax } from '../../src/renderer/src/editor/obsidianSyntax'
 import { wikiLinkSyntax } from '../../src/renderer/src/editor/wikiLinkSyntax'
 import { renderNote } from '../../src/renderer/src/print/renderNote'
 import { inlineHtmlStyle } from '../../src/shared/inlineHtml'
@@ -18,7 +19,7 @@ function editor(text: string): EditorState {
   const open = text.indexOf(marks[0])
   const close = text.indexOf(marks[1])
   const doc = text.slice(0, open) + text.slice(open + 1, close) + text.slice(close + 1)
-  return EditorState.create({ doc, selection: EditorSelection.single(open, close - 1), extensions: [markdown({ base: markdownLanguage, extensions: [wikiLinkSyntax, mathSyntax] })] })
+  return EditorState.create({ doc, selection: EditorSelection.single(open, close - 1), extensions: [markdown({ base: markdownLanguage, extensions: [wikiLinkSyntax, mathSyntax, obsidianSyntax] })] })
 }
 
 function shown(state: EditorState): string {
@@ -217,6 +218,14 @@ describe('giving text a color', () => {
     expect(next.doc.toString()).toBe(`${red}one</span>\n\`\`\`py\nx = 1\n\`\`\`\n$$\nx\n$$\n${red}two</span>`)
   })
 
+  it('keeps page breaks intact when coloring surrounding prose or selecting part of the mark', () => {
+    const breaks = '\\pagebreak\n<div style="page-break-after: always;"></div>\n\\newpage'
+    expect(color(`[one\n${breaks}\ntwo]`, 'red')).toBe(`[${red}one</span>\n${breaks}\n${red}two</span>]`)
+    const state = editor('<div style="page-break-after: [always];"></div>')
+    const spec = applyFormatById(state, 'md.background.blue', 'markdown')
+    expect(state.update(spec ?? {}).state.doc.toString()).toBe(state.doc.toString())
+  })
+
   it('leaves the line under a heading alone', () => {
     expect(color('[Title\n===\ntext]', 'red')).toBe(`[${red}Title</span>\n===\n${red}text</span>]`)
   })
@@ -306,6 +315,7 @@ describe('pasting a web address', () => {
       return linkable(state, state.selection.main)
     }
     expect(can('see [the docs] now')).toBe(true)
+    expect(can('<div style="page-break-before: [always];"></div>')).toBe(false)
     expect(can('⟦see [docs](https://old.example) now⟧')).toBe(false)
     expect(can('⟦a `code` b⟧')).toBe(false)
     expect(can('⟦a ![[pic.png]] b⟧')).toBe(false)
