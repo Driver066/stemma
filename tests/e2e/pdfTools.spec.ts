@@ -226,6 +226,11 @@ test('previews, validates and saves names tied to page groups', async () => {
   await inputs.last().fill('a/b')
   await expect(save).toBeDisabled()
   await inputs.last().fill('Appendix')
+  const close = page.locator('.dv-tab', { hasText: 'PDF toolbox' }).locator('.editor-tab-close')
+  await answer(0)
+  await close.click()
+  await expect.poll(() => app.evaluate(() => (globalThis as { toolboxAsked?: string[] }).toolboxAsked?.length)).toBe(1)
+  await expect(inputs.last()).toHaveValue('Appendix')
   await chooseFolderNext(workspace)
   await save.click()
   await expect(page.locator('.app-toast')).toHaveText('Saved 2 files.', { timeout: 15000 })
@@ -233,6 +238,8 @@ test('previews, validates and saves names tied to page groups', async () => {
   expect(await pageTexts(first)).toEqual(['one', 'two'])
   expect((await PDFDocument.load(await fs.readFile(first))).getTitle()).toBe('Intro')
   expect(await pageTexts(path.join(workspace, 'Appendix.pdf'))).toEqual(['three'])
+  await close.click()
+  await expect(close).toHaveCount(0)
 })
 
 async function toolboxFromPdf(): Promise<void> {
