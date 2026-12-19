@@ -14,6 +14,8 @@ import { useSettings } from '../settings'
 import { revealInTree } from '../fileOps'
 import { matchKey, moveKeys, replaceInFiles, undoReplace } from '../search/replaceInFiles'
 import type { ReplacedFile, ReplaceTarget } from '../search/replaceInFiles'
+import { ReplacePreview, ReplaceResult } from './ReplacePreview'
+import { usePeek } from './usePeek'
 import { FileIcon, FolderIcon } from './FileIcon'
 import { showKeys } from '../../../shared/shortcuts'
 import { paletteMode } from '../../../shared/commandSearch'
@@ -137,6 +139,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, onSwitchToPalet
     truncated: false
   })
   const [active, setActive] = useState(0)
+  const peek = usePeek<TextMatch>()
   const listRef = useRef<HTMLDivElement>(null)
 
   // The list of files, kept up to date while the box is open.
@@ -238,6 +241,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, onSwitchToPalet
   /** Replaces in the files, then searches again to show what is left. */
   const replaceIn = async (targets: ReplaceTarget[]): Promise<void> => {
     if (busy || targets.length === 0) return
+    peek.hide()
     setBusy(true)
     try {
       const outcome = await replaceInFiles(needle, replacement, options, targets, skipped)
@@ -256,6 +260,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, onSwitchToPalet
   const replaceAll = (): void => void replaceIn(shownFiles.map((path) => ({ path, only: listedIn(path) })))
   const undo = async (files: ReplacedFile[]): Promise<void> => {
     if (busy) return
+    peek.hide()
     setBusy(true)
     try {
       const failed = await undoReplace(files)
@@ -293,6 +298,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, onSwitchToPalet
     // Keys that belong to an input method's candidate list are not ours.
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
     const mod = window.stemma.platform === 'darwin' ? event.metaKey : event.ctrlKey
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') peek.hide()
     if (event.key === 'Escape') {
       event.preventDefault()
       onClose()
@@ -499,7 +505,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, onSwitchToPalet
             )}
           </div>
         )}
-        <div className="quick-open-results" id="quick-open-results" role="listbox" ref={listRef}>
+        <div className="quick-open-results" id="quick-open-results" role="listbox" ref={listRef} onScroll={peek.hide}>
           {results.map((result, index) => {
             const previous = results[index - 1]
             const fileStart =
@@ -540,7 +546,11 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, onSwitchToPalet
                     event.preventDefault()
                     choose(result)
                   }}
-                  onMouseMove={() => setActive(index)}
+                  onMouseMove={(event) => {
+                    setActive(index)
+                    if (replacing && result.kind === 'text') peek.hover(event, result.match)
+                  }}
+                  onMouseLeave={replacing ? peek.leave : undefined}
                 >
                   {result.kind === 'file' ? (
                     <FileResult path={result.path} line={at?.line} />
@@ -548,7 +558,7 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, onSwitchToPalet
                     <FolderResult path={result.path} />
                   ) : replacing ? (
                     <>
-                      <TextResult match={result.match} replacing />
+                      <ReplaceResult match={result.match} />
                       <span className="quick-open-actions">
                         <IconButton
                           label={t('find.replace')}
@@ -582,6 +592,15 @@ export function QuickOpen({ onClose, onOpenFile, onOpenSettings, onSwitchToPalet
           )}
           {firstText !== -1 && text.truncated && !replacing && <div className="quick-open-empty">{t('quickOpen.more')}</div>}
         </div>
+        {replacing && peek.shown && shownMatches.includes(peek.shown.id) && (
+          <ReplacePreview
+            key={matchKey(peek.shown.id.path, peek.shown.id)}
+            match={peek.shown.id}
+            anchor={peek.shown.anchor}
+            onEnter={peek.keep}
+            onLeave={peek.leave}
+          />
+        )}
       </div>
     </div>
   )
@@ -642,25 +661,17 @@ function FolderResult({ path }: { path: string }) {
   )
 }
 
-function TextResult({ match, replacing = false }: { match: TextMatch; replacing?: boolean }) {
+function TextResult({ match }: { match: TextMatch }) {
   const { preview, previewStart, length } = match
   const end = Math.min(previewStart + length, preview.length)
-  const replaced = replacing && match.replacement !== undefined
   return (
     <>
       <span className="quick-open-line">
         {preview.slice(0, previewStart)}
-        {replaced ? (
-          <>
-            <del>{preview.slice(previewStart, end)}</del>
-            <ins>{match.replacement}</ins>
-          </>
-        ) : (
-          <mark>{preview.slice(previewStart, end)}</mark>
-        )}
+        <mark>{preview.slice(previewStart, end)}</mark>
         {preview.slice(end)}
       </span>
-      <span className="quick-open-detail">{replacing ? `${match.line}` : `${match.path}:${match.line}`}</span>
+      <span className="quick-open-detail">{`${match.path}:${match.line}`}</span>
     </>
   )
 }
