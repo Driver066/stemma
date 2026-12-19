@@ -2,7 +2,7 @@ import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent as ReactDragEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
 import { Check, CheckSquare, FileOutput, FilePlus, Files, Image as ImageIcon, Plus, RotateCcw, RotateCw, Save, Scissors, Trash2, Undo2 } from 'lucide-react'
-import { checkNames, fileStem, splitRows } from '../../../shared/splitNames'
+import { checkNames, defaultRule, fileStem, ruleName, splitRows } from '../../../shared/splitNames'
 import { SplitNames } from './SplitNames'
 import { workspaceFileUrl } from '../../../shared/api'
 import { baseName, parentDir, splitExtension } from '../../../shared/paths'
@@ -17,8 +17,7 @@ import {
   normalRotation,
   parseRanges,
   coversAll,
-  shownSize,
-  splitName
+  shownSize
 } from '../../../shared/pdfTools'
 import type { ImagePaper, PdfCache, ToolPage, ToolSource } from '../../../shared/pdfTools'
 import { WORKSPACE_PATH_TYPE } from '../editor/attachments'
@@ -174,6 +173,7 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
   })
   const [scan, setScan] = useState(() => localStorage.getItem(SCAN_KEY) === 'true')
   const [splitting, setSplitting] = useState(false)
+  const [rule, setRule] = useState(defaultRule)
   const [editsByGroup, setEditsByGroup] = useState(new Map<string, string>())
   const [splitMode, setSplitMode] = useState<SplitMode>('each')
   const [every, setEvery] = useState(2)
@@ -560,7 +560,7 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
   const parts = splitting ? groups() : []
   const rows = splitRows(parts ?? [], pages)
   const stem = splitting ? stemFor(true) : ''
-  const names = rows.map(row => editsByGroup.get(row.id) ?? fileStem(splitName(stem, row.part)))
+  const names = rows.map((row, i) => editsByGroup.get(row.id) ?? ruleName(rule, stem, row.range, i))
   const errors = checkNames(names)
   const canSplit = rows.length > 0 && !errors.some(Boolean)
 
@@ -723,6 +723,8 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
           rows={rows}
           names={names}
           errors={errors}
+          rule={rule}
+          setRule={setRule}
           edits={editsByGroup}
           setEdits={setEditsByGroup}
           thumbnail={(n, side) => {

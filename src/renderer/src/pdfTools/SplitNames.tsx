@@ -1,20 +1,24 @@
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, RotateCcw, X } from 'lucide-react'
-import { fileStem, numberDuplicates } from '../../../shared/splitNames'
-import type { checkNames, splitRows } from '../../../shared/splitNames'
+import { BatchNames } from './BatchNames'
+import { defaultRule, fileStem, numberDuplicates } from '../../../shared/splitNames'
+import type { checkNames, NamingRule, splitRows } from '../../../shared/splitNames'
 import { t } from '../i18n'
 
 interface Props {
   rows: ReturnType<typeof splitRows>
   names: string[]
   errors: ReturnType<typeof checkNames>
+  rule: NamingRule
+  setRule: (rule: NamingRule) => void
   edits: Map<string, string>
   setEdits: (edits: Map<string, string>) => void
   thumbnail: (n: number, side: number) => ReactNode
 }
 
-export function SplitNames({ rows, names, errors, edits, setEdits, thumbnail }: Props) {
+export function SplitNames(props: Props) {
+  const { rows, names, errors, edits, setEdits, thumbnail, rule, setRule } = props
   const [open, setOpen] = useState(true)
   const [preview, setPreview] = useState<{ part: number[]; index: number } | null>(null)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -42,7 +46,12 @@ export function SplitNames({ rows, names, errors, edits, setEdits, thumbnail }: 
         {!expanded && <span className="muted">{fileStem(names[0])}.pdf{rows.length > 1 && ' …'}</span>}
         {errors.includes('duplicate') &&
           <button className="dialog-button" onClick={fixDuplicates}>{t('pdfTools.names.number')}</button>}
-        {expanded && <button className="pdf-toolbox-button split-reset" disabled={!edits.size} onClick={() => setEdits(new Map())}>
+        {expanded && <BatchNames {...props} />}
+        {expanded && <button className="pdf-toolbox-button split-reset" disabled={!edits.size && rule === defaultRule}
+          onClick={() => {
+            setEdits(new Map())
+            setRule(defaultRule)
+          }}>
           <RotateCcw size={13} />{t('pdfTools.names.reset')}
         </button>}
       </div>

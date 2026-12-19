@@ -10991,6 +10991,50 @@ mark.links-match {
   color: var(--danger);
 }
 
+.split-rule {
+  display: flex;
+  flex: 1 0 100%;
+  order: 1;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 4px 6px;
+}
+
+.split-rule label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.split-rule input[type='text'] {
+  width: 130px;
+}
+
+.split-rule input[type='number'] {
+  width: 64px;
+}
+
+.split-rule .split-separator {
+  width: 54px;
+}
+
+.split-paste {
+  width: min(420px, 90vw);
+  padding: 20px;
+  line-height: 1.6;
+}
+
+.split-paste strong {
+  font-size: 15px;
+}
+
+.split-paste textarea {
+  width: 100%;
+  resize: vertical;
+  margin-bottom: 8px;
+}
+
 .split-dialog {
   background: var(--chrome);
   color: var(--text);
