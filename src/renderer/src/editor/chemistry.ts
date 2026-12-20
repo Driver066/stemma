@@ -98,9 +98,10 @@ export function formulaOf(species: Species): string {
   return species.text.slice(species.coefficientTo - species.from).trim()
 }
 
-export function massLine(species: Species): string {
+export function massLine(species: Species, showSymbol = false): string {
   const mass = massNumberText(molarMass(species.atoms))
-  return hasEstimatedMass(species.atoms) ? `≈ ${mass}` : mass
+  if (hasEstimatedMass(species.atoms)) return showSymbol ? `M ≈ ${mass}` : `≈ ${mass}`
+  return showSymbol ? `M = ${mass}` : mass
 }
 
 /** The card for one formula: its molar mass and each element's share. */
@@ -110,7 +111,7 @@ function speciesCard(species: Species): HTMLElement | null {
   const card = element('div', 'cm-chem-card')
   const head = element('div', 'cm-chem-head')
   head.append(element('span', 'cm-chem-formula', tex(`\\ce{${formulaOf(species)}}`)))
-  head.append(element('span', 'cm-chem-mass', `M = ${massLine(species)} g/mol`))
+  head.append(element('span', 'cm-chem-mass', `${massLine(species, true)} g/mol`))
   card.append(head)
   if (species.atoms.size > 0) {
     const table = element('table', 'cm-chem-composition')

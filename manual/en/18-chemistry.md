@@ -36,17 +36,21 @@ An equation in `\ce{}` is checked for the number of each atom and the total char
 
 Rest the mouse on a formula in `\ce{}` to see its molar mass and each element's share of the mass. Over the rest of an equation, it lists the molar mass of every species and says whether the equation is balanced. On a balance check card, expand **Molar masses** to see the list.
 
-Atomic weights are IUPAC's standard atomic weights. Elements with no stable isotope, such as Tc and Pu, use the mass number of their longest-lived isotope, and a molar mass with one of them is marked ≈.
+The table uses IUPAC standard atomic weights, which have no units. For elements without a standard atomic weight, brackets show an isotope's mass number, such as `[98]` for technetium. Molar masses estimated from these numbers are marked ≈ and given in g/mol.
 
 ## Periodic table
 
-The flask icon at the top of the right sidebar is Chemistry:
+Click the flask in the right sidebar to open Chemistry. Pick a common element or search for `Fe`, `26`, `iron` or `铁`. Try a pinyin initial such as `t`, use the arrow keys to pick a suggestion and press Enter. Capitalization matters. `Co` is cobalt and `CO` is carbon monoxide.
 
-- At its top is the periodic table, colored by kind. Click an element to see its atomic weight, electronegativity, electron configuration, ground term, common oxidation states and place. In a wider sidebar the cells show numbers and weights too.
-- Search by symbol (Fe), number (26), name (iron), or its Chinese name or pinyin initials.
-- Type a formula, such as `CuSO4*5H2O`, to see its molar mass and composition, and insert $M(\ce{CuSO4*5H2O}) = 249.677\,\mathrm{g/mol}$.
-- The buttons put an element's symbol, weight or configuration into the note being edited.
-- Open the Full Table opens a large periodic table in a tab.
+Click **Open the Full Table** to keep your search and selection in a larger tab.
+
+- **Find an element.** Hover to preview its electron shells, period and group without changing what you insert. Click to see its configuration, ground term and common oxidation states.
+- **Explore trends.** Click a category in the legend to highlight it. Click again to clear it. Select **Electronegativity** for values on the Pauling scale. A dash means no data.
+- **Compare elements.** Select iron, click **Pin to Compare**, then pick copper. Click **Pin Cu instead** to swap columns. The insertion buttons use the element on the right.
+- **Explore a formula.** Type `CuSO4*5H2O` to highlight copper, sulfur, oxygen and hydrogen. Click oxygen to see its properties alongside the atom counts, mass fractions and molar mass of the hydrate.
+- **Use the keyboard.** Press `/` in Chemistry or the table to focus search. In the full table, press Tab to enter the grid, use the arrow keys to move and press Tab again for the insertion buttons. Esc dismisses suggestions, clears the search or filter, then ends a comparison.
+
+Place the cursor in a note, then click **Symbol**, **Molar mass** or **Configuration**. For a compound you can insert the formula or the full result, such as $M(\ce{CuSO4*5H2O}) = 249.677\,\mathrm{g/mol}$. The full table shows the destination file. Click its name to return to the note. When no editor is available, the buttons copy LaTeX.
 
 ## Structures
 

@@ -24,10 +24,11 @@ The math tools (Work Out Result, the step and unit checks, plots) are described 
 
 ## The periodic table and molar masses
 
-![A chemistry note beside the periodic table in the sidebar, open at iron](../images/en/chemistry.png)
+![The full periodic table with iron pinned and the properties of iron and copper side by side](../images/en/chemistry.png)
 
 - Point at a formula to see its **molar mass** and the share of the mass each element makes; point at the rest of an equation to see every species' molar mass. IUPAC's standard atomic weights.
-- A **periodic table** in the sidebar, and a full-size one in a tab, gives each element's atomic weight, electronegativity, electron configuration, ground term, common oxidation states and place. Search by symbol, number, name, Chinese name or pinyin initials.
+- In the Chemistry sidebar, pick a common element or search by symbol, atomic number, English or Chinese name, or pinyin initials. The **full periodic table** keeps your selection. Highlight a category in the legend or color the table by electronegativity.
+- Select iron, click **Pin to Compare** and pick copper to compare their electron shells, configurations, electronegativities and oxidation states. Insert the selected element's symbol, molar mass or configuration into your note.
 - Type a formula there, as `CuSO4*5H2O`, for its molar mass and composition, and put $M(\ce{CuSO4*5H2O}) = 249.677\,\mathrm{g/mol}$ into the note in one click.
 
 ## Structures
