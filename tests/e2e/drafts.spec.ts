@@ -189,7 +189,7 @@ test('works out calculations that stay as a draft and go into a note', async () 
   const entries = bar().locator('.calc-entry')
   await expect(entries).toHaveCount(1)
   await expect(entries.first().locator('.calc-entry-value')).toContainText('1.333333333')
-  await expect(entries.first()).toContainText('4/3')
+  await expect(entries.first().locator('.calc-entry-exact annotation')).toHaveText('\\frac{4}{3}')
   await expect(input).toHaveValue('')
   await expect(clear()).toHaveAttribute('data-filled', 'true')
   // A line that starts with an operator goes on from the last result.
@@ -211,6 +211,7 @@ test('works out calculations that stay as a draft and go into a note', async () 
   await launch()
   await expect(bar()).toBeVisible()
   await expect(bar().locator('.calc-entry')).toHaveCount(2)
+  await expect(bar().locator('.calc-entry-input').last().locator('annotation')).toHaveText('\\left(\\frac{4}{3}\\right) \\cdot 3')
 
   // Saved as a note, each calculation as display math.
   await answerSaveDialog(path.join(workspace, 'Calculations.md'))

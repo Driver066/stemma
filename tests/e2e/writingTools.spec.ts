@@ -104,7 +104,8 @@ test('raises powers in the calculator while keeping the original input and full 
     await input.fill(expression)
     await input.press('Enter')
   }
-  await expect(last.locator('.calc-entry-input sup')).toHaveText('2')
+  await expect(last.locator('.calc-entry-input .mfrac')).toBeVisible()
+  await expect(last.locator('.calc-entry-input .msupsub')).toHaveText('2')
   await expect(last.locator('.calc-entry-value')).toHaveText('= 9')
   await last.locator('.calc-entry-input').click()
   await expect(input).toHaveValue('1/2 m v^2')
@@ -124,8 +125,54 @@ test('raises powers in the calculator while keeping the original input and full 
   await input.fill('2^(1+2) + 2^3^2')
   await expect(input).toHaveValue('2^(1+2) + 2^3^2')
   await input.press('Enter')
+  await expect(last.locator('.calc-entry-input annotation')).toHaveText('2^{1 + 2} + 2^{3^{2}}')
+  await expect(last.locator('.calc-entry-input .msupsub .msupsub')).toHaveText('2')
+
+  // Entries from older versions and math KaTeX cannot render retain readable powers.
+  await page.evaluate(() => {
+    const key = 'stemma.calculator'
+    const state = JSON.parse(localStorage.getItem(key)!)
+    delete state.history.at(-1).expressionLatex
+    state.history[2].expressionLatex = '\\badCommand'
+    localStorage.setItem(key, JSON.stringify(state))
+    window.dispatchEvent(new StorageEvent('storage', { key }))
+  })
+  await expect(bar.locator('.calc-entry').nth(2).locator('.calc-entry-input sup')).toHaveText('2')
   await expect(last.locator('.calc-entry-input > sup').first()).toHaveText('(1 + 2)')
   await expect(last.locator('.calc-entry-input sup sup')).toHaveText('2')
+})
+
+test('previews examples, keeps the original math and copies either the equation or the number', async () => {
+  await command('show-draft-calculator')
+  const bar = page.locator('.calculator-panel')
+  const input = bar.locator('.calc-input')
+  const entries = bar.locator('.calc-entry')
+  const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText())
+  await bar.getByRole('button', { name: /Fractions/ }).click()
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue('1/3 + 1/6')
+  await expect(entries).toHaveCount(0)
+  await expect(bar.locator('.calc-preview-expression .mfrac')).toHaveCount(2)
+  await expect(bar.locator('.calc-preview-value .mfrac')).toBeVisible()
+  await input.press('Enter')
+  await expect(entries.first().locator('.calc-entry-input .mfrac')).toHaveCount(2)
+  await expect(entries.first().locator('.calc-entry-exact annotation')).toHaveText('\\frac{1}{2}')
+  await entries.first().getByRole('button', { name: 'Copy LaTeX' }).click()
+  await expect.poll(clipboard).toBe('\\frac{1}{3} + \\frac{1}{6} = \\frac{1}{2}')
+  await entries.first().getByRole('button', { name: 'Copy Result' }).click()
+  await expect.poll(clipboard).toBe('0.5')
+
+  await input.fill('sin(30) + Ans')
+  await input.press('Enter')
+  await bar.getByRole('button', { name: 'DEG', exact: true }).click()
+  await input.fill('1/0')
+  await input.press('Enter')
+  await expect(bar.getByRole('alert')).toBeVisible()
+  await entries.last().locator('.calc-entry-input').click()
+  await expect(bar.getByRole('alert')).toHaveCount(0)
+  await expect(input).toHaveValue('sin(30) + Ans')
+  await expect(entries.last().locator('.calc-entry-input annotation')).toHaveText('\\sin\\left(30^\\circ\\right) + \\left(\\frac{1}{2}\\right)')
+  await expect(bar.locator('.calc-preview-expression annotation')).toHaveText('\\sin\\left(30\\right) + 1')
 })
 
 test('converts units in the calculator, US customary ones too', async () => {
@@ -140,10 +187,11 @@ test('converts units in the calculator, US customary ones too', async () => {
   await page.keyboard.press('Enter')
   const entry = bar.locator('.calc-entry').first()
   await expect(entry.locator('.calc-entry-value')).toContainText('29.0576 m/s')
+  await expect(entry.locator('.calc-entry-input annotation')).toHaveText('65\\,\\mathrm{mph} \\to \\mathrm{m}/\\mathrm{s}')
 
   // A temperature is a reading on its scale.
   await page.keyboard.type('350 F to C')
-  await expect(bar.locator('.calc-preview-value')).toHaveText('= 176.6666667 °C')
+  await expect(bar.locator('.calc-preview-value')).toHaveText('≈ 176.6666667 °C')
   await expect(bar.locator('.calc-hint')).toHaveCount(2)
   await page.keyboard.press('Enter')
 

@@ -19,6 +19,9 @@ export interface Entry {
   exact: boolean
   /** The calculation and its result, as LaTeX for a note. */
   latex: string
+  /** The expression before the result, with Ans and angle mode as they were then. Older drafts only kept the equation. */
+  expressionLatex?: string
+  approximate?: boolean
   /** The variable it gave a value to. */
   assigns?: string
   /** Names of the constants it used. */
@@ -117,6 +120,8 @@ export function run(input: string): Outcome {
     value: outcome.value,
     exact: outcome.exact,
     latex: equationLatex(outcome),
+    expressionLatex: outcome.latex,
+    approximate: outcome.approximate,
     assigns: outcome.assigns,
     constants: outcome.constants.map((constant) => constant.name),
     degrees: outcome.degrees,

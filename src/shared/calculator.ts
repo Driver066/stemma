@@ -787,6 +787,8 @@ export interface Quantity {
   /** The unit `value` is in: the one asked for, or SI. Empty for a pure number. */
   unit: string
   unitLatex: string
+  /** Show the requested destination with an arrow, just as in the plain expression. */
+  explicitTarget?: boolean
   /** For a result in several units, as `to ft in` asks: 5 ft and 10.87 in. */
   parts?: QuantityPart[]
   /** The same in other units of its dimension. */
@@ -2523,6 +2525,7 @@ function convert(asked: Conversion, context: Context): Outcome {
     quantity: {
       unit: unit.name,
       unitLatex: unit.latex,
+      explicitTarget: target !== null || undefined,
       parts,
       alternatives: alternativesOf(si, dimension, asReading, parts ? '' : unit.name, turns).filter(
         (part) => part.unit !== given && !parts?.some((own) => own.unit === part.unit)

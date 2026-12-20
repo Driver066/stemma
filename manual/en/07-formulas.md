@@ -137,11 +137,11 @@ Use the filter at the top of Variables and Assumptions in the right sidebar to f
 
 The Calculator tab of the [scratchpad](21-scratchpad.md) on the right (Ctrl+Opt+2, on Windows and Linux Ctrl+Alt+Shift+2) is a scientific calculator at hand, instead of the system's. It is a draft: what it holds is still there after a restart, until it is cleared with the scratchpad's clear button, and it can be saved as a note (each calculation as display math).
 
-- Type into its line as on a calculator and press Enter. While you type, the result and the calculation typeset show below it, so you can see how it was read.
+- Type a calculation to preview the typeset expression and its result. Press Enter to keep it in the history above the input. When the calculator is empty, click Fractions, Square root or Temperature change to try an example. You can edit it before pressing Enter.
 - Click the keys, or type it all: `2sin(30) + √2`, `5!`, `1.5e-3`, `3²`, `|x|`. A product needs no sign (`2π`, `3(4+1)`), and closing brackets left out at the end are added.
 - DEG/RAD switches angles between degrees and radians. `30°` is 30 degrees in either. π in an angle while in degrees, or a whole angle such as `sin(30)` while in radians, brings a hint, so the unit does not catch you out.
 - Inv turns a row of keys into the inverse functions and the rarer keys: sin⁻¹, eˣ, 10ˣ, x³, ⁿ√x, ∛, nCr, nPr, |x|, the comma and °. It goes back after one key.
-- Results have 10 significant digits, very large and small ones in powers of ten. A result worked out from whole numbers and fractions alone also comes as a fraction (`1/3 + 1/6` gives 0.5 = 1/2), and a multiple of π as one (`asin(1)` in radians gives π/2).
+- Results show 10 significant digits, with powers of ten for very large or small numbers. When available, the exact fraction or multiple of π comes first. For example, `1/3 + 1/6` gives $\frac{1}{2} = 0.5$ and `asin(1)` in radians gives $\frac{\pi}{2} \approx 1.570796327$.
 - The last result is `Ans`. A line that starts with an operator goes on from it: work out `9.8*2`, then type `×3`. ↑ and ↓ bring back earlier calculations, and Esc clears the line.
 - Variables: `x = 9.8*2` gives x a value, to use as `2x` later. They are listed under the keys: click a name to type it, and × to forget it.
 - Constants: those of the [Constants page](07-formulas.md#physical-constants), by the name it gives each in the calculator: c, g, G, h, ħ, q_e (the elementary charge), m_e, m_p, k_B, N_A, R, F, ε_0, μ_0, a_0, eV, AU and the rest, with values and units under Constants below the keys. Letters written together are read as variables when they can be, so `pc` with p given a value is p × c, and the parsec otherwise. e is Euler's number, 2.718…. When a calculation uses a constant, the line under the result names it, so that an `h` with no value is not taken for Planck's constant unnoticed. A variable of the same name is used instead once it has a value.
@@ -156,7 +156,11 @@ The Calculator tab of the [scratchpad](21-scratchpad.md) on the right (Ctrl+Opt+
   - Constants convert with their units: `c to mph`, `g_n * 70 kg to lbf` (standard gravity is `g_n` here, since `g` is the gram). When the units do not fit, you are told which kinds of quantity they are, as in "Units of length cannot be converted to units of time."
   - In a line with units, the names of units come before variables: with m set, `2m` is still the variable times 2, but the m in `5 m to ft` is the meter; `h` is the hour, `g` the gram and `min` the minute. In a calculation without units they stay Planck's constant, standard gravity and the min function. `v = 65 mph to m/s` sets v to the number converted (29.06).
   - Insert into Note writes math such as $65\,\mathrm{mph} = 29.0576\,\mathrm{m}/\mathrm{s}$.
-- Click a calculation in the list to edit it again, or its result to put that into the line. Hovering shows two buttons: Insert into Note (the calculation = result as math at the cursor, with ≈ when the result is rounded) and Copy Result.
+- The history shows the angle mode and the value of `Ans` used at the time. Click an expression to edit the original input with the current settings and variables. Click a result to use the number in the input.
+- Three buttons appear beside the most recent calculation. Hover over an earlier entry or focus it with Tab to see the same buttons.
+  - **Insert into Note** puts the calculation and result at the cursor as math.
+  - **Copy Result** copies the number at full precision for further calculations.
+  - **TeX** copies the full equation as LaTeX without surrounding `$` signs. A rounded result uses $\approx$.
 
 ## Physical constants
 

@@ -62,7 +62,7 @@ $x = 2$
 > Work out `65 mph to m/s` in the calculator, then put it on the empty line below (Insert into Note).
 
 > [!exercise] Convert a temperature difference %%re /10\\,\\Delta\{\}\^\{\\circ\}\\mathrm\{F\} \\approx 5\.555555556\\,\\Delta\{\}\^\{\\circ\}\\mathrm\{C\}/u%%
-> The temperature rose by 10 °F. How much did it rise in degrees Celsius? Type `10 degF to degC` for the reading, then `10 deltaF to deltaC` for the change. Insert the change into the note below.
+> The temperature rose by 10 °F. How much did it rise in degrees Celsius? Type `10 degF to degC` for the reading, then `10 deltaF to deltaC` for the change. Press Enter and click TeX (Copy LaTeX) beside the result for the change. Paste between two `$` signs on the empty line below. Look for Δ and the approximation sign in the equation.
 
 > [!exercise] Open the constants %%event panel:constants%%
 > Press Ctrl+Cmd+5 (Windows and Linux: Ctrl+Shift+5) for the Constants tab, and search for "planck", `hbar` or `k_B`.

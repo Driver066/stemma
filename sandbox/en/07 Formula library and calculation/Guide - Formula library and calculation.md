@@ -19,12 +19,12 @@ The Calculator draft tab of the right sidebar (Ctrl+Opt+2, on Windows and Linux 
 > [!example] Try it
 > 1. Type `2sin(30) + √2` and press Enter, then `×3` and Enter: a line that starts with an operator goes on from the last result (Ans).
 > 2. Type `sin(π/6)`: in degrees (DEG) you are told π is taken as degrees. Click DEG to switch to RAD and look again.
-> 3. Type `1/3 + 1/6`: the fraction 1/2 shows beside the result.
+> 3. Type `1/3 + 1/6` to preview the fractions and the result $\frac{1}{2} = 0.5$. Press Enter, then click the expression in the history to edit the original input.
 > 4. Type `m = 2` and `v = 3`, then `1/2 m v^2`. The variables are listed under the keys.
 > 5. Type `h*c`: the line under the result says it used Planck's constant and the speed of light. Constants, under the keys, lists them all.
 > 6. Open [[Calculation practice]], put the cursor on an empty line, hover over a calculation in the calculator's list and click Insert into Note: the calculation and its result go in as math.
 > 7. Type `65 mph to m/s` to get about 29.06 m/s. The Also line lists km/h, ft/s and kn.
-> 8. Type `350 degF to degC` to convert a temperature reading, then `10 deltaF to deltaC` to convert a temperature difference. The calculator displays `degF` as °F and `deltaF` as Δ°F.
+> 8. Type `350 degF to degC` to convert a temperature reading, then `10 deltaF to deltaC` to convert a temperature difference. The calculator displays `degF` as °F and `deltaF` as Δ°F. Click TeX beside the temperature change and paste the full equation between two `$` signs in a note.
 > 9. Type `5 ft 11 in to cm`, then `180 cm to ft in`; type `9.8 m/s^2 * 70 kg`: with no `to`, the result is in SI (N).
 
 ## Physical constants
