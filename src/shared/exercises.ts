@@ -1,4 +1,4 @@
-import { stepsHold } from './check/steps'
+import { protectConjugates, stepsHold } from './check/steps'
 import { plainMath, splitMath } from './check/structure'
 import type { Side } from './check/structure'
 import { parseRelation } from './formulas/expression'
@@ -384,11 +384,12 @@ function deepEqual(a: unknown, b: unknown): boolean {
 function equality(latex: string): { sides: Side[]; expressions: Expr[] } {
   // Exercises run synchronously on every edit. Leave potentially expensive sums and integrals out.
   if (/\\(?:sum|prod|o?i{1,3}nt)(?![a-zA-Z])/.test(expandMacros(latex))) throw new Error('expected simple arithmetic')
-  const [chain, extra] = splitMath(latex).statements
+  const source = protectConjugates(latex)
+  const [chain, extra] = splitMath(source).statements
   if (!chain || extra || chain.continues || !chain.relations.length || chain.relations.some((relation) => relation !== '=')) {
     throw new Error('expected an equality')
   }
-  const { sides: expressions } = parseRelation(plainMath(latex))
+  const { sides: expressions } = parseRelation(plainMath(source))
   if (chain.sides.length !== expressions.length) throw new Error('incomplete equality')
   return { sides: chain.sides, expressions }
 }
@@ -401,7 +402,7 @@ function completedStep(start: Expr[], answer: string): boolean {
     const { sides, expressions } = equality(math[2])
     if (expressions.length <= start.length || !deepEqual(expressions.slice(0, start.length), start)) return false
     if (deepEqual(expressions.at(-1), start.at(-1))) return false
-    return stepsHold(sides.slice(start.length - 1))
+    return stepsHold(sides, start.length)
   } catch {
     // The student may still be typing the expression.
     return false

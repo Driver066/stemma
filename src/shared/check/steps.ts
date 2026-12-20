@@ -835,7 +835,7 @@ function unprimed(text: string): string {
 
 /** Checks one step without a sign before both sides: whether `left` and `right` are equal. */
 function checkPlainStep(checker: Checker, knowledge: Knowledge, left: Side, right: Side, relation: Relation, whole: string) {
-  const complexMath = isComplexMath(`${left.text} ${right.text}`, knowledge, whole)
+  const complexMath = (checker.strict && knowledge.complex) || isComplexMath(`${left.text} ${right.text}`, knowledge, whole)
   // `V''(r_c)` of a function the section defines is its derivative there: read so, the primes before its brackets are no bar.
   const primedFacts = DERIVATIVE.test(`${left.text} ${right.text}`) ? primedFunctions([left.text, right.text], knowledge) : null
   if (primedFacts) knowledge = { ...knowledge, facts: new Map([...knowledge.facts, ...primedFacts]) }
@@ -1016,6 +1016,11 @@ export function aboutComplexNumbers(latex: string): boolean {
     PRINCIPAL_FUNCTION.test(written) ||
     /\\(?:operatorname|mathrm)\s*\{\s*Res\s*\}/.test(written)
   )
+}
+
+/** Keep conjugates through plainMath and splitMath, preserving source offsets. */
+export function protectConjugates(text: string): string {
+  return text.replace(/\\overline(?![a-zA-Z])/g, '\\bar     ')
 }
 
 /** `\bar z` written as `\overline{z}`, which the parser keeps as one name. */
@@ -1614,10 +1619,12 @@ export type StepCache = Map<string, unknown>
  * An exercise needs a positive verdict on each new equality. A skipped
  * step or a step that depends on another exercise's givens earns no credit.
  */
-export function stepsHold(sides: readonly Side[]): boolean {
-  if (sides.length < 2) return false
+export function stepsHold(sides: readonly Side[], firstNewSide: number): boolean {
+  if (firstNewSide < 1 || firstNewSide >= sides.length) return false
   const knowledge = freshKnowledge()
-  for (let i = 1; i < sides.length; i++) {
+  // A given or intermediate step can establish the domain for the whole chain.
+  knowledge.complex = sides.some((side) => aboutComplexNumbers(side.text))
+  for (let i = firstNewSide; i < sides.length; i++) {
     const left = sides[i - 1]
     const right = sides[i]
     const whole = left.text + '=' + right.text
@@ -1711,7 +1718,7 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
     }
     // In complex math a line over a number is its conjugate, which `splitMath` would see through as
     // it does `\\underline`: it is written as a bar, which takes the same room.
-    const source = isComplexMath(item.latex, knowledge) ? item.latex.replace(/\\overline(?![a-zA-Z])/g, '\\bar     ') : item.latex
+    const source = isComplexMath(item.latex, knowledge) ? protectConjugates(item.latex) : item.latex
     const { statements, links } = splitMath(source)
     const report = !item.given && !item.ignored
     for (let s = 0; s < statements.length; s++) {

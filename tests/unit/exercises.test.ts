@@ -125,6 +125,24 @@ describe('finding exercises', () => {
 })
 
 describe('checks', () => {
+  it('keeps conjugates in both the given equality and the answer', () => {
+    const holds = (start: string, answer: string) => checkHolds(parseCheck('step C = ' + start)!, '$C = ' + answer + '$', '', 'n.md', facts())
+    expect(holds('z + 0i', 'z + 0i = \\overline{z}')).toBe(false)
+    expect(holds('z\\overline{z}', 'zz = z^2')).toBe(false)
+    expect(holds('z\\overline{z}', 'z\\bar{z} = |z|^2')).toBe(true)
+    expect(holds('|z|^2', '|z|^2 = z\\overline{z}')).toBe(true)
+  })
+
+  it('keeps the complex domain even when only the given steps mention i', () => {
+    const check = parseCheck('step C = (z+0i)^2')!
+    const holds = (rhs: string) => checkHolds(check, '$C = (z+0i)^2 = ' + rhs + '$', '', 'n.md', facts())
+    expect(holds('z^2 = z \\cdot z')).toBe(true)
+    expect(holds('|z|^2')).toBe(false)
+    expect(holds('z^2 = |z|^2')).toBe(false)
+    const longer = parseCheck('step C = (z+0i)^2 = z^2')!
+    expect(checkHolds(longer, '$C = (z+0i)^2 = z^2 = |z|^2$', '', 'n.md', facts())).toBe(false)
+  })
+
   it.each([
     ['x - x', '0', '1'],
     ['b + c - c', 'b', 'c'],
