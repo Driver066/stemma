@@ -115,11 +115,39 @@ test("checks the comments of code, not its names or strings, beside the code che
   await expect(code.locator('.cm-spell-mark')).toHaveText(['Retrun'])
 })
 
+test('corrects a comment in a quoted code block and respects the code comments switch', async () => {
+  const doc = [
+    'An exmaple.', '',
+    '> ```python', '> # 中文 speling', '> label = "speling"', '> ```', '',
+    '```cpp', '// Find the distnace using std::abs(x)', '```', '', 'last line'
+  ].join('\n')
+  await fs.writeFile(path.join(workspace, 'essay.md'), doc)
+  await treeItem('essay.md').click()
+  await panel().getByText('last line').click()
+  await expect(spelling()).toHaveText(['exmaple', 'speling', 'distnace'], { timeout: 20_000 })
+  await spelling().nth(1).hover()
+  await page.locator('.cm-tooltip-lint').getByRole('button', { name: 'Action: spelling.', exact: true }).click()
+  await expect(panel()).toContainText('# 中文 spelling')
+  await expect(panel()).toContainText('label = "speling"')
+  await expect(spelling()).toHaveText(['exmaple', 'distnace'])
+  await openSettings()
+  await page.getByRole('switch', { name: 'Check comments in code' }).uncheck()
+  await expect.poll(async () => (await storedSettings()).spellCheckCode).toBe(false)
+  await page.getByRole('tab', { name: 'essay.md' }).click()
+  await expect(spelling()).toHaveText(['exmaple'])
+})
+
 test('lists the spelling of a notebook by cell, and goes to it', async () => {
   const notebook = {
     cells: [
-      { cell_type: 'markdown', id: 'intro', metadata: {}, source: ['# Falling\n', '\n', 'The distnace an object falls.'] },
-      { cell_type: 'code', execution_count: null, id: 'calc', metadata: {}, outputs: [], source: ['# graviy near the ground\n', 'g = 9.8'] }
+      {
+        cell_type: 'markdown', id: 'intro', metadata: {},
+        source: ['# Falling\n', '\n', 'The distnace an object falls.\n', '\n', '```python\n', '# The avergae speed\n', 'v = 1\n', '```']
+      },
+      {
+        cell_type: 'code', execution_count: null, id: 'calc', metadata: {}, outputs: [],
+        source: ['#np.mean(x)\n', '# graviy near the ground\n', 'g = 9.8']
+      }
     ],
     metadata: { language_info: { name: 'python' } },
     nbformat: 4,
@@ -129,16 +157,19 @@ test('lists the spelling of a notebook by cell, and goes to it', async () => {
   await treeItem('falling.ipynb').click()
   await expect(page.locator('.notebook-panel')).toBeVisible()
   await showPanel('problems')
-  await expect(items()).toHaveCount(2, { timeout: 20_000 })
+  await expect(items()).toHaveCount(3, { timeout: 20_000 })
   await expect(items().nth(0)).toContainText('“distnace” may be misspelled.')
   await expect(items().nth(0)).toContainText('Cell 1')
-  await expect(items().nth(1)).toContainText('“graviy” may be misspelled.')
-  await expect(items().nth(1)).toContainText('Cell 2')
-  await items().nth(0).click()
+  await expect(items().nth(1)).toContainText('“avergae” may be misspelled.')
+  await expect(items().nth(1)).toContainText('Cell 1')
+  await expect(items().nth(1)).toHaveAttribute('title', 'Line 6, column 7')
+  await expect(items().nth(2)).toContainText('“graviy” may be misspelled.')
+  await expect(items().nth(2)).toContainText('Cell 2')
+  await items().nth(1).click()
   // The text cell opens for editing, with the word selected and marked.
   const intro = page.locator('.nb-cell[data-cell="intro"] .cm-editor')
   await expect(intro).toBeVisible()
-  await expect(intro.locator('.cm-spell-mark')).toHaveText(['distnace'], { timeout: 20_000 })
+  await expect(intro.locator('.cm-spell-mark')).toHaveText(['distnace', 'avergae'], { timeout: 20_000 })
 })
 
 test("leaves another check's tooltip open when the spelling results come in", async () => {

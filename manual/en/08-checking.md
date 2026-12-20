@@ -104,12 +104,13 @@ Stemma checks the spelling and grammar of English on your computer with Harper, 
 What is checked:
 
 - The paragraphs, headings and table cells of notes, and the text cells of notebooks: spelling and grammar.
-- Comments and docstrings in Python and C++ files and in notebook code cells: spelling only. Names the code uses (such as the words of a function called `averge_of`) are not misspelled, and a comment line that looks like code (with `=`, a call, `;` and so on) is skipped.
+- Stemma checks spelling alone in Python and C/C++ comments and Python docstrings. This applies to source files, notebook code cells and code blocks labeled with one of these languages in notes and notebook text cells.
+- In `# Calculate the avergae using np.mean(x)`, only `avergae` is marked. Names used in the code (such as the words in `averge_of`) are accepted within the same file, cell or code block.
 
 What is not:
 
 - Chinese is never checked, and never taken for misspelled English. In a paragraph with Chinese in it, only the spelling of the English words is checked, not grammar, since English among Chinese is words rather than whole sentences.
-- Math, inline code, code blocks, link addresses, wiki links, tags, front matter and HTML; words that look like code (`n_samples`, `fooBar`, `np.array`), acronyms in capitals (ODE), words with digits, web and e-mail addresses and file paths.
+- Ordinary strings, commented-out code such as `#np.mean(x)`, inline code and blocks with an unknown or missing language. Stemma also skips math, link addresses, wiki links, tags, front matter, HTML, words that look like code (`n_samples`, `fooBar`, `np.array`), acronyms in capitals (ODE), words with digits, web and e-mail addresses and file paths.
 - A capitalized word Harper does not know in the middle of a sentence is taken for a name, as Sylow or Noether, and so is one among Chinese, unless Harper knows it with accents: Schrodinger is corrected to Schrödinger.
 - About 1,700 words of math, physics, chemistry and programming come with the app: terms (adjoint, indicial, monic, enthalpy, enolate, nullptr, kwargs), the names theorems carry (Lipschitz, Sturm, Liouville, Frobenius), even at the start of a sentence, and short forms of notes (Thm, iff, WLOG, RREF). None of Harper's rules marks them, nor a word of My dictionary: "adjoint" is not split into "ad joint", "equalities" is not taken for a mass noun, and "det" is not taken for a slip. A slip in one of them, as "adjiont", is still marked.
 

@@ -29,6 +29,8 @@ export interface ProsePiece {
    */
   text: string
   mode: PieceMode
+  /** Names in the file, cell or code block this comment belongs to. */
+  known?: ReadonlySet<string>
   /** Whether it had Chinese, Japanese or Korean in it, blanked out. */
   cjk: boolean
   /** Where stand-ins for math and code are in `text`. */
@@ -86,8 +88,6 @@ export interface SpellOptions {
   words: ReadonlySet<string>
   /** Rules the user turned off. */
   rulesOff: ReadonlySet<string>
-  /** Names used in the code around a comment, which are not misspelled words there. */
-  known?: ReadonlySet<string>
 }
 
 /**
@@ -287,10 +287,10 @@ function stemWord(word: string): boolean {
 }
 
 /** Whether a word with "'s" after it is one the check knows, as "scratchpad's". */
-function knownPossessive(word: string, options: SpellOptions): boolean {
+function knownPossessive(word: string, options: SpellOptions, piece: ProsePiece): boolean {
   const base = /^(.+)['’]s$/.exec(word)?.[1]
   if (!base) return false
-  return stemWord(base) || listed(base, options.words) || listed(base, options.known)
+  return stemWord(base) || listed(base, options.words) || listed(base, piece.known)
 }
 
 /**
@@ -299,10 +299,10 @@ function knownPossessive(word: string, options: SpellOptions): boolean {
  * too, as "adjoint" to be split into "ad joint", "equalities" as a mass
  * noun or "det" as a slip, and none of that is right for them.
  */
-function knownWord(text: string, options: SpellOptions): boolean {
+function knownWord(text: string, options: SpellOptions, piece: ProsePiece): boolean {
   const word = text.trim()
   if (!/^[\p{L}\p{M}][\p{L}\p{M}'’]*$/u.test(word)) return false
-  return stemWord(word) || listed(word, options.words) || listed(word, options.known) || knownPossessive(word, options)
+  return stemWord(word) || listed(word, options.words) || listed(word, piece.known) || knownPossessive(word, options, piece)
 }
 
 /** Whether a user's word, or a known name, covers this one: as written, or in small letters. */
@@ -328,11 +328,11 @@ export function findingsOf(piece: ProsePiece, source: string, lints: readonly Ha
     // Never Chinese, nor anything that was blanked out: what Harper read must be what is written.
     if (hasCjk(text) || piece.text.slice(lint.start, lint.end) !== text) continue
     if (piece.standIns.some(([a, b]) => a < lint.end && b > lint.start)) continue
-    if (lint.rule !== 'SpellCheck' && lint.kind !== 'Repetition' && knownWord(text, options)) continue
+    if (lint.rule !== 'SpellCheck' && lint.kind !== 'Repetition' && knownWord(text, options, piece)) continue
     const kind = kindOf(lint)
     if (kind === 'spelling') {
       const word = text.trim()
-      if (word.length <= 2 || stemWord(word) || listed(word, options.words) || listed(word, options.known) || knownPossessive(word, options)) continue
+      if (word.length <= 2 || stemWord(word) || listed(word, options.words) || listed(word, piece.known) || knownPossessive(word, options, piece)) continue
       // The end of a word joined to math, as "gon" in "$n$-gon".
       if (piece.text[lint.start - 1] === '-' && piece.seams.some(([, end]) => end === lint.start - 1)) continue
       // A capitalized word in the middle of a sentence is most likely a name, as Sylow or Noether,
@@ -399,12 +399,18 @@ export function commentMasks(text: string, language: 'python' | 'cpp'): Mask[] {
       language === 'python'
         ? /^(\s*#+!?)/.exec(line)
         : /^(\s*(?:\/\/+!?|\/\*+!?|\*+(?!\/)))/.exec(line)
-    if (lead) masks.push({ from: offset, to: offset + lead[1].length })
-    if (language === 'cpp') {
-      const end = /\*+\/\s*$/.exec(line)
-      if (end) masks.push({ from: offset + end.index, to: offset + line.length })
-    }
-    const body = line.slice(lead ? lead[1].length : 0)
+    const start = lead?.[0].length ?? 0
+    if (start) masks.push({ from: offset, to: offset + start })
+    const end = language === 'cpp' ? /\*+\/\s*$/.exec(line) : null
+    if (end) masks.push({ from: offset + end.index, to: offset + line.length })
+    // Keep the words around an inline example or call. Leave a placeholder
+    // for the line test so that "result = mean(x)" still looks like code.
+    const inline = /`[^`]+`|\b[A-Za-z_][\w.]*(?:::\w+)*\((?:[^()]|\([^()]*\))*\)/g
+    const body = line.slice(start, end?.index).replace(inline, (match, index: number) => {
+      const from = offset + start + index
+      masks.push({ from, to: from + match.length })
+      return 'x'
+    })
     if (looksLikeCode(body)) masks.push({ from: offset, to: offset + line.length })
     offset += line.length + 1
   }
