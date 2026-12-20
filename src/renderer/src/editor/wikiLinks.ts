@@ -388,7 +388,9 @@ function clickHandler(hideMarks: boolean): Extension {
   })
 }
 
-const theme = EditorView.baseTheme({
+// Scope these styles to the active mode. A base theme would keep styling
+// the same marks in plain source after switching from Live Preview.
+const theme = EditorView.theme({
   // Also inside quotes and callouts, whose own color would otherwise win.
   '.cm-wikilink, .cm-wikilink span, .cm-filelink, .cm-filelink span, .cm-weblink, .cm-weblink span': {
     color: 'var(--link-color, var(--accent))'

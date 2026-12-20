@@ -217,6 +217,8 @@ test('both read-only source modes show literal Markdown, support copy and find, 
   await switchMode('Read-Only Plain Source')
   await expect(panel()).toHaveAttribute('data-mode', 'read-source')
   await expect(line(2).locator('span')).toHaveCount(0)
+  const plainColor = await line(4).evaluate((node) => getComputedStyle(node).color)
+  await expect(line(4).locator('.cm-weblink').first()).toHaveCSS('color', plainColor)
   await line(0).click()
   await page.keyboard.press(`${modifier}+a`)
   await page.keyboard.press(`${modifier}+c`)

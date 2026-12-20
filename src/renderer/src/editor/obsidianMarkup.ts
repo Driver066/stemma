@@ -319,7 +319,9 @@ const colors = HighlightStyle.define([
   { tag: blockIdTag, color: 'var(--text-faint)' }
 ])
 
-const theme = EditorView.baseTheme({
+// Scope these styles to the active mode. A base theme would keep styling
+// the same marks in plain source after switching from Live Preview.
+const theme = EditorView.theme({
   '.cm-footnote-widget': { color: 'var(--accent)', cursor: 'pointer', fontSize: '0.75em', padding: '0 1px' },
   '.cm-footnote-widget-ref, .cm-footnote-widget-inline': { lineHeight: '0' },
   '.cm-footnote-widget-def': { fontSize: '0.85em', marginRight: '6px', fontVariantNumeric: 'tabular-nums' },
