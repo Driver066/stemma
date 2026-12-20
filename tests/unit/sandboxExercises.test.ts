@@ -169,6 +169,35 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(check(23, { events: ['tree:tab ' + laws] })).toBe(true)
   })
 
+  it('checks the actual expansion in Fix a step, in any term order', async () => {
+    const { check, text, exercises } = await practice('15')
+    const { answerFrom, answerTo } = exercises[0]
+    const original = text.slice(answerFrom, answerTo)
+    const fix = (rhs: string) => check(0, {}, original.replace('b^2 + c^2', rhs))
+    expect(fix('b^2 + 2bc + c^2')).toBe(true)
+    expect(fix('b^2 + c^2 + 2bc')).toBe(true)
+    expect(fix('2\\cdot c\\cdot b+c^{2}+b^{2}')).toBe(true)
+    expect(fix('b^2 + bc + cb + c^2')).toBe(true)
+    expect(fix('b^2 + c^2 - 2bc')).toBe(false)
+    expect(fix('b^2 + 2bc + c^2 + 1')).toBe(false)
+    expect(fix('b^2 + c^2 = b^2 + 2bc + c^2')).toBe(false)
+    expect(fix('')).toBe(false)
+    expect(check(0, {}, original.replace(' = b^2 + c^2', ''))).toBe(false)
+    expect(check(0, {}, original + '\nb^2 + 2bc + c^2')).toBe(false)
+  })
+
+  it('accepts equivalent corrections to other steps and still requires resuming the check', async () => {
+    const working = await practice('15')
+    expect(working.check(4, {}, '%%nocheck%%\n$$r = 3t + t = 4t$$')).toBe(false)
+    expect(working.check(4, {}, '$$r = 3t + t = t \\cdot 4$$')).toBe(true)
+    expect(working.check(4, {}, '$$r = 3t + t = 4t + t$$')).toBe(false)
+    const complex = await practice('20')
+    const fix = (rhs: string) => complex.check(3, {}, '$$C = (2+i)^2 = 4+4i+i^2 = ' + rhs + '$$')
+    expect(fix('3 + 4i')).toBe(true)
+    expect(fix('4i + 3')).toBe(true)
+    expect(fix('4i + 3.1')).toBe(false)
+  })
+
   it('checks numerical results rather than accepting an arbitrary number', async () => {
     const math = await practice('07')
     const commands = [{ id: 'evaluate-math', file: path.basename(math.note) }]

@@ -3,6 +3,7 @@ import type { Functions, Residual, Value } from '../formulas/evaluate'
 import { ParseError, parseRelation, symbolsIn } from '../formulas/expression'
 import type { Expr } from '../formulas/expression'
 import { canonicalText } from '../formulas/latex'
+import { compatibleDimensions } from '../formulas/units'
 import { expandMacros } from '../mathMacros'
 import { permutationValue, permutationValueLatex, samePermutationValue } from '../groups'
 import { PRINCIPAL, complex, conjugated, differByBranch, evaluateComplex, modulus, subtract } from './complex'
@@ -10,6 +11,7 @@ import type { Branch, Complex, ComplexContext } from './complex'
 import { functionsIn, hasDerivative, namesIn, resolveDerivatives, UnknownDerivative } from './derivatives'
 import type { DerivativeContext } from './derivatives'
 import { isVectorName, random, randomFunction, sampleValues } from './sampling'
+import { sameSample, scalarSample } from './sampleArithmetic'
 import type { Range, Signs } from './sampling'
 import { relationIntent, splitMath } from './structure'
 import { DIMENSIONLESS, sameDimension, scale, times } from '../formulas/unitTable'
@@ -1592,6 +1594,110 @@ function hashOf(text: string, seed = 0x811c9dc5): number {
     hash = Math.imul(hash, 0x01000193) >>> 0
   }
   return hash
+}
+
+/**
+ * Read a complete equality for a self-contained exercise. A letter before
+ * parentheses is a factor. Keep vector accents and conjugates, which the
+ * more permissive reader of note layout can treat as decoration.
+ */
+export function readEquality(latex: string): Expr[] {
+  const source = withConjugates(expandMacros(latex)).replace(/\\boxed(?=\s*\{)/g, '')
+  // Exercises run on each edit. Leave expensive sums and integrals out.
+  if (/\\(?:sum|prod|o?i{1,3}nt)(?![a-zA-Z])|:\s*=/.test(source)) throw new Error('expected simple arithmetic')
+  const { sides, relations } = parseRelation(source, [], { functions: new Set() })
+  if (!relations.length || relations.some((relation) => relation !== '=')) throw new Error('expected an equality')
+  return sides
+}
+
+/** Conjugation preserves units and the imaginary unit is dimensionless. */
+function forDimensions(expr: Expr): Expr {
+  if (expr.kind !== 'symbol') return mapChildren(expr, forDimensions)
+  const name = underBar(expr.name)
+  return name === 'i' ? { kind: 'number', value: 1 } : { kind: 'symbol', name }
+}
+
+/**
+ * Grade new steps independently of other exercises. Use the step checker's
+ * evaluators and samples. Require agreement at every reliable point in the
+ * original domain, without rounding to the precision of a typed decimal.
+ */
+export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean {
+  const [start, ...answers] = chain.slice(firstNewSide - 1)
+  if (!start || !answers.length) return false
+  const symbols = [...new Set(chain.flatMap((side) => symbolsIn(side)))]
+  const next = random(hashOf(JSON.stringify(start)))
+  const ranges = new Map<string, Range>()
+  const conjugates = new Set(symbols.map(conjugated).filter((name): name is string => name !== null))
+  // Inspect the entire chain, including the givens. A principal function
+  // can establish the complex domain even without an explicit i.
+  let complexMath = symbols.includes('i') || conjugates.size > 0
+  let hasUnits = false
+  let largest = 4096
+  let smallest = 1 / 4096
+  function inspect(expr: Expr): void {
+    if (expr.kind === 'unit') hasUnits = true
+    if (expr.kind === 'call' && ['arg', 'Arg', 'Log', 're', 'im'].includes(expr.fn)) complexMath = true
+    if (expr.kind === 'number' && expr.value > 0) {
+      // The sampler varies a scale by 1/4 to 4. Go past written offsets in
+      // both directions, even for a large shift such as |x - 100000|.
+      largest = Math.max(largest, 8 * expr.value)
+      smallest = Math.min(smallest, expr.value / 8)
+    }
+    for (const part of Object.values(expr)) {
+      if (part && typeof part === 'object' && 'kind' in part) inspect(part as Expr)
+    }
+  }
+  chain.forEach(inspect)
+  const names = [...new Set(symbols.map(underBar))].filter((name) => name !== 'i')
+  if (hasUnits && !compatibleDimensions(chain.map(forDimensions), names)) return false
+  const vectors = names.some(isVectorName)
+  if (complexMath && vectors) return false
+  const complexNames = complexMath ? names.filter((name) => COMPLEX_NAME.test(name) || conjugates.has(name)) : []
+  const real = names.filter((name) => !complexNames.includes(name))
+  const offsets = complexNames.map(() => next())
+  // Try both signs at different scales. The usual range around 1 misses
+  // domains such as x > 10 for ln(x-10), or 0 < x < 0.1.
+  let valid = 0
+  for (const factor of [1, 64, 1 / 64, largest, smallest]) {
+    // Choose short decimals for the inputs only. A 16-digit denominator
+    // raised to the 30th power would exhaust the exact arithmetic budget.
+    // Keep the full precision of the written numbers and all operations.
+    const sample = (value: number): number => Number((value * factor).toPrecision(3))
+    for (let i = 0; i < (complexMath ? COMPLEX_SAMPLES : SAMPLES); i++) {
+      const values = sampleValues(real, next, ranges, { kind: 'mixed' }, i)
+      for (const [name, value] of values) {
+        if (typeof value === 'number') values.set(name, vectors ? value * factor : sample(value))
+        else if (!name.includes('\\hat')) values.set(name, value.map((component) => component * factor))
+      }
+      if (vectors) {
+        const expected = evaluateValue(start, values)
+        if (!finite(expected) || size(expected) > 1e12) continue
+        if (!answers.every((side) => equal(expected, evaluateValue(side, values), 1e-9) === true)) return false
+        valid++
+        continue
+      }
+      let value = (expr: Expr): Complex => complex(evaluate(expr, values))
+      if (complexMath) {
+        const inputs = new Map<string, Complex>()
+        for (const [name, value] of values) inputs.set(name, complex(value as number))
+        for (const [k, name] of complexNames.entries()) {
+          const z = complexSample(next, PRINCIPAL, i, k, offsets[k])
+          inputs.set(name, complex(sample(z.re), sample(z.im)))
+        }
+        const context = { branch: PRINCIPAL, multivalued: false }
+        value = (expr) => evaluateComplex(expr, inputs, context)
+      }
+      const expected = scalarSample(start, value)
+      if (!expected || (!expected.exact && modulus(expected) > 1e12)) continue
+      for (const side of answers) {
+        const actual = scalarSample(side, value)
+        if (!actual || !sameSample(expected, actual)) return false
+      }
+      valid++
+    }
+  }
+  return valid >= 2
 }
 
 /**

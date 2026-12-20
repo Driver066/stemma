@@ -1,3 +1,6 @@
+import { readEquality, stepsHold } from './check/steps'
+import type { Expr } from './formulas/expression'
+
 /**
  * Exercises that check themselves, as the sandbox's practice notes have
  * them. An exercise is a callout of the kind `exercise` whose title line
@@ -26,6 +29,8 @@ export type ExerciseCheck =
   | { kind: 're'; pattern: RegExp }
   /** The answer does not match this regular expression. */
   | { kind: 'not-re'; pattern: RegExp }
+  /** An equality chain that starts as given and continues with equivalent expressions. */
+  | { kind: 'step'; start: Expr[] }
   /** The whole note contains this text. */
   | { kind: 'note-has'; text: string }
   /** The whole note matches this regular expression. */
@@ -148,6 +153,7 @@ export const CHECK_KINDS: readonly CheckKind[] = [
   'lacks',
   're',
   'not-re',
+  'step',
   'note-has',
   'note-re',
   'key',
@@ -213,6 +219,8 @@ export function parseCheck(written: string): ExerciseCheck | null {
     case 'not-re':
     case 'note-re':
       return { kind, pattern: readPattern(rest.trim()) }
+    case 'step':
+      return { kind, start: readEquality(rest) }
     case 'key': {
       const { name, file } = withFile(rest)
       return { kind, shortcut: name, file }
@@ -368,6 +376,21 @@ function deepEqual(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
+/** Check the formula itself, never a substring that also occurs in a wrong answer. */
+function completedStep(start: Expr[], answer: string): boolean {
+  const math = /^(\${1,2})([^$]+)\1$/.exec(answer.trim())
+  if (!math) return false
+  try {
+    const expressions = readEquality(math[2])
+    if (expressions.length <= start.length || !deepEqual(expressions.slice(0, start.length), start)) return false
+    if (deepEqual(expressions.at(-1), start.at(-1))) return false
+    return stepsHold(expressions, start.length)
+  } catch {
+    // The student may still be typing the expression.
+    return false
+  }
+}
+
 /**
  * Whether one check holds: true, false, or null while a file it reads is
  * not known yet. `note` is the note's path from the workspace.
@@ -383,6 +406,8 @@ export function checkHolds(check: ExerciseCheck, answer: string, text: string, n
       return check.pattern.test(answer)
     case 'not-re':
       return !check.pattern.test(answer)
+    case 'step':
+      return completedStep(check.start, answer)
     case 'note-has':
       return collapse(text).includes(collapse(check.text))
     case 'note-re':

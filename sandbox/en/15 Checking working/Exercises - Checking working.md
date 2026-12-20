@@ -2,8 +2,8 @@ Each exercise says "To do" beside its title. Once you have done what it asks, th
 
 ## Checking step by step
 
-> [!exercise] Fix a step %%re /b\^2 \+ 2 ?b ?c \+ c\^2/%%
-> The last step below is marked: point at it to see for which numbers the two sides differ. Fix it.
+> [!exercise] Fix a step %%step a = (b + c)^2%%
+> Hover over the marked last step to see which values make the two sides differ. Add the missing term to the expansion. The terms can go in any order.
 
 $$
 a = (b + c)^2 = b^2 + c^2
@@ -34,7 +34,7 @@ $$
 y = \sqrt{x^2} = x
 $$
 
-> [!exercise] Resume checking %%not-re /%{2}nocheck%{2}/%% %%re /= *4 *t/%%
+> [!exercise] Resume checking %%not-re /%{2}nocheck%{2}/%% %%step r = 3t + t%%
 > The formula below was ignored. Hover over Ignored on the left, then click it and choose Resume checking. Once the error reappears, change the last term to `4t`.
 
 %%nocheck%%

@@ -17,7 +17,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 ## Complex numbers
 
-> [!exercise] Fix complex arithmetic %%re /4 \+ 4i \+ i\^2 = 3 \+ 4i/%%
+> [!exercise] Fix complex arithmetic %%step C = (2 + i)^2 = 4 + 4i + i^2%%
 > The last step below is marked: $i^2 = -1$. Fix it.
 
 $$
