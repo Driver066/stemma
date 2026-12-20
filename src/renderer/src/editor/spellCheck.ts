@@ -130,11 +130,32 @@ const followSettings = ViewPlugin.fromClass(
   }
 )
 
+/** A suggestion can change even if the text of the warning stays the same. */
+function markKey(mark: Diagnostic, from: number, to: number): string {
+  return JSON.stringify([from, to, mark.source, mark.severity, mark.message, findingOf(mark)])
+}
+
+/**
+ * CodeMirror looks up the diagnostic by identity when a card's button is
+ * pressed. If a code check refreshes the marks while a spelling card is
+ * open, keep the same object for each unchanged finding so its buttons work.
+ */
+function spellingMarks(state: EditorState, findings: SpellFinding[]): Diagnostic[] {
+  const previous = new Map<string, Diagnostic>()
+  forEachDiagnostic(state, (mark, from, to) => {
+    if (findingOf(mark) && mark.from === from && mark.to === to) previous.set(markKey(mark, from, to), mark)
+  })
+  return findings.map((finding) => {
+    const mark = spellDiagnostic(finding)
+    return previous.get(markKey(mark, mark.from, mark.to)) ?? mark
+  })
+}
+
 /** The marks that cover from–to, written out so two states can be compared. */
 function marksOver(state: EditorState, from: number, to: number): string {
   const found: string[] = []
   forEachDiagnostic(state, (diagnostic, start, end) => {
-    if (start <= to && end >= from) found.push(`${start}:${end}:${diagnostic.severity}:${diagnostic.message}`)
+    if (start <= to && end >= from) found.push(markKey(diagnostic, start, end))
   })
   return found.sort().join('\n')
 }
@@ -160,7 +181,7 @@ export function spellCheck(target: SpellTarget): Extension {
       async (view) => {
         const findings = await findSpelling(view.state, target, getSettings())
         // A code file's marks from its language server stay, since these replace every mark.
-        return [...findings.map(spellDiagnostic), ...serverMarksNow(view.state)]
+        return [...spellingMarks(view.state, findings), ...serverMarksNow(view.state)]
       },
       {
         delay: 700,

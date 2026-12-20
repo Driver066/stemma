@@ -117,7 +117,7 @@ test("checks the comments of code, not its names or strings, beside the code che
 
 test('corrects a comment in a quoted code block and respects the code comments switch', async () => {
   const doc = [
-    'An exmaple.', '',
+    'An exmaple. We has two apples.', '',
     '> ```python', '> # 中文 speling', '> label = "speling"', '> ```', '',
     '```cpp', '// Find the distnace using std::abs(x)', '```', '', 'last line'
   ].join('\n')
@@ -125,8 +125,14 @@ test('corrects a comment in a quoted code block and respects the code comments s
   await treeItem('essay.md').click()
   await panel().getByText('last line').click()
   await expect(spelling()).toHaveText(['exmaple', 'speling', 'distnace'], { timeout: 20_000 })
+  await expect(grammar()).toHaveText(['has'])
   await spelling().nth(1).hover()
-  await page.locator('.cm-tooltip-lint').getByRole('button', { name: 'Action: spelling.', exact: true }).click()
+  const suggestion = page.locator('.cm-tooltip-lint').getByRole('button', { name: 'Action: spelling.', exact: true })
+  await expect(suggestion).toBeVisible()
+  // Refresh the diagnostics while the card is open, as a late code check can do.
+  await page.evaluate(() => window.stemma.settings.update({ grammarCheck: false }))
+  await expect(grammar()).toHaveCount(0)
+  await suggestion.click()
   await expect(panel()).toContainText('# 中文 spelling')
   await expect(panel()).toContainText('label = "speling"')
   await expect(spelling()).toHaveText(['exmaple', 'distnace'])
