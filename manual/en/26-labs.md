@@ -30,16 +30,20 @@ Both start from rest and follow $\ddot\theta = -(g/L)\sin\theta$ without damping
 ## DC circuits
 
 1. Drag a battery, resistor, lamp, switch, ammeter or voltmeter onto the board, or click a component to add it. Circuit templates replace the board with a series, parallel, voltage and current measurement, or empty setup.
-2. Click two terminals in turn or drag between them. Several wires can share a terminal. Crossings do not make connections. Click a wire to remove it. Escape cancels a pending connection.
-3. Wires follow components as you drag. Select a component to rotate it, remove it or set its voltage or resistance. Click a switch to toggle it. You can also use Tab to focus, arrow keys to move, Enter to operate and Delete to remove.
-4. The bottom row shows voltage, current and power for the selected component. Record saves these readings and the whole circuit. Voltage is the red terminal potential minus the blue. Current is positive from red to blue. Negative power means delivery.
+2. Drag the lower right corner of the board or enter its width and height to make room. Zoom and Fit width affect the current view. The board size stays with the setup.
+3. Click two terminals in turn or drag between them. Several wires can share a terminal. Crossings do not make connections. Escape cancels a pending connection.
+4. Wires follow components as you drag and route around other parts. Drag a wire into open space to pin its route. Move the dot to adjust the route, or click the dot to release it. Clear all pins restores automatic routing for all wires. Clicking a line segment removes the whole wire.
+5. Double-click a battery to edit its voltage, or a resistor or lamp to edit its resistance. Press Enter to apply. Select a component to rotate or remove it. Click a switch to toggle it. You can also use Tab to focus, arrow keys to move, Enter to operate and Delete to remove.
+6. The selected component's voltage $U$ (V), current $I$ (mA) and power $P$ (mW) appear at the bottom. Voltage is the red terminal potential minus the blue. Current is positive from red to blue. Negative power means delivery. Record saves these readings and the whole circuit, including pinned routes.
 
 Batteries are ideal voltage sources. Lamps have fixed resistance. Connect the ideal zero-resistance ammeter in series and the infinite-resistance voltmeter in parallel. Floating voltages appear as a dash. Resolve shorts, inconsistent sources or indeterminate branch currents before recording. A board holds up to 24 components and 64 wires.
 
 ## Acid–base titration
 
-Choose hydrochloric or acetic acid in the flask. Set its concentration and volume and the NaOH concentration in the burette. Changing any of these initial conditions restarts the titration. Pick phenolphthalein, bromothymol blue or methyl orange and check its transition range.
+Choose an acid and a base, set both concentrations and enter the initial volume in the flask. The burette starts with base. Choose Swap acid and base to dispense acid into base instead. Each solution keeps its concentration. Changing solutions, initial conditions or direction restarts the titration.
 
+- Choose hydrochloric, nitric, sulfuric, acetic or formic acid. Bases include sodium hydroxide, potassium hydroxide, aqueous ammonia and aqueous methylamine.
+- Compare the indicator's transition range with the steep part of the curve. Choose phenolphthalein, bromothymol blue, methyl orange, methyl red, bromocresol green, phenol red or thymolphthalein. A weak acid with a weak base may have no clear color endpoint.
 - Drag the flask or burette sideways to align the mouth and tip. Hold the tap and drag farther right to increase flow. Release to stop. You can also add 5 mL, 1 mL or one drop (0.05 mL) at a time and back up one drop. Restart titration returns only the added volume to zero.
 - Judge by color hides the curve and pH. Mark endpoint saves the reading and reveals the results. Shading marks the indicator range. The dashed line marks equivalence. Endpoint error is the volume added minus the equivalence volume. A positive value means you overshot.
-- The model assumes ideal solutions, instantaneous mixing and 25 °C. It includes dilution, water autoionization and acetic acid equilibrium ($K_a=1.8\times10^{-5}$). Colors are illustrative. Adjust concentrations if the equivalence volume exceeds the 50 mL burette capacity.
+- The model assumes ideal solutions, instantaneous mixing and 25 °C. It includes dilution, water autoionization, weak acid and base equilibria and the second dissociation of sulfuric acid. Equivalence for sulfuric acid means full neutralization, requiring two moles of any of these bases per mole of acid. Colors are illustrative. Adjust concentrations if the equivalence volume exceeds the 50 mL burette capacity.

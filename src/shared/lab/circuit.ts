@@ -12,6 +12,10 @@ export interface Part {
 }
 export interface Circuit {
   kind: 'circuit'
+  width?: number
+  height?: number
+  /** Optional pin per wire, in board coordinates. Absent in older notes. */
+  vias?: ({ x: number; y: number }[] | null)[]
   parts: Part[]
   /** Terminal numbers 2*id and 2*id+1 are positive and negative respectively. */
   wires: [number, number][]
@@ -19,6 +23,9 @@ export interface Circuit {
 }
 
 export const partLimit = 24
+export const defaultBoard = { width: 660, height: 330 }
+export const maxBoard = { width: 1800, height: 1200 }
+export const minBoard = { width: 400, height: 240 }
 export const wireLimit = 64
 export function part(id: number, type: ComponentKind, x: number, y: number, turn = 0): Part {
   return { id, type, x, y, turn, value: { battery: 6, resistor: 100, lamp: 60, switch: 1, ammeter: 0, voltmeter: 0 }[type] }

@@ -50,7 +50,7 @@ Outside the sandbox, Manual at the left of the status bar (or F1) explains every
 - [[Guide - Formula recognition and clipping|28 Formula recognition and clipping]]: math in screenshots, pictures and PDFs read as LaTeX, checked before it goes in; web pages clipped into notes with their math, pictures and source
 - [[Guide - Writing tools|29 Writing tools]]: the dictionary (the system one on a Mac) and synonyms, reading aloud to proofread, word or page goals in the front matter with progress in the status bar
 - [[Guide - To-Do|30 To-Do]]: the to-do list of the sidebar, in groups by course, with days due, and quick capture from any app
-- [[Guide - Virtual lab|31 Virtual lab]] lets you swing pendulums, wire circuits, titrate an acid and restore recorded setups.
+- [[Guide - Virtual lab|31 Virtual lab]] lets you swing pendulums, wire circuits, titrate an acid or a base and restore recorded setups.
 
 ## Shortcuts that work everywhere
 

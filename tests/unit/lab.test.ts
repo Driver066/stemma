@@ -78,6 +78,17 @@ describe('acid-base titration', () => {
 })
 
 describe('local lab notes', () => {
+  it('restores pins on a larger circuit and rejects out-of-bounds parts or waypoints', () => {
+    const original = preset('series')
+    const setup = { ...original, width: 910, height: 450, vias: [null, [{ x: 865, y: 420 }]] }
+    const data = { setup, records: [original, setup] }
+    expect(readLab('circuit', writeLab(data))).toEqual(data)
+    for (const patch of [{ width: 600 }, { height: 240 }, { vias: [[{ x: 42, y: -1 }]] },
+      { vias: [null, []] }, { vias: Array(66).fill(null) }, { width: 1801 }]) {
+      expect(readLab('circuit', writeLab({ ...data, setup: { ...setup, ...patch } }))).toBeNull()
+    }
+  })
+
   it('round-trips each empty fence and its snapshots in both interface languages', () => {
     for (const kind of ['pendulum', 'circuit', 'titration'] as const) {
       const setup = initial(kind)
