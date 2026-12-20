@@ -9,6 +9,7 @@ import { isTextNote } from '../../shared/drawing'
 import type { PdfExportOptions } from '../../shared/pdfExport'
 import { noteWidthCss } from '../../shared/settings'
 import { FileTree } from './components/FileTree'
+import { ChemistryProvider } from './chemistry/tableContext'
 import { ChemistryPanel } from './components/ChemistryPanel'
 import { FormulaPanel } from './components/FormulaPanel'
 import { ConstantPanel } from './components/ConstantPanel'
@@ -950,7 +951,7 @@ export function App() {
       case 'constants':
         return <ConstantPanel activePath={activePath} />
       case 'chemistry':
-        return <ChemistryPanel activePath={activePath} onOpenTable={() => workspaceRef.current?.openPeriodicTable()} />
+        return active ? <ChemistryPanel onOpenTable={() => workspaceRef.current?.openPeriodicTable()} /> : null
       case 'functions':
         return <FunctionPanel key={workspace.root} active={active} activePath={activePath} onOpenFile={jumpTo} />
       case 'variables':
@@ -1097,40 +1098,42 @@ export function App() {
         </main>
       )}
       {workspace && (
-        <div className="body">
-          <SideBar
-            side="left"
-            panels={panels}
-            hidden={!sidebarVisible}
-            width={sidebarWidth}
-            root={workspace.root}
-            activePath={activePath}
-            renderView={renderView}
-          />
-          {sidebarVisible && <SidebarResizer width={sidebarWidth} onChange={setSidebarWidth} />}
-          <main className="main">
-            <Workspace
-              key={workspace.root}
-              ref={workspaceRef}
-              root={workspace.root}
-              onActiveFileChange={followActiveTab}
-            />
-            <OutputPanel onOpenFile={jumpTo} />
-          </main>
-          {panels.visible.right && <SidebarResizer width={rightWidth} onChange={setRightWidth} side="right" usual={rightUsualWidth} />}
-          {(panels.visible.right || rightShown) && (
+        <ChemistryProvider sidebarOpen={panels.showing('chemistry')}>
+          <div className="body">
             <SideBar
-              side="right"
+              side="left"
               panels={panels}
-              hidden={!panels.visible.right}
-              width={rightWidth}
+              hidden={!sidebarVisible}
+              width={sidebarWidth}
               root={workspace.root}
               activePath={activePath}
               renderView={renderView}
             />
-          )}
-          <WebLayer present={!isHidden(panels.layout, 'web')} onShow={() => showPanel('web')} />
-        </div>
+            {sidebarVisible && <SidebarResizer width={sidebarWidth} onChange={setSidebarWidth} />}
+            <main className="main">
+              <Workspace
+                key={workspace.root}
+                ref={workspaceRef}
+                root={workspace.root}
+                onActiveFileChange={followActiveTab}
+              />
+              <OutputPanel onOpenFile={jumpTo} />
+            </main>
+            {panels.visible.right && <SidebarResizer width={rightWidth} onChange={setRightWidth} side="right" usual={rightUsualWidth} />}
+            {(panels.visible.right || rightShown) && (
+              <SideBar
+                side="right"
+                panels={panels}
+                hidden={!panels.visible.right}
+                width={rightWidth}
+                root={workspace.root}
+                activePath={activePath}
+                renderView={renderView}
+              />
+            )}
+            <WebLayer present={!isHidden(panels.layout, 'web')} onShow={() => showPanel('web')} />
+          </div>
+        </ChemistryProvider>
       )}
       <StatusBar
         activePath={workspace ? activePath : null}

@@ -21,7 +21,7 @@ function indexed(): Indexed[] {
   return index
 }
 
-/** The elements that match, best first: the symbol itself, then names that start with it, then the rest. */
+/** An exact lookup lights just one cell. Otherwise offer initials and name matches. */
 export function searchElements(query: string): ChemicalElement[] {
   const text = query.trim()
   if (text === '') return [...ELEMENTS]
@@ -29,12 +29,10 @@ export function searchElements(query: string): ChemicalElement[] {
   const scored: { element: ChemicalElement; score: number }[] = []
   for (const { element, en, initials } of indexed()) {
     let score = 0
-    if (element.symbol.toLowerCase() === lower) score = 100
-    else if (String(element.number) === text) score = 90
-    else if (element.name.zh === text) score = 85
+    if (element.symbol.toLowerCase() === lower || String(element.number) === text || element.name.zh === text || en === lower) return [element]
+    if (initials.includes(lower)) score = 70
     else if (en.startsWith(lower)) score = 60
     else if (element.name.zh.includes(text)) score = 55
-    else if (/^[a-z]+$/.test(lower) && initials.some((each) => each === lower)) score = 50
     else if (en.includes(lower)) score = 30
     if (score > 0) scored.push({ element, score })
   }

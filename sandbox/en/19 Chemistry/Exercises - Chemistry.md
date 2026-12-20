@@ -26,10 +26,19 @@ $\ce{Fe^3+ -> Fe^2+}$
 ## The periodic table
 
 > [!exercise] Open the chemistry tab %%event panel:chemistry%%
-> Click the flask at the top of the right sidebar for the Chemistry tab, and click an element of the periodic table for its details; type `iron`, `26`, `Na` or `C6H12O6` in its search box.
+> Click the flask in the right sidebar for Chemistry. Try searching for `iron`, `26` and `Fe`. Do all three find the same element?
 
-> [!exercise] Insert an atomic weight %%re /55\.8/%%
-> Put the cursor on the empty line below, search the chemistry tab for `Fe` and click Insert Atomic Weight.
+> [!exercise] Insert the molar mass of iron %%re /55\.845/%%
+> Put the cursor on the empty line below, search Chemistry for `Fe` and click Molar mass.
+
+> [!exercise] Compare iron and copper %%event chem:compare%%
+> Click Open the Full Table, select Fe, click Pin to Compare, then pick Cu. Which element has just one electron in its outermost shell?
+
+> [!exercise] Explore electronegativity %%event chem:electronegativity%%
+> End the comparison and switch to Electronegativity in the full table. How do the values change from lithium to fluorine? The dash for neon means no data.
+
+> [!exercise] Insert the molar mass of copper sulfate pentahydrate %%re /249\.677/%%
+> Put the cursor on the empty line below and search for `CuSO4*5H2O`. Click O in the composition to check the total oxygen count, then click Molar mass to insert the result for the whole hydrate.
 
 ## Structures
 

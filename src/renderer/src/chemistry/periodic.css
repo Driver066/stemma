@@ -1,0 +1,504 @@
+:root {
+  --chem-alkali-metal: rgba(236, 112, 99, 0.3);
+  --chem-alkaline-earth-metal: rgba(240, 168, 70, 0.32);
+  --chem-transition-metal: rgba(232, 196, 92, 0.3);
+  --chem-post-transition-metal: rgba(130, 180, 120, 0.3);
+  --chem-metalloid: rgba(90, 170, 160, 0.3);
+  --chem-nonmetal: rgba(95, 150, 225, 0.28);
+  --chem-halogen: rgba(130, 120, 220, 0.3);
+  --chem-noble-gas: rgba(190, 120, 210, 0.3);
+  --chem-lanthanide: rgba(220, 130, 170, 0.28);
+  --chem-actinide: rgba(200, 140, 120, 0.3);
+}
+
+:root[data-theme='dark'] {
+  --chem-alkali-metal: rgba(236, 112, 99, 0.3);
+  --chem-alkaline-earth-metal: rgba(240, 168, 70, 0.28);
+  --chem-transition-metal: rgba(232, 196, 92, 0.22);
+  --chem-post-transition-metal: rgba(130, 190, 120, 0.25);
+  --chem-metalloid: rgba(90, 180, 170, 0.26);
+  --chem-nonmetal: rgba(110, 160, 235, 0.26);
+  --chem-halogen: rgba(150, 140, 235, 0.28);
+  --chem-noble-gas: rgba(200, 130, 220, 0.28);
+  --chem-lanthanide: rgba(230, 140, 180, 0.24);
+  --chem-actinide: rgba(210, 150, 130, 0.26);
+}
+
+[data-category='alkali-metal'] { --chem-color: var(--chem-alkali-metal); }
+[data-category='alkaline-earth-metal'] { --chem-color: var(--chem-alkaline-earth-metal); }
+[data-category='transition-metal'] { --chem-color: var(--chem-transition-metal); }
+[data-category='post-transition-metal'] { --chem-color: var(--chem-post-transition-metal); }
+[data-category='metalloid'] { --chem-color: var(--chem-metalloid); }
+[data-category='nonmetal'] { --chem-color: var(--chem-nonmetal); }
+[data-category='halogen'] { --chem-color: var(--chem-halogen); }
+[data-category='noble-gas'] { --chem-color: var(--chem-noble-gas); }
+[data-category='lanthanide'] { --chem-color: var(--chem-lanthanide); }
+[data-category='actinide'] { --chem-color: var(--chem-actinide); }
+
+/* The sidebar and the tab share controls and a single inspector. */
+:is(.chemistry-panel, .periodic-page) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  border: none;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+:is(.chemistry-panel, .periodic-page) button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  z-index: 1;
+}
+
+.chemistry-panel { padding: 0 12px 14px; }
+.chem-header, .chem-common, .chem-search-box, .chem-choices [role=option] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chem-header { justify-content: space-between; padding: 10px 0; flex-wrap: wrap; }
+button.chem-link, button.chem-destination { color: var(--accent); padding-inline: 2px; }
+button.chem-link:hover, button.chem-destination:hover { text-decoration: underline; }
+
+.chem-search-box {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 0 9px;
+  min-width: 0;
+  height: 35px;
+  position: relative;
+  color: var(--text-muted);
+}
+
+.chem-search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--selection); }
+.chem-search-box .chem-search {
+  min-width: 0;
+  flex: 1;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  font: inherit;
+  outline: none;
+}
+.chem-search::-webkit-search-cancel-button { display: none; }
+.chem-search-box kbd { border: 1px solid var(--border); padding: 1px 5px; border-radius: 4px; }
+.chem-search-box button { padding: 3px; }
+.chem-search-box button:hover { background: var(--hover); }
+
+.chem-choices {
+  position: absolute;
+  inset: calc(100% + 5px) -1px auto;
+  z-index: 4;
+  padding: 5px;
+  max-height: min(310px, 44vh);
+  overflow: auto;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  border-radius: 8px;
+}
+
+.chem-choices [role=option] { padding: 6px; cursor: pointer; border-radius: 5px; }
+.chem-choices [role=option]:hover { background: var(--hover); }
+.chem-choices [aria-selected=true] { background: var(--selection); }
+.chem-choices [role=option] span:nth-child(3) { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.chem-choices [role=option] span:last-child { color: var(--text-muted); }
+.chem-common { margin-top: 12px; flex-wrap: wrap; color: var(--text-muted); font-size: 12px; }
+.chem-common button, .chem-choices b, .molar-mass-parts b {
+  background: var(--chem-color);
+  padding: 4px 5px;
+  min-width: 29px;
+  text-align: center;
+  border-radius: 5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.chem-common button { flex: 1; }
+.chem-common button[aria-pressed=true], .chem-common button:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* Adapt to the actual tab, which can share a window with other editors. */
+.periodic-page {
+  height: 100%;
+  container: periodic / size;
+  overflow: auto;
+  background: var(--surface);
+  color: var(--text);
+  --heat-start: #edf5f4;
+  --heat-end: #006363;
+}
+:root[data-theme=dark] .periodic-page { --heat-start: #263535; --heat-end: #70dcc5; }
+.periodic-layout { display: flex; min-height: 100%; }
+.periodic-inspector {
+  width: clamp(296px, 26cqw, 366px);
+  background: color-mix(in srgb, var(--surface) 50%, var(--chrome));
+  border-left: 1px solid var(--border);
+  padding: 0 16px 16px;
+}
+.periodic-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "search mode" "cells cells" "legend legend" "help help";
+  padding: clamp(12px, 1.65cqw, 26px);
+  gap: 14px;
+}
+.periodic-main .chem-search-box { grid-area: search; max-width: 415px; }
+.periodic-mode {
+  grid-area: mode;
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--chrome);
+}
+.periodic-mode button { padding: 4px 11px; color: var(--text-muted); }
+.periodic-mode button:hover { color: var(--text); }
+.periodic-mode button[aria-pressed=true] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 4px #0001, 0 0 0 1px var(--border);
+  font-weight: 550;
+}
+@container periodic (width < 880px) {
+  .periodic-layout { flex-direction: column; }
+  .periodic-main { flex: none; }
+  .periodic-inspector { width: 100%; border: none; border-top: 1px solid var(--border); }
+}
+@container periodic (width < 505px) {
+  .periodic-main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "search" "mode" "cells" "legend" "help";
+    gap: 9px;
+    padding: 9px;
+  }
+  .periodic-mode { justify-self: start; flex-wrap: wrap; }
+}
+
+/* Only the 18-column diagram pans in very narrow splits. */
+.periodic-grid-frame {
+  grid-area: cells;
+  position: relative;
+  container: cells / inline-size;
+  overflow-x: auto;
+  padding: 3px;
+}
+.periodic-grid {
+  --gap: clamp(2px, .34cqw, 5px);
+  --cell-height: clamp(42px, min(7.6cqw, (100cqh - 211px - 5cqw) / 9), 90px);
+  min-width: 530px;
+  display: grid;
+  grid-template-columns: 34px repeat(18, minmax(0, 1fr));
+  grid-template-rows: 21px repeat(7, var(--cell-height)) clamp(10px, 1.3cqw, 22px) repeat(2, var(--cell-height));
+  gap: var(--gap);
+  font-variant-numeric: tabular-nums;
+  isolation: isolate;
+}
+.periodic-corner, .periodic-axis, .periodic-series {
+  align-self: center;
+  justify-self: center;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: clamp(11px, 1.3cqw, 14px);
+}
+.periodic-corner { font-size: 9px; line-height: 1.1; justify-self: stretch; }
+.periodic-corner span { display: block; text-align: right; }
+.periodic-corner span + span { text-align: left; }
+.periodic-axis { padding: 2px 4px; border-radius: 4px; }
+.periodic-axis[data-current=true] { color: var(--accent); background: var(--selection); font-weight: 650; }
+.periodic-series { grid-column: 1 / 4; justify-self: end; padding-right: 5px; font-size: 11px; }
+
+button.periodic-cell, .periodic-gap {
+  --chem-ink: var(--heat-ink);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  background: var(--chem-color);
+  color: var(--chem-ink, var(--text));
+  border-radius: clamp(4px, .65cqw, 8px);
+  line-height: 1.05;
+}
+.periodic-gap {
+  grid-column: 4;
+  font-size: clamp(9px, 1.06cqw, 13px);
+  color: var(--text-muted);
+  border: 1px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--chem-color) 60%, var(--surface));
+  gap: 4px;
+}
+.periodic-number {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 clamp(3px, .5cqw, 8px);
+  width: 100%;
+  font-size: clamp(10px, min(1.15cqw, var(--cell-height) * .235), 14px);
+}
+.periodic-symbol {
+  font-size: clamp(15px, min(2.2cqw, var(--cell-height) * .35), 27px);
+  margin: calc(var(--cell-height) * .04) 0;
+  font-weight: 650;
+  letter-spacing: -.025em;
+}
+.periodic-mass { font-size: clamp(10px, min(1.1cqw, var(--cell-height) * .235), 14px); letter-spacing: -.035em; }
+.periodic-number, .periodic-mass { color: var(--chem-ink, color-mix(in srgb, var(--text) 80%, transparent)); }
+.periodic-cell[data-unknown], .periodic-unknown {
+  background: var(--chrome);
+  outline: 1px dashed var(--border-strong);
+  outline-offset: -1px;
+}
+.periodic-cell[data-dim] {
+  background: color-mix(in srgb, var(--chem-color) 20%, var(--surface));
+  --chem-ink: var(--text-muted);
+}
+.periodic-cell:hover { box-shadow: inset 0 0 0 1.5px currentColor; }
+.periodic-cell[data-member] { box-shadow: inset 0 0 0 1px var(--accent); }
+.periodic-cell[data-pinned] { outline: 2px dashed var(--accent); outline-offset: -2px; }
+.periodic-cell[aria-pressed=true] {
+  box-shadow: inset 0 0 0 1px var(--surface);
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.periodic-cell[aria-pressed=true] .periodic-symbol { font-weight: 750; }
+.periodic-grid button:focus-visible { outline: 2px solid var(--text); outline-offset: 0; }
+
+.periodic-preview {
+  grid-area: 2 / 4 / 5 / 14;
+  align-self: center;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: clamp(13px, 2cqw, 36px);
+  max-width: 96%;
+  font-size: clamp(11px, 1.35cqw, 15px);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.periodic-atom { width: min(16cqw, 2.6 * var(--cell-height)); flex-shrink: 0; }
+.periodic-atom text { font-size: 15px; font-weight: 650; }
+.periodic-preview > div { position: relative; }
+.periodic-preview small { position: absolute; bottom: 100%; color: var(--accent); }
+.periodic-preview strong { display: block; font-size: clamp(18px, 2.72cqw, 30px); line-height: 1.3; margin-bottom: 6px; }
+.periodic-preview > div span, .periodic-formula > span:last-child { color: var(--text-muted); font-size: clamp(11px, 1.4cqw, 16px); font-weight: 400; }
+.periodic-formula { flex-direction: column; gap: 6px; overflow: hidden; }
+.periodic-formula .formula-math { max-width: 100%; overflow-x: auto; font-size: 1.5em; color: var(--text); }
+.periodic-legend {
+  grid-area: legend;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.periodic-legend button { padding: 4px; font-size: 12px; }
+.periodic-legend button::before, .periodic-unknown {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--chem-color, var(--chrome));
+}
+.periodic-legend button:hover { background: var(--hover); }
+.periodic-legend button[aria-pressed=true] { color: var(--accent); background: var(--selection); }
+.periodic-ramp { width: 29%; min-width: 100px; height: 11px; background: linear-gradient(90deg, var(--heat-start), var(--heat-end)); border-radius: 4px; }
+.periodic-help { grid-area: help; margin: 0; font-size: 11.5px; text-align: center; color: var(--text-muted); }
+@container cells (width < 780px) {
+  .periodic-mass { font-size: 9.5px; }
+  .periodic-gap { font-size: 8px; }
+  .periodic-atom { width: 15cqw; }
+}
+@container cells (width < 700px) {
+  .periodic-grid:not([data-heat]) .periodic-mass { display: none; }
+  .periodic-number { padding: 0 2px; font-size: 9px; }
+}
+@container cells (width < 605px) {
+  .periodic-grid { --cell-height: 39px; grid-template-columns: 28px repeat(18, minmax(0, 1fr)); }
+  .periodic-gap { overflow-wrap: anywhere; text-align: center; }
+  .periodic-gap svg, .periodic-atom, .periodic-number span { display: none; }
+  .periodic-number { justify-content: center; }
+  .periodic-symbol { font-size: 13px; }
+}
+@container cells (width < 530px) {
+  /* Keep the text inside the visible part of the gap even at the far right. */
+  .periodic-preview {
+    position: sticky;
+    left: 5px;
+    max-width: calc(100cqw - 176px);
+    line-height: 1.35;
+  }
+  .periodic-preview strong { font-size: 15px; }
+  .periodic-preview small { position: static; }
+}
+@container cells (width < 310px) {
+  .periodic-preview { display: none; }
+}
+
+/* Element and formula inspectors, also used by the quick lookup. */
+.chem-details {
+  container: inspector / inline-size;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.chem-details h2, .element-head h3, .element-facts, .element-facts dd { margin: 0; }
+.chem-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.chem-details h2 { font-size: 13px; font-weight: 550; color: var(--text-muted); }
+.element-details {
+  padding-top: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 15px 6px;
+}
+.chem-properties, .chem-write, .element-details > .chem-link { grid-column: 1 / -1; }
+.element-details > .chem-link { justify-self: start; }
+button.chem-pin, .chem-actions button {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  padding: 6px 9px;
+}
+button.chem-pin { grid-area: 1 / 2; }
+button.chem-pin:is(:hover, [aria-pressed=true]), .chem-actions button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.chem-hint { font-size: 12.5px; line-height: 1.6; margin: 10px 0; color: var(--text-muted); }
+.chem-suggestions {
+  grid-area: 2 / 1 / 3 / -1;
+  padding: 9px;
+  background: var(--selection);
+  border-radius: 6px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.chem-suggestions > div { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+.chem-suggestions button { padding: 3px 8px; background: var(--surface); }
+.chem-suggestions button:hover { color: var(--accent); }
+.element-head { display: flex; align-items: center; gap: 13px; margin-bottom: 17px; }
+.element-head h3 { display: flex; flex-wrap: wrap; align-items: baseline; font-size: 20px; margin-bottom: 3px; gap: 7px; }
+.element-head h3 small { color: var(--text-muted); font-size: 14px; font-weight: 450; }
+.element-head > div > span { font-size: 12.5px; color: var(--text-muted); }
+.element-symbol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 60px;
+  height: 65px;
+  background: var(--chem-color);
+  border-radius: 9px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.25;
+}
+.element-symbol strong { font-size: 27px; }
+.element-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-block: 14px;
+  border-block: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.element-stats div + div { padding-left: 12px; border-left: 1px solid var(--border); }
+.element-stats strong {
+  display: block;
+  font-size: clamp(16px, 6.6cqw, 22px);
+  font-weight: 620;
+  color: var(--text);
+  letter-spacing: -.025em;
+  margin-top: 4px;
+}
+.element-facts { display: grid; grid-template-columns: minmax(min-content, auto) minmax(0, 1fr); gap: 13px 8px; padding-top: 17px; align-items: baseline; }
+.element-facts dt, .chem-comparison th, .molar-mass-parts th { color: var(--text-muted); font-weight: 430; }
+.element-facts dd { text-align: right; }
+.chem-details .formula-math {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  padding-inline: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.chem-details .katex { font-size: 1.1em; }
+
+.chem-write { display: flex; flex-direction: column-reverse; gap: 9px; border-top: 1px solid var(--border); padding-top: 13px; margin-top: 2px; }
+.chem-write > span, button.chem-destination { align-self: start; font-size: 12px; color: var(--text-muted); }
+button.chem-destination { padding: 1px 0; max-width: 100%; }
+.chem-destination span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chem-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.chem-actions button { flex: auto; padding: 7px 9px; }
+.chem-actions button:first-child { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.chem-actions button:first-child:hover { filter: brightness(.92); }
+
+.chem-comparison, .molar-mass-parts {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  table-layout: fixed;
+}
+.chem-comparison th, .chem-comparison td { text-align: center; padding: 10px 2px; }
+.chem-comparison th:first-child { width: 34%; text-align: left; font-size: 12px; hyphens: auto; }
+.chem-comparison thead th { vertical-align: bottom; padding-top: 0; }
+.chem-comparison thead th:not(:first-child) { font-weight: 600; font-size: 14px; color: var(--text); }
+.chem-comparison thead th:last-child { color: var(--accent); }
+.chem-comparison .element-symbol { width: 48px; height: 49px; margin: 0 auto 5px; }
+.chem-comparison .element-symbol strong { font-size: 19px; }
+.chem-comparison .katex { font-size: 1em; }
+.chem-comparison .katex-html { white-space: normal; }
+.chem-comparison tr, .molar-mass-parts tr { border-bottom: 1px solid var(--border); }
+.chem-comparison tbody tr:last-child { border: none; }
+
+.molar-mass h2 { padding-top: 16px; }
+.molar-mass-head { display: grid; gap: 6px; margin: 14px 0 16px; }
+.molar-mass-head .formula-math { font-size: 22px; }
+.molar-mass-head strong { color: var(--accent); font-size: 16px; font-weight: 550; }
+.molar-mass-parts th, .molar-mass-parts td { padding: 6px 1px; text-align: center; }
+.molar-mass-parts th:first-child { width: 42%; text-align: left; }
+.molar-mass-parts th:last-child, .molar-mass-parts td:last-child { width: 35%; text-align: right; }
+.molar-mass-parts button { max-width: 100%; justify-content: start; text-align: left; padding: 3px; color: var(--text); }
+.molar-mass-parts button:hover { color: var(--accent); }
+.molar-mass-parts tr[data-current=true] { background: var(--selection); }
+.chem-share { display: block; height: 4px; border-radius: 4px; background: var(--border); margin-top: 3px; overflow: hidden; }
+.chem-share span { display: block; height: 100%; background: var(--accent); }
+.molar-mass .chem-write { border: none; }
+.chem-part { margin-top: 18px; }
+.chem-part .element-head { margin-bottom: 8px; }
+.chem-part .element-symbol { width: 44px; height: 46px; }
+.chem-part .element-symbol strong { font-size: 19px; }
+.chem-part .element-head h3 { font-size: 16px; }
+.chem-part .element-stats { padding-block: 6px; }
+.chem-part .element-stats strong { font-size: 14px; }
+.chem-part .element-facts { gap: 6px; padding: 9px 0; }
+.chem-empty { padding: 30px 6px; line-height: 1.6; text-align: center; }
+.chem-empty p { color: var(--text-muted); }
+
+@container inspector (width < 245px) {
+  .element-details { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  button.chem-pin { grid-area: 2 / 1; justify-self: start; }
+  .chem-suggestions { grid-row: 3; }
+  .element-head, .molar-mass-parts button { flex-wrap: wrap; }
+  .element-stats { grid-template-columns: 1fr; }
+  .element-stats div + div { border: none; padding: 0; }
+  .element-facts { grid-template-columns: 1fr; gap: 4px; }
+  .element-facts dd { text-align: left; margin-bottom: 5px; }
+  .chem-comparison .element-symbol { width: 100%; max-width: 45px; }
+  .chem-comparison .element-symbol strong { font-size: 16px; }
+  .chem-comparison { font-size: 11px; }
+}

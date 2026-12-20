@@ -51,8 +51,8 @@ export interface ChemicalElement {
   symbol: string
   name: { en: string; zh: string }
   /**
-   * The standard atomic weight, in g/mol. For an element with no stable
-   * isotope, the mass number of its longest-lived one: see `standardWeight`.
+   * The standard atomic weight (dimensionless), or a representative isotope's
+   * mass number. The same numerical value is used for molar mass in g/mol.
    */
   mass: number
   /** Whether `mass` is a standard atomic weight, rather than a mass number written in brackets. */
@@ -144,15 +144,18 @@ export function fullConfiguration(configuration: string): string {
   })
 }
 
-/** How many electrons are in the outermost shell and in open d or f subshells: the valence electrons of a main-group element. */
+/** Electrons per principal shell of a neutral atom, including the noble gas core. */
+export function shellCounts(element: ChemicalElement): number[] {
+  const counts: number[] = []
+  for (const [, shell, count] of fullConfiguration(element.configuration).matchAll(/(\d)[spdf](\d+)/g)) {
+    const index = Number(shell) - 1
+    counts[index] = (counts[index] ?? 0) + Number(count)
+  }
+  return counts
+}
+
+/** The valence electrons of a main-group element. */
 export function valenceElectrons(element: ChemicalElement): number | null {
   if (element.block !== 's' && element.block !== 'p') return null
-  const shells = fullConfiguration(element.configuration)
-    .split(' ')
-    .map((part) => /^(\d)([spdf])(\d+)$/.exec(part))
-    .filter((match): match is RegExpExecArray => match !== null)
-  const outer = Math.max(...shells.map((match) => Number(match[1])))
-  return shells
-    .filter((match) => Number(match[1]) === outer && (match[2] === 's' || match[2] === 'p'))
-    .reduce((sum, match) => sum + Number(match[3]), 0)
+  return shellCounts(element).at(-1) ?? null
 }
