@@ -243,6 +243,32 @@ test('keeps a typed bar in its cell, and goes into the table with the arrow keys
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 速度 | c a $v^2$ b |')
 })
 
+test('keeps editing a header while the Markdown parse catches up', async () => {
+  await openNote()
+  await editCell(table().locator('th').first())
+  await page.keyboard.press('End')
+  await page.keyboard.type('|')
+  // Make CodeMirror yield after the first block, before the table.
+  // Its synchronous parse budget is 20 ms. Restore the clock before polling.
+  const restore = await page.evaluateHandle(() => {
+    const now = Date.now
+    let elapsed = 0
+    Date.now = () => now() + (elapsed += 21)
+    return () => { Date.now = now }
+  })
+  try {
+    await page.keyboard.type('x')
+  } finally {
+    await restore.evaluate((reset) => reset())
+    await restore.dispose()
+  }
+  await expect.poll(() => readFile('note.md')).toContain('| 量\\|x | 值 |')
+  await expect(table().locator('th')).toHaveCount(2)
+  await expect(active().locator('.cm-content')).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(active()).toHaveText('速度')
+})
+
 test('Right and Left enter opposite corners of a table and reverse at the edges', async () => {
   await openNote()
   await panel().getByText('above').click()

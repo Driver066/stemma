@@ -1,5 +1,5 @@
 import 'katex/dist/katex.min.css'
-import { syntaxTree } from '@codemirror/language'
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
@@ -548,7 +548,11 @@ function buildBlocks(state: EditorState, marks: boolean): DecorationSet {
     for (const [at, index] of numbers.index) if (at >= from && at < to) found.push([at, numbers.plan.display[index]])
     return found.sort((a, b) => a[0] - b[0]).map(([, tex]) => tex)
   }
-  syntaxTree(state).iterate({
+  // A slow edit can leave the incremental parser before the table.
+  // Give it a chance to reach the active cell before replacing its editor.
+  const tree = syntaxTree(state)
+  const blocks = editing && tree.length < editing.to ? ensureSyntaxTree(state, editing.to, 40) ?? tree : tree
+  blocks.iterate({
     enter(ref) {
       if (ref.name === 'FrontMatter') {
         if (touched(state, ref.from, ref.to)) return false
