@@ -890,7 +890,8 @@ function checkPlainStep(checker: Checker, knowledge: Knowledge, left: Side, righ
     const [standLeft, standRight] = called[0] && called[1] ? [called[0], called[1]] : [plainLeft, plainRight]
     const before = freeSymbols(knowledge, standLeft)
     const after = freeSymbols(knowledge, standRight)
-    if (swapsSymbols(knowledge, before, after)) return skip('symbols')
+    // An exercise asks for an identity even when terms cancel, as in b + c - c = b.
+    if (!checker.strict && swapsSymbols(knowledge, before, after)) return skip('symbols')
     // `A'` where A is given, as `A = x`: its derivative, which is not worked out.
     // Not one worked out above, as `V''(r_c)`.
     const primed = (name: string): boolean => name.endsWith("'") && !primedFacts?.has(name) && knowledge.facts.has(name.replace(/[\s']+$/, ''))
@@ -1092,7 +1093,7 @@ function checkComplexStep(checker: Checker, knowledge: Knowledge, left: Side, ri
   const r = readSide(rightText, applied)
   if (!l || !r) return skip('unreadable', unreadablePart(leftText) ?? unreadablePart(rightText))
   const free = (expr: Expr): Set<string> => new Set([...freeSymbols(knowledge, expr)].map(underBar).filter((name) => name !== 'i'))
-  if (swapsSymbols(knowledge, free(l), free(r))) return skip('symbols')
+  if (!checker.strict && swapsSymbols(knowledge, free(l), free(r))) return skip('symbols')
   if (relation === '\\approx' && free(l).size > 0 && free(r).size > 0) return null
   const tol = checker.strict ? IDENTITY_TOLERANCE : tolerance([left.text, right.text], relation === '\\approx')
   const branch = knowledge.branch ?? PRINCIPAL

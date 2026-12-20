@@ -125,6 +125,17 @@ describe('finding exercises', () => {
 })
 
 describe('checks', () => {
+  it.each([
+    ['x - x', '0', '1'],
+    ['b + c - c', 'b', 'c'],
+    ['z + 2i - z', '2i', '3i']
+  ])('verifies cancellation in %s even when a symbol disappears', (expression, correct, wrong) => {
+    const check = parseCheck('step y = ' + expression)!
+    const holds = (rhs: string) => checkHolds(check, '$y = ' + expression + ' = ' + rhs + '$', '', 'n.md', facts())
+    expect(holds(correct)).toBe(true)
+    expect(holds(wrong)).toBe(false)
+  })
+
   it('requires a new, verified step after the given start of the chain', () => {
     const check = parseCheck('step y = (x+1)^2')!
     const holds = (answer: string) => checkHolds(check, answer, '', 'n.md', facts())
