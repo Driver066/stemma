@@ -1,3 +1,4 @@
+import { alerts } from '../notifications'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useEffect, useRef, useState } from 'react'
@@ -8,7 +9,7 @@ import { baseName } from '../../../shared/paths'
 import { describeError } from '../errors'
 import { saveAttachments } from '../editor/attachments'
 import { addSaver } from '../editor/registry'
-import { diskChanges, notices } from '../fileOps'
+import { diskChanges } from '../fileOps'
 import { t, useLocale } from '../i18n'
 import { workspaceFiles } from '../links/fileIndex'
 import { DrawingCanvas } from './DrawingCanvas'
@@ -141,11 +142,11 @@ export function DrawingPanel({ params, api }: Props) {
         saved()
       } else {
         failed.current = true
-        notices.publish(t('drawing.saveConflict', { file: baseName(target) }))
+        alerts.publish(t('drawing.saveConflict', { file: baseName(target) }))
       }
     } catch (error) {
       failed.current = true
-      notices.publish(t('drawing.saveFailed', { file: baseName(target), error: describeError(error) }))
+      alerts.publish(t('drawing.saveFailed', { file: baseName(target), error: describeError(error) }))
     }
   }
 

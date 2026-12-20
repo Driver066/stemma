@@ -1,3 +1,5 @@
+import { compute } from './feedback'
+import type { Notify } from './feedback'
 import type { MathResult } from '../../../shared/formulas/calculate'
 import { scoped, visibleBefore } from '../../../shared/check/scope'
 import { splitMath } from '../../../shared/check/structure'
@@ -29,7 +31,7 @@ import type { Target } from './symbolic'
  *
  * Messages go to `notify`; `describe` says what a result of numbers means.
  */
-export async function workOut(path: string, notify: (message: string) => void, describe: (result: MathResult) => string | null): Promise<void> {
+export async function workOut(path: string, notify: Notify, describe: (result: MathResult) => string | null): Promise<void> {
   const scope = getSettings().valueScope
   let numeric: ReturnType<typeof evaluateAtCursor> = null
   let target: Target | null = null
@@ -72,6 +74,7 @@ export async function workOut(path: string, notify: (message: string) => void, d
     return
   }
   const { result, known } = found
+  const missing = result.kind === 'failure' && result.reason === 'missing'
   /**
    * Writes what numbers worked out where the command was given, or says why they could not, as the
    * command did before SymPy was asked; not if the formula changed meanwhile.
@@ -82,7 +85,7 @@ export async function workOut(path: string, notify: (message: string) => void, d
         notify(t('symbolic.changed'))
         return null
       }
-      notify(describe(result) ?? '')
+      notify(describe(result) ?? '', missing)
       if (!found.change) return null
       // Where the cursor was, it goes after what is written; where it has gone since, it stays.
       return asResult(state.selection.main.head === head ? found.change : { ...found.change, selection: undefined, scrollIntoView: false })
@@ -115,7 +118,6 @@ export async function workOut(path: string, notify: (message: string) => void, d
     withNumbers()
     return
   }
-  if (!exactWanted) notify(t('symbolic.working'))
   const request: SymbolicRequest = { op: plan.op, exprs: plan.exprs, vars: plan.vars([]), positive }
   if (complex) request.complex = complexSymbols(plan.written ?? plan.symbols).filter((name) => !positive.includes(name))
   if (plan.modulus !== undefined) request.modulus = plan.modulus
@@ -124,7 +126,7 @@ export async function workOut(path: string, notify: (message: string) => void, d
   if (timed) request.coordinates = timed.all
   if (timed?.values) request.timeValues = timed.values
   if (plan.present) request.present = true
-  const answer = await window.stemma.formulas.symbolic(request)
+  const answer = await compute(request)
   if (exactWanted) {
     // An exact form only when there is one, as π/4 for arctan 1, and it is not what was written, as √2.
     // Solutions, as 4 - 2\\sqrt{2} or 4 + 2\\sqrt{2}: exact when no decimal was written.
@@ -139,14 +141,14 @@ export async function workOut(path: string, notify: (message: string) => void, d
     const noSympy = answer.missing || answer.noPython !== undefined
     const numbers = describe(result) ?? ''
     const reason = result.kind === 'failure' ? result.reason : null
-    if (noSympy) notify(reason === 'missing' || reason === 'too-many-unknowns' ? numbers : `${numbers} ${failureMessage(answer)}`)
-    else notify(answer.unsupported ? failureMessage(answer) : numbers)
+    if (noSympy) notify(reason === 'missing' || reason === 'too-many-unknowns' ? numbers : `${numbers} ${failureMessage(answer)}`, missing)
+    else notify(answer.unsupported ? failureMessage(answer) : numbers, !answer.unsupported && missing)
     return
   }
   if (!answer.ok) return
   const written = plan.write(answer, [])
   if ('error' in written) {
-    notify(written.error === 'unchanged' ? (describe(result) ?? '') : t('evaluate.noSolution'))
+    notify(written.error === 'unchanged' ? (describe(result) ?? '') : t('evaluate.noSolution'), written.error === 'unchanged' && missing)
     return
   }
   // Symbols without a value were kept as symbols: said, so that a value can be given them.
@@ -158,7 +160,8 @@ export async function workOut(path: string, notify: (message: string) => void, d
       return null
     }
     const symbols = kept.map(tidyLatex).join(', ')
-    notify(kept.length === 0 ? '' : t(scope === 'section' ? 'evaluate.symbolic.section' : 'evaluate.symbolic', { symbols }))
+    const key = scope === 'section' ? 'evaluate.symbolic.section' : 'evaluate.symbolic'
+    notify(kept.length === 0 ? '' : t(kept.length > 1 ? `${key}.many` : key, { symbols }), kept.length > 0)
     const change = writeChange(state, at, written)
     const { main } = state.selection
     return asResult(main.empty && main.head === at.pos ? change : { ...change, selection: undefined, scrollIntoView: false })

@@ -1,3 +1,5 @@
+import { alerts, resetNotifications } from './notifications'
+import { mathFeedback } from './formulas/feedback'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { MenuCommand, PdfExportResult, WorkspaceInfo } from '../../shared/api'
@@ -107,6 +109,10 @@ import { recordCommand, recordEvent, resetFacts, resetProgress, setFrontFile, se
 /** What came of working out the math at the cursor, for the notice; null when a value went in. */
 function describeResult(result: MathResult): string | null {
   const names = (missing: readonly string[]): string => missing.map(symbolLatex).join(', ')
+  const missing = (symbols: readonly string[], section: boolean): string => {
+    const key = section ? 'evaluate.missing.section' : 'evaluate.missing'
+    return t(symbols.length > 1 ? `${key}.many` : key, { symbols: names(symbols), example: symbolLatex(symbols[0]) })
+  }
   switch (result.kind) {
     case 'value':
     case 'solved':
@@ -127,7 +133,7 @@ function describeResult(result: MathResult): string | null {
     case 'failure':
       switch (result.reason) {
         case 'missing':
-          return t(getSettings().valueScope === 'section' ? 'evaluate.missing.section' : 'evaluate.missing', { symbols: names(result.missing) })
+          return missing(result.missing, getSettings().valueScope === 'section')
         case 'too-many-unknowns':
           return t('evaluate.tooManyUnknowns', { symbols: names(result.missing) })
         case 'unreadable':
@@ -144,7 +150,7 @@ function describeResult(result: MathResult): string | null {
           return t('evaluate.notANumber')
         case 'probability': {
           const { problem } = result
-          if (problem.failure === 'missing') return t('evaluate.missing', { symbols: names(problem.missing) })
+          if (problem.failure === 'missing') return missing(problem.missing, false)
           return t(problem.failure === 'no-distribution' ? 'evaluate.noDistribution' : 'evaluate.badDistribution', { name: symbolLatex(problem.name) })
         }
       }
@@ -277,8 +283,6 @@ export function App() {
   activeTabRef.current = activeTabId
   const workspaceRootRef = useRef<string | null>(null)
   workspaceRootRef.current = workspace?.root ?? null
-  const [notice, setNotice] = useState<string | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
   const workspaceRef = useRef<WorkspaceHandle>(null)
   useEffect(() => setPdfToolsOpener((paths) => workspaceRef.current?.openPdfTools(paths)), [])
   const treeRef = useRef<FileTreeHandle>(null)
@@ -371,7 +375,6 @@ export function App() {
 
   useEffect(() => {
     bindTabs(() => workspaceRef.current)
-    return notices.subscribe(setNotice)
   }, [])
 
   // A timer ended: this window is in front, so it chimes and says so.
@@ -395,23 +398,10 @@ export function App() {
         if (prefs.sound) playChime(alarm.kind === 'countdown' ? 'countdown' : alarm.finished === 'focus' ? 'focus-end' : 'break-end')
         if (alarm.kind === 'pomodoro' && alarm.finished === 'focus') focusEnded.publish(undefined)
         const { title, body } = alarmText(alarm, prefs, t)
-        setNotice(t('timer.alarm.notice', { title, body }))
+        notices.publish(t('timer.alarm.notice', { title, body }))
       }),
     []
   )
-
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const stop = toasts.subscribe((message) => {
-      setToast(message)
-      clearTimeout(timer)
-      timer = setTimeout(() => setToast(null), 4000)
-    })
-    return () => {
-      stop()
-      clearTimeout(timer)
-    }
-  }, [])
 
   useEffect(() => {
     if (!pendingNewFile || !filesShowing) return
@@ -447,14 +437,14 @@ export function App() {
       const leaving = await settleBeforeLeaving()
       if (leaving === null) return
       if (leaving.unsaved.length > 0) {
-        setNotice(t('app.unsavedNotice', { files: leaving.unsaved.map(baseName).join(', ') }))
+        alerts.publish(t('app.unsavedNotice', { files: leaving.unsaved.map(baseName).join(', ') }))
         return
       }
       let info: WorkspaceInfo | null | undefined
       try {
         info = await open()
       } catch (error) {
-        setNotice(t('sandbox.failed', { error: describeError(error) }))
+        notices.publish(t('sandbox.failed', { error: describeError(error) }))
         return
       }
       if (info === undefined) return
@@ -468,7 +458,7 @@ export function App() {
       resetFunctions()
       resetFacts()
       leaveFolderForRecognizer()
-      setNotice(null)
+      resetNotifications.publish()
       setActivePath(null)
       openRecentList(info?.root ?? null)
       // The dialogs' notes belong to the folder that was open.
@@ -525,7 +515,7 @@ export function App() {
     (path: string, newWindow = false) => {
       if (newWindow) {
         void window.stemma.workspace.openRecent(path, true).catch((error: unknown) => {
-          setNotice(t('sandbox.failed', { error: describeError(error) }))
+          notices.publish(t('sandbox.failed', { error: describeError(error) }))
         })
         return Promise.resolve()
       }
@@ -580,7 +570,7 @@ export function App() {
         case 'insert-template': {
           const path = noteTarget()
           if (path && fileKind(path) === 'markdown') setTemplating(path)
-          else if (workspaceRef.current) setNotice(t('templates.noNote'))
+          else if (workspaceRef.current) notices.publish(t('templates.noNote'))
           break
         }
         case 'file-history':
@@ -616,7 +606,7 @@ export function App() {
           const path = noteTarget()
           if (!path) break
           if (fileKind(path) !== 'markdown') {
-            setNotice(t('cjkSpacing.notNote'))
+            notices.publish(t('cjkSpacing.notNote'))
             break
           }
           editDocument(path, (state) => cjkSpacingChange(state))
@@ -633,22 +623,22 @@ export function App() {
             break
           }
           if (!view) {
-            setNotice(t('dict.noEditor'))
+            notices.publish(t('dict.noEditor'))
             break
           }
           if (command === 'read-aloud') {
             void startReading(view).then((result) => {
-              if (result === 'nothing') setNotice(t('readAloud.nothing'))
-              else if (result === 'no-voice') setNotice(t('readAloud.noVoice'))
+              if (result === 'nothing') notices.publish(t('readAloud.nothing'))
+              else if (result === 'no-voice') notices.publish(t('readAloud.noVoice'))
             })
             break
           }
-          if (!(command === 'look-up' ? lookUpWord(view) : showDictionaryCard(view))) setNotice(t('dict.noWord'))
+          if (!(command === 'look-up' ? lookUpWord(view) : showDictionaryCard(view))) notices.publish(t('dict.noWord'))
           break
         }
         case 'save-all':
           void flushAllDocuments().then((unsaved) => {
-            if (unsaved.length > 0) setNotice(t('app.unsavedNotice', { files: unsaved.map(baseName).join(', ') }))
+            if (unsaved.length > 0) alerts.publish(t('app.unsavedNotice', { files: unsaved.map(baseName).join(', ') }))
           })
           break
         case 'toggle-sidebar':
@@ -721,7 +711,7 @@ export function App() {
         case 'evaluate-math': {
           const path = noteTarget()
           if (!path) break
-          void workOut(path, (message) => setNotice(message || null), describeResult)
+          mathFeedback(path, (notify) => workOut(path, notify, describeResult), () => openSettingsAt('math', 'value-scope'))
           break
         }
         case 'toggle-sigfigs': {
@@ -730,7 +720,7 @@ export function App() {
           editDocument(path, (state) => {
             const text = state.doc.toString()
             const on = !countsSignificantFigures(text)
-            setNotice(t(on ? 'sigfigs.on' : 'sigfigs.off'))
+            toasts.publish(t(on ? 'sigfigs.on' : 'sigfigs.off'))
             return { changes: sigfigsChange(text, on) }
           })
           break
@@ -761,7 +751,7 @@ export function App() {
         case 'symbolic-galois': {
           const path = noteTarget()
           if (!path) break
-          void runSymbolic(command.slice('symbolic-'.length) as SymbolicCommand, path, (message) => setNotice(message || null))
+          mathFeedback(path, (notify) => runSymbolic(command.slice('symbolic-'.length) as SymbolicCommand, path, notify))
           break
         }
         case 'cayley-table': {
@@ -769,7 +759,7 @@ export function App() {
           if (!path || fileKind(path) !== 'markdown') break
           editDocument(path, (state) => {
             const { change, problem } = cayleyAtCursor(state)
-            if (problem) setNotice(t(`cayley.${problem}`))
+            if (problem) notices.publish(t(`cayley.${problem}`))
             return change
           })
           break
@@ -778,12 +768,12 @@ export function App() {
           const path = noteTarget()
           // A plot block belongs in a note, never in code.
           if (!path || fileKind(path) !== 'markdown') {
-            if (workspaceRef.current) setNotice(t('plot.notNote'))
+            if (workspaceRef.current) notices.publish(t('plot.notNote'))
             break
           }
           editDocument(path, (state) => {
             const { change, problem } = plotAtCursor(state)
-            if (problem) setNotice(t('plot.nothing'))
+            if (problem) notices.publish(t('plot.nothing'))
             return change
           })
           break
@@ -798,7 +788,7 @@ export function App() {
           break
         }
         case 'clip-web-page':
-          if (!clipFrontTab()) setNotice(t('clip.noTab'))
+          if (!clipFrontTab()) notices.publish(t('clip.noTab'))
           break
         case 'copy-to-draft': {
           const path = workspaceRef.current?.activeFile()
@@ -1072,19 +1062,6 @@ export function App() {
         />
       )}
       {handIn && <ProblemPagesDialog file={handIn.file} problems={handIn.problems} onClose={closeHandIn} />}
-      {notice && (
-        <div className="app-notice" role="alert">
-          <span>{notice}</span>
-          <button type="button" onClick={() => setNotice(null)}>
-            {t('app.dismiss')}
-          </button>
-        </div>
-      )}
-      {toast && (
-        <div className="app-toast" role="status">
-          {toast}
-        </div>
-      )}
       {ready && !workspace && manualAlone && (
         <main className="manual-standalone">
           <ManualView onClose={() => setManualAlone(false)} />

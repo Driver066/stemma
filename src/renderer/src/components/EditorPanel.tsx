@@ -1,3 +1,4 @@
+import { SaveIssue } from './SaveIssue'
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import {
@@ -904,7 +905,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
       data-mode={fileKind(path) === 'markdown' ? mode : undefined}
     >
       {shownSaveState === 'conflict' && (
-        <div className="editor-banner" role="alert">
+        <SaveIssue path={path}>
           <span>{t('editor.conflict')}</span>
           <button type="button" onClick={() => void reloadFromDisk()}>
             {t('editor.reload')}
@@ -912,15 +913,15 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           <button type="button" onClick={() => void documentRef.current?.saver.overwrite()}>
             {t('editor.keepMine')}
           </button>
-        </div>
+        </SaveIssue>
       )}
       {shownSaveState === 'error' && (
-        <div className="editor-banner" role="alert">
+        <SaveIssue path={path}>
           <span>{t('editor.saveFailed', { message: saveError ?? '' })}</span>
           <button type="button" onClick={() => void documentRef.current?.saver.flush()}>
             {t('editor.retry')}
           </button>
-        </div>
+        </SaveIssue>
       )}
       {load.kind === 'failed' && (
         <div className="editor-message">
