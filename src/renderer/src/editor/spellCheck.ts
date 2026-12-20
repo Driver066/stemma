@@ -70,16 +70,24 @@ function actionsFor(finding: SpellFinding): Action[] {
 
 export function spellDiagnostic(finding: SpellFinding): Diagnostic {
   const spelling = finding.kind === 'spelling'
+  const message =
+    spelling && finding.rule === 'SpellCheck'
+      ? t('spell.misspelled', { word: finding.text.trim() })
+      : finding.message.replace(/`([^`]+)`/g, '“$1”')
   const diagnostic: SpellDiagnostic = {
     from: finding.from,
     to: finding.to,
     severity: finding.kind === 'style' ? 'info' : 'warning',
     source: t(spelling ? 'spell.source.spelling' : 'spell.source.grammar'),
     markClass: spelling ? SPELL_MARK : GRAMMAR_MARK,
-    message:
-      spelling && finding.rule === 'SpellCheck'
-        ? t('spell.misspelled', { word: finding.text.trim() })
-        : finding.message.replace(/`([^`]+)`/g, '“$1”'),
+    message,
+    // CodeMirror applies markClass only to the underline. Tag the card even when it has no actions.
+    renderMessage(view) {
+      const span = view.dom.ownerDocument.createElement('span')
+      span.className = spelling ? 'cm-spell-message' : 'cm-grammar-message'
+      span.textContent = message
+      return span
+    },
     actions: actionsFor(finding),
     spellFinding: finding
   }
