@@ -180,8 +180,9 @@ export function reactionDetails(view: EditorView, from: number, to: number): HTM
   return reactionCard(reaction, pos === undefined ? -1 : pos - from, true)
 }
 
-/** What pointing at `pos` shows, if it is in the `\ce{}` of a formula. */
-function chemistryTooltip(view: EditorView, pos: number): Tooltip | null {
+/** An unmarked group can share the hover of a different, marked reaction
+ * in the same typeset formula. Render it once, in the appropriate host. */
+export function unmarkedChemistry(view: EditorView, pos: number, host: 'standalone' | 'diagnostic') {
   let node = syntaxTree(view.state).resolveInner(pos, 1)
   while (node.parent && node.name !== 'InlineMath' && node.name !== 'BlockMath') node = node.parent
   if (node.name !== 'InlineMath' && node.name !== 'BlockMath') return null
@@ -194,15 +195,16 @@ function chemistryTooltip(view: EditorView, pos: number): Tooltip | null {
   const outside = pos <= start || pos >= marks[1].from
   const group = outside ? groups[0] : groups.find((each) => start + each.from <= pos && pos <= start + each.to)
   if (!group) return null
-  // The balance diagnostic renders its own masses. A second hover timer
-  // could show just the masses before the diagnostic was ready. A typeset
-  // formula shows all its diagnostics together, even with multiple groups.
-  let marked = false
+  // A marked group already has its masses in reactionDetails. A second
+  // hover timer could show just the masses before the diagnostic was ready.
+  let groupMarked = false
+  let shareHover = false
   forEachDiagnostic(view.state, (mark, from, to) => {
     if (!(mark as CardDiagnostic).reaction) return
-    if (outside ? from >= start && to <= marks[1].from : from === start + group.from) marked = true
+    if (from === start + group.from) groupMarked = true
+    if (outside && from >= start && to <= marks[1].from) shareHover = true
   })
-  if (marked) return null
+  if (groupMarked || shareHover !== (host === 'diagnostic')) return null
   const offset = outside ? -1 : pos - start - group.from
   const reaction = parseReaction(group.text)
   let dom: HTMLElement | null = null
@@ -213,10 +215,14 @@ function chemistryTooltip(view: EditorView, pos: number): Tooltip | null {
     if (species && !species.electron) dom = speciesCard(species)
   }
   if (!dom) return null
-  const shown = dom
   // Over typeset math the source is hidden, so the card goes where the pointer is.
-  if (outside) return { pos, end: node.to, above: true, create: () => ({ dom: shown }) }
-  return { pos: start + group.from, end: start + group.to, above: true, create: () => ({ dom: shown }) }
+  return outside ? { pos, end: node.to, dom } : { pos: start + group.from, end: start + group.to, dom }
+}
+
+function chemistryTooltip(view: EditorView, pos: number): Tooltip | null {
+  const info = unmarkedChemistry(view, pos, 'standalone')
+  if (!info) return null
+  return { pos: info.pos, end: info.end, above: true, create: () => ({ dom: info.dom }) }
 }
 
 /** Molar masses on pointing at a formula in `\ce{}`. */

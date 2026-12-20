@@ -73,6 +73,18 @@ test('previews and applies the changed counts from typeset chemistry without rep
   await expect.poll(() => readFile('chem.md')).toBe('$\\ce{2H2 + O2 -> 2H2O}$\n\nlast line\n')
 })
 
+test('keeps an unmarked first species with a later balance warning in the same formula', async () => {
+  await openNote('$\\ce{NaCl}\\quad\\ce{H2 + O2 -> H2O}$\n\nlast line\n')
+  await panel().locator('.cm-math-flagged .katex-html > .katex-base').first().hover()
+  const card = panel().locator('.cm-tooltip-lint')
+  await expect(card.locator('.check-reaction mark')).toHaveText(['2', '2'])
+  const salt = card.locator('.cm-chem-card:has(.cm-chem-mass)')
+  await expect(salt).toContainText('58.440 g/mol')
+  await expect(salt.locator('tr')).toHaveCount(2)
+  await card.getByText('Molar masses').click()
+  await expect(card.locator('.cm-chem-masses')).toContainText('18.015 g/mol')
+})
+
 test('shows the molar mass of a formula it is pointed at', async () => {
   await openNote('Water is $\\ce{H2O}$.\n\nlast line\n')
   const box = await panel().locator('.cm-math-inline .katex').first().boundingBox()
