@@ -5,7 +5,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
 import { obsidianSyntax } from '../../src/renderer/src/editor/obsidianSyntax'
-import { mathItems } from '../../src/renderer/src/editor/noteMath'
+import { mathItems, noteValuesAt } from '../../src/renderer/src/editor/noteMath'
 import { checkMath } from '../../src/shared/check/steps'
 import type { Skipped } from '../../src/shared/check/steps'
 import { setMathMacros } from '../../src/shared/mathMacros'
@@ -51,6 +51,44 @@ describe('the math of a note', () => {
     // Quote marks are blanked, so that offsets are the note's.
     const given = items[1]
     expect(doc.slice(given.from, given.from + given.latex.length)).toBe('\n> k = 2\n> ')
+  })
+
+  it('reads only explicit givens from an exercise, including a nested Given', () => {
+    const doc = [
+      '> [!exercise] Try $x > 0$ %%re /x > 0/%%',
+      '> $$',
+      '> y = \\sqrt{x^2} = x',
+      '> $$',
+      '> $a = 5$',
+      '>',
+      '> > [!given]',
+      '> > $b = 3$',
+      '>',
+      '> $a = 7$',
+      '',
+      '> [!given]',
+      '> $c = 4$',
+      '',
+      '$y = \\sqrt{x^2} = x$'
+    ].join('\n')
+    const state = stateOf(doc)
+    expect(mathItems(state).map(({ latex, given }) => [latex, given])).toEqual([
+      ['b = 3', true], ['c = 4', true], ['y = \\sqrt{x^2} = x', false]
+    ])
+    for (const scope of ['section', 'file'] as const) {
+      expect(noteValuesAt(state, doc.lastIndexOf('$y'), scope)).toEqual(new Map([['b', 3], ['c', 4]]))
+    }
+    expect(marked(doc)).toEqual(['negative: x'])
+    expect(marked(doc.replace('> > $b = 3$', '> > $x > 0$'))).toEqual([])
+  })
+
+  it('warns on the square root in both sandbox exercises until the answer assumes positivity', () => {
+    for (const file of ['en/15 Checking working/Exercises - Checking working.md', 'zh-CN/15 核对推导/练习 - 核对推导.md']) {
+      const doc = readFileSync(path.join(__dirname, '../../sandbox', file), 'utf8').replace(/\r\n/g, '\n')
+      const given = '> $x \\in \\mathbb{R}$'
+      expect(marked(doc), file).toContain('negative: x')
+      expect(marked(doc.replace(given, given + '\n> $x > 0$')), file).not.toContain('negative: x')
+    }
   })
 
   it('uses what the headings above a problem defined, but not what a problem beside it did', () => {

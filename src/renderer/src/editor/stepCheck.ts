@@ -2,7 +2,7 @@ import { syntaxTree } from '@codemirror/language'
 import { linter } from '@codemirror/lint'
 import type { Action, Diagnostic } from '@codemirror/lint'
 import { StateEffect, StateField } from '@codemirror/state'
-import type { EditorState, Extension } from '@codemirror/state'
+import type { Extension } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { scoped } from '../../../shared/check/scope'
@@ -19,7 +19,7 @@ import { positiveBefore, readSymbolic } from '../../../shared/symbolic'
 import { t } from '../i18n'
 import type { CardDiagnostic } from './diagnosticCards'
 import { flashRange } from './flash'
-import { BRANCH_MARK, calloutKindOf, HEADING, IGNORE_MARK, macrosChanged, mathItems, quotePrefix, STEP_MARK } from './noteMath'
+import { BRANCH_MARK, calloutKindAt, HEADING, IGNORE_MARK, macrosChanged, mathItems, quotePrefix, STEP_MARK } from './noteMath'
 
 /**
  * Marks the steps of a note's working that look wrong, as found by
@@ -81,70 +81,43 @@ function definitionAction(): Action {
   }
 }
 
-/** The start of the section that holds `pos`: its heading, or null before the first. */
-function headingBefore(state: EditorState, pos: number): SyntaxNode | null {
-  let found: SyntaxNode | null = null
-  syntaxTree(state).iterate({
-    to: pos,
-    enter(ref) {
-      if (HEADING.test(ref.name)) {
-        if (ref.from <= pos) found = ref.node
-        return false
-      }
-      return ref.name === 'Document' ? undefined : false
-    }
-  })
-  return found
-}
-
-/** The first heading after `pos`, or the end of the note. */
-function sectionEnd(state: EditorState, pos: number): number {
-  let end = state.doc.length
-  syntaxTree(state).iterate({
-    from: pos,
-    enter(ref) {
-      if (HEADING.test(ref.name) && ref.from > pos && ref.from < end) end = ref.from
-      return ref.name === 'Document' ? undefined : false
-    }
-  })
-  return end
-}
-
 /**
- * Says in the section's Given callout that `names` are positive, as
- * `$m, M > 0$`, and makes the callout under the heading if there is none.
+ * Put a positive assumption in the answer, never in a prompt or an earlier
+ * exercise. Without an exercise, use the section as before.
  */
 export function assumePositive(view: EditorView, pos: number, names: readonly string[]): void {
   const state = view.state
   const { doc } = state
   const math = `$${names.join(', ')} > 0$`
-  const heading = headingBefore(state, pos)
-  const start = heading ? heading.to : 0
-  const end = sectionEnd(state, pos)
-  let callout: SyntaxNode | null = null
+  let start = 0
+  let givenFrom = -1
+  let givenTo = -1
   syntaxTree(state).iterate({
-    from: start,
-    to: end,
+    to: pos,
     enter(ref) {
-      if (callout) return false
-      if (ref.name === 'Blockquote' && ref.from >= start && ref.to <= pos) {
-        const line = doc.lineAt(ref.from)
-        if (calloutKindOf(line.text.slice(ref.from - line.from)) === 'given') callout = ref.node
-        return false
+      if (ref.name === 'Document') return undefined
+      if (ref.to > pos) return false
+      const kind = ref.name === 'Blockquote' ? calloutKindAt(state, ref.from) : null
+      if (HEADING.test(ref.name) || kind === 'exercise') {
+        start = ref.to
+        givenFrom = -1
+      } else if (kind === 'given' && givenFrom < 0) {
+        givenFrom = ref.from
+        givenTo = ref.to
       }
-      return undefined
+      return false
     }
   })
-  if (callout) {
-    const last = doc.lineAt((callout as SyntaxNode).to)
-    const first = doc.lineAt((callout as SyntaxNode).from)
+  if (givenFrom >= 0) {
+    const last = doc.lineAt(givenTo)
+    const first = doc.lineAt(givenFrom)
     const prefix = quotePrefix(first.text).replace(/[ \t]*$/, ' ')
     view.dispatch({ changes: { from: last.to, insert: `\n${prefix}${math}` }, userEvent: 'input' })
     return
   }
   const block = `> [!given]\n> ${math}`
-  if (heading) {
-    const line = doc.lineAt(heading.to)
+  if (start > 0) {
+    const line = doc.lineAt(start)
     const next = line.number < doc.lines ? doc.line(line.number + 1).text : ''
     view.dispatch({ changes: { from: line.to, insert: `\n\n${block}${next.trim() === '' ? '' : '\n'}` }, userEvent: 'input' })
     return

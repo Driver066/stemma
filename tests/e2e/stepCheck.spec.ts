@@ -83,7 +83,7 @@ test('paints inline checks on the typeset math and explains them before editing'
   const marks = panel().locator('.cm-math-inline.cm-math-flagged')
   await expect(marks).toHaveCount(3)
   await expect(marks.first()).toHaveAttribute('aria-description', /The two sides of this step are not equal/)
-  await expect(marks.nth(1)).toHaveAttribute('aria-description', /only holds when x is positive/)
+  await expect(marks.nth(1)).toHaveAttribute('aria-description', /can fail when x is negative/)
   await expect(marks.last()).toHaveAttribute('aria-description', /choice of branch/)
 
   await marks.first().locator('.katex-html > .katex-base').first().hover()
@@ -128,12 +128,40 @@ test('writes that a symbol is positive into the problem’s Given callout', asyn
   await expect(flagged()).toHaveCount(3)
   await panel().locator('.cm-math-display', { hasText: 'x' }).first().click()
   await hoverMark()
-  await expect(page.locator('.cm-tooltip-lint')).toContainText('only holds when x is positive')
+  await expect(page.locator('.cm-tooltip-lint')).toContainText('can fail when x is negative')
   await page.locator('.cm-tooltip-lint .cm-diagnosticAction', { hasText: 'Assume positive' }).click()
   await expect.poll(() => readFile('hw13.md')).toContain('> [!given]\n> $k := 2$\n> $x > 0$\n')
   await panel().getByText('last line').click()
   await expect(flagged()).toHaveCount(2)
 })
+
+for (const hasGiven of [true, false]) {
+  test(`Assume positive ${hasGiven ? 'updates' : 'creates'} the Given in the current answer`, async () => {
+    const before = [
+      '## Working',
+      '',
+      '> [!given]',
+      '> $M = 3$',
+      '',
+      '> [!exercise] Check the sign %%re /x > 0/%%',
+      '> Explain $\\sqrt{x^2} = x$ and try $x > 0$.',
+      ''
+    ]
+    const answer = ['$$', 'y = \\sqrt{x^2} = x', '$$', '', 'last line']
+    const given = ['> [!given]', '> $x \\in \\mathbb{R}$']
+    await openNote([...before, ...(hasGiven ? [...given, ''] : []), ...answer].join('\n'))
+    await expect(flagged()).toHaveCount(1)
+    await expect(panel().locator('.cm-exercise-badge')).toHaveAttribute('data-state', 'open')
+    await flagged().click()
+    await hoverMark()
+    await page.locator('.cm-tooltip-lint .cm-diagnosticAction', { hasText: 'Assume positive' }).click()
+    const expected = [...before, ...(hasGiven ? given : ['> [!given]']), '> $x > 0$', '', ...answer]
+    await expect.poll(() => readFile('hw13.md')).toBe(expected.join('\n'))
+    await panel().getByText('last line').click()
+    await expect(flagged()).toHaveCount(0)
+    await expect(panel().locator('.cm-exercise-badge')).toHaveAttribute('data-state', 'done')
+  })
+}
 
 const UNITS = [
   '## Problem 3',

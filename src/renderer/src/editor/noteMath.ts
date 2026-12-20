@@ -17,7 +17,8 @@ export const macrosChanged = StateEffect.define<null>()
  */
 
 /** The kind a quote's first line names, as `given` in `> [!given]`, or null. */
-export function calloutKindOf(line: string): string | null {
+export function calloutKindAt(state: EditorState, from: number): string | null {
+  const line = state.sliceDoc(from, state.doc.lineAt(from).to)
   const match = /^[ \t]*>[ \t]?\[!([^\]|]+)/.exec(line)
   return match ? match[1].trim().toLowerCase() : null
 }
@@ -56,8 +57,9 @@ export function mathItems(state: EditorState): MathItem[] {
   /** The sections of the headings above, by level. */
   const open: { level: number; section: number }[] = []
   let section = 0
-  /** The ranges of `[!given]` callouts. */
-  const given: { from: number; to: number }[] = []
+  // Ordinary quotes inherit their context. An explicit Given inside a prompt
+  // supplies conditions even though the surrounding examples are only for display.
+  const quotes: ('given' | 'exercise' | undefined)[] = []
   tree.iterate({
     enter(ref) {
       if (CODE.has(ref.name)) return false
@@ -69,11 +71,12 @@ export function mathItems(state: EditorState): MathItem[] {
         return false
       }
       if (ref.name === 'Blockquote') {
-        const line = doc.lineAt(ref.from)
-        if (calloutKindOf(line.text.slice(ref.from - line.from)) === 'given') given.push({ from: ref.from, to: ref.to })
+        const kind = calloutKindAt(state, ref.from)
+        quotes.push(kind === 'exercise' || kind === 'given' ? kind : quotes.at(-1))
         return undefined
       }
       if (ref.name !== 'InlineMath' && ref.name !== 'BlockMath') return undefined
+      if (quotes.at(-1) === 'exercise') return false
       const marks = ref.node.getChildren('MathMark')
       if (marks.length !== 2) return false
       const from = marks[0].to
@@ -83,11 +86,14 @@ export function mathItems(state: EditorState): MathItem[] {
         from,
         section,
         outer: [0, ...open.map((heading) => heading.section).filter((id) => id !== section)],
-        given: given.some((range) => range.from <= ref.from && ref.to <= range.to),
+        given: quotes.at(-1) === 'given',
         ignored: ignoreRange(state, ref.node) !== null,
         display: ref.name === 'BlockMath' || marks[0].to - marks[0].from === 2
       })
       return false
+    },
+    leave(ref) {
+      if (ref.name === 'Blockquote') quotes.pop()
     }
   })
   return items
