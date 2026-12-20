@@ -185,11 +185,41 @@ describe('checks', () => {
     expect(checkHolds(parseCheck('step ' + simple)!, '$' + simple + ' = 100\\mathrm{cm} \\cdot 2^x$', '', 'n.md', facts())).toBe(true)
   })
 
-  it.each(['(x+1)^2-x^2-2x', '(z+1)^2-z^2-2z+0i', '3((x+1)^2-x^2-2x)/3'])('allows cancellation in %s at large samples', (expression) => {
+  it.each([
+    '(x+1)^2-x^2-2x',
+    '(z+1)^2-z^2-2z+0i',
+    '3((x+1)^2-x^2-2x)/3',
+    '((x+1)^2-x^2-2x)^2',
+    '\\sqrt{(x+1)^2-x^2-2x}'
+  ])('allows cancellation in %s at large samples', (expression) => {
     const check = parseCheck('step y = ' + expression)!
     const holds = (rhs: string) => checkHolds(check, '$y = ' + expression + ' = ' + rhs + '$', '', 'n.md', facts())
     expect(holds('1')).toBe(true)
     expect(holds('1.00001')).toBe(false)
+  })
+
+  it('does not let a large constant swallow a small term', () => {
+    const start = 'y = (x+10^{20})-10^{20}'
+    const check = parseCheck('step ' + start)!
+    const holds = (rhs: string) => checkHolds(check, '$' + start + ' = ' + rhs + '$', '', 'n.md', facts())
+    expect(holds('0')).toBe(false)
+    expect(holds('x')).toBe(true)
+    expect(holds('x+1')).toBe(false)
+    expect(holds('x+0.00000000001')).toBe(false)
+    expect(holds('x+100000000000000000001-10^{20}')).toBe(false)
+    const large = parseCheck('step y = 10^{20} + x')!
+    expect(checkHolds(large, '$y = 10^{20} + x = x + 10^{20}$', '', 'n.md', facts())).toBe(true)
+    expect(checkHolds(large, '$y = 10^{20} + x = 10^{20}$', '', 'n.md', facts())).toBe(false)
+  })
+
+  it('checks the conversion factors and dimensions of complex quantities', () => {
+    const start = 'C = (2+i)\\mathrm{m}'
+    const check = parseCheck('step ' + start)!
+    const holds = (rhs: string) => checkHolds(check, '$' + start + ' = ' + rhs + '$', '', 'n.md', facts())
+    expect(holds('2\\mathrm{m}+i\\mathrm{m}')).toBe(true)
+    expect(holds('(200+100i)\\mathrm{cm}')).toBe(true)
+    expect(holds('2\\mathrm{m}+i\\mathrm{s}')).toBe(false)
+    expect(holds('(2+i)\\mathrm{cm}')).toBe(false)
   })
 
   it.each(['\\sqrt{x}', '\\ln x', '\\sqrt{x-10}', '\\ln(x-10)'])('checks %s where the starting expression is defined', (term) => {

@@ -11,6 +11,7 @@ import type { Branch, Complex, ComplexContext } from './complex'
 import { functionsIn, hasDerivative, namesIn, resolveDerivatives, UnknownDerivative } from './derivatives'
 import type { DerivativeContext } from './derivatives'
 import { isVectorName, random, randomFunction, sampleValues } from './sampling'
+import { sameSample, scalarSample } from './sampleArithmetic'
 import type { Range, Signs } from './sampling'
 import { relationIntent, splitMath } from './structure'
 import { DIMENSIONLESS, sameDimension, scale, times } from '../formulas/unitTable'
@@ -285,7 +286,7 @@ function finite(value: Value): boolean {
 }
 
 /** Whether two values are equal within a relative tolerance; null when they cannot be compared. */
-function equal(left: Value, right: Value, tol: number, absolute = 1e-10): boolean | null {
+function equal(left: Value, right: Value, tol: number): boolean | null {
   if (!finite(left) || !finite(right)) return null
   if (isVector(left) !== isVector(right)) return null
   let distance: number
@@ -297,7 +298,7 @@ function equal(left: Value, right: Value, tol: number, absolute = 1e-10): boolea
   }
   const scale = Math.max(size(left), size(right))
   if (scale > 1e12) return null
-  return distance <= tol * scale + absolute
+  return distance <= tol * scale + 1e-10
 }
 
 /** A claim about the values of some symbols: true, false, or null when it cannot be told at these values. */
@@ -1054,10 +1055,10 @@ function complexSample(random: () => number, branch: Branch, index: number, k: n
 }
 
 /** Whether two complex values are equal within a relative tolerance; null when they cannot be compared. */
-function equalComplex(left: Complex, right: Complex, tol: number, absolute = 1e-10): boolean | null {
+function equalComplex(left: Complex, right: Complex, tol: number): boolean | null {
   const scale = Math.max(modulus(left), modulus(right))
   if (!Number.isFinite(scale) || scale > 1e12) return null
-  return modulus(subtract(left, right)) <= tol * scale + absolute
+  return modulus(subtract(left, right)) <= tol * scale + 1e-10
 }
 
 const showComplex = (value: Complex): SampleValue => (Math.abs(value.im) <= 1e-12 * Math.max(1, Math.abs(value.re)) ? value.re : { ...value })
@@ -1609,39 +1610,11 @@ export function readEquality(latex: string): Expr[] {
   return sides
 }
 
-/** A subtraction can leave a small result whose rounding error is set by much larger terms. */
-function sumMagnitude(expr: Expr, magnitude: (term: Expr) => number): number {
-  if (expr.kind === 'negate') return sumMagnitude(expr.operand, magnitude)
-  if (expr.kind === 'add' || expr.kind === 'subtract') return sumMagnitude(expr.left, magnitude) + sumMagnitude(expr.right, magnitude)
-  if (expr.kind === 'multiply') return sumMagnitude(expr.left, magnitude) * sumMagnitude(expr.right, magnitude)
-  if (expr.kind === 'divide') return sumMagnitude(expr.left, magnitude) / magnitude(expr.right)
-  if (expr.kind === 'call' && ['abs', 're', 'im'].includes(expr.fn)) return sumMagnitude(expr.argument, magnitude)
-  return magnitude(expr)
-}
-
-/** Null for an unusable sample. A possible rounding error cannot earn credit on its own. */
-function checkSample<T>(
-  start: Expr,
-  answers: readonly Expr[],
-  value: (expr: Expr) => T,
-  magnitude: (v: T) => number,
-  compare: (a: T, b: T, tolerance: number, absolute?: number) => boolean | null
-): boolean | null {
-  const expected = value(start)
-  const scale = magnitude(expected)
-  if (!Number.isFinite(scale) || scale > 1e12) return null
-  let certain = true
-  for (const side of answers) {
-    const actual = value(side)
-    const match = compare(expected, actual, 1e-9)
-    if (match === true) continue
-    if (match === null) return false
-    const measure = (term: Expr): number => magnitude(value(term))
-    const roundoff = 8 * Number.EPSILON * (sumMagnitude(start, measure) + sumMagnitude(side, measure))
-    if (!Number.isFinite(roundoff) || !compare(expected, actual, 0, roundoff)) return false
-    certain = false
-  }
-  return certain ? true : null
+/** Conjugation preserves units and the imaginary unit is dimensionless. */
+function forDimensions(expr: Expr): Expr {
+  if (expr.kind !== 'symbol') return mapChildren(expr, forDimensions)
+  const name = underBar(expr.name)
+  return name === 'i' ? { kind: 'number', value: 1 } : { kind: 'symbol', name }
 }
 
 /**
@@ -1676,10 +1649,10 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean
     }
   }
   chain.forEach(inspect)
-  if (hasUnits && !compatibleDimensions(chain, symbols)) return false
-
-  if (complexMath && symbols.some(isVectorName)) return false
   const names = [...new Set(symbols.map(underBar))].filter((name) => name !== 'i')
+  if (hasUnits && !compatibleDimensions(chain.map(forDimensions), names)) return false
+  const vectors = names.some(isVectorName)
+  if (complexMath && vectors) return false
   const complexNames = complexMath ? names.filter((name) => COMPLEX_NAME.test(name) || conjugates.has(name)) : []
   const real = names.filter((name) => !complexNames.includes(name))
   const offsets = complexNames.map(() => next())
@@ -1693,7 +1666,14 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean
         if (typeof value === 'number') values.set(name, value * factor)
         else if (!name.includes('\\hat')) values.set(name, value.map((component) => component * factor))
       }
-      let result: boolean | null
+      if (vectors) {
+        const expected = evaluateValue(start, values)
+        if (!finite(expected) || size(expected) > 1e12) continue
+        if (!answers.every((side) => equal(expected, evaluateValue(side, values), 1e-9) === true)) return false
+        valid++
+        continue
+      }
+      let value = (expr: Expr): Complex => complex(evaluate(expr, values))
       if (complexMath) {
         const inputs = new Map<string, Complex>()
         for (const [name, value] of values) inputs.set(name, complex(value as number))
@@ -1702,12 +1682,15 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean
           inputs.set(name, complex(z.re * factor, z.im * factor))
         }
         const context = { branch: PRINCIPAL, multivalued: false }
-        result = checkSample(start, answers, (expr) => evaluateComplex(expr, inputs, context), modulus, equalComplex)
-      } else {
-        result = checkSample(start, answers, (expr) => evaluateValue(expr, values), size, equal)
+        value = (expr) => evaluateComplex(expr, inputs, context)
       }
-      if (result === false) return false
-      if (result === true) valid++
+      const expected = scalarSample(start, value)
+      if (!expected || (!expected.exact && modulus(expected) > 1e12)) continue
+      for (const side of answers) {
+        const actual = scalarSample(side, value)
+        if (!actual || !sameSample(expected, actual)) return false
+      }
+      valid++
     }
   }
   return valid >= 2
