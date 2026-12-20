@@ -2,6 +2,7 @@ import { ParseError, parseRelation, symbolsIn } from '../formulas/expression'
 import type { Expr } from '../formulas/expression'
 import { DIMENSIONLESS, DimensionError, dimensionOf, formatDimension, parseUnit, sameDimension } from '../formulas/units'
 import type { Dimension } from '../formulas/units'
+import { inherited } from './scope'
 import { AMBIGUOUS_SLASH } from './steps'
 import type { MathItem } from './steps'
 import { plainMath, relationIntent, splitMath } from './structure'
@@ -181,8 +182,7 @@ export function checkUnits(items: readonly MathItem[]): UnitFinding[] {
     if (item.section !== section) {
       known.set(section, units)
       section = item.section
-      const outer = [...(item.outer ?? [0])].reverse().find((id) => known.has(id) && id !== section)
-      units = new Map(outer === undefined ? [] : (known.get(outer) as Units))
+      units = new Map(inherited(known, item))
       last = null
     }
     const declaration = declarationIn(item.latex)

@@ -55,6 +55,7 @@ A step that numbers cannot be put into is skipped: one with derivatives Stemma c
 
 - Math in a `> [!given]` callout is what the problem gives, and is not checked.
 - Math in an `[!exercise]` prompt is for display. Put conditions used in checks and calculations in a Given callout. See [Writing your own](23-exercises.md#writing-your-own).
+- Exercises share the conditions before the first prompt in a section. If you add $x > 0$ in the first answer, the next exercise still tests negative values, even with Whole file selected.
 - `:=` marks a definition, shown as ≔, and is not checked. An `x = …` that looks like a definition gets a faint hint; Make definition turns it into `:=`.
 - After a range such as $x > 0$ or $0 < \theta < \pi/2$, only values in the range are tried.
 - A number given as approximate, as $g \approx 9.8$, is used too; steps that use it only need to hold as closely as it is written.

@@ -31,13 +31,13 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 ## The Markdown draft
 
-> [!exercise] Copy to the Markdown draft %%did copy-to-draft%%
-> Select the paragraph below that starts with "Problem", right-click and choose Copy to Markdown Draft: the scratchpad opens with the problem at the end of the Markdown draft.
-
 Problem: a block of mass $m = 2\,\mathrm{kg}$ slides from rest down a smooth slope of height $h = 5\,\mathrm{m}$. Take $g = 9.8\,\mathrm{m/s^2}$. Find its speed at the bottom.
 
+> [!exercise] Copy to the Markdown draft %%did copy-to-draft%%
+> Select the paragraph above that starts with "Problem", right-click and choose Copy to Markdown Draft: the scratchpad opens with the problem at the end of the Markdown draft.
+
 > [!exercise] Rough work in the draft, back into the note %%re /v = \\sqrt\{2 ?g ?h\} = ?[\d.]+/%%
-> On a new line of the draft type `$v = \sqrt{2gh} =$`, put the cursor before the last `$` and press Cmd+Shift+E: the result is written in the draft. Select that line and press Insert selection into note: it goes onto the empty line below (put the note's cursor there first).
+> Make sure the problem above is in the Markdown draft. On a new line of the draft type `$v = \sqrt{2gh} =$`, put the cursor before the last `$` and press Cmd+Shift+E: the result is written in the draft. Select that line and press Insert selection into note: it goes onto the empty line below (put the note's cursor there first).
 
 ## Arranging the sidebar tabs
 

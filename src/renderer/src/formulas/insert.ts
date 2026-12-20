@@ -150,7 +150,7 @@ export function evaluateAtCursor(
     source = source.slice(next.sides[0].from)
   }
   // Where the formula is, which need not be in mathItems, as a block whose closing $$ is not typed yet.
-  const place = scope === 'file' ? { section: 0 } : placeOf(state, math.from)
+  const place = placeOf(state, math.from, scope)
   const items = scoped(mathItems(state), scope)
   const before = visibleBefore(items, math.from, place).map((item) => item.latex)
   const significant = countsSignificantFigures(state.sliceDoc(0, Math.min(state.doc.length, FRONT_MATTER_READ)))

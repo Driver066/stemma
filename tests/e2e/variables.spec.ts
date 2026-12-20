@@ -29,8 +29,8 @@ const NOTE = [
 const panel = () => page.locator('.variables-panel')
 const entry = (name: string) => panel().locator(`.variables-item[data-name="${name}"]`)
 
-async function openNote(): Promise<void> {
-  await fs.writeFile(path.join(workspace, 'work.md'), NOTE)
+async function openNote(text = NOTE): Promise<void> {
+  await fs.writeFile(path.join(workspace, 'work.md'), text)
   await treeItem('work.md').click()
   await editor('work.md').locator('.cm-content').click()
 }
@@ -66,6 +66,30 @@ test('lists the values, functions and conditions the math at the cursor can use'
   await expect.poll(async () => (await storedSettings()).valueScope).toBe('file')
   await expect(entry('U')).toBeVisible()
   await expect(panel().locator('.variables-scope')).toContainText('The whole file')
+})
+
+test('keeps shared values but leaves each exercise’s assumptions and answers behind', async () => {
+  await openNote([
+    '## Practice', '', '> [!given]', '> $m = 2$', '',
+    '> [!exercise] First %%has one%%', '>', '> > [!given]', '> > $x > 0$', '', '$h = 3$', '', 'first answer', '',
+    '> [!exercise] Second %%has two%%', '', 'second answer', '', '$y = \\sqrt{x^2} = x$'
+  ].join('\n'))
+  await showPanel('variables')
+  await cursorAfter('first answer')
+  await expect(entry('m')).toBeVisible()
+  await expect(entry('h')).toBeVisible()
+  await expect(entry('x > 0')).toBeVisible()
+  await cursorAfter('second answer')
+  await expect(entry('h')).toHaveCount(0)
+  await expect(entry('x > 0')).toHaveCount(0)
+  await expect(entry('m')).toBeVisible()
+  await expect(panel().locator('.variables-scope')).toHaveText(/This section: Practice(?! ›)/)
+  await panel().getByRole('combobox', { name: 'Values to use' }).selectOption('file')
+  await expect(panel().locator('.variables-scope')).toContainText('The whole file')
+  await expect(entry('m')).toBeVisible()
+  await expect(entry('h')).toHaveCount(0)
+  await expect(entry('x > 0')).toHaveCount(0)
+  await expect(editor('work.md').locator('.cm-math-flagged')).toHaveCount(1)
 })
 
 test('goes to where an entry was written, and puts its symbol in at the cursor', async () => {

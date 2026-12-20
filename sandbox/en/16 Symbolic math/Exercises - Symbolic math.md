@@ -71,7 +71,9 @@ $m c^2\left(\frac{1}{\sqrt{1 - v^2/c^2}} - 1\right)$
 $A = \begin{pmatrix} 2 & 1 \\ 1 & 2 \end{pmatrix}$
 
 > [!exercise] Eigenvalues %%did symbolic-eigen%%
-> For the same matrix choose Matrix > Eigenvalues and Eigenvectors.
+> Put the cursor in the matrix below and choose Matrix > Eigenvalues and Eigenvectors.
+
+$A = \begin{pmatrix} 2 & 1 \\ 1 & 2 \end{pmatrix}$
 
 > [!exercise] Equations of motion from a Lagrangian %%did symbolic-lagrange%% %%re /\\ddot\{?\\theta\}? =/%%
 > With the cursor in the pendulum's Lagrangian below, choose Equations of Motion from L…: $\ddot\theta = -\frac{g \sin\theta}{l}$ appears below.

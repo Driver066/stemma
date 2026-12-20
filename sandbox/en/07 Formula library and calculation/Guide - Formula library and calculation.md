@@ -40,6 +40,8 @@ The Constants page of the right sidebar (the atom icon, Ctrl+Cmd+5, on Windows a
 
 The Variables and Assumptions page of the right sidebar (the (x) icon, Ctrl+Cmd+8, on Windows and Linux Ctrl+Shift+8) follows the cursor and lists the values, functions, matrices, units, equations, checks and conditions given before it, by the rules Work Out Result goes by.
 
+In the exercises, put the cursor in the photon energy formula and then move to the next exercise. The Planck constant applies only to the photon problem. Write shared conditions before the first exercise in a section.
+
 > [!example] Try it
 > 1. Open [[Variables practice]] and put the cursor in each of its five problems in turn: the list follows.
 > 2. In Problem 1, see the values worked out under $F$, $a$ and $t$, and the callout's entries marked Given.

@@ -73,7 +73,11 @@ $x = 2$
 Given 
 
 > [!exercise] A photon's energy from constants %%re /E = \\frac\{h c\}\{\\lambda\} = ?3\.97(?:3|29|28[89])\d*\s*\\times\s*10\^\{-19\}/%%
-> The $h$ and $c$ inserted above count as given values. Put the cursor after the equals sign below and press Cmd+Shift+E.
+> This exercise gives you the Planck constant and the speed of light. Put the cursor after the last equals sign in the energy formula and press Cmd+Shift+E.
+>
+> > [!given]
+> > $h = 6.62607015 \times 10^{-34}\,\mathrm{J\,s}$
+> > $c = 299792458\,\mathrm{m/s}$
 
 $\lambda = 500\,\mathrm{nm}$
 
@@ -82,7 +86,7 @@ $E = \frac{h c}{\lambda} =$
 ## Variables and assumptions
 
 > [!exercise] Open variables and assumptions %%event panel:variables%%
-> Press Ctrl+Cmd+8 (Windows and Linux: Ctrl+Shift+8) for the Variables and Assumptions tab. Put the cursor in the section above to see $h$, $c$ and $\lambda$ listed, then on this line, and see the list follow.
+> Press Ctrl+Cmd+8 (Ctrl+Shift+8 on Windows and Linux) to open Variables and Assumptions. Put the cursor in the photon energy formula and find $h$, $c$ and $\lambda$. Move below this prompt. The list drops $c$ and $\lambda$, and $h$ is the height from the start of the note again.
 
 > [!exercise] The values of every problem %%opened Variables practice.md%%
 > Open [[Variables practice]] and put the cursor in each of its five problems in turn, to see the list follow; in problem 4, switch the box to the whole file and back.
@@ -102,6 +106,10 @@ $\frac{E}{m} =$
 
 > [!exercise] Write a check %%re /\\overset\{\?\}\{\\(?:le|ge)\}/u%%
 > Write a check below: `$V(1) \overset{?}{\le} E$`. The Checks group of the Variables and Assumptions page marks it as holding.
+>
+> > [!given]
+> > $E = 1\,\mathrm{J}$
+> > $V(x) = 4\,\mathrm{J} \cdot \left(x^2 - 1\right)^2$
 
 > [!exercise] Always a value %%re /E :=/%%
 > Write `$E := 2\,\mathrm{J}$` below: `:=` always gives a value, whatever the right side uses.

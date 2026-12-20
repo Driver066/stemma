@@ -11,22 +11,31 @@ import type { MathItem } from './steps'
  *   `## Problem 2`; what is written before the first heading counts
  *   everywhere.
  * - `file`: everything earlier in the note.
+ * Both modes exclude the prompts and working of other exercises.
  */
 export const VALUE_SCOPES = ['section', 'file'] as const
 export type ValueScope = (typeof VALUE_SCOPES)[number]
 
-/** `items` as `scope` reads them: with `file`, the whole note is one section. */
+/** Whole file flattens headings, keeping each exercise a child of the shared section. */
+export function filePlace(place: Place): Place {
+  return { section: place.exercise ?? 0 }
+}
+
 export function scoped(items: readonly MathItem[], scope: ValueScope): MathItem[] {
   if (scope === 'section') return [...items]
   return items.map((item) => {
     const { outer: _outer, ...rest } = item
-    return { ...rest, section: 0 }
+    return { ...rest, ...filePlace(item) }
   })
 }
 
 /** Where a place in a note is: its section, and the sections around it, as `MathItem` has them. */
 export interface Place {
+  /** Heading or exercise ID, or 0 before the first heading or exercise. */
   section: number
+  /** The root of this exercise, also on any subheadings in the answer. */
+  exercise?: number
+  /** Enclosing sections, outermost first. Defaults to section 0 alone. */
   outer?: readonly number[]
 }
 
@@ -42,4 +51,14 @@ export function visibleBefore(items: readonly MathItem[], pos: number, place?: P
   const end = place ? pos : (at as MathItem).from
   const sections = new Set([at.section, ...(at.outer ?? [0])])
   return items.filter((item) => item.from < end && sections.has(item.section))
+}
+
+/** Resume a shared section after an exercise, or inherit the closest known ancestor. */
+export function inherited<T>(known: ReadonlyMap<number, T>, place: Place): T | undefined {
+  if (known.has(place.section)) return known.get(place.section)
+  const outer = place.outer ?? [0]
+  for (let i = outer.length - 1; i >= 0; i--) {
+    if (known.has(outer[i])) return known.get(outer[i])
+  }
+  return undefined
 }

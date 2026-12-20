@@ -49,18 +49,21 @@ $k = 2$
 
 ## Checking units
 
+> [!given] For both exercises
+> $[m] = \mathrm{kg}$
+
 > [!exercise] Units that differ %%re /m v\^2 \+ m ?g ?h/%%
 > The Given has the units, and $E$ below is marked, as J and N cannot be added. Put in the missing $h$.
 
 > [!given]
-> $[m] = \mathrm{kg}$, $[v] = \mathrm{m/s}$, $[g] = \mathrm{m/s^2}$, $[h] = \mathrm{m}$
+> $[v] = \mathrm{m/s}$, $[g] = \mathrm{m/s^2}$, $[h] = \mathrm{m}$
 
 $$
 E = \frac12 m v^2 + mg
 $$
 
 > [!exercise] Units of your own %%re /\[F\] = /%% %%re /F = m ?a/%%
-> Write `$[F] = \mathrm{N}$` and `$[a] = \mathrm{m/s^2}$` below, then `$F = m a$`: with the $[m]$ of the last exercise the units agree, and nothing is marked. Change $[F]$ to `\mathrm{J}` to see what happens, then change it back.
+> Write `$[F] = \mathrm{N}$` and `$[a] = \mathrm{m/s^2}$` below, then `$F = m a$`: with the mass unit given at the start of this section the units agree, and nothing is marked. Change $[F]$ to `\mathrm{J}` to see what happens, then change it back.
 
 ## The problems panel
 

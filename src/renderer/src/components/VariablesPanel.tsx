@@ -7,7 +7,7 @@ import type { EditorState, Text } from '@codemirror/state'
 import { problemContext } from '../../../shared/check/context'
 import type { AssumptionEntry, CheckEntry, EquationEntry, FunctionEntry, ProblemContext, ResultEntry, UnitEntry, VariableEntry, Written } from '../../../shared/check/context'
 import { scoped, visibleBefore } from '../../../shared/check/scope'
-import type { Place, ValueScope } from '../../../shared/check/scope'
+import type { ValueScope } from '../../../shared/check/scope'
 import type { MathItem } from '../../../shared/check/steps'
 import { countsSignificantFigures, FRONT_MATTER_READ } from '../../../shared/chemistry/sigfigs'
 import { mathItems, placeOf, sectionHeadings } from '../editor/noteMath'
@@ -65,7 +65,7 @@ export function readingAt(state: EditorState, scope: ValueScope): Reading {
   // In math, what the formula can use: the math before it, as for working out the math at the cursor.
   const math = contextAt(state, head).math
   const pos = math ? math.from : head
-  const place: Place = scope === 'file' ? { section: 0 } : placeOf(state, pos)
+  const place = placeOf(state, pos, scope)
   const visible = visibleBefore(itemsOf(state, scope), pos, place)
   const significant = countsSignificantFigures(state.sliceDoc(0, Math.min(state.doc.length, FRONT_MATTER_READ)))
   const context = problemContext(visible, { significant })
@@ -83,7 +83,7 @@ export function readingAt(state: EditorState, scope: ValueScope): Reading {
   let headings: string[] = []
   if (scope === 'section' && place.section > 0) {
     const titles = sectionHeadings(state, pos)
-    headings = [...(place.outer ?? []), place.section].filter((id) => id > 0).map((id) => titles.get(id) ?? '')
+    headings = [...(place.outer ?? []), place.section].filter((id) => titles.has(id)).map((id) => titles.get(id)!)
   }
   return { context, lines, headings, scope, cursorLine: state.doc.lineAt(head).number }
 }

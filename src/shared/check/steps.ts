@@ -13,6 +13,8 @@ import type { DerivativeContext } from './derivatives'
 import { isVectorName, random, randomFunction, sampleValues } from './sampling'
 import { sameSample, scalarSample } from './sampleArithmetic'
 import type { Range, Signs } from './sampling'
+import { inherited } from './scope'
+import type { Place } from './scope'
 import { relationIntent, splitMath } from './structure'
 import { DIMENSIONLESS, sameDimension, scale, times } from '../formulas/unitTable'
 import type { Dimension } from '../formulas/unitTable'
@@ -35,18 +37,10 @@ import type { Relation, Side, Statement } from './structure'
  */
 
 /** A piece of math in a note. */
-export interface MathItem {
+export interface MathItem extends Place {
   latex: string
   /** Where the math starts in the note. */
   from: number
-  /** The section it is in, counted by headings: 0 before the first heading. */
-  section: number
-  /**
-   * The sections around it, outermost first: those of the headings above
-   * its own of a higher level, as `# HW 13` above `## Problem 2`. What the
-   * working before a heading knows holds under it. Left out: only section 0.
-   */
-  outer?: readonly number[]
   /** In a `[!given]` callout: definitions and assumptions, not working. */
   given: boolean
   /** Marked not to be checked. */
@@ -1737,23 +1731,31 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
   let knowledge = fresh()
   let section = 0
   let last: { side: Side; item: MathItem } | null = null
-  /** Numbers worked out, and the item from which on they are forgotten. */
-  const expiring = new Map<string, { fact: Fact; until: number }>()
+  // Work in an exercise cannot age or replace temporary results in the
+  // shared note. Each exercise starts with the same public history.
+  const shared = { count: 0, expiring: new Map<string, { fact: Fact; until: number }>() }
+  let history = shared
+  let exercise: number | undefined
 
   for (let index = 0; index < items.length; index++) {
     const item = items[index]
+    if (item.exercise !== exercise) {
+      exercise = item.exercise
+      history = exercise === undefined ? shared : { count: shared.count, expiring: new Map(shared.expiring) }
+    }
+    const { expiring } = history
+    const age = history.count++
     if (item.section !== section) {
       known.set(section, knowledge)
       section = item.section
-      const outer = [...(item.outer ?? [0])].reverse().find((id) => known.has(id) && id !== section)
-      const from = outer === undefined ? undefined : known.get(outer)
+      const from = inherited(known, item)
       knowledge = from
         ? { ...from, facts: new Map(from.facts), ranges: new Map(from.ranges), equations: [...from.equations], forgotten: new Set(from.forgotten) }
         : fresh()
       last = null
     }
     for (const [name, { fact, until }] of expiring) {
-      if (index < until) continue
+      if (age < until) continue
       if (knowledge.facts.get(name) === fact) {
         knowledge.facts.delete(name)
         knowledge.forgotten.add(name)
@@ -1933,7 +1935,7 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
         knowledge.facts.set(found.name, found.fact)
         knowledge.forgotten.delete(found.name)
         // A number worked out, as `n = 2` in an example, is soon a name for something else.
-        if (!item.given && !found.definition && symbolsIn(found.fact.expr).length === 0) expiring.set(found.name, { fact: found.fact, until: index + NUMBER_LIFE })
+        if (!item.given && !found.definition && symbolsIn(found.fact.expr).length === 0) expiring.set(found.name, { fact: found.fact, until: age + NUMBER_LIFE })
         else expiring.delete(found.name)
       }
       const equation = checking ? null : equationOf(statement)
