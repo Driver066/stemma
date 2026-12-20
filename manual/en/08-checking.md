@@ -115,7 +115,7 @@ What is not:
 
 Fixing:
 
-- Point at an underline and click a suggestion on the card to replace the text. Spelling cards also offer Add to dictionary. Grammar cards have a blue stripe on the left that matches the underline and a Turn off this kind button.
+- Point at an underline. The stripe on the left of the card matches the underline, red for spelling and blue for grammar. Click a suggestion to replace the text. Spelling cards also offer Add to dictionary and grammar cards offer Turn off this kind.
 - Right-click a marked word: its suggestions come first in the menu (up to six), then Add "…" to Dictionary or Turn Off Suggestions Like This.
 
 ## Turning it off
