@@ -56,7 +56,7 @@ This sentence is important.
 | `setting key = value` | A setting has that value, written as JSON (`"dark"`, `true`, `16`) |
 | `setting-has key text` | A setting written as text or as a list contains the text |
 
-For example, `%%step a = (b + c)^2%%` asks for a formula starting with `a = (b + c)^2`. Both `= b^2 + 2bc + c^2` and `= b^2 + c^2 + 2bc` complete it. Stemma [checks the steps](08-checking.md) by substituting numbers, without using givens from other exercises. Repeating the original expression, deleting the last step or writing a step Stemma cannot check leaves the exercise open. Use `step` for simple algebra. It skips summation, product and integral operators.
+For example, `%%step a = (b + c)^2%%` asks for a formula starting with `a = (b + c)^2`. Both `= b^2 + 2bc + c^2` and `= b^2 + c^2 + 2bc` complete it. Stemma [checks the steps](08-checking.md) by substituting numbers, without using givens from other exercises. Repeating the original expression, deleting the last step or writing a step Stemma cannot check leaves the exercise open. Use `step` for simple algebra. It needs enough reliable numerical samples and consistent units. It skips summations, product operators, integrals and powers of quantities with units when the exponent varies.
 
 Keys, commands, opened files and events count from when the folder was opened. Exercises that share a check can turn green together. A malformed argument or regular expression in a recognized check is flagged beside the title. Unknown keywords are treated as ordinary comments. A callout with only such comments does not count as an exercise.
 

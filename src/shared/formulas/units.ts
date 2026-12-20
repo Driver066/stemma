@@ -281,13 +281,27 @@ function requireSame(left: Affine | null, right: Affine | null, constraints: Con
   if (left && right) constraints.push({ k: times(left.k, right.k, -1), c: times(right.a, left.a, -1), left, right })
 }
 
-function affineOf(expr: Expr, units: UnitTable, unknowns: readonly string[], constraints: Constraint[]): Affine | null {
-  const of = (part: Expr): Affine | null => affineOf(part, units, unknowns, constraints)
+interface UnitSystem {
+  unknowns: readonly string[]
+  constraints: Constraint[]
+  fixedDimensions: boolean
+  none: Affine
+}
+
+function affineOf(expr: Expr, units: UnitTable, system: UnitSystem): Affine | null {
+  const { unknowns, constraints, none } = system
+  const of = (part: Expr): Affine | null => affineOf(part, units, system)
   const same = (left: Affine | null, right: Affine | null): void => requireSame(left, right, constraints)
-  const none: Affine = { a: DIMENSIONLESS, k: unknowns.map(() => 0) }
   const combine = (left: Affine | null, right: Affine | null, sign: number): Affine | null =>
     left && right ? { a: times(left.a, right.a, sign), k: times(left.k, right.k, sign) } : null
   const raise = (base: Affine | null, power: number | null): Affine | null => {
+    // A power that varies between samples can have a fixed dimension
+    // only if its base is dimensionless. Keep that constraint even when
+    // the exponent itself cannot be evaluated yet.
+    if (system.fixedDimensions && power === null) {
+      same(base, none)
+      return none
+    }
     if (base && base.k.every((k) => k === 0) && sameDimension(base.a, DIMENSIONLESS)) return none
     return base && power !== null ? { a: scale(base.a, power), k: scale(base.k, power) } : null
   }
@@ -308,8 +322,12 @@ function affineOf(expr: Expr, units: UnitTable, unknowns: readonly string[], con
       return left ?? right
     }
     case 'multiply':
-    case 'divide':
-      return combine(of(expr.left), of(expr.right), expr.kind === 'multiply' ? 1 : -1)
+    case 'divide': {
+      // A bare zero may have any unit. As the coefficient of a product,
+      // it must not erase an explicit unit such as the metre in 0 m.
+      const factor = (part: Expr): Affine | null => of(part) ?? (system.fixedDimensions ? none : null)
+      return combine(factor(expr.left), factor(expr.right), expr.kind === 'multiply' ? 1 : -1)
+    }
     case 'negate':
       return of(expr.operand)
     case 'factorial':
@@ -321,6 +339,7 @@ function affineOf(expr: Expr, units: UnitTable, unknowns: readonly string[], con
       return raise(base, exponentValue(expr.exponent))
     }
     case 'root': {
+      if (system.fixedDimensions) same(of(expr.index), none)
       const index = exponentValue(expr.index)
       return raise(of(expr.radicand), index === null ? null : 1 / index)
     }
@@ -339,7 +358,7 @@ function affineOf(expr: Expr, units: UnitTable, unknowns: readonly string[], con
       // The index stands for whole numbers in the term, whatever the symbol is outside it.
       const index = expr.index?.kind === 'symbol' && expr.lower && expr.upper ? expr.index.name : null
       const term = index
-        ? affineOf(expr.term, indexed(expr, units), unknowns.map((name) => name === index ? '' : name), constraints)
+        ? affineOf(expr.term, indexed(expr, units), { ...system, unknowns: unknowns.map((name) => name === index ? '' : name) })
         : of(expr.term)
       if (!expr.product) return term
       return raise(term, termCount(expr))
@@ -353,10 +372,15 @@ function affineOf(expr: Expr, units: UnitTable, unknowns: readonly string[], con
   }
 }
 
-function constraintsFor(sides: readonly Expr[], unknowns: readonly string[], units: UnitTable): Constraint[] {
+function constraintsFor(sides: readonly Expr[], unknowns: readonly string[], units: UnitTable, fixedDimensions: boolean): Constraint[] {
   const constraints: Constraint[] = []
-  const affine = sides.map((side) => affineOf(side, units, unknowns, constraints))
-  for (const side of affine.slice(1)) requireSame(affine[0], side, constraints)
+  const none: Affine = { a: DIMENSIONLESS, k: unknowns.map(() => 0) }
+  const system = { unknowns, constraints, fixedDimensions, none }
+  const affine = sides.map((side) => affineOf(side, units, system))
+  const first = fixedDimensions ? affine.find((side) => side !== null) : affine[0]
+  if (first) {
+    for (const side of affine) if (side !== first) requireSame(first, side, constraints)
+  }
   return constraints
 }
 
@@ -365,7 +389,7 @@ export function compatibleDimensions(sides: readonly Expr[], unknowns: readonly 
   // Eliminate each pivot from subsequent constraints. Unfixed dimensions
   // are fine, but a row with no unknowns left must have equal units.
   const pivots = new Map<number, { k: readonly number[]; c: Dimension }>()
-  for (let { k, c } of constraintsFor(sides, unknowns, new Map())) {
+  for (let { k, c } of constraintsFor(sides, unknowns, new Map(), true)) {
     for (const [column, pivot] of pivots) {
       const factor = k[column]
       if (!factor) continue
@@ -389,7 +413,7 @@ export function compatibleDimensions(sides: readonly Expr[], unknowns: readonly 
  * DimensionError when no unit would do, as in `x = 2\,\mathrm{s} + 3\,\mathrm{m}`.
  */
 export function unitOfSymbol(sides: readonly Expr[], unknown: string, units: UnitTable): Dimension | null {
-  const constraints = constraintsFor(sides, [unknown], units)
+  const constraints = constraintsFor(sides, [unknown], units, false)
   const fixing = constraints.find((constraint) => Math.abs(constraint.k[0]) > 1e-9)
   const dimension = fixing ? fixing.c.map((value) => Number((value / fixing.k[0]).toFixed(9)) || 0) : null
   for (const constraint of constraints) {

@@ -285,7 +285,7 @@ function finite(value: Value): boolean {
 }
 
 /** Whether two values are equal within a relative tolerance; null when they cannot be compared. */
-function equal(left: Value, right: Value, tol: number): boolean | null {
+function equal(left: Value, right: Value, tol: number, absolute = 1e-10): boolean | null {
   if (!finite(left) || !finite(right)) return null
   if (isVector(left) !== isVector(right)) return null
   let distance: number
@@ -297,7 +297,7 @@ function equal(left: Value, right: Value, tol: number): boolean | null {
   }
   const scale = Math.max(size(left), size(right))
   if (scale > 1e12) return null
-  return distance <= tol * scale + 1e-10
+  return distance <= tol * scale + absolute
 }
 
 /** A claim about the values of some symbols: true, false, or null when it cannot be told at these values. */
@@ -1054,10 +1054,10 @@ function complexSample(random: () => number, branch: Branch, index: number, k: n
 }
 
 /** Whether two complex values are equal within a relative tolerance; null when they cannot be compared. */
-function equalComplex(left: Complex, right: Complex, tol: number): boolean | null {
+function equalComplex(left: Complex, right: Complex, tol: number, absolute = 1e-10): boolean | null {
   const scale = Math.max(modulus(left), modulus(right))
   if (!Number.isFinite(scale) || scale > 1e12) return null
-  return modulus(subtract(left, right)) <= tol * scale + 1e-10
+  return modulus(subtract(left, right)) <= tol * scale + absolute
 }
 
 const showComplex = (value: Complex): SampleValue => (Math.abs(value.im) <= 1e-12 * Math.max(1, Math.abs(value.re)) ? value.re : { ...value })
@@ -1609,9 +1609,44 @@ export function readEquality(latex: string): Expr[] {
   return sides
 }
 
+/** A subtraction can leave a small result whose rounding error is set by much larger terms. */
+function sumMagnitude(expr: Expr, magnitude: (term: Expr) => number): number {
+  if (expr.kind === 'negate') return sumMagnitude(expr.operand, magnitude)
+  if (expr.kind === 'add' || expr.kind === 'subtract') return sumMagnitude(expr.left, magnitude) + sumMagnitude(expr.right, magnitude)
+  if (expr.kind === 'multiply') return sumMagnitude(expr.left, magnitude) * sumMagnitude(expr.right, magnitude)
+  if (expr.kind === 'divide') return sumMagnitude(expr.left, magnitude) / magnitude(expr.right)
+  if (expr.kind === 'call' && ['abs', 're', 'im'].includes(expr.fn)) return sumMagnitude(expr.argument, magnitude)
+  return magnitude(expr)
+}
+
+/** Null for an unusable sample. A possible rounding error cannot earn credit on its own. */
+function checkSample<T>(
+  start: Expr,
+  answers: readonly Expr[],
+  value: (expr: Expr) => T,
+  magnitude: (v: T) => number,
+  compare: (a: T, b: T, tolerance: number, absolute?: number) => boolean | null
+): boolean | null {
+  const expected = value(start)
+  const scale = magnitude(expected)
+  if (!Number.isFinite(scale) || scale > 1e12) return null
+  let certain = true
+  for (const side of answers) {
+    const actual = value(side)
+    const match = compare(expected, actual, 1e-9)
+    if (match === true) continue
+    if (match === null) return false
+    const measure = (term: Expr): number => magnitude(value(term))
+    const roundoff = 8 * Number.EPSILON * (sumMagnitude(start, measure) + sumMagnitude(side, measure))
+    if (!Number.isFinite(roundoff) || !compare(expected, actual, 0, roundoff)) return false
+    certain = false
+  }
+  return certain ? true : null
+}
+
 /**
  * Grade new steps independently of other exercises. Use the step checker's
- * evaluators and samples. Require agreement at every sampled point in the
+ * evaluators and samples. Require agreement at every reliable point in the
  * original domain, without rounding to the precision of a typed decimal.
  */
 export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean {
@@ -1619,7 +1654,6 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean
   if (!start || !answers.length) return false
   const symbols = [...new Set(chain.flatMap((side) => symbolsIn(side)))]
   const next = random(hashOf(JSON.stringify(start)))
-  const tol = 1e-9
   const ranges = new Map<string, Range>()
   const conjugates = new Set(symbols.map(conjugated).filter((name): name is string => name !== null))
   // Inspect the entire chain, including the givens. A principal function
@@ -1659,6 +1693,7 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean
         if (typeof value === 'number') values.set(name, value * factor)
         else if (!name.includes('\\hat')) values.set(name, value.map((component) => component * factor))
       }
+      let result: boolean | null
       if (complexMath) {
         const inputs = new Map<string, Complex>()
         for (const [name, value] of values) inputs.set(name, complex(value as number))
@@ -1667,16 +1702,12 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean
           inputs.set(name, complex(z.re * factor, z.im * factor))
         }
         const context = { branch: PRINCIPAL, multivalued: false }
-        const expected = evaluateComplex(start, inputs, context)
-        const magnitude = modulus(expected)
-        if (!Number.isFinite(magnitude) || magnitude > 1e12) continue
-        if (!answers.every((side) => equalComplex(expected, evaluateComplex(side, inputs, context), tol) === true)) return false
+        result = checkSample(start, answers, (expr) => evaluateComplex(expr, inputs, context), modulus, equalComplex)
       } else {
-        const expected = evaluateValue(start, values)
-        if (!finite(expected) || size(expected) > 1e12) continue
-        if (!answers.every((side) => equal(expected, evaluateValue(side, values), tol) === true)) return false
+        result = checkSample(start, answers, (expr) => evaluateValue(expr, values), size, equal)
       }
-      valid++
+      if (result === false) return false
+      if (result === true) valid++
     }
   }
   return valid >= 2

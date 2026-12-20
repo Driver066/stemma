@@ -174,6 +174,22 @@ describe('checks', () => {
     expect(holds('xy + 1\\mathrm{m} + 1\\mathrm{m}', 'yx + 2\\mathrm{s}')).toBe(false)
     expect(holds('xy + 1\\mathrm{m}', 'xy + 1\\mathrm{m} + (yx - yx)\\mathrm{s}')).toBe(false)
     expect(holds('0', '1\\mathrm{m} - 1\\mathrm{m} = 1\\mathrm{s} - 1\\mathrm{s}')).toBe(false)
+    expect(holds('0\\mathrm{m}', '0\\mathrm{s}')).toBe(false)
+  })
+
+  it('does not drop units raised to a symbolic power', () => {
+    const start = 'd = (1\\mathrm{m})^x'
+    const check = parseCheck('step ' + start)!
+    expect(checkHolds(check, '$' + start + ' = (1\\mathrm{s})^x$', '', 'n.md', facts())).toBe(false)
+    const simple = 'd = 2^x\\mathrm{m}'
+    expect(checkHolds(parseCheck('step ' + simple)!, '$' + simple + ' = 100\\mathrm{cm} \\cdot 2^x$', '', 'n.md', facts())).toBe(true)
+  })
+
+  it.each(['(x+1)^2-x^2-2x', '(z+1)^2-z^2-2z+0i', '3((x+1)^2-x^2-2x)/3'])('allows cancellation in %s at large samples', (expression) => {
+    const check = parseCheck('step y = ' + expression)!
+    const holds = (rhs: string) => checkHolds(check, '$y = ' + expression + ' = ' + rhs + '$', '', 'n.md', facts())
+    expect(holds('1')).toBe(true)
+    expect(holds('1.00001')).toBe(false)
   })
 
   it.each(['\\sqrt{x}', '\\ln x', '\\sqrt{x-10}', '\\ln(x-10)'])('checks %s where the starting expression is defined', (term) => {
