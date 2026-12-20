@@ -1,8 +1,13 @@
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
-import type { EditorState } from '@codemirror/state'
+import { DocInput, ensureSyntaxTree, syntaxTree } from '@codemirror/language'
+import type { EditorState, Text } from '@codemirror/state'
+import { NodeProp } from '@lezer/common'
 import type { SyntaxNode, Tree } from '@lezer/common'
+import { parser as cppParser } from '@lezer/cpp'
+import { parser as pythonParser } from '@lezer/python'
 import { commentMasks, hasWords, makePiece } from '../../../shared/spell/prose'
 import type { Mask, PieceMode, ProsePiece } from '../../../shared/spell/prose'
+import { isDocLiteral } from '../editor/docstring'
+import { codeLanguage } from '../editor/languages'
 
 /**
  * The text of a note, or of the comments of code, that the spelling and
@@ -14,7 +19,6 @@ import type { Mask, PieceMode, ProsePiece } from '../../../shared/spell/prose'
 /** Blocks of a note that are not prose at all. */
 const SKIPPED_BLOCKS = new Set([
   'FrontMatter',
-  'FencedCode',
   'CodeBlock',
   'BlockMath',
   'HTMLBlock',
@@ -106,11 +110,15 @@ export function lineMasks(text: string): Mask[] {
 }
 
 /** The pieces of a note to check. */
-export function notePieces(state: EditorState): ProsePiece[] {
+export function notePieces(state: EditorState, checkComments = true): ProsePiece[] {
   const pieces: ProsePiece[] = []
   const doc = state.doc
   treeOf(state).iterate({
     enter(node) {
+      if (node.name === 'FencedCode') {
+        if (checkComments) fencedComments(doc, node.node, pieces)
+        return false
+      }
       if (SKIPPED_BLOCKS.has(node.name)) return false
       const mode = TEXT_BLOCKS[node.name]
       if (mode === undefined) return true
@@ -132,63 +140,76 @@ const COMMENTS = new Set(['Comment', 'LineComment', 'BlockComment'])
 /** Kinds of nodes that name something in code: the words of these are not misspelled in its comments. */
 const NAMES = /Name$|Identifier$|^Identifier/
 
-/** The comments and docstrings of code, and the names its code uses. */
-export interface CodePieces {
-  pieces: ProsePiece[]
-  known: Set<string>
-}
-
-/** Whether a Python string node is a docstring: a string standing alone as a statement. */
-function isDocstring(node: SyntaxNode): boolean {
-  const parent = node.parent
-  return parent !== null && parent.name === 'ExpressionStatement' && parent.firstChild?.name === 'String' && parent.firstChild.nextSibling === null
+/** Read the same ranges as the highlighter, even inside a list or blockquote. */
+function fencedComments(doc: Text, fence: SyntaxNode, pieces: ProsePiece[]): void {
+  const info = fence.getChild('CodeInfo')
+  if (!info) return
+  const language = codeLanguage(doc.sliceString(info.from, info.to))?.name
+  if (language !== 'python' && language !== 'cpp') return
+  const ranges = fence.getChildren('CodeText')
+  if (!ranges.length) return
+  // A notebook cell can be checked before the highlighter has loaded its parser.
+  const parser = language === 'python' ? pythonParser : cppParser
+  const mounted = fence.prop(NodeProp.mounted)?.tree
+  const base = ranges[0].from
+  const tree = mounted?.type.name === parser.topNode.name && mounted.length === ranges[ranges.length - 1].to - base
+    ? mounted
+    : parser.parse(new DocInput(doc), [], ranges)
+  collectComments(doc, tree, language, base, pieces)
 }
 
 /** The pieces of code to check: its comments, and in Python its docstrings, for spelling alone. */
-export function codePieces(state: EditorState, language: 'python' | 'cpp'): CodePieces {
+export function codePieces(state: EditorState, language: 'python' | 'cpp'): ProsePiece[] {
   const pieces: ProsePiece[] = []
+  collectComments(state.doc, treeOf(state), language, 0, pieces)
+  return pieces
+}
+
+/** Share names within one file, cell or fence, never with surrounding prose or other fences. */
+function collectComments(doc: Text, tree: Tree, language: 'python' | 'cpp', base: number, pieces: ProsePiece[]): void {
   const known = new Set<string>()
-  const doc = state.doc
   // Comments that follow one another line by line are read as one.
   let run: { from: number; to: number } | null = null
   const flush = (): void => {
     if (!run) return
     const text = doc.sliceString(run.from, run.to)
     const piece = makePiece(text, run.from, commentMasks(text, language), 'words')
-    if (hasWords(piece)) pieces.push(piece)
+    if (hasWords(piece)) pieces.push({ ...piece, known })
     run = null
   }
-  treeOf(state).iterate({
+  tree.iterate({
     enter(node) {
+      const from = base + node.from
+      const to = base + node.to
       if (COMMENTS.has(node.name)) {
-        const between = run ? doc.sliceString(run.to, node.from) : ''
-        if (run && /^[ \t]*\n[ \t]*$/.test(between)) run.to = node.to
+        const between = run ? doc.sliceString(run.to, from) : ''
+        if (run && /^[ \t]*\n[ \t]*$/.test(between)) run.to = to
         else {
           flush()
-          run = { from: node.from, to: node.to }
+          run = { from, to }
         }
         return false
       }
-      if (language === 'python' && node.name === 'String' && isDocstring(node.node)) {
+      if (language === 'python' && node.name === 'String' && isDocLiteral(node.node)) {
         flush()
-        const text = doc.sliceString(node.from, node.to)
-        const open = /^[rRuUbBfF]*("""|'''|"|')/.exec(text)
-        const quote = open?.[1] ?? '"'
-        const masks: Mask[] = [{ from: 0, to: open ? open[0].length : 0 }]
-        if (text.endsWith(quote) && text.length >= (open?.[0].length ?? 0) + quote.length) {
+        const text = doc.sliceString(from, to)
+        const open = /^[rRuU]?("""|'''|"|')/.exec(text)
+        if (!open) return false
+        const quote = open[1]
+        const masks: Mask[] = [{ from: 0, to: open[0].length }]
+        if (text.endsWith(quote) && text.length >= open[0].length + quote.length) {
           masks.push({ from: text.length - quote.length, to: text.length })
         }
         masks.push(...commentMasks(text, language))
-        const piece = makePiece(text, node.from, masks, 'words')
-        if (hasWords(piece)) pieces.push(piece)
+        const piece = makePiece(text, from, masks, 'words')
+        if (hasWords(piece)) pieces.push({ ...piece, known })
         return false
       }
-      if (NAMES.test(node.name) && node.to - node.from <= 64) {
-        for (const word of doc.sliceString(node.from, node.to).split(/[^A-Za-z]+/)) if (word) known.add(word.toLowerCase())
+      if (NAMES.test(node.name) && to - from <= 64) {
+        for (const word of doc.sliceString(from, to).split(/[^A-Za-z]+/)) if (word) known.add(word.toLowerCase())
       }
       return true
     }
   })
   flush()
-  return { pieces, known }
 }

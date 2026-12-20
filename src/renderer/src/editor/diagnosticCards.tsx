@@ -16,6 +16,14 @@ export interface CardDiagnostic extends Diagnostic {
   change?: string
 }
 
+// Refresh the card if a proposed fix changes, even when the message stays the same.
+export function markKey(mark: CardDiagnostic, from: number, to: number): string {
+  return JSON.stringify([
+    from, to, mark.source, mark.severity, mark.message, mark.spellFinding,
+    mark.reaction?.balanced, mark.change, mark.actions?.map((action) => action.name)
+  ])
+}
+
 const FIRST_SUGGESTIONS = 3
 const severityIcons = { error: CircleX, warning: TriangleAlert, info: Info, hint: Lightbulb }
 

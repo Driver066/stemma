@@ -16,7 +16,10 @@ The math $\frac{\partial f}{\partial x}$, the inline code `np.gradiant(f)`, the 
 
 None of these is marked: the adjoint of $T$ is self-adjoint, so its eigenvalues are real. Lipschitz continuity gives a unique solution by Picard iteration. Sturm–Liouville theory, the indicial equation and a monic polynomial; linear functionals and equalities that hold pointwise. Thm 2 holds iff the matrix is in RREF, and WLOG det is nonzero. Equipotential surfaces, a monatomic gas and its macrostates; Markovnikov addition to an alkene, an enolate in the aldol reaction; kwargs and a dataframe in pandas. A slip in one of them, as adjiont, is still marked.
 
+## Comments in code blocks
+
 ```python
-# Code blocks are not checked either: speling
-x = 1
+# Check the speling here.
+#np.mean(x)
+label = "speling"
 ```

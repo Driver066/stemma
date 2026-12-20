@@ -1,5 +1,5 @@
 import { forEachDiagnostic, linter } from '@codemirror/lint'
-import type { Action } from '@codemirror/lint'
+import type { Action, Diagnostic } from '@codemirror/lint'
 import { StateEffect } from '@codemirror/state'
 import type { EditorState, Extension } from '@codemirror/state'
 import { ViewPlugin } from '@codemirror/view'
@@ -8,7 +8,7 @@ import type { SpellFinding } from '../../../shared/spell/prose'
 import type { Settings } from '../../../shared/settings'
 import { getLocale, t } from '../i18n'
 import { harperMessage } from '../../../shared/spell/messages'
-import type { CardDiagnostic } from './diagnosticCards'
+import { markKey, type CardDiagnostic } from './diagnosticCards'
 import { getSettings, subscribeSettings, updateSettings } from '../settings'
 import { findSpelling } from '../spell/check'
 import type { SpellTarget } from '../spell/check'
@@ -122,6 +122,22 @@ const followSettings = ViewPlugin.fromClass(
   }
 )
 
+/**
+ * CodeMirror looks up the diagnostic by identity when a card's button is
+ * pressed. If a code check refreshes the marks while a spelling card is
+ * open, keep the same object for each unchanged finding so its buttons work.
+ */
+function spellingMarks(state: EditorState, findings: SpellFinding[]): Diagnostic[] {
+  const previous = new Map<string, Diagnostic>()
+  forEachDiagnostic(state, (mark, from, to) => {
+    if ((mark as CardDiagnostic).spellFinding && mark.from === from && mark.to === to) previous.set(markKey(mark, from, to), mark)
+  })
+  return findings.map((finding) => {
+    const mark = spellDiagnostic(finding)
+    return previous.get(markKey(mark, mark.from, mark.to)) ?? mark
+  })
+}
+
 /** The check in the editor of a note, a notebook's text cell, or code. */
 export function spellCheck(target: SpellTarget): Extension {
   return [
@@ -130,7 +146,7 @@ export function spellCheck(target: SpellTarget): Extension {
       async (view) => {
         const findings = await findSpelling(view.state, target, getSettings())
         // A code file's marks from its language server stay, since these replace every mark.
-        return [...findings.map(spellDiagnostic), ...serverMarksNow(view.state)]
+        return [...spellingMarks(view.state, findings), ...serverMarksNow(view.state)]
       },
       {
         delay: 700,

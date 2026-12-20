@@ -80,6 +80,21 @@ describe('what of a note is checked', () => {
     expect(pieces.every((piece) => piece.mode === 'words')).toBe(true)
   })
 
+  it('checks only labeled Python and C/C++ fences when comment checking is on', () => {
+    const doc = [
+      'Paragraph', '',
+      '```', '# unknown', '```',
+      '```text', '// ignored', '```',
+      '```python3', 'b"ignored"', 's = "# ignored"', '"ignored"', '# x = f(badname)', '```',
+      '~~~{.Python .numberLines}', 'def f():', '    """Return a value."""', '    return 1 # useful', '~~~',
+      '```c', 'int x = 1; /* two words */', '```',
+      '```cpp', 'const char *s = "// ignored";', '// open fence'
+    ].join('\n')
+    const state = noteState(doc)
+    expect(texts(notePieces(state, false))).toEqual(['Paragraph'])
+    expect(texts(notePieces(state))).toEqual(['Paragraph', 'Return a value.', 'useful', 'two words', 'open fence'])
+  })
+
   it('blanks out names that look like code, acronyms, addresses and tags', () => {
     const text = 'Call fooBar with n_samples, np.array, ODE and #todo at www.exmaple.com or me@exmaple.com, and/or src/main.ts.'
     const masked = codeLikeMasks(text).map((mask) => text.slice(mask.from, mask.to))
@@ -95,19 +110,20 @@ describe('what of code is checked', () => {
       'def moving_average(values, window):',
       '    """Return the averge over each windw."""',
       '    label = "speling in a string"',
+      '    "just a strng expression"',
       '    # x = moving_average(values, 3)',
       '    return values'
     ].join('\n')
-    const { pieces, known } = codePieces(codeState(doc, 'python'), 'python')
+    const pieces = codePieces(codeState(doc, 'python'), 'python')
     expect(texts(pieces)).toEqual(['Compute the moving averge', 'Return the averge over each windw.'])
     expect(pieces.every((piece) => piece.mode === 'words')).toBe(true)
-    expect(known.has('window')).toBe(true)
-    expect(known.has('moving')).toBe(true)
+    expect(pieces[0].known?.has('window')).toBe(true)
+    expect(pieces[0].known?.has('moving')).toBe(true)
   })
 
   it('reads C++ line and block comments, with their marks blanked out', () => {
     const doc = ['// Add two nubmers', 'int add(int a, int b) { return a + b; }', '/* A blok', ' * comment */'].join('\n')
-    expect(texts(codePieces(codeState(doc, 'cpp'), 'cpp').pieces)).toEqual(['Add two nubmers', 'A blok comment'])
+    expect(texts(codePieces(codeState(doc, 'cpp'), 'cpp'))).toEqual(['Add two nubmers', 'A blok comment'])
   })
 
   it('tells code in a comment from words', () => {
@@ -116,6 +132,24 @@ describe('what of code is checked', () => {
     expect(looksLikeCode('return a + b;')).toBe(true)
     expect(looksLikeCode('Compute the moving average')).toBe(false)
     expect(looksLikeCode('TODO: handle the empty case')).toBe(false)
+  })
+
+  it('keeps prose around calls and inline code, skipping commented-out statements', () => {
+    const python = codeState([
+      '# Calculate the averge using np.mean(values)',
+      '# and check `badname = 3` here',
+      '# result = mean(badname)',
+      '# >>> print(badname)'
+    ].join('\n'), 'python')
+    expect(texts(codePieces(python, 'python'))).toEqual(['Calculate the averge using and check here'])
+    const cpp = codeState('/* Use std::abs(f(badname)) for the distnace. */\n// int badname = 0;', 'cpp')
+    expect(texts(codePieces(cpp, 'cpp'))).toEqual(['Use for the distnace.'])
+  })
+
+  it('skips commented calls with or without a space after the comment marker', () => {
+    const code = ['#np.mean(x)', '# np.mean(x)', '#np.meen(mispeld)', '# 用 np.mean(x) 算 averge'].join('\n')
+    expect(texts(codePieces(codeState(code, 'python'), 'python'))).toEqual(['averge'])
+    expect(texts(notePieces(noteState('```python\n' + code + '\n```')))).toEqual(['averge'])
   })
 })
 
@@ -268,15 +302,38 @@ describe('the check with Harper', () => {
     expect(findings.map((finding) => doc.slice(finding.from, finding.to))).toEqual(['speling'])
   })
 
+  it('keeps names local to each fence and spelling offsets in the original document', async () => {
+    const doc = [
+      'The averge is low.', '',
+      '```py title="demo.py"', '# We has an averge.', 'averge = "speling"', '```', '',
+      '> 1. ~~~PYTHON', '>    # 😀 中文 speling', '>    # Find the averge using np.mean(valuez)', '>    ~~~', '',
+      '```c++', 'int valuez; // The valuez are here.', '/* Find the', ' * distnace. */', '```'
+    ].join('\n')
+    const findings = await checkNote(doc)
+    expect(findings.map(({ kind, from, to }) => [kind, doc.slice(from, to), from])).toEqual([
+      ['spelling', 'averge', doc.indexOf('averge')],
+      ['spelling', 'speling', doc.lastIndexOf('speling')],
+      ['spelling', 'averge', doc.lastIndexOf('averge')],
+      ['spelling', 'distnace', doc.indexOf('distnace')]
+    ])
+  })
+
+  it('suggests the correction in the exercise without changing the call next to it', async () => {
+    const doc = '```python\n# Calculate the avergae using mean(values)\n```'
+    const findings = await checkNote(doc)
+    expect(findings.map(({ text, suggestions }) => [text, suggestions[0]])).toEqual([['avergae', 'average']])
+    expect(await checkNote(doc, { ...OPTIONS, words: new Set(['avergae']) })).toEqual([])
+  })
+
   it('checks the spelling of comments, not the names the code uses', async () => {
     const doc = ['# Compute the moving averge of the valuez', 'def averge_of(valuez):', '    return sum(valuez) / len(valuez)'].join('\n')
     const state = codeState(doc, 'python')
-    const { pieces, known } = codePieces(state, 'python')
-    const findings = await check(state, pieces, { ...OPTIONS, grammar: false, known })
+    const pieces = codePieces(state, 'python')
+    const findings = await check(state, pieces, { ...OPTIONS, grammar: false })
     expect(findings.map((finding) => finding.text)).toEqual([])
     const typo = codeState('# Retrun the resutl\nx = 1', 'python')
     const typoPieces = codePieces(typo, 'python')
-    expect((await check(typo, typoPieces.pieces, { ...OPTIONS, known: typoPieces.known })).map((finding) => finding.text)).toEqual([
+    expect((await check(typo, typoPieces)).map((finding) => finding.text)).toEqual([
       'Retrun',
       'resutl'
     ])
@@ -304,11 +361,12 @@ describe("the sandbox's samples", () => {
         ['grammar', 'has'],
         ['grammar', 'a'],
         ['spelling', 'decsent'],
-        ['spelling', 'adjiont']
+        ['spelling', 'adjiont'],
+        ['spelling', 'speling']
       ])
       const state = codeState(readFileSync(code, 'utf8'), 'python')
-      const { pieces, known } = codePieces(state, 'python')
-      const inCode = await check(state, pieces, { ...OPTIONS, grammar: false, known })
+      const pieces = codePieces(state, 'python')
+      const inCode = await check(state, pieces, { ...OPTIONS, grammar: false })
       expect(inCode.map((finding) => finding.text)).toEqual(['windw', 'lastt'])
     })
   }

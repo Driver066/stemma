@@ -7,7 +7,7 @@ import { closeHoverTooltips, EditorView, ViewPlugin } from '@codemirror/view'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { onLocaleChange } from '../i18n'
-import { DiagnosticCard, nearbyWords } from './diagnosticCards'
+import { DiagnosticCard, markKey, nearbyWords } from './diagnosticCards'
 import type { CardDiagnostic } from './diagnosticCards'
 import { isReading } from './reading'
 
@@ -151,9 +151,7 @@ function keydown(event: KeyboardEvent, view: EditorView): boolean {
 function marksOver(state: EditorState, from: number, to: number): string {
   const found: string[] = []
   forEachDiagnostic(state, (diagnostic, start, end) => {
-    if (start > to || end < from) return
-    const { severity, source, message, actions } = diagnostic
-    found.push(JSON.stringify([start, end, severity, source, message, actions?.map((action) => action.name)]))
+    if (start <= to && end >= from) found.push(markKey(diagnostic, start, end))
   })
   return found.sort().join('\n')
 }
