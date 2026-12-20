@@ -3,13 +3,14 @@ import { forEachDiagnostic, linter } from '@codemirror/lint'
 import type { Action } from '@codemirror/lint'
 import type { CardDiagnostic } from './diagnosticCards'
 import type { Extension } from '@codemirror/state'
-import { hoverTooltip } from '@codemirror/view'
-import type { EditorView, Tooltip } from '@codemirror/view'
+import { EditorView, hoverTooltip } from '@codemirror/view'
+import type { Tooltip } from '@codemirror/view'
 import { checkChemistry } from '../../../shared/chemistry/check'
 import type { ChemFinding } from '../../../shared/chemistry/check'
 import { composition, hasEstimatedMass, massNumberText, molarMass, parseSpecies } from '../../../shared/chemistry/formula'
 import type { Species } from '../../../shared/chemistry/formula'
 import { chemGroups, imbalance, isEquation, parseReaction } from '../../../shared/chemistry/reaction'
+import type { Reaction } from '../../../shared/chemistry/reaction'
 import katex from '../katex'
 import { t } from '../i18n'
 import { mathItems, mathSource, STEP_MARK } from './noteMath'
@@ -124,13 +125,16 @@ function speciesCard(species: Species): HTMLElement | null {
 }
 
 /** The card for a reaction: the molar mass of each species, and whether it is balanced. */
-function reactionCard(text: string, marked: boolean): HTMLElement | null {
-  const reaction = parseReaction(text)
-  if (!reaction || reaction.sides.flat().some((species) => species.isotope)) return null
+function reactionCard(reaction: Reaction, offset: number, marked: boolean): HTMLElement | null {
+  // Pointing at one species in the source shows it; elsewhere, the whole reaction.
+  const terms = reaction.sides.flat()
+  const hovered = terms.find((each) => each.from <= offset && offset <= each.to && !each.electron)
+  if (hovered) return speciesCard(hovered)
+  if (terms.some((species) => species.isotope)) return null
   const card = element('div', 'cm-chem-card')
   const table = element('table', 'cm-chem-composition')
   const seen = new Set<string>()
-  for (const species of reaction.sides.flat()) {
+  for (const species of terms) {
     if (species.electron) continue
     const formula = formulaOf(species)
     if (seen.has(formula)) continue
@@ -164,8 +168,21 @@ function reactionCard(text: string, marked: boolean): HTMLElement | null {
   return card
 }
 
-/** What pointing at `pos` shows, if it is in the `\ce{}` of a formula. */
-function chemistryTooltip(view: EditorView, pos: number): Tooltip | null {
+// CodeMirror gives a diagnostic's renderer the whole marked range. Remember
+// the position within it while layout reads are allowed, before rendering.
+const sourcePosition = new WeakMap<Element, number>()
+
+export function reactionDetails(view: EditorView, from: number, to: number): HTMLElement | null {
+  const reaction = parseReaction(mathSource(view.state.sliceDoc(from, to)))
+  if (!reaction) return null
+  const source = view.contentDOM.querySelector('.' + STEP_MARK + ':hover')
+  const pos = source ? sourcePosition.get(source) : undefined
+  return reactionCard(reaction, pos === undefined ? -1 : pos - from, true)
+}
+
+/** An unmarked group can share the hover of a different, marked reaction
+ * in the same typeset formula. Render it once, in the appropriate host. */
+export function unmarkedChemistry(view: EditorView, pos: number, host: 'standalone' | 'diagnostic') {
   let node = syntaxTree(view.state).resolveInner(pos, 1)
   while (node.parent && node.name !== 'InlineMath' && node.name !== 'BlockMath') node = node.parent
   if (node.name !== 'InlineMath' && node.name !== 'BlockMath') return null
@@ -178,27 +195,45 @@ function chemistryTooltip(view: EditorView, pos: number): Tooltip | null {
   const outside = pos <= start || pos >= marks[1].from
   const group = outside ? groups[0] : groups.find((each) => start + each.from <= pos && pos <= start + each.to)
   if (!group) return null
+  // A marked group already has its masses in reactionDetails. A second
+  // hover timer could show just the masses before the diagnostic was ready.
+  let groupMarked = false
+  let shareHover = false
+  forEachDiagnostic(view.state, (mark, from, to) => {
+    if (!(mark as CardDiagnostic).reaction) return
+    if (from === start + group.from) groupMarked = true
+    if (outside && from >= start && to <= marks[1].from) shareHover = true
+  })
+  if (groupMarked || shareHover !== (host === 'diagnostic')) return null
   const offset = outside ? -1 : pos - start - group.from
   const reaction = parseReaction(group.text)
   let dom: HTMLElement | null = null
   if (reaction) {
-    // Pointing at one species shows it; elsewhere, the whole reaction.
-    const species = reaction.sides.flat().find((each) => each.from <= offset && offset <= each.to && !each.electron)
-    let marked = false
-    forEachDiagnostic(view.state, (mark, from) => {
-      if (from === start + group.from && (mark as CardDiagnostic).reaction) marked = true
-    })
-    dom = species ? speciesCard(species) : reactionCard(group.text, marked)
+    dom = reactionCard(reaction, offset, false)
   } else {
     const species = parseSpecies(group.text)
     if (species && !species.electron) dom = speciesCard(species)
   }
   if (!dom) return null
-  const shown = dom
   // Over typeset math the source is hidden, so the card goes where the pointer is.
-  if (outside) return { pos, end: node.to, above: true, create: () => ({ dom: shown }) }
-  return { pos: start + group.from, end: start + group.to, above: true, create: () => ({ dom: shown }) }
+  return outside ? { pos, end: node.to, dom } : { pos: start + group.from, end: start + group.to, dom }
+}
+
+function chemistryTooltip(view: EditorView, pos: number): Tooltip | null {
+  const info = unmarkedChemistry(view, pos, 'standalone')
+  if (!info) return null
+  return { pos: info.pos, end: info.end, above: true, create: () => ({ dom: info.dom }) }
 }
 
 /** Molar masses on pointing at a formula in `\ce{}`. */
-export const chemistryHover: Extension = hoverTooltip(chemistryTooltip, { hideOnChange: true })
+export const chemistryHover: Extension = [
+  EditorView.domEventObservers({
+    mousemove(event, view) {
+      const source = event.target instanceof Element && event.target.closest('.' + STEP_MARK)
+      if (!source) return
+      const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
+      if (pos !== null) sourcePosition.set(source, pos)
+    }
+  }),
+  hoverTooltip(chemistryTooltip, { hideOnChange: true })
+]

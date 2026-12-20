@@ -405,7 +405,7 @@ const formulaHover = hoverTooltip((view, pos) => {
   return {
     pos, end, above: true,
     create: () => ({
-      dom: formulaCards(view, marks),
+      dom: formulaCards(view, pos, marks),
       getCoords: formula ? () => {
         const rect = formula.getBoundingClientRect()
         const left = rect.left + Math.max(0, rect.width / 2 - 120)

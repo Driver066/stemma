@@ -8,6 +8,7 @@ import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { onLocaleChange } from '../i18n'
+import { reactionDetails, unmarkedChemistry } from './chemistry'
 import { DiagnosticCard, markKey, nearbyWords } from './diagnosticCards'
 import type { CardDiagnostic } from './diagnosticCards'
 import { isReading } from './reading'
@@ -96,7 +97,11 @@ function card(view: EditorView, mark: CardDiagnostic, arrow = false): HTMLElemen
     {arrow && <span ref={(node) => pointAt(node, target)} className="cm-tooltip-arrow check-pointer" aria-hidden="true" />}
     <DiagnosticCard mark={shown} context={context} apply={apply} select={selectChoice} />
   </>))
-  return host
+  const details = mark.reaction && reactionDetails(view, from, to)
+  if (!details) return host
+  const group = document.createElement('div')
+  group.append(host, details)
+  return group
 }
 
 /** Customize only the hover and gutter copies. Keep ordinary messages and
@@ -111,7 +116,7 @@ export function cardTooltips(marks: readonly Diagnostic[]): Diagnostic[] {
 }
 
 /** A typeset formula replaces the source ranges that normally trigger lint hover. */
-export function formulaCards(view: EditorView, marks: readonly Diagnostic[]): HTMLElement {
+export function formulaCards(view: EditorView, pos: number, marks: readonly CardDiagnostic[]): HTMLElement {
   const list = document.createElement('ul')
   list.className = 'cm-tooltip-lint'
   for (const mark of marks) {
@@ -119,6 +124,10 @@ export function formulaCards(view: EditorView, marks: readonly Diagnostic[]): HT
     item.className = 'cm-diagnostic cm-diagnostic-' + mark.severity
     item.append(card(view, mark, !list.childElementCount))
     list.append(item)
+  }
+  if (marks.some((mark) => mark.reaction)) {
+    const extra = unmarkedChemistry(view, pos, 'diagnostic')
+    if (extra) list.appendChild(document.createElement('li')).append(extra.dom)
   }
   return list
 }
