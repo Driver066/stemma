@@ -39,6 +39,20 @@ This sentence is important.
 - Live preview and hover previews hide the checks. Put the cursor on the title line to see and edit them. Like any comment, they are left out of reading view and of exports.
 - Regular expressions are written between slashes, `/…/`, and may end with `i` to ignore case.
 
+Formulas in the prompt are examples. Mentioning $x > 0$ there still lets the checker try negative values. To supply a condition for checks and calculations, nest a Given in the prompt.
+
+```markdown
+> [!exercise] Double the value %%has 6%%
+> Find $2a$ using the value of $a$.
+>
+> > [!given]
+> > $a = 3$
+
+$2a =$
+```
+
+You can also leave a blank line after the prompt and write a separate `> [!given]` in the answer. Assume positive adds the condition there, creating a Given in the answer if needed.
+
 | Check | Holds when |
 | --- | --- |
 | `has text` | The answer contains the text (runs of spaces count as one) |
