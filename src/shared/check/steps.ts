@@ -109,6 +109,10 @@ interface Knowledge {
   branch: Branch | null
 }
 
+function freshKnowledge(): Knowledge {
+  return { facts: new Map(), ranges: new Map(), equations: [], forgotten: new Set(), context: 0x811c9dc5, complex: false, branch: null }
+}
+
 interface Equation {
   left: Expr
   right: Expr
@@ -142,6 +146,7 @@ interface Fact {
 }
 
 const SAMPLES = 8
+const IDENTITY_TOLERANCE = 1e-9
 const IMPLICATION_SAMPLES = 48
 /** Complex steps get more: a wrong one may hold in most of the plane. */
 const COMPLEX_SAMPLES = 16
@@ -320,7 +325,9 @@ type Verdict = { kind: 'holds' } | { kind: 'fails'; sample: Sample | null } | { 
 class Checker {
   private next: () => number
 
-  constructor(seed: number) {
+  // Grading an identity needs agreement at every sample, without rounding to
+  // the precision of a decimal the student typed.
+  constructor(seed: number, readonly strict = false) {
     this.next = random(seed)
   }
 
@@ -447,6 +454,7 @@ class Checker {
         if (error instanceof EvalError || error instanceof Unreadable) return { kind: 'unknown' }
         throw error
       }
+      if (this.strict && result !== true) return { kind: 'unknown' }
       if (result === null) continue
       valid++
       if (!result) {
@@ -857,7 +865,7 @@ function checkPlainStep(checker: Checker, knowledge: Knowledge, left: Side, righ
   let plainRight = readSide(right.text, new Set(), () => {})
   // As closely as its numbers are written, and the approximate values it uses hold.
   const plain = [plainLeft, plainRight].filter((side): side is Expr => side !== null)
-  const tol = tolerance(sideTexts(left, right), relation === '\\approx', approximated(knowledge, ...plain))
+  const tol = checker.strict ? IDENTITY_TOLERANCE : tolerance(sideTexts(left, right), relation === '\\approx', approximated(knowledge, ...plain))
   // Derivatives are worked out first: a step stands on what is left once they are.
   let resolve = (expr: Expr): Expr => expr
   if ((plainLeft && hasDerivative(plainLeft)) || (plainRight && hasDerivative(plainRight))) {
@@ -1086,7 +1094,7 @@ function checkComplexStep(checker: Checker, knowledge: Knowledge, left: Side, ri
   const free = (expr: Expr): Set<string> => new Set([...freeSymbols(knowledge, expr)].map(underBar).filter((name) => name !== 'i'))
   if (swapsSymbols(knowledge, free(l), free(r))) return skip('symbols')
   if (relation === '\\approx' && free(l).size > 0 && free(r).size > 0) return null
-  const tol = tolerance([left.text, right.text], relation === '\\approx')
+  const tol = checker.strict ? IDENTITY_TOLERANCE : tolerance([left.text, right.text], relation === '\\approx')
   const branch = knowledge.branch ?? PRINCIPAL
 
   /** The symbols to give values to, and the facts to work out from them, in order. */
@@ -1144,11 +1152,12 @@ function checkComplexStep(checker: Checker, knowledge: Knowledge, left: Side, ri
         const withFunctions = (expr: Expr): Complex => evaluateComplex(applyFunctions(expr), values, context)
         at = [withFunctions(l), withFunctions(r)]
       } catch (error) {
-        if (error instanceof EvalError) continue
-        if (error instanceof Exhausted) return { kind: 'unknown' }
+        if (error instanceof EvalError && !checker.strict) continue
+        if (error instanceof EvalError || error instanceof Exhausted) return { kind: 'unknown' }
         throw error
       }
       const same = equalComplex(at[0], at[1], tol)
+      if (checker.strict && same !== true) return { kind: 'unknown' }
       if (same === null) continue
       valid++
       if (same) continue
@@ -1600,6 +1609,23 @@ function hashOf(text: string, seed = 0x811c9dc5): number {
  */
 export type StepCache = Map<string, unknown>
 
+/**
+ * An exercise needs a positive verdict on each new equality. A skipped
+ * step or a step that depends on another exercise's givens earns no credit.
+ */
+export function stepsHold(sides: readonly Side[]): boolean {
+  if (sides.length < 2) return false
+  const knowledge = freshKnowledge()
+  for (let i = 1; i < sides.length; i++) {
+    const left = sides[i - 1]
+    const right = sides[i]
+    const whole = left.text + '=' + right.text
+    const checker = new Checker(hashOf(whole), true)
+    if (checkStep(checker, knowledge, left, right, '=', whole)?.kind !== 'holds') return false
+  }
+  return true
+}
+
 /** Checks the working of a note's math, in order. */
 export function checkMath(items: readonly MathItem[], cache: StepCache = new Map(), skipped?: Skipped[]): Finding[] {
   // Math that cannot be worked out at a point throws, often many thousand
@@ -1617,7 +1643,6 @@ export function checkMath(items: readonly MathItem[], cache: StepCache = new Map
 function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skipped[]): Finding[] {
   const checker = new Checker(1)
   const findings: Finding[] = []
-  const fresh = (): Knowledge => ({ facts: new Map(), ranges: new Map(), equations: [], forgotten: new Set(), context: 0x811c9dc5, complex: false, branch: null })
   /** Works out `compute` with random values of its own, or takes it from the cache. */
   const cached = <T>(key: string, compute: () => T): T => {
     if (cache.has(key)) return cache.get(key) as T
@@ -1628,7 +1653,7 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
   }
   /** What each section knew when the next began. */
   const known = new Map<number, Knowledge>()
-  let knowledge = fresh()
+  let knowledge = freshKnowledge()
   let section = 0
   let last: { side: Side; item: MathItem } | null = null
   /** Numbers worked out, and the item from which on they are forgotten. */
@@ -1643,7 +1668,7 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
       const from = outer === undefined ? undefined : known.get(outer)
       knowledge = from
         ? { ...from, facts: new Map(from.facts), ranges: new Map(from.ranges), equations: [...from.equations], forgotten: new Set(from.forgotten) }
-        : fresh()
+        : freshKnowledge()
       last = null
     }
     for (const [name, { fact, until }] of expiring) {

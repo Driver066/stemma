@@ -77,6 +77,30 @@ test('checks each exercise as it is done, and counts them in the status bar', as
   expect(stored[key ?? '']?.done).toHaveLength(4)
 })
 
+test('credits a corrected step when the missing term is added at the end', async () => {
+  const note = [
+    '> [!exercise] Fix a step %%step a = (b + c)^2%%',
+    '',
+    '$$',
+    'a = (b + c)^2 = b^2 + c^2',
+    '$$',
+    '',
+    '## Next'
+  ].join('\n')
+  await fs.writeFile(path.join(workspace, 'practice.md'), note)
+  await treeItem('practice.md').click()
+  await panel().getByText('Next').click()
+  await expect(badges()).toHaveText('○ To do')
+  await panel().locator('.cm-math-display.cm-math-flagged').click()
+  await panel().locator('.cm-line').filter({ hasText: 'b^2 + c^2' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.insertText(' + 2bc')
+  await expect(badges()).toHaveText('✓ Done')
+  await expect(status()).toHaveText('✓ Exercises 1/1')
+  await page.keyboard.insertText(' + 1')
+  await expect(badges()).toHaveText('✓ Done before')
+})
+
 test('shows exercise badges in a hover preview without checking answers or recording progress', async () => {
   const practice = [
     '> [!exercise] Make a word bold %%has **word**%% %%key bold%%',

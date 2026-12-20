@@ -34,6 +34,11 @@ describe('reading checks', () => {
     expect(() => parseCheck('has')).toThrow()
     expect(() => parseCheck('re /(/')).toThrow()
     expect(() => parseCheck('setting x = {')).toThrow()
+    expect(() => parseCheck('step')).toThrow()
+    expect(() => parseCheck('step y')).toThrow()
+    expect(() => parseCheck('step y =')).toThrow()
+    expect(() => parseCheck('step y < x')).toThrow()
+    expect(() => parseCheck('step y = \\int_0^1 x\\,dx')).toThrow()
   })
 
   it('keeps no place between tests of a pattern', () => {
@@ -120,6 +125,25 @@ describe('finding exercises', () => {
 })
 
 describe('checks', () => {
+  it('requires a new, verified step after the given start of the chain', () => {
+    const check = parseCheck('step y = (x+1)^2')!
+    const holds = (answer: string) => checkHolds(check, answer, '', 'n.md', facts())
+    expect(holds('$y = (x + 1)^{2} = (x+1)(x+1) = 1+2x+x^2$')).toBe(true)
+    expect(holds('$$\ny = (x+1)^2 = \\boxed{x^2+1+2x}\n$$')).toBe(true)
+    for (const answer of [
+      '$y = (x+1)^2$',
+      '$y = (x+1)^2 = (x + 1)^{2}$',
+      '$y = (x-1)^2 = 1-2x+x^2$',
+      '$y = (x+1)^2 := 1+2x+x^2$',
+      '$y = (x+1)^2 = 1+2x+x^2 =$',
+      '$y = (x+1)^2 = 1+2x+x^2+0.1$',
+      '$y = (x+1)^2 = \\unknown{x}$',
+      '$y = (x+1)^2 = z$',
+      '$y = (x+1)^2 = 1+2x+x^2 = 0$',
+      '$y = (x+1)^2 = 1+2x+x^2$%%nocheck%%'
+    ]) expect(holds(answer), answer).toBe(false)
+  })
+
   it('ignores how much white space there is', () => {
     expect(checkHolds({ kind: 'has', text: 'a  b' }, 'a\n b', '', 'n.md', facts())).toBe(true)
   })
