@@ -67,6 +67,14 @@ describe('color themes', () => {
         for (const [key, color] of Object.entries(colors)) {
           expect(contrast(color, surface), [theme.id, look, key].join(' ')).toBeGreaterThanOrEqual(4.5)
         }
+        if (['blueprint', 'porcelain', 'orchard'].includes(theme.id)) {
+          const palette = theme[look]
+          for (const [key, ink] of Object.entries(palette)) {
+            if (/^(text$|text-muted$|math-color$|h[1-6]-color$|plot-|syntax-|color-|ansi-)/.test(key)) {
+              expect(contrast(ink, surface), [theme.id, look, key].join(' ')).toBeGreaterThanOrEqual(4.5)
+            }
+          }
+        }
         const accent = theme[look].accent
         if (!accent) continue
         expect(contrast(accent, theme[look]['on-accent'] ?? '#ffffff'), `${theme.id} ${look}`).toBeGreaterThan(3)

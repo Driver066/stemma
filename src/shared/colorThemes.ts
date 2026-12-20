@@ -11,13 +11,14 @@ import type { Label } from './formatting'
  * (Catppuccin Latte and Mocha) and `rose-pine` (Rosé Pine Dawn and Moon) are
  * MIT-licensed; see THIRD-PARTY-NOTICES. `glacier` follows the colors of the
  * Ice and Mystic variants of the Obsidian theme Fancy-a-Story, picked anew
- * for contrast. `graph` is Stemma's own.
+ * for contrast. The remaining palettes are Stemma's own.
  *
  * Besides colors, a theme can give notes a pattern behind the text:
- * `note-pattern` is a background image and `note-pattern-size` its size.
+ * `note-pattern` is a background image. The size, position and repeat
+ * of each layer follow the corresponding CSS background properties.
  */
 
-export const COLOR_THEMES = ['stemma', 'glacier', 'paper', 'catppuccin', 'rose-pine', 'graph'] as const
+export const COLOR_THEMES = ['stemma', 'glacier', 'paper', 'catppuccin', 'rose-pine', 'graph', 'blueprint', 'porcelain', 'orchard'] as const
 export type ColorTheme = (typeof COLOR_THEMES)[number]
 
 export type Look = 'light' | 'dark'
@@ -110,6 +111,18 @@ const LATEX_PALETTES: Record<ColorTheme, Record<Look, Record<LatexColor, string>
   graph: {
     light: latexPalette('#8a3f8f', '#1d7a85', '#2e7d4f', '#6a3f21', '#1b4a8a', '#9e4958', '#67746c'),
     dark: latexPalette('#f5a3c0', '#f6dc6b', '#b9e3a5', '#f1d5b6', '#9fd3f2', '#f5b1a6', '#8b9f96')
+  },
+  blueprint: {
+    light: latexPalette('#633b91', '#06646e', '#196445', '#184d70', '#065c96', '#91431a', '#526879'),
+    dark: latexPalette('#e0baff', '#82e1ee', '#9ae6bc', '#bdebff', '#ffd279', '#ffb097', '#9eb9ce')
+  },
+  porcelain: {
+    light: latexPalette('#00695e', '#23627b', '#445e27', '#114a58', '#9a4919', '#8f4261', '#576c69'),
+    dark: latexPalette('#81dec4', '#95cae6', '#c4da90', '#ffe0a6', '#ffb885', '#f4aac4', '#b8aa9f')
+  },
+  orchard: {
+    light: latexPalette('#924020', '#24635a', '#684287', '#415929', '#86531c', '#903952', '#666453'),
+    dark: latexPalette('#c2da91', '#94ded5', '#dbb7ec', '#ffd285', '#ffac86', '#ffabc3', '#bda7a6')
   }
 }
 
@@ -170,15 +183,60 @@ const ansi = (c: readonly string[]): Vars => Object.fromEntries(c.map((color, i)
 /** The six colors that plots draw lines in, in order: blue, red, green, orange, purple, teal. */
 const plot = (c: readonly string[]): Vars => Object.fromEntries(c.map((color, i) => [`plot-${i + 1}`, color]))
 
+const line = (c: string, angle: string): string => `linear-gradient(${angle}, ${c} 1px, transparent 1px)`
+
+/** Graduation marks in the unused margins of a note, clear of its text and plots. */
+function draftingPaper(ink: string): Vars {
+  const horizontal = line(ink, '180deg')
+  const vertical = line(ink, '90deg')
+  const left = 'left 5px top 12px'
+  const right = 'right 5px top 12px'
+  return {
+    'note-pattern': [horizontal, horizontal, horizontal, horizontal, vertical, vertical, vertical].join(', '),
+    'note-pattern-size': '5px 20px, 5px 20px, 12px 100px, 12px 100px, 20px 5px, 100px 12px, 1px 12px',
+    'note-pattern-position': [left, right, left, right, '12px 5px', '12px 5px', 'right 12px top 5px'].join(', '),
+    'note-pattern-repeat': 'repeat-y, repeat-y, repeat-y, repeat-y, repeat-x, repeat-x, no-repeat'
+  }
+}
+
 /** A grid of lines `minor` apart, darker every fifth line, as on graph paper. */
 function grid(color: string, minor: number): Vars {
   const fine = `color-mix(in srgb, ${color} 45%, transparent)`
-  const line = (c: string, angle: string): string => `linear-gradient(${angle}, ${c} 1px, transparent 1px)`
   return {
     'note-pattern': [line(color, '180deg'), line(color, '90deg'), line(fine, '180deg'), line(fine, '90deg')].join(', '),
     'note-pattern-size': `${minor * 5}px ${minor * 5}px, ${minor * 5}px ${minor * 5}px, ${minor}px ${minor}px, ${minor}px ${minor}px`
   }
 }
+
+// The same inks are used for the named colors of plot lines, file icons,
+// terminal output, code and colored spans in these three themes.
+function studyInks(ink: {
+  text: string
+  gray: string
+  blue: string
+  teal: string
+  green: string
+  red: string
+  yellow: string
+  orange: string
+  purple: string
+  pink: string
+}): Vars {
+  const { blue, teal, yellow, orange, purple, green, red, pink, gray, text } = ink
+  const terminal = [gray, red, green, yellow, blue, purple, teal, text]
+  return {
+    text,
+    'text-muted': gray,
+    danger: red,
+    ...icons([blue, teal, yellow, orange, purple, green, red, pink, gray]),
+    ...textColors([red, orange, yellow, green, blue, purple, pink, gray]),
+    ...plot([blue, red, green, orange, purple, teal]),
+    ...syntax(gray, purple, green, orange, blue, teal),
+    ...ansi([...terminal, ...terminal])
+  }
+}
+
+const BOOK = "'Stemma CJK Noto Serif', 'Source Serif 4 Variable', serif"
 
 const SERIF =
   "'Iowan Old Style', Charter, 'Bitstream Charter', 'Source Serif 4', 'Songti SC', 'Source Han Serif SC', 'Noto Serif CJK SC', SimSun, serif"
@@ -534,6 +592,162 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
       // Chalk dust: faint specks over the board.
       'note-pattern': 'radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1.2px)',
       'note-pattern-size': '5px 5px'
+    }
+  },
+  {
+    id: 'blueprint',
+    label: { en: 'Tracing Paper and Blueprint', zh: '描图纸 / 蓝晒' },
+    looks: { light: { en: 'Tracing Paper', zh: '描图纸' }, dark: { en: 'Blueprint', zh: '蓝晒' } },
+    description: {
+      en: 'Graphite on tracing paper by day, pale blue lines on Prussian blue by night. Fine ticks run along the edges of notes.',
+      zh: '白天是描图纸上的石墨字，夜里是普鲁士蓝底、浅蓝公式。笔记边缘有细刻度。'
+    },
+    light: {
+      chrome: '#e5edf2',
+      surface: '#f5f8fa',
+      border: '#cedbe4',
+      'border-strong': '#a2b8c8',
+      'text-faint': '#73899b',
+      accent: '#065c96',
+      hover: 'rgba(25, 47, 68, 0.055)',
+      active: 'rgba(6, 92, 150, 0.11)',
+      selection: 'rgba(6, 92, 150, 0.19)',
+      highlight: 'rgba(255, 192, 68, 0.4)',
+      banner: '#fff0c9',
+      ...studyInks({
+        text: '#192f44', gray: '#526879', blue: '#065c96', teal: '#06646e', green: '#196445',
+        red: '#b03e38', yellow: '#795600', orange: '#a34c12', purple: '#633b91', pink: '#943b6b'
+      }),
+      ...headings('#192f44', '#184d70', '#065c96', '#06646e', '#526879', '#526879'),
+      'math-color': '#184d70',
+      ...draftingPaper('rgba(6, 92, 150, 0.27)')
+    },
+    dark: {
+      chrome: '#092843',
+      surface: '#0e3559',
+      border: '#224d70',
+      'border-strong': '#466e8d',
+      'text-faint': '#789cb9',
+      accent: '#ffd279',
+      'on-accent': '#092843',
+      hover: 'rgba(189, 235, 255, 0.07)',
+      active: 'rgba(189, 235, 255, 0.14)',
+      selection: 'rgba(130, 212, 255, 0.25)',
+      highlight: 'rgba(255, 210, 121, 0.26)',
+      banner: '#474336',
+      ...studyInks({
+        text: '#edf6ff', gray: '#9eb9ce', blue: '#87daff', teal: '#73eee5', green: '#ace8a0',
+        red: '#ff9b81', yellow: '#ffe489', orange: '#ffc16c', purple: '#d8b2ff', pink: '#ffb1d9'
+      }),
+      ...headings('#edf6ff', '#edf6ff', '#bdebff', '#ffd279', '#9eb9ce', '#9eb9ce'),
+      'math-color': '#bdebff',
+      ...draftingPaper('rgba(189, 235, 255, 0.38)')
+    }
+  },
+  {
+    id: 'porcelain',
+    label: { en: 'Porcelain and Amber Glass', zh: '白瓷 / 琥珀瓶' },
+    looks: { light: { en: 'Porcelain', zh: '白瓷' }, dark: { en: 'Amber Glass', zh: '琥珀瓶' } },
+    description: {
+      en: 'Celadon, deep green and copper on porcelain by day, mint and warm ivory on amber glass by night.',
+      zh: '白天是青瓷色侧栏、孔雀绿标题和白瓷底，夜里是琥珀瓶的深棕、暖白字和薄荷绿。'
+    },
+    light: {
+      chrome: '#e1efea',
+      surface: '#fbfcf9',
+      border: '#ccded8',
+      'border-strong': '#a4c2b9',
+      'text-faint': '#708b84',
+      accent: '#00695e',
+      hover: 'rgba(0, 75, 65, 0.055)',
+      active: 'rgba(0, 105, 94, 0.11)',
+      selection: 'rgba(0, 135, 120, 0.2)',
+      highlight: 'rgba(255, 194, 88, 0.4)',
+      banner: '#fbefce',
+      ...studyInks({
+        text: '#182f2e', gray: '#576c69', blue: '#216184', teal: '#00695e', green: '#467026',
+        red: '#af3d37', yellow: '#805e0d', orange: '#9a4919', purple: '#734c91', pink: '#9e3f65'
+      }),
+      ...headings('#00695e', '#00695e', '#9a4919', '#114a58', '#576c69', '#576c69'),
+      'title-color': '#00695e',
+      'math-color': '#114a58',
+      'italic-color': '#9a4919',
+      'font-prose': BOOK
+    },
+    dark: {
+      chrome: '#201a15',
+      surface: '#2b2119',
+      border: '#473729',
+      'border-strong': '#695344',
+      'text-faint': '#927e6c',
+      accent: '#81dec4',
+      'on-accent': '#201a15',
+      hover: 'rgba(248, 235, 217, 0.065)',
+      active: 'rgba(129, 222, 196, 0.14)',
+      selection: 'rgba(129, 222, 196, 0.23)',
+      highlight: 'rgba(254, 183, 76, 0.27)',
+      banner: '#4b341e',
+      ...studyInks({
+        text: '#f8ebd9', gray: '#b8aa9f', blue: '#95caef', teal: '#81dec4', green: '#c4da90',
+        red: '#ff9385', yellow: '#ffda76', orange: '#ffb071', purple: '#cda9ff', pink: '#f4aac4'
+      }),
+      ...headings('#81dec4', '#81dec4', '#ffb885', '#ffe0a6', '#b8aa9f', '#b8aa9f'),
+      'title-color': '#81dec4',
+      'math-color': '#ffe0a6',
+      'italic-color': '#ffb885',
+      'font-prose': BOOK
+    }
+  },
+  {
+    id: 'orchard',
+    label: { en: 'Orchard and Fireflies', zh: '果园 / 萤火' },
+    looks: { light: { en: 'Orchard', zh: '果园' }, dark: { en: 'Fireflies', zh: '萤火' } },
+    description: {
+      en: 'Leaf green and apple red on pale wheat by day, honey and pear green on dark cherry by night.',
+      zh: '白天是浅麦色纸、叶绿公式和苹果红，夜里是深樱桃色底、蜜黄公式和嫩绿标题。'
+    },
+    light: {
+      chrome: '#f2eddf',
+      surface: '#faf7ee',
+      border: '#e0dbc7',
+      'border-strong': '#c4b99e',
+      'text-faint': '#90896f',
+      accent: '#924020',
+      hover: 'rgba(51, 53, 41, 0.06)',
+      active: 'rgba(146, 64, 32, 0.1)',
+      selection: 'rgba(151, 167, 76, 0.28)',
+      highlight: 'rgba(245, 189, 60, 0.42)',
+      banner: '#f6ecc2',
+      ...studyInks({
+        text: '#333529', gray: '#666453', blue: '#355d99', teal: '#24635a', green: '#4e691e',
+        red: '#ac353a', yellow: '#825b09', orange: '#9c4915', purple: '#684287', pink: '#963952'
+      }),
+      ...headings('#415929', '#415929', '#924020', '#24635a', '#666453', '#666453'),
+      'math-color': '#415929',
+      'bold-color': '#924020',
+      'font-prose': BOOK
+    },
+    dark: {
+      chrome: '#201519',
+      surface: '#2b1c20',
+      border: '#483137',
+      'border-strong': '#715057',
+      'text-faint': '#927678',
+      accent: '#ffac86',
+      'on-accent': '#201519',
+      hover: 'rgba(247, 233, 209, 0.065)',
+      active: 'rgba(255, 172, 134, 0.14)',
+      selection: 'rgba(255, 189, 152, 0.23)',
+      highlight: 'rgba(255, 210, 133, 0.27)',
+      banner: '#483525',
+      ...studyInks({
+        text: '#f7e9d1', gray: '#bda7a6', blue: '#a1caff', teal: '#85dacb', green: '#c2da91',
+        red: '#ff8d91', yellow: '#ffd285', orange: '#ffac79', purple: '#d3abfa', pink: '#ffabc3'
+      }),
+      ...headings('#c2da91', '#c2da91', '#ffac86', '#94ded5', '#bda7a6', '#bda7a6'),
+      'math-color': '#ffd285',
+      'bold-color': '#ffac86',
+      'font-prose': BOOK
     }
   }
 ]

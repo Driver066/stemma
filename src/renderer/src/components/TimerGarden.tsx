@@ -1,11 +1,14 @@
-import { ChevronDown } from 'lucide-react'
+import { Apple, ChevronDown, Earth, Moon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { dayOf, elapsed, isRunning, phaseLength, sessionsOn } from '../../../shared/timer'
 import type { TimerState } from '../../../shared/timer'
-import { forestPlaces, squareLevel, squareWeeks, treeScale, weekDays, weekdayOf } from '../../../shared/timerGarden'
+import { forestTrees, squareLevel, squareWeeks, treeScale, weekDays, weekdayOf } from '../../../shared/timerGarden'
 import type { TimerGarden as GardenChoice } from '../../../shared/settings'
 import { t } from '../i18n'
+import { useMotion } from '../motion'
+import orchard from '../timer/orchard-tree.webp'
+import sage from '../timer/orchard-sage.webp'
 
 /**
  * The focus sessions finished, drawn under the pomodoro timer: a tree for
@@ -24,6 +27,7 @@ const OPEN_KEY = 'stemma.timer.gardenOpen'
 const WIDTH = 300
 const HEIGHT = 112
 const GROUND = 96
+const TREE_HEIGHT = 60
 /** How many weeks of squares are shown. */
 const WEEKS = 20
 
@@ -34,7 +38,6 @@ function savedView(): View {
 
 /** A tree at `x` on the ground at `ground`: a seed, a sprout, then a sapling that fills out as `growth` goes from 0 to 1. */
 function Tree({ x, ground, scale, growth, variant, className, opacity }: { x: number; ground: number; scale: number; growth: number; variant: number; className?: string; opacity?: number }) {
-  const leaf = `garden-leaf-${variant % 3}`
   let shape: ReactNode
   if (growth < 0.12) {
     shape = <ellipse className="garden-seed" cx={x} cy={ground - 2 * scale} rx={4 * scale} ry={2.6 * scale} />
@@ -51,18 +54,18 @@ function Tree({ x, ground, scale, growth, variant, className, opacity }: { x: nu
     )
   } else {
     const q = (growth - 0.38) / 0.62
-    const h = (12 + q * 16) * scale
-    const r = (7 + q * 12) * scale
-    const w = (2.4 + q * 2.2) * scale
-    const top = ground - h
+    const height = (18 + q * (TREE_HEIGHT - 18)) * scale
+    const width = height * 1.03
     shape = (
-      <>
-        <rect className="garden-trunk" x={x - w / 2} y={top} width={w} height={h} rx={w / 3} />
-        <circle className={leaf} cx={x} cy={top - r * 0.55} r={r} />
-        <circle className={leaf} cx={x - r * 0.6} cy={top - r * 0.1} r={r * 0.62} />
-        <circle className={leaf} cx={x + r * 0.62} cy={top - r * 0.05} r={r * 0.58} />
-        <circle className="garden-shine" cx={x + r * 0.25} cy={top - r * 0.85} r={r * 0.32} />
-      </>
+      <image
+        href={variant === 0 ? orchard : sage}
+        className={variant === 2 ? 'garden-tree-light' : undefined}
+        x={x - width / 2}
+        y={ground - height}
+        width={width}
+        height={height}
+        preserveAspectRatio="xMidYMax meet"
+      />
     )
   }
   return (
@@ -93,41 +96,113 @@ function dayTip(day: string, sessions: readonly number[]): string {
     : t('timer.garden.tip', { day, count: String(sessions.length), minutes: String(minutesOf(sessions)) })
 }
 
+/** A small drop in the forest, independent of the pomodoro clock and its log. */
+const FALL_HEIGHT = 1.8
+const FALL_SECONDS = { earth: Math.sqrt(2 * FALL_HEIGHT / 9.8), moon: Math.sqrt(2 * FALL_HEIGHT / 1.62) }
+
+function AppleDrop({ x, height, animate }: { x: number; height: number; animate: boolean }) {
+  const [last, setLast] = useState<keyof typeof FALL_SECONDS | null>(null)
+  const [falling, setFalling] = useState(false)
+  const fruit = useRef<SVGSVGElement>(null)
+  const next = last === 'earth' ? 'moon' : 'earth'
+  const branch = height * 0.4
+  const label = t((falling ? last : next) === 'earth' ? 'timer.garden.dropEarth' : 'timer.garden.dropMoon')
+  const drop = async (): Promise<void> => {
+    if (falling) return
+    setLast(next)
+    if (!animate || !fruit.current) return
+    setFalling(true)
+    // Keep the button (and its focus ring) on the branch. A fall from rest
+    // follows t². The fruit fades in place when it lands.
+    const duration = FALL_SECONDS[next] * 1000
+    const landing = `translateY(max(4px, calc(${(branch / WIDTH) * 100}cqw - 45%)))`
+    const fade = 200
+    const fall = fruit.current.animate([
+      { transform: 'translateY(0)', easing: 'cubic-bezier(0.333333, 0, 0.666667, 0.333333)' },
+      { transform: landing, opacity: 1, offset: duration / (duration + fade) },
+      { transform: landing, opacity: 0 }
+    ], duration + fade)
+    await fall.finished.catch(() => {}) // Also release the button if the animation was cancelled.
+    setFalling(false)
+  }
+  return (
+    <>
+      {last === 'moon' && <Moon className="garden-moon" size={16} aria-hidden="true" />}
+      <button
+        type="button"
+        className="garden-apple"
+        aria-label={label}
+        title={label}
+        aria-disabled={falling}
+        style={{
+          left: `${((x + height * 0.24) / WIDTH) * 100}%`,
+          top: `${((GROUND - branch) / HEIGHT) * 100}%`
+        }}
+        onClick={drop}
+      >
+        <Apple ref={fruit} aria-hidden="true" />
+      </button>
+      <span className="garden-result" role="status">
+        {last && !falling && (
+          <>
+            {last === 'moon' ? <Moon size={13} aria-hidden="true" /> : <Earth size={13} aria-hidden="true" />}
+            {t(last === 'moon' ? 'timer.garden.moon' : 'timer.garden.earth', { seconds: FALL_SECONDS[last].toFixed(2) })}
+          </>
+        )}
+      </span>
+    </>
+  )
+}
+
 function TodayView({ state, now, today, fresh }: { state: TimerState; now: number; today: string; fresh: number | null }) {
+  const motion = useMotion()
   const sessions = sessionsOn(state, today)
   const { pomodoro, prefs } = state
   // The session under way grows as a sapling after the trees.
   const growing = pomodoro.phase === 'focus' && (isRunning(pomodoro.run) || pomodoro.run.banked > 0)
   const growth = growing ? Math.min(1, elapsed(pomodoro.run, now) / phaseLength(prefs, 'focus')) : 0
-  const count = sessions.length + (growing ? 1 : 0)
-  const places = forestPlaces(count, WIDTH - 24, 34)
   const seed = daySeed(today)
+  const trees = forestTrees(growing ? [...sessions, prefs.focusMinutes] : sessions, WIDTH)
+  const front = trees.find((tree) => tree.lift === 0)
   return (
-    <>
-      <path className="garden-ground" d={`M0 ${GROUND + 2}Q75 ${GROUND - 3} 150 ${GROUND + 1}T300 ${GROUND}V${HEIGHT}H0z`} />
-      {places.map((place, index) => {
-        const sapling = growing && index === count - 1
-        const behind = place.row
-        const scale = (sapling ? 1 : treeScale(sessions[index])) * (1 - behind * 0.14) * 0.7
-        return (
+    <div className="garden-scene">
+      <svg className="timer-garden-picture" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={t('timer.garden.view.today')}>
+        <path className="garden-grass" d={`M8 ${GROUND + 1}Q75 ${GROUND - 3} 150 ${GROUND}T292 ${GROUND}`} />
+        {trees.map(({ x, lift, height, opacity }, index) => (
           <Tree
             key={index}
-            x={12 + place.x + (jitter(seed + index) - 0.5) * 4}
-            ground={GROUND + 4 - behind * 11}
-            scale={scale}
-            growth={sapling ? Math.max(0.02, growth) : 1}
+            x={x}
+            ground={GROUND - lift}
+            scale={height / TREE_HEIGHT}
+            growth={index === sessions.length ? growth : 1}
             variant={Math.floor(jitter(seed * 3 + index) * 3)}
-            opacity={1 - behind * 0.2}
-            className={sapling ? 'garden-sapling' : index === fresh ? 'garden-new' : undefined}
+            opacity={opacity}
+            className={index === sessions.length ? 'garden-sapling' : index === fresh ? 'garden-new' : undefined}
           />
-        )
-      })}
-      {count === 0 && (
-        <text className="garden-empty" x={WIDTH / 2} y={GROUND - 30} textAnchor="middle">
-          {t('timer.garden.empty')}
-        </text>
+        ))}
+        {trees.length === 0 && (
+          <text className="garden-empty" x={WIDTH / 2} y={GROUND - 30} textAnchor="middle">
+            {t('timer.garden.empty')}
+          </text>
+        )}
+        {trees.length > 0 && motion !== 'off' && (
+          <g className="garden-fireflies" aria-hidden="true">
+            {Array.from({ length: 12 }, (_, i) => (
+              <circle
+                key={i}
+                cx={8 + i * 24 + jitter(seed + i) * 16}
+                cy={10 + jitter(seed - i) * (i % 2 === 0 ? 28 : 72)}
+                r={0.85 + jitter(seed + i) * 0.7}
+                style={{ animationDelay: `-${i * 0.71}s` }}
+              />
+            ))}
+          </g>
+        )}
+      </svg>
+      {front && pomodoro.phase === 'long' && motion !== 'off' && (
+        <AppleDrop key={`${today}-${sessions.length}-${motion}`} x={front.x} height={front.height} animate={motion === 'full'} />
       )}
-    </>
+    </div>
   )
 }
 
@@ -154,7 +229,7 @@ function WeekView({ state, today }: { state: TimerState; today: string }) {
                   key={k}
                   x={centre - 11 + col * 11 + (row % 2) * 5}
                   ground={GROUND - 4 - row * 13}
-                  scale={0.42 * treeScale(sessions[k])}
+                  scale={0.32 * treeScale(sessions[k])}
                   growth={1}
                   variant={Math.floor(jitter(seed + k) * 3)}
                 />
@@ -252,9 +327,9 @@ export function TimerGarden({ state, now, choice }: { state: TimerState; now: nu
           </div>
         )}
       </div>
-      {open && (
+      {open && shown === 'today' && <TodayView state={state} now={now} today={today} fresh={fresh} />}
+      {open && shown !== 'today' && (
         <svg className="timer-garden-picture" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={t(`timer.garden.view.${shown}`)}>
-          {shown === 'today' && <TodayView state={state} now={now} today={today} fresh={fresh} />}
           {shown === 'week' && <WeekView state={state} today={today} />}
           {shown === 'squares' && <SquaresView state={state} today={today} />}
         </svg>

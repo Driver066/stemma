@@ -49,9 +49,11 @@ A pomodoro timer takes turns between focus and breaks: by default 25 minutes of 
 
 Above today's count is a small picture of your focus, which you can fold away with the arrow by its title:
 
-- **Today**: one tree for each focus session finished today, bigger for a longer one; the newest stand in front. While a focus session is running, a sapling grows with it, from a seed to a small tree.
-- **Week**: the days from Sunday to Saturday, each with its trees and, under them, the day of the week. Point at a day to see how many sessions and minutes it had.
+- **Today** grows a seed into a sprout and then a tree as you focus. Each finished session leaves one tree. Longer sessions grow bigger trees. When the row fills up, the newest trees stand in front.
+- **Week** groups the trees of the last seven days by day, with today on the right. Point at a day to see how many sessions and minutes it had.
 - **20 weeks**: a square for each day, darker the more minutes of focus it had, like a year of contributions on GitHub. Point at a square for its day.
+
+In the Fireflies dark look, little lights appear among the trees in Today and twinkle during long breaks. Under [Motion](19-settings.md#motion), Reduced keeps the lights still and Off hides them.
 
 While a timer's ring is going round, a few small specks drift off its end. Settings > Appearance > Motion picks the forest, the squares alone, or nothing for this picture, and turns the specks off with the rest of the [motion](19-settings.md#motion). The days are kept with the timers, for the last 380 days, up to 200 sessions per day.
 
