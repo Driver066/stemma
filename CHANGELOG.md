@@ -2,7 +2,27 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0 and 0.14.1 were published as releases; 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0, 0.14.1 and 0.14.2 were published as releases. 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.14.2 — Checking exercises, spelling suggestions and dragging files into split panes
+
+### Working through exercises
+
+- Each exercise keeps its own values, units and assumptions. Put a **Given** before the first exercise in a section to share it. Inside a prompt, only conditions in a **Given** count toward calculations and checks.
+- In simple algebra exercises that use `step`, you can expand `(b + c)^2` as either `b^2 + 2bc + c^2` or `b^2 + c^2 + 2bc`. Stemma checks each new step, including the ones before the final answer.
+- Live Preview marks inline formulas in red for a mistake and orange for a missing condition. Hover to see an example with numbers. To check an ignored formula again, click its gray mark and choose **Resume checking**.
+- For a chemical equation, preview the balanced equation with the new coefficients in green before clicking **Balance**. Expand **Molar masses** to see the values for each substance.
+
+### Spelling and grammar
+
+- English spelling checks now reach Python and C/C++ comments and Python docstrings in labeled code blocks in notes and notebook text cells. In `# Calculate the avergae using np.mean(x)`, only `avergae` gets an underline.
+- Hover over a red spelling mark or a blue grammar mark to compare suggestions in context. Use ↑ or ↓ to select one and Enter to apply it. The card and the Problems panel explain grammar in the interface language.
+
+### Files, notifications and web pages
+
+- Drag a file from the tree to the center of a pane to open a tab, or to an edge to split that pane. To keep inserting links and embedding pictures by dragging, turn off **Drag files to open tabs and splits** under **Settings > General > Files and links**.
+- Math hints appear beside the formula and leave the text in place. Click the status bar bell to review the last 30 notifications, including hints you dismissed. Click the red save status to reopen a save warning.
+- Browser tabs and the Web Page panel share saved pages under **More > Kept here**. Turn on **Page Dark Mode** for a single tab. Pictures and videos change with the page, and clippings keep their original content.
 
 ## 0.14.1 — PDF split names, lasso selection and file previews
 
