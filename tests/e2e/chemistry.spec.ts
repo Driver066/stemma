@@ -29,6 +29,11 @@ test('typesets chemistry, marks an unbalanced equation, and balances it', async 
   const mark = panel().locator('.cm-lintRange-warning').first()
   await expect(mark).toBeVisible()
   const tooltip = page.locator('.cm-tooltip-lint')
+  // Over the first species in the source, keep its composition with the warning.
+  await mark.hover({ position: { x: 5, y: 6 } })
+  await expect(tooltip.locator('.cm-chem-mass')).toContainText('44.097 g/mol')
+  await page.keyboard.press('Escape')
+  await panel().getByText('last line').hover()
   // Reopen the hover tooltip if it closes as the pointer moves to the action.
   await expect(async () => {
     await mark.hover({ timeout: 2000 })
@@ -44,9 +49,22 @@ test('typesets chemistry, marks an unbalanced equation, and balances it', async 
 
 test('previews and applies the changed counts from typeset chemistry without repeating the diagnosis', async () => {
   await openNote('$\\ce{H2 + O2 -> H2O}$\n\nlast line\n')
+  // A separate mass tooltip could appear a frame before the balance preview.
+  const first = await panel().evaluateHandle((editor) => {
+    let complete = false
+    const observer = new MutationObserver(() => {
+      const tip = editor.querySelector('.cm-tooltip-hover')
+      if (!tip) return
+      complete = !!tip.querySelector('.check-reaction') && !!tip.querySelector('.cm-chem-masses')
+      observer.disconnect()
+    })
+    observer.observe(editor, { childList: true, subtree: true })
+    return () => complete
+  })
   await panel().locator('.cm-math-flagged .katex-html > .katex-base').first().hover()
   const card = page.locator('.cm-tooltip-hover')
   await expect(card.locator('.check-reaction mark')).toHaveText(['2', '2'])
+  expect(await first.evaluate((read) => read())).toBe(true)
   await expect(card.locator('.check-reaction')).toHaveAttribute('aria-label', '2H2 + O2 -> 2H2O')
   await expect(card.locator('.cm-chem-status')).toHaveCount(0)
   await card.getByText('Molar masses').click()

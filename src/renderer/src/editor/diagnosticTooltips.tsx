@@ -8,6 +8,7 @@ import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { onLocaleChange } from '../i18n'
+import { reactionDetails } from './chemistry'
 import { DiagnosticCard, markKey, nearbyWords } from './diagnosticCards'
 import type { CardDiagnostic } from './diagnosticCards'
 import { isReading } from './reading'
@@ -96,7 +97,11 @@ function card(view: EditorView, mark: CardDiagnostic, arrow = false): HTMLElemen
     {arrow && <span ref={(node) => pointAt(node, target)} className="cm-tooltip-arrow check-pointer" aria-hidden="true" />}
     <DiagnosticCard mark={shown} context={context} apply={apply} select={selectChoice} />
   </>))
-  return host
+  const details = mark.reaction && reactionDetails(view, from, to)
+  if (!details) return host
+  const group = document.createElement('div')
+  group.append(host, details)
+  return group
 }
 
 /** Customize only the hover and gutter copies. Keep ordinary messages and
