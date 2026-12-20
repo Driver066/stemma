@@ -186,19 +186,34 @@ test('keeps a point on one of two blocks that draw the same plot, not on both', 
   await expect(first.locator('.cm-plot-label-pinned')).toHaveCount(1)
 })
 
-test('drags a point whose coordinates are sliders, and writes them into the block when let go', async () => {
-  await openNote('Plot\n\n```plot\nA = (a, b)\ny = b\na = 1, \\quad -3 \\le a \\le 3\nb = 1, \\quad -3 \\le b \\le 3\nx \\in [-3, 3]\ny \\in [-3, 3]\n```\n\nlast line')
+/** Both drag examples put A at (1, 1) on axes from −3 to 3. Hover the actual
+ * marker through its SVG, so the horizontal line through A is also a valid
+ * hit target. Playwright waits for layout and scrolls the target into view.
+ * The editor can still move after going to the last line on macOS. */
+async function grabPoint() {
   const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
-  const svg = plot.locator('svg')
-  await expect(svg).toHaveCount(1)
-  // Center the drawing itself. With the new toolbar and readouts the whole
-  // widget can be taller than the editor and leave (1, 1) outside the viewport.
-  await svg.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  const figure = plot.locator('.cm-plot-figure')
+  const svg = figure.locator(':scope > svg')
+  const dot = svg.locator('circle[r="4"]')
+  await expect(dot).toBeVisible()
+  await expect.poll(async () => {
+    const position = await dot.evaluate((node) => {
+      const point = node.getBoundingClientRect()
+      const drawing = node.closest('svg')!.getBoundingClientRect()
+      return { x: point.x + point.width / 2 - drawing.x, y: point.y + point.height / 2 - drawing.y }
+    })
+    await svg.hover({ position })
+    return figure.evaluate(node => node.classList.contains('cm-plot-grab'))
+  }).toBe(true)
   const box = (await svg.boundingBox())!
   const at = (x: number, y: number): [number, number] => [box.x + ((x + 3) / 6) * box.width, box.y + ((3 - y) / 6) * box.height]
-  await page.mouse.move(...at(1, 1))
-  await expect(plot.locator('.cm-plot-figure')).toHaveClass(/cm-plot-grab/)
   await page.mouse.down()
+  return { plot, at }
+}
+
+test('drags a point whose coordinates are sliders, and writes them into the block when let go', async () => {
+  await openNote('Plot\n\n```plot\nA = (a, b)\ny = b\na = 1, \\quad -3 \\le a \\le 3\nb = 1, \\quad -3 \\le b \\le 3\nx \\in [-3, 3]\ny \\in [-3, 3]\n```\n\nlast line')
+  const { plot, at } = await grabPoint()
   await page.mouse.move(...at(1.5, 0), { steps: 4 })
   await page.mouse.move(...at(2, -1), { steps: 4 })
   // The sliders follow, and the picture with them; the block waits for the release.
@@ -253,17 +268,7 @@ test('gives the value of an area anew while its slider moves', async () => {
 
 test('writes a slider once when both coordinates of the dragged point are it', async () => {
   await openNote('Plot\n\n```plot\nA = (a, a)\na = 1, \\quad -3 \\le a \\le 3\nx \\in [-3, 3]\ny \\in [-3, 3]\n```\n\nlast line')
-  const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
-  const svg = plot.locator('svg')
-  await expect(svg).toHaveCount(1)
-  // Center the drawing itself. With the new toolbar and readouts the whole
-  // widget can be taller than the editor and leave (1, 1) outside the viewport.
-  await svg.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
-  const box = (await svg.boundingBox())!
-  const at = (x: number, y: number): [number, number] => [box.x + ((x + 3) / 6) * box.width, box.y + ((3 - y) / 6) * box.height]
-  await page.mouse.move(...at(1, 1))
-  await expect(plot.locator('.cm-plot-figure')).toHaveClass(/cm-plot-grab/)
-  await page.mouse.down()
+  const { plot, at } = await grabPoint()
   await page.mouse.move(...at(2, 2), { steps: 6 })
   await expect(plot.locator('.cm-plot-slider-value')).toHaveText(['2'])
   await page.mouse.up()
