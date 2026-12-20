@@ -375,6 +375,7 @@ class TableWidget extends WidgetType {
     readonly editing: boolean,
     /** Whether formatting marks are hidden, for the cell editor. */
     readonly marks: boolean,
+    readonly readOnly: boolean,
     /** What references show, by label, as the note numbers its equations. */
     readonly labels?: ReadonlyMap<string, string>,
     /** The table's display formulas, numbered as in the note. */
@@ -394,6 +395,7 @@ class TableWidget extends WidgetType {
 
   eq(other: TableWidget): boolean {
     return (
+      other.readOnly === this.readOnly &&
       other.centered === this.centered &&
       other.editing === this.editing &&
       other.marks === this.marks &&
@@ -425,6 +427,7 @@ class TableWidget extends WidgetType {
 
   toDOM(view: EditorView): HTMLElement {
     const holder = document.createElement('div')
+    if (this.readOnly) holder.tabIndex = -1
     holder.className = this.centered ? 'cm-table-preview cm-table-centered' : 'cm-table-preview'
     const table = new TableDom(view, holder, this)
     const dom = frameDom(this.frame, holder)
@@ -438,6 +441,7 @@ class TableWidget extends WidgetType {
 
   /** Events in the cell editor are its own, not the note's. */
   ignoreEvent(event: Event): boolean {
+    if (this.readOnly) return true
     const node = event.type === 'selectionchange' ? document.getSelection()?.anchorNode : (event.target as Node | null)
     const element = node instanceof Element ? node : node?.parentElement
     return Boolean(element?.closest('.cm-table-cell-active'))
@@ -476,13 +480,14 @@ export function readProperties(yaml: string): Property[] | null {
 class PropertiesWidget extends WidgetType {
   constructor(
     readonly yaml: string,
-    readonly from: number
+    readonly from: number,
+    readonly readOnly: boolean
   ) {
     super()
   }
 
   eq(other: PropertiesWidget): boolean {
-    return other.yaml === this.yaml && other.from === this.from
+    return other.yaml === this.yaml && other.from === this.from && other.readOnly === this.readOnly
   }
 
   toDOM(view: EditorView): HTMLElement {
@@ -522,6 +527,7 @@ class PropertiesWidget extends WidgetType {
     // a block's height without its margins, and clicks below it would land
     // on the wrong line.
     const holder = document.createElement('div')
+    if (this.readOnly) holder.tabIndex = -1
     holder.className = 'cm-properties-block'
     holder.append(box)
     // The first line of the YAML, after the opening `---`.
@@ -530,7 +536,7 @@ class PropertiesWidget extends WidgetType {
   }
 
   ignoreEvent(): boolean {
-    return false
+    return this.readOnly
   }
 }
 
@@ -562,7 +568,7 @@ function buildBlocks(state: EditorState, marks: boolean): DecorationSet {
         const content = ref.node.firstChild?.nextSibling
         const yaml = content && content.name !== 'FrontMatterMark' ? doc.sliceString(content.from, content.to) : ''
         decorations.push(
-          Decoration.replace({ widget: new PropertiesWidget(yaml, ref.from), block: true }).range(ref.from, ref.to)
+          Decoration.replace({ widget: new PropertiesWidget(yaml, ref.from, state.readOnly), block: true }).range(ref.from, ref.to)
         )
         return false
       }
@@ -585,7 +591,7 @@ function buildBlocks(state: EditorState, marks: boolean): DecorationSet {
         const centered = centers.some(([open, close]) => open.to <= ref.from && ref.to <= close.from)
         decorations.push(
           Decoration.replace({
-            widget: new TableWidget(source, lines, note, frame, centered, cells, marks, labels, displayIn(first.from, last.to)),
+            widget: new TableWidget(source, lines, note, frame, centered, cells, marks, state.readOnly, labels, displayIn(first.from, last.to)),
             block: true
           }).range(
             first.from,

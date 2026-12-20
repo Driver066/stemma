@@ -70,6 +70,7 @@ export function goToDefinition(view: EditorView, label: string): boolean {
   rememberJump(view)
   view.dispatch({
     selection: { anchor: definition.textFrom },
+    userEvent: 'select.reveal',
     effects: EditorView.scrollIntoView(definition.from, { y: 'center' })
   })
   view.focus()
@@ -89,6 +90,7 @@ export function goToReference(view: EditorView, label: string): boolean {
   rememberJump(view)
   view.dispatch({
     selection: { anchor: reference.to },
+    userEvent: 'select.reveal',
     effects: EditorView.scrollIntoView(reference.from, { y: 'center' })
   })
   view.focus()

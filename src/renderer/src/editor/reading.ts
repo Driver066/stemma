@@ -31,6 +31,7 @@ export const readingMode: Extension = [
   EditorState.transactionFilter.of((tr) => tr.docChanged ? [] : tr),
   EditorView.theme({
     '.cm-content': { userSelect: 'text' },
+    '.cm-chem-block, .cm-smiles, .cm-diagram': { cursor: 'text' },
     '& > .cm-scroller > .cm-cursorLayer, .cm-dropCursor, .cm-image-resize': { display: 'none' }
   })
 ]

@@ -56,17 +56,19 @@ const stops = new WeakMap<HTMLElement, () => void>()
 class DiagramWidget extends WidgetType {
   constructor(
     readonly block: Block,
-    readonly preview: boolean
+    readonly preview: boolean,
+    readonly readOnly: boolean
   ) {
     super()
   }
 
   eq(other: DiagramWidget): boolean {
-    return other.block.source === this.block.source && other.preview === this.preview && other.block.from === this.block.from
+    return other.readOnly === this.readOnly && other.block.source === this.block.source && other.preview === this.preview && other.block.from === this.block.from
   }
 
   toDOM(view: EditorView): HTMLElement {
     const root = document.createElement('div')
+    if (this.readOnly) root.tabIndex = -1
     root.className = 'cm-diagram' + (this.preview ? ' cm-diagram-preview' : '')
     const diagram = readDiagram(this.block.source)
     const figure = document.createElement('div')
@@ -81,7 +83,7 @@ class DiagramWidget extends WidgetType {
       notes.textContent = t('diagram.unread', { what: diagram.problems.join(', ') })
       root.append(notes)
     }
-    if (!this.preview) {
+    if (!this.preview && !this.readOnly) {
       root.title = t('diagram.edit')
       root.addEventListener('mousedown', (event) => {
         if (event.button !== 0) return
@@ -106,9 +108,9 @@ function build(state: EditorState): DecorationSet {
   const decorations: Range<Decoration>[] = []
   for (const block of diagramBlocks(state)) {
     if (selectionTouches(state, block.from, block.to) || !block.closed) {
-      decorations.push(Decoration.widget({ widget: new DiagramWidget(block, true), block: true, side: 1 }).range(block.to))
+      decorations.push(Decoration.widget({ widget: new DiagramWidget(block, true, state.readOnly), block: true, side: 1 }).range(block.to))
     } else {
-      decorations.push(Decoration.replace({ widget: new DiagramWidget(block, false), block: true }).range(block.from, block.to))
+      decorations.push(Decoration.replace({ widget: new DiagramWidget(block, false, state.readOnly), block: true }).range(block.from, block.to))
     }
   }
   return Decoration.set(decorations, true)

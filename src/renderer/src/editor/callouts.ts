@@ -208,7 +208,7 @@ function foldDecorations(folded: number[], all: Foldable[]): DecorationSet {
   return Decoration.set(ranges, true)
 }
 
-function updateFolds(state: EditorState, previous: Folds | null, toggles: number[], search = false): Folds {
+function updateFolds(state: EditorState, previous: Folds | null, toggles: number[], reveal = false): Folds {
   const all = foldables(state)
   const starts = new Set(all.map((callout) => callout.from))
   const known = new Set((previous?.known ?? []).filter((at) => starts.has(at)))
@@ -223,11 +223,11 @@ function updateFolds(state: EditorState, previous: Folds | null, toggles: number
     if (folded.has(at)) folded.delete(at)
     else folded.add(at)
   }
-  // Reveal search hits in reading view too, without unfolding on ordinary selection.
+  // Reveal navigation and search targets in reading view too, without unfolding on ordinary selection.
   for (const callout of all) {
     if (!folded.has(callout.from)) continue
     const inside =
-      (!isReading(state) || search) &&
+      (!isReading(state) || reveal) &&
       state.selection.ranges.some(
         (range) => range.to > callout.titleEnd && range.from <= callout.to && range.head > callout.titleEnd
       )
@@ -258,7 +258,8 @@ const foldField = StateField.define<Folds>({
           known: value.known.map((at) => transaction.changes.mapPos(at))
         }
       : value
-    return updateFolds(transaction.state, mapped, toggles, transaction.isUserEvent('select.search'))
+    const reveal = transaction.isUserEvent('select.search') || transaction.isUserEvent('select.reveal')
+    return updateFolds(transaction.state, mapped, toggles, reveal)
   },
   provide: (field) => EditorView.decorations.from(field, (value) => value.decorations)
 })

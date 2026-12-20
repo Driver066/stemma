@@ -135,6 +135,9 @@ class SmilesWidget extends WidgetType {
 
   toDOM(view: EditorView): HTMLElement {
     const box = document.createElement('div')
+    // Let the widget take focus on press so CodeMirror won't collapse a
+    // native selection of the rendered text back to its source position.
+    box.tabIndex = -1
     box.className = this.below ? 'cm-smiles cm-smiles-below' : 'cm-smiles'
     const lines = readSmilesBlock(this.block.source)
     if (lines.length === 0) {
@@ -168,7 +171,7 @@ class SmilesWidget extends WidgetType {
     }
     // A click on a picture edits the block.
     box.addEventListener('mousedown', (event) => {
-      if (this.below || event.target instanceof HTMLButtonElement) return
+      if (view.state.readOnly || this.below || event.target instanceof HTMLButtonElement) return
       event.preventDefault()
       const line = view.state.doc.lineAt(Math.min(this.block.from, view.state.doc.length))
       const next = line.number < view.state.doc.lines ? view.state.doc.line(line.number + 1) : line

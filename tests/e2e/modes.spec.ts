@@ -263,6 +263,45 @@ test('reading view toggles foldable callouts from the whole title, including nes
   await expect(inner).toBeVisible()
 })
 
+test('workspace search reveals matches inside folded callouts while reading', async () => {
+  const source = '> [!tip]- Outer\n> > [!note]- Inner\n> > Nested result\n\nlast'
+  await fs.writeFile(path.join(workspace, 'modes.md'), source)
+  await treeItem('modes.md').click()
+  await switchMode('Reading View')
+  await expect(panel()).toHaveAttribute('data-mode', 'read')
+  await expect(panel().locator('.cm-callout-fold')).toHaveAttribute('aria-expanded', 'false')
+  await page.getByRole('button', { name: 'Search in coursework' }).click()
+  await page.getByRole('combobox', { name: 'Search files by name or by text' }).fill('Nested result')
+  await page.getByRole('option', { name: /Nested result/ }).click()
+  await expect(panel().locator('.cm-content')).toContainText('Nested result')
+  await expect(panel()).toHaveAttribute('data-mode', 'read')
+})
+
+test('reading view lets a reader select and copy a calculated value', async () => {
+  const source = '```ice\nHA(aq) <=> H+(aq) + A-(aq)\nI: 0.10, 0, 0\nKa = 1.8e-5\n```\n'
+  await fs.writeFile(path.join(workspace, 'modes.md'), source)
+  await treeItem('modes.md').click()
+  await switchMode('Reading View')
+  await expect(panel()).toHaveAttribute('data-mode', 'read')
+  const value = panel().locator('.chem-ice-value').first()
+  await expect(value).toBeVisible()
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  const { left, right, y, text } = await value.evaluate((node) => {
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    const rect = range.getBoundingClientRect()
+    return { left: rect.left, right: rect.right, y: rect.top + rect.height / 2, text: range.toString() }
+  })
+  await page.mouse.move(left + 1, y)
+  await page.mouse.down()
+  await page.mouse.move(right - 1, y, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(text)
+  await page.keyboard.press(`${modifier}+c`)
+  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(text)
+  await expect(panel().locator('.cm-content')).not.toContainText('Ka =')
+})
+
 test('a reading plot stays rendered and its slider can be tried without writing to the note', async () => {
   const source = '```plot\ny = a x\na = 2\n```\n'
   await fs.writeFile(path.join(workspace, 'modes.md'), source)

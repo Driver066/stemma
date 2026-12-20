@@ -622,6 +622,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
                   : { anchor: clamp(place.anchor), head: clamp(place.head) }
               view.dispatch({
                 selection,
+                userEvent: 'select.reveal',
                 effects: EditorView.scrollIntoView(top, { y: 'start' })
               })
               if (!keepFocus) view.focus()
@@ -631,6 +632,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             const from = Math.min(target.from + column, target.to)
             view.dispatch({
               selection: { anchor: from, head: Math.min(from + length, target.to) },
+              userEvent: 'select.reveal',
               effects: EditorView.scrollIntoView(from, { y: 'center' })
             })
             if (!keepFocus) view.focus()
@@ -897,6 +899,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     const target = event.target as HTMLElement
     // Fields, the note's title, the find bar and tooltips keep the system's menu.
     if (!view || event.defaultPrevented || target.closest('input, textarea, select, .cm-panels, .cm-tooltip')) return
+    // Native selections in a rendered table or calculation have their own Copy menu.
+    if (view.state.readOnly && target.closest('.cm-content [tabindex="-1"]') && window.getSelection()?.toString()) return
     const editable = target.closest('[contenteditable]:not([contenteditable="false"])')
     // A table cell being edited has the note's menu: the note's cursor is in the cell.
     if (editable && editable !== view.contentDOM && !editable.closest('.cm-table-cell-active')) return
