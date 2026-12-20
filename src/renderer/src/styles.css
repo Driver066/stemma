@@ -2521,6 +2521,11 @@ button.link-preview-title:hover { color: var(--accent); }
   font-family: var(--font-ui);
 }
 
+/* A web page or documentation frame would otherwise receive the drop instead of its pane. */
+body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace iframe) {
+  pointer-events: none;
+}
+
 .workspace .dv-tabs-and-actions-container {
   border-bottom: 1px solid var(--border);
 }

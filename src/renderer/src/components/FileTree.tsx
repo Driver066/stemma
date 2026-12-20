@@ -21,6 +21,7 @@ import { describeError } from '../errors'
 import { carriesFiles, importDropped } from '../fileImport'
 import { copyPaths, createPath, diskChanges, movePaths, moves, renamePath, trashPaths } from '../fileOps'
 import { t, useLocale } from '../i18n'
+import { getSettings } from '../settings'
 import { FileIcon } from './FileIcon'
 
 export interface FileTreeHandle {
@@ -505,9 +506,13 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
               // Within the tree this moves entries. The workspace can open or link a file.
               event.dataTransfer.effectAllowed = 'copyMove'
               event.dataTransfer.setData('text/plain', entry.name)
-              if (entry.kind === 'file') event.dataTransfer.setData(WORKSPACE_PATH_TYPE, entry.path)
+              if (entry.kind === 'file') {
+                event.dataTransfer.setData(WORKSPACE_PATH_TYPE, entry.path)
+                event.currentTarget.toggleAttribute('data-drag-open', getSettings().openOnFileDrop)
+              }
             }}
-            onDragEnd={() => {
+            onDragEnd={(event) => {
+              event.currentTarget.removeAttribute('data-drag-open')
               dragged.current = null
               setDropDir(null)
             }}
