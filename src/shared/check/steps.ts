@@ -3,6 +3,7 @@ import type { Functions, Residual, Value } from '../formulas/evaluate'
 import { ParseError, parseRelation, symbolsIn } from '../formulas/expression'
 import type { Expr } from '../formulas/expression'
 import { canonicalText } from '../formulas/latex'
+import { checkDimensions } from '../formulas/units'
 import { expandMacros } from '../mathMacros'
 import { permutationValue, permutationValueLatex, samePermutationValue } from '../groups'
 import { PRINCIPAL, complex, conjugated, differByBranch, evaluateComplex, modulus, subtract } from './complex'
@@ -109,10 +110,6 @@ interface Knowledge {
   branch: Branch | null
 }
 
-function freshKnowledge(): Knowledge {
-  return { facts: new Map(), ranges: new Map(), equations: [], forgotten: new Set(), context: 0x811c9dc5, complex: false, branch: null }
-}
-
 interface Equation {
   left: Expr
   right: Expr
@@ -146,7 +143,6 @@ interface Fact {
 }
 
 const SAMPLES = 8
-const IDENTITY_TOLERANCE = 1e-9
 const IMPLICATION_SAMPLES = 48
 /** Complex steps get more: a wrong one may hold in most of the plane. */
 const COMPLEX_SAMPLES = 16
@@ -325,9 +321,7 @@ type Verdict = { kind: 'holds' } | { kind: 'fails'; sample: Sample | null } | { 
 class Checker {
   private next: () => number
 
-  // Grading an identity needs agreement at every sample, without rounding to
-  // the precision of a decimal the student typed.
-  constructor(seed: number, readonly strict = false) {
+  constructor(seed: number) {
     this.next = random(seed)
   }
 
@@ -457,7 +451,6 @@ class Checker {
       if (result === null) continue
       valid++
       if (!result) {
-        if (this.strict) return { kind: 'unknown' }
         failed++
         if (quick && failed >= 2) return { kind: 'fails', sample: null }
         if (sample === null && trial.describe && failedAt) {
@@ -835,7 +828,7 @@ function unprimed(text: string): string {
 
 /** Checks one step without a sign before both sides: whether `left` and `right` are equal. */
 function checkPlainStep(checker: Checker, knowledge: Knowledge, left: Side, right: Side, relation: Relation, whole: string) {
-  const complexMath = (checker.strict && knowledge.complex) || isComplexMath(`${left.text} ${right.text}`, knowledge, whole)
+  const complexMath = isComplexMath(`${left.text} ${right.text}`, knowledge, whole)
   // `V''(r_c)` of a function the section defines is its derivative there: read so, the primes before its brackets are no bar.
   const primedFacts = DERIVATIVE.test(`${left.text} ${right.text}`) ? primedFunctions([left.text, right.text], knowledge) : null
   if (primedFacts) knowledge = { ...knowledge, facts: new Map([...knowledge.facts, ...primedFacts]) }
@@ -865,7 +858,7 @@ function checkPlainStep(checker: Checker, knowledge: Knowledge, left: Side, righ
   let plainRight = readSide(right.text, new Set(), () => {})
   // As closely as its numbers are written, and the approximate values it uses hold.
   const plain = [plainLeft, plainRight].filter((side): side is Expr => side !== null)
-  const tol = checker.strict ? IDENTITY_TOLERANCE : tolerance(sideTexts(left, right), relation === '\\approx', approximated(knowledge, ...plain))
+  const tol = tolerance(sideTexts(left, right), relation === '\\approx', approximated(knowledge, ...plain))
   // Derivatives are worked out first: a step stands on what is left once they are.
   let resolve = (expr: Expr): Expr => expr
   if ((plainLeft && hasDerivative(plainLeft)) || (plainRight && hasDerivative(plainRight))) {
@@ -890,8 +883,7 @@ function checkPlainStep(checker: Checker, knowledge: Knowledge, left: Side, righ
     const [standLeft, standRight] = called[0] && called[1] ? [called[0], called[1]] : [plainLeft, plainRight]
     const before = freeSymbols(knowledge, standLeft)
     const after = freeSymbols(knowledge, standRight)
-    // An exercise asks for an identity even when terms cancel, as in b + c - c = b.
-    if (!checker.strict && swapsSymbols(knowledge, before, after)) return skip('symbols')
+    if (swapsSymbols(knowledge, before, after)) return skip('symbols')
     // `A'` where A is given, as `A = x`: its derivative, which is not worked out.
     // Not one worked out above, as `V''(r_c)`.
     const primed = (name: string): boolean => name.endsWith("'") && !primedFacts?.has(name) && knowledge.facts.has(name.replace(/[\s']+$/, ''))
@@ -938,15 +930,7 @@ function checkPlainStep(checker: Checker, knowledge: Knowledge, left: Side, righ
       functions,
       samples: SAMPLES,
       failures: (failed, valid) => failed >= 2 && failed * 2 >= valid,
-      claim: (values, fns) => {
-        const before = evaluateValue(l, values, fns)
-        // Resample outside the starting expression's domain. An answer must
-        // still be defined everywhere the expression it replaces is defined.
-        if (checker.strict && !finite(before)) return null
-        const after = evaluateValue(r, values, fns)
-        if (checker.strict && !finite(after)) return false
-        return equal(before, after, tol)
-      },
+      claim: (values, fns) => equal(evaluateValue(l, values, fns), evaluateValue(r, values, fns), tol),
       describe: (values, fns) => ({
         values: shown(values, symbols),
         left: plainValue(evaluateValue(l, values, fns)),
@@ -1026,11 +1010,6 @@ export function aboutComplexNumbers(latex: string): boolean {
   )
 }
 
-/** Keep conjugates through plainMath and splitMath, preserving source offsets. */
-export function protectConjugates(text: string): string {
-  return text.replace(/\\overline(?![a-zA-Z])/g, '\\bar     ')
-}
-
 /** `\bar z` written as `\overline{z}`, which the parser keeps as one name. */
 function withConjugates(text: string): string {
   return text.replace(/\\bar(?![a-zA-Z])/g, '\\overline')
@@ -1106,9 +1085,9 @@ function checkComplexStep(checker: Checker, knowledge: Knowledge, left: Side, ri
   const r = readSide(rightText, applied)
   if (!l || !r) return skip('unreadable', unreadablePart(leftText) ?? unreadablePart(rightText))
   const free = (expr: Expr): Set<string> => new Set([...freeSymbols(knowledge, expr)].map(underBar).filter((name) => name !== 'i'))
-  if (!checker.strict && swapsSymbols(knowledge, free(l), free(r))) return skip('symbols')
+  if (swapsSymbols(knowledge, free(l), free(r))) return skip('symbols')
   if (relation === '\\approx' && free(l).size > 0 && free(r).size > 0) return null
-  const tol = checker.strict ? IDENTITY_TOLERANCE : tolerance([left.text, right.text], relation === '\\approx')
+  const tol = tolerance([left.text, right.text], relation === '\\approx')
   const branch = knowledge.branch ?? PRINCIPAL
 
   /** The symbols to give values to, and the facts to work out from them, in order. */
@@ -1166,12 +1145,11 @@ function checkComplexStep(checker: Checker, knowledge: Knowledge, left: Side, ri
         const withFunctions = (expr: Expr): Complex => evaluateComplex(applyFunctions(expr), values, context)
         at = [withFunctions(l), withFunctions(r)]
       } catch (error) {
-        if (error instanceof EvalError && !checker.strict) continue
-        if (error instanceof EvalError || error instanceof Exhausted) return { kind: 'unknown' }
+        if (error instanceof EvalError) continue
+        if (error instanceof Exhausted) return { kind: 'unknown' }
         throw error
       }
       const same = equalComplex(at[0], at[1], tol)
-      if (checker.strict && same !== true) return { kind: 'unknown' }
       if (same === null) continue
       valid++
       if (same) continue
@@ -1618,29 +1596,76 @@ function hashOf(text: string, seed = 0x811c9dc5): number {
 }
 
 /**
+ * Read a complete equality for a self-contained exercise. A letter before
+ * parentheses is a factor. Keep vector accents and conjugates, which the
+ * more permissive reader of note layout can treat as decoration.
+ */
+export function readEquality(latex: string): Expr[] {
+  const source = withConjugates(expandMacros(latex)).replace(/\\boxed(?=\s*\{)/g, '')
+  // Exercises run on each edit. Leave expensive sums and integrals out.
+  if (/\\(?:sum|prod|o?i{1,3}nt)(?![a-zA-Z])|:\s*=/.test(source)) throw new Error('expected simple arithmetic')
+  const { sides, relations } = parseRelation(source, [], { functions: new Set() })
+  if (!relations.length || relations.some((relation) => relation !== '=')) throw new Error('expected an equality')
+  return sides
+}
+
+/**
+ * Grade new steps independently of other exercises. Use the step checker's
+ * evaluators and samples. Require agreement at every sampled point in the
+ * original domain, without rounding to the precision of a typed decimal.
+ */
+export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean {
+  const [start, ...answers] = chain.slice(firstNewSide - 1)
+  if (!start || !answers.length) return false
+  const symbols = [...new Set(chain.flatMap((side) => symbolsIn(side)))]
+  const units = new Map(symbols.map((name) => [name, DIMENSIONLESS]))
+  if (checkDimensions([start, ...answers], units).kind === 'disagree') return false
+
+  const next = random(hashOf(JSON.stringify(start)))
+  const tol = 1e-9
+  const ranges = new Map<string, Range>()
+  const conjugates = new Set(symbols.map(conjugated).filter((name): name is string => name !== null))
+  // A complex symbol can appear only in a given step. Keep its domain even
+  // when every subsequent expression omits the imaginary unit.
+  if (symbols.includes('i') || conjugates.size) {
+    if (symbols.some(isVectorName)) return false
+    const names = [...new Set(symbols.map(underBar))].filter((name) => name !== 'i')
+    const complexNames = names.filter((name) => COMPLEX_NAME.test(name) || conjugates.has(name))
+    const real = names.filter((name) => !complexNames.includes(name))
+    const offsets = complexNames.map(() => next())
+    for (let i = 0; i < COMPLEX_SAMPLES; i++) {
+      const values = new Map<string, Complex>()
+      for (const [name, value] of sampleValues(real, next, ranges, { kind: 'mixed' }, i)) values.set(name, complex(value as number))
+      for (const [k, name] of complexNames.entries()) values.set(name, complexSample(next, PRINCIPAL, i, k, offsets[k]))
+      const context = { branch: PRINCIPAL, multivalued: false }
+      const expected = evaluateComplex(start, values, context)
+      if (!answers.every((side) => equalComplex(expected, evaluateComplex(side, values, context), tol) === true)) return false
+    }
+    return true
+  }
+
+  // Try both signs at different scales. The usual range around 1 misses
+  // domains such as x > 10 for ln(x-10), or 0 < x < 0.1.
+  let valid = 0
+  for (const factor of [1, 64, 1 / 64, 4096, 1 / 4096]) {
+    if (factor === 4096 && valid >= SAMPLES) break
+    for (let i = 0; i < SAMPLES; i++) {
+      const values = sampleValues(symbols, next, ranges, { kind: 'mixed' }, i)
+      for (const [name, value] of values) if (typeof value === 'number') values.set(name, value * factor)
+      const expected = evaluateValue(start, values)
+      if (!finite(expected) || size(expected) > 1e12) continue
+      if (!answers.every((side) => equal(expected, evaluateValue(side, values), tol) === true)) return false
+      valid++
+    }
+  }
+  return valid >= 2
+}
+
+/**
  * What steps were found to be, by the math they were checked with, so that
  * checking a note again after an edit only checks what the edit changed.
  */
 export type StepCache = Map<string, unknown>
-
-/**
- * An exercise needs a positive verdict on each new equality. A skipped
- * step or a step that depends on another exercise's givens earns no credit.
- */
-export function stepsHold(sides: readonly Side[], firstNewSide: number): boolean {
-  if (firstNewSide < 1 || firstNewSide >= sides.length) return false
-  const knowledge = freshKnowledge()
-  // A given or intermediate step can establish the domain for the whole chain.
-  knowledge.complex = sides.some((side) => aboutComplexNumbers(side.text))
-  for (let i = firstNewSide; i < sides.length; i++) {
-    const left = sides[i - 1]
-    const right = sides[i]
-    const whole = left.text + '=' + right.text
-    const checker = new Checker(hashOf(whole), true)
-    if (checkStep(checker, knowledge, left, right, '=', whole)?.kind !== 'holds') return false
-  }
-  return true
-}
 
 /** Checks the working of a note's math, in order. */
 export function checkMath(items: readonly MathItem[], cache: StepCache = new Map(), skipped?: Skipped[]): Finding[] {
@@ -1659,6 +1684,7 @@ export function checkMath(items: readonly MathItem[], cache: StepCache = new Map
 function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skipped[]): Finding[] {
   const checker = new Checker(1)
   const findings: Finding[] = []
+  const fresh = (): Knowledge => ({ facts: new Map(), ranges: new Map(), equations: [], forgotten: new Set(), context: 0x811c9dc5, complex: false, branch: null })
   /** Works out `compute` with random values of its own, or takes it from the cache. */
   const cached = <T>(key: string, compute: () => T): T => {
     if (cache.has(key)) return cache.get(key) as T
@@ -1669,7 +1695,7 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
   }
   /** What each section knew when the next began. */
   const known = new Map<number, Knowledge>()
-  let knowledge = freshKnowledge()
+  let knowledge = fresh()
   let section = 0
   let last: { side: Side; item: MathItem } | null = null
   /** Numbers worked out, and the item from which on they are forgotten. */
@@ -1684,7 +1710,7 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
       const from = outer === undefined ? undefined : known.get(outer)
       knowledge = from
         ? { ...from, facts: new Map(from.facts), ranges: new Map(from.ranges), equations: [...from.equations], forgotten: new Set(from.forgotten) }
-        : freshKnowledge()
+        : fresh()
       last = null
     }
     for (const [name, { fact, until }] of expiring) {
@@ -1726,7 +1752,7 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
     }
     // In complex math a line over a number is its conjugate, which `splitMath` would see through as
     // it does `\\underline`: it is written as a bar, which takes the same room.
-    const source = isComplexMath(item.latex, knowledge) ? protectConjugates(item.latex) : item.latex
+    const source = isComplexMath(item.latex, knowledge) ? item.latex.replace(/\\overline(?![a-zA-Z])/g, '\\bar     ') : item.latex
     const { statements, links } = splitMath(source)
     const report = !item.given && !item.ignored
     for (let s = 0; s < statements.length; s++) {

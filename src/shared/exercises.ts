@@ -1,9 +1,5 @@
-import { protectConjugates, stepsHold } from './check/steps'
-import { plainMath, splitMath } from './check/structure'
-import type { Side } from './check/structure'
-import { parseRelation } from './formulas/expression'
+import { readEquality, stepsHold } from './check/steps'
 import type { Expr } from './formulas/expression'
-import { expandMacros } from './mathMacros'
 
 /**
  * Exercises that check themselves, as the sandbox's practice notes have
@@ -224,7 +220,7 @@ export function parseCheck(written: string): ExerciseCheck | null {
     case 'note-re':
       return { kind, pattern: readPattern(rest.trim()) }
     case 'step':
-      return { kind, start: equality(rest).expressions }
+      return { kind, start: readEquality(rest) }
     case 'key': {
       const { name, file } = withFile(rest)
       return { kind, shortcut: name, file }
@@ -380,29 +376,15 @@ function deepEqual(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
-/** Require a single complete chain. splitMath alone can drop a trailing equals sign. */
-function equality(latex: string): { sides: Side[]; expressions: Expr[] } {
-  // Exercises run synchronously on every edit. Leave potentially expensive sums and integrals out.
-  if (/\\(?:sum|prod|o?i{1,3}nt)(?![a-zA-Z])/.test(expandMacros(latex))) throw new Error('expected simple arithmetic')
-  const source = protectConjugates(latex)
-  const [chain, extra] = splitMath(source).statements
-  if (!chain || extra || chain.continues || !chain.relations.length || chain.relations.some((relation) => relation !== '=')) {
-    throw new Error('expected an equality')
-  }
-  const { sides: expressions } = parseRelation(plainMath(source))
-  if (chain.sides.length !== expressions.length) throw new Error('incomplete equality')
-  return { sides: chain.sides, expressions }
-}
-
 /** Check the formula itself, never a substring that also occurs in a wrong answer. */
 function completedStep(start: Expr[], answer: string): boolean {
   const math = /^(\${1,2})([^$]+)\1$/.exec(answer.trim())
   if (!math) return false
   try {
-    const { sides, expressions } = equality(math[2])
+    const expressions = readEquality(math[2])
     if (expressions.length <= start.length || !deepEqual(expressions.slice(0, start.length), start)) return false
     if (deepEqual(expressions.at(-1), start.at(-1))) return false
-    return stepsHold(sides, start.length)
+    return stepsHold(expressions, start.length)
   } catch {
     // The student may still be typing the expression.
     return false

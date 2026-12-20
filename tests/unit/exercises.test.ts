@@ -125,7 +125,38 @@ describe('finding exercises', () => {
 })
 
 describe('checks', () => {
-  it.each(['\\sqrt{x}', '\\ln x'])('checks %s where the starting expression is defined', (term) => {
+  it('reads implicit products consistently in complex answers and in the given expression', () => {
+    const check = parseCheck('step C = (z+0i)^2 + z')!
+    const holds = (rhs: string) => checkHolds(check, '$C = (z+0i)^2 + z = ' + rhs + '$', '', 'n.md', facts())
+    expect(holds('z(z+1)')).toBe(true)
+    expect(holds('z\\cdot(z+1)')).toBe(true)
+    expect(holds('z(z-1)')).toBe(false)
+    expect(checkHolds(parseCheck('step y = x(t)')!, '$y = x = 2x-x$', '', 'n.md', facts())).toBe(false)
+  })
+
+  it.each(['mathbf', 'boldsymbol', 'bm', 'vec'])('keeps %s vectors in the equality and its continuation', (command) => {
+    const a = '\\' + command + '{a}'
+    const b = '\\' + command + '{b}'
+    const start = 'y = ' + a + '^2' + b + '^2'
+    const check = parseCheck('step ' + start)!
+    const holds = (chain: string) => checkHolds(check, '$' + chain + '$', '', 'n.md', facts())
+    expect(holds(start + ' = ' + b + '^2' + a + '^2')).toBe(true)
+    expect(holds(start + ' = (' + a + '\\cdot' + b + ')^2')).toBe(false)
+    expect(holds('y = a^2b^2 = (ab)^2')).toBe(false)
+  })
+
+  it('requires the right dimensions and allows valid unit conversions', () => {
+    const start = 'd = 1\\mathrm{m}+1\\mathrm{m}'
+    const check = parseCheck('step ' + start)!
+    const holds = (rhs: string) => checkHolds(check, '$' + start + ' = ' + rhs + '$', '', 'n.md', facts())
+    expect(holds('2\\mathrm{m}')).toBe(true)
+    expect(holds('200\\mathrm{cm}')).toBe(true)
+    expect(holds('2\\mathrm{s}')).toBe(false)
+    expect(holds('1\\mathrm{s}+1\\mathrm{m}')).toBe(false)
+    expect(holds('2\\mathrm{s} = 2\\mathrm{m}')).toBe(false)
+  })
+
+  it.each(['\\sqrt{x}', '\\ln x', '\\sqrt{x-10}', '\\ln(x-10)'])('checks %s where the starting expression is defined', (term) => {
     const start = 'y = ' + term + ' + ' + term
     const check = parseCheck('step ' + start)!
     const holds = (rhs: string) => checkHolds(check, '$' + start + ' = ' + rhs + '$', '', 'n.md', facts())
@@ -137,6 +168,7 @@ describe('checks', () => {
     const check = parseCheck('step y = x+x')!
     expect(checkHolds(check, '$y = x+x = 2(\\sqrt{x})^2$', '', 'n.md', facts())).toBe(false)
     expect(checkHolds(check, '$y = x+x = 2\\sqrt{x^2}$', '', 'n.md', facts())).toBe(false)
+    expect(checkHolds(parseCheck('step y = |x-10|')!, '$y = |x-10| = 10-x$', '', 'n.md', facts())).toBe(false)
   })
 
   it('keeps conjugates in both the given equality and the answer', () => {
