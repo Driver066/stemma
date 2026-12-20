@@ -70,6 +70,35 @@ test('shows the same localized explanation on a mark and in Problems after switc
   await expect(panel()).toContainText('We have two apples.')
 })
 
+test('positions the complete spelling card on its first appearance', async () => {
+  await openNote()
+  const word = spelling().first()
+  await expect(word).toHaveText('exmaple', { timeout: 20_000 })
+
+  // CodeMirror first mounts the tooltip off screen. Capture its first placement
+  // before a resize can correct a measurement of an empty card.
+  const placement = await panel().evaluateHandle((editor) => {
+    let first: DOMRect | undefined
+    const observer = new MutationObserver(() => {
+      const box = editor.querySelector('.cm-tooltip-hover')?.getBoundingClientRect()
+      if (!box || box.top < 0) return
+      first = box
+      observer.disconnect()
+    })
+    observer.observe(editor, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] })
+    return () => first?.toJSON()
+  })
+  await word.hover()
+  const tooltip = panel().locator('.cm-tooltip-hover')
+  await expect(tooltip.locator('.check-preview').first()).toBeInViewport()
+  const full = await tooltip.evaluate((el) => el.getBoundingClientRect().toJSON())
+  expect(await placement.evaluate((read) => read())).toEqual(full)
+
+  const mark = await word.boundingBox()
+  const arrow = await tooltip.locator('.check-pointer').boundingBox()
+  expect(Math.abs(arrow!.x + arrow!.width / 2 - (mark!.x + mark!.width / 2))).toBeLessThan(2)
+})
+
 test('previews alternatives in context and replaces just the chosen word by keyboard', async () => {
   await fs.writeFile(path.join(workspace, 'essay.md'), 'The modle fits.\n\nlast line')
   await treeItem('essay.md').click()

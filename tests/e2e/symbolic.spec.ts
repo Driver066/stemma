@@ -120,14 +120,20 @@ test('writes the Cayley table of a group below its formula', async () => {
     .toBe('Work\n\n$G = \\mathbb{Z}_3$\n\n| $+$ | $0$ | $1$ | $2$ |\n| --- | --- | --- | --- |\n| $0$ | $0$ | $1$ | $2$ |\n| $1$ | $1$ | $2$ | $0$ |\n| $2$ | $2$ | $0$ | $1$ |\n\nlast line')
 })
 
-test('writes the equations of motion and the Hamiltonian of a Lagrangian', async () => {
-  const lagrangian = 'Pendulum\n\n$$\nL = \\frac12 m l^2\\dot\\theta^2 + m g l\\cos\\theta\n$$'
-  const last = '\n\nlast line'
+// Use a fresh note for each command so an external rewrite of the open file
+// cannot reload the editor while the second calculation is running.
+const lagrangian = 'Pendulum\n\n$$\nL = \\frac12 m l^2\\dot\\theta^2 + m g l\\cos\\theta\n$$'
+const last = '\n\nlast line'
+
+test('writes the equations of motion from a Lagrangian', async () => {
   await openNote(lagrangian + last)
   await panel().locator('.cm-math-display').first().click()
   // One coordinate: nothing to choose.
   await command('symbolic-lagrange')
   await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toBe(lagrangian + '\n\n$$\n\\Rightarrow\\quad \\ddot{\\theta} = - \\frac{g \\sin \\theta}{l}\n$$' + last)
+})
+
+test('writes the Hamiltonian and its equations from a Lagrangian', async () => {
   await openNote(lagrangian + last)
   await panel().locator('.cm-math-display').first().click()
   await command('symbolic-hamilton')

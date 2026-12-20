@@ -4,6 +4,7 @@ import type { Action, Diagnostic } from '@codemirror/lint'
 import { Prec, StateEffect } from '@codemirror/state'
 import type { EditorState, Extension, Transaction } from '@codemirror/state'
 import { closeHoverTooltips, EditorView, ViewPlugin } from '@codemirror/view'
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { onLocaleChange } from '../i18n'
@@ -42,18 +43,23 @@ const cards = ViewPlugin.fromClass(class {
 // The editor moves the tooltip left near the window edge. Keep the
 // pointer over the marked word (or the formula) when its position changes.
 function pointAt(pointer: HTMLElement | null, target: Element | null) {
-  const tooltip = pointer?.closest('.cm-tooltip-hover')
-  if (!pointer || !tooltip || !target) return
-  const position = () => {
-    const mark = target.getBoundingClientRect()
-    const box = tooltip.getBoundingClientRect()
-    const center = mark.left + mark.width / 2 - box.left
-    pointer.style.left = Math.max(7, Math.min(center - 7, box.width - 21)) + 'px'
-  }
-  const observer = new MutationObserver(position)
-  observer.observe(tooltip, { attributes: true, attributeFilter: ['style'] })
-  position()
-  return () => observer.disconnect()
+  if (!pointer || !target) return
+  // CodeMirror attaches the rendered card to its tooltip after card() returns.
+  let observer: MutationObserver | undefined
+  queueMicrotask(() => {
+    const tooltip = pointer.closest('.cm-tooltip-hover')
+    if (!tooltip?.isConnected) return
+    const position = () => {
+      const mark = target.getBoundingClientRect()
+      const box = tooltip.getBoundingClientRect()
+      const center = mark.left + mark.width / 2 - box.left
+      pointer.style.left = Math.max(7, Math.min(center - 7, box.width - 21)) + 'px'
+    }
+    observer = new MutationObserver(position)
+    observer.observe(tooltip, { attributes: true, attributeFilter: ['style'] })
+    position()
+  })
+  return () => observer?.disconnect()
 }
 
 /** Resolve a mark's current range, including changes made above the mark
@@ -84,10 +90,12 @@ function card(view: EditorView, mark: CardDiagnostic, arrow = false): HTMLElemen
   const target = arrow ? view.contentDOM.querySelector('.cm-lintRange:hover, .cm-math-flagged:hover') : null
   const root = createRoot(host)
   owner.roots.set(host, root)
-  root.render(<>
+  // CodeMirror can measure the host immediately. An empty first render makes
+  // the tooltip jump when it repositions around the full card.
+  flushSync(() => root.render(<>
     {arrow && <span ref={(node) => pointAt(node, target)} className="cm-tooltip-arrow check-pointer" aria-hidden="true" />}
     <DiagnosticCard mark={shown} context={context} apply={apply} select={selectChoice} />
-  </>)
+  </>))
   return host
 }
 
