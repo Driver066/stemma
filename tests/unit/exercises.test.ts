@@ -168,7 +168,20 @@ describe('checks', () => {
     const check = parseCheck('step y = x+x')!
     expect(checkHolds(check, '$y = x+x = 2(\\sqrt{x})^2$', '', 'n.md', facts())).toBe(false)
     expect(checkHolds(check, '$y = x+x = 2\\sqrt{x^2}$', '', 'n.md', facts())).toBe(false)
-    expect(checkHolds(parseCheck('step y = |x-10|')!, '$y = |x-10| = 10-x$', '', 'n.md', facts())).toBe(false)
+  })
+
+  it.each([10, 1000, 100000])('samples both sides of a shift by %i even after finding valid points', (offset) => {
+    const start = 'y = |x-' + offset + '|'
+    const check = parseCheck('step ' + start)!
+    expect(checkHolds(check, '$' + start + ' = ' + offset + '-x$', '', 'n.md', facts())).toBe(false)
+    expect(checkHolds(check, '$' + start + ' = |' + offset + '-x|$', '', 'n.md', facts())).toBe(true)
+  })
+
+  it.each(['\\arg(z^2)', '\\operatorname{Arg}(z^2)', '\\Im(z)'])('recognizes complex math from %s alone', (expression) => {
+    const start = 'C = ' + expression
+    const check = parseCheck('step ' + start)!
+    expect(checkHolds(check, '$' + start + ' = 0$', '', 'n.md', facts())).toBe(false)
+    expect(checkHolds(check, '$' + start + ' = 0 + ' + expression + '$', '', 'n.md', facts())).toBe(true)
   })
 
   it('keeps conjugates in both the given equality and the answer', () => {

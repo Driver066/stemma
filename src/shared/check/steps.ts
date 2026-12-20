@@ -1625,9 +1625,25 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean
   const tol = 1e-9
   const ranges = new Map<string, Range>()
   const conjugates = new Set(symbols.map(conjugated).filter((name): name is string => name !== null))
-  // A complex symbol can appear only in a given step. Keep its domain even
-  // when every subsequent expression omits the imaginary unit.
-  if (symbols.includes('i') || conjugates.size) {
+  // Inspect the entire chain, including the givens. A principal function
+  // can establish the complex domain even without an explicit i.
+  let complexMath = symbols.includes('i') || conjugates.size > 0
+  let largest = 4096
+  let smallest = 1 / 4096
+  function inspect(expr: Expr): void {
+    if (expr.kind === 'call' && ['arg', 'Arg', 'Log', 're', 'im'].includes(expr.fn)) complexMath = true
+    if (expr.kind === 'number' && expr.value > 0) {
+      // The sampler varies a scale by 1/4 to 4. Go past written offsets in
+      // both directions, even for a large shift such as |x - 100000|.
+      largest = Math.max(largest, 8 * expr.value)
+      smallest = Math.min(smallest, expr.value / 8)
+    }
+    for (const part of Object.values(expr)) {
+      if (part && typeof part === 'object' && 'kind' in part) inspect(part as Expr)
+    }
+  }
+  chain.forEach(inspect)
+  if (complexMath) {
     if (symbols.some(isVectorName)) return false
     const names = [...new Set(symbols.map(underBar))].filter((name) => name !== 'i')
     const complexNames = names.filter((name) => COMPLEX_NAME.test(name) || conjugates.has(name))
@@ -1647,8 +1663,7 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean
   // Try both signs at different scales. The usual range around 1 misses
   // domains such as x > 10 for ln(x-10), or 0 < x < 0.1.
   let valid = 0
-  for (const factor of [1, 64, 1 / 64, 4096, 1 / 4096]) {
-    if (factor === 4096 && valid >= SAMPLES) break
+  for (const factor of [1, 64, 1 / 64, largest, smallest]) {
     for (let i = 0; i < SAMPLES; i++) {
       const values = sampleValues(symbols, next, ranges, { kind: 'mixed' }, i)
       for (const [name, value] of values) if (typeof value === 'number') values.set(name, value * factor)
