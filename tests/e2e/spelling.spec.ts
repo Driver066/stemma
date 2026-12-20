@@ -58,6 +58,7 @@ test('fixes a word from its card, and adds a word to the dictionary', async () =
   await spelling().first().hover()
   const card = page.locator('.cm-tooltip-lint')
   await expect(card).toContainText('“exmaple” may be misspelled.')
+  await expect(card.locator('.cm-diagnostic')).toHaveCSS('border-left-color', 'rgb(229, 72, 77)')
   await card.getByRole('button', { name: 'Action: example.', exact: true }).click()
   await expect(panel()).toContainText('This is an example of a sentence.')
   await expect(spelling()).toHaveText(['decsent'])
@@ -73,7 +74,9 @@ test('turns a kind of grammar suggestion off, and the checks off and on in the s
   await openNote()
   await expect(grammar()).toHaveCount(1, { timeout: 20_000 })
   await grammar().first().hover()
-  await page.locator('.cm-tooltip-lint').getByRole('button', { name: 'Turn off this kind' }).click()
+  const card = page.locator('.cm-tooltip-lint')
+  await expect(card.locator('.cm-diagnostic')).toHaveCSS('border-left-color', 'rgb(59, 130, 246)')
+  await card.getByRole('button', { name: 'Turn off this kind' }).click()
   await expect(grammar()).toHaveCount(0)
   await expect.poll(async () => (await storedSettings()).grammarRulesOff).toEqual(['PronounVerbAgreement'])
 

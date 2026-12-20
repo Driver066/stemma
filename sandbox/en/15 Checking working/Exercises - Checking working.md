@@ -78,7 +78,7 @@ $$
 This experment shows how the pendulum swings.
 
 > [!exercise] Add to the dictionary %%setting-has spellWords decsent%%
-> In [[Spelling and grammar sample]], right-click "decsent" > Add "decsent" to Dictionary. Settings > Spelling and grammar > My dictionary lists it; delete the line there to take it out again.
+> In [[Spelling and grammar sample]], right-click "decsent" > Add "decsent" to Dictionary. You can find it under Settings > Spelling and grammar > My dictionary. Delete that line to remove the word.
 
 > [!exercise] Fix a comment in a code block %%has # Calculate the average using mean(values)%%
 > Use the suggestion on the red underline to change "avergae" to "average" in the comment below. Keep the call to `mean(values)` as it is.
