@@ -3,7 +3,7 @@ import type { Functions, Residual, Value } from '../formulas/evaluate'
 import { ParseError, parseRelation, symbolsIn } from '../formulas/expression'
 import type { Expr } from '../formulas/expression'
 import { canonicalText } from '../formulas/latex'
-import { checkDimensions, unitOfSymbol } from '../formulas/units'
+import { compatibleDimensions } from '../formulas/units'
 import { expandMacros } from '../mathMacros'
 import { permutationValue, permutationValueLatex, samePermutationValue } from '../groups'
 import { PRINCIPAL, complex, conjugated, differByBranch, evaluateComplex, modulus, subtract } from './complex'
@@ -1642,17 +1642,7 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean
     }
   }
   chain.forEach(inspect)
-  if (hasUnits) {
-    // Infer units the equality fixes and leave the rest unknown. Conflicting
-    // constraints on a symbol (as in x metres = x seconds) throw a DimensionError.
-    const working = [start, ...answers]
-    const units = new Map<string, Dimension>()
-    for (const name of symbols) {
-      const inferred = unitOfSymbol(working, name, units)
-      if (inferred) units.set(name, inferred)
-    }
-    if (checkDimensions(working, units).kind === 'disagree') return false
-  }
+  if (hasUnits && !compatibleDimensions(chain, symbols)) return false
 
   if (complexMath && symbols.some(isVectorName)) return false
   const names = [...new Set(symbols.map(underBar))].filter((name) => name !== 'i')

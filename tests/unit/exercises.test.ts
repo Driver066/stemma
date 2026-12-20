@@ -166,6 +166,16 @@ describe('checks', () => {
     expect(checkHolds(product, '$d = x\\mathrm{m} = x\\mathrm{s}$', '', 'n.md', facts())).toBe(false)
   })
 
+  it('checks units jointly when neither factor has a known unit', () => {
+    const holds = (start: string, answer: string) => checkHolds(parseCheck('step d = ' + start)!, '$d = ' + start + ' = ' + answer + '$', '', 'n.md', facts())
+    expect(holds('xy\\mathrm{m}', 'xy\\mathrm{s}')).toBe(false)
+    expect(holds('xy\\mathrm{m}', '100yx\\mathrm{cm}')).toBe(true)
+    expect(holds('xy + 1\\mathrm{m} + 1\\mathrm{m}', 'yx + 2\\mathrm{m}')).toBe(true)
+    expect(holds('xy + 1\\mathrm{m} + 1\\mathrm{m}', 'yx + 2\\mathrm{s}')).toBe(false)
+    expect(holds('xy + 1\\mathrm{m}', 'xy + 1\\mathrm{m} + (yx - yx)\\mathrm{s}')).toBe(false)
+    expect(holds('0', '1\\mathrm{m} - 1\\mathrm{m} = 1\\mathrm{s} - 1\\mathrm{s}')).toBe(false)
+  })
+
   it.each(['\\sqrt{x}', '\\ln x', '\\sqrt{x-10}', '\\ln(x-10)'])('checks %s where the starting expression is defined', (term) => {
     const start = 'y = ' + term + ' + ' + term
     const check = parseCheck('step ' + start)!
