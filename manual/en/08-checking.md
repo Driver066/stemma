@@ -9,7 +9,7 @@ In a chain `a = b = c = d`, the first `=` states something and each `=` after it
 - Display math gets a bar on the left. Inline math gets a light tint and a wavy underline. Red means a mistake and orange means the step needs an extra condition.
 - In Live Preview, hover over the marked formula to see why, including the values that made the two sides differ.
 - To skip a formula from now on, click it to show its source, hover over the wavy line and click Ignore. Stemma adds `%%nocheck%%`.
-- For example, $\sqrt{x^2} = x$ gets an orange mark. Click Assume positive to add $x > 0$ to the problem's givens.
+- For real $x$, the last step of $y = \sqrt{x^2} = x$ gets an orange mark. It holds for $x \ge 0$. Click Assume positive to add the stronger condition $x > 0$ to the problem’s givens.
 - With SymPy installed, a step is checked exactly with SymPy before it is marked as unequal, and what SymPy proves equal is not marked.
 - A value solved for after `\implies`, as $8\,\mathrm{J} = \frac{1}{2} M v^2 \implies v = 2.309\,\mathrm{m/s}$, is put back into the equation before it to see whether it holds; with $v = \pm 4$, both signs must. A case supposed that leads to a contradiction, as $m = 2 \implies m = 3$, is not checked.
 - A step whose sides both start with `\pm`, as $\pm \frac{\sqrt{6}}{2} \approx \pm 1.225$, is compared without it.
@@ -54,6 +54,7 @@ A step that numbers cannot be put into is skipped: one with derivatives Stemma c
 ## Givens and definitions
 
 - Math in a `> [!given]` callout is what the problem gives, and is not checked.
+- Math in an `[!exercise]` prompt is for display. Put conditions used in checks and calculations in a Given callout. See [Writing your own](23-exercises.md#writing-your-own).
 - `:=` marks a definition, shown as ≔, and is not checked. An `x = …` that looks like a definition gets a faint hint; Make definition turns it into `:=`.
 - After a range such as $x > 0$ or $0 < \theta < \pi/2$, only values in the range are tried.
 - A number given as approximate, as $g \approx 9.8$, is used too; steps that use it only need to hold as closely as it is written.

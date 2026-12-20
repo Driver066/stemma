@@ -24,8 +24,8 @@ $$
 
 The momentum is $p = mv = 2mv$.
 
-> [!exercise] True only for positive numbers %%re /x > 0/%%
-> The step $\sqrt{x^2} = x$ is orange: it holds only when $x$ is positive. Point at it and click Assume positive: $x > 0$ is added to the Given below (or write it yourself).
+> [!exercise] Assume positive %%re /x > 0/%%
+> For real $x$, $\sqrt{x^2} = |x|$, so $\sqrt{x^2} = x$ holds for $x \ge 0$. Mentioning $x > 0$ here leaves the answer unconstrained. Click the orange-marked formula below, hover over the wavy line in the source and click Assume positive. Check that $x > 0$ appears in this exercise’s Given and the orange mark disappears.
 
 > [!given]
 > $x \in \mathbb{R}$

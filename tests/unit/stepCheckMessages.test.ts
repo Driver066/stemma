@@ -15,6 +15,6 @@ describe('step check messages', () => {
     })
     expect(unequal.message).toBe('The two sides of this step are not equal. At v₀ = 0.839, θ = 0.33, the left side is 0.149 and the right side 0.079.')
     const negative = diagnosticOf({ kind: 'negative', from: 0, to: 1, names: ['v _ { 0 }'], section: 0 })
-    expect(negative.message).toBe('This step only holds when v₀ is positive.')
+    expect(negative.message).toBe('This step can fail when v₀ is negative.')
   })
 })
