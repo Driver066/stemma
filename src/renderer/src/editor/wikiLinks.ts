@@ -47,6 +47,8 @@ export interface LinkOptions {
   hideMarks: boolean
   /** Show embedded pictures. */
   images: boolean
+  /** Keep links navigable without coloring plain source. */
+  colored?: boolean
 }
 
 const filesChanged = StateEffect.define<null>()
@@ -473,5 +475,5 @@ export function wikiLinks(options: LinkOptions): Extension {
     },
     { decorations: (plugin) => plugin.decorations }
   )
-  return [plugin, clickHandler(hideMarks), theme]
+  return [plugin, clickHandler(hideMarks), options.colored === false ? [] : theme]
 }

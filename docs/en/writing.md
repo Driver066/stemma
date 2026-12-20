@@ -21,7 +21,7 @@ What Stemma does for each subject is in [math](math.md), [physics](physics.md), 
 
 ![A table edited right in one of its cells, the rest of the table still typeset](../images/en/table-editing.png)
 
-- **Four ways to edit a note**, from a live preview that hides Markdown marks until the cursor reaches them to plain source.
+- **Four ways to edit a note**, from a live preview that hides Markdown marks until the cursor reaches them to plain source. **Reading View** keeps the same formatting as Live Preview. You can also read the source with or without syntax highlighting.
 - **Tables edited in their cells**, as in Obsidian: click a cell and type, with Tab and Enter to move on and new rows added at the end. Formulas, links and snippets work in cells, and the table lines up as you type.
 - **Drag blocks to move them**: a handle appears beside a paragraph, list item, formula, code block or table, and a blue line shows where it will go. List items take the items under them, and numbered lists are renumbered.
 - **Resize pictures by dragging** their corner; the width is written as Obsidian writes it.

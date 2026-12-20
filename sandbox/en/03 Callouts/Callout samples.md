@@ -7,7 +7,7 @@
 > f'(\xi) = \frac{f(b) - f(a)}{b - a}
 > $$
 
-> [!proof]- Proof (click the title to open it)
+> [!proof]- Proof (click the arrow to open it)
 > Let $g(x) = f(x) - \dfrac{f(b) - f(a)}{b - a}(x - a)$. Then $g(a) = g(b)$, and Rolle's theorem applied to $g$ gives the result.
 
 > [!example]+ Example (can be folded)

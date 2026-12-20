@@ -7,7 +7,7 @@
 > f'(\xi) = \frac{f(b) - f(a)}{b - a}
 > $$
 
-> [!proof]- 证明（点标题展开）
+> [!proof]- 证明（点箭头展开）
 > 令 $g(x) = f(x) - \dfrac{f(b) - f(a)}{b - a}(x - a)$，则 $g(a) = g(b)$，对 $g$ 用罗尔定理即可。
 
 > [!example]+ 例题（可以折叠）

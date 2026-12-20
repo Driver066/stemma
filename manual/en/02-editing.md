@@ -2,7 +2,7 @@
 
 Notes are `.md` files, written as in Obsidian.
 
-## Four editing modes
+## Editing and reading modes
 
 The mode button at the top right of a note's tab bar switches that tab to another mode for now; which mode notes open in is chosen under Settings > Editor.
 
@@ -11,7 +11,15 @@ The mode button at the top right of a note's tab bar switches that tab to anothe
 3. **Source with Highlighting**: the raw text with syntax colors.
 4. **Plain Source**: the raw text with no styling.
 
-In Live Preview a click on a link follows it; in the other modes hold Cmd/Ctrl and click.
+For reading, choose one of the three modes with a lock on the mode button.
+
+- **Reading View** uses the same layout as Live Preview. Selecting text keeps markers hidden and formulas and tables typeset. Click anywhere on a foldable callout's title line to open or close it. You can try a plot's sliders without saving the new values.
+- **Read-Only Source with Highlighting** shows the Markdown exactly as written, with syntax colors.
+- **Read-Only Plain Source** shows the same text without syntax colors.
+
+You can search, select and copy in all three. The title, task boxes and table cells stay read-only. The lock applies to this tab. Edits made in another view still appear here. To write again, choose an editing mode.
+
+Click a link to follow it in Live Preview or Reading View. In other modes hold Cmd/Ctrl and click.
 
 To show a literal backtick or asterisk in prose, put a backslash before it. For example, type `` Ctrl+Shift+\` `` so the shortcut’s backtick won’t pair with the one before a command. Live Preview shows the backslash when the cursor is next to the symbol and hides it when you move away. Backslashes in inline code and code blocks stay visible.
 

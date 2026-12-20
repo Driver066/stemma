@@ -2,7 +2,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import type { Extension } from '@codemirror/state'
 import { EditorView, tooltips } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
-import type { EditingMode } from '../../../shared/settings'
+import type { EditingStyle } from '../../../shared/settings'
 import { diagnosticTooltips } from './diagnosticTooltips'
 import { callouts } from './callouts'
 import { codeBlocks } from './codeBlocks'
@@ -283,7 +283,7 @@ export function editorTheme(prose: boolean): Extension {
 }
 
 /** The look of a Markdown note in each editing mode. */
-export function markdownTheme(mode: EditingMode): Extension {
+export function markdownTheme(mode: EditingStyle, readOnly: boolean): Extension {
   switch (mode) {
     case 'live':
       return [
@@ -300,12 +300,12 @@ export function markdownTheme(mode: EditingMode): Extension {
         chemBlockPreview,
         labPreview,
         callouts(true),
-        livePreview(true),
+        livePreview(true, readOnly),
         hideMarkers,
         wikiLinks({ hideMarks: true, images: true }),
         obsidianMarkup({ hideMarks: true, colored: true }),
         blockLabels(true),
-        blockDrag
+        readOnly ? [] : blockDrag
       ]
     case 'live-marks':
       return [
@@ -344,7 +344,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         baseTheme,
         // No colors, but the bracket at the cursor in math is still shown with its partner.
         mathBracketMatching,
-        wikiLinks({ hideMarks: false, images: false }),
+        wikiLinks({ hideMarks: false, images: false, colored: !readOnly }),
         obsidianMarkup({ hideMarks: false, colored: false })
       ]
   }

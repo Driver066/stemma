@@ -3,6 +3,7 @@ import { StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import type { DecorationSet } from '@codemirror/view'
+import { selectionTouches } from './reading'
 import { splitElectrons } from '../../../shared/chemistry/electrons'
 import { isSmilesFence, readSmilesBlock } from '../../../shared/chemistry/smiles'
 import { baseName } from '../../../shared/paths'
@@ -184,9 +185,8 @@ class SmilesWidget extends WidgetType {
 
 function build(state: EditorState): DecorationSet {
   const decorations: Range<Decoration>[] = []
-  const touched = (from: number, to: number): boolean => state.selection.ranges.some((range) => range.from <= to && range.to >= from)
   for (const block of smilesBlocks(state)) {
-    if (touched(block.from, block.to) || !block.closed) {
+    if (selectionTouches(state, block.from, block.to) || !block.closed) {
       decorations.push(Decoration.widget({ widget: new SmilesWidget(block, true), block: true, side: 1 }).range(block.to))
     } else {
       decorations.push(Decoration.replace({ widget: new SmilesWidget(block, false), block: true }).range(block.from, block.to))

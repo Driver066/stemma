@@ -20,7 +20,7 @@ Outside the sandbox, Manual at the left of the status bar (or F1) explains every
 > [!tip] Before running code
 > Running code, notebooks, symbolic math and LaTeX need programs on your computer: Python and some of its packages, a C/C++ compiler, LaTeX. Choose Help > Check Environment… to see which are installed; for each one missing it shows how to install it, with commands to copy. Notes, math and plots need none of them.
 
-- [[Guide - Editing modes and live preview|01 Editing modes and live preview]]: the four editing modes, live preview, the title you can edit, the format bar, properties, the word count
+- [[Guide - Editing modes and live preview|01 Editing modes and live preview]]: editing and reading modes, live preview, the title you can edit, the format bar, properties, the word count
 - [[Guide - Math and snippets|02 Math and snippets]]: typeset math, the preview and colors while you type it, LaTeX Suite style snippets, Tab stops
 - [[Guide - Callouts|03 Callouts]]: kinds of callout, folding, callouts in callouts, code and math in callouts
 - [[Guide - Links and pictures|04 Links and pictures]]: `[[wiki links]]` followed and completed, links updated on rename, pictures shown and pasted, previews on hover, backlinks

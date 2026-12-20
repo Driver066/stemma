@@ -24,6 +24,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FileContent } from '../../../shared/api'
 import { EditorSelection } from '@codemirror/state'
 import type { StateEffect } from '@codemirror/state'
+import { editingStyle, isReadingMode } from '../../../shared/settings'
 import type { EditingMode } from '../../../shared/settings'
 import { baseName, joinPath, isValidName, parentDir, splitExtension } from '../../../shared/paths'
 import { runLanguageOfFile } from '../../../shared/run'
@@ -50,6 +51,7 @@ import type { CodeBlock } from '../editor/codeRun'
 import { findBar } from '../editor/findBar'
 import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
 import { headingPath } from '../editor/headingPath'
+import { readingMode } from '../editor/reading'
 import { focusMode } from '../editor/focus'
 import { fileKind, isProse, languageSupport } from '../editor/languages'
 import { tableEditing } from '../editor/tableEditing'
@@ -147,14 +149,19 @@ function kindExtensions(
 ): Extension[] {
   const prose = isProse(kind)
   const settings = getSettings()
+  const style = editingStyle(mode)
+  // A scratchpad draft stays editable even when notes open for reading.
+  const reading = kind === 'markdown' && !inPreview && isReadingMode(mode)
+  const readingSource = reading && style !== 'live'
   const numbered = [lineNumbers(), highlightActiveLineGutter()]
   return [
+    reading ? readingMode : [],
     // First, so that its keys come before the ones for Markdown lists and quotes.
-    (kind === 'markdown' || kind === 'python') && settings.mathSnippets
+    reading ? [] : (kind === 'markdown' || kind === 'python') && settings.mathSnippets
       ? mathSnippets(() => getActiveSnippets().compiled, () => getSettings(), kind === 'python' ? kind : undefined)
       : insertionStops(),
-    kind === 'markdown' ? run.note : kind === 'python' || kind === 'cpp' ? run.file : kind === 'latex' ? run.tex : [],
-    formatKeys(kind),
+    kind === 'markdown' ? (readingSource ? [] : run.note) : kind === 'python' || kind === 'cpp' ? run.file : kind === 'latex' ? run.tex : [],
+    reading ? [] : formatKeys(kind),
     prose
       ? [
           EditorView.lineWrapping,
@@ -167,30 +174,31 @@ function kindExtensions(
     // The headings the top line is under, once the file is scrolled.
     (kind === 'markdown' || kind === 'latex') && settings.headingPath && !inPreview ? headingPath : [],
     // The rest of the text dimmed around the part being written.
-    settings.focusMode && !inPreview ? focusMode({ kind, unit: settings.focusUnit, typewriter: settings.typewriterScroll }) : [],
+    settings.focusMode && !inPreview && !reading ? focusMode({ kind, unit: settings.focusUnit, typewriter: settings.typewriterScroll }) : [],
     // Both keymaps use high precedence. Let table Enter complete a quoted
     // header before Markdown continues the quote with just another '>'.
-    kind === 'markdown' ? tableEditing : [],
+    kind === 'markdown' && !reading ? tableEditing : [],
     language,
-    settings.codeCompletion ? completion(kind) : [],
+    settings.codeCompletion && !reading ? completion(kind) : [],
     // Links are completed even without the rest of completion, as in Obsidian.
-    kind === 'markdown' ? [linkCompletion, calloutSuggestions, linkPreview, attachments, pasteLink] : [],
-    kind === 'markdown' && (settings.checkSteps || settings.checkUnits)
+    kind === 'markdown' ? linkPreview : [],
+    kind === 'markdown' && !reading ? [linkCompletion, calloutSuggestions, attachments, pasteLink] : [],
+    kind === 'markdown' && !readingSource && (settings.checkSteps || settings.checkUnits)
       ? stepCheck(() => {
           const now = getSettings()
           return { steps: now.checkSteps, units: now.checkUnits, scope: now.valueScope }
         })
       : [],
-    kind === 'markdown' && settings.checkChemistry ? chemistryCheck(() => getSettings().checkChemistry) : [],
+    kind === 'markdown' && !readingSource && settings.checkChemistry ? chemistryCheck(() => getSettings().checkChemistry) : [],
     // A result written, or a step put right, lights up for a moment.
     kind === 'markdown' && !inPreview ? flashMarks() : [],
-    kind === 'markdown' ? equationCheck : [],
+    kind === 'markdown' && !readingSource ? equationCheck : [],
     kind === 'markdown' ? chemistryHover : [],
     // Only a tab checks exercises and records progress.
-    kind === 'markdown' && !inPreview ? exercises(mode === 'live' || mode === 'live-marks' ? 'live' : 'source') : [],
+    kind === 'markdown' && !inPreview ? exercises(style === 'live' || style === 'live-marks' ? 'live' : 'source') : [],
     // English spelling and grammar, apart from previews; it follows its settings by itself.
-    inPreview ? [] : kind === 'markdown' ? spellCheck('note') : kind === 'python' || kind === 'cpp' ? spellCheck(kind) : [],
-    kind === 'markdown' ? markdownTheme(mode) : editorTheme(prose)
+    inPreview || reading ? [] : kind === 'markdown' ? spellCheck('note') : kind === 'python' || kind === 'cpp' ? spellCheck(kind) : [],
+    kind === 'markdown' ? markdownTheme(style, reading) : editorTheme(prose)
   ]
 }
 
@@ -422,12 +430,16 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
 
   /** Applies the extensions for the file's kind, the tab's mode and the settings. */
   const configure = (view: EditorView): void => {
+    const nextMode = modeOf(api.id)
+    const reading = kindRef.current === 'markdown' && isReadingMode(nextMode)
     view.dispatch({
+      // Refresh cursor-sensitive decorations even when the cursor did not move.
+      selection: reading !== view.state.readOnly ? view.state.selection : undefined,
       effects: kindCompartment.reconfigure(
         kindExtensions(
           kindRef.current,
           languageRef.current,
-          modeOf(api.id),
+          nextMode,
           titleExtension,
           runExtensions
         )
@@ -633,13 +645,15 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           },
           runRequest,
           edit: (change) => {
+            if (view.state.readOnly) return
             const spec = change(view.state)
             if (spec) view.dispatch(spec)
             view.focus()
           },
           editInPlace: (change) => {
+            // Workspace replacements, like edits in another tab, update all views.
             const spec = change(view.state)
-            if (spec) view.dispatch(spec)
+            if (spec) view.dispatch(view.state.readOnly ? { ...spec, filter: false } : spec)
           },
           text: () => view.state.doc.toString(),
           state: () => view.state,
@@ -893,7 +907,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   }
 
   const kind = fileKind(path)
-  const barKind = kind === 'markdown' || kind === 'latex' ? kind : null
+  const barKind = kind === 'latex' || (kind === 'markdown' && !isReadingMode(mode)) ? kind : null
 
   return (
     <div

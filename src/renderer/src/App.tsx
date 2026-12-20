@@ -794,14 +794,12 @@ export function App() {
         case 'copy-to-draft': {
           const path = workspaceRef.current?.activeFile()
           if (!path || !isTextNote(path)) break
-          let selected = ''
-          editDocument(path, (state) => {
-            selected = state.selection.ranges
-              .filter((range) => !range.empty)
-              .map((range) => state.sliceDoc(range.from, range.to))
-              .join('\n\n')
-            return null
-          })
+          const state = editorViewAt(path)?.state
+          if (!state) break
+          const selected = state.selection.ranges
+            .filter((range) => !range.empty)
+            .map((range) => state.sliceDoc(range.from, range.to))
+            .join('\n\n')
           if (selected.trim() === '') break
           showPanel(draftPanel('markdown'))
           void appendToMarkdownDraft(selected, path)

@@ -11,7 +11,7 @@ Every feature in the sandbox has a page of Exercises. Each exercise is checked b
 
 ## Stage 1: the basics of writing notes
 
-1. [[Exercises - Editing modes and live preview]]: the four modes, text styles, headings, lists, properties, renaming, spaces between Chinese and English
+1. [[Exercises - Editing modes and live preview]]: editing and reading modes, text styles, headings, lists, properties, renaming, spaces between Chinese and English
 2. [[Exercises - Links and pictures]]: wiki links, following them and going back, previews on hover, pictures, the links panel
 3. [[Exercises - Callouts]]: kinds of callout, folding, callouts in callouts, the kinds made for science notes
 4. [[Exercises - Obsidian syntax]]: highlights, comments, footnotes, tags, block ids, HTML, color, centering

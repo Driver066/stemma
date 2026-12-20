@@ -309,7 +309,7 @@ function noteContext(menu: Menu, view: EditorView, inDraft: boolean): void {
     const group = groups.find((g) => head >= from + g.from && head <= from + g.to) ?? (groups.length === 1 ? groups[0] : null)
     if (group) {
       const result = checkReaction(group.text)
-      if (result?.edits) {
+      if (result?.edits && !state.readOnly) {
         const changes = result.edits.map((change) => ({
           from: from + group.from + change.from, to: from + group.from + change.to, insert: change.insert
         }))
@@ -327,12 +327,14 @@ function noteContext(menu: Menu, view: EditorView, inDraft: boolean): void {
       })
       menu.separator()
     }
-    menu.item(t('menu.evaluateMath'), command('evaluate-math'), { accelerator: keys('evaluate-math') })
-    menu.item(t('menu.sigfigs'), command('toggle-sigfigs'), {
-      checked: countsSignificantFigures(state.sliceDoc(0, Math.min(state.doc.length, FRONT_MATTER_READ)))
-    })
-    menu.submenu(t('menu.symbolic'), symbolic)
-    menu.item(t('menu.plotMath'), command('plot-math'), { accelerator: keys('plot-math') })
+    if (!state.readOnly) {
+      menu.item(t('menu.evaluateMath'), command('evaluate-math'), { accelerator: keys('evaluate-math') })
+      menu.item(t('menu.sigfigs'), command('toggle-sigfigs'), {
+        checked: countsSignificantFigures(state.sliceDoc(0, Math.min(state.doc.length, FRONT_MATTER_READ)))
+      })
+      menu.submenu(t('menu.symbolic'), symbolic)
+      menu.item(t('menu.plotMath'), command('plot-math'), { accelerator: keys('plot-math') })
+    }
     menu.item(t('ctx.copyLatex'), () => void navigator.clipboard.writeText(latex))
     menu.item(t('ctx.formulaImage'), () => copyFormula(latex))
     menu.item(t('ctx.calculator'), () => sendCalculation(latex))
@@ -350,10 +352,10 @@ function noteContext(menu: Menu, view: EditorView, inDraft: boolean): void {
     const language = lang === 'python' ? 'python' : 'cpp'
     const name = docsNameAt(state, language)
     if (name) menu.item(t('editorMenu.lookUp', { name: shortName(name) }), () => lookUpName(name, lang, block.code))
-    if (!inDraft) menu.item(t('menu.formatCode'), command('format-code'), { accelerator: keys('format-code') })
+    if (!inDraft && !state.readOnly) menu.item(t('menu.formatCode'), command('format-code'), { accelerator: keys('format-code') })
   }
 
-  if (!block && inTableRow(state)) menu.submenu(t('langMenu.md.table'), (inner) => tableChanges(inner, view))
+  if (!state.readOnly && !block && inTableRow(state)) menu.submenu(t('langMenu.md.table'), (inner) => tableChanges(inner, view))
 }
 
 function noteMenu(menu: Menu, target: EditorMenuTarget): void {
@@ -361,17 +363,19 @@ function noteMenu(menu: Menu, target: EditorMenuTarget): void {
   noteContext(menu, view, target.tabId === null)
   menu.separator()
   const selected = !view.state.selection.main.empty
-  // With text selected, its styles are at hand, as the selection is what they are for.
-  if (selected) noteFormats(menu, view)
-  else {
-    menu.submenu(t('editorMenu.format'), (inner) => noteFormats(inner, view))
-    // In colored text, its color can go without opening the styles.
-    if (hasTextColor(view.state)) removeColorItem(menu, view)
+  if (!view.state.readOnly) {
+    // With text selected, its styles are at hand, as the selection is what they are for.
+    if (selected) noteFormats(menu, view)
+    else {
+      menu.submenu(t('editorMenu.format'), (inner) => noteFormats(inner, view))
+      // In colored text, its color can go without opening the styles.
+      if (hasTextColor(view.state)) removeColorItem(menu, view)
+    }
+    menu.separator()
+    menu.submenu(t('editorMenu.paragraph'), (inner) => paragraphs(inner, view))
+    menu.submenu(t('editorMenu.insert'), (inner) => inserts(inner, view))
+    menu.separator()
   }
-  menu.separator()
-  menu.submenu(t('editorMenu.paragraph'), (inner) => paragraphs(inner, view))
-  menu.submenu(t('editorMenu.insert'), (inner) => inserts(inner, view))
-  menu.separator()
   wordItems(menu, view, selected)
   menu.separator()
   clipboard(menu, view)
@@ -381,7 +385,7 @@ function noteMenu(menu: Menu, target: EditorMenuTarget): void {
     menu.separator()
     menu.item(t('editorMenu.copyToDraft'), command('copy-to-draft'))
   }
-  if (selected && cjkSpacePositions(view.state.doc.toString(), view.state.selection.main.from, view.state.selection.main.to).length > 0) {
+  if (!view.state.readOnly && selected && cjkSpacePositions(view.state.doc.toString(), view.state.selection.main.from, view.state.selection.main.to).length > 0) {
     menu.item(t('menu.cjkSpacing'), command('cjk-spacing'))
   }
   menu.separator()
@@ -506,9 +510,9 @@ function latexMenu(menu: Menu, target: EditorMenuTarget): void {
 
 function clipboard(menu: Menu, view: EditorView): void {
   const selected = view.state.selection.ranges.some((range) => !range.empty)
-  menu.role('cut', 'menu.cut', selected)
+  if (!view.state.readOnly) menu.role('cut', 'menu.cut', selected)
   menu.role('copy', 'menu.copy', selected)
-  menu.role('paste', 'menu.paste')
+  if (!view.state.readOnly) menu.role('paste', 'menu.paste')
   menu.separator()
   menu.role('selectAll', 'menu.selectAll')
 }
@@ -550,9 +554,11 @@ function viewChoices(menu: Menu, target: EditorMenuTarget): void {
   if (isProse(target.kind)) {
     widths(menu)
     menu.separator()
-    menu.item(t('menu.focusMode'), () => void updateSettings({ focusMode: !settings.focusMode }), { checked: settings.focusMode })
-    menu.item(t('menu.typewriterScroll'), () => void updateSettings({ typewriterScroll: !settings.typewriterScroll }), { checked: settings.typewriterScroll })
-    menu.separator()
+    if (!target.view.state.readOnly) {
+      menu.item(t('menu.focusMode'), () => void updateSettings({ focusMode: !settings.focusMode }), { checked: settings.focusMode })
+      menu.item(t('menu.typewriterScroll'), () => void updateSettings({ typewriterScroll: !settings.typewriterScroll }), { checked: settings.typewriterScroll })
+      menu.separator()
+    }
   }
   if (target.kind === 'markdown' && target.tabId !== null) {
     const tabId = target.tabId
@@ -566,7 +572,7 @@ function viewChoices(menu: Menu, target: EditorMenuTarget): void {
       checked: settings.noteLineNumbers
     })
   }
-  if (target.kind === 'markdown' || target.kind === 'latex') {
+  if (!target.view.state.readOnly && (target.kind === 'markdown' || target.kind === 'latex')) {
     menu.item(t('langMenu.formatBar'), () => void updateSettings({ formatBar: !settings.formatBar }), {
       checked: settings.formatBar
     })

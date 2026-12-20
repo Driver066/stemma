@@ -3,6 +3,7 @@ import { StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import type { DecorationSet } from '@codemirror/view'
+import { selectionTouches } from './reading'
 import katex from '../katex'
 import { plotFence, plotProblemText } from '../../../shared/plot/messages'
 import type { PlotFence } from '../../../shared/plot/messages'
@@ -111,6 +112,7 @@ export function plotBlocks(state: EditorState, scope: ValueScope): Block[] {
 
 /** Where the cursor goes to edit a block: the end of its first line of source. */
 function editAt(view: EditorView, block: Block): void {
+  if (view.state.readOnly) return
   const line = view.state.doc.lineAt(block.lineStarts[0] ?? block.from)
   view.dispatch({ selection: { anchor: block.lineStarts.length > 0 ? line.to : block.from }, scrollIntoView: false })
   view.focus()
@@ -211,7 +213,8 @@ class PlotWidget extends WidgetType {
     /** Shown below the source being edited, rather than in its place. */
     readonly preview: boolean,
     /** How many blocks before this one draw the same plot, so that each keeps its own points and place. */
-    readonly nth = 0
+    readonly nth: number,
+    readonly readOnly: boolean
   ) {
     super()
   }
@@ -221,6 +224,7 @@ class PlotWidget extends WidgetType {
       other.block.source === this.block.source &&
       other.preview === this.preview &&
       other.nth === this.nth &&
+      other.readOnly === this.readOnly &&
       other.block.from === this.block.from &&
       sameValues(other.block.known, this.block.known) &&
       other.block.fence.dimension === this.block.fence.dimension &&
@@ -291,7 +295,7 @@ class PlotWidget extends WidgetType {
       values,
       scene: () => scene,
       pins: pinsOf(view, key),
-      write: (x, y) => this.addLine(view, `${freePointName(this.block.source)} = (${x}, ${y})`)
+      write: this.readOnly ? undefined : (x, y) => this.addLine(view, `${freePointName(this.block.source)} = (${x}, ${y})`)
     })
     // Where the picture stays while a point is dragged, when it has no place of its own: fitting it to the point
     // as it moves would keep the point in the middle, away from the pointer.
@@ -645,7 +649,7 @@ class PlotWidget extends WidgetType {
       })
     })
     actions.append(copy)
-    if (!this.preview) {
+    if (!this.preview && !this.readOnly) {
       const edit = document.createElement('button')
       edit.type = 'button'
       edit.className = 'cm-plot-edit'
@@ -666,6 +670,8 @@ class PlotWidget extends WidgetType {
 
   /** Writes the values of these sliders into the block, in one change. */
   private writeValues(view: EditorView, spec: PlotSpec, values: Record<string, number>, names: string[]): void {
+    // Reading allows trying parameters, without writing them back into the note.
+    if (this.readOnly) return
     const changes: { from: number; to: number; insert: string }[] = []
     for (const name of names) {
       const param = spec.params.find((each) => each.name === name)
@@ -788,7 +794,7 @@ class PlotWidget extends WidgetType {
       const row = document.createElement('div')
       row.className = 'cm-plot-problem'
       row.textContent = plotProblemText(t, line, problem)
-      if (problem.kind === 'unknown') {
+      if (!this.readOnly && problem.kind === 'unknown') {
         for (const symbol of problem.symbols) {
           const add = document.createElement('button')
           add.type = 'button'
@@ -822,16 +828,15 @@ function short(value: number): string {
 
 function build(state: EditorState): DecorationSet {
   const decorations: Range<Decoration>[] = []
-  const touched = (from: number, to: number): boolean => state.selection.ranges.some((range) => range.from <= to && range.to >= from)
   const seen = new Map<string, number>()
   for (const block of plotBlocks(state, getSettings().valueScope)) {
     const same = placeKey(block.source, readPlot(block.source, block.known, block.fence))
     const nth = seen.get(same) ?? 0
     seen.set(same, nth + 1)
-    if (touched(block.lineFrom, block.lineTo) || !block.closed) {
-      decorations.push(Decoration.widget({ widget: new PlotWidget(block, true, nth), block: true, side: 1 }).range(block.lineTo))
+    if (selectionTouches(state, block.lineFrom, block.lineTo) || !block.closed) {
+      decorations.push(Decoration.widget({ widget: new PlotWidget(block, true, nth, state.readOnly), block: true, side: 1 }).range(block.lineTo))
     } else {
-      decorations.push(Decoration.replace({ widget: new PlotWidget(block, false, nth), block: true }).range(block.lineFrom, block.lineTo))
+      decorations.push(Decoration.replace({ widget: new PlotWidget(block, false, nth, state.readOnly), block: true }).range(block.lineFrom, block.lineTo))
     }
   }
   return Decoration.set(decorations, true)

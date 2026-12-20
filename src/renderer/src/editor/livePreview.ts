@@ -58,12 +58,12 @@ class BulletWidget extends WidgetType {
 }
 
 class TaskWidget extends WidgetType {
-  constructor(readonly checked: boolean) {
+  constructor(readonly checked: boolean, readonly readOnly: boolean) {
     super()
   }
 
   eq(other: TaskWidget): boolean {
-    return other.checked === this.checked
+    return other.checked === this.checked && other.readOnly === this.readOnly
   }
 
   toDOM(view: EditorView): HTMLElement {
@@ -71,6 +71,7 @@ class TaskWidget extends WidgetType {
     box.type = 'checkbox'
     box.className = 'cm-task-box'
     box.checked = this.checked
+    box.disabled = this.readOnly
     box.addEventListener('mousedown', (event) => {
       if (event.button !== 0) return
       event.preventDefault()
@@ -125,7 +126,7 @@ function buildMarks(view: EditorView): DecorationSet {
             if (touched(state, ref.from, marker.to)) return
             decorations.push(hidden.range(ref.from, marker.from))
             const checked = /[xX]/.test(state.doc.sliceString(marker.from + 1, marker.from + 2))
-            decorations.push(Decoration.replace({ widget: new TaskWidget(checked) }).range(marker.from, marker.to))
+            decorations.push(Decoration.replace({ widget: new TaskWidget(checked, state.readOnly) }).range(marker.from, marker.to))
             if (checked && task.to > marker.to + 1) decorations.push(taskDone.range(marker.to + 1, task.to))
             return
           }
@@ -181,6 +182,7 @@ function frameDom(frame: Frame, content: HTMLElement): HTMLElement {
 /** Puts the cursor at `pos` when the block is pressed, so that its source shows. */
 function editOnPress(view: EditorView, element: HTMLElement, pos: (event: MouseEvent) => number): void {
   element.addEventListener('mousedown', (event) => {
+    if (view.state.readOnly) return
     // A right-click also goes to the place, for the menu that follows.
     if (event.button !== 0 && event.button !== 2) return
     // Links in a table still work as links.
@@ -321,6 +323,7 @@ class TableDom {
 
   /** A press on a cell edits it; on a link, follows the link. */
   private press(event: MouseEvent): void {
+    if (this.view.state.readOnly) return
     // A right-click also goes to the place, for the menu that follows.
     if (event.button !== 0 && event.button !== 2) return
     // Taken already, as by a footnote's number in the cell editor, which leaves the table.
@@ -632,6 +635,7 @@ const theme = EditorView.baseTheme({
     cursor: 'pointer',
     accentColor: 'var(--accent)'
   },
+  '.cm-task-box:disabled': { cursor: 'default' },
   '.cm-task-done': { color: 'var(--text-muted)', textDecoration: 'line-through' },
   '.cm-hr': {
     display: 'inline-block',
@@ -680,7 +684,7 @@ const theme = EditorView.baseTheme({
  * bullets, task boxes and rules are drawn too, as they are when the marks
  * are hidden; tables and properties are drawn either way.
  */
-export function livePreview(marks: boolean): Extension {
+export function livePreview(marks: boolean, readOnly = false): Extension {
   // The cells being edited first, for the tables to know.
-  return [tableCells, gridControls, marks ? blocks.hidden : blocks.shown, marks ? listsAndRules : [], theme]
+  return [readOnly ? [] : [tableCells, gridControls], marks ? blocks.hidden : blocks.shown, marks ? listsAndRules : [], theme]
 }

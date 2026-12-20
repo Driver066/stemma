@@ -1,4 +1,4 @@
-import { Prec, StateEffect, StateField } from '@codemirror/state'
+import { EditorState, Prec, StateEffect, StateField } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { Decoration, EditorView, keymap, WidgetType } from '@codemirror/view'
 
@@ -37,13 +37,14 @@ window.addEventListener('pointercancel', () => (pointerDown = false), true)
 class TitleWidget extends WidgetType {
   constructor(
     private readonly title: string,
-    private readonly options: InlineTitleOptions
+    private readonly options: InlineTitleOptions,
+    private readonly readOnly: boolean
   ) {
     super()
   }
 
   eq(other: TitleWidget): boolean {
-    return other.title === this.title
+    return other.title === this.title && other.readOnly === this.readOnly
   }
 
   toDOM(view: EditorView): HTMLElement {
@@ -53,11 +54,12 @@ class TitleWidget extends WidgetType {
     block.className = 'cm-inline-title-block'
     const field = block.appendChild(document.createElement('div'))
     field.className = TITLE_CLASS
+    field.textContent = this.title
+    if (this.readOnly) return block
     field.contentEditable = 'plaintext-only'
     field.spellcheck = false
     field.setAttribute('role', 'textbox')
     this.options.label(field)
-    field.textContent = this.title
 
     const revert = (): void => {
       field.textContent = this.title
@@ -96,6 +98,7 @@ class TitleWidget extends WidgetType {
 
 /** Moves from the first line of the text up into the title. */
 function focusTitle(view: EditorView): boolean {
+  if (view.state.readOnly) return false
   const { main } = view.state.selection
   if (!main.empty || view.state.doc.lineAt(main.head).number !== 1) return false
   // In a wrapped first line, only its top row leads to the title.
@@ -142,10 +145,10 @@ const keepSelectAllInTitle = EditorView.domEventHandlers({
 export function inlineTitle(options: InlineTitleOptions): Extension {
   return [
     titleField,
-    EditorView.decorations.compute([titleField], (state) =>
+    EditorView.decorations.compute([titleField, EditorState.readOnly], (state) =>
       Decoration.set(
         Decoration.widget({
-          widget: new TitleWidget(state.field(titleField), options),
+          widget: new TitleWidget(state.field(titleField), options, state.readOnly),
           block: true,
           side: -1
         }).range(0)
