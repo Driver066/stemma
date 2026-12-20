@@ -3,7 +3,7 @@ import type { Extension } from '@codemirror/state'
 import { EditorView, tooltips } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import type { EditingStyle } from '../../../shared/settings'
-import { diagnosticTooltips } from './diagnosticTooltips'
+import { diagnosticTooltips, tooltipSpace } from './diagnosticTooltips'
 import { callouts } from './callouts'
 import { codeBlocks } from './codeBlocks'
 import { pythonHighlight } from './pythonHighlight'
@@ -163,16 +163,14 @@ const baseRules = EditorView.theme({
  */
 const belowTitleBar = tooltips({
   tooltipSpace: (view) => {
-    const win = view.dom.ownerDocument.defaultView ?? window
-    const bar = view.dom.ownerDocument.querySelector('.title-bar')
-    const top = bar ? bar.getBoundingClientRect().bottom : 0
+    const space = tooltipSpace(view)
     // A code hover shares its tooltip host with diagnostics. Keep that host in
     // the editor column, even when the pointer is right beside a divider.
     if (view.dom.querySelector('.cm-lsp-hover-tooltip')) {
       const { left, right, width } = view.dom.getBoundingClientRect()
-      if (width >= 240) return { top, left: Math.max(0, left + 6), bottom: win.innerHeight, right: Math.min(win.innerWidth, right - 6) }
+      if (width >= 240) return { ...space, left: Math.max(space.left, left + 6), right: Math.min(space.right, right - 6) }
     }
-    return { top, left: 0, bottom: win.innerHeight, right: win.innerWidth }
+    return space
   }
 })
 
