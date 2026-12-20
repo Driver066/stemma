@@ -156,6 +156,16 @@ describe('checks', () => {
     expect(holds('2\\mathrm{s} = 2\\mathrm{m}')).toBe(false)
   })
 
+  it('allows unknown units while rejecting incompatible ones', () => {
+    const start = 'd = x + 1\\mathrm{m} + 1\\mathrm{m}'
+    const check = parseCheck('step ' + start)!
+    const holds = (rhs: string) => checkHolds(check, '$' + start + ' = ' + rhs + '$', '', 'n.md', facts())
+    expect(holds('x + 2\\mathrm{m}')).toBe(true)
+    expect(holds('x + 2\\mathrm{s}')).toBe(false)
+    const product = parseCheck('step d = x\\mathrm{m}')!
+    expect(checkHolds(product, '$d = x\\mathrm{m} = x\\mathrm{s}$', '', 'n.md', facts())).toBe(false)
+  })
+
   it.each(['\\sqrt{x}', '\\ln x', '\\sqrt{x-10}', '\\ln(x-10)'])('checks %s where the starting expression is defined', (term) => {
     const start = 'y = ' + term + ' + ' + term
     const check = parseCheck('step ' + start)!
@@ -182,6 +192,15 @@ describe('checks', () => {
     const check = parseCheck('step ' + start)!
     expect(checkHolds(check, '$' + start + ' = 0$', '', 'n.md', facts())).toBe(false)
     expect(checkHolds(check, '$' + start + ' = 0 + ' + expression + '$', '', 'n.md', facts())).toBe(true)
+  })
+
+  it.each(['x', 'z'])('samples all scales for %s inside complex functions', (symbol) => {
+    const variable = symbol === 'z' ? '\\Re(z)' : 'x'
+    const start = 'C = \\Re(|' + variable + '-1000|)'
+    const check = parseCheck('step ' + start)!
+    const holds = (rhs: string) => checkHolds(check, '$' + start + ' = ' + rhs + '$', '', 'n.md', facts())
+    expect(holds('1000-' + variable)).toBe(false)
+    expect(holds('|1000-' + variable + '|')).toBe(true)
   })
 
   it('keeps conjugates in both the given equality and the answer', () => {

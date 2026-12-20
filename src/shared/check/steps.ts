@@ -3,7 +3,7 @@ import type { Functions, Residual, Value } from '../formulas/evaluate'
 import { ParseError, parseRelation, symbolsIn } from '../formulas/expression'
 import type { Expr } from '../formulas/expression'
 import { canonicalText } from '../formulas/latex'
-import { checkDimensions } from '../formulas/units'
+import { checkDimensions, unitOfSymbol } from '../formulas/units'
 import { expandMacros } from '../mathMacros'
 import { permutationValue, permutationValueLatex, samePermutationValue } from '../groups'
 import { PRINCIPAL, complex, conjugated, differByBranch, evaluateComplex, modulus, subtract } from './complex'
@@ -1618,9 +1618,6 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean
   const [start, ...answers] = chain.slice(firstNewSide - 1)
   if (!start || !answers.length) return false
   const symbols = [...new Set(chain.flatMap((side) => symbolsIn(side)))]
-  const units = new Map(symbols.map((name) => [name, DIMENSIONLESS]))
-  if (checkDimensions([start, ...answers], units).kind === 'disagree') return false
-
   const next = random(hashOf(JSON.stringify(start)))
   const tol = 1e-9
   const ranges = new Map<string, Range>()
@@ -1628,9 +1625,11 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean
   // Inspect the entire chain, including the givens. A principal function
   // can establish the complex domain even without an explicit i.
   let complexMath = symbols.includes('i') || conjugates.size > 0
+  let hasUnits = false
   let largest = 4096
   let smallest = 1 / 4096
   function inspect(expr: Expr): void {
+    if (expr.kind === 'unit') hasUnits = true
     if (expr.kind === 'call' && ['arg', 'Arg', 'Log', 're', 'im'].includes(expr.fn)) complexMath = true
     if (expr.kind === 'number' && expr.value > 0) {
       // The sampler varies a scale by 1/4 to 4. Go past written offsets in
@@ -1643,33 +1642,50 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean
     }
   }
   chain.forEach(inspect)
-  if (complexMath) {
-    if (symbols.some(isVectorName)) return false
-    const names = [...new Set(symbols.map(underBar))].filter((name) => name !== 'i')
-    const complexNames = names.filter((name) => COMPLEX_NAME.test(name) || conjugates.has(name))
-    const real = names.filter((name) => !complexNames.includes(name))
-    const offsets = complexNames.map(() => next())
-    for (let i = 0; i < COMPLEX_SAMPLES; i++) {
-      const values = new Map<string, Complex>()
-      for (const [name, value] of sampleValues(real, next, ranges, { kind: 'mixed' }, i)) values.set(name, complex(value as number))
-      for (const [k, name] of complexNames.entries()) values.set(name, complexSample(next, PRINCIPAL, i, k, offsets[k]))
-      const context = { branch: PRINCIPAL, multivalued: false }
-      const expected = evaluateComplex(start, values, context)
-      if (!answers.every((side) => equalComplex(expected, evaluateComplex(side, values, context), tol) === true)) return false
+  if (hasUnits) {
+    // Infer units the equality fixes and leave the rest unknown. Conflicting
+    // constraints on a symbol (as in x metres = x seconds) throw a DimensionError.
+    const working = [start, ...answers]
+    const units = new Map<string, Dimension>()
+    for (const name of symbols) {
+      const inferred = unitOfSymbol(working, name, units)
+      if (inferred) units.set(name, inferred)
     }
-    return true
+    if (checkDimensions(working, units).kind === 'disagree') return false
   }
 
+  if (complexMath && symbols.some(isVectorName)) return false
+  const names = [...new Set(symbols.map(underBar))].filter((name) => name !== 'i')
+  const complexNames = complexMath ? names.filter((name) => COMPLEX_NAME.test(name) || conjugates.has(name)) : []
+  const real = names.filter((name) => !complexNames.includes(name))
+  const offsets = complexNames.map(() => next())
   // Try both signs at different scales. The usual range around 1 misses
   // domains such as x > 10 for ln(x-10), or 0 < x < 0.1.
   let valid = 0
   for (const factor of [1, 64, 1 / 64, largest, smallest]) {
-    for (let i = 0; i < SAMPLES; i++) {
-      const values = sampleValues(symbols, next, ranges, { kind: 'mixed' }, i)
-      for (const [name, value] of values) if (typeof value === 'number') values.set(name, value * factor)
-      const expected = evaluateValue(start, values)
-      if (!finite(expected) || size(expected) > 1e12) continue
-      if (!answers.every((side) => equal(expected, evaluateValue(side, values), tol) === true)) return false
+    for (let i = 0; i < (complexMath ? COMPLEX_SAMPLES : SAMPLES); i++) {
+      const values = sampleValues(real, next, ranges, { kind: 'mixed' }, i)
+      for (const [name, value] of values) {
+        if (typeof value === 'number') values.set(name, value * factor)
+        else if (!name.includes('\\hat')) values.set(name, value.map((component) => component * factor))
+      }
+      if (complexMath) {
+        const inputs = new Map<string, Complex>()
+        for (const [name, value] of values) inputs.set(name, complex(value as number))
+        for (const [k, name] of complexNames.entries()) {
+          const z = complexSample(next, PRINCIPAL, i, k, offsets[k])
+          inputs.set(name, complex(z.re * factor, z.im * factor))
+        }
+        const context = { branch: PRINCIPAL, multivalued: false }
+        const expected = evaluateComplex(start, inputs, context)
+        const magnitude = modulus(expected)
+        if (!Number.isFinite(magnitude) || magnitude > 1e12) continue
+        if (!answers.every((side) => equalComplex(expected, evaluateComplex(side, inputs, context), tol) === true)) return false
+      } else {
+        const expected = evaluateValue(start, values)
+        if (!finite(expected) || size(expected) > 1e12) continue
+        if (!answers.every((side) => equal(expected, evaluateValue(side, values), tol) === true)) return false
+      }
       valid++
     }
   }
