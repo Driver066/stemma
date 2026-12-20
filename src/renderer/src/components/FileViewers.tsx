@@ -1,3 +1,4 @@
+import { alerts } from '../notifications'
 import { pictureMenu } from '../editor/pictures'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { Eraser, Files, MousePointer2, ScanText } from 'lucide-react'
@@ -12,7 +13,7 @@ import { baseName } from '../../../shared/paths'
 import { scopeCss } from '../../../shared/scopedCss'
 import { describeError } from '../errors'
 import { addSaver } from '../editor/registry'
-import { diskChanges, notices } from '../fileOps'
+import { diskChanges } from '../fileOps'
 import { t, translate, useLocale } from '../i18n'
 import { fileListChanges, fileVersion } from '../links/fileIndex'
 import { pdfReveals, showSource, takeWaitingReveal } from '../latex/sync'
@@ -669,11 +670,11 @@ export function PdfPanel(props: ViewerProps) {
             ownWrites.current.add(result.mtimeMs)
             recordEvent('pdf-marks')
           } else {
-            notices.publish(t('viewer.marksNotSaved', { file: baseName(target) }))
+            alerts.publish(t('viewer.marksNotSaved', { file: baseName(target) }))
           }
         })
         .catch((cause: unknown) =>
-          notices.publish(t('viewer.cannotSaveMarks', { file: baseName(target), reason: describeError(cause) }))
+          alerts.publish(t('viewer.cannotSaveMarks', { file: baseName(target), reason: describeError(cause) }))
         )
         .finally(() => {
           if (writingHash === hash) writingHash = null

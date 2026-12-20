@@ -971,7 +971,7 @@ function MathSettings() {
           />
         </Setting>
         <Setting label={t('settings.valueScope')} hint={t('settings.valueScope.hint')}>
-          <div className="settings-segmented" role="radiogroup" aria-label={t('settings.valueScope')}>
+          <div id="value-scope" className="settings-segmented" role="radiogroup" aria-label={t('settings.valueScope')}>
             {VALUE_SCOPES.map((scope) => (
               <label key={scope} data-checked={settings.valueScope === scope}>
                 <input

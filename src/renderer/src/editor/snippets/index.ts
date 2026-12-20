@@ -1,3 +1,4 @@
+import { dismissMathHint } from '../mathHint'
 import { recordKey } from '../../exercises/facts'
 import { currentCompletions } from '@codemirror/autocomplete'
 import { isolateHistory } from '@codemirror/commands'
@@ -362,6 +363,7 @@ function run(view: EditorView, steps: Step[] | null): boolean {
 const formulaEscape = Prec.highest(keymap.of([{ key: 'Escape', run: leaveFormula }]))
 
 function leaveFormula(view: EditorView): boolean {
+  if (dismissMathHint(view)) return true
   if (currentCompletions(view.state).length) return false
   const spec = moveStop(view.state, 'formulaEnd')
   if (!spec) return false

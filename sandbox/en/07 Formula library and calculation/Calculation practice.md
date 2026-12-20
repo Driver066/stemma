@@ -71,7 +71,7 @@ The $M$ of the section above cannot be used in this one: Values to use under Set
 
 $k = 2$
 
-Press Cmd/Ctrl+Shift+E below: $k$ becomes 2 and $M$ is kept as a symbol (giving $2 M$), and the status bar says M has no value in this section. Undo, set Values to use to Whole file and press it again, and a number is worked out ($10$).
+Press Cmd/Ctrl+Shift+E below: $k$ becomes 2 and $M$ is kept as a symbol (giving $2 M$), and a hint beside the formula says M has no value in this section. Undo, set Values to use to Whole file and press it again, and a number is worked out ($10$).
 
 $M k =$
 
@@ -102,7 +102,7 @@ $\binom{5}{2} =$
 
 $\arctan 1 =$
 
-Symbols without a value are worked out as symbols, and the status bar says which have none:
+Symbols without a value are worked out as symbols, and a hint beside the formula says which have none:
 
 $(x + 1)^2 - x^2 =$
 
@@ -172,6 +172,6 @@ $$
 v^{2} = \dot{x}^{2} + \dot{y}^{2} + \dot{z}^{2} =
 $$
 
-The derivative of a symbol nothing defines is not taken (it would be 0): the status bar says to define it first.
+The derivative of a symbol nothing defines is not taken (it would be 0): a hint beside the formula says to define it first.
 
 $\frac{dq}{dt} =$

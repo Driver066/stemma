@@ -1,3 +1,5 @@
+import { compute } from './feedback'
+import type { Notify } from './feedback'
 import { EditorSelection } from '@codemirror/state'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { planSymbolic } from '../../../shared/symbolicCommands'
@@ -167,7 +169,7 @@ function afterSelection(writing: Writing, target: Target): Writing {
  * asks for a variable when one is to be chosen, asks SymPy, and writes the
  * answer in. `notify` shows a message.
  */
-export async function runSymbolic(command: SymbolicCommand, path: string, notify: (message: string) => void): Promise<void> {
+export async function runSymbolic(command: SymbolicCommand, path: string, notify: Notify): Promise<void> {
   let target: Target | null = null
   let positive: string[] = []
   let complex = false
@@ -240,13 +242,12 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
       }
     }
   }
-  notify(t('symbolic.working'))
   const moving = plan.coordinates?.(chosen)
   if (moving) {
     request.coordinates = moving.all
     request.wanted = moving.wanted
   }
-  const answer = await window.stemma.formulas.symbolic(request)
+  const answer = await compute(request)
   if (!answer.ok) {
     notify(failureMessage(answer))
     return

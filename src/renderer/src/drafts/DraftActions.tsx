@@ -1,8 +1,9 @@
+import { alerts } from '../notifications'
 import { Save, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { baseName } from '../../../shared/paths'
 import { describeError } from '../errors'
-import { notices, openPath, toasts } from '../fileOps'
+import { openPath, toasts } from '../fileOps'
 import { t } from '../i18n'
 import type { Draft } from './types'
 
@@ -73,7 +74,7 @@ export async function saveAs(draft: Draft): Promise<void> {
     toasts.publish(t('drafts.saved', { file: baseName(saved.path.replace(/\\/g, '/')) }))
     if (saved.inWorkspace) openPath(saved.inWorkspace)
   } catch (error) {
-    notices.publish(t('drafts.saveFailed', { error: describeError(error) }))
+    alerts.publish(t('drafts.saveFailed', { error: describeError(error) }))
   }
 }
 

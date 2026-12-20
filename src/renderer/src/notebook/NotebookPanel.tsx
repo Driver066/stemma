@@ -1,3 +1,4 @@
+import { SaveIssue } from '../components/SaveIssue'
 import { EditorView } from '@codemirror/view'
 import { motionLevel } from '../motion'
 import { recordCommand, recordKey } from '../exercises/facts'
@@ -1117,7 +1118,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         </div>
       )}
       {saveState === 'conflict' && (
-        <div className="editor-banner" role="alert">
+        <SaveIssue path={path}>
           <span>{t('editor.conflict')}</span>
           <button
             type="button"
@@ -1136,15 +1137,15 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           <button type="button" onClick={() => void saverRef.current?.overwrite()}>
             {t('editor.keepMine')}
           </button>
-        </div>
+        </SaveIssue>
       )}
       {saveState === 'error' && (
-        <div className="editor-banner" role="alert">
+        <SaveIssue path={path}>
           <span>{t('editor.saveFailed', { message: saveError ?? '' })}</span>
           <button type="button" onClick={() => void saverRef.current?.flush()}>
             {t('editor.retry')}
           </button>
-        </div>
+        </SaveIssue>
       )}
       {load.kind === 'failed' && (
         <div className="editor-message">

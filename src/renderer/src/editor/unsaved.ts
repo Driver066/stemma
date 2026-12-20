@@ -1,5 +1,5 @@
+import { alerts } from '../notifications'
 import { baseName } from '../../../shared/paths'
-import { notices } from '../fileOps'
 import { t } from '../i18n'
 import { getSettings } from '../settings'
 import { confirmToolboxesClose } from '../pdfTools/open'
@@ -100,6 +100,6 @@ async function settle(files: string[]): Promise<boolean> {
   for (const file of files) {
     if (!(await saveFile(file))) failed.push(file)
   }
-  if (failed.length > 0) notices.publish(t('app.unsavedNotice', { files: failed.map(baseName).join(', ') }))
+  if (failed.length > 0) alerts.publish(t('app.unsavedNotice', { files: failed.map(baseName).join(', ') }))
   return failed.length === 0
 }

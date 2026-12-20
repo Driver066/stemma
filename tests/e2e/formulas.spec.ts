@@ -404,3 +404,22 @@ test('shows the whole of a formula beside the list while Cmd or Ctrl is held ove
   await item.hover({ position: { x: 30, y: 10 } })
   await expect(peek).toBeVisible()
 })
+
+test('a calculation hint closes before Escape leaves the formula and links to its setting', async () => {
+  await openNote('$v + 1 =$')
+  await page.keyboard.press('ArrowLeft')
+  const calculate = () => app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'evaluate-math')
+  })
+  await calculate()
+  const hint = panel().locator('.math-hint')
+  await expect(hint).toContainText('v has no value')
+  await expect(content()).toBeFocused()
+  const position = await page.locator('.status-position').textContent()
+  await page.keyboard.press('Escape')
+  await expect(hint).toHaveCount(0)
+  await expect(page.locator('.status-position')).toHaveText(position!)
+  await calculate()
+  await hint.getByRole('button', { name: 'Change value scope' }).click()
+  await expect(page.getByRole('radiogroup', { name: 'Values to use' })).toBeInViewport()
+})

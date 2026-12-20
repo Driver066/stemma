@@ -45,10 +45,18 @@ The strip at the bottom of the window. On the left, Manual, the [timers](24-time
 - **Notes, code, LaTeX and plain text**: the errors and warnings (only when there are any; click to open the problems panel), the word count (notes and plain text), and the line and column of the cursor. With text selected, the position says "(120 selected)", or "(120 selected, 3 lines)" over several lines; with several cursors, "3 cursors" appears. **Click the position to go to a line**: type its number, or line:column (such as `42:7`), and press Return. Hovering over the position shows how many lines the file has.
   - The line ending: `LF` (as on macOS and Linux) or `CRLF` (a file from Windows), kept as it is when saving.
   - A LaTeX file also shows the engine it is built with (pdfLaTeX, XeLaTeX or LuaLaTeX): the one `% !TeX program = …` at its top asks for, or else the one in the settings. With Tectonic chosen in the settings it shows Tectonic, which uses its own XeTeX. A part of a larger document, with `% !TeX root = main.tex` at its top, shows "Main file: main.tex".
-  - At the far right, the kind of file; click it for that language's menu.
+  - Just before the bell, the kind of file; click it for that language's menu.
 - **Jupyter notebooks**: see [the status bar of a notebook](12-notebooks.md#the-status-bar), with the cell you are in, edit or command mode, the kernel and more.
 - **PDFs**: the zoom and "Page 3 of 12"; click the page to type one to go to.
 - **Pictures**: width × height in pixels.
+
+## Notifications
+
+Click the bell at the right end of the status bar to review the last 30 notifications in this window, including hints beside formulas. A dot marks new messages. The list lasts until you switch folders or close the window.
+
+- Confirmations at the bottom right stay for three seconds and reminders for five. Rest the pointer on one to read it. Moving away starts the full time again. Repeats show a count such as ×2.
+- Press Esc while writing to dismiss a message. A completion list or dialog gets Esc first. A hint beside a formula also disappears when you type or move the cursor.
+- If saving fails or the file changes on disk, the message stays in its editor. After dismissing it with ×, click the red save status to bring the actions back. Dismissing it preserves your edits.
 
 ## The command palette
 
