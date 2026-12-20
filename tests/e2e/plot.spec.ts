@@ -191,7 +191,9 @@ test('drags a point whose coordinates are sliders, and writes them into the bloc
   const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
   const svg = plot.locator('svg')
   await expect(svg).toHaveCount(1)
-  await plot.scrollIntoViewIfNeeded()
+  // Center the drawing itself. With the new toolbar and readouts the whole
+  // widget can be taller than the editor and leave (1, 1) outside the viewport.
+  await svg.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
   const box = (await svg.boundingBox())!
   const at = (x: number, y: number): [number, number] => [box.x + ((x + 3) / 6) * box.width, box.y + ((3 - y) / 6) * box.height]
   await page.mouse.move(...at(1, 1))
@@ -254,7 +256,9 @@ test('writes a slider once when both coordinates of the dragged point are it', a
   const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
   const svg = plot.locator('svg')
   await expect(svg).toHaveCount(1)
-  await plot.scrollIntoViewIfNeeded()
+  // Center the drawing itself. With the new toolbar and readouts the whole
+  // widget can be taller than the editor and leave (1, 1) outside the viewport.
+  await svg.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
   const box = (await svg.boundingBox())!
   const at = (x: number, y: number): [number, number] => [box.x + ((x + 3) / 6) * box.width, box.y + ((3 - y) / 6) * box.height]
   await page.mouse.move(...at(1, 1))
