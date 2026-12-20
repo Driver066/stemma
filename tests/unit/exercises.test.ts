@@ -125,6 +125,20 @@ describe('finding exercises', () => {
 })
 
 describe('checks', () => {
+  it.each(['\\sqrt{x}', '\\ln x'])('checks %s where the starting expression is defined', (term) => {
+    const start = 'y = ' + term + ' + ' + term
+    const check = parseCheck('step ' + start)!
+    const holds = (rhs: string) => checkHolds(check, '$' + start + ' = ' + rhs + '$', '', 'n.md', facts())
+    expect(holds('2' + term)).toBe(true)
+    expect(holds('3' + term)).toBe(false)
+  })
+
+  it('does not accept an answer that loses part of the original real domain', () => {
+    const check = parseCheck('step y = x+x')!
+    expect(checkHolds(check, '$y = x+x = 2(\\sqrt{x})^2$', '', 'n.md', facts())).toBe(false)
+    expect(checkHolds(check, '$y = x+x = 2\\sqrt{x^2}$', '', 'n.md', facts())).toBe(false)
+  })
+
   it('keeps conjugates in both the given equality and the answer', () => {
     const holds = (start: string, answer: string) => checkHolds(parseCheck('step C = ' + start)!, '$C = ' + answer + '$', '', 'n.md', facts())
     expect(holds('z + 0i', 'z + 0i = \\overline{z}')).toBe(false)

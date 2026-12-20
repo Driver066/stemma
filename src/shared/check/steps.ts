@@ -454,10 +454,10 @@ class Checker {
         if (error instanceof EvalError || error instanceof Unreadable) return { kind: 'unknown' }
         throw error
       }
-      if (this.strict && result !== true) return { kind: 'unknown' }
       if (result === null) continue
       valid++
       if (!result) {
+        if (this.strict) return { kind: 'unknown' }
         failed++
         if (quick && failed >= 2) return { kind: 'fails', sample: null }
         if (sample === null && trial.describe && failedAt) {
@@ -938,7 +938,15 @@ function checkPlainStep(checker: Checker, knowledge: Knowledge, left: Side, righ
       functions,
       samples: SAMPLES,
       failures: (failed, valid) => failed >= 2 && failed * 2 >= valid,
-      claim: (values, fns) => equal(evaluateValue(l, values, fns), evaluateValue(r, values, fns), tol),
+      claim: (values, fns) => {
+        const before = evaluateValue(l, values, fns)
+        // Resample outside the starting expression's domain. An answer must
+        // still be defined everywhere the expression it replaces is defined.
+        if (checker.strict && !finite(before)) return null
+        const after = evaluateValue(r, values, fns)
+        if (checker.strict && !finite(after)) return false
+        return equal(before, after, tol)
+      },
       describe: (values, fns) => ({
         values: shown(values, symbols),
         left: plainValue(evaluateValue(l, values, fns)),
