@@ -35,15 +35,30 @@ import { DEFAULT_HISTORY_KINDS, normalizeHistoryKinds } from './historyKinds'
 import type { HistoryKind } from './historyKinds'
 
 /**
- * How a Markdown note is shown while editing.
+ * How a Markdown note is shown. Each reading mode reuses an editing style.
  *
  * - `live`: formatted as you type; markers such as `**` hide when the cursor is elsewhere.
  * - `live-marks`: formatted as you type; markers always stay visible.
  * - `source-highlight`: plain source in a fixed-width font, with syntax colors.
  * - `source`: plain source with no styling at all.
  */
-export const EDITING_MODES = ['live', 'live-marks', 'source-highlight', 'source'] as const
+const EDITABLE_MODES = ['live', 'live-marks', 'source-highlight', 'source'] as const
+export type EditingStyle = (typeof EDITABLE_MODES)[number]
+export const EDITING_MODES = [...EDITABLE_MODES, 'read', 'read-source-highlight', 'read-source'] as const
 export type EditingMode = (typeof EDITING_MODES)[number]
+
+export function editingStyle(mode: EditingMode): EditingStyle {
+  switch (mode) {
+    case 'read': return 'live'
+    case 'read-source-highlight': return 'source-highlight'
+    case 'read-source': return 'source'
+    default: return mode
+  }
+}
+
+export function isReadingMode(mode: EditingMode): boolean {
+  return editingStyle(mode) !== mode
+}
 
 /**
  * When a link shows a preview of what it leads to: while the mouse is over

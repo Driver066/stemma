@@ -3,7 +3,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!info] The checks hide in the title line
 > At the end of each exercise's title line, `%%…%%` comments say what is checked. They are hidden until the cursor is on that line. You may peek, but try first.
 
-## Four editing modes
+## Editing and reading modes
 
 > [!exercise] Live preview with marks %%event mode:live-marks%%
 > Click the mode button at the top right of the tab bar and choose Live Preview with Markers: marks such as `**` stay in sight.
@@ -13,6 +13,17 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 > [!exercise] Plain source %%event mode:source%%
 > Now switch to Plain Source: the text as written, without any styling.
+
+> [!exercise] Read a note %%event mode:read%%
+> Choose Reading View. Select **this phrase** and check that the asterisks stay hidden. Click the hint's title line to open it.
+> > [!tip]- Try a formula
+> > Click $F=ma$. It stays typeset.
+
+> [!exercise] Read highlighted source %%event mode:read-source-highlight%%
+> Choose Read-Only Source with Highlighting and find the Markdown around the phrase above.
+
+> [!exercise] Read plain source %%event mode:read-source%%
+> Choose Read-Only Plain Source. Copy the same phrase with its asterisks.
 
 > [!exercise] Back to live preview from the Markdown menu %%did lang:mode:live%%
 > Use Markdown > Editing Mode > Live Preview in the menu bar (or click Markdown at the right of the status bar) to switch back.

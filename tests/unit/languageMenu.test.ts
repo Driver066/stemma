@@ -62,6 +62,16 @@ describe('language menus', () => {
     expect(items(cpp?.items ?? []).find((item) => item.command === 'lang:std:c++17')?.checked).toBe(true)
   })
 
+  it('offers mode changes and exports without editing commands while reading', () => {
+    for (const mode of ['read', 'read-source-highlight', 'read-source'] as const) {
+      const menu = languageMenu(input({ context: { language: 'markdown', mode } }))
+      const choices = items(menu?.items ?? [])
+      expect(choices.find((item) => item.checked)?.command).toBe(`lang:mode:${mode}`)
+      expect(choices.map((item) => item.command)).toEqual(expect.arrayContaining(['lang:mode:live', 'export-pdf']))
+      expect(choices.some((item) => item.command.startsWith('lang:insert:'))).toBe(false)
+    }
+  })
+
   it('gathers the math of a note in one place, with the keys the Edit menu answers', () => {
     const menu = languageMenu(input({ context: { language: 'markdown', mode: 'live' } }))
     const math = menu?.items.find((spec) => spec.kind === 'submenu' && spec.label === '公式')

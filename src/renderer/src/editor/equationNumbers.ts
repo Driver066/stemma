@@ -209,13 +209,13 @@ class ReferenceWidget extends WidgetType {
         // A formula outside the table cell: in the note, which leaves the table.
         const target = cell.main.state.field(equationField, false)?.places.get(this.away!)
         if (target === undefined) return
-        cell.main.dispatch({ selection: { anchor: target }, effects: EditorView.scrollIntoView(target, { y: 'center' }) })
+        cell.main.dispatch({ selection: { anchor: target }, userEvent: 'select.reveal', effects: EditorView.scrollIntoView(target, { y: 'center' }) })
         cell.main.focus()
       } else if (this.target === null) {
         // Nowhere to go: the source shows, to be put right.
         view.dispatch({ selection: { anchor: view.posAtDOM(span) + 1 } })
       } else {
-        view.dispatch({ selection: { anchor: this.target }, effects: EditorView.scrollIntoView(this.target, { y: 'center' }) })
+        view.dispatch({ selection: { anchor: this.target }, userEvent: 'select.reveal', effects: EditorView.scrollIntoView(this.target, { y: 'center' }) })
       }
       view.focus()
     })

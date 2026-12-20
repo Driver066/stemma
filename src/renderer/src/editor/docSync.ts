@@ -57,8 +57,8 @@ export function replaceText(view: EditorView, text: string, follows = false): vo
   view.dispatch({
     changes: { from: start, to: currentEnd, insert: next.slice(start, nextEnd) },
     annotations: [Transaction.addToHistory.of(false), ...(follows ? [mirrored.of(true)] : [])],
-    // What another editor did is taken as it is.
-    filter: !follows
+    // External updates also reach a tab in reading mode.
+    filter: !follows && !view.state.readOnly
   })
 }
 

@@ -121,7 +121,7 @@ class HeadingPathView {
     view.dispatch({
       selection: EditorSelection.cursor(at),
       effects: EditorView.scrollIntoView(at, { y: 'start', yMargin: 8 }),
-      userEvent: 'select'
+      userEvent: 'select.reveal'
     })
     view.focus()
   }

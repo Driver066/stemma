@@ -58,12 +58,12 @@ class BulletWidget extends WidgetType {
 }
 
 class TaskWidget extends WidgetType {
-  constructor(readonly checked: boolean) {
+  constructor(readonly checked: boolean, readonly readOnly: boolean) {
     super()
   }
 
   eq(other: TaskWidget): boolean {
-    return other.checked === this.checked
+    return other.checked === this.checked && other.readOnly === this.readOnly
   }
 
   toDOM(view: EditorView): HTMLElement {
@@ -71,6 +71,7 @@ class TaskWidget extends WidgetType {
     box.type = 'checkbox'
     box.className = 'cm-task-box'
     box.checked = this.checked
+    box.disabled = this.readOnly
     box.addEventListener('mousedown', (event) => {
       if (event.button !== 0) return
       event.preventDefault()
@@ -125,7 +126,7 @@ function buildMarks(view: EditorView): DecorationSet {
             if (touched(state, ref.from, marker.to)) return
             decorations.push(hidden.range(ref.from, marker.from))
             const checked = /[xX]/.test(state.doc.sliceString(marker.from + 1, marker.from + 2))
-            decorations.push(Decoration.replace({ widget: new TaskWidget(checked) }).range(marker.from, marker.to))
+            decorations.push(Decoration.replace({ widget: new TaskWidget(checked, state.readOnly) }).range(marker.from, marker.to))
             if (checked && task.to > marker.to + 1) decorations.push(taskDone.range(marker.to + 1, task.to))
             return
           }
@@ -181,6 +182,7 @@ function frameDom(frame: Frame, content: HTMLElement): HTMLElement {
 /** Puts the cursor at `pos` when the block is pressed, so that its source shows. */
 function editOnPress(view: EditorView, element: HTMLElement, pos: (event: MouseEvent) => number): void {
   element.addEventListener('mousedown', (event) => {
+    if (view.state.readOnly) return
     // A right-click also goes to the place, for the menu that follows.
     if (event.button !== 0 && event.button !== 2) return
     // Links in a table still work as links.
@@ -321,6 +323,7 @@ class TableDom {
 
   /** A press on a cell edits it; on a link, follows the link. */
   private press(event: MouseEvent): void {
+    if (this.view.state.readOnly) return
     // A right-click also goes to the place, for the menu that follows.
     if (event.button !== 0 && event.button !== 2) return
     // Taken already, as by a footnote's number in the cell editor, which leaves the table.
@@ -372,6 +375,7 @@ class TableWidget extends WidgetType {
     readonly editing: boolean,
     /** Whether formatting marks are hidden, for the cell editor. */
     readonly marks: boolean,
+    readonly readOnly: boolean,
     /** What references show, by label, as the note numbers its equations. */
     readonly labels?: ReadonlyMap<string, string>,
     /** The table's display formulas, numbered as in the note. */
@@ -391,6 +395,7 @@ class TableWidget extends WidgetType {
 
   eq(other: TableWidget): boolean {
     return (
+      other.readOnly === this.readOnly &&
       other.centered === this.centered &&
       other.editing === this.editing &&
       other.marks === this.marks &&
@@ -422,6 +427,7 @@ class TableWidget extends WidgetType {
 
   toDOM(view: EditorView): HTMLElement {
     const holder = document.createElement('div')
+    if (this.readOnly) holder.tabIndex = -1
     holder.className = this.centered ? 'cm-table-preview cm-table-centered' : 'cm-table-preview'
     const table = new TableDom(view, holder, this)
     const dom = frameDom(this.frame, holder)
@@ -435,6 +441,7 @@ class TableWidget extends WidgetType {
 
   /** Events in the cell editor are its own, not the note's. */
   ignoreEvent(event: Event): boolean {
+    if (this.readOnly) return true
     const node = event.type === 'selectionchange' ? document.getSelection()?.anchorNode : (event.target as Node | null)
     const element = node instanceof Element ? node : node?.parentElement
     return Boolean(element?.closest('.cm-table-cell-active'))
@@ -473,13 +480,14 @@ export function readProperties(yaml: string): Property[] | null {
 class PropertiesWidget extends WidgetType {
   constructor(
     readonly yaml: string,
-    readonly from: number
+    readonly from: number,
+    readonly readOnly: boolean
   ) {
     super()
   }
 
   eq(other: PropertiesWidget): boolean {
-    return other.yaml === this.yaml && other.from === this.from
+    return other.yaml === this.yaml && other.from === this.from && other.readOnly === this.readOnly
   }
 
   toDOM(view: EditorView): HTMLElement {
@@ -519,6 +527,7 @@ class PropertiesWidget extends WidgetType {
     // a block's height without its margins, and clicks below it would land
     // on the wrong line.
     const holder = document.createElement('div')
+    if (this.readOnly) holder.tabIndex = -1
     holder.className = 'cm-properties-block'
     holder.append(box)
     // The first line of the YAML, after the opening `---`.
@@ -527,7 +536,7 @@ class PropertiesWidget extends WidgetType {
   }
 
   ignoreEvent(): boolean {
-    return false
+    return this.readOnly
   }
 }
 
@@ -559,7 +568,7 @@ function buildBlocks(state: EditorState, marks: boolean): DecorationSet {
         const content = ref.node.firstChild?.nextSibling
         const yaml = content && content.name !== 'FrontMatterMark' ? doc.sliceString(content.from, content.to) : ''
         decorations.push(
-          Decoration.replace({ widget: new PropertiesWidget(yaml, ref.from), block: true }).range(ref.from, ref.to)
+          Decoration.replace({ widget: new PropertiesWidget(yaml, ref.from, state.readOnly), block: true }).range(ref.from, ref.to)
         )
         return false
       }
@@ -582,7 +591,7 @@ function buildBlocks(state: EditorState, marks: boolean): DecorationSet {
         const centered = centers.some(([open, close]) => open.to <= ref.from && ref.to <= close.from)
         decorations.push(
           Decoration.replace({
-            widget: new TableWidget(source, lines, note, frame, centered, cells, marks, labels, displayIn(first.from, last.to)),
+            widget: new TableWidget(source, lines, note, frame, centered, cells, marks, state.readOnly, labels, displayIn(first.from, last.to)),
             block: true
           }).range(
             first.from,
@@ -632,6 +641,7 @@ const theme = EditorView.baseTheme({
     cursor: 'pointer',
     accentColor: 'var(--accent)'
   },
+  '.cm-task-box:disabled': { cursor: 'default' },
   '.cm-task-done': { color: 'var(--text-muted)', textDecoration: 'line-through' },
   '.cm-hr': {
     display: 'inline-block',
@@ -680,7 +690,7 @@ const theme = EditorView.baseTheme({
  * bullets, task boxes and rules are drawn too, as they are when the marks
  * are hidden; tables and properties are drawn either way.
  */
-export function livePreview(marks: boolean): Extension {
+export function livePreview(marks: boolean, readOnly = false): Extension {
   // The cells being edited first, for the tables to know.
-  return [tableCells, gridControls, marks ? blocks.hidden : blocks.shown, marks ? listsAndRules : [], theme]
+  return [readOnly ? [] : [tableCells, gridControls], marks ? blocks.hidden : blocks.shown, marks ? listsAndRules : [], theme]
 }

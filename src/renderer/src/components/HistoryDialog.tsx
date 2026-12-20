@@ -5,7 +5,7 @@ import { updateSettings, useSettings } from '../settings'
 import type { HistoryFile, Snapshot } from '../../../shared/api'
 import { diffCounts, lineDiff } from '../../../shared/lineDiff'
 import { baseName } from '../../../shared/paths'
-import { documentText, editDocument, isTextEditor, setDocumentText } from '../editor/registry'
+import { documentText, editDocumentInPlace, isTextEditor, setDocumentText } from '../editor/registry'
 import { describeError } from '../errors'
 import { toasts } from '../fileOps'
 import { getLocale, t, useLocale } from '../i18n'
@@ -133,7 +133,7 @@ export function HistoryDialog({ path, onClose, onOpenFile }: HistoryDialogProps)
         // In an open file of text as an edit, so that Undo takes it back; in an open
         // notebook as its new content; otherwise on disk.
         const edited = isTextEditor(filePath)
-          ? editDocument(filePath, (state) => ({ changes: { from: 0, to: state.doc.length, insert: text }, userEvent: 'input' }))
+          ? editDocumentInPlace(filePath, (state) => ({ changes: { from: 0, to: state.doc.length, insert: text }, userEvent: 'input' }))
           : setDocumentText(filePath, text)
         if (!edited) await window.stemma.fs.write(filePath, text)
         onOpenFile(filePath)

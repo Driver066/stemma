@@ -208,7 +208,7 @@ function foldDecorations(folded: number[], all: Foldable[]): DecorationSet {
   return Decoration.set(ranges, true)
 }
 
-function updateFolds(state: EditorState, previous: Folds | null, toggles: number[]): Folds {
+function updateFolds(state: EditorState, previous: Folds | null, toggles: number[], reveal = false): Folds {
   const all = foldables(state)
   const starts = new Set(all.map((callout) => callout.from))
   const known = new Set((previous?.known ?? []).filter((at) => starts.has(at)))
@@ -223,11 +223,11 @@ function updateFolds(state: EditorState, previous: Folds | null, toggles: number
     if (folded.has(at)) folded.delete(at)
     else folded.add(at)
   }
-  // The cursor never hides in a folded callout: going there opens it.
+  // Reveal navigation and search targets in reading view too, without unfolding on ordinary selection.
   for (const callout of all) {
     if (!folded.has(callout.from)) continue
     const inside =
-      !isReading(state) &&
+      (!isReading(state) || reveal) &&
       state.selection.ranges.some(
         (range) => range.to > callout.titleEnd && range.from <= callout.to && range.head > callout.titleEnd
       )
@@ -258,7 +258,8 @@ const foldField = StateField.define<Folds>({
           known: value.known.map((at) => transaction.changes.mapPos(at))
         }
       : value
-    return updateFolds(transaction.state, mapped, toggles)
+    const reveal = transaction.isUserEvent('select.search') || transaction.isUserEvent('select.reveal')
+    return updateFolds(transaction.state, mapped, toggles, reveal)
   },
   provide: (field) => EditorView.decorations.from(field, (value) => value.decorations)
 })
@@ -679,6 +680,7 @@ const theme = EditorView.baseTheme({
   '.cm-callout-frame.cm-callout-last::before': { bottom: '0', borderBottomLeftRadius: '6px' },
   '.cm-quote-frame': { display: 'flow-root', padding: '0 24px', boxShadow: 'inset 3px 0 0 var(--border-strong)' },
   '.cm-callout-mark': { color: 'var(--callout-title-color, var(--callout-color))' },
+  '.cm-content[aria-readonly=true] .cm-line:has(.cm-callout-fold)': { cursor: 'pointer' },
   '.cm-callout-fold': {
     display: 'inline-flex',
     alignItems: 'center',
@@ -728,6 +730,19 @@ export function callouts(hideMarks: boolean): Extension {
     theme,
     foldField,
     trackViews,
+    EditorView.domEventHandlers({
+      click(event, view) {
+        // In reading view the whole title toggles its own arrow, including
+        // nested titles. Leave links, the button itself and drag selections alone.
+        if (!view.state.readOnly || event.button !== 0 || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return false
+        if (!view.state.selection.main.empty || !(event.target instanceof Element)) return false
+        if (event.target.closest('button, a, .cm-link-rendered, .cm-footnote-widget, .cm-equation-ref')) return false
+        const arrow = event.target.closest('.cm-line')?.querySelector<HTMLButtonElement>('.cm-callout-fold')
+        if (!arrow) return false
+        arrow.click()
+        return true
+      }
+    }),
     ViewPlugin.fromClass(
       class {
         decorations: DecorationSet

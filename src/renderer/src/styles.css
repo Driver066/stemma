@@ -743,6 +743,7 @@ button {
   gap: 3px;
 }
 
+.find-expand[hidden],
 .find-row[hidden] {
   display: none;
 }
@@ -2730,6 +2731,19 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   align-items: center;
   height: 100%;
   padding: 0 8px;
+}
+
+.mode-button {
+  position: relative;
+}
+
+.mode-button .mode-lock {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  color: var(--accent);
+  background: var(--surface);
+  border-radius: 3px;
 }
 
 /* Back and forward, before the tabs: narrower than the other buttons. */

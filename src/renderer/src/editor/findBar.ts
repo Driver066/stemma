@@ -177,6 +177,7 @@ class FindBar implements Panel {
     this.dom.addEventListener('keydown', (event) => this.keydown(event))
 
     this.show(this.query)
+    this.expand.hidden = view.state.readOnly
     this.showReplace(this.query.replace !== '')
     this.showCount()
     this.stopFollowingLocale = onLocaleChange(() => this.showCount())
@@ -204,6 +205,7 @@ class FindBar implements Panel {
   }
 
   private showReplace(visible: boolean): void {
+    if (this.view.state.readOnly) visible = false
     this.replaceRow.hidden = !visible
     this.expand.setAttribute('aria-expanded', String(visible))
     if (visible && document.activeElement === this.expand) this.replaceField.focus()
@@ -278,6 +280,10 @@ class FindBar implements Panel {
   }
 
   update(update: ViewUpdate): void {
+    if (update.startState.readOnly !== update.state.readOnly) {
+      this.expand.hidden = update.state.readOnly
+      if (update.state.readOnly) this.showReplace(false)
+    }
     let changed = update.docChanged || update.selectionSet
     for (const transaction of update.transactions) {
       for (const effect of transaction.effects) {
@@ -304,7 +310,7 @@ export function openReplacePanel(view: EditorView): boolean {
   openSearchPanel(view)
   const bar = bars.get(view)
   if (!bar) return false
-  bar.revealReplace()
+  if (!view.state.readOnly) bar.revealReplace()
   return true
 }
 

@@ -130,7 +130,10 @@ function build(view: EditorView, mode: ExerciseMode): DecorationSet {
   if (!text.includes('%%')) return Decoration.none
   const path = state.facet(notePath)()
   const decorations: Range<Decoration>[] = []
-  for (const { exercise, state: done } of exerciseStates(text, path, mode === 'preview')) {
+  const states = exerciseStates(text, path, mode === 'preview')
+  // Keep tracking progress without adding badges to the raw source.
+  if (mode === 'source' && state.readOnly) return Decoration.none
+  for (const { exercise, state: done } of states) {
     const firstLine = state.doc.lineAt(exercise.lineFrom).number
     const lastLine = state.doc.lineAt(Math.max(exercise.lineFrom, exercise.answerFrom - 1)).number
     if (done === 'done') {

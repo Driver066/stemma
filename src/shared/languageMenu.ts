@@ -12,7 +12,7 @@ import {
   TEXT_COLOR_ENTRIES
 } from './formatting'
 import type { MessageKey, Translate } from './i18n'
-import { EDITING_MODES } from './settings'
+import { EDITING_MODES, isReadingMode } from './settings'
 import { accelerator, mainKeys, showKeys } from './shortcuts'
 import type { EditingMode, Settings } from './settings'
 
@@ -349,7 +349,7 @@ function cppMenu({ t, locale, settings, platform }: MenuInput): MenuSpec[] {
   ]
 }
 
-function markdownMenu({ t, locale, settings, context, platform }: MenuInput): MenuSpec[] {
+function markdownEditingItems({ t, locale, settings, platform }: MenuInput): MenuSpec[] {
   return [
     {
       kind: 'submenu',
@@ -436,7 +436,15 @@ function markdownMenu({ t, locale, settings, context, platform }: MenuInput): Me
     { kind: 'submenu', label: t('lab.menu'), items: inserts(LAB_ENTRIES, locale) },
     item('insert-template', t('menu.insertTemplate')),
     item('cjk-spacing', t('menu.cjkSpacing')),
-    SEPARATOR,
+    SEPARATOR
+  ]
+}
+
+function markdownMenu(input: MenuInput): MenuSpec[] {
+  const { t, settings, context } = input
+  const reading = context.mode !== null && isReadingMode(context.mode)
+  return [
+    ...(reading ? [] : markdownEditingItems(input)),
     {
       kind: 'submenu',
       label: t('langMenu.md.mode'),
@@ -444,7 +452,7 @@ function markdownMenu({ t, locale, settings, context, platform }: MenuInput): Me
         item(`lang:mode:${mode}`, t(`mode.${mode}`), { type: 'radio', checked: context.mode === mode })
       )
     },
-    item('lang:toggle-format-bar', t('langMenu.formatBar'), { type: 'checkbox', checked: settings.formatBar }),
+    ...(reading ? [] : [item('lang:toggle-format-bar', t('langMenu.formatBar'), { type: 'checkbox', checked: settings.formatBar })]),
     SEPARATOR,
     item('export-pdf', t('menu.exportPdf')),
     item('export-tex', t('menu.exportTex')),

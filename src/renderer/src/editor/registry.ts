@@ -324,7 +324,7 @@ export function editorViewAt(path: string): EditorView | undefined {
   return scratchEditors.get(path)?.view?.() ?? find(path)?.view?.()
 }
 
-/** Edits the document at `path`; see `OpenDocument.edit`. False if it is not open. */
+/** Edits the document at `path`; see `OpenDocument.edit`. False if closed or read-only. */
 export function editDocument(
   path: string,
   change: (state: EditorState) => TransactionSpec | null
@@ -335,7 +335,7 @@ export function editDocument(
     return true
   }
   const document = find(path)
-  if (!document) return false
+  if (!document || document.state?.().readOnly) return false
   document.edit(change)
   return true
 }

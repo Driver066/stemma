@@ -1,5 +1,6 @@
-import { StateEffect, StateField } from '@codemirror/state'
-import type { EditorState } from '@codemirror/state'
+import { EditorState, StateEffect, StateField } from '@codemirror/state'
+import type { Extension } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
 
 /**
  * Whether an editor is only being read, as a link preview is until it is
@@ -18,6 +19,22 @@ export const readingField = StateField.define<boolean>({
     return reading
   }
 })
+
+// Keep selection, keyboard navigation and copying. readOnly covers CodeMirror
+// commands, editable covers native input, and the filter covers custom commands
+// and widgets. Disk reloads and changes from other views bypass the filter.
+export const readingMode: Extension = [
+  readingField.init(() => true),
+  EditorState.readOnly.of(true),
+  EditorView.editable.of(false),
+  EditorView.contentAttributes.of({ tabindex: '0' }),
+  EditorState.transactionFilter.of((tr) => tr.docChanged ? [] : tr),
+  EditorView.theme({
+    '.cm-content': { userSelect: 'text' },
+    '.cm-chem-block, .cm-smiles, .cm-diagram': { cursor: 'text' },
+    '& > .cm-scroller > .cm-cursorLayer, .cm-dropCursor, .cm-image-resize': { display: 'none' }
+  })
+]
 
 /** True if the editor is only being read; see `readingField`. */
 export function isReading(state: EditorState): boolean {

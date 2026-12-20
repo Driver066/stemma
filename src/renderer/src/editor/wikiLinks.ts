@@ -47,6 +47,8 @@ export interface LinkOptions {
   hideMarks: boolean
   /** Show embedded pictures. */
   images: boolean
+  /** Keep links navigable without coloring plain source. */
+  colored?: boolean
 }
 
 const filesChanged = StateEffect.define<null>()
@@ -386,7 +388,9 @@ function clickHandler(hideMarks: boolean): Extension {
   })
 }
 
-const theme = EditorView.baseTheme({
+// Scope these styles to the active mode. A base theme would keep styling
+// the same marks in plain source after switching from Live Preview.
+const theme = EditorView.theme({
   // Also inside quotes and callouts, whose own color would otherwise win.
   '.cm-wikilink, .cm-wikilink span, .cm-filelink, .cm-filelink span, .cm-weblink, .cm-weblink span': {
     color: 'var(--link-color, var(--accent))'
@@ -473,5 +477,5 @@ export function wikiLinks(options: LinkOptions): Extension {
     },
     { decorations: (plugin) => plugin.decorations }
   )
-  return [plugin, clickHandler(hideMarks), theme]
+  return [plugin, clickHandler(hideMarks), options.colored === false ? [] : theme]
 }

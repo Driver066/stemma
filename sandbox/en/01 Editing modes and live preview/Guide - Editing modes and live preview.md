@@ -1,4 +1,4 @@
-## Four editing modes
+## Editing and reading modes
 
 The tab bar of a note has a mode button that switches the note in front to another editing mode for now. Which mode notes open in is chosen under Settings > Editor.
 
@@ -7,9 +7,11 @@ The tab bar of a note has a mode button that switches the note in front to anoth
 3. **Source with Highlighting**: the raw text in a fixed-width font, with syntax colors.
 4. **Plain Source**: the raw text with no styling.
 
+**Reading View** keeps the Live Preview layout even when you select text. **Read-Only Source with Highlighting** and **Read-Only Plain Source** show the original Markdown. A lock on the mode button means this tab is read-only.
+
 > [!example] Try it
 > 1. Open [[Markdown practice]] and move the cursor into some bold text: the `**` show up, and hide again when you move away.
-> 2. Switch through the other three modes with the mode button and compare the same note.
+> 2. Switch to Reading View and select the same word. Compare the two read-only source modes, then return to Live Preview.
 > 3. Change the `tags` in the properties (the block between the `---` lines at the top), then look at the raw text in a source mode.
 
 ## The title is the file name
@@ -39,6 +41,8 @@ The narrow strip on the right of a note has buttons for common syntax, formulas,
 ## Spaces between Chinese and English
 
 Edit > Add Spaces Between Chinese and English puts spaces between Chinese and Latin letters or digits. Code, math, links and tags are left alone, and spaces go outside bold and other marks.
+
+**Reading View** keeps the Live Preview layout even when you select text. **Read-Only Source with Highlighting** and **Read-Only Plain Source** show the original Markdown. A lock on the mode button means this tab is read-only.
 
 > [!example] Try it
 > 1. Open [[Markdown practice]] and scroll to the section Spaces between Chinese and English at the end.

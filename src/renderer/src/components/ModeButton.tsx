@@ -1,8 +1,8 @@
-import { ArrowRightToLine, BookOpen, Check, CodeXml, Play, Square } from 'lucide-react'
+import { ArrowRightToLine, BookOpen, Check, CodeXml, LockKeyhole, Play, Square } from 'lucide-react'
 import type { IDockviewHeaderActionsProps } from 'dockview-react'
 import { useEffect, useState } from 'react'
 import { runLanguageOfFile } from '../../../shared/run'
-import { EDITING_MODES } from '../../../shared/settings'
+import { EDITING_MODES, editingStyle, isReadingMode } from '../../../shared/settings'
 import type { EditingMode } from '../../../shared/settings'
 import { fileKind } from '../editor/languages'
 import { setMode, useMode } from '../editor/modes'
@@ -156,10 +156,11 @@ export function ModeButton({ activePanel }: IDockviewHeaderActionsProps) {
   }
 
   const label = t('mode.button', { mode: t(`mode.${mode}`) })
-  const preview = mode === 'live' || mode === 'live-marks'
+  const style = editingStyle(mode)
+  const preview = style === 'live' || style === 'live-marks'
   // A dot in the corner while the syntax marks show. Drawn on Lucide's 24-unit grid.
   const dot =
-    mode === 'live-marks' || mode === 'source-highlight' ? <circle cx="20" cy="4" r="2.6" fill="var(--accent)" stroke="none" /> : null
+    style === 'live-marks' || style === 'source-highlight' ? <circle cx="20" cy="4" r="2.6" fill="var(--accent)" stroke="none" /> : null
   return (
     <div className="tab-bar-actions">
       <button
@@ -178,6 +179,7 @@ export function ModeButton({ activePanel }: IDockviewHeaderActionsProps) {
           // Angle brackets: the note as it is written.
           <CodeXml>{dot}</CodeXml>
         )}
+        {isReadingMode(mode) && <LockKeyhole className="mode-lock" size={12} aria-hidden="true" />}
       </button>
     </div>
   )

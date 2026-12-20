@@ -3,6 +3,7 @@ import { StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import type { DecorationSet } from '@codemirror/view'
+import { selectionTouches } from './reading'
 import { splitElectrons } from '../../../shared/chemistry/electrons'
 import { isSmilesFence, readSmilesBlock } from '../../../shared/chemistry/smiles'
 import { baseName } from '../../../shared/paths'
@@ -134,6 +135,9 @@ class SmilesWidget extends WidgetType {
 
   toDOM(view: EditorView): HTMLElement {
     const box = document.createElement('div')
+    // Let the widget take focus on press so CodeMirror won't collapse a
+    // native selection of the rendered text back to its source position.
+    box.tabIndex = -1
     box.className = this.below ? 'cm-smiles cm-smiles-below' : 'cm-smiles'
     const lines = readSmilesBlock(this.block.source)
     if (lines.length === 0) {
@@ -167,7 +171,7 @@ class SmilesWidget extends WidgetType {
     }
     // A click on a picture edits the block.
     box.addEventListener('mousedown', (event) => {
-      if (this.below || event.target instanceof HTMLButtonElement) return
+      if (view.state.readOnly || this.below || event.target instanceof HTMLButtonElement) return
       event.preventDefault()
       const line = view.state.doc.lineAt(Math.min(this.block.from, view.state.doc.length))
       const next = line.number < view.state.doc.lines ? view.state.doc.line(line.number + 1) : line
@@ -184,9 +188,8 @@ class SmilesWidget extends WidgetType {
 
 function build(state: EditorState): DecorationSet {
   const decorations: Range<Decoration>[] = []
-  const touched = (from: number, to: number): boolean => state.selection.ranges.some((range) => range.from <= to && range.to >= from)
   for (const block of smilesBlocks(state)) {
-    if (touched(block.from, block.to) || !block.closed) {
+    if (selectionTouches(state, block.from, block.to) || !block.closed) {
       decorations.push(Decoration.widget({ widget: new SmilesWidget(block, true), block: true, side: 1 }).range(block.to))
     } else {
       decorations.push(Decoration.replace({ widget: new SmilesWidget(block, false), block: true }).range(block.from, block.to))

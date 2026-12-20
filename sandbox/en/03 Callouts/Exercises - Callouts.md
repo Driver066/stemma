@@ -29,13 +29,13 @@ Write here:
 ## Folding
 
 > [!exercise] Folded at first %%re /^> \[!\w+\]-/m%%
-> Write a callout that starts folded: a minus sign right after the kind, as in `> [!tip]- Answer`. Click its title to open it.
+> Write a callout that starts folded: a minus sign right after the kind, as in `> [!tip]- Answer`. Click the arrow to open it.
 
 Write here:
 
 
 > [!exercise] Foldable but open %%re /^> \[!\w+\]\+/m%%
-> This time with a plus sign: `> [!example]+ Worked example`. Click the title to fold it and open it again.
+> This time with a plus sign: `> [!example]+ Worked example`. Click the arrow to fold it. In Reading View, click anywhere on the title line to open it again.
 
 Write here:
 

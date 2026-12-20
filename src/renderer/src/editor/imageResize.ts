@@ -46,7 +46,9 @@ function inTable(node: SyntaxNode): boolean {
  * Nothing changes in a note that cannot be edited.
  */
 export function addResizeHandle(view: EditorView, wrap: HTMLElement, image: HTMLElement): void {
-  if (view.state.readOnly || isReading(view.state)) return
+  // A tab may reuse this widget after leaving reading mode. Keep its handle
+  // mounted but hidden there, so it works again as soon as editing resumes.
+  if (isReading(view.state) && !view.state.readOnly) return
   const frame = document.createElement('span')
   frame.className = 'cm-image-frame'
   image.replaceWith(frame)
@@ -56,7 +58,7 @@ export function addResizeHandle(view: EditorView, wrap: HTMLElement, image: HTML
   frame.append(image, handle)
 
   handle.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return
+    if (event.button !== 0 || view.state.readOnly || isReading(view.state)) return
     event.preventDefault()
     event.stopPropagation()
     handle.setPointerCapture(event.pointerId)

@@ -39,7 +39,7 @@ export interface PointerHost {
   scene(): Scene
   pins: Pins
   /** Adds a point to the block, as `A = (x, y)`. */
-  write(x: string, y: string): void
+  write?(x: string, y: string): void
 }
 
 type Exact = [string, string] | null
@@ -243,7 +243,7 @@ export class PlotPointer {
       param.textContent = `${plainName(pin.param.name)} = ${shortNumber(pin.param.value)}`
       label.append('  ', param)
     }
-    if (pinned) {
+    if (pinned && this.host.write) {
       const add = document.createElement('button')
       add.type = 'button'
       add.className = 'cm-plot-label-add'
@@ -253,7 +253,7 @@ export class PlotPointer {
       add.addEventListener('click', (event) => {
         event.stopPropagation()
         const [x, y] = exact && exact.every((text) => text.length <= 40) ? exact : [written(pin.x), written(pin.y)]
-        this.host.write(x, y)
+        this.host.write?.(x, y)
       })
       label.append(add)
     }

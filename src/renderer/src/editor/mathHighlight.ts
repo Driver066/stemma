@@ -122,6 +122,7 @@ const nonmatchingMark = Decoration.mark({ class: 'cm-nonmatchingBracket' })
  */
 function matchDecorations(state: EditorState): DecorationSet {
   const decorations: Range<Decoration>[] = []
+  if (state.readOnly) return Decoration.none
   for (const range of state.selection.ranges) {
     if (!range.empty) continue
     const math = mathAt(state, range.head)
@@ -165,7 +166,7 @@ export const mathBracketMatching = ViewPlugin.fromClass(
 export function bracketMatchingOutsideMath(): Extension {
   return bracketMatching({
     renderMatch(match, state) {
-      if (mathAt(state, match.start.from) && mathAt(state, match.start.to)) return []
+      if (state.readOnly || (mathAt(state, match.start.from) && mathAt(state, match.start.to))) return []
       const mark = match.matched ? matchingMark : nonmatchingMark
       const decorations = [mark.range(match.start.from, match.start.to)]
       if (match.end) decorations.push(mark.range(match.end.from, match.end.to))

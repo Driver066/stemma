@@ -3,6 +3,7 @@ import { StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import type { DecorationSet } from '@codemirror/view'
+import { selectionTouches } from './reading'
 import { chemBlockHtml, chemBlockKind } from '../chemistry/chemBlocks'
 import type { ChemBlockKind } from '../chemistry/chemBlocks'
 import { t } from '../i18n'
@@ -70,11 +71,14 @@ class ChemBlockWidget extends WidgetType {
 
   toDOM(view: EditorView): HTMLElement {
     const box = document.createElement('div')
+    // Let the widget take focus on press so CodeMirror won't collapse a
+    // native selection of the rendered text back to its source position.
+    box.tabIndex = -1
     box.className = this.below ? 'cm-chem-block cm-chem-block-below' : 'cm-chem-block'
     box.innerHTML = chemBlockHtml(this.block.kind, this.block.source, t)
     // A click on it edits the block.
     box.addEventListener('mousedown', (event) => {
-      if (this.below) return
+      if (view.state.readOnly || this.below) return
       event.preventDefault()
       const line = view.state.doc.lineAt(Math.min(this.block.from, view.state.doc.length))
       const next = line.number < view.state.doc.lines ? view.state.doc.line(line.number + 1) : line
@@ -91,9 +95,8 @@ class ChemBlockWidget extends WidgetType {
 
 function build(state: EditorState): DecorationSet {
   const decorations: Range<Decoration>[] = []
-  const touched = (from: number, to: number): boolean => state.selection.ranges.some((range) => range.from <= to && range.to >= from)
   for (const block of chemBlocks(state)) {
-    if (touched(block.from, block.to) || !block.closed) {
+    if (selectionTouches(state, block.from, block.to) || !block.closed) {
       decorations.push(
         Decoration.widget({
           widget: new ChemBlockWidget(block, true),

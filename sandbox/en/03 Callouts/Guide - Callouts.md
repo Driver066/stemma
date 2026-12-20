@@ -7,7 +7,7 @@ Callouts are written as in Obsidian: the first line of a quote is `> [!kind] Tit
 
 1. Open [[Callout samples]] to see the colors and icons of the kinds.
 2. On an empty line type `> [!`: every kind is suggested. Pick one with Enter.
-3. `[!tip]-` starts folded and `[!tip]+` can be folded; click the title to open or fold it.
+3. `[!tip]-` starts folded and `[!tip]+` starts open. Click the arrow in Live Preview or anywhere on the title line in Reading View. Finding text inside a folded callout opens it.
 4. Callouts can sit inside callouts, with their backgrounds layered.
 5. Enter in a code block in a callout starts the new line with `>`; Tab after the `>` indents.
 6. While you edit display math in a callout, the typeset result shows below it.
