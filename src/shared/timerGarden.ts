@@ -77,3 +77,22 @@ export function forestPlaces(count: number, width: number, room: number): TreePl
   }
   return places
 }
+
+/** Leave room for the canopies, with taller trees alternating with smaller
+ * ones. After eight trees the grove grows in depth instead of shrinking. */
+export function forestTrees(minutes: readonly number[], width: number) {
+  const strip = width - 20
+  const room = Math.min(65, strip / Math.min(8, Math.max(1, minutes.length)))
+  const places = forestPlaces(minutes.length, strip, room)
+  const back = Math.max(3, places[0]?.row ?? 0)
+  return places.map(({ x, row }, index) => {
+    const depth = row / back
+    const size = [1.08, 0.68, 0.9, 0.63][index % 4] * treeScale(minutes[index])
+    return {
+      x: 10 + x,
+      lift: depth * 40,
+      height: room * Math.min(1.16, size) * (1 - depth * 0.48),
+      opacity: 1 - depth * 0.56
+    }
+  })
+}

@@ -26,6 +26,8 @@ const TEXT = { light: '#24231f', dark: '#e7e4dd' }
 const MUTED = { light: '#a5a299', dark: '#6d6a63' }
 const ACCENT = { light: '#3565c9', dark: '#7ea4f5' }
 
+const halfSize = (value?: string): string | undefined => value?.replace(/(\d+)px/g, (_, n: string) => `${Number(n) / 2}px`)
+
 /** A small picture of a theme: a page of each look, with a heading, lines of text and math. */
 function ThemeSample({ theme, look }: { theme: ColorThemeInfo; look: Look }) {
   const color = (name: string, fallback: Record<Look, string>): string => themeColor(theme, look, name, fallback)
@@ -38,7 +40,10 @@ function ThemeSample({ theme, look }: { theme: ColorThemeInfo; look: Look }) {
           backgroundColor: color('surface', SURFACE),
           // The theme's pattern behind notes, such as graph paper, at half size.
           backgroundImage: theme[look]['note-pattern'],
-          backgroundSize: theme[look]['note-pattern-size']?.replace(/(\d+)px/g, (_, n: string) => `${Number(n) / 2}px`),
+          backgroundSize: halfSize(theme[look]['note-pattern-size']),
+          backgroundPosition: halfSize(theme[look]['note-pattern-position']),
+          backgroundRepeat: theme[look]['note-pattern-repeat'],
+          fontFamily: theme[look]['font-prose'],
           color: textColor
         }}
       >

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyTimerAction, dayBefore, dayOf, defaultTimerState, LOG_DAYS, normalizeTimerState, sessionsOn, settle } from '../../src/shared/timer'
-import { forestPlaces, squareLevel, squareWeeks, treeScale, weekDays, weekdayOf } from '../../src/shared/timerGarden'
+import { forestPlaces, forestTrees, squareLevel, squareWeeks, treeScale, weekDays, weekdayOf } from '../../src/shared/timerGarden'
 
 const M = 60_000
 
@@ -62,6 +62,20 @@ describe('laying out the garden', () => {
     expect(treeScale(25)).toBeCloseTo(1)
     expect(treeScale(600)).toBeCloseTo(1.75)
     expect(treeScale(-5)).toBeCloseTo(0.75)
+  })
+
+  it('keeps the canopies and the newest session within the picture even on a full day', () => {
+    expect(forestTrees([], 300)).toEqual([])
+    for (const count of [1, 4, 5, 8, 9, 200, 201]) {
+      const trees = forestTrees(Array(count).fill(100), 300)
+      expect(trees).toHaveLength(count)
+      expect(trees.at(-1)?.lift).toBe(0)
+      for (const { x, lift, height } of trees) {
+        expect(x - height * 0.515).toBeGreaterThanOrEqual(0)
+        expect(x + height * 0.515).toBeLessThanOrEqual(300)
+        expect(lift + height).toBeLessThan(96)
+      }
+    }
   })
 
   it('puts trees in one row while they fit, then rows behind with the newest in front', () => {

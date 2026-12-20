@@ -132,3 +132,6 @@ Stemma repository
 
 > [!exercise] Another width of the text %%setting noteWidth = 100%%
 > In Settings > Appearance, set the note width to Full width. Set it back when you have seen it.
+
+> [!exercise] Porcelain by day, Blueprint by night %%setting colorTheme = "porcelain"%% %%setting darkColorTheme = "blueprint"%%
+> Make a note of your current colors. In Settings > Appearance, turn on Different themes for light and dark. Pick Porcelain for light and Blueprint for dark. Switch Light or dark and come back to this note. Which look has ticks along the edges? The colors apply to every workspace, so feel free to restore yours afterwards.

@@ -26,10 +26,13 @@ The top of Appearance picks a color theme. Each has a light and a dark look, and
 | Catppuccin | Latte by day and Mocha by night: soft pastels, headings in a rainbow |
 | Rosé Pine | Dawn by day and Moon by night: muted rose, pine and gold on soft paper and dusk violet |
 | Graph and Chalk | By day, notes on green-ruled graph paper in blue ink; by night, chalk on a dark green board |
+| Tracing Paper and Blueprint | Graphite and drafting blue on cool white paper by day, pale blue math and amber accents on Prussian blue by night |
+| Porcelain and Amber Glass | Celadon sidebars, deep green headings and blue-black math by day, warm white text and mint links on brown by night |
+| Orchard and Fireflies | Leaf green math and apple red on pale wheat by day, honey-colored math and pear green headings on dark cherry by night |
 
 **Different themes for light and dark** splits the picker into Light theme and Dark theme, one theme each, such as Paper in light and Catppuccin Mocha in dark. Each card then shows only that look, under that look's own name (Glacier, Nebula, Latte, Mocha, Graph paper, Chalkboard…). Both start from the theme you had; turned off, the theme of the look showing now stays for both. Until you turn it on, both looks keep the same theme, as before.
 
-The theme colors the whole app: the sidebars, tabs, code, callouts, the lines of plots, the terminal and notebook output, and the paper of the structure editor, drawing boards and 3D molecules. Graph and Chalk also rules the paper of notes (a grid by day, chalk dust by night); code files stay plain. PDFs exported stay white.
+The theme colors the whole app: the sidebars, tabs, code, callouts, the lines of plots, the terminal and notebook output, and the paper of the structure editor, drawing boards and 3D molecules. Graph and Chalk adds a grid or chalk dust to notes. Tracing Paper and Blueprint adds fine ticks along the edges of notes. Code files stay plain. PDFs exported stay white.
 
 **Note colors**, as with Obsidian's Style Settings plugin, change single colors over the theme: the accent, the note title, headings 1 to 6, bold, italics, math, links and highlights. Pick the light or the dark look first: each keeps its own. A color you changed has a Follow the theme button beside it, which gives it back to the theme.
 
