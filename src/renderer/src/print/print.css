@@ -95,6 +95,16 @@ html.print-page #root {
   border-collapse: collapse;
 }
 
+.print-note .lab-report table {
+  font-size: 0.83em;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.print-note .lab-report :is(td, th) {
+  padding: 0.25em 0.35em;
+}
+
 .print-note th,
 .print-note td {
   border: 1px solid #d6d3cb;

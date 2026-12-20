@@ -1,0 +1,54 @@
+import type { Translate } from '../i18n'
+import { solve, symbols } from './circuit'
+import { period } from './pendulum'
+import type { Setup } from './session'
+import { equivalent, pH } from './titration'
+
+export function numberText(value: number | null): string {
+  return value === null ? '—' : Number(value.toPrecision(5)).toString()
+}
+
+export function measurements(s: Setup, t: Translate) {
+  switch (s.kind) {
+    case 'pendulum': {
+      const seconds = (a: number, l: number) => period(a, l, s.gravity)?.toFixed(4) ?? '—'
+      return {
+        headers: ['g (m/s²)', 'θ₀ A (°)', 'L A (m)', 'T A (s)', 'θ₀ B (°)', 'L B (m)', 'T B (s)'],
+        values: [String(s.gravity), String(s.angleA), String(s.lengthA), seconds(s.angleA, s.lengthA),
+          String(s.angleB), String(s.lengthB), seconds(s.angleB, s.lengthB)]
+      }
+    }
+    case 'circuit': {
+      const p = s.parts.find(p => p.id === s.probe) ?? s.parts[0]
+      const { readings, issue } = solve(s)
+      const m = p && readings.get(p.id)
+      return {
+        headers: [t('lab.part'), t('lab.value'), 'U (V)', 'I (mA)', 'P (mW)'],
+        values: [issue ? t(`lab.${issue}`) : p ? symbols[p.type] + p.id : '—',
+          !p ? '—' : p.type === 'battery' ? p.value + ' V' : p.type === 'switch' ? t(p.value ? 'lab.closed' : 'lab.open') :
+            p.value ? p.value + ' Ω' : '—', numberText(m?.voltage ?? null),
+          numberText(m ? m.current * 1000 : null), numberText(m ? m.power * 1000 : null)]
+      }
+    }
+    case 'titration':
+      return {
+        headers: [t('lab.acid'), 'cₐ (M)', 'Vₐ (mL)', 'NaOH (M)', t('lab.indicator'), 'V (mL)', 'pH', 'Vₑ (mL)', 'ΔV (mL)'],
+        values: [s.acid, String(s.molarity), String(s.volume), String(s.base), t(`lab.${s.indicator}`),
+          s.added.toFixed(2), pH(s).toFixed(3), numberText(equivalent(s)), volumeError(s.added, equivalent(s))]
+      }
+  }
+}
+
+/** Suppress binary round-off at exactly stoichiometric volumes. */
+export function volumeError(added: number, eq: number): string {
+  return numberText(Math.abs(added - eq) < 1e-10 ? 0 : added - eq)
+}
+
+export function labMarkdown(records: Setup[], t: Translate): string {
+  if (!records.length) return ''
+  const table = records.map(row => measurements(row, t))
+  const header = table[0].headers
+  const rows = [header, header.map(() => '---'), ...table.map(m => m.values)]
+  return `**${t(`lab.${records[0].kind}`)} · ${t('lab.simulation')}**\n\n` +
+    rows.map(cols => '| ' + cols.join(' | ') + ' |').join('\n')
+}

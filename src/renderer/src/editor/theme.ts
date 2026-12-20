@@ -16,6 +16,7 @@ import { plotPreview } from './plotPreview'
 import { diagramPreview } from './diagramPreview'
 import { smilesPreview } from './structurePreview'
 import { chemBlockPreview } from './chemBlockPreview'
+import { labPreview } from './labPreview'
 import { latexStyles } from './latexSyntax'
 import { mathMarkTag, mathTag } from './mathSyntax'
 import { blockLabels } from './blockLabels'
@@ -297,6 +298,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         diagramPreview,
         smilesPreview,
         chemBlockPreview,
+        labPreview,
         callouts(true),
         livePreview(true),
         hideMarkers,
@@ -318,6 +320,7 @@ export function markdownTheme(mode: EditingMode): Extension {
         diagramPreview,
         smilesPreview,
         chemBlockPreview,
+        labPreview,
         callouts(false),
         livePreview(false),
         wikiLinks({ hideMarks: false, images: true }),

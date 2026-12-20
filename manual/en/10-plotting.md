@@ -1,5 +1,7 @@
 # Plotting
 
+To drag a pendulum or wire a circuit and measure the current, insert a [virtual lab](26-labs.md).
+
 A ` ```plot ` code block in a note draws graphs: one thing to draw on each line, written as math in notes is, only without `$`. With the cursor outside the block it shows the plot; with the cursor in it, the math is above and the plot below follows it. Plot blocks are drawn inside callouts, quotes and lists too.
 
 ````

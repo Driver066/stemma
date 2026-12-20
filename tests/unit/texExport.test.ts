@@ -26,6 +26,14 @@ const convert = (text: string, profile: Partial<TexProfile> = {}): string =>
   noteToTex(text, { ...body, ...profile }, context).split('\n\n').slice(1).join('\n\n').trim()
 
 describe('noteToTex', () => {
+  it('exports simulated data in place of the lab setup', () => {
+    const tex = convert('```lab pendulum\n```\n')
+    expect(tex).toContain('Simulated data')
+    expect(tex).toContain('\\theta_0')
+    expect(tex).toContain('2.1529')
+    expect(tex).not.toContain('verbatim')
+  })
+
   it('writes a whole document by the profile, from the note and its name', () => {
     const tex = noteToTex('Hello.\n', { ...article, program: 'xelatex' }, context)
     const lines = tex.split('\n')
