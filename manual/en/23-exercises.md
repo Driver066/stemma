@@ -53,6 +53,30 @@ $2a =$
 
 You can also leave a blank line after the prompt and write a separate `> [!given]` in the answer. Assume positive adds the condition there, creating a Given in the answer if needed.
 
+Each exercise has its own values. To share conditions, put a Given before the first exercise in a section. Givens, definitions, units and working inside each exercise apply only there. Whole file lets you use shared conditions from other sections while keeping exercises separate. Start a new group of exercises with a level one or two heading.
+
+Both exercises below can use $a = 3$. Only the first has $x > 0$, so the last step in the second exercise still gets an orange mark.
+
+```markdown
+## Two exercises
+
+> [!given]
+> $a = 3$
+
+> [!exercise] Simplify %%has ax%%
+> Simplify the expression below.
+>
+> > [!given]
+> > $x > 0$
+
+$a\sqrt{x^2} =$
+
+> [!exercise] Fix the last step %%has |x|%%
+> This time $x$ can be any real number.
+
+$y = a\sqrt{x^2} = ax$
+```
+
 | Check | Holds when |
 | --- | --- |
 | `has text` | The answer contains the text (runs of spaces count as one) |

@@ -105,6 +105,8 @@ When that is not what you mean, say it in how you write it:
 
 Which earlier values count is set by Values to use under Settings > Math: by default those of the same section (the same heading, the headings above it, and what comes before the first heading), or the whole note before the cursor. [Checking working](08-checking.md) and [Symbolic math](09-symbolic.md) take values by the same rule. The [Variables and assumptions](#variables-and-assumptions) page lists the values the cursor's math can use.
 
+Both settings keep [exercises](23-exercises.md#writing-your-own) independent. Values written before the first exercise under a heading are shared. Givens and results inside an exercise apply only to that exercise.
+
 With numbers, it reads numbers, symbols, quantities with units, the four operations, fractions, roots, powers, the usual functions, definite integrals, sums and products with whole-number bounds, logarithms to a base (`\log_2 8 =` gives $3$) and angles in degrees. The rest goes to SymPy, as above.
 
 Write angles in degrees with `^\circ` or `\degree`. Both `\sin 30^\circ =` and `\sin 30\degree =` give $\frac{1}{2}$. Stemma skips the angle conversion for temperatures such as `25^\circ C` and `77\degree\mathrm{F}`.

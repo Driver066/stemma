@@ -176,7 +176,7 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
     target = targetOf(state)
     if (target) {
       const scope = getSettings().valueScope
-      const place = scope === 'file' ? { section: 0 } : placeOf(state, target.math.from)
+      const place = placeOf(state, target.math.from, scope)
       const items = scoped(mathItems(state), scope)
       positive = positiveBefore(items, target.math.from, place)
       complex = complexAt(items, target.math.from, target.whole, place)

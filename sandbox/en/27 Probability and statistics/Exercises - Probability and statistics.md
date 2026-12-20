@@ -42,15 +42,16 @@ S = \{(1, 2.0), (2, 2.9), (3, 4.2), (4, 4.8), (5, 6.1), (6, 6.9)\}
 
 ## Working out with Cmd+Shift+E
 
-> [!exercise] A probability %%re /P\(X \\le 3\) = ?0\.6496/%% %%did evaluate-math%%
-> Put the cursor after the equals sign of the second formula below (before its `$`) and press Cmd+Shift+E.
+> [!given] For the next two exercises
+> $X \sim \operatorname{Bin}(10, 0.3)$
 
-$X \sim \operatorname{Bin}(10, 0.3)$
+> [!exercise] A probability %%re /P\(X \\le 3\) = ?0\.6496/%% %%did evaluate-math%%
+> Put the cursor after the equals sign in the probability formula below, before the closing dollar sign, and press Cmd+Shift+E.
 
 $P(X \le 3) =$
 
 > [!exercise] Mean and variance %%re /E\[X\] = ?3/%% %%re /\\operatorname\{Var\}\(X\) = ?2\.1/%%
-> Work out these two the same way.
+> Use the binomial distribution at the start of this section to work out the mean and variance.
 
 $E[X] =$, $\operatorname{Var}(X) =$
 

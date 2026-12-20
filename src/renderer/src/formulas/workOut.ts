@@ -47,7 +47,7 @@ export async function workOut(path: string, notify: (message: string) => void, d
     if (target) formula = state.sliceDoc(target.math.from, target.math.outerTo)
     head = state.selection.main.head
     if (numeric && target) {
-      const place = scope === 'file' ? { section: 0 } : placeOf(state, target.math.from)
+      const place = placeOf(state, target.math.from, scope)
       const items = scoped(mathItems(state), scope)
       positive = positiveBefore(items, target.math.from, place)
       complex = complexAt(items, target.math.from, target.whole, place)

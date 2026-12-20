@@ -660,7 +660,7 @@ const en = {
   'settings.group.checks': 'Checking',
   'settings.valueScope': 'Values to use',
   'settings.valueScope.hint':
-    'Which values written earlier a formula uses: those under its own heading (and the headings above it, and what comes before the first heading), or all of the note before it. Work Out Result (Shift+Cmd/Ctrl+E), the step and unit checks and symbolic math all follow this.',
+    'Which values written earlier a formula uses: those under its own heading (and the headings above it, and what comes before the first heading), or all of the note before it. Work Out Result (Shift+Cmd/Ctrl+E), the step and unit checks and symbolic math all follow this. Both settings exclude values from other exercises.',
   'settings.valueScope.section': 'This section',
   'settings.valueScope.file': 'Whole file',
   'steps.unequal': 'The two sides of this step are not equal.',
@@ -3325,7 +3325,7 @@ const zhCN: Record<MessageKey, string> = {
   'settings.checkUnits.hint': '标出两边或几项单位对不上的式子。只查给了单位的符号：写 $[m] = \\mathrm{kg}$，或者带单位的值，如 $g = 9.8\\,\\mathrm{m/s^2}$。',
   'settings.group.checks': '核对',
   'settings.valueScope': '取值范围',
-  'settings.valueScope.hint': '公式用前面哪些值：本节（同一个标题下，加上上级标题下和第一个标题之前写的），或者整篇笔记里它前面所有的。算出结果（⇧⌘E / Ctrl+Shift+E）、逐步核对、单位检查和符号计算都按这里取值。',
+  'settings.valueScope.hint': '公式用前面哪些值：本节（同一个标题下，加上上级标题下和第一个标题之前写的），或者整篇笔记里它前面所有的。算出结果（⇧⌘E / Ctrl+Shift+E）、逐步核对、单位检查和符号计算都按这里取值。两种范围都不会沿用其他练习题里的值。',
   'settings.valueScope.section': '本节',
   'settings.valueScope.file': '整个文件',
   'steps.unequal': '这一步两边不相等。',
