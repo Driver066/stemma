@@ -187,3 +187,24 @@ test('switching the look for note and LaTeX colors keeps the controls in place',
     expect(await top(), title).toBeCloseTo(before, 0)
   }
 })
+
+test('double-clicking a selected theme in a short window keeps the card in place', async () => {
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(960, 480))
+  await page.evaluate(() => window.stemma.settings.update({ colorTheme: 'orchard', darkColorTheme: null }))
+  await openAppearance()
+  const checkCard = async (group: string, theme: string): Promise<void> => {
+    const picker = page.getByRole('radiogroup', { name: group, exact: true })
+    const card = picker.locator('.theme-card', { hasText: theme })
+    await expect(card.getByRole('radio')).toBeChecked()
+    await card.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    const top = () => card.evaluate((el) => el.getBoundingClientRect().top)
+    const before = await top()
+    await card.dblclick()
+    expect(await top(), group).toBeCloseTo(before, 0)
+    await expect(card.getByRole('radio')).toBeChecked()
+  }
+  await checkCard('Color theme', 'Orchard and Fireflies')
+  await page.getByRole('switch', { name: 'Different themes for light and dark' }).click()
+  await checkCard('Light theme', 'Orchard')
+  await checkCard('Dark theme', 'Fireflies')
+})
