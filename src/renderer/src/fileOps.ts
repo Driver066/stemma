@@ -11,6 +11,7 @@ import {
 import { describeError } from './errors'
 import { createChannel } from './events'
 import { t } from './i18n'
+import { notices, toasts } from './notifications'
 import { updateLinksAfterMove } from './links/linkUpdates'
 import { getSettings } from './settings'
 
@@ -97,11 +98,7 @@ export function openPath(path: string, target?: RevealTarget, awayFrom?: string)
 /** Files about to be opened in a tab, as when a link is followed. */
 export const fileOpens = createChannel<string>()
 
-/** Messages for the notice bar at the top of the window. */
-export const notices = createChannel<string>()
-
-/** Short messages that go away by themselves, for what went as expected. */
-export const toasts = createChannel<string>()
+export { notices, toasts }
 
 /** Paths that changed on disk, whether Stemma or another program changed them. */
 export const diskChanges = createChannel<string[]>()

@@ -2232,6 +2232,7 @@ body.resizing-sidebar * {
 /* ---- Editor ------------------------------------------------------------- */
 
 .editor-panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -2255,53 +2256,232 @@ body.resizing-sidebar * {
   background-attachment: local;
 }
 
-.editor-banner,
-.app-notice {
-  flex: none;
+/* Save failures belong to their own editor, even in a split workspace. */
+.editor-banner {
+  position: absolute;
+  z-index: 8;
+  top: 8px;
+  right: 12px;
+  max-width: min(460px, calc(100% - 24px));
+  max-height: 80%;
+  overflow: auto;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
-  background: var(--banner);
-  border-bottom: 1px solid var(--border);
-  user-select: none;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--danger);
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
-.app-notice {
-  border-top: 1px solid var(--border);
+.editor-banner span {
+  flex: 1 0 calc(100% - 36px);
+  overflow-wrap: anywhere;
 }
 
-.app-toast {
+.editor-banner button {
+  display: flex;
+  padding: 3px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--chrome);
+  cursor: pointer;
+}
+
+.editor-banner button:first-child {
+  padding: 4px;
+  border: 0;
+  background: none;
+}
+
+.nb-failure {
+  top: auto;
+  bottom: 10px;
+}
+
+.notification-stack, .notification-history {
   position: fixed;
   right: 16px;
   bottom: 36px;
   z-index: 50;
-  max-width: 360px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--chrome);
-  box-shadow: var(--shadow);
+  width: min(360px, calc(100vw - 32px));
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.notification-stack {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 8px;
   pointer-events: none;
 }
 
-.editor-banner span,
-.app-notice span {
-  flex: 1;
+.notification-stack > div, .notification-history, .cm-editor .cm-tooltip.math-hint {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 9px;
+  box-shadow: var(--shadow);
 }
 
-.editor-banner button,
-.app-notice button {
-  padding: 3px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: 5px;
-  background: var(--surface);
+.notification-stack > div, .notification-history > div, .cm-editor .cm-tooltip.math-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 8px 10px 12px;
+  max-width: 100%;
+}
+
+.notification-stack > div {
+  pointer-events: auto;
+  transition: transform 350ms ease-in, opacity 350ms ease-in;
+  max-height: calc((100vh - 76px) / 3);
+  overflow: auto;
+}
+
+.notification-stack > [data-leaving='true'] {
+  opacity: 0;
+  transform: translateX(calc(100% + 18px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notification-stack > [data-leaving='true'] {
+    transform: none;
+    transition: none;
+  }
+}
+
+.notification-stack span, .notification-history span {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-line;
+}
+
+:is(.notification-stack, .notification-history) strong {
+  color: var(--text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+:is(.notification-stack, .notification-history) div > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+:is(.notification-stack, .notification-history) [data-kind='alert'] > svg {
+  color: var(--danger);
+}
+
+:is(.notification-stack, .notification-history) [data-kind='toast'] > svg {
+  color: var(--icon-green);
+}
+
+.status-bell, button.status-save, .notification-stack button, .notification-history button, .math-hint button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 5px;
+  border: none;
+  border-radius: 4px;
+  color: var(--text-muted);
+  background: none;
+  font: inherit;
   cursor: pointer;
 }
 
-.editor-banner button:hover,
-.app-notice button:hover {
-  background: var(--chrome);
+:is(.editor-banner, .notification-stack, .notification-history, .math-hint) button:hover,
+.status-bell:hover, .status-bell[aria-expanded='true'], button.status-save:hover {
+  background: var(--hover);
+}
+
+.status-bell {
+  position: relative;
+  margin-left: auto;
+}
+
+.status-bell[data-unread='true']::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+  outline: 1px solid var(--chrome);
+}
+
+.status-bell[data-warning='true'] {
+  color: var(--danger);
+}
+
+.status-computing {
+  color: var(--accent);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.notification-history {
+  max-height: min(440px, 65vh);
+  overflow-y: auto;
+}
+
+.notification-history header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.notification-history > div {
+  border-top: 1px solid var(--border);
+}
+
+.notification-history header button {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.notification-history p {
+  text-align: center;
+  padding: 12px;
+  color: var(--text-muted);
+}
+
+.cm-editor .cm-tooltip.math-hint {
+  width: max-content;
+  max-width: min(340px, calc(100vw - 32px));
+  max-height: 35vh;
+  overflow: auto;
+  font: 13px/1.5 var(--font-ui, sans-serif);
+  color: var(--text);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.math-hint > button {
+  font-size: 17px;
+  line-height: 1;
+}
+
+.math-hint div button {
+  display: block;
+  margin: 5px 0 0 -5px;
+  color: var(--accent);
 }
 
 /* ---- Link previews ------------------------------------------------------ */
@@ -2519,6 +2699,11 @@ button.link-preview-title:hover { color: var(--accent); }
   --dv-sash-color: transparent;
   --dv-floating-box-shadow: var(--shadow);
   font-family: var(--font-ui);
+}
+
+/* A web page or documentation frame would otherwise receive the drop instead of its pane. */
+body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace iframe) {
+  pointer-events: none;
 }
 
 .workspace .dv-tabs-and-actions-container {

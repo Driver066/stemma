@@ -103,6 +103,22 @@ test('saves a pasted picture in the attachment folder and links it', async () =>
   await expect.poll(() => shownWidths('notes/Paste.md')).toEqual([40])
 })
 
+test('a picture dragged from the tree opens in its viewer and can be moved beside a note', async () => {
+  await write('graph.png', Buffer.from(PNG, 'base64'))
+  await open('README.md')
+  const note = editor('README.md')
+  await treeItem('graph.png').dragTo(note.locator('.cm-content'))
+  const picture = page.locator('.image-panel[data-path="graph.png"]')
+  await expect(picture).toBeVisible()
+  await page.locator('.dv-tab', { hasText: 'README.md' }).click()
+  const box = (await note.boundingBox())!
+  await treeItem('graph.png').dragTo(note, { targetPosition: { x: box.width - 8, y: box.height / 2 } })
+  await expect(picture).toBeVisible()
+  await expect(note).toBeVisible()
+  await expect(page.locator('.dv-tab')).toHaveCount(2)
+  expect(await readFile('README.md')).toBe('Coursework\n')
+})
+
 test('copies a dropped file into the vault and links it', async () => {
   await write('Drop.md', 'Here: \n')
   await open('Drop.md')

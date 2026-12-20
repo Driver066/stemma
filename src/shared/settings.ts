@@ -169,6 +169,8 @@ export interface Settings {
   noteLineNumbers: boolean
   /** Whether links to a renamed or moved file are changed to follow it. */
   updateLinks: boolean
+  /** Open files dragged from the tree in tabs and splits. Off inserts links in notes. */
+  openOnFileDrop: boolean
   /** Whether a strip of buttons for common syntax shows beside notes and LaTeX files. */
   formatBar: boolean
   /** Whether a note or LaTeX file shows the path of headings above the line at the top while it is scrolled. */
@@ -388,6 +390,7 @@ export const DEFAULT_SETTINGS: Settings = {
   inlineTitle: true,
   noteLineNumbers: false,
   updateLinks: true,
+  openOnFileDrop: true,
   searchExclude: '',
   formatBar: true,
   headingPath: true,
@@ -551,6 +554,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     noteLineNumbers:
       typeof input.noteLineNumbers === 'boolean' ? input.noteLineNumbers : base.noteLineNumbers,
     updateLinks: typeof input.updateLinks === 'boolean' ? input.updateLinks : base.updateLinks,
+    openOnFileDrop: flag(input.openOnFileDrop, base.openOnFileDrop),
     searchExclude:
       typeof input.searchExclude === 'string' && input.searchExclude.length <= 20_000
         ? input.searchExclude

@@ -119,6 +119,10 @@ test('does not overwrite a file that changed on disk', async () => {
   await fs.utimes(file, later, later)
 
   await expect(panel.getByRole('alert')).toContainText('changed outside Stemma', { timeout: 5000 })
+  await panel.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(panel.getByRole('alert')).toHaveCount(0)
+  await page.locator('.status-save[data-state=conflict]').click()
+  await expect(panel.getByRole('alert')).toBeVisible()
   expect(await fs.readFile(file, 'utf8')).toBe('Edited in another app\n')
 
   await panel.getByRole('button', { name: 'Reload from disk' }).click()

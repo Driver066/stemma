@@ -31,7 +31,7 @@ The Timer tab of the right sidebar has three timers: a stopwatch, a countdown an
 
   From a second up to a day. Return starts it and Escape leaves the length as it was; clicking elsewhere without typing changes nothing either.
 - The ring shrinks as the time runs out, with the length under the clock. "+1" on the right adds a minute to a running countdown; once it has run out, it counts down one more minute, like a snooze.
-- When the time is up, it chimes three times and a notice says "Countdown finished: 25 min is up."; with Stemma in the background, the system shows a notification as well, which brings the timer back when clicked.
+- When the time is up, it chimes three times and a notice at the bottom right says "Countdown finished: 25 min is up."; with Stemma in the background, the system shows a notification as well, which brings the timer back when clicked.
 
 ## Pomodoro
 

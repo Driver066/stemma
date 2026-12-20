@@ -163,6 +163,10 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(check(20, { opened, events: ['links:preview ' + momentum] })).toBe(true)
     expect(check(21, { opened, events: ['links:preview ' + momentum] })).toBe(false)
     expect(check(21, { opened, events: ['link:backlink ' + momentum] })).toBe(true)
+    expect(check(22, { opened, events: ['tree:tab ' + momentum] })).toBe(false)
+    expect(check(22, { events: ['tree:split ' + momentum] })).toBe(true)
+    expect(check(23, { opened, events: ['tree:split ' + laws] })).toBe(false)
+    expect(check(23, { events: ['tree:tab ' + laws] })).toBe(true)
   })
 
   it('checks numerical results rather than accepting an arbitrary number', async () => {

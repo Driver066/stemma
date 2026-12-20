@@ -19,7 +19,10 @@ Stemma works on a folder. Until one is open, the welcome page has a [getting-sta
 - Drag the selection to a folder in the tree to move it, or right-click a selected row to copy paths (one per line) or move the selection to the Trash. A selected folder takes its contents with it. If the selection contains only files, you can also open them in separate tabs.
 - New file: Cmd/Ctrl+N, or right-click in the file tree. A name without an extension makes a note (`.md`).
 - The icon before each file tells its type: notes, LaTeX, Python, C/C++, notebooks, Mathematica notebooks, chemical structures, data, pictures and so on. A gray TeX icon is a file a LaTeX build leaves beside the `.tex` file (`.aux`, `.toc`, `.synctex.gz`…).
-- Drag a file from the file tree onto the tab bar at the top to open it in a new tab there (dropped on a tab, it takes that tab's place in the row); a file that is open already has its tab moved there. Dropped into the text of a note, it is linked instead.
+- Drag a file from the file tree to the center of a pane. When the whole pane lights up, drop it to open a tab there. Move toward the top, bottom, left or right edge to highlight just that half. Drop there to split only that pane and open the file on the highlighted side.
+- If the file already has a tab in that pane, dropping it in the center brings the tab forward. Drop the same note or code file at an edge to see two places at once. Edits appear in both views.
+- To insert links by dragging, turn off **Drag files to open tabs and splits** under Settings > General > Files and links. Drop a file from the tree into the text of a note to link it. Pictures and other embeddable files appear in the note.
+- With either setting, drop a file on the tab bar to choose its place in the row. If the file is already open, its tab moves there.
 - In the file tree you can drag files and folders, and right-click to rename, delete, reveal them in Finder (on Windows and Linux, the file manager) or copy their path. When a note moves or is renamed, the links to it change with it (see [Links and pictures](05-links.md)).
 
 ## The window
@@ -42,10 +45,18 @@ The strip at the bottom of the window. On the left, Manual, the [timers](24-time
 - **Notes, code, LaTeX and plain text**: the errors and warnings (only when there are any; click to open the problems panel), the word count (notes and plain text), and the line and column of the cursor. With text selected, the position says "(120 selected)", or "(120 selected, 3 lines)" over several lines; with several cursors, "3 cursors" appears. **Click the position to go to a line**: type its number, or line:column (such as `42:7`), and press Return. Hovering over the position shows how many lines the file has.
   - The line ending: `LF` (as on macOS and Linux) or `CRLF` (a file from Windows), kept as it is when saving.
   - A LaTeX file also shows the engine it is built with (pdfLaTeX, XeLaTeX or LuaLaTeX): the one `% !TeX program = …` at its top asks for, or else the one in the settings. With Tectonic chosen in the settings it shows Tectonic, which uses its own XeTeX. A part of a larger document, with `% !TeX root = main.tex` at its top, shows "Main file: main.tex".
-  - At the far right, the kind of file; click it for that language's menu.
+  - Just before the bell, the kind of file; click it for that language's menu.
 - **Jupyter notebooks**: see [the status bar of a notebook](12-notebooks.md#the-status-bar), with the cell you are in, edit or command mode, the kernel and more.
 - **PDFs**: the zoom and "Page 3 of 12"; click the page to type one to go to.
 - **Pictures**: width × height in pixels.
+
+## Notifications
+
+Click the bell at the right end of the status bar to review the last 30 notifications in this window, including hints beside formulas. A dot marks new messages. The list lasts until you switch folders or close the window.
+
+- Confirmations at the bottom right stay for three seconds and reminders for five. Rest the pointer on one to read it. Moving away starts the full time again. Repeats show a count such as ×2.
+- Press Esc while writing to dismiss a message. A completion list or dialog gets Esc first. A hint beside a formula also disappears when you type or move the cursor.
+- If saving fails or the file changes on disk, the message stays in its editor. After dismissing it with ×, click the red save status to bring the actions back. Dismissing it preserves your edits.
 
 ## The command palette
 

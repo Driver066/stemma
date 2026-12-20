@@ -29,6 +29,7 @@ describe('normalizeSettings', () => {
       inlineTitle: false,
       noteLineNumbers: true,
       updateLinks: false,
+      openOnFileDrop: false,
       searchExclude: 'Attachments\n*.png',
       formatBar: false,
       headingPath: false,

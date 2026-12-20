@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, chooseFromNextMenu, editor, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, editor, modifier, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -266,11 +266,87 @@ test('opens a file dragged from the file tree onto the tab bar in a tab there', 
   await treeItem('hw1.md').dragTo(page.locator('.dv-void-container').first())
   await expect(page.locator('.dv-tab')).toHaveCount(3)
   await expect(page.locator('.dv-tab').nth(2)).toContainText('hw1.md')
+})
 
-  // Onto the text of a note, a file is still linked.
+test('a file from the tree opens a tab in the pane under the pointer without editing the note', async () => {
+  await treeItem('README.md').dragTo(page.locator('.watermark'))
+  const note = editor('README.md')
+  await expect(note.locator('.cm-content')).toBeVisible()
+  await treeItem('notes').click()
+  const box = (await note.boundingBox())!
+  await treeItem('hw1.md').dragTo(note, { targetPosition: { x: box.width - 8, y: box.height / 2 } })
+  await expect(page.locator('.dv-groupview')).toHaveCount(2)
+  const homework = editor('notes/hw1.md')
+  await expect(homework).toBeVisible()
+  expect((await homework.boundingBox())!.x).toBeGreaterThan((await note.boundingBox())!.x)
+
+  // The right pane is active. Drop into the left one, on CodeMirror itself.
+  await treeItem('code').click()
+  await treeItem('util.py').dragTo(note.locator('.cm-content'))
+  await expect(editor('code/util.py')).toBeVisible()
+  await expect(homework).toBeVisible()
+  await expect(page.locator('.dv-groupview')).toHaveCount(2)
+  await expect(page.locator('.dv-tab')).toHaveCount(3)
+  // Reuse the tab already in that pane, leaving the order and text intact.
+  await treeItem('README.md').dragTo(editor('code/util.py').locator('.cm-content'))
+  await expect(note.locator('.cm-line').first()).toHaveText('Coursework')
+  await expect(page.locator('.dv-tab')).toHaveText([/README.md/, /util.py/, /hw1.md/])
+  expect(await readFile('README.md')).toBe('Coursework\n')
+  expect(await readFile('code/util.py')).toBe('def area(r):\n    return 3.14 * r * r\n')
+})
+
+test('each edge splits just the target pane, including a second view of the same note', async () => {
+  await treeItem('README.md').click()
+  await treeItem('notes').click()
+  await treeItem('code').click()
+  const note = editor('README.md')
+  await expect(note.locator('.cm-content')).toBeVisible()
+  const box = (await note.boundingBox())!
+  await treeItem('hw1.md').dragTo(note, { targetPosition: { x: 8, y: box.height / 2 } })
+  const homework = editor('notes/hw1.md')
+  await expect(homework).toBeVisible()
+  const left = (await homework.boundingBox())!
+  const right = (await note.boundingBox())!
+  expect(left.x).toBeLessThan(right.x)
+
+  await treeItem('util.py').dragTo(note, { targetPosition: { x: right.width / 2, y: 8 } })
+  const code = editor('code/util.py')
+  await expect(code).toBeVisible()
+  expect((await code.boundingBox())!.y).toBeLessThan((await note.boundingBox())!.y)
+  expect((await homework.boundingBox())!.height).toBe(left.height)
+
+  await treeItem('hw1.md').dragTo(homework, { targetPosition: { x: left.width / 2, y: left.height - 8 } })
+  await expect(page.locator('.dv-groupview')).toHaveCount(4)
+  await expect(homework).toHaveCount(2)
+  const second = page.locator('.editor-panel[data-second-view="true"]')
+  await expect(second).toBeVisible()
+  expect((await second.boundingBox())!.y).toBeGreaterThan(left.y)
+  await second.locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.type('shared')
+  await expect(homework.first().locator('.cm-content')).toContainText('shared')
+})
+
+test('turning off opening on drop restores links in notes and keeps the tab bar working', async () => {
+  await treeItem('README.md').click()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const open = page.getByRole('switch', { name: 'Drag files to open tabs and splits' })
+  await expect(open).toBeChecked()
+  await open.uncheck()
+  await expect.poll(async () => (await storedSettings()).openOnFileDrop).toBe(false)
+
+  await treeItem('notes').click()
+  await treeItem('hw1.md').dragTo(page.locator('.dv-void-container').first())
+  await treeItem('code').click()
   await treeItem('util.py').dragTo(editor('notes/hw1.md').locator('.cm-content'))
   await expect(page.locator('.dv-tab')).toHaveCount(3)
-  await expect.poll(() => readFile('notes/hw1.md')).toContain('util.py')
+  await expect.poll(() => readFile('notes/hw1.md')).toContain('[[util.py]]')
+  await tab('Settings').click()
+  await open.check()
+  await tab('hw1.md').click()
+  await treeItem('util.py').dragTo(editor('notes/hw1.md').locator('.cm-content'))
+  await expect(editor('code/util.py')).toBeVisible()
+  await expect(page.locator('.dv-tab')).toHaveCount(4)
 })
 
 test('history follows the clicked tab or unopened file and does not change the active editor', async () => {

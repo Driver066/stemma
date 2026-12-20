@@ -1,5 +1,5 @@
-import { DockviewReact, themeDark, themeLight } from 'dockview-react'
-import type { DockviewApi, DockviewGroupPanel, DockviewReadyEvent, IDockviewPanel } from 'dockview-react'
+import { DockviewReact, positionToDirection, themeDark, themeLight } from 'dockview-react'
+import type { DockviewApi, DockviewDidDropEvent, DockviewReadyEvent, IDockviewPanel } from 'dockview-react'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react'
 import { baseName, isSameOrInside, pathAfterMove } from '../../../shared/paths'
 import { forgetMode, moveMode } from '../editor/modes'
@@ -8,6 +8,8 @@ import { NavButtons } from './NavButtons'
 import { documentInPanel, focusedEditorAt, revealInDocument, revealInPanel, setStartingView } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
 import { WORKSPACE_PATH_TYPE } from '../editor/attachments'
+import { recordLink } from '../exercises/facts'
+import { getSettings } from '../settings'
 import type { TabsHandle } from '../fileOps'
 import { useDarkTheme } from '../theme'
 import { t, useLocale } from '../i18n'
@@ -104,6 +106,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
 ) {
   setNotebookWorkspace(root)
   const locale = useLocale()
+  const dockRef = useRef<HTMLDivElement>(null)
   const apiRef = useRef<DockviewApi | null>(null)
   const disposers = useRef<Array<() => void>>([])
   const dark = useDarkTheme()
@@ -137,37 +140,35 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
     else revealInDocument(path, target)
   }
 
-  /**
-   * Shows the file at `path` in `group`, at `index` among its tabs (at the
-   * end without one): the file dragged from the file tree onto that tab
-   * bar. A tab that already shows the file moves there; otherwise a new tab
-   * opens there. Without a group, as in the empty window, the file opens
-   * as it would from the file tree.
-   */
-  const openInGroup = (path: string, group: DockviewGroupPanel | undefined, index: number | undefined): void => {
+  /** A tab bar supplies an insertion index. The body of a pane supplies a split direction or center. */
+  const openDroppedFile = (path: string, { group, position, index }: DockviewDidDropEvent): void => {
     const api = apiRef.current
     if (!api) return
-    if (!group) {
-      api.addPanel({ id: crypto.randomUUID(), component: viewerFor(path) ?? 'editor', title: baseName(path), params: { path } })
-      return
-    }
-    const existing = group.panels.find((panel) => pathOf(panel) === path) ?? panelFor(path)
-    if (existing) {
-      // Dropped on the empty part of the tab bar: at the end.
-      const to = index ?? group.panels.length
+    const component = viewerFor(path) ?? 'editor'
+    const local = group?.panels.find((panel) => pathOf(panel) === path)
+    const existing = local ?? panelFor(path)
+    const onTabBar = index !== undefined
+    const split = position !== 'center'
+    // The tab strip moves existing tabs. In the pane itself, text editors can
+    // share the same file across groups, while other viewers keep a single tab.
+    if (existing && group && (onTabBar || component !== 'editor' || (local && !split))) {
       const at = group.panels.indexOf(existing)
-      // Already there, where it was dropped.
-      if (existing.group !== group || (to !== at && to !== at + 1)) existing.api.moveTo({ group, position: 'center', index: to })
+      if (!local || split || (onTabBar && index !== at && index !== at + 1)) {
+        existing.api.moveTo({ group, position, index })
+      }
       existing.api.setActive()
-      return
+    } else {
+      const id = crypto.randomUUID()
+      if (existing) setStartingView(id, existing.id)
+      api.addPanel({
+        id,
+        component,
+        title: baseName(path),
+        params: { path },
+        position: group ? { referenceGroup: group, direction: positionToDirection(position), index } : undefined
+      })
     }
-    api.addPanel({
-      id: crypto.randomUUID(),
-      component: viewerFor(path) ?? 'editor',
-      title: baseName(path),
-      params: { path },
-      position: { referenceGroup: group, index: index ?? group.panels.length }
-    })
+    if (group && !onTabBar) recordLink(split ? 'tree:split' : 'tree:tab', path)
   }
 
   useImperativeHandle(
@@ -404,20 +405,34 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
     })
     onActiveFileChange(activeFile(), api.activePanel?.id ?? null)
 
-    // A file dragged from the file tree onto a tab bar, or into the empty
-    // window, opens in a tab there; dropped on a note it is still linked.
     const carriesPath = (event: DragEvent | PointerEvent): event is DragEvent =>
       event instanceof DragEvent && (event.dataTransfer?.types.includes(WORKSPACE_PATH_TYPE) ?? false)
+    // The PDF toolbox has its own drop target for inserting pages.
+    const opensInPane = (event: DragEvent): boolean =>
+      getSettings().openOnFileDrop && !(event.target instanceof Element && event.target.closest('.pdf-toolbox-pages'))
     const dragSubscription = api.onUnhandledDragOver((event) => {
-      if (!carriesPath(event.nativeEvent)) return
-      if (event.target === 'tab' || event.target === 'header_space' || api.panels.length === 0) event.accept()
+      const native = event.nativeEvent
+      if (!carriesPath(native)) return
+      if (
+        event.target === 'tab' || event.target === 'header_space' || api.totalPanels === 0 ||
+        (event.target === 'content' && opensInPane(native))
+      ) {
+        event.accept()
+        if (native.dataTransfer) native.dataTransfer.dropEffect = 'copy'
+      }
     })
+    // CodeMirror sees the drop before it bubbles to Dockview. Prevent both link
+    // insertion and the plain-text fallback in every editor, including table cells.
+    const dock = dockRef.current
+    const captureDrop = (event: DragEvent): void => {
+      if (carriesPath(event) && opensInPane(event)) event.preventDefault()
+    }
+    dock?.addEventListener('drop', captureDrop, true)
     const dropSubscription = api.onDidDrop((event) => {
       const native = event.nativeEvent
       if (!carriesPath(native)) return
       const path = native.dataTransfer?.getData(WORKSPACE_PATH_TYPE)
-      if (!path) return
-      openInGroup(path, api.panels.length > 0 ? event.group : undefined, event.index)
+      if (path) openDroppedFile(path, event)
     })
 
     // Only user closes go on the stack. Replacing a tab on navigation and
@@ -454,6 +469,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
       remember,
       () => {
         document.removeEventListener('contextmenu', barMenu)
+        dock?.removeEventListener('drop', captureDrop, true)
         apiRef.current = null
       },
       () => dragSubscription.dispose(),
@@ -479,6 +495,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
 
   return (
     <DockviewReact
+      ref={dockRef}
       className="workspace"
       theme={dark ? themeDark : themeLight}
       components={components}

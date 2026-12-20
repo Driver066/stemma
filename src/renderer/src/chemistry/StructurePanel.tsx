@@ -1,3 +1,4 @@
+import { alerts } from '../notifications'
 import type { IDockviewPanelProps } from 'dockview-react'
 import type { Ketcher } from 'ketcher-core'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
@@ -121,10 +122,10 @@ export function StructurePanel({ params, api }: Props) {
       const result = await writeStructure(ketcher, target, kind, mtime.current, layer.current?.export() ?? null)
       failed.current = !result.ok
       if (result.ok) mtime.current = result.mtimeMs
-      else notices.publish(t('structure.saveConflict', { file: baseName(target) }))
+      else alerts.publish(t('structure.saveConflict', { file: baseName(target) }))
     } catch (error) {
       failed.current = true
-      notices.publish(t('structure.saveFailed', { file: baseName(target), error: describeError(error) }))
+      alerts.publish(t('structure.saveFailed', { file: baseName(target), error: describeError(error) }))
     }
   }
 

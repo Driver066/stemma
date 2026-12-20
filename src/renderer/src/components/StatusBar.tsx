@@ -1,3 +1,5 @@
+import { showSaveIssue } from '../notifications'
+import { Notifications } from './Notifications'
 import { Check } from 'lucide-react'
 import { TimerStatus } from './TimerStatus'
 import type { TimerKind } from '../../../shared/timer'
@@ -392,7 +394,11 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, 
       {onOpenTimer && <TimerStatus onOpen={onOpenTimer} />}
       {activePath !== null && shown && (
         <>
-          {status && (
+          {status && (status.saveState === 'conflict' || status.saveState === 'error' ? (
+            <button className="status-save" data-state={status.saveState} type="button" onClick={() => showSaveIssue.publish(activePath)}>
+              {t(`status.${status.saveState}`)}
+            </button>
+          ) : (
             <span className="status-save" data-state={status.saveState} role="status">
               {status.saveState === 'saved' ? (
                 <Check size={12} strokeWidth={2.5} />
@@ -403,7 +409,7 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, 
               )}
               {t(`status.${status.saveState}`)}
             </span>
-          )}
+          ))}
           <span className="status-spacer" />
           <div className="status-items">
             {isNotebook ? (
@@ -521,6 +527,7 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, 
           </div>
         </>
       )}
+      <Notifications />
     </footer>
   )
 }

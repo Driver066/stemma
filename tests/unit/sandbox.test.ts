@@ -51,6 +51,8 @@ describe('the sandbox', () => {
     expect(sandboxLanguage('fr')).toBe('en')
   })
 
+  // Copying both full courses can exceed five seconds on Windows runners.
+  // Let both copies finish before afterEach starts removing their destination.
   it('copies the samples into a temporary folder named for the title bar', async () => {
     const root = await createSandbox('zh-CN', { source: SOURCE, temp })
     expect(path.basename(root)).toBe('Stemma 测试沙盒')
@@ -61,10 +63,18 @@ describe('the sandbox', () => {
     const english = await createSandbox('en', { source: SOURCE, temp })
     expect(path.basename(english)).toBe('Stemma Sandbox')
     expect(english).not.toBe(root)
-  })
+  }, process.platform === 'win32' ? 30_000 : undefined)
+
+  // Cleanup only needs a sandbox with a file in it.
+  async function sampleSource(): Promise<string> {
+    const source = path.join(temp, 'samples')
+    await fs.mkdir(path.join(source, 'en'), { recursive: true })
+    await fs.writeFile(path.join(source, 'en', START_NOTE.en), 'Sample')
+    return source
+  }
 
   it('deletes a sandbox and nothing that is not one', async () => {
-    const root = await createSandbox('en', { source: SOURCE, temp })
+    const root = await createSandbox('en', { source: await sampleSource(), temp })
     removeSandbox(root)
     await expect(fs.stat(path.dirname(root))).rejects.toThrow()
 
@@ -77,10 +87,7 @@ describe('the sandbox', () => {
   })
 
   it('deletes at start the sandboxes of apps that are gone, and keeps those of apps still open', async () => {
-    // One note per sandbox is enough to check cleanup without copying the full course three times.
-    const source = path.join(temp, 'samples')
-    await fs.mkdir(path.join(source, 'en'), { recursive: true })
-    await fs.writeFile(path.join(source, 'en', START_NOTE.en), 'Sample')
+    const source = await sampleSource()
     const mine = await createSandbox('en', { source, temp })
     const open = await createSandbox('en', { source, temp })
     const gone = await createSandbox('en', { source, temp })
