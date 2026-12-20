@@ -3,6 +3,7 @@ import type { Extension } from '@codemirror/state'
 import { EditorView, tooltips } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import type { EditingMode } from '../../../shared/settings'
+import { diagnosticTooltips } from './diagnosticTooltips'
 import { callouts } from './callouts'
 import { codeBlocks } from './codeBlocks'
 import { pythonHighlight } from './pythonHighlight'
@@ -174,7 +175,7 @@ const belowTitleBar = tooltips({
   }
 })
 
-const baseTheme: Extension = [baseRules, belowTitleBar]
+const baseTheme: Extension = [baseRules, belowTitleBar, diagnosticTooltips]
 
 /** Prose files read like a page: a proportional font and a comfortable measure. */
 const proseTheme = EditorView.theme({
@@ -353,6 +354,7 @@ export function markdownTheme(mode: EditingMode): Extension {
  */
 export function cellTheme(marks: boolean): Extension {
   return [
+    diagnosticTooltips,
     syntaxHighlighting(highlightStyle),
     mathHighlight,
     mathPreview,

@@ -17,6 +17,7 @@ import { plainName } from '../../../shared/plot/svg'
 import { macrosVersion } from '../../../shared/mathMacros'
 import { positiveBefore, readSymbolic } from '../../../shared/symbolic'
 import { t } from '../i18n'
+import type { CardDiagnostic } from './diagnosticCards'
 import { flashRange } from './flash'
 import { BRANCH_MARK, calloutKindAt, HEADING, IGNORE_MARK, macrosChanged, mathItems, quotePrefix, STEP_MARK } from './noteMath'
 
@@ -51,6 +52,7 @@ function valuesText(sample: Sample): string {
 export function ignoreAction(): Action {
   return {
     name: t('steps.ignore'),
+    markClass: 'check-secondary',
     apply(view, from) {
       const state = view.state
       let node: SyntaxNode | null = syntaxTree(state).resolveInner(from, 1)
@@ -145,7 +147,7 @@ function sentences(first: string, second: string): string {
 }
 
 /** A finding as a mark on the note. */
-export function diagnosticOf(finding: Finding): Diagnostic {
+export function diagnosticOf(finding: Finding): CardDiagnostic {
   const base = { from: finding.from, to: finding.to, source: t('steps.source'), markClass: STEP_MARK }
   switch (finding.kind) {
     case 'unequal': {
@@ -155,17 +157,26 @@ export function diagnosticOf(finding: Finding): Diagnostic {
         : finding.worked
           ? t('steps.permutation', { left: plainPermutation(finding.worked[0]), right: plainPermutation(finding.worked[1]) })
           : ''
-      return { ...base, severity: 'error', message: sentences(head, sample), actions: [ignoreAction()] }
+      const values = finding.sample && valuesText(finding.sample)
+      const left = finding.sample ? shortValue(finding.sample.left) : undefined
+      const right = finding.sample ? shortValue(finding.sample.right) : undefined
+      const example = left && right && left !== right
+        ? { explanation: head, at: values ? t('steps.exampleAt', { values }) : '', left, right }
+        : undefined
+      return { ...base, severity: 'error', message: sentences(head, sample), example, actions: [ignoreAction()] }
     }
     case 'not-implied': {
       const sample = finding.sample ? t('steps.notImplied.sample', { values: valuesText(finding.sample) }) : ''
-      return { ...base, severity: 'error', message: sentences(t('steps.notImplied'), sample), actions: [ignoreAction()] }
+      const explanation = t('steps.notImplied')
+      const example = sample ? { explanation, at: sample } : undefined
+      return { ...base, severity: 'error', message: sentences(explanation, sample), example, actions: [ignoreAction()] }
     }
     case 'negative':
       return {
         ...base,
         severity: 'warning',
         message: t(finding.names.length > 1 ? 'steps.negative.many' : 'steps.negative', { names: finding.names.map(plainName).join(', ') }),
+        change: finding.names.map(plainName).join(', ') + ' > 0',
         actions: [positiveAction(finding.names), ignoreAction()]
       }
     case 'definition':
@@ -173,6 +184,7 @@ export function diagnosticOf(finding: Finding): Diagnostic {
         ...base,
         severity: 'hint',
         message: t('steps.definition', { symbol: plainName(finding.symbol) }),
+        change: plainName(finding.symbol) + ' ≔',
         actions: [definitionAction()]
       }
     case 'branch':

@@ -82,9 +82,16 @@ test('paints inline checks on the typeset math and explains them before editing'
   await openNote(note)
   const marks = panel().locator('.cm-math-inline.cm-math-flagged')
   await expect(marks).toHaveCount(3)
-  await expect(marks.first()).toHaveAttribute('title', /The two sides of this step are not equal/)
-  await expect(marks.nth(1)).toHaveAttribute('title', /can fail when x is negative/)
-  await expect(marks.last()).toHaveAttribute('title', /choice of branch/)
+  await expect(marks.first()).toHaveAttribute('aria-description', /The two sides of this step are not equal/)
+  await expect(marks.nth(1)).toHaveAttribute('aria-description', /can fail when x is negative/)
+  await expect(marks.last()).toHaveAttribute('aria-description', /choice of branch/)
+
+  await marks.first().locator('.katex-html > .katex-base').first().hover()
+  const card = page.locator('.cm-tooltip-lint')
+  await expect(card.locator('.check-head')).toContainText('Step check')
+  await expect(card.locator('.check-example')).toContainText('≠')
+  await page.keyboard.press('Escape')
+  await expect(card).toHaveCount(0)
 
   // A decoration on the wrapper alone is invisible across KaTeX's inline blocks.
   const [error, warning, hint] = await marks.evaluateAll((nodes) => nodes.map((node) => {
@@ -186,7 +193,7 @@ test('marks what adds things of different units', async () => {
   const mark = note.locator('.cm-lintRange-error').first()
   await expect(mark).toBeVisible()
   await mark.hover()
-  await expect(page.locator('.cm-tooltip-lint')).toContainText('Things with different units are added here: J and N.')
+  await expect(page.locator('.cm-tooltip-lint .check-message')).toContainText('Things with different units are added here: J and N.')
 })
 
 test('checks working with complex numbers, and only hints where a branch is the difference', async () => {
@@ -217,7 +224,7 @@ test('checks working with complex numbers, and only hints where a branch is the 
   const hint = panel.locator('.cm-math-flagged-hint')
   await expect(hint).toHaveCount(1)
   await expect(hint).toContainText('log')
-  await expect(hint).toHaveAttribute('title', /choice of branch/)
+  await expect(hint).toHaveAttribute('aria-description', /choice of branch/)
 })
 
 test('folds ignore markers into the formula and restores checks without touching nearby text', async () => {

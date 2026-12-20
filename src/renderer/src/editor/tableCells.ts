@@ -709,7 +709,11 @@ function syncCells(update: ViewUpdate): void {
       queueMicrotask(() => {
         const now = view.state.field(cellTable, false)
         // Not a table only out of sight, which is drawn again, with its cell editor, when it comes back.
-        if (!hosts.get(view) && now && !tableAt(view.state, now.from)) view.dispatch({ effects: editCells.of(null) })
+        // A partial parse cannot tell us that the table was deleted. Keep
+        // the active range until the parser reaches the end of its rows.
+        if (!hosts.get(view) && now && syntaxTree(view.state).length >= now.to && !tableAt(view.state, now.from)) {
+          view.dispatch({ effects: editCells.of(null) })
+        }
       })
     }
     return

@@ -42,6 +42,19 @@ test('typesets chemistry, marks an unbalanced equation, and balances it', async 
   await expect(flagged).toHaveCount(0)
 })
 
+test('previews and applies the changed counts from typeset chemistry without repeating the diagnosis', async () => {
+  await openNote('$\\ce{H2 + O2 -> H2O}$\n\nlast line\n')
+  await panel().locator('.cm-math-flagged .katex-html > .katex-base').first().hover()
+  const card = page.locator('.cm-tooltip-hover')
+  await expect(card.locator('.check-reaction mark')).toHaveText(['2', '2'])
+  await expect(card.locator('.check-reaction')).toHaveAttribute('aria-label', '2H2 + O2 -> 2H2O')
+  await expect(card.locator('.cm-chem-status')).toHaveCount(0)
+  await card.getByText('Molar masses').click()
+  await expect(card.locator('.cm-chem-card')).toContainText('18.015 g/mol')
+  await card.getByRole('button', { name: 'Balance', exact: true }).click()
+  await expect.poll(() => readFile('chem.md')).toBe('$\\ce{2H2 + O2 -> 2H2O}$\n\nlast line\n')
+})
+
 test('shows the molar mass of a formula it is pointed at', async () => {
   await openNote('Water is $\\ce{H2O}$.\n\nlast line\n')
   const box = await panel().locator('.cm-math-inline .katex').first().boundingBox()

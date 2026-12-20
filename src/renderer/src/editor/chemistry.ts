@@ -1,6 +1,7 @@
 import { syntaxTree } from '@codemirror/language'
-import { linter } from '@codemirror/lint'
-import type { Action, Diagnostic } from '@codemirror/lint'
+import { forEachDiagnostic, linter } from '@codemirror/lint'
+import type { Action } from '@codemirror/lint'
+import type { CardDiagnostic } from './diagnosticCards'
 import type { Extension } from '@codemirror/state'
 import { hoverTooltip } from '@codemirror/view'
 import type { EditorView, Tooltip } from '@codemirror/view'
@@ -11,7 +12,7 @@ import type { Species } from '../../../shared/chemistry/formula'
 import { chemGroups, imbalance, isEquation, parseReaction } from '../../../shared/chemistry/reaction'
 import katex from '../katex'
 import { t } from '../i18n'
-import { mathItems, STEP_MARK } from './noteMath'
+import { mathItems, mathSource, STEP_MARK } from './noteMath'
 import { ignoreAction } from './stepCheck'
 
 /**
@@ -44,16 +45,21 @@ export function imbalanceMessage(finding: Pick<ChemFinding, 'imbalance'>): strin
 function balanceAction(finding: ChemFinding): Action {
   return {
     name: t('chem.balance'),
-    apply(view, from) {
+    apply(view, from, to) {
       // Only the counts change, from where the reaction now starts.
-      if (finding.edits === null) return
+      if (!finding.edits) return
+      const current = mathSource(view.state.sliceDoc(from, to))
+      const preview = finding.edits.reduceRight(
+        (text, edit) => text.slice(0, edit.from) + edit.insert + text.slice(edit.to), current
+      )
+      if (preview !== finding.balanced) return
       const changes = finding.edits.map((edit) => ({ from: from + edit.from, to: from + edit.to, insert: edit.insert }))
       view.dispatch({ changes, userEvent: 'input' })
     }
   }
 }
 
-export function chemDiagnosticOf(finding: ChemFinding): Diagnostic {
+export function chemDiagnosticOf(finding: ChemFinding): CardDiagnostic {
   return {
     from: finding.from,
     to: finding.to,
@@ -61,6 +67,7 @@ export function chemDiagnosticOf(finding: ChemFinding): Diagnostic {
     source: t('chem.source'),
     markClass: STEP_MARK,
     message: imbalanceMessage(finding),
+    reaction: finding,
     actions: finding.edits === null ? [ignoreAction()] : [balanceAction(finding), ignoreAction()]
   }
 }
@@ -117,7 +124,7 @@ function speciesCard(species: Species): HTMLElement | null {
 }
 
 /** The card for a reaction: the molar mass of each species, and whether it is balanced. */
-function reactionCard(text: string): HTMLElement | null {
+function reactionCard(text: string, marked: boolean): HTMLElement | null {
   const reaction = parseReaction(text)
   if (!reaction || reaction.sides.flat().some((species) => species.isotope)) return null
   const card = element('div', 'cm-chem-card')
@@ -133,6 +140,15 @@ function reactionCard(text: string): HTMLElement | null {
     table.append(row)
   }
   card.append(table)
+  if (marked) {
+    // The diagnostic already explains the imbalance. Keep the masses
+    // available without pushing the proposed equation out of sight.
+    const details = element('details', 'cm-chem-masses')
+    const summary = document.createElement('summary')
+    summary.textContent = t('chem.molarMasses')
+    details.append(summary, card)
+    return details
+  }
   if (reaction.arrows.length === 1) {
     const [left, right] = reaction.sides
     const found = imbalance(left, right)
@@ -168,7 +184,11 @@ function chemistryTooltip(view: EditorView, pos: number): Tooltip | null {
   if (reaction) {
     // Pointing at one species shows it; elsewhere, the whole reaction.
     const species = reaction.sides.flat().find((each) => each.from <= offset && offset <= each.to && !each.electron)
-    dom = species ? speciesCard(species) : reactionCard(group.text)
+    let marked = false
+    forEachDiagnostic(view.state, (mark, from) => {
+      if (from === start + group.from && (mark as CardDiagnostic).reaction) marked = true
+    })
+    dom = species ? speciesCard(species) : reactionCard(group.text, marked)
   } else {
     const species = parseSpecies(group.text)
     if (species && !species.electron) dom = speciesCard(species)
@@ -176,9 +196,9 @@ function chemistryTooltip(view: EditorView, pos: number): Tooltip | null {
   if (!dom) return null
   const shown = dom
   // Over typeset math the source is hidden, so the card goes where the pointer is.
-  if (outside) return { pos, above: true, create: () => ({ dom: shown }) }
+  if (outside) return { pos, end: node.to, above: true, create: () => ({ dom: shown }) }
   return { pos: start + group.from, end: start + group.to, above: true, create: () => ({ dom: shown }) }
 }
 
 /** Molar masses on pointing at a formula in `\ce{}`. */
-export const chemistryHover: Extension = hoverTooltip(chemistryTooltip, { hoverTime: 350 })
+export const chemistryHover: Extension = hoverTooltip(chemistryTooltip, { hideOnChange: true })

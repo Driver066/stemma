@@ -3,15 +3,10 @@ import { READ_ALOUD_RATES, SPELL_DIALECTS } from '../../../shared/settings'
 import { voices, stopReading } from '../editor/readAloud'
 import type { SpellDialect } from '../../../shared/settings'
 import { wordsFromText } from '../../../shared/spell/prose'
-import { t } from '../i18n'
+import { t, useLocale } from '../i18n'
+import { ruleName } from '../../../shared/spell/messages'
 import { updateSettings, useSettings } from '../settings'
 import { Group, Setting, Switch } from './SettingsPanel'
-
-/** A rule's name, as "VeryUnique", in words: "Very unique". */
-function ruleName(rule: string): string {
-  const words = rule.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
-  return words.charAt(0) + words.slice(1).toLowerCase()
-}
 
 /** The user's dictionary: one word per line, kept once the field is left, so that typing a new line is not undone. */
 function WordsSetting() {
@@ -115,6 +110,7 @@ export function SpellingSettings() {
 }
 
 function SpellingGroup() {
+  const locale = useLocale()
   const settings = useSettings()
   const off = settings.grammarRulesOff
   return (
@@ -157,11 +153,11 @@ function SpellingGroup() {
           <ul className="spell-rules-off">
             {off.map((rule) => (
               <li key={rule}>
-                <span>{ruleName(rule)}</span>
+                <span>{ruleName(rule, locale)}</span>
                 <button
                   type="button"
                   className="settings-button"
-                  aria-label={t('settings.grammarRulesOff.restoreNamed', { rule: ruleName(rule) })}
+                  aria-label={t('settings.grammarRulesOff.restoreNamed', { rule: ruleName(rule, locale) })}
                   onClick={() => void updateSettings({ grammarRulesOff: off.filter((each) => each !== rule) })}
                 >
                   {t('settings.grammarRulesOff.restore')}

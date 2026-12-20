@@ -14,6 +14,7 @@ import { checkTexts, configureHarper } from '../../src/renderer/src/spell/harper
 import { codePieces, notePieces } from '../../src/renderer/src/spell/pieces'
 import { cjkRuns, codeLikeMasks, findingsOf, looksLikeCode, makePiece, normalizeWords } from '../../src/shared/spell/prose'
 import type { ProsePiece, SpellFinding, SpellOptions } from '../../src/shared/spell/prose'
+import { harperMessage, ruleName } from '../../src/shared/spell/messages'
 import { STEM_WORDS } from '../../src/shared/spell/words'
 
 function noteState(doc: string): EditorState {
@@ -193,6 +194,20 @@ describe('the check with Harper', () => {
     ])
     expect(findings[0].suggestions).toContain('example')
     expect(findings[1].suggestions).toContain('have')
+  })
+
+  it('explains English grammar in the interface language, including rules new to Stemma', async () => {
+    const [verb] = await checkNote('We has two apples.')
+    expect(harperMessage(verb, 'en')).toBe(verb.message)
+    expect(harperMessage(verb, 'zh-CN')).toContain('作主语的代词')
+    expect(ruleName(verb.rule, 'zh-CN')).toBe('代词和动词的一致性')
+    const [article] = await checkNote('It was a important result.')
+    expect(harperMessage(article, 'zh-CN')).toBe('important 以元音音素开头。')
+    const other = { ...verb, rule: 'NewRule', category: 'Unknown' }
+    expect(harperMessage(other, 'zh-CN')).toBe('建议将 「has」 改为 「have」。')
+    expect(harperMessage({ ...other, suggestions: [''] }, 'zh-CN')).toBe('建议删除 「has」。')
+    expect(harperMessage({ ...other, suggestions: [] }, 'zh-CN')).toBe('请根据上下文检查 「has」 的用法。')
+    expect(harperMessage({ ...other, category: 'Punctuation', suggestions: [] }, 'zh-CN')).toContain('标点')
   })
 
   it('never marks Chinese, and checks the English in a Chinese paragraph for spelling alone', async () => {

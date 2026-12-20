@@ -20,7 +20,7 @@ $$
 $$
 
 > [!exercise] Ignore one %%re /%{2}nocheck%{2}/%%
-> Hover over the red-tinted momentum formula to see what went wrong. To keep it for now, click the formula to show its source, hover over the wavy line and click Ignore. Check that the tint and underline disappear.
+> Hover over the red-tinted momentum formula to see what went wrong. To keep it for now, click Ignore on the card. Check that the tint and underline disappear.
 
 The momentum is $p = mv = 2mv$.
 
@@ -79,6 +79,11 @@ $$
 > "experment" below has a red wavy line: point at it and click the suggested "experiment".
 
 This experment shows how the pendulum swings.
+
+> [!exercise] Compare suggestions in context %%has The model fits.%%
+> Hover over “modle” below. Find the word for a mathematical model in the three previews. Click its row, or select it with the arrow keys and press Enter.
+
+The modle fits.
 
 > [!exercise] Add to the dictionary %%setting-has spellWords decsent%%
 > In [[Spelling and grammar sample]], right-click "decsent" > Add "decsent" to Dictionary. You can find it under Settings > Spelling and grammar > My dictionary. Delete that line to remove the word.

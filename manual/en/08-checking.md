@@ -8,7 +8,7 @@ In a chain `a = b = c = d`, the first `=` states something and each `=` after it
 
 - Display math gets a bar on the left. Inline math gets a light tint and a wavy underline. Red means a mistake and orange means the step needs an extra condition.
 - In Live Preview, hover over the marked formula to see why, including the values that made the two sides differ.
-- To skip a formula from now on, click it to show its source, hover over the wavy line and click Ignore. Stemma adds `%%nocheck%%`.
+- Click **Ignore** on the card to skip the formula. Stemma adds `%%nocheck%%`. The same card is available over the underlined source.
 - For real $x$, the last step of $y = \sqrt{x^2} = x$ gets an orange mark. It holds for $x \ge 0$. Click Assume positive to add the stronger condition $x > 0$ to the problem’s givens.
 - With SymPy installed, a step is checked exactly with SymPy before it is marked as unequal, and what SymPy proves equal is not marked.
 - A value solved for after `\implies`, as $8\,\mathrm{J} = \frac{1}{2} M v^2 \implies v = 2.309\,\mathrm{m/s}$, is put back into the equation before it to see whether it holds; with $v = \pm 4$, both signs must. A case supposed that leads to a contradiction, as $m = 2 \implies m = 3$, is not checked.
@@ -118,7 +118,9 @@ What is not:
 
 Fixing:
 
-- Point at an underline. The stripe on the left of the card matches the underline, red for spelling and blue for grammar. Click a suggestion to replace the text. Spelling cards also offer Add to dictionary and grammar cards offer Turn off this kind.
+- Hover over an underline. A red Spelling icon or blue Grammar icon identifies the check. The explanation follows the interface language both here and in the Problems panel. The original word and suggestions stay in English.
+- A single suggestion shows the original and the proposed change. For several suggestions, compare them in context and click the row you want. The first three appear at once. Click **More suggestions** to see the rest.
+- With the editor focused, use ↑ and ↓ to select a row, Enter to apply it or Esc to close the card. Spelling cards also offer **Add to dictionary** and grammar cards offer **Turn off this kind**.
 - Right-click a marked word: its suggestions come first in the menu (up to six), then Add "…" to Dictionary or Turn Off Suggestions Like This.
 
 ## Turning it off

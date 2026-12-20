@@ -3,7 +3,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 ## Equations and balancing
 
 > [!exercise] Balance with a click %%re /C3H8 \+ 5 ?O2 -> 3 ?CO2 \+ 4 ?H2O/%%
-> The equation below is not balanced, and has a yellow wavy line. Point at it to see which atoms differ, then click Balance.
+> The equation below is not balanced, and has a yellow wavy line. Point at it to see which atoms differ. Check the green coefficients in the preview and click Balance.
 
 Combustion: $\ce{C3H8 + O2 -> CO2 + H2O}$
 

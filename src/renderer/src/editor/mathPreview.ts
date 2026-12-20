@@ -1,12 +1,14 @@
 import { syntaxTree } from '@codemirror/language'
 import { forceLinting, forEachDiagnostic, setDiagnosticsEffect } from '@codemirror/lint'
+import type { Diagnostic } from '@codemirror/lint'
 import { StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range, Text } from '@codemirror/state'
-import { Decoration, EditorView, showTooltip, ViewPlugin, WidgetType } from '@codemirror/view'
+import { Decoration, EditorView, hoverTooltip, showTooltip, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, Tooltip } from '@codemirror/view'
 import { macrosVersion } from '../../../shared/mathMacros'
 import 'katex/dist/katex.min.css'
 import { t, translate } from '../i18n'
+import { formulaCards, sameMarks } from './diagnosticTooltips'
 import { frameAt } from './callouts'
 import { equationField, equationReferences, formulaSource, numberedTex } from './equationNumbers'
 import { formulaHtml as render } from './formulaHtml'
@@ -38,7 +40,7 @@ class MathWidget extends WidgetType {
     /** For a preview in a quote or a callout, how it joins the box around it. */
     private readonly frame: Frame | null = null,
     /** What is wrong with the working in it, if a step check marked it. */
-    private readonly flag: Flag | null = null,
+    readonly flag: Flag | null = null,
     /**
      * For a block indented into a list item, its indentation: the formula
      * is shown that far in, as part of the item.
@@ -102,7 +104,7 @@ class MathWidget extends WidgetType {
       this.flag && this.flag.level !== 'error' ? `cm-math-flagged-${this.flag.level}` : ''
     ].join(' ')
     node.innerHTML = render(this.tex, this.display)
-    if (this.flag) node.title = this.flag.message
+    if (this.flag) node.setAttribute('aria-description', this.flag.message)
     if (this.ignored) {
       node.classList.add('cm-math-ignored')
       node.append(ignoredButton(view, node, this.display, this.indent.length))
@@ -384,6 +386,37 @@ const mathField = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field)
 })
 
+// Over a replacement widget CodeMirror reports its start, not the source
+// range underneath. Show every flagged step in that formula, in order.
+const formulaHover = hoverTooltip((view, pos) => {
+  let end = pos
+  view.state.field(mathField).between(pos, pos, (from, to, deco) => {
+    if (from === pos && deco.spec.widget instanceof MathWidget && deco.spec.widget.flag) end = to
+  })
+  if (end === pos) return null
+  const marks: Diagnostic[] = []
+  forEachDiagnostic(view.state, (mark, from, to) => {
+    if (from >= pos && to <= end && (mark.markClass === STEP_MARK || mark.markClass === BRANCH_MARK)) marks.push(mark)
+  })
+  if (!marks.length) return null
+  // A display formula takes up the whole line. Place the card over
+  // the formula itself, close enough to reach its buttons.
+  const formula = view.contentDOM.querySelector('.cm-math-flagged:hover')
+  return {
+    pos, end, above: true,
+    create: () => ({
+      dom: formulaCards(view, marks),
+      getCoords: formula ? () => {
+        const rect = formula.getBoundingClientRect()
+        const left = rect.left + Math.max(0, rect.width / 2 - 120)
+        return { left, right: left, top: rect.top, bottom: rect.bottom }
+      } : undefined
+    })
+  }
+}, {
+  hideOnChange: true,
+  hideOn: (tr, tip) => tr.effects.some((effect) => effect.is(setDiagnosticsEffect)) && !sameMarks(tr, tip.pos, tip.end ?? tip.pos)
+})
 
 /** The editors that show math, for typesetting it again when the user's commands change. */
 const mathViews = new Set<EditorView>()
@@ -406,6 +439,7 @@ export const mathPreview: Extension = [
   equationField,
   equationReferences,
   mathField,
+  formulaHover,
   trackMathViews,
   inlinePreviewField,
   EditorView.baseTheme({
