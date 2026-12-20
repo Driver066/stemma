@@ -1,5 +1,5 @@
 import { ArrowLeftRight, ArrowUpRight, Pin, PinOff, Plus } from 'lucide-react'
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { configurationLatex, elementBySymbol, groundLevelLatex, massText, shellCounts, valenceElectrons } from '../../../shared/chemistry/element'
 import type { ChemicalElement } from '../../../shared/chemistry/element'
@@ -27,9 +27,13 @@ interface Insertion {
 /** The last active file remains the destination while the table is in front.
  * If its editor closes, fall back to copying and say so before the next click. */
 function Insertions({ items, full }: { items: Insertion[]; full: boolean }) {
-  const { actions, grid } = useTable()
+  const { actions, grid, state } = useTable()
   const path = chemistryTarget()
   const open = useSyncExternalStore(subscribeStatus, () => path !== null && !!focusedEditorAt(path))
+  const file = path && open ? baseName(path) : null
+  const destination = file && (state.formula
+    ? t('chem.destination', { file })
+    : t('chem.elementDestination', { symbol: state.selected.symbol, file }))
 
   function insert(latex: string) {
     if (path && open && editDocument(path, (state) => insertLatex(state, latex, [], /\.(md|markdown)$/i.test(path)))) {
@@ -59,8 +63,8 @@ function Insertions({ items, full }: { items: Insertion[]; full: boolean }) {
       </div>
       {path && open ? (
         full ? <button type="button" className="chem-destination" title={path} onClick={() => openPath(path)}>
-          <span>{t('chem.destination', { file: baseName(path) })}</span><ArrowUpRight size={14} />
-        </button> : <span>{t('chem.destination', { file: baseName(path) })}</span>
+          <span>{destination}</span><ArrowUpRight size={14} />
+        </button> : <span>{destination}</span>
       ) : <span>{t('chem.copyLatex')}</span>}
     </div>
   )
@@ -147,15 +151,17 @@ function Comparison({ pinned, selected }: { pinned: ChemicalElement; selected: C
   )
 }
 
+const suggestions = ['Cu', 'Fe', 'Co', 'Ni'].map((symbol) => elementBySymbol(symbol)!)
+
 function ElementDetails({ element, full }: { element: ChemicalElement; full: boolean }) {
   const { state: { pinned }, dispatch } = useTable()
+  const pin = useRef<HTMLButtonElement>(null)
   const compare = pinned && pinned !== element
   const mass = `${element.standardWeight ? '' : '\\approx '}${element.mass}\\,\\mathrm{g/mol}`
   return (
     <div className="element-details">
       <h2>{t(compare ? 'chem.comparison' : 'chem.details')}</h2>
       <div className="chem-properties">
-        {pinned === element && <p className="chem-hint">{t('chem.pickSecond', { symbol: pinned.symbol })}</p>}
         {pinned && compare ? <Comparison pinned={pinned} selected={element} /> : <ElementFacts element={element} />}
         {(!element.standardWeight || (pinned && !pinned.standardWeight)) && <p className="chem-hint">{t('chem.estimated')}</p>}
       </div>
@@ -164,9 +170,22 @@ function ElementDetails({ element, full }: { element: ChemicalElement; full: boo
         { label: t('chem.molarMass'), name: t('chem.insertMolarMass'), latex: mass },
         { label: t('chem.configuration'), name: t('chem.insertConfiguration'), latex: configurationLatex(element.configuration) }
       ]} />
-      <button type="button" className="chem-pin" aria-pressed={!!pinned} onClick={() => dispatch({ type: 'pin' })}>
+      <button ref={pin} type="button" className="chem-pin" aria-pressed={!!pinned} onClick={() => dispatch({ type: 'pin' })}>
         {pinned ? <PinOff size={14} /> : <Pin size={14} />}{t(pinned ? 'chem.unpin' : 'chem.pin')}
       </button>
+      {pinned === element && (
+        <div className="chem-suggestions">
+          {t('chem.pickSecond', { symbol: pinned.symbol })}
+          <div>
+            {suggestions.filter((e) => e !== pinned).slice(0, 3).map((e) => (
+              <button type="button" key={e.symbol} onClick={() => {
+                dispatch({ type: 'select', element: e })
+                pin.current?.focus()
+              }}>{e.symbol} {nameOf(e)}</button>
+            ))}
+          </div>
+        </div>
+      )}
       {compare && <button type="button" className="chem-link" onClick={() => dispatch({ type: 'swap' })}>
         <ArrowLeftRight size={14} />{t('chem.swap', { symbol: element.symbol })}
       </button>}
@@ -234,6 +253,10 @@ export function TableDetails({ full }: { full: boolean }) {
   const element = currentElement(state)
   return (
     <div className="chem-details">
+      <span className="chem-announcement" aria-live="polite" aria-atomic="true">
+        {state.formula && `${formulaOf(state.formula)} ${massLine(state.formula, true)} g/mol `}
+        {element && `${nameOf(element)} ${element.symbol}, ${locationOf(element)}`}
+      </span>
       {state.formula ? <MolarMassCard species={state.formula} full={full} />
         : element ? <ElementDetails element={element} full={full} />
         : <div className="chem-empty" role="status">

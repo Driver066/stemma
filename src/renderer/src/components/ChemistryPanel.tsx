@@ -60,6 +60,8 @@ function SearchBox({ full }: { full: boolean }) {
         aria-autocomplete="list"
         aria-activedescendant={show ? `${list}-${selected.symbol}` : undefined}
         value={query}
+        maxLength={96}
+        autoComplete="off"
         spellCheck={false}
         onFocus={() => setExpanded(true)}
         onBlur={() => setExpanded(false)}

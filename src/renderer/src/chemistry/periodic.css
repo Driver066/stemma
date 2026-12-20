@@ -331,6 +331,20 @@ button.periodic-cell, .periodic-gap {
   .periodic-number { justify-content: center; }
   .periodic-symbol { font-size: 13px; }
 }
+@container cells (width < 530px) {
+  /* Keep the text inside the visible part of the gap even at the far right. */
+  .periodic-preview {
+    position: sticky;
+    left: 5px;
+    max-width: calc(100cqw - 176px);
+    line-height: 1.35;
+  }
+  .periodic-preview strong { font-size: 15px; }
+  .periodic-preview small { position: static; }
+}
+@container cells (width < 310px) {
+  .periodic-preview { display: none; }
+}
 
 /* Element and formula inspectors, also used by the quick lookup. */
 .chem-details {
@@ -341,6 +355,7 @@ button.periodic-cell, .periodic-gap {
   user-select: text;
 }
 .chem-details h2, .element-head h3, .element-facts, .element-facts dd { margin: 0; }
+.chem-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .chem-details h2 { font-size: 13px; font-weight: 550; color: var(--text-muted); }
 .element-details {
   padding-top: 14px;
@@ -362,7 +377,17 @@ button.chem-pin:is(:hover, [aria-pressed=true]), .chem-actions button:hover {
   color: var(--accent);
 }
 .chem-hint { font-size: 12.5px; line-height: 1.6; margin: 10px 0; color: var(--text-muted); }
-.chem-properties > .chem-hint:first-child { padding: 8px; background: var(--selection); border-radius: 5px; margin-top: 0; color: var(--text); }
+.chem-suggestions {
+  grid-area: 2 / 1 / 3 / -1;
+  padding: 9px;
+  background: var(--selection);
+  border-radius: 6px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.chem-suggestions > div { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+.chem-suggestions button { padding: 3px 8px; background: var(--surface); }
+.chem-suggestions button:hover { color: var(--accent); }
 .element-head { display: flex; align-items: center; gap: 13px; margin-bottom: 17px; }
 .element-head h3 { display: flex; flex-wrap: wrap; align-items: baseline; font-size: 20px; margin-bottom: 3px; gap: 7px; }
 .element-head h3 small { color: var(--text-muted); font-size: 14px; font-weight: 450; }
@@ -467,6 +492,7 @@ button.chem-destination { padding: 1px 0; max-width: 100%; }
 @container inspector (width < 245px) {
   .element-details { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   button.chem-pin { grid-area: 2 / 1; justify-self: start; }
+  .chem-suggestions { grid-row: 3; }
   .element-head, .molar-mass-parts button { flex-wrap: wrap; }
   .element-stats { grid-template-columns: 1fr; }
   .element-stats div + div { border: none; padding: 0; }
