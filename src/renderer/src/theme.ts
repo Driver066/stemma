@@ -65,8 +65,12 @@ export function structureLook(): string {
 function mark(): void {
   const root = document.documentElement.dataset
   const look = isDarkTheme() ? 'dark' : 'light'
-  if (root.theme !== look) root.theme = look
   const themes = themesByLook(getSettings())
+  // Hover and selection fades would otherwise leave controls in the old
+  // palette. Remember transitions already in flight so they can continue.
+  const switching = themeColors.isConnected && (root.theme !== look || root.colorTheme !== themes[look])
+  const before = switching ? new Set(document.getAnimations()) : null
+  if (root.theme !== look) root.theme = look
   // The theme of the look shown now, which the light and the dark look may take from different themes.
   if (root.colorTheme !== themes[look]) root.colorTheme = themes[look]
   const css = colorThemeCss(themes, getSettings().styleColors, getSettings().latexColors)
@@ -91,6 +95,15 @@ function mark(): void {
   // Whether brackets in math take the colors of their levels (styles.css).
   const rainbow = String(getSettings().rainbowBrackets)
   if (root.rainbowBrackets !== rainbow) root.rainbowBrackets = rainbow
+
+  // Finish only color transitions started by this change, before the first
+  // paint. In particular the timer's stroke-dashoffset keeps moving.
+  if (before) {
+    for (const animation of document.getAnimations()) {
+      if (!(animation instanceof CSSTransition) || before.has(animation)) continue
+      if (/^(color|.+-color|fill|stroke|box-shadow|text-shadow)$/.test(animation.transitionProperty)) animation.finish()
+    }
+  }
 }
 
 // The colors of the color theme, and those chosen in the settings over it.

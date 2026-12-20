@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { app, editor, page, storedSettings, treeItem, useWorkspace } from './harness'
+import { app, editor, page, showPanel, storedSettings, treeItem, useWorkspace } from './harness'
 
 /** Color themes, note colors chosen one by one, and fonts. */
 
@@ -36,6 +36,50 @@ test('a color theme changes the colors of both looks, and the window behind them
   await page.locator('.theme-card', { hasText: 'Stemma' }).click()
   await expect.poll(() => variable('--surface')).toBe('#232221')
   expect(await variable('--h1-color')).toBe('')
+})
+
+test('timer tabs and buttons take the new colors in the same frame as the ring', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'dark', colorTheme: 'orchard' }))
+  await showPanel('timer')
+  const timer = page.locator('.timer-panel')
+  await timer.getByRole('tab', { name: 'Stopwatch' }).click()
+  await timer.getByRole('button', { name: 'Start' }).click()
+  await expect(timer.locator('.timer-main')).toHaveAttribute('data-action', 'pause')
+  await openAppearance()
+
+  // Read in the click's own task. Polling for the new colors would miss a short fade.
+  const colors = await page.locator('.theme-card', { hasText: 'Blueprint' }).evaluate((card: HTMLElement) => {
+    card.click()
+    const style = (selector: string) => getComputedStyle(document.querySelector(selector)!)
+    return {
+      ring: style('.timer-ring-fill').stroke,
+      tabs: Array.from(document.querySelectorAll('.timer-kind'), (tab) => getComputedStyle(tab).color),
+      backgrounds: Array.from(document.querySelectorAll('.timer-kind[aria-selected="true"], .timer-round'), (button) => getComputedStyle(button).backgroundColor)
+    }
+  })
+  expect(colors.ring).toBe('rgb(255, 210, 121)')
+  expect(colors.tabs).toEqual([colors.ring, 'rgb(158, 185, 206)', 'rgb(158, 185, 206)'])
+  expect(colors.backgrounds).toEqual(Array(4).fill('rgb(14, 53, 89)'))
+
+  // The same theme's other look also changes immediately.
+  const look = page.getByRole('combobox', { name: 'Light or dark', exact: true })
+  const fades = await look.evaluate((select: HTMLSelectElement) => {
+    select.value = 'light'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    return document.getAnimations().filter((a) =>
+      a instanceof CSSTransition && a.transitionProperty.endsWith('color') &&
+      (a.effect as KeyframeEffect).target?.matches('.timer-kind, .timer-round, .settings-switch')
+    ).length
+  })
+  expect(fades).toBe(0)
+
+  // Switching timer tabs still animates the selected state.
+  const transitions = await timer.getByRole('tab', { name: 'Countdown' }).evaluate(async (tab: HTMLElement) => {
+    tab.click()
+    await Promise.resolve() // Let React commit the new selection.
+    return tab.getAnimations().map((a) => (a as CSSTransition).transitionProperty)
+  })
+  expect(transitions).toContain('color')
 })
 
 test('the light and the dark look can take their colors from different themes', async () => {
