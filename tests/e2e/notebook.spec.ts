@@ -331,6 +331,11 @@ test('shows the colors a program prints, and errors in the colors of IPython', a
   await expect(error).toContainText('ZeroDivisionError')
   expect(await error.locator('span[style*="--ansi-"]').count()).toBeGreaterThan(0)
   expect(await error.textContent()).not.toContain('\u001b')
+  // The traceback can paint before the kernel finishes and the output is saved.
+  // Let both finish before closing Electron in the test teardown.
+  await expect(page.locator('.nb-kernel-state')).toHaveText('Idle')
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-save-state', 'saved', { timeout: 10_000 })
+  expect((await stored()).cells[1].outputs).toMatchObject([{ output_type: 'error', ename: 'ZeroDivisionError' }])
 })
 
 test('says how to get Jupyter when the Python of the settings lacks it', async () => {
