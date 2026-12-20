@@ -2,7 +2,27 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0, 0.14.1 and 0.14.2 were published as releases. 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0, 0.14.1, 0.14.2 and 0.14.3 were published as releases. 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.14.3 — Virtual labs, the periodic table and calculator history
+
+### Experiments in Markdown notes
+
+- Choose **Markdown > Virtual Lab** in either live preview mode. Release two pendulums from different angles and compare their periods, or wire a DC circuit and measure the current through a resistor.
+- In the acid–base titration, turn on **Judge by color** to hide the pH and curve. Add NaOH a drop at a time near the color change, then click **Mark endpoint** to see how close you came to equivalence.
+- Each lab saves its setup and up to 100 measurements in the note. Restore a setup from any row or insert a copy of the readings as a Markdown table. PDF and LaTeX exports include the simulated data. Try all three experiments in **31 Virtual lab** in the sandbox.
+
+### Chemistry
+
+- In **Chemistry**, search for `Fe` or `26` and click **Open the Full Table**. Pin iron to compare its electron configuration with copper’s, or switch to **Electronegativity** to follow the trend across a period.
+- Search for `CuSO4*5H2O` to highlight the four elements in the table. Select oxygen to see its share of the mass. Click **Molar mass** to insert the result for the whole hydrate, 249.677 g/mol, into your note.
+- Hover over an unbalanced equation to see the balance preview and the **Molar masses** list in one card. Cards over wavy underlines now stay in place as they open.
+
+### Calculator and appearance
+
+- The calculator typesets your input and keeps the angle mode and value of `Ans` used for each entry. Try `1/3 + 1/6` to see the exact fraction and decimal together. Press Enter, then click **TeX** to copy the whole equation as LaTeX.
+- Choose **Tracing Paper and Blueprint**, **Porcelain and Amber Glass** or **Orchard and Fireflies** in **Settings > Appearance**. Double-clicking a theme card in a short window now keeps the card in place.
+- Watch a seed grow into a tree during a focus session. Longer sessions leave taller trees in your forest. In the **Fireflies** dark look, fireflies blink among the trees during long breaks.
 
 ## 0.14.2 — Checking exercises, spelling suggestions and dragging files into split panes
 
