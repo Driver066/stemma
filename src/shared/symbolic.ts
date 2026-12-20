@@ -42,6 +42,16 @@ export type SymbolicOp =
   | 'exp'
   /** The exact value of a point a plot marks: see `pointKind`. */
   | 'plotPoint'
+  | 'plotIntersections'
+
+/** One completely solved pair or triple of surfaces. Empty arrays mean a
+ * certified empty result. Groups omitted from the answer still need the mesh.
+ * Coordinates are in world units, before projection or scaling to the box. */
+export interface SymbolicCut {
+  items: number[]
+  points: { at: [number, number, number]; latex: [string, string, string] }[]
+  curves: { latex: string; paths: [number, number, number][][] }[]
+}
 
 /** A formula as sent: an Expr, or a matrix, a determinant or an equation made of them. */
 export type Tree = { kind: string; [key: string]: unknown }
@@ -85,6 +95,9 @@ export interface SymbolicRequest {
    */
   pointKind?: 'zero' | 'extremum' | 'intersection' | 'at'
   near?: number
+  /** For plotIntersections, each expression is zero on its surface.
+   * The sampling box in axis order, from min to max for x, y and z. */
+  bounds?: [number, number, number, number, number, number]
 }
 
 export type SymbolicAnswer =
@@ -97,6 +110,8 @@ export type SymbolicAnswer =
       eigen?: [string, number, string[]][]
       /** A point of a plot, exactly: x and y in LaTeX, and their values. */
       point?: [string, string]
+      /** Surface indices refer to the input expressions. */
+      cuts?: SymbolicCut[]
       values?: [number, number]
       /** Whether two expressions are equal; null when SymPy cannot tell. */
       equal?: boolean | null

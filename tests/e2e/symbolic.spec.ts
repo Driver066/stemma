@@ -1,24 +1,11 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { execFileSync } from 'node:child_process'
-import { app, editor, modifier, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, modifier, page, readFile, storedSettings, sympyPython, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
 const panel = () => editor('work.md')
-
-/** A Python with SymPy, by its full path; the one found from a login shell may not have it. */
-function sympyPython(): string {
-  for (const command of process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python']) {
-    try {
-      return execFileSync(command, ['-c', 'import sympy, sys; print(sys.executable)'], { encoding: 'utf8', timeout: 30000 }).trim()
-    } catch {
-      // Not this one.
-    }
-  }
-  throw new Error('These tests need a Python with SymPy: python -m pip install sympy')
-}
 
 const python = sympyPython()
 

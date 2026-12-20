@@ -150,6 +150,21 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(check(11, {}, answer.replace('z = 1', 'z = 2'))).toBe(false)
   })
 
+  it('lets the plane touch the paraboloid at zero height with or without SymPy', async () => {
+    const { check, text, exercises } = await practice('17')
+    const { answerFrom, answerTo } = exercises[12]
+    const original = text.slice(answerFrom, answerTo)
+    const source = /```plot3d\n([^`]*)\n```/.exec(original)![1]
+    const spec = readPlot(source, new Map(), { dimension: 3, local: false })
+    expect(spec.problems).toEqual([])
+    expect(spec.solids.map((item) => item.kind)).toEqual(['surface', 'surface'])
+    expect(spec.params).toMatchObject([{ name: 'h', value: 1, min: -0.5, max: 1.5 }])
+    expect(check(12, {}, original.replace('h = 1', 'h = 0'))).toBe(true)
+    expect(check(12, {}, original.replace('h = 1', 'h=0.0').replaceAll('^2', '^{2}'))).toBe(true)
+    expect(check(12, {}, original.replace('h = 1', 'h = 0.1'))).toBe(false)
+    expect(check(12, {}, original.replace('h = 1', 'h = 0').replace(/^z = .*x.*$/m, ''))).toBe(false)
+  })
+
   it('counts Plot Math only in this practice note with the requested block in this answer', async () => {
     const { note, check, exercises } = await practice('17')
     const index = exercises.findIndex((exercise) => exercise.checks.some((rule) => rule.kind === 'did' && rule.command === 'plot-math'))

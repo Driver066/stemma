@@ -1,3 +1,6 @@
+import { SOLID_CONICS } from './solidConics'
+import { SOLID_SYMBOLIC } from './solidSymbolic'
+
 /**
  * The Python program that works out math with SymPy. It runs in the Python
  * of the settings, stays running while the app does, and speaks JSON, one
@@ -7,7 +10,7 @@
  *
  * In:  {"id": 1, "op": "simplify" | "expand" | "factor" | "diff" | "integrate"
  *        | "solve" | "eigen" | "charpoly" | "equal" | "series" | "lagrange"
- *        | "hamilton" | "plotPoint",
+ *        | "hamilton" | "plotPoint" | "plotIntersections",
  *       "exprs": [...], "vars": [...], "order": 1, "positive": ["x"],
  *       "coordinates": [[q, q dot, q double dot, other spellings of q dot], ...],
  *       "wanted": 1,  the equations of the first coordinates only
@@ -25,7 +28,7 @@
  *        for simplify, "decimals": whether a decimal was written, and of a
  *        number "number": [real, imaginary] and "closed": whether it is a
  *        closed form, with no function such as sin(1) left in it;
- *        "point": [x, y] for plotPoint
+ *        "point": [x, y] for plotPoint, "cuts" for plotIntersections
  *      {"id": 1, "ok": false, "error": "...", "unsupported": "integral"?}
  */
 export const SYMBOLIC_BRIDGE = String.raw`
@@ -824,6 +827,10 @@ def plot_point(builder, request, exprs, variable):
         raise Unsupported("long")
     return {"point": texts, "values": [real_value(x), real_value(y)]}
 
+${SOLID_CONICS}
+
+${SOLID_SYMBOLIC}
+
 def handle(request):
     builder = Builder(request.get("positive"), request.get("complex"))
     op = request["op"]
@@ -835,6 +842,8 @@ def handle(request):
             if row and row[0].get("name") in builder.complex:
                 builder.complex.update(each.get("name") for each in row)
     variables = [builder.build(each) for each in request.get("vars", [])]
+    if op == "plotIntersections":
+        return plot_intersections(builder, request, exprs, variables)
     # The values given the dots, put in once every derivative by t is taken: see in_time.
     def built(node):
         value = builder.build(node)
