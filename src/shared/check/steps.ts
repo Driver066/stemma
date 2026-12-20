@@ -1660,10 +1660,14 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean
   // domains such as x > 10 for ln(x-10), or 0 < x < 0.1.
   let valid = 0
   for (const factor of [1, 64, 1 / 64, largest, smallest]) {
+    // Choose short decimals for the inputs only. A 16-digit denominator
+    // raised to the 30th power would exhaust the exact arithmetic budget.
+    // Keep the full precision of the written numbers and all operations.
+    const sample = (value: number): number => Number((value * factor).toPrecision(3))
     for (let i = 0; i < (complexMath ? COMPLEX_SAMPLES : SAMPLES); i++) {
       const values = sampleValues(real, next, ranges, { kind: 'mixed' }, i)
       for (const [name, value] of values) {
-        if (typeof value === 'number') values.set(name, value * factor)
+        if (typeof value === 'number') values.set(name, vectors ? value * factor : sample(value))
         else if (!name.includes('\\hat')) values.set(name, value.map((component) => component * factor))
       }
       if (vectors) {
@@ -1679,7 +1683,7 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean
         for (const [name, value] of values) inputs.set(name, complex(value as number))
         for (const [k, name] of complexNames.entries()) {
           const z = complexSample(next, PRINCIPAL, i, k, offsets[k])
-          inputs.set(name, complex(z.re * factor, z.im * factor))
+          inputs.set(name, complex(sample(z.re), sample(z.im)))
         }
         const context = { branch: PRINCIPAL, multivalued: false }
         value = (expr) => evaluateComplex(expr, inputs, context)

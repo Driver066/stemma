@@ -212,6 +212,15 @@ describe('checks', () => {
     expect(checkHolds(large, '$y = 10^{20} + x = 10^{20}$', '', 'n.md', facts())).toBe(false)
   })
 
+  it.each(['x^{30}', 'x^{100}', '(z+i)^{30}'])('keeps %s within the exact arithmetic budget', (power) => {
+    const start = 'y = ' + power + '+' + power
+    const check = parseCheck('step ' + start)!
+    const holds = (rhs: string) => checkHolds(check, '$' + start + ' = ' + rhs + '$', '', 'n.md', facts())
+    expect(holds('2' + power)).toBe(true)
+    expect(holds('3' + power)).toBe(false)
+    expect(holds('2' + power + '+1')).toBe(false)
+  })
+
   it('checks the conversion factors and dimensions of complex quantities', () => {
     const start = 'C = (2+i)\\mathrm{m}'
     const check = parseCheck('step ' + start)!
