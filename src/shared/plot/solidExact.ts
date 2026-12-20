@@ -1,3 +1,4 @@
+import { symbolsIn } from '../formulas/expression'
 import type { Expr } from '../formulas/expression'
 import type { SymbolicRequest } from '../symbolic'
 import { compile } from './compile'
@@ -43,7 +44,10 @@ function polynomial(expr: Expr, spec: PlotSpec, sliders: Map<string, number>): E
         if (arg) return arg()
         if (AXES.includes(e.name)) return term(e, 1)
         const definition = spec.constants.get(e.name)
-        if (definition) return visit(definition)
+        if (definition) {
+          const expanded = visit(definition)
+          return expanded?.degree === 0 ? expanded : null
+        }
         const value = sliders.get(e.name)
         return value === undefined ? null : visit({ kind: 'number', value })
       }
@@ -90,6 +94,20 @@ function polynomial(expr: Expr, spec: PlotSpec, sliders: Map<string, number>): E
   return visit(expr)?.expr ?? null
 }
 
+// A horizontal plane can also cut a graph like the upper hemisphere or
+// sin(x) exactly. Keep the outer function and expand just its argument.
+function height(expr: Expr, spec: PlotSpec, sliders: Map<string, number>): Expr | null {
+  if (expr.kind === 'call' && ['sin', 'cos', 'abs'].includes(expr.fn)) {
+    const argument = polynomial(expr.argument, spec, sliders)
+    return argument && { ...expr, argument }
+  }
+  if (expr.kind === 'root' && expr.index.kind === 'number' && expr.index.value === 2) {
+    const radicand = polynomial(expr.radicand, spec, sliders)
+    return radicand && { ...expr, radicand }
+  }
+  return polynomial(expr, spec, sliders)
+}
+
 /** Build equations F(x,y,z) = 0 independently of mesh hits, including when the
  * only real contact lies between samples. items maps answer indices to solids.
  * Leave restricted surfaces and unsupported expressions to the mesh. */
@@ -112,11 +130,10 @@ export function solidExactRequest(
     const group = scene.surfaceGroup[index] ?? index
     if (seen.has(group)) continue
     seen.add(group)
-    const equation: Expr = s.kind === 'level' ? s.expr : { kind: 'subtract', left: vars[2], right: s.expr }
-    const expr = polynomial(equation, spec, sliders)
-    if (!expr) continue
+    const expr = s.kind === 'level' ? polynomial(s.expr, spec, sliders) : height(s.expr, spec, sliders)
+    if (!expr || (s.kind === 'surface' && symbolsIn(expr).includes('z'))) continue
     items.push(index)
-    exprs.push(expr)
+    exprs.push(s.kind === 'level' ? expr : { kind: 'subtract', left: vars[2], right: expr })
     if (items.length === MAX_SURFACES) break
   }
   return items.length < 2 ? null : { items, request: { op: 'plotIntersections', exprs, vars, bounds } }

@@ -174,6 +174,14 @@ describe('combining exact and mesh intersections', () => {
     expect(solidIntersections(scene, [{ ...line, curves: [] }])).toEqual({ segments: [], points: [] })
   })
 
+  it('warns even when an unresolved surface has no triangles, but ignores extra points', () => {
+    const source = 'z = x\nz = -x\nA = (1, 2, 0)'
+    expect(solidIntersections(solid(source), [line]).numerical).toBeFalsy()
+    const scene = solid(source + '\nz = 1, x > 100')
+    expect(new Set(scene.triangleItem)).toEqual(new Set([0, 1]))
+    expect(solidIntersections(scene, [line]).numerical).toBe(true)
+  })
+
   it('keeps unsolved pairs and finds triple crossings along an exact line', () => {
     const scene = solid('z = x\nz = -x\nz = y')
     const found = solidIntersections(scene, [line])

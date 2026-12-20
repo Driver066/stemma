@@ -98,6 +98,14 @@ def solid_contacts(section, axes, lift):
                     for r in roots if r.is_real]
     return None
 
+def solid_real_roots(poly):
+    """Accept radicals and factorizations only if they account for all roots."""
+    axis = next(iter(poly.free_symbols))
+    roots = sp.roots(poly.as_expr(), axis, cubics=False, quartics=False)
+    if sum(roots.values()) != poly.degree(axis) or any(r.is_real is None for r in roots):
+        raise Unsupported("solid")
+    return axis, [r for r in roots if r.is_real]
+
 def solid_solve(builder, exprs, axes, lift, bounds):
     rows = [solid_polynomial(expr, axes) for expr in exprs]
     if any(p.is_ground and p.as_expr().is_zero is False for p in rows):
@@ -113,6 +121,14 @@ def solid_solve(builder, exprs, axes, lift, bounds):
         section = rows[0]
         if section.total_degree() > 2:
             section = section.sqf_part()
+        if section.total_degree() > 2 and len(section.free_symbols) == 1:
+            axis, roots = solid_real_roots(section)
+            points, curves = [], []
+            for root in roots:
+                found, paths = solid_conic(builder, axis - root, axes, lift, bounds)
+                points.extend(found)
+                curves.extend(paths)
+            return points, curves
         if section.total_degree() > 2:
             isolated = solid_contacts(section, axes, lift)
             if isolated is not None:
@@ -121,10 +137,8 @@ def solid_solve(builder, exprs, axes, lift, bounds):
     if len(axes) == 1:
         if len(rows) != 1:
             raise Unsupported("solid")
-        roots = sp.roots(rows[0], cubics=False, quartics=False)
-        if sum(roots.values()) != rows[0].degree() or any(r.is_real is None for r in roots):
-            raise Unsupported("solid")
-        return [tuple(c.subs(axes[0], r) for c in lift) for r in roots if r.is_real], []
+        axis, roots = solid_real_roots(rows[0])
+        return [tuple(c.subs(axis, r) for c in lift) for r in roots], []
 
     index, axis, values = solid_pivot(rows, axes)
     remaining = tuple(a for a in axes if a != axis)
@@ -153,6 +167,66 @@ def solid_points(builder, points, exprs, axes, bounds):
             result.append({"at": at, "latex": [builder.latex(c) for c in point]})
     return result
 
+def solid_equation(builder, node, axes):
+    # Keep an outer function separate so we can invert it with the right
+    # real domain. In particular, squaring an upper hemisphere loses z >= 0.
+    if node["kind"] == "subtract" and node["left"].get("name") == "z" and node["left"]["kind"] == "symbol":
+        rhs = node["right"]
+        kind = rhs.get("fn") if rhs["kind"] == "call" else None
+        if rhs["kind"] == "root" and rhs["index"].get("value") == 2:
+            kind = "sqrt"
+        if kind in ("sqrt", "abs", "sin", "cos"):
+            arg = rhs["radicand" if kind == "sqrt" else "argument"]
+            if solid_weight(arg) > 512:
+                raise Unsupported("solid")
+            poly = solid_polynomial(builder.build(arg), axes[:2])
+            if not poly.is_ground:
+                fn = sp.sqrt if kind == "sqrt" else FUNCTIONS[kind]
+                return axes[2] - fn(poly.as_expr()), (kind, poly)
+    if solid_weight(node) > 512:
+        raise Unsupported("solid")
+    return solid_polynomial(builder.build(node), axes).as_expr(), None
+
+def solid_levels(kind, poly, h, bounds):
+    if kind in ("sqrt", "abs"):
+        if h.is_negative:
+            return []
+        if not h.is_nonnegative:
+            raise Unsupported("solid")
+        return [h*h] if kind == "sqrt" else list({h, -h})
+    # A linear phase on a rectangle reaches its extrema at its corners.
+    # Bound the number of periods before asking solveset for all levels.
+    if poly.total_degree() != 1:
+        raise Unsupported("solid")
+    x, y = poly.gens
+    values = [poly.as_expr().subs({x: sp.Rational(str(u)), y: sp.Rational(str(v))})
+              for u in bounds[:2] for v in bounds[2:4]]
+    lo, hi = sp.floor(min(values)), sp.ceiling(max(values))
+    if hi - lo > 100:
+        raise Unsupported("solid")
+    t = sp.Dummy(real=True)
+    roots = sp.solveset(FUNCTIONS[kind](t) - h, t, domain=sp.Interval(lo, hi))
+    if roots is sp.S.EmptySet:
+        return []
+    if not isinstance(roots, sp.FiniteSet):
+        raise Unsupported("solid")
+    return list(roots)
+
+def solid_systems(group, axes, bounds):
+    normal = [expr for expr, outer in group if outer is None]
+    graphs = [outer for _, outer in group if outer is not None]
+    if not graphs:
+        return [normal]
+    z = axes[2]
+    if len(graphs) != 1:
+        raise Unsupported("solid")
+    kind, poly = graphs[0]
+    for expr in normal:
+        if expr.free_symbols == {z} and expr.diff(z) == 1:
+            h = -expr.subs(z, 0)
+            return [normal + [poly.as_expr() - root] for root in solid_levels(kind, poly, h, bounds)]
+    raise Unsupported("solid")
+
 def plot_intersections(builder, request, exprs, variables):
     bounds = request["bounds"]
     axes = tuple(variables)
@@ -164,11 +238,9 @@ def plot_intersections(builder, request, exprs, variables):
         equations = {}
         for i, node in enumerate(exprs):
             try:
-                if solid_weight(node) <= 512:
-                    expr = builder.build(node)
-                    poly = solid_polynomial(expr, axes)
-                    if not poly.is_ground:
-                        equations[i] = poly.as_expr()
+                expr, outer = solid_equation(builder, node, axes)
+                if expr.free_symbols:
+                    equations[i] = (expr, outer)
             except (Unsupported, sp.polys.polyerrors.BasePolynomialError, ArithmeticError, ValueError):
                 continue
         builder.decimals = False  # decimal inputs were built as exact rationals
@@ -178,8 +250,11 @@ def plot_intersections(builder, request, exprs, variables):
                     return
                 group = [equations[i] for i in items]
                 try:
-                    found, curves = solid_solve(builder, group, axes, axes, bounds)
-                    points = solid_points(builder, found, group, axes, bounds)
+                    points, curves = [], []
+                    for system in solid_systems(group, axes, bounds):
+                        found, paths = solid_solve(builder, system, axes, axes, bounds)
+                        points.extend(solid_points(builder, found, [expr for expr, _ in group], axes, bounds))
+                        curves.extend(paths)
                     cuts.append({"items": items, "points": points, "curves": curves if count == 2 else []})
                 except (Unsupported, sp.polys.polyerrors.BasePolynomialError, ArithmeticError, ValueError, NotImplementedError):
                     continue

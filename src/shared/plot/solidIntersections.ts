@@ -249,6 +249,12 @@ export function solidIntersections(scene: SolidScene, exact?: SymbolicCut[]): So
   const { triangles, triangleItem } = scene
   const { result, group, mark, drawn, solved, exactPairs } = collectSolutions(scene, exact ?? [])
   const { segments, points } = result
+  if (exact) {
+    // A small or restricted surface may produce no triangles at all. It still
+    // needs the approximation warning unless its pairs have all been solved.
+    const count = new Set(scene.surfaceGroup.filter(i => i >= 0)).size
+    if (exactPairs.length < count * (count - 1) / 2) result.numerical = true
+  }
   const items = new Set(triangleItem)
   if (items.size > 128 || points.length + segments.length >= LIMIT) return { ...result, limited: true }
   const available = [...new Set(Array.from(items, group))]

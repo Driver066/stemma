@@ -1,4 +1,4 @@
-import type { SymbolicCut, SymbolicRequest } from '../../../shared/symbolic'
+import type { SymbolicAnswer, SymbolicRequest } from '../../../shared/symbolic'
 import type { PlotSpec } from '../../../shared/plot/read'
 import type { SolidScene } from '../../../shared/plot/solid'
 import { solidExactRequest } from '../../../shared/plot/solidExact'
@@ -10,18 +10,17 @@ import katex from '../katex'
 
 // Share the same calculation across widgets, including a slider's writeback.
 // A failure (missing Python, timeout, etc.) must be retryable on the next visit.
-const answers = new Map<string, Promise<SymbolicCut[]>>()
-function solve(request: SymbolicRequest, python: string): Promise<SymbolicCut[]> {
+const answers = new Map<string, Promise<SymbolicAnswer>>()
+function solve(request: SymbolicRequest, python: string): Promise<SymbolicAnswer> {
   const key = JSON.stringify([python, request])
   const known = answers.get(key)
   if (known) return known
   const answer = window.stemma.formulas.symbolic(request)
-    .then(reply => reply.ok ? reply.cuts ?? [] : [])
-    .catch((): SymbolicCut[] => [])
+    .catch((): SymbolicAnswer => ({ ok: false }))
   answers.set(key, answer)
   if (answers.size > 12) answers.delete(answers.keys().next().value as string)
-  void answer.then(cuts => {
-    if (!cuts.length && answers.get(key) === answer) answers.delete(key)
+  void answer.then(reply => {
+    if ((!reply.ok || !reply.cuts?.length) && answers.get(key) === answer) answers.delete(key)
   })
   return answer
 }
@@ -56,13 +55,14 @@ export function solidSolutions(spec: PlotSpec, repaint: () => void) {
     status.textContent = ''
   }
 
-  const display = (cuts: SolidIntersections, mode: 'preview' | 'pending' | 'numeric' | 'exact'): void => {
+  const display = (cuts: SolidIntersections, mode: 'preview' | 'pending' | 'numeric' | 'exact', unavailable = false): void => {
     const estimated = mode === 'numeric' || mode === 'preview'
     const empty = !cuts.segments.length && !cuts.points.length
     const hints: string[] = []
     if (mode === 'pending') hints.push(t('plot.solvingIntersections'))
     else if (cuts.limited) hints.push(t('plot.intersectionLimit'))
     else if (empty && mode !== 'preview') hints.push(t('plot.noIntersections'))
+    if (unavailable) hints.push(t('plot.noSympyIntersections'))
     if (estimated) hints.push(t('plot.meshIntersections'))
     else if (cuts.numerical && mode === 'exact') hints.push(t('plot.mixedIntersections'))
     const message = hints.join(' · ')
@@ -105,14 +105,14 @@ export function solidSolutions(spec: PlotSpec, repaint: () => void) {
     display(geometry, 'pending')
     // The live preview changes on every keystroke. Only solve a settled equation.
     timer = window.setTimeout(async () => {
-      const cuts = await solve(exact.request, python)
+      const reply = await solve(exact.request, python)
       if (revision !== id || !geometry || !element.isConnected) return
-      if (cuts.length) {
-        const groups = cuts.map(cut => ({ ...cut, items: cut.items.map(i => exact.items[i]) }))
+      if (reply.ok && reply.cuts?.length) {
+        const groups = reply.cuts.map(cut => ({ ...cut, items: cut.items.map(i => exact.items[i]) }))
         geometry = solidIntersections(scene, groups)
         display(geometry, 'exact')
         repaint()
-      } else display(geometry, 'numeric')
+      } else display(geometry, 'numeric', !reply.ok && !!(reply.noPython || reply.missing))
     }, 160)
     return geometry
   }

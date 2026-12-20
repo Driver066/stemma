@@ -96,6 +96,8 @@ test('finds a tangent missed by the mesh, snaps to it and updates the exact solu
   expect(await readFile('Space.md')).toBe(text)
 
   const slider = plot().getByRole('slider')
+  const sliderOffset = () => slider.evaluate(el => el.getBoundingClientRect().top - el.closest('.cm-plot')!.getBoundingClientRect().top)
+  const offset = await sliderOffset()
   await slider.press('ArrowRight')
   await expect(row).toContainText('Exact curve', { timeout: 10000 })
   await expect(row.locator('.katex')).toBeVisible()
@@ -103,6 +105,7 @@ test('finds a tangent missed by the mesh, snaps to it and updates the exact solu
   await slider.press('ArrowLeft')
   await expect(result).toContainText('No intersections detected', { timeout: 10000 })
   await expect(row).toHaveCount(0)
+  expect(await sliderOffset()).toBeCloseTo(offset, 0)
 })
 
 test('keeps mesh intersections usable when Python is unavailable', async () => {
@@ -110,6 +113,7 @@ test('keeps mesh intersections usable when Python is unavailable', async () => {
   const text = await open('z = x\nz = -x')
   await plot().locator('.cm-plot-intersections').click()
   await expect(plot().locator('.cm-plot-intersection-results')).toHaveAttribute('data-mode', 'numeric', { timeout: 10000 })
+  await expect(plot().locator('.cm-plot-intersection-status')).toContainText('can miss tangencies')
   await nearCentre()
   await expect(plot().locator('.cm-plot-readout')).toContainText('Intersection curve')
   await expect(plot().locator('.cm-plot-solution')).toHaveCount(0)
@@ -118,7 +122,7 @@ test('keeps mesh intersections usable when Python is unavailable', async () => {
 
 test('keeps an exact line of contact alongside numerical curves from an unsupported surface', async () => {
   await usePython(sympyPython())
-  await open('z = (x-1/3)^2\nz = 0\nz = \\sin y')
+  await open('z = (x-1/3)^2\nz = 0\nz = \\sin y + x')
   await plot().locator('.cm-plot-intersections').click()
   const result = plot().locator('.cm-plot-intersection-results')
   await expect(result).toHaveAttribute('data-mode', 'mixed', { timeout: 15000 })

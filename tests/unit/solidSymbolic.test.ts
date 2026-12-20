@@ -59,6 +59,30 @@ describe('exact intersections of surfaces', () => {
     expect(cuts[3].points.map(point => point.at[1]).sort((a, b) => a - b)).toEqual([-Math.SQRT2, Math.SQRT2])
   }, 60_000)
 
+  it('preserves the sign of a hemisphere when cutting it at a height', async () => {
+    const graph = 'z=\\sqrt{1-(x-1/3)^2-y^2}\nz='
+    const [top] = await askSolid(graph + '1')
+    expect(top.points.map(p => p.at)).toEqual([[1/3, 0, 1]])
+    const [bottom] = await askSolid(graph + '-1')
+    expect(bottom).toMatchObject({ points: [], curves: [] })
+    const [rim] = await askSolid(graph + '0')
+    expect(rim.curves).toHaveLength(1)
+  }, 60_000)
+
+  it('finds all tangent lines of a sine wave within the box', async () => {
+    const [cut] = await askSolid('z = \\sin x\nz = 1', [-5, 5, -1, 1, -2, 2])
+    const xs = cut.curves.map(c => c.paths[0][0][0]).sort((a, b) => a - b)
+    expect(xs).toEqual([-3 * Math.PI / 2, Math.PI / 2])
+    expect(cut.curves.every(c => c.latex.includes('\\pi'))).toBe(true)
+    expect(await askSolid('z = \\cos(10000x)\nz = 1')).toEqual([])
+  }, 60_000)
+
+  it('keeps every real branch of a quartic section with a repeated root', async () => {
+    const [cut] = await askSolid('z=(x-1/3)^2(x^2-1)\nz=0', [-2, 2, -1, 1, -2, 2])
+    const xs = cut.curves.map(c => c.paths[0][0][0]).sort((a, b) => a - b)
+    expect(xs).toEqual([-1, 1/3, 1])
+  }, 60_000)
+
   it('does not replace an unsolved group with a false empty answer', async () => {
     const cuts = await askSolid('z=x^3+y^2\nz=0\nz=x')
     expect(cuts.map(cut => cut.items)).toEqual([[1, 2], [0, 1, 2]])

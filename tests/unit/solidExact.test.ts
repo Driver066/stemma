@@ -48,10 +48,10 @@ describe('preparing exact intersections', () => {
   })
 
   it('leaves clipped surfaces, patches, regions and unsupported equations to the mesh', () => {
-    const { items } = requestFor('z = x^2, x > 0\nz = 1\n(u,v,u v)\nz = \\sin x\nx^2+y^2+z^2 = 4\nx^2+y^2+z^2 < 1')!
+    const { items } = requestFor('z = x^2, x > 0\nz = 1\n(u,v,u v)\nz = \\sin x + y\nx^2+y^2+z^2 = 4\nx^2+y^2+z^2 < 1')!
     expect(items).toEqual([1, 4])
     expect(requestFor('z = x/x\nz = 1')).toBeNull()
-    expect(requestFor('z = \\sqrt{x}\nz = 0')).toBeNull()
+    expect(requestFor('z = \\sqrt{x} + y\nz = 0')).toBeNull()
     expect(requestFor('z = x/0\nz = 2')).toBeNull()
   })
 

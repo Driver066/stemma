@@ -37,6 +37,28 @@ describe('exact conic sections of plotted surfaces', () => {
     expect(samples.every(([x, y, z]) => x >= 0.333 && x <= 0.334 && y > 0 && z === 0 && Math.abs(x * x + 4 * y * y - 1) < 1e-10)).toBe(true)
   }, 60_000)
 
+  it('retains single points where a curve grazes a face or only touches a corner of the box', async () => {
+    const [edge] = await askSolid('z=x^2+y^2\nz=1', [1, 2, -1, 1, 0, 2])
+    expect(edge.points.map(p => p.at)).toEqual([[1, 0, 1]])
+    const section = (expr: string) => askSolid('z = 0\nz = ' + expr, [-1, 1, -1, 1, -1, 1])
+    for (const [expr, at] of [
+      ['(x-2)^2 + y^2 - 1', [1, 0, 0]],
+      ['x + y - 2', [1, 1, 0]],
+      ['x^2 + (y-2)^2 - 1', [0, 1, 0]],
+      ['(x-1/3)^2 + y + 1', [1 / 3, -1, 0]]
+    ] as const) {
+      const [cut] = await section(expr)
+      expect(cut.curves).toEqual([])
+      expect(cut.points.map(p => p.at)).toEqual([at])
+    }
+  }, 60_000)
+
+  it('does not mark the endpoints of a visible semicircle as isolated contacts', async () => {
+    const [cut] = await askSolid('z = 0\nz = x^2 + y^2 - 1', [0, 1, -1, 1, -1, 1])
+    expect(cut.curves).toHaveLength(1)
+    expect(cut.points).toEqual([])
+  }, 60_000)
+
   it('keeps disjoint visible pieces of a parabola when its vertex is outside the box', async () => {
     const [cut] = await askSolid('z = x^2\nz = y', [-3, 3, 1, 4, 0, 3])
     const paths = cut.curves.flatMap(c => c.paths)

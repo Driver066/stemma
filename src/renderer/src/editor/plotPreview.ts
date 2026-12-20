@@ -703,11 +703,12 @@ class PlotWidget extends WidgetType {
       if ((event.target as HTMLElement).closest('button')) return
       editAt(view, this.block)
     })
-    root.append(figure, tools, reset, solutions.element)
+    root.append(figure, tools, reset)
     paint()
 
     if (spec.params.length > 0) root.append(this.sliders(view, spec, values, changed, prefs).box)
-    root.append(notes.element, details.element, this.actions(view, spec))
+    // Results can grow from a hint to several rows. Keep the controls still.
+    root.append(solutions.element, notes.element, details.element, this.actions(view, spec))
     plotOptions(root, prefs, refreshOptions)
   }
 

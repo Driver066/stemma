@@ -1,7 +1,7 @@
 /** Part of the SymPy bridge. Algebra is exact up to the point where a curve
  * has to be clipped to the display box and drawn as a path. */
 export const SOLID_CONICS = String.raw`
-def solid_paths(coords, t, bounds, arc=False, pole=False):
+def solid_paths(coords, t, bounds, points, seams=None, pole=False):
     """Clip a rational parametrization at the six box faces before sampling.
     Each unbounded end goes to infinity, so is outside the box. An ellipse
     uses two bounded half-angle charts instead, each on [-1, 1]."""
@@ -24,7 +24,9 @@ def solid_paths(coords, t, bounds, arc=False, pole=False):
 
     # Roots of numerator - face * denominator partition the parameter into
     # intervals wholly inside or wholly outside. Isolate real roots only.
+    arc = seams is not None
     cuts = {-1., 1.} if arc else ({0.} if pole else set())
+    faces = {}
     terms = []
     for i, coord in enumerate(coords):
         numerator, denominator = sp.fraction(sp.cancel(coord))
@@ -33,6 +35,7 @@ def solid_paths(coords, t, bounds, arc=False, pole=False):
             p = sp.Poly(numerator - sp.Rational(str(face)) * denominator, t)
             if p.is_ground:
                 continue
+            exact = p
             # Keep rational faces exact. Approximate radicals for clipping
             # only, never for the symbolic classification of a tangency.
             if not (p.domain.is_ZZ or p.domain.is_QQ):
@@ -41,6 +44,7 @@ def solid_paths(coords, t, bounds, arc=False, pole=False):
                 s = float((a + b) / 2)
                 if not arc or -1 < s < 1:
                     cuts.add(s)
+                    faces[s] = exact
 
     def sample(s):
         return [evaluate(n, s) / evaluate(d, s) for n, d in terms]
@@ -56,6 +60,26 @@ def solid_paths(coords, t, bounds, arc=False, pole=False):
                 visible[-1][1] = b
             else:
                 visible.append([a, b])
+    # A curve can graze a box face or meet just a corner. Recover the
+    # parameter exactly only for cuts with no adjacent visible interval.
+    for s in cuts:
+        if (pole and s == 0) or any(a <= s <= b for a, b in visible):
+            continue
+        if any(c < bounds[2*i] - 1e-10 or c > bounds[2*i+1] + 1e-10 for i, c in enumerate(sample(s))):
+            continue
+        if arc and abs(s) == 1:
+            # At a shared endpoint both half-charts must agree it is isolated.
+            if s not in seams:
+                seams.add(s)
+                continue
+            root = sp.Integer(s)
+        else:
+            roots = sp.roots(faces[s], cubics=False, quartics=False)
+            near = [r for r in roots if r.is_real and math.isclose(float(r), s, rel_tol=1e-12, abs_tol=1e-12)]
+            if len(near) != 1:
+                raise Unsupported("solid")
+            root = near[0]
+        points.append(tuple(c.subs(t, root) for c in coords))
     paths = []
     straight = all(len(n) <= 2 and len(d) == 1 for n, d in terms)
     for a, b in visible:
@@ -97,13 +121,13 @@ def solid_conic(builder, expr, variables, lift, bounds):
         xyz = tuple(sp.expand(c) for c in at(x, y))
         if arc:
             # Rational half-angle substitution on the right and left halves.
-            paths = []
+            paths, seams = [], set()
             for sign in (1, -1):
                 half = {sp.cos(t): sign*(1-t*t)/(1+t*t), sp.sin(t): 2*t/(1+t*t)}
-                paths.extend(solid_paths([c.xreplace(half) for c in xyz], t, bounds, arc=True))
+                paths.extend(solid_paths([c.xreplace(half) for c in xyz], t, bounds, points, seams))
             xyz = tuple(sp.trigsimp(c) for c in xyz)
         else:
-            paths = solid_paths(xyz, t, bounds, pole=pole)
+            paths = solid_paths(xyz, t, bounds, points, pole=pole)
         if paths:
             latex = r"(x,y,z)=\left(" + ", ".join(builder.latex(c) for c in xyz) + r"\right)"
             if pole:
