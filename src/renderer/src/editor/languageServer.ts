@@ -142,7 +142,8 @@ const fromServer = new WeakSet<Diagnostic>()
 function marksNow(state: EditorState, keep: (diagnostic: Diagnostic) => boolean): Diagnostic[] {
   const found: Diagnostic[] = []
   forEachDiagnostic(state, (diagnostic, from, to) => {
-    if (keep(diagnostic)) found.push({ ...diagnostic, from, to })
+    // An open lint card's actions refer to the original diagnostic by identity.
+    if (keep(diagnostic)) found.push(diagnostic.from === from && diagnostic.to === to ? diagnostic : { ...diagnostic, from, to })
   })
   return found
 }

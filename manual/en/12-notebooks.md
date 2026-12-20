@@ -48,6 +48,8 @@ Point at a function call to see equations in its documentation before running an
 
 Code cells are read by pyright as one file, so a cell completes names that other cells define, along with libraries, and shows documentation, parameters, errors and definitions as a Python file does ([Running code](11-running-code.md)). Lines such as `%matplotlib inline` and `!pip install` are left out.
 
+The [English spelling check](08-checking.md#english-spelling-and-grammar) covers comments too. Type `# The avergae speed` in a code cell or in a Python code block inside a text cell. Both mark `avergae`. Click the entry in the Problems panel to go to that cell.
+
 ## Outline
 
 The Outline view of the left sidebar lists the notebook's headings and code cells; click one to go to its cell, see [Outline](16-organizing.md#notebooks-and-pdfs).

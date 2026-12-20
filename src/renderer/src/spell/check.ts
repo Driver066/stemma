@@ -1,6 +1,6 @@
 import type { EditorState } from '@codemirror/state'
 import { findingsOf } from '../../../shared/spell/prose'
-import type { ProsePiece, SpellFinding, SpellOptions } from '../../../shared/spell/prose'
+import type { SpellFinding, SpellOptions } from '../../../shared/spell/prose'
 import type { Settings } from '../../../shared/settings'
 import { harperConfig, lintTexts } from './harper'
 import { codePieces, notePieces } from './pieces'
@@ -19,30 +19,28 @@ export function spellEnabled(target: SpellTarget, settings: SpellSettings): bool
   return settings.spellCheck && settings.spellCheckCode
 }
 
-function optionsFor(target: SpellTarget, settings: SpellSettings, known?: Set<string>): SpellOptions {
+function optionsFor(target: SpellTarget, settings: SpellSettings): SpellOptions {
   return {
     spelling: settings.spellCheck,
     // Comments are checked for spelling alone: they are seldom whole sentences.
     grammar: target === 'note' && settings.grammarCheck,
     words: new Set(settings.spellWords),
-    rulesOff: new Set(settings.grammarRulesOff),
-    known
+    rulesOff: new Set(settings.grammarRulesOff)
   }
 }
 
 /** The spelling and grammar findings in a state's document. */
 export async function findSpelling(state: EditorState, target: SpellTarget, settings: SpellSettings): Promise<SpellFinding[]> {
   if (!spellEnabled(target, settings)) return []
-  let pieces: ProsePiece[]
-  let known: Set<string> | undefined
-  if (target === 'note') pieces = notePieces(state)
-  else ({ pieces, known } = codePieces(state, target))
+  const pieces = target === 'note'
+    ? notePieces(state, settings.spellCheck && settings.spellCheckCode)
+    : codePieces(state, target)
   if (pieces.length === 0) return []
   const lints = await lintTexts(
     pieces.map((piece) => piece.text),
     harperConfig(settings)
   )
-  const options = optionsFor(target, settings, known)
+  const options = optionsFor(target, settings)
   return pieces.flatMap((piece, index) =>
     findingsOf(piece, state.doc.sliceString(piece.from, piece.from + piece.text.length), lints[index] ?? [], options)
   )

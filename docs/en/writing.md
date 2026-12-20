@@ -75,7 +75,7 @@ The **Timer** tab of the right sidebar (View > Timer) has three timers that can 
 ![The Problems panel listing a step that is wrong, a misspelled word, a unit mismatch and an unbalanced equation in a homework note](../images/en/problems.png)
 
 - The **Problems** panel lists what every check has found, in the file in front or in every open file: wrong steps and units, unbalanced equations, English spelling and grammar, what the Python and C++ language servers find, and LaTeX build errors. Click one to go there.
-- **English spelling and grammar** are checked on your computer with Harper, nothing sent anywhere. Formulas, code, links and Chinese are left alone, and about 1,750 words of science are known from the start.
+- **English spelling and grammar** are checked on your computer with Harper, nothing sent anywhere. Stemma recognizes about 1,750 scientific terms and checks spelling in Python and C/C++ code comments. It skips formulas, inline code, links and Chinese.
 - **Export to PDF** says so before you hand in a note that still has errors.
 
 ## The scratchpad and drawing

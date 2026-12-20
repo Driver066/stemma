@@ -48,6 +48,8 @@ Matplotlib 自带的字体没有中文（日文、韩文也没有），会画成
 
 代码单元格由 pyright 当成一个文件来读，所以一个单元格能补全其他单元格定义的名字和库里的名字，也像 Python 文件一样显示文档、参数、错误和定义（见[运行代码](11-running-code.md)）。`%matplotlib inline`、`!pip install` 这类行会被跳过。
 
+[英文拼写检查](08-checking.md#英文拼写和语法)也会检查注释。在代码单元格里写 `# The avergae speed`，或在文字单元格的 Python 代码块里写同一句，都会标出 `avergae`。点「问题」面板里的条目可跳到对应单元格。
+
 ## 大纲
 
 左侧栏的「大纲」页列出这个 Notebook 的标题和代码单元格，点一项就跳到那个单元格，见[大纲](16-organizing.md#notebook-和-pdf)。

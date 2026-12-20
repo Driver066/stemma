@@ -80,5 +80,16 @@ This experment shows how the pendulum swings.
 > [!exercise] Add to the dictionary %%setting-has spellWords decsent%%
 > In [[Spelling and grammar sample]], right-click "decsent" > Add "decsent" to Dictionary. You can find it under Settings > Spelling and grammar > My dictionary. Delete that line to remove the word.
 
+> [!exercise] Fix a comment in a code block %%has # Calculate the average using mean(values)%%
+> Use the suggestion on the red underline to change "avergae" to "average" in the comment below. Keep the call to `mean(values)` as it is.
+
+```python
+from statistics import mean
+
+values = [1, 2, 3]
+# Calculate the avergae using mean(values)
+print(mean(values))
+```
+
 > [!exercise] Spelling in code comments %%opened spelling_sample.py%%
 > Open [[spelling_sample.py]]: "windw" and "lastt" in its comments are marked, but "averge", used as a name in the code, is not.
