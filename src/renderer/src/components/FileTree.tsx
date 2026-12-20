@@ -502,7 +502,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
             }}
             onDragStart={(event) => {
               dragged.current = topLevel(targets(entry))
-              // Moved within the tree; dropped into a note, it becomes a link.
+              // Within the tree this moves entries. The workspace can open or link a file.
               event.dataTransfer.effectAllowed = 'copyMove'
               event.dataTransfer.setData('text/plain', entry.name)
               if (entry.kind === 'file') event.dataTransfer.setData(WORKSPACE_PATH_TYPE, entry.path)

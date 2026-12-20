@@ -10,7 +10,7 @@ The drawing board is Excalidraw, built in: a hand-drawn style whiteboard, handy 
 > 1. Open [[Drawing practice]]: its `![[Free body.excalidraw]]` shows as a picture.
 > 2. Point at the picture and click Edit at its top right: the drawing opens beside the note. Change something, go back to the note, and the picture has changed too.
 > 3. On an empty line of the note choose Markdown > Code, Tables, Dividers and Drawings > New Drawing…: a new, empty drawing is made in the attachment folder, embedded at the cursor and opened beside the note.
-> 4. Dragging a drawing from the file tree into a note embeds it too. `![[Free body.excalidraw|300]]` keeps the picture 300 pixels wide.
+> 4. With “Drag files to open tabs and splits” turned off in Settings > General > Files and links, drag a drawing from the file tree into the note to embed it. `![[Free body.excalidraw|300]]` keeps the picture 300 pixels wide.
 
 > [!example] Working with Obsidian
 > 1. Open [[Lever (Obsidian).excalidraw.md]]: it is in the format of Obsidian's Excalidraw plugin, and Stemma opens it as a drawing, not as a note.

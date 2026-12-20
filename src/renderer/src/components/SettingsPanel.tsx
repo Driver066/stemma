@@ -356,6 +356,13 @@ function GeneralSettings() {
       </Group>
       <SavingSettings />
       <Group title={t('settings.group.files')}>
+        <Setting label={t('settings.openOnFileDrop')} hint={t('settings.openOnFileDrop.hint')}>
+          <Switch
+            label={t('settings.openOnFileDrop')}
+            checked={settings.openOnFileDrop}
+            onChange={(openOnFileDrop) => void updateSettings({ openOnFileDrop })}
+          />
+        </Setting>
         <Setting label={t('settings.updateLinks')} hint={t('settings.updateLinks.hint')}>
           <Switch
             label={t('settings.updateLinks')}

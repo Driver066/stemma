@@ -52,8 +52,8 @@ export type ExerciseCheck =
 
 export type CheckKind = ExerciseCheck['kind']
 
-// Link and file preview exercises name the file as well as the action.
-export const LINK_EVENTS = ['link:here', 'link:tab', 'link:backlink', 'tab:preview', 'links:preview', 'tree:preview'] as const
+// Link, preview and file drop exercises name the file as well as the action.
+export const LINK_EVENTS = ['link:here', 'link:tab', 'link:backlink', 'tab:preview', 'links:preview', 'tree:preview', 'tree:tab', 'tree:split'] as const
 
 /** The events the app tells the exercises about, for `event` checks. */
 export const EXERCISE_EVENTS: readonly string[] = [

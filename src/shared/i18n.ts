@@ -912,6 +912,9 @@ const en = {
   'quickOpen.recent': 'Recent',
   'quickOpen.excluded': '{count} left out',
   'quickOpen.excludeSettings': 'Leave out folders…',
+  'settings.openOnFileDrop': 'Drag files to open tabs and splits',
+  'settings.openOnFileDrop.hint':
+    'Drag a file from the file tree to the center of a pane to open a tab, or to an edge to split the pane. Turn this off to insert links when you drop files into notes.',
   'settings.updateLinks': 'Update links when a file moves',
   'settings.updateLinks.hint':
     'Renaming or moving a file changes the links to it in your notes, so that they keep working.',
@@ -3599,6 +3602,8 @@ const zhCN: Record<MessageKey, string> = {
   'preview.equation': '公式 {number}',
   'preview.noLabel': '这篇笔记里没有公式带标签“{label}”。给要引用的公式加上 \\label{{label}}。',
   'preview.noDefinition': '脚注 [^{label}] 还没有内容。在单独一行写“[^{label}]: 内容”。',
+  'settings.openOnFileDrop': '拖动文件打开标签页或分屏',
+  'settings.openOnFileDrop.hint': '从文件树拖到编辑区中间，在该区打开标签页。拖到上、下、左、右边缘，向对应方向分屏。关闭后，拖到笔记正文会插入引用链接。',
   'settings.updateLinks': '移动文件时更新链接',
   'settings.updateLinks.hint': '重命名或移动文件时，笔记里指向它的链接会跟着改，保持有效。',
   'settings.language': '语言',
