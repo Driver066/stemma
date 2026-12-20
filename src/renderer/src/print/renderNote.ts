@@ -11,6 +11,8 @@ import { isDrawing } from '../../../shared/drawing'
 import { imageSize, isImage, isStructureFile, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import { isSmilesFence, readSmilesBlock } from '../../../shared/chemistry/smiles'
 import { chemBlockHtml, chemBlockKind } from '../chemistry/chemBlocks'
+import { labFence, readLab } from '../../../shared/lab/session'
+import { labMarkdown } from '../../../shared/lab/report'
 import type { WikiLink } from '../../../shared/links'
 import { formatOf, noteParser, withoutHidden } from '../../../shared/noteMarkdown'
 import type { FormatTag } from '../../../shared/noteMarkdown'
@@ -237,6 +239,16 @@ function chemFigure(info: string, source: string, translate: Translate): string 
 
 const english = createTranslator('en')
 
+/** Print reproducible readings rather than the internal JSON. Feed only
+ * validated numeric rows and translated labels through the table parser. */
+function labFigure(token: Token, t: Translate): string | null {
+  const kind = labFence(token.info)
+  const lab = kind && readLab(kind, token.content)
+  if (!lab) return null
+  const rows = lab.records.length ? lab.records : [lab.setup]
+  return `<div class="lab-report">${noteParser().render(labMarkdown(rows, t))}</div>\n`
+}
+
 // ------------------------------------------------------------------ Setup
 
 export function renderNote(text: string, context: RenderContext): string {
@@ -253,6 +265,7 @@ export function renderNote(text: string, context: RenderContext): string {
     (isDiagramFence(tokens[index].info) ? `<figure class="diagram-figure">${diagramHtml(readDiagram(tokens[index].content), (latex) => tex(latex, false))}</figure>\n` : null) ??
     (isSmilesFence(tokens[index].info) ? smilesFigure(tokens[index].content) : null) ??
     chemFigure(tokens[index].info, tokens[index].content, context.translate ?? english) ??
+    labFigure(tokens[index], context.translate ?? english) ??
     defaultFence(tokens, index, options, env, self)
   // Display math is numbered in the order the note has it, as the editor
   // numbers it (equations.ts). The note is parsed below, once links are

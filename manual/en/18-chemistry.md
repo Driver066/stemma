@@ -1,5 +1,7 @@
 # Chemistry
 
+To control a burette, watch an indicator change color and record pH in your notes, see [acid–base titration](26-labs.md#acidbase-titration).
+
 Chemical formulas and equations are written the way mhchem writes them: inside `\ce{…}` in math. Notes, exported PDFs and exported LaTeX all typeset them.
 
 ## Writing formulas and equations

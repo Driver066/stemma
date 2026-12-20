@@ -68,6 +68,7 @@ export async function exportTex(path: string | null, { build = false }: { build?
       }
       const made = pictures.all ?? pictures.solid
       return noteToTex(note.content, using, {
+        translate: t,
         notePath: path,
         files,
         calloutTitle: defaultTitle,

@@ -8,6 +8,12 @@ import { blocksOf, lineOfSubpath } from '../../src/shared/links'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 import { SHORTCUTS } from '../../src/shared/shortcuts'
 import { isNotebookAction } from '../../src/shared/languageMenu'
+import { preset } from '../../src/shared/lab/circuit'
+import { pendulum } from '../../src/shared/lab/pendulum'
+import { titration } from '../../src/shared/lab/titration'
+import { writeLab } from '../../src/shared/lab/session'
+import { labMarkdown } from '../../src/shared/lab/report'
+import { createTranslator } from '../../src/shared/i18n'
 
 /**
  * The exercises of the sandbox: every check can be read and names
@@ -70,6 +76,17 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     }
     return { note, text, exercises, check }
   }
+
+  it('recognizes actual lab records and the exported readings', async () => {
+    const { check } = await practice('31')
+    const circuit = preset('simple')
+    circuit.parts[3].value = 200
+    for (const [i, setup] of [pendulum, circuit, { ...titration, added: 25 }].entries()) {
+      expect(check(i, {}, writeLab({ setup, records: [] }))).toBe(false)
+      expect(check(i, {}, writeLab({ setup, records: [setup] }))).toBe(true)
+    }
+    expect(check(3, {}, labMarkdown([pendulum], createTranslator(language)))).toBe(true)
+  })
 
   it('accepts both plain and raw docstrings for the rectangle exercises', async () => {
     const { check, note, exercises } = await practice('10')

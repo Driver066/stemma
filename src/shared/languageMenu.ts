@@ -3,6 +3,7 @@ import {
   BACKGROUND_ENTRIES,
   MORE_STYLES,
   CHEMISTRY_ENTRIES,
+  LAB_ENTRIES,
   NOTE_CHEMISTRY_ENTRIES,
   CPP_TEMPLATES,
   describeEntry,
@@ -432,6 +433,7 @@ function markdownMenu({ t, locale, settings, context, platform }: MenuInput): Me
       ]
     },
     { kind: 'submenu', label: t('langMenu.chemistry'), items: inserts(NOTE_CHEMISTRY_ENTRIES, locale) },
+    { kind: 'submenu', label: t('lab.menu'), items: inserts(LAB_ENTRIES, locale) },
     item('insert-template', t('menu.insertTemplate')),
     item('cjk-spacing', t('menu.cjkSpacing')),
     SEPARATOR,

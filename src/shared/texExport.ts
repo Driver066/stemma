@@ -1,4 +1,8 @@
 import { labelsIn } from './equations'
+import { createTranslator } from './i18n'
+import type { Translate } from './i18n'
+import { labFence, readLab } from './lab/session'
+import { measurements } from './lab/report'
 import type { Token } from 'markdown-it'
 import { imageSize, isImage, resolveMarkdownAddress, resolveWikiTarget } from './links'
 import type { WikiLink } from './links'
@@ -84,6 +88,7 @@ const LISTINGS: Record<string, string> = {
 // ------------------------------------------------------------ Conversion
 
 export interface TexExportContext {
+  translate?: Translate
   /** The note's workspace path. The LaTeX file is written beside it. */
   notePath: string
   /** Every file of the workspace, for pictures and links. */
@@ -220,7 +225,25 @@ class Writer {
         return this.list(tokens, index, close)
       case 'blockquote_open':
         return this.quote(tokens, index, close)
-      case 'fence':
+      case 'fence': {
+        const kind = labFence(token.info)
+        if (kind) {
+          const data = readLab(kind, token.content)
+          if (data) {
+            const t = this.context.translate ?? createTranslator('en')
+            const title = t(`lab.${kind}`) + ' (' + t('lab.simulation') + ')'
+            const rows = data.records.length ? data.records : [data.setup]
+            // Wrap long rows and let large sets of measurements break across pages.
+            const field = (text: string) => escapeTex(text).replaceAll('θ₀', '$\\theta_0$')
+              .replaceAll('²', '$^2$').replaceAll('°', '$^\\circ$').replaceAll('Ω', '$\\Omega$')
+              .replaceAll('Δ', '$\\Delta$').replaceAll('ₐ', '$_a$').replaceAll('ₑ', '$_e$')
+            const lines = rows.map((s, i) => {
+              const { headers, values } = measurements(s, t)
+              return `${i + 1}. ` + headers.map((h, j) => field(h) + ' = ' + field(values[j])).join(', ')
+            })
+            return ['\\textbf{' + escapeTex(title) + '}', ...lines].join('\n\n')
+          }
+        }
         // A commutative diagram goes as it is written, for the tikz-cd package.
         if (isDiagramFence(token.info)) return this.diagram(token.content)
         if (isPlotFence(token.info)) {
@@ -228,6 +251,7 @@ class Writer {
           if (plot !== null) return plot
         }
         return this.code(token.content, token.info.trim().split(/\s+/)[0] ?? '')
+      }
       case 'code_block':
         return this.code(token.content, token.info.trim().split(/\s+/)[0] ?? '')
       case 'math_block':

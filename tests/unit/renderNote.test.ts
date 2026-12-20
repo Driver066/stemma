@@ -12,6 +12,14 @@ const context: RenderContext = {
 const render = (text: string): string => renderNote(text, context)
 
 describe('rendering a note for print', () => {
+  it('prints lab values as a labeled table and keeps unrecognized content readable', () => {
+    const html = render('```lab pendulum\n```\n')
+    expect(html).toContain('Simulated data')
+    expect(html).toContain('<table>')
+    expect(html).toContain('2.1529')
+    expect(render('```lab titration\n<bad>\n```\n')).toContain('&lt;bad&gt;')
+  })
+
   it('sets math with KaTeX, inline and in blocks, and leaves prices alone', () => {
     const html = render('Newton: $F = ma$, costs $5 and $10.\n\n$$\n\\int_0^1 x\\,dx\n$$\n')
     expect(html).toContain('<span class="katex">')
