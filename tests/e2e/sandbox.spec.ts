@@ -140,14 +140,22 @@ test('ends the terminals of the sandbox when it is left, and keeps those of the 
 
   await openSandbox()
   await menu('new-terminal')
-  await expect(page.locator('.output-panel .terminal-tab')).toHaveCount(2)
+  const tabs = page.locator('.output-panel .terminal-tab')
+  await expect(tabs).toHaveCount(2)
   const sandboxPid = path.join(path.dirname(workspace), 'sandbox.pid')
   await type(savePid(sandboxPid))
   const inSandbox = await pidOf(sandboxPid)
 
   await page.locator('.sandbox-badge').getByRole('button', { name: 'Leave' }).click()
+  await expect(treeItem('notes')).toBeVisible()
   await expect.poll(() => isRunning(inSandbox)).toBe(false)
   expect(isRunning(own)).toBe(true)
+
+  // Check that the original shell still accepts commands and let it finish
+  // before Electron shuts down the Windows terminal workers.
+  await tabs.first().getByRole('tab').click()
+  await type('exit')
+  await expect(tabs.first()).toHaveAttribute('data-exited', 'true', { timeout: 10000 })
 })
 
 test('refuses to open a folder inside the sandbox, which leaving it would delete', async () => {
