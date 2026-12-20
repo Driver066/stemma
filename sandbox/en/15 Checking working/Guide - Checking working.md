@@ -6,7 +6,7 @@ In a chain `a = b = c = d`, the first `=` states something and each `=` after it
 
 1. Open [[Homework sample]] and find the three marks in Problem 1. Two display formulas have a bar on the left. The inline momentum formula has a light red tint and a red wavy underline.
 2. Hover over the momentum formula to see which values make the two sides differ.
-3. Click the formula to show its source, hover over the wavy line and click **Ignore**. Stemma adds `%%nocheck%%` after the formula and skips it from then on.
+3. Click **Ignore** in the top right of the card. Stemma adds `%%nocheck%%` after the formula and skips it from then on.
 4. The step $\sqrt{x^2} = x$ is orange: it only holds for positive x. Click **Assume positive** and $x > 0$ goes into the problem's Given callout.
 
 Some ways physics working is often written are checked too: a value solved for after `\implies` is put back into the equation before it (with $v = \pm 4$, both signs must hold); a step whose sides both start with `\pm` is compared without it; and a function the section defines, worked out at a value with a unit, as $V(x_0) = 0\,\mathrm{J}$. [[Exercises - Checking working]] has one to try, Check a value solved for.
@@ -56,9 +56,9 @@ The **Problems** tab of the right sidebar (a circle with an exclamation mark; Ct
 Stemma also checks English spelling and grammar, on your computer with Harper and without going online: misspelled words get a red wavy line, grammar mistakes a blue one, and both are listed in the problems panel. Chinese is never checked, nor math, code or links. In a paragraph with Chinese in it, only the spelling of the English words is checked.
 
 12. Open [[Spelling and grammar sample]]: under the first heading, "experment" is red, and "has" and "a" are blue. In the paragraph with Chinese, only "decsent" is marked; the Chinese, Sylow and Noether are not. Nothing under "What is not checked" is marked, though its math, code and link hold misspellings. Under "Words of science", adjoint, Lipschitz, Sturm, indicial, monic, equalities, Thm, iff, RREF, det and the rest are not marked; only the slip "adjiont" is.
-13. Point at the red wavy line under "experment". The card has a matching red stripe on the left. Click "experiment" to fix the word.
+13. Point at the red wavy line under "experment". In the red Spelling card, compare the suggestions in context. Click the row with "experiment".
 14. Right-click "decsent": the menu starts with the suggestions, then Add "decsent" to Dictionary. Add it: the mark goes, here and in every note. Settings > Spelling and grammar > My dictionary now lists it; delete the line there to take it out again.
-15. Point at the blue wavy line under "has". The card has a matching blue stripe on the left and suggests "have". Click **Turn off this kind** to stop seeing these suggestions. To restore them, click Turn back on under Suggestions turned off in the same settings.
+15. Point at the blue wavy line under "has". The blue Grammar icon appears above the explanation and a preview of “has → have”. Click **Turn off this kind** to stop seeing these suggestions. To restore them, click Turn back on under Suggestions turned off in the same settings.
 16. Open `spelling_sample.py` in this folder: in its comments, "windw" and "lastt" are marked, but "averge" and "valuez" are not, since the code uses them as names; the string and the commented-out line of code are not checked.
 
 ## Turning it off

@@ -4,6 +4,7 @@ import type { Extension, Text } from '@codemirror/state'
 import { ViewPlugin } from '@codemirror/view'
 import type { EditorView } from '@codemirror/view'
 import type { TexProblem } from '../../../shared/latex'
+import { cardTooltips } from '../editor/diagnosticTooltips'
 import { getBuilds, subscribeBuilds } from './builds'
 
 /**
@@ -58,5 +59,5 @@ export function texDiagnostics(path: () => string): Extension {
       }
     }
   )
-  return [plugin, lintGutter()]
+  return [plugin, lintGutter({ tooltipFilter: cardTooltips })]
 }

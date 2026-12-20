@@ -43,6 +43,11 @@ export function quotePrefix(text: string): string {
   return /^[ \t]*(?:>[ \t]?)*/.exec(text)?.[0] ?? ''
 }
 
+/** Blank quote prefixes while preserving the offsets used by the checks. */
+export function mathSource(text: string): string {
+  return text.replace(/\n([ \t]*(?:>[ \t]?)+)/g, (_, prefix: string) => '\n' + ' '.repeat(prefix.length))
+}
+
 /** The math of a note, in order, with the section and callout each piece is in. */
 export function mathItems(state: EditorState): MathItem[] {
   const { doc } = state
@@ -72,10 +77,7 @@ export function mathItems(state: EditorState): MathItem[] {
       const marks = ref.node.getChildren('MathMark')
       if (marks.length !== 2) return false
       const from = marks[0].to
-      // Quote marks at the start of lines are blanked, so that offsets stay those of the note.
-      const latex = doc
-        .sliceString(from, marks[1].from)
-        .replace(/\n([ \t]*(?:>[ \t]?)+)/g, (_, prefix: string) => '\n' + ' '.repeat(prefix.length))
+      const latex = mathSource(doc.sliceString(from, marks[1].from))
       items.push({
         latex,
         from,

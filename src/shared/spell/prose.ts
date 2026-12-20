@@ -71,6 +71,8 @@ export interface SpellFinding {
   from: number
   to: number
   kind: SpellKind
+  category: string
+  nextWord?: string
   rule: string
   message: string
   suggestions: string[]
@@ -350,6 +352,8 @@ export function findingsOf(piece: ProsePiece, source: string, lints: readonly Ha
       from: piece.from + lint.start,
       to: piece.from + lint.end,
       kind,
+      category: lint.kind,
+      nextWord: lint.rule === 'AnA' ? /^\s+([A-Za-z][A-Za-z’'-]*)/.exec(source.slice(lint.end))?.[1] : undefined,
       rule: lint.rule,
       message: lint.message,
       suggestions: lint.suggestions.filter((suggestion, index, all) => suggestion !== text && all.indexOf(suggestion) === index).slice(0, 6),

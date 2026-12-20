@@ -121,7 +121,7 @@ const newSession = (): string => `nb-${Date.now().toString(36)}-${Math.random().
  * editor, and then A, B, M, Y, D D and Z act on cells.
  */
 export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: string }>) {
-  useLocale()
+  const locale = useLocale()
   const { path } = params
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' })
   const [saveState, setSaveState] = useState<SaveState>('saved')
@@ -202,6 +202,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     }, 800)
   }, [])
   useEffect(() => subscribeSettings(checkSpelling), [checkSpelling])
+  useEffect(() => checkSpelling(), [checkSpelling, locale])
 
   /** Changes the cells; `show` also draws them again, which typing in a cell does not need. */
   const resyncTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
