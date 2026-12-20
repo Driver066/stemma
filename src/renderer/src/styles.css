@@ -11091,6 +11091,8 @@ mark.links-match {
 }
 
 .theme-card {
+  /* Keep the hidden radio inside the scrolling card when it receives focus. */
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
