@@ -5,6 +5,8 @@ import { pendulum, period, swing } from '../../src/shared/lab/pendulum'
 import { aligned, dose, equivalent, pH, titration, transition } from '../../src/shared/lab/titration'
 import { initial, labFence, readLab, writeLab } from '../../src/shared/lab/session'
 import { labMarkdown } from '../../src/shared/lab/report'
+import { labKinds } from '../../src/shared/lab/catalog'
+import { LAB_ENTRIES } from '../../src/shared/formatting'
 
 describe('finite-amplitude simple pendulums', () => {
   it('uses the nonlinear period, including for negative angles', () => {
@@ -90,19 +92,38 @@ describe('local lab notes', () => {
   })
 
   it('round-trips each empty fence and its snapshots in both interface languages', () => {
-    for (const kind of ['pendulum', 'circuit', 'titration'] as const) {
+    expect(LAB_ENTRIES).toEqual(labKinds.map(kind => 'md.lab.' + kind))
+    for (const kind of labKinds) {
       const setup = initial(kind)
+      expect(setup.kind).toBe(kind)
       expect(labFence('lab ' + kind)).toBe(kind)
       expect(readLab(kind, '')).toEqual({ setup, records: [] })
       const data = { setup, records: [setup] }
       expect(readLab(kind, writeLab(data))).toEqual(data)
       for (const locale of ['en', 'zh-CN'] as const) {
         const t = createTranslator(locale)
-        expect(labMarkdown(data.records, t)).toContain(t('lab.simulation'))
+        const table = labMarkdown(data.records, t)
+        expect(table).toContain(t('lab.simulation'))
+        expect(table).not.toMatch(/undefined|NaN|Infinity/)
+        const [header, divider, row] = table.split('\n').slice(-3)
+        expect(row.split('|')).toHaveLength(header.split('|').length)
+        expect(divider.split('|')).toHaveLength(header.split('|').length)
+        expect(t(`lab.${kind}Hint`)).toBeTruthy()
+        expect(t(`lab.${kind}Guide`)).toBeTruthy()
       }
     }
   })
   it('rejects bad versions, mixed types, dangling wires and bad inputs without replacing the source', () => {
+    expect(labFence('lab constructor')).toBeNull()
+    expect(labFence('lab __proto__')).toBeNull()
+    for (const kind of labKinds) {
+      const setup = initial(kind)
+      for (const [key, value] of Object.entries(setup)) {
+        const wrong = { ...setup, [key]: typeof value === 'string' ? true : '0' }
+        expect(readLab(kind, JSON.stringify({ version: 1, setup, records: [wrong] }))).toBeNull()
+      }
+      expect(readLab(kind, JSON.stringify({ version: 1, setup: { ...setup, unknown: 1 }, records: [] }))).toBeNull()
+    }
     expect(labFence('lab pendulum extra')).toBeNull()
     const circuit = preset('simple')
     circuit.wires.push([4, 88])

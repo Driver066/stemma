@@ -62,8 +62,8 @@
 .lab input[type="checkbox"] { accent-color: var(--accent); }
 .lab label { gap: 4px; }
 .lab svg text { font-family: var(--font-ui); }
+svg.lab-board { display: block; }
 .lab-board {
-  display: block;
   width: 100%;
   background: var(--lab-paper);
   border-radius: 9px;

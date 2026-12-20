@@ -13,7 +13,8 @@ import { isNotebookAction } from '../../src/shared/languageMenu'
 import { preset } from '../../src/shared/lab/circuit'
 import { pendulum } from '../../src/shared/lab/pendulum'
 import { titration } from '../../src/shared/lab/titration'
-import { writeLab } from '../../src/shared/lab/session'
+import { initial, writeLab } from '../../src/shared/lab/session'
+import type { Setup } from '../../src/shared/lab/session'
 import { labMarkdown } from '../../src/shared/lab/report'
 import { createTranslator } from '../../src/shared/i18n'
 
@@ -99,6 +100,23 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(check(4, {}, writeLab({ setup, records: [wide, pinned] }))).toBe(false)
     expect(check(4, {}, writeLab({ setup, records: [setup] }))).toBe(true)
     expect(check(4, {}, writeLab({ setup: wide, records: [wide, setup] }))).toBe(true)
+  })
+
+  it('checks a recorded trial for each physics bench, including a retry', async () => {
+    const { check, exercises } = await practice('32')
+    const attempts = [
+      ['collision', { restitution: 0, time: 2 }], ['incline', { angle: 30, time: 1 }],
+      ['rc', { time: 1 }], ['spring', { vertical: false }],
+      ['slits', { mode: 'single' }], ['piston', { end: 3 }]
+    ] as const
+    expect(exercises).toHaveLength(attempts.length)
+    for (const [i, [kind, values]] of attempts.entries()) {
+      const setup = initial(kind)
+      const correct = { ...setup, ...values } as Setup
+      expect(check(i, {}, writeLab({ setup: correct, records: [setup] }))).toBe(false)
+      expect(check(i, {}, writeLab({ setup, records: [correct] }))).toBe(true)
+      expect(check(i, {}, writeLab({ setup, records: [setup, correct] }))).toBe(true)
+    }
   })
 
   it('checks the titrant, base, indicator and volume together, including retries', async () => {

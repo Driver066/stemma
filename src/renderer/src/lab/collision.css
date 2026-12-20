@@ -1,0 +1,10 @@
+.collision-mode { margin-bottom: 8px; }
+.collision-mode button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: var(--hover); }
+.lab-collision input[type=range] { flex: 1; min-width: 70px; accent-color: var(--accent); }
+.collision-gates { color: var(--text-muted); font-size: 12px; }
+.collision-results { overflow-x: auto; margin-top: 10px; background: var(--lab-paper); border-radius: 8px; }
+.collision-results table { width: 100%; text-align: right; border-spacing: 0; font-size: 12px; }
+.collision-results th, .collision-results td { padding: 4px 8px; }
+.collision-results th { color: var(--text-muted); font-weight: 500; }
+.collision-results th:first-child { text-align: left; }
+.collision-results tbody tr:last-child { font-weight: 600; }

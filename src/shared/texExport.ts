@@ -53,6 +53,17 @@ export function escapeTex(value: string): string {
   return value.replace(/[\\{}$&#%_^~<>|]/g, (char) => SPECIAL[char])
 }
 
+/** Lab reports and their editable table copies use symbols unavailable
+ * as plain text in pdfLaTeX. Only pass unformatted text here. */
+function measurementText(text: string): string {
+  return escapeTex(text).replaceAll('θ₀', '$\\theta_0$')
+    .replaceAll('μₛ', '$\\mu_s$').replaceAll('μₖ', '$\\mu_k$').replaceAll('μ', '$\\mu$')
+    .replaceAll('θ', '$\\theta$').replaceAll('λ', '$\\lambda$').replaceAll('ℓ', '$\\ell$')
+    .replaceAll('Uᴄ', '$U_C$').replaceAll('₀', '$_0$').replaceAll('·', '$\\cdot$')
+    .replaceAll('²', '$^2$').replaceAll('°', '$^\\circ$').replaceAll('Ω', '$\\Omega$')
+    .replaceAll('Δ', '$\\Delta$').replaceAll('ₐ', '$_a$').replaceAll('ₑ', '$_e$')
+}
+
 /** A URL as an argument of `\href` or `\url`. */
 function escapeUrl(url: string): string {
   return url.replace(/[\\#%{}]/g, (char) => '\\' + char)
@@ -234,12 +245,9 @@ class Writer {
             const title = t(`lab.${kind}`) + ' (' + t('lab.simulation') + ')'
             const rows = data.records.length ? data.records : [data.setup]
             // Wrap long rows and let large sets of measurements break across pages.
-            const field = (text: string) => escapeTex(text).replaceAll('θ₀', '$\\theta_0$')
-              .replaceAll('²', '$^2$').replaceAll('°', '$^\\circ$').replaceAll('Ω', '$\\Omega$')
-              .replaceAll('Δ', '$\\Delta$').replaceAll('ₐ', '$_a$').replaceAll('ₑ', '$_e$')
             const lines = rows.map((s, i) => {
               const { headers, values } = measurements(s, t)
-              return `${i + 1}. ` + headers.map((h, j) => field(h) + ' = ' + field(values[j])).join(', ')
+              return `${i + 1}. ` + headers.map((h, j) => measurementText(h) + ' = ' + measurementText(values[j])).join(', ')
             })
             return ['\\textbf{' + escapeTex(title) + '}', ...lines].join('\n\n')
           }
@@ -434,7 +442,10 @@ class Writer {
         const style = String(token.attrGet('style') ?? '')
         const align = /center/.test(style) ? 'c' : /right/.test(style) ? 'r' : 'l'
         if (rows.length === 0) aligns.push(align)
-        row.push(this.inline(tokens[at + 1].children ?? []))
+        const children = tokens[at + 1].children ?? []
+        const plain = children.length === 1 && children[0].type === 'text'
+        row.push(plain && (token.type === 'th_open' || /^[\d.]+ Ω$/.test(children[0].content))
+          ? measurementText(children[0].content) : this.inline(children))
       }
     }
     if (aligns.length === 0) aligns = ['l']
