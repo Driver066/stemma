@@ -1,10 +1,11 @@
-import { ArrowDownToLine, Copy } from 'lucide-react'
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDownToLine, Copy, Delete } from 'lucide-react'
+import { forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { calculate, CalcError, CONSTANTS, exactForm, formatNumber, hintsFor } from '../../../shared/calculator'
-import type { Hint, Quantity } from '../../../shared/calculator'
+import type { Hint, Outcome, Quantity } from '../../../shared/calculator'
 import type { MessageKey } from '../../../shared/i18n'
+import { macrosVersion } from '../../../shared/mathMacros'
 import { forget, plainResult, run, setAngle, setInput, contextOf, useCalculator } from '../calculator/draft'
 import type { Entry } from '../calculator/draft'
 import { withPowers } from '../calculator/powers'
@@ -21,7 +22,6 @@ import { Tex } from './Tex'
  * to type, the calculations done so far, and the variables given values.
  * A calculation and its result can go into the note being edited.
  */
-
 
 function isNote(path: string): boolean {
   return /\.(md|markdown)$/i.test(path)
@@ -74,14 +74,6 @@ function dimensionLabel(text: string): string {
 const UNIT_DIMENSIONS = Object.fromEntries(
   ['length', 'mass', 'time', 'current', 'temperature', 'amount', 'luminous', 'area', 'volume', 'speed', 'acceleration', 'force', 'pressure', 'energy', 'power', 'charge', 'voltage', 'resistance', 'capacitance', 'inductance', 'fluxDensity', 'flux', 'conductance', 'frequency', 'density', 'none'].map((name) => [`units.dim.${name}`, true])
 )
-
-/** A result with its unit, as shown: 29.0576 m/s, 5 ft 10.87 in. */
-export function quantityText(value: number, quantity: Quantity): string {
-  if (quantity.parts) return quantity.parts.map((part) => `${formatNumber(part.value).shown} ${part.unit}`).join(' ')
-  const exact = exactForm(value, false)
-  const number = exact && quantity.unit === 'rad' ? exact.shown : formatNumber(value).shown
-  return quantity.unit ? `${number}${quantity.unit === '°' ? '' : ' '}${quantity.unit}` : number
-}
 
 /** The same quantity in other units, shortly: 104.6 km/h · 95.33 ft/s. */
 function alternativesText(quantity: Quantity): string {
@@ -173,38 +165,93 @@ function insertIntoNote(activePath: string | null, latex: string): boolean {
   return path !== null && editDocument(path, (state) => insertLatex(state, latex, [], isNote(path)))
 }
 
+const EXAMPLES = [
+  { input: '1/3 + 1/6', label: 'calc.fractions' },
+  { input: 'sqrt(3^2 + 4^2)', label: 'calc.squareRoot' },
+  { input: '10 deltaF to deltaC', label: 'calc.temperature' }
+] as const
+
+/** A conversion's destination belongs on the display, not in the equation copied into a note. */
+const Expression = memo(function Expression({ latex, shown, quantity }: { latex?: string; shown: string; quantity?: Quantity }) {
+  const plain = <>{withPowers(shown)}</>
+  if (!latex) return plain
+  const target = quantity?.explicitTarget ? ` \\to ${quantity.unitLatex}` : ''
+  return <Tex latex={latex + target} display fallback={plain} />
+})
+
+function Examples({ onChoose }: { onChoose(input: string): void }) {
+  return (
+    <li className="calc-empty">
+      <span className="calc-section-title">{t('calc.empty')}</span>
+      {EXAMPLES.map(({ input, label }) => {
+        const example = calculate(input, { angle: 'deg', variables: new Map(), ans: null })
+        return (
+          <button key={input} type="button" title={input} onClick={() => onChoose(input)}>
+            <span>{t(label)}</span>
+            <Expression {...example} />
+          </button>
+        )
+      })}
+    </li>
+  )
+}
+
+/** Show the exact form before the decimal so that rounding never turns into an equality. */
+const Result = memo(function Result({ result }: { result: Outcome | Entry }) {
+  const { value, exact, quantity, degrees, approximate } = result
+  const form = exactForm(value, exact)
+  // Ans may already have been rounded on the left of the equation.
+  const relation = approximate ? '≈' : '='
+  if (quantity) {
+    if (form && quantity.unit === 'rad' && !quantity.parts) {
+      return <span>{relation} <Tex latex={`${form.latex}\\,\\mathrm{rad}`} fallback={<>{form.shown} rad</>} /></span>
+    }
+    const parts = quantity.parts ?? [{ value, unit: quantity.unit }]
+    const formatted = parts.map((part) => ({ ...formatNumber(part.value), unit: part.unit }))
+    const whole = formatted.every((part) => part.whole)
+    const text = formatted.map(({ shown, unit }) => unit ? `${shown}${unit === '°' ? '' : ' '}${unit}` : shown).join(' ')
+    return <span>{whole ? relation : '≈'} {withPowers(text)}</span>
+  }
+  const number = formatNumber(value)
+  const decimalRelation = number.whole && (form || !approximate) ? '=' : '≈'
+  return (
+    <>
+      {form && (
+        <span className="calc-entry-exact">
+          {relation} <Tex latex={form.latex} fallback={<>{form.shown}</>} />{degrees && '°'}
+        </span>
+      )}
+      <span>{decimalRelation} {withPowers(number.shown)}{degrees && '°'}</span>
+    </>
+  )
+})
+
 function EntryRow(props: {
   entry: Entry
   onEdit(): void
   onUse(): void
   onInsert(): void
-  onCopy(): void
+  onCopy(text: string): void
 }) {
   const { entry } = props
-  const number = formatNumber(entry.value)
-  const exact = exactForm(entry.value, entry.exact)
   return (
     <li className="calc-entry">
-      <button type="button" className="calc-entry-input" aria-label={entry.shown} title={t('calc.edit')} onClick={props.onEdit}>
-        {withPowers(entry.shown)}
+      <button type="button" className="calc-entry-input" aria-label={entry.shown} title={`${t('calc.edit')} · ${entry.input}`} onClick={props.onEdit}>
+        <Expression latex={entry.expressionLatex} shown={entry.shown} quantity={entry.quantity} />
       </button>
       <div className="calc-entry-result">
         <button type="button" className="calc-entry-value" title={t('calc.useResult')} onClick={props.onUse}>
-          = {withPowers(entry.quantity ? quantityText(entry.value, entry.quantity) : number.shown)}
-          {entry.degrees && '°'}
-          {exact && !entry.quantity && (
-            <span className="calc-entry-exact">
-              {' '}= {exact.shown}
-              {entry.degrees && '°'}
-            </span>
-          )}
+          <Result result={entry} />
         </button>
         <span className="calc-entry-actions">
           <button type="button" className="icon-button" title={t('calc.insert')} aria-label={t('calc.insert')} onClick={props.onInsert}>
-            <ArrowDownToLine size={14} />
+            <ArrowDownToLine size={15} />
           </button>
-          <button type="button" className="icon-button" title={t('calc.copy')} aria-label={t('calc.copy')} onClick={props.onCopy}>
+          <button type="button" className="icon-button" title={t('calc.copy')} aria-label={t('calc.copy')} onClick={() => props.onCopy(plainResult(entry))}>
             <Copy size={14} />
+          </button>
+          <button type="button" className="icon-button calc-copy-tex" title={t('ctx.copyLatex')} aria-label={t('ctx.copyLatex')} onClick={() => props.onCopy(entry.latex)}>
+            TeX
           </button>
         </span>
       </div>
@@ -217,7 +264,7 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
   const locale = useLocale()
   const state = useCalculator()
   const inputRef = useRef<HTMLInputElement>(null)
-  const listRef = useRef<HTMLOListElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const [inverse, setInverse] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -235,7 +282,7 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
   // The newest calculation stays in sight: on each new list, not its length, which stops growing once it is full.
   useLayoutEffect(() => {
     const list = listRef.current
-    if (list) list.scrollTop = list.scrollHeight
+    if (list) list.scrollTop = 0
   }, [state.history, props.active])
 
   const context = useMemo(() => contextOf(state), [state])
@@ -243,12 +290,7 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
   const preview = useMemo(() => {
     if (state.input.trim() === '') return null
     try {
-      const outcome = calculate(state.input, context)
-      if (outcome.quantity) return { text: `= ${quantityText(outcome.value, outcome.quantity)}`, latex: outcome.latex, constants: outcome.constants, quantity: outcome.quantity }
-      const exact = exactForm(outcome.value, outcome.exact)
-      const unit = outcome.degrees ? '°' : ''
-      const text = `= ${formatNumber(outcome.value).shown}${unit}${exact ? ` = ${exact.shown}${unit}` : ''}`
-      return { text, latex: outcome.latex, constants: outcome.constants, quantity: undefined }
+      return calculate(state.input, context)
     } catch {
       return null
     }
@@ -268,6 +310,7 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
     flushSync(() => {
       setInput(next)
       setError(null)
+      setRecalled(null)
     })
     inputRef.current?.focus()
     inputRef.current?.setSelectionRange(caret, caret)
@@ -325,6 +368,7 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
         setInverse((on) => !on)
         return
       case 'angle':
+        setError(null)
         setAngle(state.angle === 'deg' ? 'rad' : 'deg')
         return
     }
@@ -336,6 +380,7 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
   const recall = (step: 1 | -1): void => {
     const count = state.history.length
     if (count === 0) return
+    setError(null)
     const next = recalled === null ? (step === 1 ? 0 : null) : recalled + step
     if (next === null || next < 0) {
       setRecalled(null)
@@ -364,38 +409,38 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
     }
   }
 
-  const copy = (text: string): void => {
-    void navigator.clipboard.writeText(text)
-    setNotice(t('calc.copied'))
+  const copy = (text: string, message: MessageKey = 'calc.copied'): void => {
+    void navigator.clipboard.writeText(text).then(
+      () => setNotice(t(message)),
+      () => setNotice(t('calc.copyFailed'))
+    )
   }
 
   const insert = (latex: string): void => {
-    if (!insertIntoNote(props.activePath, latex)) {
-      void navigator.clipboard.writeText(latex)
-      setNotice(t('calc.noNote'))
-    }
+    if (!insertIntoNote(props.activePath, latex)) copy(latex, 'calc.noNote')
   }
 
   const variables = Object.entries(state.variables)
+  // Reuse typeset history while typing, but render it afresh when the user's math commands change.
+  const macros = macrosVersion()
   return (
     <section className="calculator-panel" aria-label={t('calc.title')}>
-      <ol className="calc-history" ref={listRef} aria-live="polite">
-        {state.history.length === 0 && <li className="calc-empty">{t('calc.empty')}</li>}
-        {state.history.map((entry, index) => (
-          <EntryRow
-            key={index}
-            entry={entry}
-            onEdit={() => {
-              setInput(entry.input)
-              inputRef.current?.focus()
-            }}
-            onUse={() => type(plainResult(entry))}
-            onInsert={() => insert(entry.latex)}
-            onCopy={() => copy(plainResult(entry))}
-          />
-        ))}
-      </ol>
-      {notice && <p className="formula-notice calc-notice">{notice}</p>}
+      <div className="calc-scroll" ref={listRef}>
+        <ol className="calc-history" aria-live="polite">
+          {state.history.length === 0 && !state.input && <Examples onChoose={(input) => editInput(input, input.length)} />}
+          {state.history.map((entry, index) => (
+            <EntryRow
+              key={`${macros}:${index}`}
+              entry={entry}
+              onEdit={() => editInput(entry.input, entry.input.length)}
+              onUse={() => type(plainResult(entry))}
+              onInsert={() => insert(entry.latex)}
+              onCopy={copy}
+            />
+          ))}
+        </ol>
+      </div>
+      {notice && <p role="status" className="formula-notice calc-notice">{notice}</p>}
       <div className="calc-display">
         <input
           ref={inputRef}
@@ -412,10 +457,14 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
           }}
           onKeyDown={onKeyDown}
         />
-        <div className="calc-preview" data-error={error !== null ? 'true' : undefined}>
-          {error ?? (preview ? <Tex latex={preview.latex} /> : null)}
-          {!error && preview && <span className="calc-preview-value">{withPowers(preview.text)}</span>}
-        </div>
+        {error ? (
+          <div role="alert" className="calc-preview" data-error="true">{error}</div>
+        ) : preview && (
+          <div className="calc-preview">
+            <span className="calc-preview-expression"><Expression {...preview} /></span>
+            <span className="calc-preview-value"><Result result={preview} /></span>
+          </div>
+        )}
         {!error && preview && preview.constants.some((constant) => !constant.math) && (
           <p className="calc-note">
             {withPowers(t('calc.usesConstants', {
@@ -430,7 +479,7 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
           </p>
         ))}
       </div>
-      <div className="calc-keys" role="group">
+      <div className="calc-keys" role="group" aria-label={t('calc.keypad')}>
         {keys(inverse, state.angle).map((key, index) => (
           <button
             key={index}
@@ -438,13 +487,14 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
             className="calc-key"
             data-kind={key.kind}
             data-action={key.action}
-            data-on={(key.action === 'inverse' && inverse) || undefined}
+            aria-pressed={key.action === 'inverse' ? inverse : undefined}
+            aria-label={key.action === 'backspace' ? t('calc.backspace') : undefined}
             title={key.title ? t(key.title) : undefined}
             // Keeps the cursor where it is in the line.
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => press(key)}
           >
-            {key.label}
+            {key.action === 'backspace' ? <Delete size={15} /> : key.label}
           </button>
         ))}
       </div>

@@ -45,7 +45,7 @@ Write `$m = 2\,\mathrm{kg}$`, `$g = 9.8\,\mathrm{m/s^2}$` and `$h = 3\,\mathrm{m
 
 ![The calculator in the scratchpad works out the speed of a falling stone and the gravity at the Earth's surface from physical constants, and a result goes into the note](../images/en/calculator.gif)
 
-- The **calculator** in the scratchpad knows the same constants by name (`G M_earth / R_earth^2`, `h c / 500e-9`), degrees and radians, and gives fractions and multiples of π exactly. A calculation goes into the note as math, with ≈ when it is rounded.
+- The **calculator** in the scratchpad knows the same constants by name (`G M_earth / R_earth^2`, `h c / 500e-9`), degrees and radians, and gives fractions and multiples of π exactly. The preview and history show typeset math. Click TeX to copy the whole equation as LaTeX, or insert it directly into a note. Rounded results use ≈.
 
 ## Mechanics: derivatives by time and Lagrangians
 
