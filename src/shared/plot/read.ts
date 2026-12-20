@@ -90,6 +90,8 @@ interface Drawn {
   line: number
   /** The line's math, as written, for a legend. */
   latex: string
+  /** The parameter of a family and the constant holding this member's value. */
+  familyMember?: { name: string; symbol: string }
   look?: Style
 }
 
@@ -1576,7 +1578,8 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
       spec.constants.set(own, value)
       // A number as written, as 1/3 in x^{1/3}, whose odd root of a negative number is real; else the constant.
       const by: Expr = freeIn(value).length === 0 ? value : { kind: 'symbol', name: own }
-      return replace(styled, family.name, by, { functions: spec.functions, constants: spec.constants, tag, symbol: own })
+      const drawn = replace(styled, family.name, by, { functions: spec.functions, constants: spec.constants, tag, symbol: own })
+      return { ...drawn, familyMember: { name: family.name, symbol: own } }
     })
   }
   spec.items = spec.items.flatMap((item) => expand(item, substituteItem))

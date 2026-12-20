@@ -2,7 +2,7 @@ import { python } from '@codemirror/lang-python'
 import { docMath } from '../../src/renderer/src/editor/snippets/docMath'
 import { history, undo } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
-import { EditorSelection, EditorState } from '@codemirror/state'
+import { EditorSelection, EditorState, StateEffect } from '@codemirror/state'
 import type { TransactionSpec } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
 import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
@@ -230,6 +230,59 @@ describe('starting a formula', () => {
     expect(show(type(editor('the |'), 'sum xx alpha'))).toBe('the sum xx alpha|')
     expect(show(type(editor('`|`'), 'sum'))).toBe('`sum|`')
     expect(show(type(editor('$\\text{|}$'), 'sum and x3'))).toBe('$\\text{sum and x3|}$')
+  })
+})
+
+describe('typing plot lines', () => {
+  it('uses block snippets for both dimensions, local plots and quoted or unfinished blocks', () => {
+    expect(show(type(editor('```plot\n|\n```'), 'xsr+ysr<=4'))).toBe('```plot\nx^{2}+y^{2}\\leq 4|\n```')
+    expect(show(type(editor('```plot\n|\n```'), 'sin xsr'))).toBe('```plot\n\\sin x^{2}|\n```')
+    expect(show(type(editor('~~~plot3d local\nz = |\n~~~'), '@o'))).toBe('~~~plot3d local\nz = \\omega|\n~~~')
+    expect(show(type(editor('> ```plot2d\n> y = |\n> ```'), 'xsr'))).toBe('> ```plot2d\n> y = x^{2}|\n> ```')
+    expect(show(type(editor('```plot\ny = |'), 'x/'))).toBe('```plot\ny = \\frac{x}{|}')
+    const state = editor('```plot\nf|\n```')
+    const own = compileSnippets([{ trigger: 'f', replacement: 'f(x)', options: 'M' }])
+    expect(show(apply(state, onTab(state, own)!))).toBe('```plot\nf(x)|\n```')
+    expect(contextAt(state, state.selection.main.head).mode).toBe('code')
+  })
+
+  it('limits a fraction to one coordinate or bound while keeping nested commas and TeX spacing', () => {
+    const fraction = (line: string) => show(type(editor('```plot\n' + line + '|\n```'), '/'))
+    expect(fraction('A = (1,2')).toContain('A = (1,\\frac{2}{|}')
+    expect(fraction('x \\in [0,1')).toContain('x \\in [0,\\frac{1}{|}')
+    expect(fraction('A = (1,2,3')).toContain('A = (1,2,\\frac{3}{|}')
+    expect(fraction('y = f(x,y)')).toContain('y = \\frac{f(x,y)}{|}')
+    expect(fraction('y = 2\\,x')).toContain('y = \\frac{2\\,x}{|}')
+    expect(inline('1,2/')).toBe('$\\frac{1,2}{|}$')
+  })
+
+  it('leaves fences, other code, labels, comments and read-only previews alone', () => {
+    for (const note of [
+      '```plot |\n\n```', '```plot\ny = x\n```|', '```plotter\n|\n```', '```python\n|\n```',
+      '```plot\ny = x % |\n```', '```plot\ny = x, \\text{|}\n```', '```plot\n\\color{|} y = x\n```'
+    ]) expect(show(type(editor(note), '@a'))).toBe(note.replace('|', '@a|'))
+    expect(show(type(editor('```plot\n\\% |\n```'), '@a'))).toContain('\\% \\alpha')
+    const state = editor('```plot\ny = @|\n```').update({ effects: StateEffect.appendConfig.of(EditorState.readOnly.of(true)) }).state
+    expect(onType(state, 'a', snippets)).toBeNull()
+    expect(onTab(state, snippets)).toBeNull()
+  })
+
+  it('wraps a selected expression without letting wrappers replace comments or fences', () => {
+    const state = editor('```plot\ny = |x % comment\n```')
+    const anchor = state.selection.main.head
+    const through = (head: number) => state.update({ selection: { anchor, head } }).state
+    expect(show(type(through(anchor + 1), 'S'))).toBe('```plot\ny = \\sqrt{ x }| % comment\n```')
+    expect(onType(through(anchor + 4), 'S', snippets)).toBeNull()
+    expect(onType(through(state.doc.length), 'S', snippets)).toBeNull()
+  })
+
+  it('keeps stops and bracket edits local to the line, with multi-line cases still navigable', () => {
+    const state = editor('```plot\ny = (\\frac{x}{2}) % \\text{\ny = |\ny = (x)\n```')
+    expect(onTab(state, snippets)).toBeNull()
+    expect(show(tab(type(state, '//')))).toBe('```plot\ny = (\\frac{x}{2}) % \\text{\ny = \\frac{}{|}\ny = (x)\n```')
+    const cases = editor('```plot\ny = \\begin{cases}\nx|\n\\end{cases}\n```')
+    expect(show(tab(cases))).toContain('x & |')
+    expect(show(enter(cases, true))).toContain('\\end{cases}|\n```')
   })
 })
 

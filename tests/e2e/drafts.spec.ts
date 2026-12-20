@@ -237,11 +237,12 @@ test('draws a plot draft below its lines, with sliders, and puts it into a note'
   // Click the line, not the middle of the editor: that can be the picture, which keeps the focus where it was.
   await page_.locator('.cm-line').first().click()
   await expect(page_.locator('.cm-content')).toBeFocused()
-  await page.keyboard.type('y = a\\sin x')
+  // Plot drafts inherit the note's math snippets, including sin → \sin.
+  await page.keyboard.type('y = a sin x')
   await page.keyboard.press('Enter')
   await page.keyboard.type('a = 2')
   // The fences are hidden: only the lines show, and the picture below them.
-  await expect(page_.locator('.cm-line')).toHaveText(['y = a\\sin x', 'a = 2'])
+  await expect(page_.locator('.cm-line')).toHaveText(['y = a \\sin x', 'a = 2'])
   await expect(page_.locator('.cm-plot svg path[stroke="#2f7fe0"]')).toHaveCount(1)
   await expect(page_.locator('.cm-plot input[type=range]')).toHaveValue('2')
   await expect(clear()).toHaveAttribute('data-filled', 'true')

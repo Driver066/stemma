@@ -2,6 +2,8 @@ Write a ` ```plot ` code block in a note to draw graphs: one thing to draw on ea
 
 ## What it draws
 
+Plot blocks and Plot Draft use the built-in and custom snippets for display math. Try `sin xsr` for `\sin x^{2}`, `@o` for `\omega`, or `//` for a fraction. Tab moves between placeholders.
+
 | Write | To draw |
 | --- | --- |
 | `y = x^{10} e^{-x}` | a graph; `f(x) = …` works too |
@@ -40,7 +42,7 @@ Write a ` ```plot ` code block in a note to draw graphs: one thing to draw on ea
 
 1. Write a line `a = 1` and a slider for a shows below the picture. The picture follows the slider as you drag it, and the new value is written into the block when you let go.
 2. Set the slider's range with `0 \le a \le 5`, or on the same line: `a = 1, \quad 0 \le a \le 5`.
-3. Press ▶ beside a slider to sweep the parameter through its range; press again to stop.
+3. Press ▶ to play and again to pause. Choose a speed from 0.25× to 4×. Loop starts over, Once stops at the upper limit and Bounce reverses at each end. Click the value beside a slider to type a number. Enter confirms and Esc cancels. In Reading View you can try values without changing the note.
 4. When a symbol has no value, an "Add a slider for k" button shows beside the red text: it adds `k = 1`.
 5. A symbol the note gave a value earlier, as `$g = 9.8$`, takes that value and gets no slider; the values taken are listed under the picture. Which earlier values count is set in Settings > Math > Checking > Values to use (this section, or the whole file).
 
@@ -62,12 +64,18 @@ Write the rates, as `\dot x = v` and `\dot v = -x`, or one line as `\ddot\theta 
 
 ## Three dimensions
 
+Move near a grey dot to snap to a high or low point, an intercept or a marked point. You can also follow the curve where a surface meets $z = 0$. With two or more surfaces, choose **Intersections** to fade the surfaces. Follow a highlighted intersection with the pointer to read its coordinates. Press again to return. These estimates use the surface meshes in the displayed box and may miss small features or tangencies.
+
 A line that gives z, as `z = \sin x \cos y`, an equation in x, y and z, as `x^2 + y^2 + z^2 = 4`, or a point or curve with three coordinates, as `(\cos t, \sin t, t)`, draws the block in three dimensions. `(u, v, u^2 - v^2)` is a surface by two parameters, and `z = r^2` one in cylindrical coordinates. `x \in`, `y \in` and `z \in` set the box. Sliders, families and colors work as in the plane.
 
 7. In [[Plotting sample]], drag the saddle to turn it, and the slider of a to bend it the other way.
 8. Hold the pointer over the sphere: the bottom right shows x, y and z of the point under it, with $x^2 + y^2 + z^2 = 4$.
 
 ## Looking around
+
+- The current axis ranges, values set in the block and values from the note appear below the plot. With `g = 9.8` and `v = gt`, you can check g even with the source hidden. On a 2D plot, **Fix axes** keeps the scale steady as you vary a parameter. Press it again to restore the initial framing.
+- In **Plot options**, turn **Snap to points** on or off, or raise **Significant digits** from 4 to as many as 15. Extra digits do not improve the accuracy of estimates. These settings apply to this plot only and leave the note unchanged.
+- Point to a curve to highlight its formula in the legend. A curve in a family also shows its parameter value. Fit results appear even with a single scatter series.
 
 - Drag the picture to move it; pinch on a trackpad (or scroll with ⌘ held) to zoom. ⟲ at the top goes back to the ranges written in the block. Moving and zooming never change the note.
 - With the pointer over the picture, its coordinates show at the bottom right.
@@ -78,14 +86,14 @@ A line that gives z, as `z = \sin x \cos y`, an equation in x, y and z, as `x^2 
 - Move the pointer near a line: it snaps to the line and shows the coordinates of the point there.
 - Gray dots mark the line's zeros, highest and lowest points, where it crosses the axes and where it meets the other lines. Near one, the pointer snaps to it and names it.
 - Where SymPy can, a point of a graph $y = f(x)$ is given exactly, as $\frac{\pi}{4}$, with the decimals beside it.
-- Click to keep a point on the picture, and click its dot again to take it away. **+** on its label writes it into the block as a point.
+- Click to pin a point. Use **×** on its label or click the dot again to remove it. With snapping on, a click near a pin selects that pin first. **+** on its label writes it into the block as a point.
 
 9. In [[Plotting sample]], under Points on the lines, move the pointer to where the parabola meets the line: the label says *Intersection* and gives $(2, 2)$.
 10. Click the lowest point of the parabola, then **+** on its label: a line `A = (0, -2)` is added to the block.
 
 ## Plotting a formula
 
-Put the cursor on a formula of the note and choose Plot Math (⌥⌘P, in Edit, in Markdown > Math, or on a right-click): a plot block that draws it appears below, with sliders only for the symbols that have no value in the block or earlier in the note. Away from math, it inserts an empty plot block.
+Put the cursor on a formula of the note and choose Plot Math (⌥⌘P, in Edit, in Markdown > Math, or on a right-click): a plot block that draws it appears below, with sliders only for the symbols that have no value in the block or earlier in the note. Away from math, it inserts an editable `y = \sin x` example.
 
 ## Export
 

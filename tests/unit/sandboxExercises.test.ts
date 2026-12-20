@@ -5,6 +5,8 @@ import { calculate, equationLatex } from '../../src/shared/calculator'
 import { EXERCISE_EVENTS, LINK_EVENTS, exerciseDone, findExercises } from '../../src/shared/exercises'
 import type { Exercise, ExerciseFacts } from '../../src/shared/exercises'
 import { blocksOf, lineOfSubpath } from '../../src/shared/links'
+import { plotSourceFromMath } from '../../src/shared/plot/fromMath'
+import { readPlot } from '../../src/shared/plot/read'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 import { SHORTCUTS } from '../../src/shared/shortcuts'
 import { isNotebookAction } from '../../src/shared/languageMenu'
@@ -57,8 +59,8 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
   const root = path.join(SOURCE, language)
 
   /** Read the distributed exercise and insert an answer in its actual answer area. */
-  async function practice(folder: string) {
-    const note = (await filesIn(root)).find((file) => file.startsWith(folder + ' ') && /\/(Exercises|练习) - .*\.md$/.test(file))!
+  async function practice(folder: string, name = /\/(Exercises|练习) - .*\.md$/) {
+    const note = (await filesIn(root)).find((file) => file.startsWith(folder + ' ') && name.test(file))!
     // Match CodeMirror's document offsets even when Git checks out the notes with CRLF.
     const text = (await fs.readFile(path.join(root, note), 'utf8')).replace(/\r\n?/g, '\n')
     const exercises = findExercises(text)
@@ -114,6 +116,67 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
       expect(text.slice(answerFrom, answerTo), folder).toBe('\n\n')
       expect(check(index, { events: ['formula-ocr-insert'] }, '\n' + block + '\n'), folder).toBe(true)
     }
+  })
+
+  it('accepts compact plot lines and the powers and inequalities written by snippets', async () => {
+    const { check } = await practice('17')
+    const block = (body: string) => '```plot\n' + body + '\n```\n'
+    expect(check(0, {}, block('y=\\sin x'))).toBe(true)
+    expect(check(0, {}, block('y='))).toBe(false)
+    expect(check(1, {}, block('y = \\cos x\nx\\in[0,2\\pi]'))).toBe(true)
+    expect(check(2, {}, block('y = x^2\ny = x + 2'))).toBe(true)
+    expect(check(2, {}, block('y=x+2\ny=x^{2}'))).toBe(true)
+    expect(check(2, {}, block('y=x+2\ny=x^{3}'))).toBe(false)
+    expect(check(6, {}, block('x^2 + y^2 \\le 4'))).toBe(true)
+    expect(check(6, {}, block('x^{2}+y^{2}\\leq 4'))).toBe(true)
+    expect(check(6, {}, block('x^{2}+y^{2}<4'))).toBe(false)
+    expect(check(7, {}, block('\\ddot{\\theta}=-\\sin\\theta'))).toBe(true)
+    expect(check(9, {}, block('z = x^2 - y^2'))).toBe(true)
+    expect(check(9, {}, block('z=x^{2}-y^{2}'))).toBe(true)
+  })
+
+  it('starts the sphere with equal bounds and accepts adding the requested plane', async () => {
+    const { check, text, exercises } = await practice('17')
+    const { answerFrom, answerTo } = exercises[11]
+    const original = text.slice(answerFrom, answerTo)
+    for (const name of ['x', 'y', 'z']) expect(original).toContain(name + ' \\in [-2.5, 2.5]')
+    const answer = original.replace('z^2 = 4', 'z^2 = 4\nz = 1')
+    const source = /```plot3d\n([^`]*)\n```/.exec(answer)![1]
+    const spec = readPlot(source, new Map(), { dimension: 3, local: false })
+    expect(spec.problems).toEqual([])
+    expect(spec.solids.map((item) => item.kind)).toEqual(['level', 'surface'])
+    expect(check(11, {}, answer)).toBe(true)
+    expect(check(11, {}, answer.replaceAll('^2', '^{2}'))).toBe(true)
+    expect(check(11, {}, answer.replace('z = 1', 'z = 2'))).toBe(false)
+  })
+
+  it('counts Plot Math only in this practice note with the requested block in this answer', async () => {
+    const { note, check, exercises } = await practice('17')
+    const index = exercises.findIndex((exercise) => exercise.checks.some((rule) => rule.kind === 'did' && rule.command === 'plot-math'))
+    const formula = 'x(t) = \\cos(\\omega t)'
+    const answer = '$' + formula + '$\n\n```plot\n' + plotSourceFromMath(formula) + '\n```\n'
+    const commands = [{ id: 'plot-math', file: path.basename(note) }]
+    const elsewhere = [{ id: 'plot-math', file: 'example.md' }]
+    expect(check(index, {}, answer)).toBe(false)
+    expect(check(index, { commands: elsewhere })).toBe(false)
+    expect(check(index, { commands })).toBe(false)
+    expect(check(index, { keys: elsewhere }, answer)).toBe(false)
+    expect(check(index, { commands }, '```plot\ny = \\sin x\n```')).toBe(false)
+    expect(check(index, { commands }, answer)).toBe(true)
+    expect(check(index, { keys: commands }, answer.replace('omega = 1', 'omega = -0.5'))).toBe(true)
+  })
+
+  it('requires the plot shortcut in the editing practice and the actual formula, not the starter block', async () => {
+    const { note, text, check, exercises } = await practice('24', /\/(Exercises - Editing and math shortcuts|练习 - 编辑和公式快捷键)\.md$/)
+    const index = exercises.findIndex((exercise) => exercise.checks.some((rule) => rule.kind === 'key' && rule.shortcut === 'plot-math'))
+    const { answerFrom, answerTo } = exercises[index]
+    const formula = text.slice(answerFrom, answerTo).trim().slice(1, -1)
+    const answer = '$' + formula + '$\n\n```plot\n' + plotSourceFromMath(formula) + '\n```\n'
+    const keys = [{ id: 'plot-math', file: path.basename(note) }]
+    expect(check(index, { keys }, '```plot\ny = \\sin x\n```\n')).toBe(false)
+    expect(check(index, { keys: [{ id: 'plot-math', file: 'example.md' }] }, answer)).toBe(false)
+    expect(check(index, { commands: keys }, answer)).toBe(false)
+    expect(check(index, { keys }, answer)).toBe(true)
   })
 
   it('checks both the edited formula and Escape in the practice note', async () => {

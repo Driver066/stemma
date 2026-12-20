@@ -112,24 +112,70 @@ export interface PlaneView {
   y1: number
 }
 
-/** Domain coloring of `fn` over `view`, `columns` pixels across, as a PNG data URL. */
-export function domainColoring(fn: ComplexFunction, view: PlaneView, columns: number, rows: number): string {
-  const rgba = new Uint8Array(columns * rows * 4)
-  for (let j = 0; j < rows; j++) {
-    // The top row is the largest imaginary part.
-    const im = view.y1 - ((j + 0.5) / rows) * (view.y1 - view.y0)
-    for (let i = 0; i < columns; i++) {
-      const re = view.x0 + ((i + 0.5) / columns) * (view.x1 - view.x0)
-      const color = colorOf(fn(complex(re, im)))
-      if (!color) continue
-      const at = (j * columns + i) * 4
-      rgba[at] = color[0]
-      rgba[at + 1] = color[1]
-      rgba[at + 2] = color[2]
-      rgba[at + 3] = 255
+/** Top row first. Refine only pixels next to a visible jump in color:
+ * the rings where |w| doubles, a branch cut or a fast-changing zero or
+ * pole. The broad, smooth areas need just one sample per pixel.
+ */
+export function domainPixels(fn: ComplexFunction, view: PlaneView, columns: number, rows: number, smooth = true): Uint8ClampedArray<ArrayBuffer> {
+  const rgba = new Uint8ClampedArray(columns * rows * 4)
+  const dx = (view.x1 - view.x0) / columns
+  const dy = (view.y1 - view.y0) / rows
+  const sample = (i: number, j: number) => colorOf(fn(complex(view.x0 + i * dx, view.y1 - j * dy)))
+  const edges = smooth ? new Uint8Array(columns * rows) : null
+  const check = (a: number, b: number): void => {
+    for (let channel = 0; channel < 4; channel++) {
+      if (Math.abs(rgba[a + channel] - rgba[b + channel]) > 16) {
+        edges![a / 4] = edges![b / 4] = 1
+        return
+      }
     }
   }
-  return pngDataUrl(columns, rows, rgba)
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < columns; i++) {
+      const color = sample(i + 0.5, j + 0.5)
+      const at = (j * columns + i) * 4
+      if (color) {
+        rgba[at] = color[0]
+        rgba[at + 1] = color[1]
+        rgba[at + 2] = color[2]
+        rgba[at + 3] = 255
+      }
+      if (edges) {
+        if (i > 0) check(at, at - 4)
+        if (j > 0) check(at, at - columns * 4)
+      }
+    }
+  }
+  if (edges) {
+    for (let pixel = 0; pixel < edges.length; pixel++) {
+      if (!edges[pixel]) continue
+      const i = pixel % columns
+      const j = Math.floor(pixel / columns)
+      let r = 0, g = 0, b = 0, count = 0
+      for (let y = 0.25; y < 1; y += 0.5) {
+        for (let x = 0.25; x < 1; x += 0.5) {
+          const color = sample(i + x, j + y)
+          if (!color) continue
+          r += color[0]
+          g += color[1]
+          b += color[2]
+          count++
+        }
+      }
+      const at = pixel * 4
+      rgba[at] = count ? r / count : 0
+      rgba[at + 1] = count ? g / count : 0
+      rgba[at + 2] = count ? b / count : 0
+      rgba[at + 3] = (255 * count) / 4
+    }
+  }
+  return rgba
+}
+
+/** Self-contained picture for SVG and print, including outside a browser. */
+export function domainColoring(fn: ComplexFunction, view: PlaneView, columns: number, rows: number, smooth = true): string {
+  const rgba = domainPixels(fn, view, columns, rows, smooth)
+  return pngDataUrl(columns, rows, new Uint8Array(rgba.buffer))
 }
 
 /** The values of c for the lines of a grid over [from, to]: about `count` of them, at round numbers when they can be. */

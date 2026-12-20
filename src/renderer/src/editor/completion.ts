@@ -169,7 +169,7 @@ function mathWithMacros(): Completion[] {
 export function noteMathCompletion(context: CompletionContext): CompletionResult | null {
   const near = context.state.sliceDoc(Math.max(0, context.pos - 40), context.pos)
   if (!near.includes('\\') && !near.includes('_')) return null
-  if (contextAt(context.state, context.pos).math === null) return null
+  if (contextAt(context.state, context.pos, 'typing').math === null) return null
   const subscript = subscriptBefore(context)
   if (subscript) {
     const options = usedSymbolOptions(context.state, context.pos, subscript.head)
@@ -578,6 +578,11 @@ const MATH_UI = { ...UI, addToOptions: [mathSampleColumn] }
 /** In code, each suggestion shows what kind of name it is, as a function or a module, as in VS Code. */
 const CODE_UI = { ...UI, icons: true }
 
+// The plot scratchpad uses just the math suggestions of a Markdown note.
+export function mathTypingCompletion(): Extension {
+  return [autocompletion(MATH_UI), sources(rankedSource(noteMathCompletion, 'latex')), listAfterSubscript, rankingSupport()]
+}
+
 /** The language of the code block at the cursor of a note, for what is remembered of picks there. */
 const noteCodeScope = (context: CompletionContext): string => codeBlockAt(context.state, context.pos)?.language ?? 'code'
 
@@ -590,13 +595,10 @@ export function completion(kind: FileKind): Extension {
   switch (kind) {
     case 'markdown':
       return [
-        autocompletion(MATH_UI),
-        sources(rankedSource(noteMathCompletion, 'latex')),
+        mathTypingCompletion(),
         // Not ranked by what was picked before: the labels keep the order of the note.
         sources(referenceCompletion),
-        listAfterSubscript,
         sources(rankedSource(noteCodeCompletion, noteCodeScope)),
-        rankingSupport(),
         noteCodeIntelligence((state: EditorState) => state.facet(notePath)())
       ]
     case 'latex':

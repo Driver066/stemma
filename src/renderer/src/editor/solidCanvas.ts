@@ -1,5 +1,6 @@
 import { PLOT_COLORS } from '../../../shared/plot/scene'
 import type { SolidScene } from '../../../shared/plot/solid'
+import type { SolidIntersections } from '../../../shared/plot/solidIntersections'
 import { shaded, solidMarks } from '../../../shared/plot/solidDraw'
 import type { Camera, Mark, View3 } from '../../../shared/plot/solidDraw'
 
@@ -34,7 +35,7 @@ const FONT = `11px -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-seri
 const NAME_FONT = `italic 15px 'Latin Modern Math', 'STIX Two Math', 'Cambria Math', 'Times New Roman', serif`
 
 /** Paints the scene, seen from the camera, on the canvas at its size in CSS pixels; gives what was painted. */
-export function paintSolid(canvas: HTMLCanvasElement, scene: SolidScene, camera: Camera, width: number, height: number, paint: Paint): { marks: Mark[]; view: View3 } {
+export function paintSolid(canvas: HTMLCanvasElement, scene: SolidScene, camera: Camera, width: number, height: number, paint: Paint, cuts?: SolidIntersections): { marks: Mark[]; view: View3 } {
   const ratio = window.devicePixelRatio || 1
   if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
     canvas.width = Math.round(width * ratio)
@@ -71,16 +72,17 @@ export function paintSolid(canvas: HTMLCanvasElement, scene: SolidScene, camera:
         const fill = shaded(paint.color(mark.color), mark.shade)
         shape(mark.points, true)
         context.fillStyle = fill
-        context.globalAlpha = mark.alpha
+        context.globalAlpha = cuts ? 0.13 : mark.alpha
         context.fill()
         // Edged in its own color, so that no seams show between triangles; seen through, not, which would show its grid.
-        if (mark.alpha < 1) break
+        if (cuts || mark.alpha < 1) break
         context.strokeStyle = fill
         context.lineWidth = 1
         context.stroke()
         break
       }
       case 'line':
+        if (cuts && mark.item !== null && !mark.segment) break
         shape(mark.points, false)
         if ('text' in mark.ink) {
           context.strokeStyle = paint.text
@@ -115,5 +117,32 @@ export function paintSolid(canvas: HTMLCanvasElement, scene: SolidScene, camera:
     }
   }
   context.globalAlpha = 1
+  if (cuts) {
+    // A contrasting halo makes the locus legible over either surface or the page.
+    const { project } = painted.view
+    context.setLineDash([])
+    context.beginPath()
+    for (const [a, b] of cuts.segments) {
+      const [x, y] = project(a), [u, v] = project(b)
+      context.moveTo(x, y)
+      context.lineTo(u, v)
+    }
+    context.strokeStyle = '#ffffff'
+    context.lineWidth = 5
+    context.stroke()
+    context.strokeStyle = '#bb255c'
+    context.lineWidth = 2.8
+    context.stroke()
+    for (const point of cuts.points) {
+      const [x, y] = project(point)
+      context.beginPath()
+      context.arc(x, y, 4.5, 0, 2 * Math.PI)
+      context.fillStyle = '#bb255c'
+      context.fill()
+      context.strokeStyle = '#ffffff'
+      context.lineWidth = 1.5
+      context.stroke()
+    }
+  }
   return painted
 }

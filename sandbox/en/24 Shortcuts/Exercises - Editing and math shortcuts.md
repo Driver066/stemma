@@ -75,10 +75,10 @@ $6 \cdot 7 = $
 
 $(x+1)^2 - (x-1)^2$
 
-> [!exercise] Plot %%key plot-math%% %%re /```plot/%%
+> [!exercise] Plot %%key plot-math in Exercises - Editing and math shortcuts.md%% %%re /^```plot\ny = \\cos x\n```/m%%
 > Put the cursor in the math below and press Cmd+Opt+P: a plot block of this function goes in below it.
 
-$y = \sin x$
+$y = \cos x$
 
 > [!exercise] Next and previous place of a snippet %%key next-stop%% %%key previous-stop%%
 > In the math below, type `//`, press Tab to go to the denominator, then Shift+Tab to go back to the numerator.

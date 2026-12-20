@@ -2,7 +2,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 ## Plotting functions
 
-> [!exercise] A first plot %%re /^```plot\n[^`]*y = [^`]*\n```/m%%
+> [!exercise] A first plot %%re /^```plot\n[^`]*^ *y *= *\\sin(?: +x| *\(x\)) *$[^`]*\n```/m%%
 > Write a plot code block below, with one line `y = \sin x`. Move the cursor out of it to see the picture.
 > > [!tip]- Hint
 > > ````
@@ -11,15 +11,15 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > > ```
 > > ````
 
-> [!exercise] A range %%re /x \\in \[0, ?2\\pi\]/%%
+> [!exercise] A range %%re /x *\\in *\[ *0, *2\\pi *\]/%%
 > Add a line `x \in [0, 2\pi]` to the block below: only that part of the x axis is drawn, with ticks at multiples of π.
 
 ```plot
 y = \cos x
 ```
 
-> [!exercise] Two lines and where they meet %%re /^```plot\n(?=[^`]*y = x\^2)(?=[^`]*y = x \+ 2)/m%%
-> Write a block below with two lines, `y = x^2` and `y = x + 2`. Point near where they cross: the label says Intersection, with the coordinates.
+> [!exercise] Two lines and where they meet %%re /^```plot\n(?=[^`]*^ *y *= *x\^(?:2|\{2\}) *$)(?=[^`]*^ *y *= *x *\+ *2 *$)[^`]*\n```/m%%
+> Write a block below with two lines, `y = x^2` and `y = x + 2`. Point near where they cross: the label says Intersection, with the coordinates. Type `xsr` to enter `x^{2}` with math snippets on.
 
 > [!exercise] A point into the block %%re /^[A-Z] = \(0, ?-2\)/m%%
 > Click the lowest point of the parabola in the picture below, then the **+** on its label: a line with the point is added to the block.
@@ -31,11 +31,13 @@ y = x^2 - 2
 ## Parameters and sliders
 
 > [!exercise] Drag a slider %%re /^a = (?!1\s*$)-?[\d.]+\s*$/m%%
-> The picture below has a slider for a. Drag it: when you let go, the new value is written into the block.
+> Drag a from 1 to 4 and release to save the new value. Compare the peak heights against the fixed scale. Then try Bounce at 0.5×.
 
 ```plot
 y = a \sin x
 a = 1
+0 \le a \le 5
+y \in [-5, 5]
 ```
 
 > [!exercise] A slider for a missing symbol %%re /^k = 1/m%%
@@ -47,14 +49,14 @@ y = \sin(k x)
 
 ## Regions, phase planes and styles
 
-> [!exercise] A solid edge %%re /x\^2 \+ y\^2 \\le 4/%%
+> [!exercise] A solid edge %%re /x\^(?:2|\{2\}) *\+ *y\^(?:2|\{2\}) *\\leq? *4/%%
 > Change `<` below to `\le`: the edge turns from dashed to solid.
 
 ```plot
 x^2 + y^2 < 4
 ```
 
-> [!exercise] A phase plane %%re /\\ddot\{?\\theta\}? = -\\sin ?\\theta/%%
+> [!exercise] A phase plane %%re /\\ddot\{?\\theta\}? *= *-\\sin *\\theta/%%
 > Write a block below with one line `\ddot\theta = -\sin\theta`: the pendulum's phase plane is drawn.
 
 > [!exercise] Another line style %%re /\\text\{dashed\}/%%
@@ -66,7 +68,7 @@ y = e^{-x}
 
 ## Three dimensions
 
-> [!exercise] A surface %%re /^```plot\n[^`]*z = x\^2 - y\^2[^`]*\n```/m%%
+> [!exercise] A surface %%re /^```plot\n[^`]*z *= *x\^(?:2|\{2\}) *- *y\^(?:2|\{2\})[^`]*\n```/m%%
 > Write a block below with one line `z = x^2 - y^2`: a saddle. Drag it to turn it.
 
 > [!exercise] A helix %%re /\(\\cos t, ?\\sin t, ?t\)/%%
@@ -76,9 +78,19 @@ y = e^{-x}
 (\cos t, \sin t, 0)
 ```
 
+> [!exercise] Slice a sphere %%re /^```plot3d\n[^`]*^x\^(?:2|\{2\}) *\+ *y\^(?:2|\{2\}) *\+ *z\^(?:2|\{2\}) *= *4 *\nz *= *1\s*\n```/m%%
+> Add `z = 1` below the sphere. Choose Intersections and follow the circle with the pointer. Watch the z coordinate.
+
+```plot3d
+x \in [-2.5, 2.5]
+y \in [-2.5, 2.5]
+z \in [-2.5, 2.5]
+x^2 + y^2 + z^2 = 4
+```
+
 ## Plotting from math
 
-> [!exercise] Plot from math %%did plot-math%%
+> [!exercise] Plot from math %%did plot-math in Exercises - Plotting.md%% %%re /^```plot\nx\(t\) = \\cos\(\\omega t\)\n\\omega = -?[\d.]+[^`]*\n```/m%%
 > Put the cursor in the math below and press Opt+Cmd+P (Markdown > Math > Plot Math): a plot block for it appears under it, with a slider for $\omega$, which has no value.
 
 $x(t) = \cos(\omega t)$

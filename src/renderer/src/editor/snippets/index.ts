@@ -63,8 +63,8 @@ const LOOK_BEHIND = 250
 /** Match decoded TeX, but replace the entire Python escape that each character came from. */
 function triggerAt(state: EditorState, context: EditContext, pos: number) {
   const { math } = context
-  // Some patterns include the opening dollar in the match as a word boundary.
-  const start = state.facet(docMath) && math ? math.from - 1 : 0
+  // Some patterns include the opening dollar or the preceding newline as a word boundary.
+  const start = math && (state.facet(docMath) || math.plot) ? math.from - 1 : 0
   if (math?.escapeBackslashes) {
     const from = Math.max(start, pos - 2 * LOOK_BEHIND - 1)
     const { text, position } = formulaText(state, { ...math, from, to: pos })
@@ -72,6 +72,14 @@ function triggerAt(state: EditorState, context: EditContext, pos: number) {
   }
   const before = state.sliceDoc(Math.max(start, pos - LOOK_BEHIND), pos)
   return { before, from: (length: number) => pos - length }
+}
+
+// A trigger such as 'sin' at the start of a plot line uses the preceding
+// newline as a word boundary. Leave it untouched, including the protected
+// line break of the scratchpad's hidden opening fence.
+function fitTrigger(context: EditContext, from: number, template: string) {
+  if (!context.math?.plot || from >= context.math.from) return { from, template }
+  return { from: context.math.from, template: template.replace(/^\n/, '') }
 }
 
 const COMMANDS = new Set(LATEX_COMMANDS)
@@ -135,7 +143,7 @@ function enlargeAfter(written: string, context: EditContext, aids: MathAids): St
   if (!ENLARGE_TRIGGERS.some((name) => written.includes(name))) return []
   return [
     (state) => {
-      const { math } = contextAt(state, state.selection.main.head)
+      const { math } = contextAt(state, state.selection.main.head, 'typing')
       if (!math) return {}
       const { text, position } = formulaText(state, math)
       const changes = bracketsToEnlarge(text).map((change) => ({
@@ -172,9 +180,9 @@ export function onType(
   if (text.length !== 1 || state.readOnly) return null
   const { ranges, main } = state.selection
   if (ranges.length !== 1) return null
-  const context = contextAt(state, main.from)
+  const context = contextAt(state, main.from, 'typing')
 
-  if (state.facet(docMath) && (!context.math || main.to > context.math.to)) return null
+  if ((state.facet(docMath) || context.math?.plot) && (!context.math || main.to > context.math.to)) return null
 
   if (!main.empty) {
     // A snippet that wraps the selection. The text of a stop is selected
@@ -223,8 +231,8 @@ export function onType(
     scope: scopeOf(state, pos, context)
   })
   if (found) {
-    const from = trigger.from(found.length - 1)
-    const fitted = shaped(found.template, context, aids, state.sliceDoc(pos, pos + 1))
+    const { from, template } = fitTrigger(context, trigger.from(found.length - 1), found.template)
+    const fitted = shaped(template, context, aids, state.sliceDoc(pos, pos + 1))
     if (fitted === null) return null
     return [
       insert(pos, text),
@@ -242,7 +250,7 @@ export function onType(
     aids.autoFraction &&
     !openCommands(scopeOf(state, pos, context)).some((name) => CHEMISTRY_COMMANDS.includes(name))
   ) {
-    const fraction = autoFraction(state.sliceDoc(math.from, pos), math.escapeBackslashes)
+    const fraction = autoFraction(state.sliceDoc(math.from, pos), math)
     if (fraction) {
       return [
         insert(pos, text),
@@ -275,8 +283,9 @@ export function onTab(
   snippets: readonly Snippet[],
   aids: MathAids = ALL_AIDS
 ): Step[] | null {
+  if (state.readOnly) return null
   const pos = cursorOf(state)
-  const context = pos === null ? null : contextAt(state, pos)
+  const context = pos === null ? null : contextAt(state, pos, 'typing')
   if (pos !== null && context && (!state.facet(docMath) || context.math)) {
     const trigger = triggerAt(state, context, pos)
     const found = findSnippet(snippets, {
@@ -288,8 +297,8 @@ export function onTab(
       scope: scopeOf(state, pos, context)
     })
     if (found) {
-      const from = trigger.from(found.length)
-      const fitted = shaped(found.template, context, aids, state.sliceDoc(pos, pos + 1))
+      const { from, template } = fitTrigger(context, trigger.from(found.length), found.template)
+      const fitted = shaped(template, context, aids, state.sliceDoc(pos, pos + 1))
       if (fitted === null) return null
       return [expand(from, pos, templateAt(state, from, fitted)), ...enlargeAfter(fitted, context, aids)]
     }
@@ -335,13 +344,14 @@ export function onShiftTab(state: EditorState): Step[] | null {
 
 /** What Enter does, with or without Shift, or null for a plain new line. */
 export function onEnter(state: EditorState, shift: boolean, aids: MathAids = ALL_AIDS): Step[] | null {
+  if (state.readOnly) return null
   if (!shift) {
     const leave = leaveMirroredStop(state)
     if (leave) return [() => leave]
   }
   const pos = cursorOf(state)
   if (pos === null || !aids.matrixShortcuts) return null
-  const { math } = contextAt(state, pos)
+  const { math } = contextAt(state, pos, 'typing')
   if (!math || !inMatrix(state, pos, math)) return null
   if (!shift) {
     recordKey('next-row')

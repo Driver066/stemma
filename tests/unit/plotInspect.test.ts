@@ -107,7 +107,20 @@ describe('following a line with the pointer', () => {
     // Near (1, 1), where they meet.
     const meeting = inspector.near(px(1) + 3, py(1) - 2)
     expect(meeting?.mark).toMatchObject({ kind: 'intersection', x: expect.closeTo(1, 9), y: expect.closeTo(1, 9) })
+    const free = inspector.near(px(1) + 3, py(1) - 2, 12, 0)
+    expect(free?.mark).toBeUndefined()
+    expect(free!.x).toBeGreaterThan(1)
+    expect(free!.y).toBeCloseTo(free!.x ** 2, 9)
     expect(inspector.near(px(0), py(-50))).toBeNull()
+  })
+
+  it('keeps a family member identifiable when a slider supplies its value', () => {
+    const { spec, scene } = looked('a = 1\ny = x^2 + c, c \\in \\{0, 2a\\}\nx \\in [-3, 3]\ny \\in [-2, 6]')
+    const hit = inspect(spec, scene, { a: 1.5 }).near(scene.width / 3, scene.height / 4)!
+    expect(hit.item).toEqual(1)
+    const member = spec.items[hit.item].familyMember!
+    expect(member.name).toBe('c')
+    expect(environment(spec, { a: 1.5 })[member.symbol]).toBe(3)
   })
 
   it('gives the parameter of a curve and snaps to points', () => {
@@ -152,6 +165,8 @@ describe('writing a point into the block', () => {
     expect(written(1.5e-7)).toBe('1.5 \\cdot 10^{-7}')
     expect(written(-2e21)).toBe('-2 \\cdot 10^{21}')
     expect(written(0.25)).toBe('0.25')
+    expect(written(Math.PI, 10)).toBe('3.141592654')
+    expect(written(1.23456789e-14, 8)).toBe('1.2345679 \\cdot 10^{-14}')
     const spec = readPlot(`A = (${written(1.5e-7)}, ${written(-2e21)})`)
     expect(spec.problems).toEqual([])
     expect(spec.items[0]).toMatchObject({ kind: 'point' })

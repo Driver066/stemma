@@ -55,7 +55,7 @@ test('tells what a line of a plot is missing, and adds a slider for it', async (
   await openNote('Plot\n\n```plot\ny = k x\n```\n\nlast line')
   const plot = panel().locator('.cm-plot')
   await expect(plot.locator('.cm-plot-problem')).toContainText('Line 1: k has no value.')
-  await plot.getByRole('button', { name: 'Add a slider for k' }).dispatchEvent('mousedown')
+  await plot.getByRole('button', { name: 'Add a slider for k' }).click()
   await expect.poll(() => readFile('work.md')).toBe('Plot\n\n```plot\ny = k x\nk = 1\n```\n\nlast line')
   await expect(panel().locator('.cm-plot input[type=range]')).toHaveCount(1)
 })
@@ -90,7 +90,7 @@ test('uses the values the note gave before a plot, and draws plots in callouts',
   await expect(plots.nth(0).locator('input[type=range]')).toHaveCount(0)
   // The one in the callout is drawn there, and a slider added for it goes inside the callout.
   await expect(plots.nth(1).locator('.cm-plot-problem')).toContainText('k has no value.')
-  await plots.nth(1).getByRole('button', { name: 'Add a slider for k' }).dispatchEvent('mousedown')
+  await plots.nth(1).getByRole('button', { name: 'Add a slider for k' }).click()
   await expect.poll(() => readFile('work.md')).toContain('> ```plot\n> y = k x\n> k = 1\n> ```')
   await expect(panel().locator('.cm-plot svg')).toHaveCount(2)
 })

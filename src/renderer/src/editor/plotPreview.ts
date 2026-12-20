@@ -8,7 +8,7 @@ import katex from '../katex'
 import { plotFence, plotProblemText } from '../../../shared/plot/messages'
 import type { PlotFence } from '../../../shared/plot/messages'
 import { readPlot } from '../../../shared/plot/read'
-import type { Param, PlotSpec } from '../../../shared/plot/read'
+import type { PlotSpec } from '../../../shared/plot/read'
 import { buildScene, themedPlotColor } from '../../../shared/plot/scene'
 import { plotWolfram } from '../../../shared/plot/wolfram'
 import type { PlotView, Scene } from '../../../shared/plot/scene'
@@ -20,12 +20,19 @@ import { getSettings, subscribeSettings } from '../settings'
 import { frameAt } from './callouts'
 import { copyText, stripper } from './codeRun'
 import { noteValuesAt } from './noteMath'
-import { PlotPointer } from './plotPointer'
+import { PlotPointer, shortNumber as short } from './plotPointer'
+import { sharpenDomain } from './domainPreview'
+import { plotSliders, plotSliderTheme, sliderValue, writtenValue } from './plotSliders'
+import { highlightPlot, plotDetails, plotOptions, preferences } from './plotOptions'
+import type { PlotPrefs } from './plotOptions'
 import type { Pins } from './plotPointer'
 import { buildSolidScene } from '../../../shared/plot/solid'
-import type { SolidScene } from '../../../shared/plot/solid'
-import { DEFAULT_CAMERA, SOLID_HEIGHT, SOLID_WIDTH, solidAt } from '../../../shared/plot/solidDraw'
-import type { Camera, Mark } from '../../../shared/plot/solidDraw'
+import type { SolidPeak, SolidScene } from '../../../shared/plot/solid'
+import { solidIntersections } from '../../../shared/plot/solidIntersections'
+import { solidFeatures } from '../../../shared/plot/solidInspect'
+import { solidPointer } from './solidPointer'
+import { DEFAULT_CAMERA, SOLID_HEIGHT, SOLID_WIDTH } from '../../../shared/plot/solidDraw'
+import type { Camera } from '../../../shared/plot/solidDraw'
 import { paintOf, paintSolid } from './solidCanvas'
 
 /**
@@ -116,22 +123,6 @@ function editAt(view: EditorView, block: Block): void {
   const line = view.state.doc.lineAt(block.lineStarts[0] ?? block.from)
   view.dispatch({ selection: { anchor: block.lineStarts.length > 0 ? line.to : block.from }, scrollIntoView: false })
   view.focus()
-}
-
-/** The step of a slider: 1, 2 or 5 times a power of ten, about a two-hundredth of its range. */
-function sliderStep(param: Param): number {
-  const raw = (param.max - param.min) / 200
-  const power = Math.pow(10, Math.floor(Math.log10(raw)))
-  for (const step of [1, 2, 5]) if (step * power >= raw) return step * power
-  return 10 * power
-}
-
-/** A slider's value as it is written into the block. */
-export function writtenValue(value: number, step: number): string {
-  const decimals = Math.max(0, -Math.floor(Math.log10(step) + 1e-9))
-  const rounded = Math.round(value / step) * step
-  const text = rounded.toFixed(decimals).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
-  return text === '-0' ? '0' : text
 }
 
 function tex(latex: string): string {
@@ -272,8 +263,9 @@ class PlotWidget extends WidgetType {
     const spec = readPlot(this.block.source, this.block.known, this.block.fence)
     const values: Record<string, number> = {}
     const key = placeKey(this.block.source, spec) + '#' + this.nth
+    const prefs = preferences(view, key)
     if (spec.three) {
-      this.fillSolid(root, view, spec, values, key)
+      this.fillSolid(root, view, spec, values, key, prefs)
       return
     }
     const remembered = placesOf(view)
@@ -289,41 +281,60 @@ class PlotWidget extends WidgetType {
     reset.textContent = '⟲'
     reset.title = t('plot.reset')
     reset.hidden = place === null
-    let scene: Scene = buildScene(spec)
+    const lock = document.createElement('button')
+    lock.type = 'button'
+    lock.className = 'cm-plot-lock'
+    lock.textContent = t('plot.lock')
+    lock.title = t('plot.lockTitle')
+    const details = plotDetails(spec, prefs)
+    const notes = this.liveNotes(view, spec, prefs)
+    let scene: Scene
     const pointer = new PlotPointer({
       spec,
       values,
       scene: () => scene,
+      options: () => prefs,
+      highlight: (item) => highlightPlot(figure, notes.items, spec, item),
       pins: pinsOf(view, key),
       write: this.readOnly ? undefined : (x, y) => this.addLine(view, `${freePointName(this.block.source)} = (${x}, ${y})`)
     })
     // Where the picture stays while a point is dragged, when it has no place of its own: fitting it to the point
     // as it moves would keep the point in the middle, away from the pointer.
     let held: Place | null = null
-    // The entries of the legend, written again when what they say changes, as an area's value with a slider.
-    let legendItems: HTMLElement[] = []
     const draw = (): void => {
       const fixed = place ?? held
-      scene = buildScene(spec, fixed ? { values, view: fixed.view, height: fixed.height } : { values })
+      scene = buildScene(spec, { values, ...fixed, domainPreview: true, digits: prefs.digits })
       figure.innerHTML = sceneSvg(scene)
-      figure.append(pointer.element, readout, reset)
+      sharpenDomain(figure, scene, spec, values)
+      figure.append(pointer.element, readout)
+      lock.setAttribute('aria-pressed', String(place !== null))
+      details.update(scene, values)
+      notes.update(scene)
       pointer.redrawn()
-      scene.legend.forEach((entry, index) => {
-        const item = legendItems[index]
-        if (!item || item.dataset.latex === entry.latex) return
-        item.dataset.latex = entry.latex
-        item.innerHTML = tex(entry.latex)
-      })
     }
     draw()
+    lock.addEventListener('click', () => {
+      if (place) {
+        reset.click()
+        return
+      }
+      place = { view: scene.view, height: scene.height }
+      remember(remembered, key, place)
+      reset.hidden = false
+      lock.setAttribute('aria-pressed', 'true')
+    })
 
     // Moving and zooming; a click without moving keeps the point under the pointer.
     let drag: { x: number; y: number; view: PlotView; moved: boolean } | null = null
     // A point whose coordinates are sliders, dragged.
     let dragging: { x?: string; y?: string } | null = null
     let hovering = 0
+    cleanups.set(root, () => {
+      cancelAnimationFrame(hovering)
+      pointer.destroy()
+    })
     const svgScale = (): number => scene.width / (figure.querySelector(':scope > svg')?.getBoundingClientRect().width || scene.width)
-    const sliders = spec.params.length > 0 ? this.sliders(view, spec, values, draw) : null
+    const sliders = spec.params.length > 0 ? this.sliders(view, spec, values, draw, prefs) : null
     /** The point to drag under the pointer, if there is one. */
     const handleAt = (clientX: number, clientY: number): { x?: string; y?: string } | null => {
       const box = figure.querySelector(':scope > svg')?.getBoundingClientRect()
@@ -353,8 +364,7 @@ class PlotWidget extends WidgetType {
         const param = spec.params.find((each) => each.name === name)
         if (!param) continue
         // On the slider's steps, and within its range.
-        const step = sliderStep(param)
-        values[param.name] = Math.min(param.max, Math.max(param.min, Math.round(at[axis] / step) * step))
+        values[param.name] = sliderValue(param, at[axis])
         sliders?.show(param.name)
       }
       draw()
@@ -382,7 +392,7 @@ class PlotWidget extends WidgetType {
         const fy = (event.clientY - box.top) / box.height
         const x = scene.view.x0 + fx * (scene.view.x1 - scene.view.x0)
         const y = scene.view.y1 - fy * (scene.view.y1 - scene.view.y0)
-        readout.textContent = `${plainName(scene.horizontal)} = ${short(x)}, ${plainName(scene.vertical)} = ${short(y)}`
+        readout.textContent = `${plainName(scene.horizontal)} = ${short(x, prefs.digits)}, ${plainName(scene.vertical)} = ${short(y, prefs.digits)}`
       }
       if (!drag || !drag.moved) {
         if (drag && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 3) {
@@ -428,7 +438,7 @@ class PlotWidget extends WidgetType {
           remember(remembered, key, place)
           reset.hidden = false
         }
-        this.writeValues(view, spec, values, names)
+        sliders?.commit(names)
         return
       }
       if (drag && !drag.moved) pointer.click(event.clientX, event.clientY)
@@ -469,14 +479,18 @@ class PlotWidget extends WidgetType {
       reset.hidden = true
       draw()
     })
-    figure.addEventListener('dblclick', () => editAt(view, this.block))
-    root.append(figure)
+    if (!this.readOnly) figure.addEventListener('dblclick', (event) => {
+      if (!(event.target as HTMLElement).closest('button')) editAt(view, this.block)
+    })
+    root.append(figure, reset)
 
     if (sliders) root.append(sliders.box)
-    const notes = this.notes(view, spec, scene)
-    if (notes) root.append(notes)
-    legendItems = notes ? [...notes.querySelectorAll<HTMLElement>('.cm-plot-legend-item')] : []
+    root.append(notes.element)
+    if (spec.items.length) root.append(details.element)
+    else figure.hidden = true
     root.append(this.actions(view, spec))
+    plotOptions(root, prefs, draw, lock)
+    lock.hidden = !spec.items.length
   }
 
   /**
@@ -484,7 +498,7 @@ class PlotWidget extends WidgetType {
    * zoomed by pinching, with its sliders, legend and problems below as a
    * flat plot has them.
    */
-  private fillSolid(root: HTMLElement, view: EditorView, spec: PlotSpec, values: Record<string, number>, key: string): void {
+  private fillSolid(root: HTMLElement, view: EditorView, spec: PlotSpec, values: Record<string, number>, key: string, prefs: PlotPrefs): void {
     const remembered = camerasOf(view)
     let camera: Camera = remembered.get(key) ?? DEFAULT_CAMERA
     const figure = document.createElement('div')
@@ -506,15 +520,58 @@ class PlotWidget extends WidgetType {
     see.className = 'cm-plot-clear'
     see.textContent = t('plot.seeThrough')
     see.title = t('plot.seeThroughTitle')
+    const tools = document.createElement('div')
+    tools.className = 'cm-plot-solid-tools'
+    tools.append(see)
+    const intersect = document.createElement('button')
+    intersect.type = 'button'
+    intersect.className = 'cm-plot-intersections'
+    intersect.textContent = t('plot.intersections')
+    intersect.title = t('plot.intersectionsTitle')
+    if (spec.solids.filter(s => s.kind === 'level' || s.kind === 'surface' || s.kind === 'patch').length >= 2) tools.append(intersect)
     const showClear = (): void => {
       see.setAttribute('aria-pressed', String(clears.has(key)))
-      see.classList.toggle('cm-plot-clear-on', clears.has(key))
+      intersect.setAttribute('aria-pressed', String(!!prefs.intersections))
     }
     showClear()
-    figure.append(canvas, readout, reset, see)
-
-    let scene: SolidScene = buildSolidScene(spec)
-    let painted: { marks: Mark[] } = { marks: [] }
+    const overlay = document.createElement('div')
+    overlay.className = 'cm-plot-overlay'
+    const status = document.createElement('div')
+    status.className = 'cm-plot-hint cm-plot-intersection-status'
+    status.setAttribute('role', 'status')
+    status.hidden = true
+    figure.append(canvas, overlay, readout)
+    const details = plotDetails(spec, prefs)
+    const notes = this.liveNotes(view, spec, prefs)
+    const peaks: SolidPeak[] = []
+    let scene: SolidScene = buildSolidScene(spec, { peaks })
+    details.update(scene, values)
+    notes.update(scene)
+    let painted: ReturnType<typeof paintSolid> | undefined
+    let cuts: ReturnType<typeof solidIntersections> | undefined
+    let features: ReturnType<typeof solidFeatures> | undefined
+    let move: ReturnType<typeof solidPointer> | undefined
+    let pointer: { x: number; y: number } | undefined
+    const clearHover = (): void => {
+      overlay.replaceChildren()
+      readout.textContent = ''
+      root.querySelectorAll('.cm-plot-active').forEach(entry => entry.classList.remove('cm-plot-active'))
+      move = undefined
+    }
+    const leave = (): void => {
+      pointer = undefined
+      clearHover()
+    }
+    const inspect = (): void => {
+      if (!painted || !pointer) return
+      const box = canvas.getBoundingClientRect()
+      if (!move) {
+        const active = prefs.intersections ? cuts : undefined
+        const targets = prefs.snap && !active ? (features ??= solidFeatures(scene, peaks)) : { points: [], zeros: [] }
+        move = solidPointer(root, overlay, readout, spec, values, prefs, scene, painted, targets, active)
+      }
+      move(pointer.x - box.left, pointer.y - box.top)
+    }
     let frame = 0
     // A full picture once a slider rests; a lighter one while it moves.
     let settle = 0
@@ -524,16 +581,36 @@ class PlotWidget extends WidgetType {
     }
     const paint = (): void => {
       cancelAnimationFrame(frame)
+      clearHover()
+      painted = undefined
       frame = requestAnimationFrame(() => {
         if (!canvas.isConnected) return
         const [width, height] = size()
         canvas.style.height = `${height}px`
-        painted = paintSolid(canvas, scene, { ...camera, clear: clears.has(key) }, width, height, paintOf(root))
+        // Geometry depends on parameters, never on rotation or zoom.
+        if (prefs.intersections) cuts ??= solidIntersections(scene)
+        const active = prefs.intersections ? cuts : undefined
+        const hint = active?.limited ? t('plot.intersectionLimit') : active && !active.segments.length && !active.points.length ? t('plot.noIntersections') : ''
+        status.hidden = !hint
+        if (status.textContent !== hint) status.textContent = hint
+        painted = paintSolid(canvas, scene, { ...camera, clear: clears.has(key) || !!active }, width, height, paintOf(root), active)
+        inspect()
       })
     }
     const rebuild = (draft: boolean): void => {
-      scene = buildSolidScene(spec, { values, draft })
+      peaks.length = 0
+      cuts = undefined
+      features = undefined
+      scene = buildSolidScene(spec, { values, draft, peaks: draft ? undefined : peaks })
+      details.update(scene, values)
+      notes.update(scene)
       paint()
+    }
+    const refreshOptions = (): void => {
+      clearHover()
+      details.update(scene, values)
+      notes.update(scene)
+      inspect()
     }
     const changed = (): void => {
       rebuild(true)
@@ -570,7 +647,7 @@ class PlotWidget extends WidgetType {
     figure.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return
       drag = { x: event.clientX, y: event.clientY, camera }
-      readout.textContent = ''
+      leave()
       figure.setPointerCapture(event.pointerId)
       event.preventDefault()
     })
@@ -582,9 +659,8 @@ class PlotWidget extends WidgetType {
         turned({ ...camera, azimuth, elevation })
         return
       }
-      const box = canvas.getBoundingClientRect()
-      const found = solidAt(scene, painted.marks, event.clientX - box.left, event.clientY - box.top)
-      readout.textContent = found ? `x = ${short(found.at[0])}, y = ${short(found.at[1])}, z = ${short(found.at[2])}` : ''
+      pointer = { x: event.clientX, y: event.clientY }
+      inspect()
     })
     const release = (): void => {
       drag = null
@@ -592,7 +668,7 @@ class PlotWidget extends WidgetType {
     figure.addEventListener('pointerup', release)
     figure.addEventListener('pointercancel', release)
     figure.addEventListener('pointerleave', () => {
-      if (!drag) readout.textContent = ''
+      if (!drag) leave()
     })
     figure.addEventListener(
       'wheel',
@@ -612,22 +688,28 @@ class PlotWidget extends WidgetType {
       paint()
     })
     see.addEventListener('click', () => {
+      prefs.intersections = false
       if (clears.has(key)) clears.delete(key)
       else clears.add(key)
       showClear()
       paint()
     })
-    figure.addEventListener('dblclick', (event) => {
+    intersect.addEventListener('click', () => {
+      clears.delete(key)
+      prefs.intersections = !prefs.intersections
+      showClear()
+      paint()
+    })
+    if (!this.readOnly) figure.addEventListener('dblclick', (event) => {
       if ((event.target as HTMLElement).closest('button')) return
       editAt(view, this.block)
     })
-    root.append(figure)
+    root.append(figure, tools, reset, status)
     paint()
 
-    if (spec.params.length > 0) root.append(this.sliders(view, spec, values, changed).box)
-    const notes = this.notes(view, spec, scene)
-    if (notes) root.append(notes)
-    root.append(this.actions(view, spec))
+    if (spec.params.length > 0) root.append(this.sliders(view, spec, values, changed, prefs).box)
+    root.append(notes.element, details.element, this.actions(view, spec))
+    plotOptions(root, prefs, refreshOptions)
   }
 
   /** The buttons over the picture: copy as Wolfram Language, and edit. */
@@ -643,7 +725,7 @@ class PlotWidget extends WidgetType {
     // Kept from taking the focus from the note on a press; the copy itself on click, which the keyboard gives too.
     copy.addEventListener('mousedown', (event) => event.preventDefault())
     copy.addEventListener('click', () => {
-      void copyText(plotWolfram(spec, spec.three ? {} : { scene: buildScene(spec) })).then(() => {
+      void copyText(plotWolfram(spec, spec.three ? {} : { scene: buildScene(spec, { domainPreview: true }) })).then(() => {
         copy.textContent = t('run.copied')
         setTimeout(() => (copy.textContent = t('plot.copyWolfram')), 1500)
       })
@@ -681,86 +763,46 @@ class PlotWidget extends WidgetType {
       if (lineFrom === undefined) continue
       const from = lineFrom + param.valueFrom
       const to = lineFrom + param.valueTo
-      const text = writtenValue(value, sliderStep(param))
+      const text = writtenValue(value)
       if (view.state.sliceDoc(from, to) !== text) changes.push({ from, to, insert: text })
     }
     if (changes.length > 0) view.dispatch({ changes, userEvent: 'input.plot' })
   }
 
-  private sliders(view: EditorView, spec: PlotSpec, values: Record<string, number>, draw: () => void): { box: HTMLElement; show: (name: string) => void } {
-    const box = document.createElement('div')
-    box.className = 'cm-plot-sliders'
-    const shows = new Map<string, () => void>()
-    for (const param of spec.params) {
-      const step = sliderStep(param)
-      const row = document.createElement('label')
-      row.className = 'cm-plot-slider'
-      const name = document.createElement('span')
-      name.className = 'cm-plot-slider-name'
-      name.innerHTML = tex(symbolLatex(param.name))
-      const input = document.createElement('input')
-      input.type = 'range'
-      input.min = String(param.min)
-      input.max = String(param.max)
-      input.step = String(step)
-      input.value = String(param.value)
-      const shown = document.createElement('span')
-      shown.className = 'cm-plot-slider-value'
-      shown.textContent = writtenValue(param.value, step)
-      const play = document.createElement('button')
-      play.type = 'button'
-      play.className = 'cm-plot-play'
-      play.textContent = '▶'
-      play.title = t('plot.play')
-      let frame = 0
-      const set = (value: number): void => {
-        values[param.name] = value
-        shown.textContent = writtenValue(value, step)
-        draw()
-      }
-      const write = (): void => this.writeValues(view, spec, values, [param.name])
-      shows.set(param.name, () => {
-        const value = values[param.name] ?? param.value
-        input.value = String(value)
-        shown.textContent = writtenValue(value, step)
-      })
-      input.addEventListener('input', () => set(Number(input.value)))
-      input.addEventListener('change', write)
-      play.addEventListener('click', () => {
-        if (frame) {
-          cancelAnimationFrame(frame)
-          frame = 0
-          play.textContent = '▶'
-          write()
-          return
-        }
-        play.textContent = '❚❚'
-        // Kept apart from the slider, which rounds to its step: small moves would be lost.
-        let value = values[param.name] ?? param.value
-        let last = performance.now()
-        const tick = (now: number): void => {
-          if (!play.isConnected) return
-          // A sweep of the range takes four seconds, then starts again.
-          value += ((param.max - param.min) * (now - last)) / 4000
-          if (value > param.max) value = param.min
-          last = now
-          input.value = String(value)
-          set(value)
-          frame = requestAnimationFrame(tick)
-        }
-        frame = requestAnimationFrame(tick)
-      })
-      row.append(name, input, shown, play)
-      box.append(row)
-    }
-    return { box, show: (name) => shows.get(name)?.() }
+  private sliders(view: EditorView, spec: PlotSpec, values: Record<string, number>, draw: () => void, prefs: PlotPrefs) {
+    return plotSliders(spec.params, values, draw, names => this.writeValues(view, spec, values, names), prefs)
   }
 
-  private notes(view: EditorView, spec: PlotSpec, scene: Pick<Scene, 'legend' | 'problems'>): HTMLElement | null {
-    const box = document.createElement('div')
-    box.className = 'cm-plot-notes'
-    // One line is its own legend, but an area's value shows only there.
-    if (spec.items.length > 1 || spec.solids.length > 1 || spec.items.some((item) => item.kind === 'area')) {
+  /** A slider can change a result, or even invalidate a distribution.
+   * Rebuild the controls only when the problems or legend rows change. */
+  private liveNotes(view: EditorView, spec: PlotSpec, prefs: PlotPrefs) {
+    const element = document.createElement('div')
+    element.className = 'cm-plot-notes'
+    let items: HTMLElement[] = []
+    let previous = ''
+    const update = (scene: Pick<Scene, 'legend' | 'problems'>): void => {
+      const signature = JSON.stringify([prefs.digits, scene.problems, scene.legend.map(entry => entry.line)])
+      if (signature !== previous) {
+        previous = signature
+        element.replaceChildren()
+        this.fillNotes(element, view, spec, scene, prefs.digits)
+        items = Array.from(element.querySelectorAll<HTMLElement>('.cm-plot-legend-item'))
+        return
+      }
+      scene.legend.forEach(({ latex }, index) => {
+        const item = items[index]
+        if (item.dataset.latex !== latex) {
+          item.dataset.latex = latex
+          item.innerHTML = tex(latex)
+        }
+      })
+    }
+    return { element, update, get items() { return items } }
+  }
+
+  private fillNotes(box: HTMLElement, view: EditorView, spec: PlotSpec, scene: Pick<Scene, 'legend' | 'problems'>, digits: number): void {
+    // Even a single series can carry a result (e.g. the regression equation).
+    if (scene.legend.length) {
       const legend = document.createElement('div')
       legend.className = 'cm-plot-legend'
       for (const entry of scene.legend) {
@@ -768,6 +810,9 @@ class PlotWidget extends WidgetType {
         item.className = 'cm-plot-legend-item'
         item.style.setProperty('--plot-color', themedPlotColor(entry.color))
         item.dataset.latex = entry.latex
+        item.dataset.line = String(entry.line)
+        const dash = entry.dash ?? spec.solids.find(s => s.line === entry.line)?.look?.dash
+        if (dash) item.dataset.dash = dash
         item.innerHTML = tex(entry.latex)
         legend.append(item)
       }
@@ -779,7 +824,7 @@ class PlotWidget extends WidgetType {
       values.append(t('plot.fromNote'))
       for (const { name, value } of spec.fromNote) {
         const item = document.createElement('span')
-        item.innerHTML = tex(`${symbolLatex(name)} = ${valueTex(value)}`)
+        item.innerHTML = tex(`${symbolLatex(name)} = ${valueTex(value, Math.max(6, digits))}`)
         values.append(' ', item)
       }
       box.append(values)
@@ -800,16 +845,18 @@ class PlotWidget extends WidgetType {
           add.type = 'button'
           add.className = 'cm-plot-add'
           add.textContent = t('plot.addSlider', { name: plainName(symbol) })
-          add.addEventListener('mousedown', (event) => {
-            event.preventDefault()
+          add.addEventListener('mousedown', (event) => event.preventDefault())
+          add.addEventListener('click', () => {
+            const keyboard = document.activeElement === add
+            const root = add.closest('.cm-plot')
             this.addLine(view, `${symbolLatex(symbol)} = 1`)
+            if (keyboard) root?.querySelector<HTMLInputElement>('.cm-plot-slider:last-child input[type=range]')?.focus({ preventScroll: true })
           })
           row.append(' ', add)
         }
       }
       box.append(row)
     }
-    return box.childElementCount > 0 ? box : null
   }
 }
 
@@ -817,13 +864,6 @@ function sameValues(one: ReadonlyMap<string, number>, other: ReadonlyMap<string,
   if (one.size !== other.size) return false
   for (const [name, value] of one) if (other.get(name) !== value) return false
   return true
-}
-
-function short(value: number): string {
-  if (value === 0) return '0'
-  const size = Math.abs(value)
-  if (size >= 1e5 || size < 1e-3) return value.toExponential(2).replace('-', '−')
-  return Number(value.toPrecision(4)).toString().replace('-', '−')
 }
 
 function build(state: EditorState): DecorationSet {
@@ -858,6 +898,7 @@ const plotField = StateField.define<DecorationSet>({
 
 export const plotPreview: Extension = [
   plotField,
+  plotSliderTheme,
   EditorView.baseTheme({
     // Room above and below as padding or a clear border, never a margin: the editor leaves a block's margins out
     // of its heights, which put the lines below off from where it thinks they are (arrow keys skip them).
@@ -890,7 +931,12 @@ export const plotPreview: Extension = [
     '.cm-plot-dot-mark': { backgroundColor: 'var(--text-muted)', boxShadow: '0 0 0 1px var(--text-muted)' },
     '.cm-plot-label': {
       position: 'absolute',
-      whiteSpace: 'nowrap',
+      width: 'max-content',
+      maxWidth: 'calc(100% - 4px)',
+      boxSizing: 'border-box',
+      whiteSpace: 'normal',
+      overflowWrap: 'anywhere',
+      lineHeight: '1.4',
       padding: '2px 7px',
       borderRadius: '6px',
       border: '1px solid var(--border)',
@@ -900,13 +946,13 @@ export const plotPreview: Extension = [
       fontVariantNumeric: 'tabular-nums',
       boxShadow: '0 1px 4px rgba(0, 0, 0, 0.12)'
     },
-    '.cm-plot-label-right': { marginLeft: '9px' },
-    '.cm-plot-label-left': { transform: 'translateX(-100%)', marginLeft: '-9px' },
-    '.cm-plot-label-above': { marginTop: '-30px' },
-    '.cm-plot-label-below': { marginTop: '9px' },
+    '.cm-plot-dot-target': { outline: '2px solid var(--accent)', outlineOffset: '2px' },
+    '.cm-plot-label-actions': { display: 'inline-flex', whiteSpace: 'nowrap', verticalAlign: 'middle' },
     '.cm-plot-label-kind, .cm-plot-label-approx': { color: 'var(--text-muted)' },
     '.cm-plot-label .katex': { fontSize: '1.05em' },
-    '.cm-plot-label-add': {
+    '.cm-plot-label-add, .cm-plot-label-remove': {
+      minWidth: '22px',
+      minHeight: '22px',
       pointerEvents: 'auto',
       marginLeft: '6px',
       border: '1px solid var(--border)',
@@ -930,7 +976,8 @@ export const plotPreview: Extension = [
       fontVariantNumeric: 'tabular-nums',
       pointerEvents: 'none'
     },
-    '.cm-plot-reset, .cm-plot-edit, .cm-plot-copy, .cm-plot-clear': {
+    '.cm-plot-actions button, .cm-plot-settings select': {
+      minHeight: '24px',
       border: '1px solid var(--border)',
       borderRadius: '5px',
       backgroundColor: 'var(--surface)',
@@ -939,33 +986,38 @@ export const plotPreview: Extension = [
       padding: '1px 7px',
       cursor: 'pointer'
     },
-    '.cm-plot-reset': { position: 'absolute', top: '6px', right: '6px' },
-    // Seeing through: at the top left of a picture in three dimensions, lit while on.
-    '.cm-plot-clear': { position: 'absolute', top: '6px', left: '6px' },
-    '.cm-plot-clear.cm-plot-clear-on': { color: 'var(--accent)', borderColor: 'var(--accent)' },
-    // The reset button is placed in the picture, these beside it in the block: 6px further down for the room the
-    // block leaves above the picture, so the two stay on one line.
-    '.cm-plot-actions': { position: 'absolute', top: '12px', right: '40px', display: 'flex', gap: '6px', opacity: '0', transition: 'opacity 120ms' },
-    // Under the lines being edited the picture sits in a padded box: further in from the right as well.
-    '.cm-plot-preview > .cm-plot-actions': { right: '46px' },
-    '.cm-plot:hover .cm-plot-actions': { opacity: '1' },
-    '.cm-plot-sliders': { display: 'flex', flexWrap: 'wrap', gap: '4px 18px', margin: '6px 2px 0' },
-    '.cm-plot-slider': { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '240px', flex: '1 1 240px' },
-    '.cm-plot-slider input': { flex: '1 1 auto', accentColor: 'var(--accent)' },
-    '.cm-plot-slider-name': { minWidth: '1.6em', textAlign: 'right' },
-    '.cm-plot-slider-value': { minWidth: '3.5em', fontVariantNumeric: 'tabular-nums', color: 'var(--text-muted)' },
-    '.cm-plot-play': { border: 'none', background: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '11px', width: '22px' },
+    '.cm-plot-actions, .cm-plot-solid-tools, .cm-plot-settings:not([hidden])': {
+      display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap'
+    },
+    '.cm-plot-actions': { justifyContent: 'flex-end', marginBottom: '5px' },
+    '.cm-plot-actions button': { whiteSpace: 'nowrap' },
+    '.cm-plot-lock, .cm-plot-solid-tools': { marginRight: 'auto' },
+    '.cm-plot-actions button:hover, .cm-plot-actions button:focus-visible': { color: 'var(--text)', background: 'var(--hover)' },
+    '.cm-plot-actions button[aria-pressed=true], .cm-plot-actions button[aria-expanded=true]': { color: 'var(--accent)', borderColor: 'var(--accent)' },
+    '.cm-plot-settings:not([hidden])': { marginBottom: '6px', fontSize: '12px', columnGap: '18px' },
+    '.cm-plot-settings label': { display: 'inline-flex', gap: '5px', alignItems: 'center', cursor: 'pointer' },
+    '.cm-plot-settings input': { accentColor: 'var(--accent)' },
+    '.cm-plot-details': { margin: '5px 2px 0', fontSize: '12px', color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' },
+    '.cm-plot-local': { color: 'var(--text)' },
+    '.cm-plot-muted': { opacity: '0.32' },
+    '.cm-plot-figure path.cm-plot-active': { strokeWidth: '3.6px' },
+    '.cm-plot-legend-item.cm-plot-active': { background: 'var(--hover)' },
     '.cm-plot-notes': { margin: '6px 2px 0', display: 'flex', flexDirection: 'column', gap: '3px' },
     '.cm-plot-legend': { display: 'flex', flexWrap: 'wrap', gap: '4px 16px' },
-    '.cm-plot-legend-item': { display: 'inline-flex', alignItems: 'center', gap: '6px' },
+    '.cm-plot-legend-item': { display: 'inline-flex', alignItems: 'center', gap: '6px', maxWidth: '100%', overflowX: 'auto', overflowY: 'hidden', padding: '2px 0' },
     '.cm-plot-legend-item::before': {
       content: '""',
       display: 'inline-block',
       width: '14px',
+      flexShrink: '0',
       height: '3px',
       borderRadius: '2px',
       backgroundColor: 'var(--plot-color)'
     },
+    '.cm-plot-legend-item[data-dash]::before': {
+      height: '0', width: '19px', backgroundColor: 'transparent', borderTop: '2px dashed var(--plot-color)'
+    },
+    '.cm-plot-legend-item[data-dash=dotted]::before': { borderTopStyle: 'dotted' },
     '.cm-plot-problem': { color: 'var(--danger)' },
     '.cm-plot-hint': { color: 'var(--text-muted)' },
     '.cm-plot-from-note': { color: 'var(--text-muted)' },

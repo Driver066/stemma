@@ -70,6 +70,9 @@ function chunk(type: string, data: Uint8Array): Uint8Array {
 const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 
 function base64(bytes: Uint8Array): string {
+  // Native in current Electron. Avoid constructing a second multi-megabyte
+  // binary string for each full-resolution picture on the page.
+  if ('toBase64' in bytes && typeof bytes.toBase64 === 'function') return bytes.toBase64()
   if (typeof btoa === 'function') {
     let binary = ''
     for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))

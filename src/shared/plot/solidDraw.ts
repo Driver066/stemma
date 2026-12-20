@@ -356,9 +356,10 @@ export function worldOf(scene: SolidScene, p: readonly number[]): [number, numbe
  * What is under a point of the picture: the nearest surface, curve or
  * point there that is not hidden, and where on it, in x, y and z.
  */
-export function solidAt(scene: SolidScene, marks: readonly Mark[], x: number, y: number): { item: number; at: [number, number, number] } | null {
+export function solidAt(scene: SolidScene, marks: readonly Mark[], x: number, y: number, opaqueOnly = false): { item: number; at: [number, number, number] } | null {
   for (let m = marks.length - 1; m >= 0; m--) {
     const mark = marks[m]
+    if (opaqueOnly && (mark.kind !== 'triangle' || mark.alpha < 1)) continue
     if (mark.kind === 'point') {
       if (Math.hypot(mark.x - x, mark.y - y) > 6) continue
       const point = scene.points.find((each) => each.item === mark.item)

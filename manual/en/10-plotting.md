@@ -24,6 +24,8 @@ x \in [-2\pi, 2\pi]
 
 ## What it draws
 
+Plot blocks and Plot Draft use the built-in and custom snippets for display math. Try `sin xsr` for `\sin x^{2}`, `@o` for `\omega`, or `//` for a fraction. Tab moves between placeholders.
+
 | Written | Draws |
 | --- | --- |
 | `y = x^{10} e^{-x}` | A graph; `f(x) = …` works too |
@@ -85,6 +87,8 @@ The cases may go over several lines of the block, and may be inside `\left\{ …
 - These carry over to the PDF and to TikZ.
 
 ## Complex functions
+
+While you pan or zoom, a quick preview appears. The color boundaries sharpen when you stop. Outlines keep the axes and tick labels legible over bright colors.
 
 `w = f(z)`, or `f(z) = …` with $i$ in it or after a line `z \in \mathbb{C}`, is a complex function:
 
@@ -153,7 +157,9 @@ z = \sin x \cos y
 - Where the block is read the wrong way, say which: a ` ```plot3d ` block is always drawn in three dimensions, and z is always a coordinate (`z = 2` is a plane); a ` ```plot2d ` block is always drawn in the plane, and z is a symbol like any other. ` ```plot ` decides by the rules above.
 - Sliders, families (`c \in \{…\}`), `\color{…}`, the block's functions and values from the note all work as they do in the plane, and so do a curve's dashes and thickness.
 - Drag the picture to turn it; pinch, or scroll with Cmd/Ctrl held, to zoom; ⟲ at the top right goes back to the first view. With the pointer over a surface, curve or point, the bottom right shows its x, y and z.
-- See through: the See through button at the top left draws every surface half clear, so that curves and points inside a sphere or behind a surface show; press it again to go back. For one surface only, write `\text{transparent}` (or `\text{透明}`) after its line; it is then clear in exports and print too. Regions are always seen through.
+- Move near a grey dot to snap to a high or low point, an intercept or a marked point. You can also follow the curve where a surface meets $z = 0$.
+- With two or more surfaces, choose **Intersections** to fade the surfaces. Follow a highlighted intersection with the pointer to read its coordinates. Press again to return. These estimates use the surface meshes in the displayed box and may miss small features or tangencies.
+- **Translucent** above the picture draws every surface half clear, so that curves and points inside a sphere or behind a surface show; press it again to go back. For one surface only, write `\text{transparent}` (or `\text{透明}`) after its line; it is then clear in exports and print too. Regions are always seen through.
 - The colors follow the color theme; in a dark theme the box and numbers are light.
 - Phase portraits and complex functions are not drawn in three dimensions: such a line says so in red. Points and curves in the plane need three coordinates there, as `A = (1, 2, 0)` and `(\cos t, \sin t, 0)`.
 
@@ -161,7 +167,8 @@ z = \sin x \cos y
 
 - A line `a = 1` puts a slider for a below the plot; the plot follows it, and the new value is written back into the block when you let go.
 - `0 \le a \le 5` sets the slider's range, also on the same line: `a = 1, \quad 0 \le a \le 5`.
-- ▶ beside a slider moves the parameter through its range; press it again to stop.
+- Press ▶ to play and again to pause. Choose a speed from 0.25× to 4×. Loop starts over, Once stops at the upper limit and Bounce reverses at each end.
+- Click the value beside a slider to type a number. Enter confirms and Esc cancels. In Reading View you can try values without changing the note.
 - A symbol without a value gets an Add a slider button beside the red note.
 - A point whose coordinates are sliders, as `A = (a, b)` with lines `a = 1` and `b = 2`, can be dragged: the pointer turns to a hand over it, the sliders and the plot follow the drag, and the new values are written into the block when you let go. `A = (a, f(a))` is dragged along the graph of f. A point stays within its sliders' ranges.
 - A symbol the note gave a value earlier, as `$g = 9.8$`, uses that value and gets no slider; the values taken from the note are listed under the plot. Which earlier values count follows Settings > Math > Checking > Values to use: those of the block's own section (the default) or of the whole file. A value written in the block wins.
@@ -169,7 +176,11 @@ z = \sin x \cos y
 
 ## Looking around
 
-- Drag to move the plot; pinch on a trackpad, or scroll with Cmd/Ctrl held, to zoom. ⟲ at the top left goes back to the ranges in the block. Moving and zooming do not change the note.
+- The current axis ranges, values set in the block and values from the note appear below the plot. With `g = 9.8` and `v = gt`, you can check g even with the source hidden. On a 2D plot, **Fix axes** keeps the scale steady as you vary a parameter. Press it again to restore the initial framing.
+- In **Plot options**, turn **Snap to points** on or off, or raise **Significant digits** from 4 to as many as 15. Extra digits do not improve the accuracy of estimates. These settings apply to this plot only and leave the note unchanged.
+- Point to a curve to highlight its formula in the legend. A curve in a family also shows its parameter value. Fit results appear even with a single scatter series.
+
+- Drag to move the plot; pinch on a trackpad, or scroll with Cmd/Ctrl held, to zoom. ⟲ at the top right goes back to the ranges in the block. Moving and zooming do not change the note.
 - With the mouse on the plot, its coordinates show at the bottom right.
 - Double-click the plot, or click Edit at its top right, to put the cursor in the block.
 
@@ -178,12 +189,12 @@ z = \sin x \cos y
 - Move the mouse near a line and it snaps to it: a dot on the line, with its coordinates (and t or θ on a curve).
 - The line's points worth knowing show as gray dots: its zeros, highest and lowest points, where it crosses the axes, and where it meets the other lines. Near one, the pointer snaps to it and says what it is, as *Intersection*. Parametric curves get their highest and lowest points too, as the top of a thrown ball's path; equations in x and y, where they cross the axes and meet other lines.
 - For graphs $y = f(x)$, SymPy works the point out exactly where it can, as $\left(\frac{\pi}{4}, \frac{\sqrt{2}}{2}\right)$ for $\sin x = \cos x$, with the decimals beside it. This needs Python with SymPy, as Symbolic Math does.
-- Click to keep a point shown; click its dot again to take it away. A kept point of interest follows its line as a slider moves. **+** on its label adds it to the block as a point, as `A = (\frac{\pi}{4}, \frac{\sqrt{2}}{2})`, which is then printed and exported with the plot.
+- Click to pin a point. Use **×** on its label or click the dot again to remove it. With snapping on, a click near a pin selects that pin first. A kept point of interest follows its line as a slider moves. **+** on its label adds it to the block as a point, as `A = (\frac{\pi}{4}, \frac{\sqrt{2}}{2})`, which is then printed and exported with the plot.
 - Only the part of the plane in sight is searched: move or zoom to find points outside it.
 
 ## Plotting math from a note
 
-With the cursor on math in a note, Plot Math (Cmd/Ctrl+Opt/Alt+P, in the Edit menu, in Markdown > Math and on a right-click on math) adds a plot block for it below, with sliders only for symbols that have no value, here or earlier in the note. With the cursor elsewhere it inserts an empty plot block. Outside a note it says that plots are drawn in notes.
+With the cursor on math in a note, Plot Math (Cmd/Ctrl+Opt/Alt+P, in the Edit menu, in Markdown > Math and on a right-click on math) adds a plot block for it below, with sliders only for symbols that have no value, here or earlier in the note. With the cursor elsewhere it inserts an editable `y = \sin x` example. Outside a note it says that plots are drawn in notes.
 
 ## Export
 

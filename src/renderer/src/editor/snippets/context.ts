@@ -1,12 +1,13 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import type { EditorState } from '@codemirror/state'
 import type { SyntaxNode, Tree } from '@lezer/common'
+import { isPlotFence } from '../../../../shared/plot/messages'
 import { docMath, docMathAt } from './docMath'
 import type { SnippetMode } from './snippet'
 
 /** The formula that a position is in. */
 export interface MathRange {
-  /** The formula's text: what is between the dollars. */
+  /** Formula text, or one plot line without its comment. */
   from: number
   to: number
   /** Where the closing dollars end. Equal to `to` if the formula is not closed. */
@@ -16,6 +17,8 @@ export interface MathRange {
   /** A block with lines to itself, as opposed to math inside a paragraph. */
   block: boolean
   closed: boolean
+  /** The rest of the plot is relevant only for multi-line environments such as cases. */
+  plot?: { from: number; to: number }
   /** TeX in a non-raw Python literal needs two backslashes for each one. */
   escapeBackslashes?: boolean
   /** The delimiter of a docstring being edited directly in Python source. */
@@ -42,6 +45,7 @@ const TEXT_COMMANDS = new Set([
   'tag',
   'label',
   'operatorname',
+  'color',
   'begin',
   'end'
 ])
@@ -113,9 +117,35 @@ function mathOf(state: EditorState, pos: number, math: MathRange): EditContext {
   return { mode, math }
 }
 
+/** A plot line accepts formula typing, but commands that act on dollar math
+ * (including Plot Math itself) must still see a fenced code block. */
+function plotLine(state: EditorState, pos: number, fence: SyntaxNode): MathRange | null {
+  const info = fence.getChild('CodeInfo')
+  if (!info || !isPlotFence(state.sliceDoc(info.from, info.to))) return null
+  const close = fence.getChildren('CodeMark')[1]
+  const plot = {
+    from: state.doc.lineAt(fence.from).to + 1,
+    to: close ? state.doc.lineAt(close.from).from - 1 : fence.to
+  }
+  if (pos < plot.from || pos > plot.to) return null
+  const line = state.doc.lineAt(pos)
+  // While editing the closing fence, trailing text can turn it back into code.
+  if (/^[\s>]*(?:```|~~~)/.test(line.text)) return null
+  // A backslash escapes the next character, just as in the plot reader.
+  let to = line.to
+  for (const match of line.text.matchAll(/\\.|%/g)) {
+    if (match[0] === '%') {
+      to = line.from + match.index
+      break
+    }
+  }
+  if (pos > to) return null
+  return { from: line.from, to, outerTo: to, display: true, block: true, closed: true, plot }
+}
+
 /** Where `pos` is: in text, in math or in code. */
-export function contextAt(state: EditorState, pos: number): EditContext {
-  const place = placeAt(state, pos)
+export function contextAt(state: EditorState, pos: number, use: 'formula' | 'typing' = 'formula'): EditContext {
+  const place = placeAt(state, pos, use)
   if (place === 'code') return { mode: 'code', math: null }
   return place ? mathOf(state, pos, place) : { mode: 'text', math: null }
 }
@@ -130,13 +160,16 @@ export function mathAt(state: EditorState, pos: number): MathRange | null {
 }
 
 /** Whether `pos` is in math, in code (a code block or inline code), or in text (null). */
-export function placeAt(state: EditorState, pos: number): MathRange | 'code' | null {
+export function placeAt(state: EditorState, pos: number, use: 'formula' | 'typing' = 'formula'): MathRange | 'code' | null {
   if (state.facet(docMath)) return docMathAt(state, pos) ?? 'code'
   const tree = treeAt(state, pos)
   for (const side of [-1, 1] as const) {
     for (let node: SyntaxNode | null = tree.resolveInner(pos, side); node; node = node.parent) {
       const { name } = node
-      if (name === 'FencedCode' || name === 'CodeBlock') return 'code'
+      if (name === 'FencedCode') {
+        return use === 'typing' && !state.readOnly ? plotLine(state, pos, node) ?? 'code' : 'code'
+      }
+      if (name === 'CodeBlock') return 'code'
       if (name === 'InlineCode' && node.from < pos && pos < node.to) return 'code'
       if (name !== 'InlineMath' && name !== 'BlockMath') continue
       const [open, close] = node.getChildren('MathMark')

@@ -33,6 +33,22 @@ export interface RankedCommand {
   marks: number[]
 }
 
+/**
+ * An action such as Plot Math appears in Edit and again in Markdown.
+ * Keep its highest-ranked match, so either menu path can find it and
+ * recent entries still win. A name alone cannot identify an action.
+ */
+function distinctCommands(matches: RankedCommand[]): RankedCommand[] {
+  const seen = new Set<string>()
+  return matches.filter(({ entry }) => {
+    if (entry.kind !== 'command' || !entry.shortcut) return true
+    const key = entry.label + '\0' + entry.shortcut
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 /** Entries of other kinds than commands count for a little less, so that a command comes first among equals. */
 const KIND_PENALTY: Record<CommandKind, number> = { command: 0, setting: 6, manual: 12 }
 
@@ -58,7 +74,7 @@ export function rankCommands(entries: readonly CommandEntry[], query: string, re
     const used = recent.map((id) => entries.find((entry) => entry.id === id)).filter((entry): entry is CommandEntry => !!entry)
     const usedIds = new Set(used.map((entry) => entry.id))
     const rest = entries.filter((entry) => entry.kind === 'command' && !usedIds.has(entry.id))
-    return [...used, ...rest].map((entry) => ({ entry, score: 0, marks: [] }))
+    return distinctCommands([...used, ...rest].map((entry) => ({ entry, score: 0, marks: [] })))
   }
 
   const whole = terms.join(' ')
@@ -90,12 +106,13 @@ export function rankCommands(entries: readonly CommandEntry[], query: string, re
     score += boost(entry.id) - KIND_PENALTY[entry.kind]
     ranked.push({ entry, score, marks: [...marks].sort((a, b) => a - b) })
   }
-  return ranked.sort(
+  ranked.sort(
     (a, b) =>
       b.score - a.score ||
       a.entry.label.length - b.entry.label.length ||
       (order.get(a.entry) ?? 0) - (order.get(b.entry) ?? 0)
   )
+  return distinctCommands(ranked)
 }
 
 interface TextMatch {
