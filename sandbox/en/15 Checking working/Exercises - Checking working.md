@@ -78,7 +78,7 @@ $$
 This experment shows how the pendulum swings.
 
 > [!exercise] Add to the dictionary %%setting-has spellWords decsent%%
-> In [[Spelling and grammar sample]], right-click "decsent" > Add "decsent" to Dictionary. Settings > Editor > English spelling and grammar > My dictionary lists it; delete the line there to take it out again.
+> In [[Spelling and grammar sample]], right-click "decsent" > Add "decsent" to Dictionary. You can find it under Settings > Spelling and grammar > My dictionary. Delete that line to remove the word.
 
 > [!exercise] Spelling in code comments %%opened spelling_sample.py%%
 > Open [[spelling_sample.py]]: "windw" and "lastt" in its comments are marked, but "averge", used as a name in the code, is not.

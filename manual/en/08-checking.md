@@ -115,7 +115,7 @@ What is not:
 
 Fixing:
 
-- Point at a wavy line: its card has a button for each fix, which replaces the text. Spelling has Add to dictionary as well, grammar Turn off this kind.
+- Point at an underline and click a suggestion on the card to replace the text. Spelling cards also offer Add to dictionary. Grammar cards have a blue stripe on the left that matches the underline and a Turn off this kind button.
 - Right-click a marked word: its suggestions come first in the menu (up to six), then Add "…" to Dictionary or Turn Off Suggestions Like This.
 
 ## Turning it off

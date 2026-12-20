@@ -63,7 +63,8 @@ function actionsFor(finding: SpellFinding): Action[] {
   if (finding.kind === 'spelling' && finding.rule === 'SpellCheck') {
     actions.push({ name: t('spell.addWord'), apply: () => addToDictionary(finding.text.trim()) })
   } else if (finding.kind !== 'spelling') {
-    actions.push({ name: t('spell.ignoreRule'), apply: () => turnRuleOff(finding.rule) })
+    // CodeMirror puts the diagnostic's markClass only on the underline. This action identifies its grammar card.
+    actions.push({ name: t('spell.ignoreRule'), markClass: 'cm-grammar-ignore', apply: () => turnRuleOff(finding.rule) })
   }
   return actions
 }
