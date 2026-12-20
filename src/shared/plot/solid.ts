@@ -45,6 +45,8 @@ export interface SolidScene {
   triangles: Float64Array
   /** Of each triangle: the solid it is of, as an index of `colors`. */
   triangleItem: Uint16Array
+  /** Repeated surfaces share a number even when clipped to different regions. */
+  surfaceGroup: number[]
   /** Of each triangle, its normal, of length 1, in the box's coordinates. */
   normals: Float64Array
   lines: SolidLine[]
@@ -59,7 +61,27 @@ export interface SolidScene {
   problems: LineProblem[]
 }
 
+export type SolidPeak = { at: Vec3; kind: 'max' | 'min'; item: number }
+
+/** Group copies by their equation before clipping. Reversing an equation changes
+ * winding and clipping may change the triangulation at the edge of a region. */
+function surfaceGroups(solids: Solid[]): number[] {
+  const groups = new Map<string, number>()
+  return solids.map((s, index) => {
+    let key: string
+    if (s.kind === 'level' && s.expr.kind === 'subtract') {
+      key = 'level:' + [JSON.stringify(s.expr.left), JSON.stringify(s.expr.right)].sort().join('=')
+    } else if (s.kind === 'surface' || s.kind === 'level') key = s.kind + ':' + JSON.stringify(s.expr)
+    else if (s.kind === 'patch') key = 'patch:' + JSON.stringify([s.variables, s.x, s.y, s.z])
+    else return index
+    if (!groups.has(key)) groups.set(key, index)
+    return groups.get(key)!
+  })
+}
+
 export interface SolidOptions {
+  /** If given, collect the isolated peaks and troughs for snapping in the editor. */
+  peaks?: SolidPeak[]
   values?: Readonly<Record<string, number>>
   /** Fewer triangles, for a picture drawn while a slider moves. */
   draft?: boolean
@@ -417,7 +439,7 @@ export function buildSolidScene(spec: PlotSpec, options: SolidOptions = {}): Sol
         const p = at(u, v)
         return p && holds(p) ? p : null
       }
-      surfaceMesh(mesh, point, at, [ua, ub], [va, vb], nu, nv, index, normal)
+      surfaceMesh(mesh, point, at, [ua, ub], [va, vb], nu, nv, index, normal, options.peaks)
       // Lines of the mesh, every few rows: ten or so each way.
       const every = (n: number): number => Math.max(1, Math.round(n / 10))
       const lineSteps = 2 * Math.max(nu, nv)
@@ -447,7 +469,24 @@ export function buildSolidScene(spec: PlotSpec, options: SolidOptions = {}): Sol
       }
       const cells = draft ? 14 : 20
       const counts = scale.map((s) => Math.max(6, Math.round(cells * s))) as Vec3
+      const start = mesh.triangles.length
       levelMesh(mesh, value, holds, box, counts, index, normal)
+      // The highest and lowest vertices of a closed level surface, excluding cuts by the box and flat edges.
+      if (options.peaks) {
+        for (const kind of ['max', 'min'] as const) {
+          let best: Vec3 | null = null
+          let tied = false
+          const dir = kind === 'max' ? 1 : -1
+          for (let i = start; i < mesh.triangles.length; i += 3) {
+            const z = mesh.triangles[i + 2]
+            if (!best || dir * (z - best[2]) > 1e-9) {
+              best = [mesh.triangles[i], mesh.triangles[i + 1], z]
+              tied = false
+            } else if (Math.abs(z - best[2]) <= 1e-9 && Math.hypot(mesh.triangles[i] - best[0], mesh.triangles[i + 1] - best[1]) > 1e-6) tied = true
+          }
+          if (best && !tied && best.every((v, k) => Math.abs(v) < scale[k] - 1e-6)) options.peaks.push({ kind, at: best, item: index })
+        }
+      }
     } else if (solid.kind === 'curve') {
       const [a, b] = curveRange(spec, solid, env)
       const at = entry.at!
@@ -501,6 +540,7 @@ export function buildSolidScene(spec: PlotSpec, options: SolidOptions = {}): Sol
     scale,
     triangles: Float64Array.from(mesh.triangles),
     triangleItem: Uint16Array.from(mesh.items),
+    surfaceGroup: surfaceGroups(spec.solids),
     normals: mesh.normals(),
     lines,
     points,
@@ -664,12 +704,52 @@ function surfaceMesh(
   nu: number,
   nv: number,
   item: number,
-  normal: (p: Vec3) => Vec3
+  normal: (p: Vec3) => Vec3,
+  peaks?: SolidPeak[]
 ): void {
   const grid: (Vec3 | null)[] = []
   for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) grid.push(point(ua + ((ub - ua) * i) / nu, va + ((vb - va) * j) / nv))
   const at = (i: number, j: number): Vec3 | null => grid[i * (nv + 1) + j]
   const param = (i: number, j: number): [number, number] => [ua + ((ub - ua) * i) / nu, va + ((vb - va) * j) / nv]
+  // Refine a peak of the grid over successively smaller neighbourhoods. A flat ridge,
+  // an edge of the domain, and a saddle are not isolated extrema.
+  if (peaks) {
+    const directions = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]
+    for (let i = 1; i < nu && peaks.length < 128; i++)
+      for (let j = 1; j < nv && peaks.length < 128; j++) {
+        const here = at(i, j)
+        if (!here) continue
+        const sign = Math.sign(here[2] - (at(i + 1, j)?.[2] ?? NaN))
+        if (!sign || !directions.every(([a, b]) => sign * (here[2] - (at(i + a, j + b)?.[2] ?? NaN)) > 0)) continue
+        let [u, v] = param(i, j)
+        let best = here
+        for (let step = 0.5; step > 1e-9; step /= 2) {
+          const [cx, cy] = [u, v]
+          for (const [a, b] of directions) {
+            const x = cx + a * step * (ub - ua) / nu
+            const y = cy + b * step * (vb - va) / nv
+            const p = point(x, y)
+            if (p && sign * (p[2] - best[2]) > 0) {
+              best = p
+              u = x
+              v = y
+            }
+          }
+        }
+        // A tilted ridge or saddle can look strict in all eight grid directions.
+        // Check the local quadratic form and probe along its shallow direction.
+        const du = (ub - ua) / (64 * nu), dv = (vb - va) / (64 * nv)
+        const drop = (a: number, b: number): number => sign * (best[2] - (point(u + a * du, v + b * dv)?.[2] ?? NaN))
+        const samples = directions.map(([a, b]) => drop(a, b))
+        if (!samples.every(d => d > 0)) continue
+        const [xp, xm, yp, ym, pp, pm, mp, mm] = samples
+        const xx = xp + xm, yy = yp + ym, xy = (pp - pm - mp + mm) / 4
+        if (xx * yy - xy * xy <= 1e-9 * (xx + yy) ** 2) continue
+        const [a, b] = xx > yy ? [-xy / xx, 1] : [1, -xy / yy]
+        if (!(Math.min(drop(a, b), drop(-a, -b)) > 1e-9 * (xx + yy))) continue
+        peaks.push({ at: normal(best), kind: sign > 0 ? 'max' : 'min', item })
+      }
+  }
   const inside = (u: number, v: number): boolean => point(u, v) !== null
   // Whether the surface runs on from one corner of the grid to the next, and not across a pole or a jump: by side, once each.
   const sides = new Map<string, boolean>()
@@ -714,6 +794,14 @@ function surfaceMesh(
   }
   for (let i = 0; i < nu; i++)
     for (let j = 0; j < nv; j++) {
+      // If three corners are level, split through the fourth one. A flat
+      // half-cell would add a spurious diagonal where z=xy meets z=0.
+      const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1)
+      if (a && b && c && d && a[2] === c[2] && (b[2] === a[2]) !== (d[2] === a[2])) {
+        triangle([[i, j], [i + 1, j], [i, j + 1]])
+        triangle([[i + 1, j], [i + 1, j + 1], [i, j + 1]])
+        continue
+      }
       triangle([
         [i, j],
         [i + 1, j],
@@ -737,6 +825,24 @@ const TETRAHEDRA = [
   [0, 5, 1, 7]
 ]
 
+/** Use the same root for the box and the mesh. Even a small offset can put a plane such as x = 0 outside its own box. */
+function levelCrossing(value: (x: number, y: number, z: number) => number, p: Vec3, fp: number, q: Vec3, fq: number): Vec3 | null {
+  if (fp === 0) return p
+  if (fq === 0) return q
+  // Narrowed down by halves: where F is 0 its values shrink toward it; across a jump, as of 1/x, they grow.
+  let [a, b, fa, fb] = [0, 1, fp, fq]
+  const at = (s: number): Vec3 => [p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s, p[2] + (q[2] - p[2]) * s]
+  for (let step = 0; step < 12; step++) {
+    const m = (a + b) / 2
+    const fm = value(...at(m))
+    if (!finite(fm)) return null
+    if (fm > 0 === fa > 0) [a, fa] = [m, fm]
+    else [b, fb] = [m, fm]
+  }
+  if (Math.min(Math.abs(fa), Math.abs(fb)) > Math.min(Math.abs(fp), Math.abs(fq))) return null
+  return at(a + ((b - a) * fa) / (fa - fb))
+}
+
 /**
  * Where F(x, y, z) = 0, as triangles: by marching tetrahedra over a grid of
  * the box, where F changes sign along an edge, and not where it jumps, as
@@ -757,20 +863,6 @@ function levelMesh(
   const values = new Float64Array((nx + 1) * (ny + 1) * (nz + 1))
   const index = (i: number, j: number, k: number): number => (i * (ny + 1) + j) * (nz + 1) + k
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) for (let k = 0; k <= nz; k++) values[index(i, j, k)] = value(xs[i], ys[j], zs[k])
-  const crossing = (p: Vec3, fp: number, q: Vec3, fq: number): Vec3 | null => {
-    // Narrowed down by halves: where F is 0 its values shrink toward it; across a jump, as of 1/x, they grow.
-    let [a, b, fa, fb] = [0, 1, fp, fq]
-    const at = (s: number): Vec3 => [p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s, p[2] + (q[2] - p[2]) * s]
-    for (let step = 0; step < 6; step++) {
-      const m = (a + b) / 2
-      const fm = value(...at(m))
-      if (!finite(fm)) return null
-      if (fm > 0 === fa > 0) [a, fa] = [m, fm]
-      else [b, fb] = [m, fm]
-    }
-    if (Math.min(Math.abs(fa), Math.abs(fb)) > Math.min(Math.abs(fp), Math.abs(fq))) return null
-    return at(a + ((b - a) * fa) / (fa - fb))
-  }
   /** A corner of the grid: where it is, F there, and its number. */
   type Corner = [Vec3, number, number]
   const corner = (i: number, j: number, k: number, bit: number): Corner => {
@@ -826,7 +918,7 @@ function levelMesh(
             const key = Math.min(p[2], q[2]) * size + Math.max(p[2], q[2])
             let found = cuts.get(key)
             if (found === undefined) {
-              const at = p[2] < q[2] ? crossing(p[0], p[1], q[0], q[1]) : crossing(q[0], q[1], p[0], p[1])
+              const at = p[2] < q[2] ? levelCrossing(value, p[0], p[1], q[0], q[1]) : levelCrossing(value, q[0], q[1], p[0], p[1])
               found = at && { at, id: key }
               cuts.set(key, found)
             }
@@ -919,19 +1011,12 @@ function levelBounds(
               }
               const p: Vec3 = [at(0, a), at(1, b), at(2, c)]
               const q: Vec3 = [at(0, d), at(1, e), at(2, g)]
-              let [lo, hi, low] = [0, 1, here > 0]
-              for (let m = 0; m < 10; m++) {
-                const mid = (lo + hi) / 2
-                const v = F(p[0] + (q[0] - p[0]) * mid, p[1] + (q[1] - p[1]) * mid, p[2] + (q[2] - p[2]) * mid)
-                if (!finite(v)) break
-                if (v > 0 === low) lo = mid
-                else hi = mid
+              const point = levelCrossing(F, p, here, q, there)
+              if (!point || !holds(...point)) {
+                seen.set(key, false)
+                continue
               }
-              const s = (lo + hi) / 2
-              const point: Vec3 = [p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s, p[2] + (q[2] - p[2]) * s]
-              const ok = holds(...point)
-              seen.set(key, ok)
-              if (!ok) continue
+              seen.set(key, true)
               found.add(...point)
               held = true
             }

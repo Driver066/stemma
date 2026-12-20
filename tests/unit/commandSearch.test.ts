@@ -33,6 +33,17 @@ const EN: CommandEntry[] = [
 const labels = (ranked: ReturnType<typeof rankCommands>): string[] => ranked.map((item) => item.entry.label)
 
 describe('rankCommands', () => {
+  it('shows the same action once while either menu path can still find it', () => {
+    const edit = { ...command('Plot Math', ['Edit']), shortcut: '⌥⌘P' }
+    const math = { ...command('Plot Math', ['Markdown', 'Math']), shortcut: '⌥⌘P' }
+    const items = [edit, math]
+    expect(rankCommands(items, 'plot').map((match) => match.entry)).toEqual([edit])
+    expect(rankCommands(items, '', [math.id, edit.id]).map((match) => match.entry)).toEqual([math])
+    expect(rankCommands(items, 'markdown plot').map((match) => match.entry)).toEqual([math])
+    expect(rankCommands(items, 'edit plot', [math.id]).map((match) => match.entry)).toEqual([edit])
+    expect(rankCommands([...items, { ...math, shortcut: '⌘P' }, command('Plot Math')], 'plot')).toHaveLength(3)
+  })
+
   it('finds Chinese names by the first letters of their pinyin', () => {
     expect(labels(rankCommands(ZH, 'scjg'))[0]).toBe('算出结果')
     expect(labels(rankCommands(ZH, 'sz'))[0]).toBe('设置…')

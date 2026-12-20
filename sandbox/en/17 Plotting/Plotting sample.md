@@ -125,6 +125,17 @@ A damped oscillator:
 
 ## Three dimensions
 
+Choose Intersections to see the plane cut the paraboloid. Play h in Bounce mode and watch the radius of the circle.
+
+```plot3d
+z = x^2 + y^2
+z = h
+h = 1, \quad 0 \le h \le 3
+x \in [-2, 2]
+y \in [-2, 2]
+z \in [-1, 4]
+```
+
 A line that gives z, an equation in x, y and z, or a triple draws the block in three dimensions. Drag to turn it; pinch to zoom; the pointer shows x, y and z.
 
 ```plot
@@ -161,7 +172,7 @@ A region inequalities bound: half a ball, drawn as its sides, seen through.
 x^2 + y^2 + z^2 \le 4, \quad z \ge 0
 ```
 
-A helix inside a sphere: press See through at the top left of the picture to see it.
+A helix inside a sphere: press Translucent at the top left of the picture to see it.
 
 ```plot
 x^2 + y^2 + z^2 = 4

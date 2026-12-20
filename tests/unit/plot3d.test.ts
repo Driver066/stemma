@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readPlot } from '../../src/shared/plot/read'
 import { buildSolidScene } from '../../src/shared/plot/solid'
 import { DEFAULT_CAMERA, solidAt, solidMarks, solidSvg, worldOf } from '../../src/shared/plot/solidDraw'
+import { solidIntersections } from '../../src/shared/plot/solidIntersections'
 import { plotWolfram } from '../../src/shared/plot/wolfram'
 import { plotFence, plotProblemText } from '../../src/shared/plot/messages'
 
@@ -174,6 +175,26 @@ describe('reading a plot in three dimensions', () => {
 })
 
 describe('the scene in three dimensions', () => {
+  it.each([
+    ['x = 0\ny = 0', 0, 0],
+    ['0 = x\n0 = y', 0, 0],
+    ['x = 0.0001\ny = -0.0001', 0.0001, -0.0001]
+  ] as const)('keeps both upright planes and their intersection in the automatic box for %s', (source, x, y) => {
+    const spec = readPlot(source, new Map(), { dimension: 3, local: false })
+    const scene = buildSolidScene(spec)
+    expect(scene.box.x0).toBeLessThan(x)
+    expect(scene.box.x1).toBeGreaterThan(x)
+    expect(scene.box.y0).toBeLessThan(y)
+    expect(scene.box.y1).toBeGreaterThan(y)
+    const { segments } = solidIntersections(scene)
+    expect(segments.length).toBeGreaterThan(0)
+    for (const p of segments.flat()) {
+      const [a, b] = worldOf(scene, p)
+      expect(a).toBeCloseTo(x, 10)
+      expect(b).toBeCloseTo(y, 10)
+    }
+  })
+
   it('shows a graph over the usual square, and as high as it goes', () => {
     const scene = buildSolidScene(readPlot('z = x^2 + y^2'))
     expect([scene.box.x0, scene.box.x1, scene.box.y0, scene.box.y1]).toEqual([-5, 5, -5, 5])

@@ -30,6 +30,7 @@ describe('quotes in math', () => {
     expect(await type("$$\n\\begin{align*}\nV'|\n\\end{align*}\n$$", "'")).toBe(
       "$$\n\\begin{align*}\nV''|\n\\end{align*}\n$$"
     )
+    expect(await type("```plot\nf'|\n```", "'")).toBe("```plot\nf''|\n```")
     expect(await type("$f'|$", "'")).toBe("$f''|$")
     expect(await type("$$\nf'|", "'")).toBe("$$\nf''|")
   })

@@ -50,7 +50,7 @@ export interface Scene {
   piY: boolean
   shapes: Shape[]
   /** The lines drawn, in their colors, for a legend. */
-  legend: { latex: string; color: string; line: number }[]
+  legend: { latex: string; color: string; line: number; dash?: 'dashed' | 'dotted' }[]
   problems: LineProblem[]
 }
 
@@ -61,6 +61,10 @@ export interface SceneOptions {
   view?: PlotView
   height?: number
   width?: number
+  /** Significant figures for coordinates and computed values. */
+  digits?: number
+  /** A quick raster for editing. The renderer refines it off the UI thread. */
+  domainPreview?: boolean
 }
 
 /** Colors that read on a light and a dark page alike. */
@@ -87,10 +91,9 @@ export function itemColors(items: readonly Item[]): string[] {
   })
 }
 
-/** A coordinate as a label shows it: four significant figures. */
-function coordinate(value: number): string {
-  if (Math.abs(value) < 1e-12) return '0'
-  return Number(value.toPrecision(4)).toString().replace('-', '−')
+/** A coordinate as a label shows it. */
+function coordinate(value: number, digits = 4): string {
+  return Number(value.toPrecision(digits)).toString().replace('-', '−')
 }
 
 export const DEFAULT_WIDTH = 640
@@ -257,7 +260,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       problems.push({ line: item.line, problem: { kind: 'unreadable', near: error instanceof PlotError ? error.near : undefined } })
     }
   })
-  const stats = prepareStats(statEntries, spec.functions, env)
+  const stats = prepareStats(statEntries, spec.functions, env, options.digits)
   problems.push(...stats.problems)
   problems.sort((a, b) => a.line - b.line)
 
@@ -473,9 +476,11 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
   const shapes: Shape[] = []
   for (const { item, index, fn } of complexItems) {
     if (item.style === 'color') {
-      const columns = Math.max(60, Math.round(width / 2.5))
+      // Printing gets a self-contained high-resolution image. While dragging
+      // we only need a preview until the final view is available.
+      const columns = Math.min(1600, Math.max(60, Math.round(width * (options.domainPreview ? 0.4 : 1.5))))
       const rows = Math.max(20, Math.round((columns * height) / width))
-      shapes.push({ kind: 'image', href: domainColoring(fn, view, columns, rows), item: index })
+      shapes.push({ kind: 'image', href: domainColoring(fn, view, columns, rows, !options.domainPreview), item: index })
       continue
     }
     // The lines Re z = c, then Im z = c, as f takes them.
@@ -598,27 +603,31 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       const forward = paths[0] ?? []
       const head = arrowAlong(forward.map(([x, y]) => [px(x), py(y)]))
       if (head) shapes.push({ kind: 'arrows', d: head, color, item: index })
+    }
+    if (item.kind === 'point' || item.kind === 'orbit') {
       const x = entry.fx(env)
       const y = entry.fy!(env)
-      if (finite(x) && finite(y)) shapes.push({ kind: 'point', x: px(x), y: py(y), color, label: item.label, item: index })
-    } else if (item.kind === 'point') {
-      const x = entry.fx(env)
-      const y = entry.fy!(env)
-      if (finite(x) && finite(y)) shapes.push({ kind: 'point', x: px(x), y: py(y), color, label: item.label, item: index })
+      if (finite(x) && finite(y)) {
+        // Format the actual values. Reversing the pixel transform here can
+        // turn small coordinates into zero, or zero into rounding noise.
+        const note = item.look?.coordinates ? `(${coordinate(x, options.digits)}, ${coordinate(y, options.digits)})` : undefined
+        shapes.push({ kind: 'point', x: px(x), y: py(y), color, label: item.label, item: index, note })
+      }
     }
   }
 
-  // How each line is drawn, as its options say; a point's coordinates after its label.
+  // How each line is drawn, as its options say.
   for (const shape of shapes) {
     const look = spec.items[shape.item]?.look
     if (!look) continue
     if (shape.kind === 'path') {
       if (look.dash) shape.dash = look.dash
       if (look.width) shape.width = look.width
-    } else if (shape.kind === 'point' && look.coordinates) {
+    } else if (shape.kind === 'point' && look.coordinates && !shape.note) {
+      // Points produced by the statistics painters are already in pixels.
       const x = view.x0 + (shape.x / width) * (view.x1 - view.x0)
       const y = view.y0 + ((height - shape.y) / height) * (view.y1 - view.y0)
-      shape.note = `(${coordinate(x)}, ${coordinate(y)})`
+      shape.note = `(${coordinate(x, options.digits)}, ${coordinate(y, options.digits)})`
     }
   }
 
@@ -633,7 +642,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
     shapes,
     legend: [
       ...complexItems.map((entry) => ({ latex: entry.item.latex, color: PLOT_COLORS[entry.index % PLOT_COLORS.length], line: entry.item.line })),
-      ...compiled.map((entry) => ({ latex: entry.item.latex, color: entry.color, line: entry.item.line })),
+      ...compiled.map((entry) => ({ latex: entry.item.latex, color: entry.color, line: entry.item.line, dash: entry.item.look?.dash })),
       ...regions.map((entry) => ({ latex: entry.item.latex, color: entry.color, line: entry.item.line })),
       ...stats.legend,
       // An area with its value.
@@ -649,7 +658,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
           if (finite(y)) size = Math.max(size, Math.abs(y))
         }
         const zero = Math.abs(value) <= 1e-12 * size * Math.abs(b - a)
-        return { latex: finite(value) ? `${entry.item.latex} \\approx ${zero ? '0' : areaValue(value)}` : entry.item.latex, color: entry.color, line: entry.item.line }
+        return { latex: finite(value) ? `${entry.item.latex} \\approx ${zero ? '0' : valueTex(value, Math.max(5, options.digits ?? 5))}` : entry.item.latex, color: entry.color, line: entry.item.line }
       })
     ]
       .sort((a, b) => a.line - b.line)
@@ -657,12 +666,6 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       .filter((entry, i, all) => i === 0 || all[i - 1].line !== entry.line),
     problems
   }
-}
-
-/** The value of an area, to five significant figures. */
-function areaValue(value: number): string {
-  // Powers of ten as TeX, not as 1e-8.
-  return valueTex(Number(value.toPrecision(5)))
 }
 
 export function rangeFromExprs(spec: PlotSpec, range: { from: import('../formulas/expression').Expr; to: import('../formulas/expression').Expr }, env: Env): [number, number] | null {

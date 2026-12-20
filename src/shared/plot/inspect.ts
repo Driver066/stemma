@@ -52,8 +52,8 @@ export interface Hit {
 }
 
 export interface Inspector {
-  /** The point of a line nearest to (px, py), in the picture's units, if one is within `within`. */
-  near(px: number, py: number, within?: number): Hit | null
+  /** The nearest point in picture units. Pass a mark radius of zero to follow the curve freely. */
+  near(px: number, py: number, within?: number, markRadius?: number): Hit | null
   /** The marks on an item, and where it meets the others. */
   marksOf(item: number): Mark[]
   /** All the marks. */
@@ -135,7 +135,7 @@ export function inspect(spec: PlotSpec, scene: Scene, values: Readonly<Record<st
     return got
   }
 
-  const near = (qx: number, qy: number, within = 12): Hit | null => {
+  const near = (qx: number, qy: number, within = 12, markRadius = 9): Hit | null => {
     let best: { trace: Trace; x: number; y: number; d: number; s?: number } | null = null
     const consider = (trace: Trace, x: number, y: number, s?: number): void => {
       if (!finite(x) || !finite(y)) return
@@ -206,8 +206,8 @@ export function inspect(spec: PlotSpec, scene: Scene, values: Readonly<Record<st
     const { trace } = hit
     // A mark of the line near the pointer: the pointer is on it.
     let mark: Mark | undefined
-    let markDistance = 9
-    for (const each of marks()) {
+    let markDistance = markRadius
+    for (const each of markRadius > 0 ? marks() : []) {
       if (!each.items.includes(trace.item)) continue
       const d = Math.hypot(px(each.x) - qx, py(each.y) - qy)
       if (d < markDistance) [markDistance, mark] = [d, each]

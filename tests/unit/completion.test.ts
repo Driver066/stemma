@@ -46,6 +46,14 @@ describe('LaTeX commands', () => {
     expect(await complete(noteMathCompletion, '$$\n\\sq|\n$$', markdown)).not.toBeNull()
   })
 
+  it('are offered on plot lines but not in comments or unrelated code', async () => {
+    const markdown = await languageSupport('markdown')
+    const inPlot = await complete(noteMathCompletion, '```plot3d local\nz = \\fr|\n```', markdown)
+    expect(inPlot?.labels).toContain('\\frac')
+    expect(await complete(noteMathCompletion, '```plot\ny = x % \\fr|\n```', markdown)).toBeNull()
+    expect(await complete(noteMathCompletion, '```python\ny = \\fr|\n```', markdown)).toBeNull()
+  })
+
   it('wait for a letter after the backslash, and leave line breaks alone', async () => {
     const markdown = await languageSupport('markdown')
     expect(await complete(noteMathCompletion, '$a \\| b$', markdown)).toBeNull()

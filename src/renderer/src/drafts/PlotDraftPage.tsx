@@ -1,14 +1,19 @@
+import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { Compartment, EditorSelection, EditorState } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { Decoration, drawSelection, EditorView, keymap } from '@codemirror/view'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { isTextNote } from '../../../shared/drawing'
+import { mathTypingCompletion } from '../editor/completion'
 import { languageSupport } from '../editor/languages'
 import { plotPreview } from '../editor/plotPreview'
 import { editDocument } from '../editor/registry'
+import { insertionStops, mathSnippets } from '../editor/snippets'
+import { getActiveSnippets } from '../editor/snippets/active'
 import { editorTheme } from '../editor/theme'
 import { t, useLocale } from '../i18n'
+import { getSettings, useSettings } from '../settings'
 import { plotDraft } from './plotDraft'
 import type { DraftPageHandle, DraftPageProps } from './types'
 
@@ -55,6 +60,8 @@ const fences: Extension = [
 
 const PlotDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function PlotDraftPage({ activePath }, ref) {
   useLocale()
+  const { mathSnippets: snippetsOn, codeCompletion } = useSettings()
+  const typing = useRef(new Compartment()).current
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const [empty, setEmpty] = useState(plotDraft.isEmpty())
@@ -74,7 +81,10 @@ const PlotDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function PlotD
         extensions: [
           history(),
           drawSelection(),
-          keymap.of([...defaultKeymap, ...historyKeymap]),
+          EditorState.allowMultipleSelections.of(true),
+          closeBrackets(),
+          keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap]),
+          typing.of([]),
           EditorView.lineWrapping,
           language.of([]),
           editorTheme(false),
@@ -109,7 +119,16 @@ const PlotDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function PlotD
       view.current = null
       editor.destroy()
     }
-  }, [])
+  }, [typing])
+
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: typing.reconfigure([
+        snippetsOn ? mathSnippets(() => getActiveSnippets().compiled, getSettings) : insertionStops(),
+        codeCompletion ? mathTypingCompletion() : []
+      ])
+    })
+  }, [typing, snippetsOn, codeCompletion])
 
   /** Puts the plot block into the note in front, at the cursor. */
   const insertIntoNote = (): void => {

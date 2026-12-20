@@ -189,48 +189,60 @@ export function sceneSvg(scene: Scene): string {
     `<svg xmlns="http://www.w3.org/2000/svg" class="plot-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" ` +
       `role="img" overflow="hidden" ${FONT} font-size="11">`
   )
+  const colored = scene.shapes.some((shape) => shape.kind === 'image')
   // Pictures go under the grid and the axes.
   for (const shape of scene.shapes) {
-    if (shape.kind === 'image') parts.push(`<image href="${shape.href}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none"/>`)
+    if (shape.kind === 'image') parts.push(`<image href="${shape.href}" data-plot-item="${shape.item}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none"/>`)
   }
   // Regions' shading, under the grid and the lines; the rows meet edge to edge.
   for (const shape of scene.shapes) {
     // Rows edge to edge would show seams if smoothed; an area under a graph is one shape.
     const crisp = shape.kind === 'fill' && shape.rows ? ' shape-rendering="crispEdges"' : ''
-    if (shape.kind === 'fill' && shape.d) parts.push(`<path d="${shape.d}" ${paint('fill', shape.color)} fill-opacity="0.2" stroke="none"${crisp}/>`)
+    if (shape.kind === 'fill' && shape.d) parts.push(`<path d="${shape.d}" data-plot-item="${shape.item}" ${paint('fill', shape.color)} fill-opacity="0.2" stroke="none"${crisp}/>`)
   }
   // Grid.
   const grid = [...frame.grid.x.map((x) => `M${r(x)} 0V${h}`), ...frame.grid.y.map((y) => `M0 ${r(y)}H${w}`)].join('')
   parts.push(`<path d="${grid}" stroke="currentColor" stroke-opacity="0.09" stroke-width="1" fill="none"/>`)
   // Axes.
   const axes = [xAxisAt !== null ? `M0 ${r(xAxisAt)}H${w}` : '', yAxisAt !== null ? `M${r(yAxisAt)} 0V${h}` : ''].join('')
-  if (axes) parts.push(`<path d="${axes}" stroke="currentColor" stroke-opacity="0.55" stroke-width="1" fill="none"/>`)
+  // A color map contains both very dark and very bright backgrounds
+  // regardless of the page theme. Give axes and type their own contrast.
+  if (axes && colored) {
+    parts.push(`<path d="${axes}" stroke="#fff" stroke-opacity="0.78" stroke-width="3" fill="none"/>`)
+    parts.push(`<path d="${axes}" stroke="#172331" stroke-width="1.25" fill="none"/>`)
+  } else if (axes) parts.push(`<path d="${axes}" stroke="currentColor" stroke-opacity="0.55" stroke-width="1" fill="none"/>`)
   parts.push(`<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" fill="none" stroke="currentColor" stroke-opacity="0.2"/>`)
+  const halo = 'stroke-width="3" stroke-linejoin="round" paint-order="stroke fill"'
+  const mapInk = `fill="#172331" stroke="#fff" stroke-opacity="0.92" ${halo} font-weight="600"`
   const labels = frame.labels.map((label) => `<text x="${r(label.x)}" y="${r(label.y)}" text-anchor="${label.anchor}">${escape(label.text)}</text>`)
-  parts.push(`<g fill="currentColor" fill-opacity="0.7">${labels.join('')}</g>`)
+  parts.push(`<g ${colored ? mapInk + ' font-size="12"' : 'fill="currentColor" fill-opacity="0.7"'}>${labels.join('')}</g>`)
   const names = frame.names.map((name) => `<text x="${r(name.x)}" y="${r(name.y)}" text-anchor="${name.anchor}">${escape(plainName(name.name))}</text>`)
-  parts.push(`<g fill="currentColor" font-size="14" ${NAME_FONT}>${names.join('')}</g>`)
+  parts.push(`<g ${colored ? mapInk : 'fill="currentColor"'} font-size="14" ${NAME_FONT}>${names.join('')}</g>`)
 
   for (const shape of scene.shapes) {
     if (shape.kind === 'image' || shape.kind === 'fill') continue
     if (shape.kind === 'path') {
       const dash = shape.dash === 'dashed' ? ' stroke-dasharray="7 5"' : shape.dash === 'dotted' ? ' stroke-dasharray="0.1 4.5"' : ''
       const width = shape.width === 'thick' ? 3.4 : shape.width === 'thin' || shape.thin ? 1.2 : 2.2
-      if (shape.d) parts.push(`<path d="${shape.d}" fill="none" ${paint('stroke', shape.color)} stroke-width="${width}"${dash} stroke-linejoin="round" stroke-linecap="round"/>`)
+      if (shape.d) parts.push(`<path d="${shape.d}" data-plot-item="${shape.item}" fill="none" ${paint('stroke', shape.color)} stroke-width="${width}"${dash} stroke-linejoin="round" stroke-linecap="round"/>`)
     } else if (shape.kind === 'arrows') {
       const faint = shape.faint ? ' stroke-opacity="0.45"' : ''
-      if (shape.d) parts.push(`<path d="${shape.d}" fill="none" ${paint('stroke', shape.color)} stroke-width="1.4"${faint} stroke-linejoin="round" stroke-linecap="round"/>`)
+      if (shape.d) parts.push(`<path d="${shape.d}" data-plot-item="${shape.item}" fill="none" ${paint('stroke', shape.color)} stroke-width="1.4"${faint} stroke-linejoin="round" stroke-linecap="round"/>`)
     } else {
-      parts.push(`<circle cx="${r(shape.x)}" cy="${r(shape.y)}" r="4" ${paint('fill', shape.color)}/>`)
-      if (shape.label) {
-        const right = shape.x < w - 40
+      parts.push(`<circle cx="${r(shape.x)}" cy="${r(shape.y)}" r="4" data-plot-item="${shape.item}" ${paint('fill', shape.color)}/>`)
+      if (shape.label || shape.note) {
+        // Put long coordinates on the side with space. The point keeps
+        // its original color, the type has the contrast of the page.
+        const label = shape.label ? plainName(shape.label) : ''
+        const length = label.length + (shape.note?.length ?? 0)
+        const right = shape.x < Math.max(w / 2, w - 16 - 8 * length)
+        const y = shape.y < 21 ? shape.y + 18 : shape.y - 7
+        const ink = colored ? mapInk : `fill="currentColor" stroke="var(--surface, #fff)" ${halo}`
+        const note = shape.note ? `<tspan font-style="normal">${escape(shape.note)}</tspan>` : ''
         parts.push(
-          `<text x="${r(shape.x + (right ? 7 : -7))}" y="${r(shape.y - 7)}" text-anchor="${right ? 'start' : 'end'}" ` +
-            `${paint('fill', shape.color)} font-size="14" ${NAME_FONT}>${escape(plainName(shape.label))}${shape.note ? ` <tspan font-style="normal">${escape(shape.note)}</tspan>` : ''}</text>`
+          `<text x="${r(shape.x + (right ? 7 : -7))}" y="${r(y)}" text-anchor="${right ? 'start' : 'end'}" data-plot-item="${shape.item}" ` +
+            `${ink} font-size="14" ${NAME_FONT}>${escape(label)}${label && note ? ' ' : ''}${note}</text>`
         )
-      } else if (shape.note) {
-        const right = shape.x < w - 80
-        parts.push(`<text x="${r(shape.x + (right ? 7 : -7))}" y="${r(shape.y - 7)}" text-anchor="${right ? 'start' : 'end'}" ${paint('fill', shape.color)} font-size="13">${escape(shape.note)}</text>`)
       }
     }
   }
@@ -238,9 +250,9 @@ export function sceneSvg(scene: Scene): string {
   return parts.join('')
 }
 
-/** A value as math, to six significant figures, and very large or small ones with a power of ten: 1e-8 as 10^{-8}. */
-export function valueTex(value: number): string {
-  const rounded = Number(value.toPrecision(6))
+/** A value as math, to the chosen precision, and very large or small ones with a power of ten: 1e-8 as 10^{-8}. */
+export function valueTex(value: number, digits = 6): string {
+  const rounded = Number(value.toPrecision(digits))
   const size = Math.abs(rounded)
   if (!Number.isFinite(rounded) || size === 0 || (size >= 1e-4 && size < 1e6)) return String(rounded)
   const [mantissa, exponent] = rounded.toExponential().split('e')

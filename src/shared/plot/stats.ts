@@ -552,13 +552,6 @@ export interface PreparedStats {
   solved: Map<string, number>
 }
 
-/** A number as a legend shows it: four significant figures. */
-function shown(value: number, figures = 4): string {
-  if (!Number.isFinite(value)) return value > 0 ? '\\infty' : value < 0 ? '-\\infty' : '—'
-  if (Math.abs(value) < 1e-300) return '0'
-  return valueTex(Number(value.toPrecision(figures)))
-}
-
 /** The median of sorted numbers. */
 function medianOf(sorted: readonly number[]): number {
   const n = sorted.length
@@ -747,7 +740,11 @@ function solveWithin(probabilityAt: (u: number) => number, p: number, reach: num
 }
 
 /** Works out what the statistics items of a plot show, with the parameters' values. */
-export function prepareStats(entries: readonly StatEntry[], functions: ReadonlyMap<string, PlotFunction>, env: Env): PreparedStats {
+export function prepareStats(entries: readonly StatEntry[], functions: ReadonlyMap<string, PlotFunction>, env: Env, digits = 4): PreparedStats {
+  const shown = (value: number): string => {
+    if (!Number.isFinite(value)) return value > 0 ? '\\infty' : value < 0 ? '-\\infty' : '—'
+    return valueTex(value, digits)
+  }
   const problems: LineProblem[] = []
   const points: [number, number][] = []
   const legend: PreparedStats['legend'] = []

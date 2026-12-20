@@ -19,7 +19,7 @@ const NO_QUOTES = { brackets: ['(', '[', '{'], before: ')]}:;>' }
  */
 export const mathBrackets: Extension = Prec.high(
   EditorState.languageData.of((state, pos) => {
-    const place = placeAt(state, pos)
+    const place = placeAt(state, pos, 'typing')
     if (place === 'code') return []
     if (place || !pairsQuotesInText()) return [{ closeBrackets: NO_QUOTES }]
     // Right after a formula, as in $U$'s, a quote is an apostrophe, as after a word.

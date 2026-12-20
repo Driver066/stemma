@@ -64,7 +64,7 @@ const GREEK_THEN_SPACE = new RegExp(`(${SNIPPET_VARIABLES.GREEK}) ([^ ])`, 'g')
  * before the cursor becomes the numerator. `source` is the formula from its
  * start to the cursor. Null if there is nothing to make a fraction of.
  */
-export function autoFraction(source: string, escapeBackslashes = false): { length: number; expansion: Expansion } | null {
+export function autoFraction(source: string, math?: MathRange): { length: number; expansion: Expansion } | null {
   // A Greek letter and what follows it, as in "\pi r", stay together.
   const text = source.replace(GREEK_THEN_SPACE, '$1#$2')
   let start = 0
@@ -77,7 +77,10 @@ export function autoFraction(source: string, escapeBackslashes = false): { lengt
     }
     // The numerator ends at a space, an opening bracket, a sign, a
     // comparison, or the "&" between the cells of a matrix.
-    if (' $([{\n+-=<>&\t'.includes(char)) {
+    // Plot commas separate coordinates and range bounds, even without
+    // spaces. Leave TeX's thin space (\,) and decimal commas in notes alone.
+    const separator = math?.plot && char === ',' && text[index - 1] !== '\\'
+    if (separator || ' $([{\n+-=<>&\t'.includes(char)) {
       start = index + 1
       break
     }
@@ -92,7 +95,7 @@ export function autoFraction(source: string, escapeBackslashes = false): { lengt
   ) {
     numerator = numerator.slice(1, -1)
   }
-  return { length, expansion: expansion([escapeBackslashes ? '\\' : '', `\\frac{${numerator}}{`, 0, '}', 1]) }
+  return { length, expansion: expansion([math?.escapeBackslashes ? '\\' : '', `\\frac{${numerator}}{`, 0, '}', 1]) }
 }
 
 /** Environments laid out in rows, which Enter starts. */
@@ -135,15 +138,20 @@ const ROW_ENVIRONMENTS = new Set([
  */
 const NO_CELLS = new Set(['gather', 'gather*', 'gathered', 'subarray'])
 
+function currentEnvironment(state: EditorState, pos: number, math: MathRange): string | null {
+  const before = state.sliceDoc(math.plot?.from ?? math.from, pos)
+  return environmentAt(math.plot ? withoutComments(before) : before)
+}
+
 /** Whether `pos` is inside a matrix-like environment of the formula. */
 export function inMatrix(state: EditorState, pos: number, math: MathRange): boolean {
-  const environment = environmentAt(state.sliceDoc(math.from, pos))
+  const environment = currentEnvironment(state, pos, math)
   return environment !== null && ROW_ENVIRONMENTS.has(environment)
 }
 
 /** Whether `pos` is inside an environment whose rows are split into cells by `&`. */
 export function inCells(state: EditorState, pos: number, math: MathRange): boolean {
-  const environment = environmentAt(state.sliceDoc(math.from, pos))
+  const environment = currentEnvironment(state, pos, math)
   return environment !== null && ROW_ENVIRONMENTS.has(environment) && !NO_CELLS.has(environment)
 }
 
@@ -412,7 +420,8 @@ export function leaveEnvironment(
   pos: number,
   math: MathRange
 ): TransactionSpec | null {
-  const rest = state.sliceDoc(pos, math.to)
+  const after = state.sliceDoc(pos, math.plot?.to ?? math.to)
+  const rest = math.plot ? withoutComments(after) : after
   let depth = 0
   for (const match of rest.matchAll(/\\(begin|end)\{[^{}]*\}/g)) {
     if (match[1] === 'begin') depth++
@@ -441,7 +450,7 @@ export function tabOut(state: EditorState, pos: number, math: MathRange): Transa
       userEvent: 'select'
     }
   }
-  if (!math.closed) return null
+  if (!math.closed || math.plot) return null
 
   if (!math.block) {
     // Spaces left at the end of the formula go: "$x $" is not good form.

@@ -9,7 +9,7 @@ import type { WikiLink } from './links'
 import { formatOf, noteParser, withoutHidden } from './noteMarkdown'
 import { AUTO_FENCE, isPlotFence, plotFence } from './plot/messages'
 import type { PlotFence } from './plot/messages'
-import { readPlot } from './plot/read'
+import { isStatItem, readPlot } from './plot/read'
 import { buildScene } from './plot/scene'
 import { buildSolidScene } from './plot/solid'
 import { valueTex } from './plot/svg'
@@ -390,7 +390,7 @@ class Writer {
       picture = `\\includegraphics[width=${this.profile.imageWidth.trim() || '\\linewidth'}]{${texFileName(file)}}`
     }
     const entries: string[] = []
-    if (spec.items.length > 1 || spec.solids.length > 1 || spec.params.length > 0 || spec.fromNote.length > 0) {
+    if (spec.items.length > 1 || spec.solids.length > 1 || spec.items.some((item) => item.kind === 'area' || isStatItem(item)) || spec.params.length > 0 || spec.fromNote.length > 0) {
       for (const entry of scene.legend) {
         entries.push(`\\textcolor[HTML]{${htmlColor(entry.color)}}{\\rule[0.5ex]{1.2em}{1.2pt}}~$${mathTex(entry.latex)}$`)
       }

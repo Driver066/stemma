@@ -19,7 +19,7 @@ import type { FormatTag } from '../../../shared/noteMarkdown'
 import { diagramHtml, isDiagramFence, readDiagram } from '../../../shared/diagram'
 import { AUTO_FENCE, isPlotFence, plotFence } from '../../../shared/plot/messages'
 import type { PlotFence } from '../../../shared/plot/messages'
-import { readPlot } from '../../../shared/plot/read'
+import { isStatItem, readPlot } from '../../../shared/plot/read'
 import { buildScene, themedPlotColor } from '../../../shared/plot/scene'
 import { sceneSvg, valueTex } from '../../../shared/plot/svg'
 import { buildSolidScene } from '../../../shared/plot/solid'
@@ -221,7 +221,7 @@ export function plotFigure(source: string, known: ReadonlyMap<string, number> = 
   // In three dimensions, as first seen.
   const scene = spec.three ? buildSolidScene(spec) : buildScene(spec)
   const legend =
-    spec.items.length > 1 || spec.solids.length > 1 || spec.items.some((item) => item.kind === 'area') || spec.params.length > 0 || spec.fromNote.length > 0
+    spec.items.length > 1 || spec.solids.length > 1 || spec.items.some((item) => item.kind === 'area' || isStatItem(item)) || spec.params.length > 0 || spec.fromNote.length > 0
       ? `<figcaption class="plot-legend">` +
         scene.legend.map((entry) => `<span class="plot-legend-item" style="--plot-color: ${themedPlotColor(entry.color)}">${tex(entry.latex, false)}</span>`).join('') +
         spec.params.map((param) => `<span class="plot-legend-param">${tex(`${symbolLatex(param.name)} = ${valueTex(param.value)}`, false)}</span>`).join('') +
