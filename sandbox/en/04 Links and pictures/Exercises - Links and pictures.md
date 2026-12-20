@@ -101,3 +101,11 @@ Paste here:
 
 > [!exercise] Go there from a backlink %%event link:backlink Momentum.md%% %%opened Newton's laws.md%%
 > Open [[Newton's laws]], and under Linked mentions in the Links panel click the place in Momentum: it opens with that link selected.
+
+## Dragging from the file tree
+
+> [!exercise] Split a pane at the edge %%event tree:split Momentum.md%%
+> In the Files sidebar, expand “04 Links and pictures”. Drag `Momentum.md` to the right edge of these exercises. Drop it when the right half lights up. The exercises stay on the left and the momentum formula appears on the right. If nothing lights up, turn on “Drag files to open tabs and splits” under Settings > General > Files and links.
+
+> [!exercise] Open a tab in the center %%event tree:tab Newton's laws.md%%
+> Drag `Newton's laws.md` from the file tree to the center of the Momentum pane. Drop it when the whole right pane lights up. Switch between the two tabs on the right and check that the exercises stay in place on the left.

@@ -28,7 +28,7 @@ import { drawStructure, startDrawing } from './structureRequest'
 /**
  * Pictures and other files pasted or dropped into a note are saved in the
  * vault's attachment folder and linked where they were put, as Obsidian
- * does. A file dragged from the file tree into a note becomes a link to it.
+ * does. With opening on drop turned off, a file from the tree is linked in place.
  */
 
 /** The drag data that carries a workspace file's path out of the file tree. */

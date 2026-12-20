@@ -4,7 +4,7 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { app, base, chooseFromNextMenu, modifier, page, showPanel, useWorkspace } from './harness'
+import { app, base, chooseFromNextMenu, editor, modifier, page, showPanel, treeItem, useWorkspace } from './harness'
 
 /**
  * The built-in browser: tabs with an address bar, the ad blocker, links
@@ -87,6 +87,16 @@ async function go(address: string): Promise<void> {
   await bar.fill(address)
   await bar.press('Enter')
 }
+
+test('dropping a file on a web page splits its pane and gives the page the pointer back', async () => {
+  await newBrowserTab()
+  const content = page.locator('.browser-page')
+  const box = (await content.boundingBox())!
+  await treeItem('README.md').dragTo(content, { steps: 30, targetPosition: { x: box.width - 12, y: box.height / 2 } })
+  await expect(editor('README.md')).toBeVisible()
+  await expect(page.locator('.dv-groupview')).toHaveCount(2)
+  await expect(content.locator('webview')).toHaveCSS('pointer-events', 'auto')
+})
 
 test('opens pages in a tab, blocks ads, and follows links into new tabs', async () => {
   await newBrowserTab()

@@ -19,7 +19,10 @@ Stemma works on a folder. Until one is open, the welcome page has a [getting-sta
 - Drag the selection to a folder in the tree to move it, or right-click a selected row to copy paths (one per line) or move the selection to the Trash. A selected folder takes its contents with it. If the selection contains only files, you can also open them in separate tabs.
 - New file: Cmd/Ctrl+N, or right-click in the file tree. A name without an extension makes a note (`.md`).
 - The icon before each file tells its type: notes, LaTeX, Python, C/C++, notebooks, Mathematica notebooks, chemical structures, data, pictures and so on. A gray TeX icon is a file a LaTeX build leaves beside the `.tex` file (`.aux`, `.toc`, `.synctex.gz`…).
-- Drag a file from the file tree onto the tab bar at the top to open it in a new tab there (dropped on a tab, it takes that tab's place in the row); a file that is open already has its tab moved there. Dropped into the text of a note, it is linked instead.
+- Drag a file from the file tree to the center of a pane. When the whole pane lights up, drop it to open a tab there. Move toward the top, bottom, left or right edge to highlight just that half. Drop there to split only that pane and open the file on the highlighted side.
+- If the file already has a tab in that pane, dropping it in the center brings the tab forward. Drop the same note or code file at an edge to see two places at once. Edits appear in both views.
+- To insert links by dragging, turn off **Drag files to open tabs and splits** under Settings > General > Files and links. Drop a file from the tree into the text of a note to link it. Pictures and other embeddable files appear in the note.
+- With either setting, drop a file on the tab bar to choose its place in the row. If the file is already open, its tab moves there.
 - In the file tree you can drag files and folders, and right-click to rename, delete, reveal them in Finder (on Windows and Linux, the file manager) or copy their path. When a note moves or is renamed, the links to it change with it (see [Links and pictures](05-links.md)).
 
 ## The window
