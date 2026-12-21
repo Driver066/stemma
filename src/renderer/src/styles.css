@@ -12370,6 +12370,8 @@ html[data-view='quick-capture'][data-platform='darwin'] body {
 .cm-hover-toggle:hover { text-decoration: underline; }
 .cm-hover-toggle::after { content: ' ▾'; }
 .cm-hover-toggle[aria-expanded=true]::after { content: ' ▴'; }
+/* The longer Collapse label can wrap the definition link beside it. */
+.cm-tooltip-above .cm-hover-toggle { align-self: end; }
 /* Put the extra lines on the far side of the toggle. A truncated
    summary is replaced by the full text in the same place. */
 .cm-tooltip-above .cm-hover-details { order: 0; }

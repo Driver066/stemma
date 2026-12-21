@@ -28,22 +28,24 @@ test('keeps Details under the pointer with and without a diagnostic on the call'
   await expect(pane.locator('.cm-lintRange').filter({ hasText: 'energy()' })).toBeVisible({ timeout: 40000 })
   const tip = pane.locator('.cm-tooltip-hover')
   const toggle = tip.locator('.cm-hover-toggle')
-  for (const call of ['energy(2, 3)', 'energy()']) {
+  for (const [call, side] of [['energy(2, 3)', 'below'], ['energy()', 'above'], ['energy(2, 3)', 'above']]) {
     const name = pane.locator('.cm-line', { hasText: call }).getByText('energy', { exact: true })
-    await name.evaluate((el, checked) => {
-      const target = checked ? window.innerHeight - 140 : 200
+    await name.evaluate((el, side) => {
+      const target = side === 'above' ? window.innerHeight - 140 : 200
       el.closest('.cm-scroller')!.scrollTop += el.getBoundingClientRect().top - target
-    }, call === 'energy()')
+    }, side)
     await name.hover()
     await expect(toggle).toBeInViewport()
     await expect(tip.locator('.cm-code-definition-link')).toBeVisible()
     await expect(tip.locator('.check-card')).toHaveCount(call === 'energy()' ? 1 : 0)
+    await expect(tip).toHaveClass(new RegExp('cm-tooltip-' + side))
+    await toggle.hover()
     const box = (await toggle.boundingBox())!
     const x = box.x + box.width / 2, y = box.y + box.height / 2
     await page.mouse.click(x, y)
     await expect(tip.locator('.cm-hover-details')).toContainText('joules')
     await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    await expect.poll(() => toggle.evaluate((el, point) => el.contains(document.elementFromPoint(point.x, point.y)), { x, y })).toBe(true)
+    await expect(tip).toHaveClass(new RegExp('cm-tooltip-' + side))
     await page.mouse.move(x + 1, y)
     await page.mouse.click(x, y)
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
