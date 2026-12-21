@@ -1,3 +1,4 @@
+import type { TerminalMode } from '../../../shared/terminal'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import type { ITheme } from '@xterm/xterm'
@@ -145,9 +146,9 @@ function clipboardKeys(terminal: Terminal) {
  * Starts a new terminal in the open folder, or in its folder `cwd`, and
  * shows it. Resolves to its id, or null if it could not start.
  */
-export async function newTerminal(cwd?: string, prompt?: TerminalTab['repl'] | 'jshell'): Promise<number | null> {
-  const mode = prompt === 'jshell' ? 'jshell' : undefined
-  const repl = prompt === 'jshell' ? undefined : prompt
+export async function newTerminal(cwd?: string, prompt?: TerminalTab['repl'] | TerminalMode): Promise<number | null> {
+  const mode = prompt === 'jshell' || (prompt && 'kernel' in prompt) ? prompt : undefined
+  const repl = prompt && prompt !== 'jshell' && 'pythonPath' in prompt ? prompt : undefined
   showPanel('terminal')
   const style = getComputedStyle(document.documentElement)
   const terminal = new Terminal({
@@ -199,6 +200,16 @@ export function cursorLine(id: number): string {
   const buffer = tabOf(id)?.terminal.buffer.active
   if (!buffer) return ''
   return buffer.getLine(buffer.baseY + buffer.cursorY)?.translateToString(true) ?? ''
+}
+
+// Only paste into an empty prompt requesting bracketed paste, never into
+// stdin or the continuation line of a definition the user is typing.
+export function consolePrompt(id: number): string | null {
+  const terminal = tabOf(id)?.terminal
+  if (!terminal?.modes.bracketedPasteMode) return null
+  const line = cursorLine(id)
+  if (terminal.buffer.active.cursorX > line.length + 1) return null
+  return /^In \[(\d+)\]:\s*$/.exec(line)?.[1] ?? null
 }
 
 /** Shows a terminal, or starts one if there is none. */

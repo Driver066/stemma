@@ -59,6 +59,7 @@ export async function checkEnvironment(settings: Settings): Promise<EnvironmentR
   const python = tools.python.path
   const runtime = await nativeRuntime(settings, env)
   const specs = runtime ? await listSpecs(runtime.program, runtime.env) : []
+  const consoleVersion = runtime ? (await packageVersions(runtime.program, ['jupyter_console'], runtime.env)).jupyter_console : null
   const wanted = Object.values(PYTHON_PACKAGES).flat()
   const versions = python ? await packageVersions(python, wanted, env) : Object.fromEntries(wanted.map((name) => [name, null]))
 
@@ -75,6 +76,8 @@ export async function checkEnvironment(settings: Settings): Promise<EnvironmentR
         return status(id, jdt, null)
       case 'java':
         return status(id, tools.java.path, tools.java.version)
+      case 'nativeConsole':
+        return status(id, runtime?.program ?? null, consoleVersion, consoleVersion ? [] : ['jupyter_console'])
       case 'cNotebook':
       case 'cppNotebook': {
         const language = id === 'cNotebook' ? 'c' : 'cpp'

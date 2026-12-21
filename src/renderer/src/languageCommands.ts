@@ -1,3 +1,4 @@
+import { nativeLanguage } from '../../shared/nativeKernel'
 import { toggleComment } from '@codemirror/commands'
 import type { EditorState, Transaction, TransactionSpec } from '@codemirror/state'
 import { useSyncExternalStore } from 'react'
@@ -37,6 +38,8 @@ import { showInPdf } from './latex/sync'
 import { javaFile, saveForRun, showPanel } from './run/runs'
 import { getSettings, updateSettings } from './settings'
 import {
+  closeTerminal,
+  consolePrompt,
   cursorLine,
   getTerminals,
   newTerminal,
@@ -300,6 +303,61 @@ function sendToJShell(root: string | null, path: string, code?: string): Promise
   return send
 }
 
+// Keep sessions from different folders, runtimes and standards independent.
+const consoleKernels = new Map<string, string>()
+const consoles = new Map<string, { id: number; lastPrompt?: string }>()
+let consoleQueue = Promise.resolve()
+
+function nativeConsole(root: string | null, path: string, action: string, code?: string): Promise<void> {
+  if (!root) return Promise.resolve()
+  const settings = getSettings()
+  const python = settings.nativeKernelPython.trim() || settings.pythonPath.trim()
+  const language = isC(path) ? 'c' : 'cpp'
+  const folder = parentDir(path)
+  const key = JSON.stringify([root, folder, language, python])
+  const send = consoleQueue.then(async () => {
+    let kernel = consoleKernels.get(key)
+    if (!kernel || action === 'native-choose') {
+      const specs = (await window.stemma.kernel.specs()).filter((spec) => nativeLanguage(spec.language) === language)
+      if (!specs.length) return notices.publish(t('native.noConsole'))
+      const selected = specs.length === 1 ? specs[0].name : await window.stemma.showContextMenu(specs.map((spec) => ({
+        id: spec.name, label: [spec.display, spec.provider].filter(Boolean).join(' — '), checked: kernel === spec.name
+      })))
+      if (!selected || !specs.some((spec) => spec.name === selected)) return
+      kernel = selected
+      consoleKernels.set(key, kernel)
+    }
+    const session = JSON.stringify([key, kernel])
+    const previous = consoles.get(session)
+    if (previous && action === 'native-restart') closeTerminal(previous.id)
+    let tab = previous
+    if (!tab || !terminalAlive(tab.id)) {
+      const id = await newTerminal(folder, { language, kernel, root, python })
+      if (id === null) return
+      tab = { id }
+      consoles.set(session, tab)
+    } else {
+      selectTerminal(tab.id)
+      showPanel('terminal')
+    }
+    if (!code) return
+    const current = tab
+    const ready = (): boolean => {
+      const prompt = consolePrompt(current.id)
+      return !terminalAlive(current.id) || (prompt !== null && prompt !== current.lastPrompt)
+    }
+    await waitFor(ready, 15000)
+    const prompt = consolePrompt(current.id)
+    if (!terminalAlive(current.id) || !prompt || prompt === current.lastPrompt) return notices.publish(t('native.notReady'))
+    // Reject embedded terminal controls, including a forged end-of-paste escape.
+    if (/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(code)) return notices.publish(t('native.controls'))
+    current.lastPrompt = prompt
+    typeInto(current.id, '\x1b[200~' + code.replace(/\r\n?/g, '\n').trimEnd() + '\x1b[201~\r')
+  })
+  consoleQueue = send.catch(() => undefined)
+  return send
+}
+
 /** Sends the selected code, or the line at the cursor, to the language prompt. */
 async function runSelection(root: string | null, path: string): Promise<void> {
   let code = ''
@@ -308,6 +366,7 @@ async function runSelection(root: string | null, path: string): Promise<void> {
     code = from === to ? state.doc.lineAt(from).text : state.sliceDoc(from, to)
     return null
   })
+  if (fileKind(path) === 'cpp') return code.trim() ? nativeConsole(root, path, 'send', code) : undefined
   if (fileKind(path) === 'java') return code.trim() ? sendToJShell(root, path, code.trimEnd()) : undefined
   // Common indentation is taken away, as Python wants a statement at the start of the line.
   const lines = code.split('\n')
@@ -754,6 +813,11 @@ async function run(command: string, target: CommandTarget): Promise<void> {
       return
     case 'run-selection':
       await runSelection(target.root, path)
+      return
+    case 'native-open':
+    case 'native-choose':
+    case 'native-restart':
+      if (language === 'cpp' || language === 'c') await nativeConsole(target.root, path, action)
       return
     case 'jshell':
       await sendToJShell(target.root, path)

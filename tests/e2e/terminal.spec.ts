@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, editor, installed, launch, modifier, page, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, editor, installed, launch, modifier, page, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -186,3 +186,63 @@ test('keeps up with a program that prints without end, and ends its shells on a 
     })
     .toBe('gone')
 })
+
+for (const [extension, specName] of [['cpp', 'xcpp20'], ['c', 'xc11']]) {
+  test('sends a multiline definition and a line to the ' + specName + ' console', async () => {
+    test.skip(!process.env.STEMMA_XEUS_PYTHON, 'Requires xeus-cpp and jupyter_console')
+    test.setTimeout(60000)
+    await page.evaluate((nativeKernelPython) => window.stemma.settings.update({ nativeKernelPython }), process.env.STEMMA_XEUS_PYTHON!)
+    const specs = await page.evaluate(() => window.stemma.kernel.specs())
+    const spec = specs.find((item) => item.name === specName)!
+    const file = 'Console.' + extension
+    await fs.writeFile(path.join(workspace, file), '#include <stdio.h>\nint twice(int x) {\n\treturn x * 2;\n}\nprintf("answer=%d\\n", twice(21));')
+    await treeItem(file).click()
+    const area = editor(file).locator('.cm-content')
+    await area.click()
+    await page.keyboard.press(modifier + '+Home')
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowDown')
+    await chooseFromNextMenu([spec.display, spec.provider].filter(Boolean).join(' — '))
+    await menu('lang:run-selection')
+    await expect(terminalTabs()).toHaveText([spec.display], { timeout: 15000 })
+    await expect(screen()).toContainText('In [2]', { timeout: 20000 })
+    await area.click()
+    await page.keyboard.press(modifier + '+End')
+    await menu('lang:run-selection')
+    await expect(screen()).toContainText('answer=42', { timeout: 10000 })
+    await expect(terminalTabs()).toHaveCount(1)
+    const other = specs.find((item) => item.name === (extension === 'cpp' ? 'xcpp17' : 'xc17'))!
+    await chooseFromNextMenu([other.display, other.provider].filter(Boolean).join(' — '))
+    await menu('lang:native-choose')
+    await expect(terminalTabs()).toHaveCount(2)
+    await chooseFromNextMenu([spec.display, spec.provider].filter(Boolean).join(' — '))
+    await menu('lang:native-choose')
+    await expect(screen()).toContainText('answer=42')
+    // The Jupyter kernel can outlive its PTY because it runs in a separate session.
+    const kernelPid = async (): Promise<number> => {
+      const include = windows ? '#include <process.h>' : '#include <unistd.h>'
+      const pid = windows ? '_getpid' : 'getpid'
+      await area.click()
+      await page.keyboard.press(modifier + '+a')
+      await page.keyboard.insertText(include + '\n#include <stdio.h>\nprintf("kernel=%d\\n", (int)' + pid + '());')
+      await page.keyboard.press(modifier + '+a')
+      await menu('lang:run-selection')
+      await expect(screen()).toContainText(/kernel=\d+/, { timeout: 10000 })
+      return Number((await screen().textContent())!.match(/kernel=(\d+)/)![1])
+    }
+    const stopped = async (pid: number) => {
+      await expect.poll(() => {
+        try { process.kill(pid, 0); return false } catch { return true }
+      }, { timeout: 10000 }).toBe(true)
+    }
+    const first = await kernelPid()
+    await menu('lang:native-restart')
+    await expect(terminalTabs()).toContainText([other.display, spec.display], { timeout: 15000 })
+    await expect(screen()).toContainText('In [1]', { timeout: 15000 })
+    await expect(screen()).not.toContainText('answer=42')
+    await stopped(first)
+    const second = await kernelPid()
+    await app.close()
+    await stopped(second)
+    await launch()
+  })
+}

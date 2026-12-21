@@ -89,3 +89,13 @@ print(area( 2 ))
 
 > [!exercise] Try two lines in JShell %%opened Steps.java%%
 > Open [[Steps.java]]. Send the line defining width to JShell, then send the next line. Look for 42.
+
+### Optional · Keep variables in a console
+
+In a new C or C++ file, enter the following three lines. Send each line in turn with **Run Line or Selection in Console**. Send only the last line again. What changes? Try **Restart Interactive Console** and check whether the variable is still defined.
+
+```c
+#include <stdio.h>
+int counter = 0;
+printf("%d\n", ++counter);
+```

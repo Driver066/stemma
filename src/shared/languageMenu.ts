@@ -355,6 +355,10 @@ function compilerMenu(language: 'c' | 'cpp', { t, locale, settings, platform }: 
     shownItem('run', t(labels.run), 'run', platform),
     item('lang:run-terminal', t('langMenu.cpp.runInTerminal')),
     item('lang:run-command', t('langMenu.runWithCommand')),
+    item('lang:native-open', t('native.open')),
+    item('lang:run-selection', t('native.send')),
+    item('lang:native-choose', t('native.choose')),
+    item('lang:native-restart', t('native.restart')),
     platform === 'win32'
       ? item('lang:run-debug', t('langMenu.cpp.debug'))
       : item('lang:run-sanitize', t('langMenu.cpp.sanitize')),

@@ -486,7 +486,7 @@ export interface StemmaApi {
      * Starts the user's shell in the open folder, or in its folder `cwd`.
      * Resolves to its id and the shell's name.
      */
-    create(cols: number, rows: number, cwd?: string, mode?: 'jshell'): Promise<{ id: number; title: string }>
+    create(cols: number, rows: number, cwd?: string, mode?: import('./terminal').TerminalMode): Promise<{ id: number; title: string }>
     write(id: number, data: string): void
     resize(id: number, cols: number, rows: number): void
     kill(id: number): void
