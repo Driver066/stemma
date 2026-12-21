@@ -65,6 +65,8 @@ test('opens a ring with consecutive double bonds from a SMILES block', async () 
   await treeItem('ring.md').click()
   const note = editor('ring.md')
   await note.getByText('last line').click()
+  // With no side margin the block handle sits inside the text column.
+  await note.evaluate((el) => el.style.setProperty('--note-width', '100%'))
   const figure = note.locator('.cm-smiles-figure')
   await expect(figure.locator('img')).toHaveAttribute('src', /^data:image\/svg\+xml/, { timeout: 30_000 })
   await figure.hover()

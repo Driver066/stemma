@@ -7996,8 +7996,8 @@ mark.links-match {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 8px 24px;
-  /* Padding, not a margin, which the editor leaves out of its heights. */
-  padding: 6px 0 10px;
+  /* Match the text column and leave the block drag handle its own space. */
+  padding: 6px 24px 10px;
   font-family: var(--font-ui, inherit);
   font-size: 13px;
   cursor: pointer;
@@ -8009,6 +8009,8 @@ mark.links-match {
 
 .cm-smiles-figure {
   position: relative;
+  /* Keep the 3D button beside very small drawings, even without a caption. */
+  min-width: min(120px, 100%);
   margin: 0;
   text-align: center;
 }
