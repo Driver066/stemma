@@ -23,3 +23,5 @@
 > 17. Click "Cell …" in the status bar, type `1` and press Return: the first cell is selected. Clicking the kernel's name in the status bar switches the kernel, as the toolbar does.
 
 Open [[energy.ipynb]]. Point at `kinetic_energy` in the last cell to see the equation and the definition location. No need to run the code first. Click the definition location to return to the cell containing the function.
+
+In [[Jupyter menu practice.ipynb]], run through step 3. Change `t = 2.0` to `t = 3.0` in step 2 and rerun just that cell. Look for the notice by the previous result in step 3. Run through step 3 again and check that the distance changes from 19.6 m to 44.1 m.

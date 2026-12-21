@@ -81,6 +81,23 @@ test('shows the cells of a notebook, with math and the outputs it was saved with
   await expect(page.locator('.nb-kernel-state')).toHaveText('Starts when a cell runs')
 })
 
+test('marks saved output on edit, keeps it intact on disk and removes the warning on undo', async () => {
+  await openNotebook()
+  const old = cell('old')
+  const warning = old.locator('.nb-output-warning')
+  await expect(warning).toHaveCount(0)
+  await old.locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+a`)
+  await page.keyboard.insertText('print(42)')
+  await expect(warning).toContainText('before your edit')
+  await expect(old.locator('.nb-stream')).toHaveText('from before')
+  await expect.poll(async () => (await stored()).cells[1], { timeout: 10_000 })
+    .toEqual({ ...NOTEBOOK.cells[1], source: ['print(42)'] })
+  await page.keyboard.press(`${modifier}+z`)
+  await expect(warning).toHaveCount(0)
+  await expect(old.locator('.nb-stream')).toHaveText('from before')
+})
+
 test('runs cells in a kernel and saves their outputs as Jupyter does', async () => {
   test.skip(!python, 'no Python with Jupyter is installed')
   test.setTimeout(120_000)
@@ -450,6 +467,15 @@ test('the Jupyter menu runs up to the selected cell, and restarts and runs every
   await menu('lang:nb:run-below')
   await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6')
   await expect(cell('calc').locator('.nb-count')).toHaveText('[2]')
+
+  // Rerunning the assignment leaves the old result visible until the user reruns through it.
+  await cell('old').locator('.nb-run').click()
+  const warning = cell('calc').locator('.nb-output-warning')
+  await expect(warning).toContainText('A cell above ran later')
+  await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6')
+  await warning.getByRole('button', { name: 'Run Up to This Cell' }).click()
+  await expect(cell('calc').locator('.nb-count')).toHaveText('[5]')
+  await expect(page.locator('.nb-output-warning')).toHaveCount(0)
 
   // Restart and run all: the counts start again at 1.
   await menu('lang:nb:restart-run-all')

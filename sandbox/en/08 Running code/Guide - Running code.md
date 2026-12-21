@@ -15,7 +15,12 @@ Open a Python, C or C++ file and press the run button on the tab bar, or Cmd/Ctr
 > 3. Run `primes.c` (C, linked to the math library) and `stats.cpp` (C++, reading numbers you type).
 > 4. Open [[Code blocks in notes]]: each code block has a run button.
 
-Which Python and which C and C++ compilers are used is chosen under Settings > Run, which lists conda and pyenv environments and a virtual environment in the folder too. The Python and C++ menus in the menu bar also switch the interpreter or the C++ standard, format code and insert common code.
+Which Python and which C and C++ compilers are used is chosen under Settings > Run, which lists conda and pyenv environments and a virtual environment in the folder too. Click the language in the status bar to change the Python interpreter or choose separate standards for C and C++. After a Python switch, sending a selection uses the chosen environment. The previous session remains in the terminal.
+
+- Click below the comment in [[hello.c]], choose C > Insert Code > Program and press F5.
+- Run `greet.py` and paste your name and age on separate lines. You can also use Shift+Enter for a new line, Enter to send and Ctrl+D to end input.
+- Run `stats.cpp` and send `3 1 2 3` while it compiles. Run it again and try `0` to see how it handles an empty sample.
+- F6 checks C and C++ syntax. If F5 reports a missing definition at link time, choose Run with Command… in the language menu and add the other source files after the current file name.
 
 ## Formatting code
 

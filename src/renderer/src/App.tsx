@@ -818,7 +818,7 @@ export function App() {
           // View > Documentation always opens the offline panel, even from a sandbox note.
           const path = workspaceRef.current?.activeFile() ?? null
           const language = menuLanguageOf(path)
-          if (language === 'python' || language === 'notebook' || language === 'cpp') {
+          if (language === 'python' || language === 'notebook' || language === 'cpp' || language === 'c') {
             languageCommand(command, { path, tabId: activeTabRef.current, root: workspaceRootRef.current })
           } else openDocs()
           break

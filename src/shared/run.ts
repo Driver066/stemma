@@ -61,6 +61,10 @@ export type RunEvent =
   | { kind: 'start'; id: number; request: RunRequest; title: string }
   /** A step of the run, such as compiling, as the command line it runs. */
   | { kind: 'step'; id: number; command: string }
+  /** The program itself has started and can receive input. */
+  | { kind: 'ready'; id: number }
+  /** Text successfully written to the program's stdin, including any line breaks. */
+  | { kind: 'input'; id: number; text: string }
   | { kind: 'output'; id: number; stream: 'stdout' | 'stderr'; text: string }
   /** A message from Stemma itself about the run, already in the interface language. */
   | { kind: 'note'; id: number; text: string; tone: 'info' | 'success' | 'error' }

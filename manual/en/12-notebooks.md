@@ -13,6 +13,14 @@
 - Output can be text, pictures, tables, HTML and Markdown.
 - Text keeps the terminal colors a program prints, as IPython's errors, pytest, rich or colorama write them, in shades that suit the light or dark theme. A carriage return goes back to the start of the line, so progress bars update in place. For example, in `print("\033[1;32mpassed\033[0m")` the editor highlights each sequence, `\033[1;32m` and `\033[0m`, as a unit. Run the cell to see “passed” in bold green.
 
+## Checking output
+
+When you edit a cell, its old output stays visible. Click **Run Cell** beside the notice to update it. If you change code above a cell or run an earlier cell out of order, the output below may also be out of date. Click **Run Up to This Cell** to run from the top through that cell in order.
+
+For example, run `v = 3` in the first cell and `print(v * 2)` in the second. The result is 6. Change the first cell to `v = 5` and run just that cell. The second cell still shows 6 until you run it again to get 10.
+
+Stemma uses edits and execution order to show these notices. It never reruns code automatically. Before handing in your work, choose **Restart Kernel and Run All** in the Jupyter menu to check your results from a fresh kernel.
+
 ## The status bar
 
 With a notebook in front, the status bar at the bottom of the window shows, from left to right:

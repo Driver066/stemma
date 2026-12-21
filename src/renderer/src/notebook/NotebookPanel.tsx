@@ -36,6 +36,8 @@ import { bindNotebook } from './commands'
 import type { CellKeys } from './CellEditor'
 import { drawStructures, renderMarkdown } from './markdown'
 import { Outputs } from './outputs'
+import { outputWarnings, savedRuns } from './outputStatus'
+import type { CellRun } from './outputStatus'
 import { reportProblems } from '../problems/store'
 import { getSettings, subscribeSettings } from '../settings'
 import { notebookSpelling } from '../spell/notebook'
@@ -161,8 +163,10 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const sessionRef = useRef(newSession())
   const kernel = useRef({ started: false, ready: false, pending: [] as { exec: string; code: string }[] }).current
   // Which cell each execution belongs to, and the executions whose outputs are cleared at the next output.
-  const execs = useRef(new Map<string, string>()).current
+  const execs = useRef(new Map<string, CellRun & { cell: string }>()).current
   const latestExec = useRef(new Map<string, string>()).current
+  // Execution history belongs to this tab. Never add it to the saved notebook.
+  const lastRuns = useRef(new Map<string, CellRun>())
   const clearOnNext = useRef(new Set<string>()).current
   const deleted = useRef<{ cell: NotebookCell; index: number }[]>([])
   // Keep only consecutive insertions. Other structural edits invalidate their positions.
@@ -229,6 +233,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   /** Shows a notebook read from disk. */
   const show = (notebook: Notebook): void => {
     resetInsertions()
+    deleted.current = []
+    lastRuns.current = savedRuns(notebook.cells)
     notebookRef.current = notebook
     cellsRef.current = notebook.cells
     setCells(notebook.cells)
@@ -367,8 +373,10 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           setKernelState(event.state)
           break
         case 'count': {
-          const cell = execs.get(event.id)
-          if (!cell || latestExec.get(cell) !== event.id) break
+          const run = execs.get(event.id)
+          if (!run || latestExec.get(run.cell) !== event.id) break
+          const { cell } = run
+          lastRuns.current.set(cell, run)
           changeCell(cell, (value) => ({ ...value, execution_count: event.count }))
           setRunning((state) => ({ ...state, [cell]: 'running' }))
           break
@@ -376,7 +384,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         case 'output':
         case 'update':
         case 'clear': {
-          const cell = execs.get(event.id)
+          const cell = execs.get(event.id)?.cell
           if (event.type === 'update') {
             const displayId = event.output.display_id
             changeCells((list) =>
@@ -407,12 +415,12 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           break
         }
         case 'input': {
-          const cell = (event.id && execs.get(event.id)) || Object.keys(runningRef.current)[0]
+          const cell = (event.id && execs.get(event.id)?.cell) || Object.keys(runningRef.current)[0]
           if (cell) setInputRequest({ cell, prompt: event.prompt, password: event.password })
           break
         }
         case 'done': {
-          const cell = execs.get(event.id)
+          const cell = execs.get(event.id)?.cell
           clearOnNext.delete(event.id)
           // A thread the cell started can still print after it is done, so
           // the cell's latest run keeps its output until the cell runs again.
@@ -484,13 +492,17 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       }
       if (cell.cell_type !== 'code') continue
       changeCell(id, (value) => ({ ...value, outputs: [], execution_count: null }))
-      if (!cell.source.trim()) continue
+      if (!cell.source.trim()) {
+        // A cell emptied since its last run must not keep every subsequent result marked after Run All.
+        lastRuns.current.delete(id)
+        continue
+      }
       execCounter.current += 1
       const exec = `${id}:${execCounter.current}`
       // An earlier run of the cell gives up the output it might still print.
       const previous = latestExec.get(id)
       if (previous) execs.delete(previous)
-      execs.set(exec, id)
+      execs.set(exec, { cell: id, source: cell.source, sequence: execCounter.current })
       latestExec.set(id, exec)
       toRun.push({ exec, code: cell.source, cell: id })
     }
@@ -751,6 +763,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     const cell = cellsRef.current.find((value) => value.id === id)
     if (!cell || cell.cell_type === type) return
     resetInsertions()
+    lastRuns.current.delete(id)
     changeCell(id, (value) => ({
       ...value,
       cell_type: type,
@@ -1009,6 +1022,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     if (/^https?:\/\//i.test(href)) window.open(href)
   }
 
+  const warnings = useMemo(() => outputWarnings(cells, lastRuns.current), [cells])
   const markdownHtml = useMemo(() => {
     const html = new Map<string, string>()
     // From the cells as they are now: typing in a cell does not draw the notebook again.
@@ -1158,6 +1172,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         <div className="nb-cells" ref={container} tabIndex={-1} onKeyDown={onKeyDown} onClick={onClick}>
           {cells.map((cell, index) => {
             const state = running[cell.id]
+            const warning = !state && warnings.get(cell.id)
             const rendered = cell.cell_type === 'markdown' && !unrendered.has(cell.id)
             return (
               <div
@@ -1200,7 +1215,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                       <span className="nb-count">
                         [{state === 'queued' || state === 'running' ? '*' : (cell.execution_count ?? ' ')}]
                       </span>
-                      {state === undefined && ranWell.has(cell.id) && (
+                      {state === undefined && !warning && ranWell.has(cell.id) && (
                         <svg className="nb-ran-tick motion-tick" viewBox="0 0 14 14" width="12" height="12" aria-hidden="true">
                           <path d="M2.5 7.5l3 3L11.5 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
@@ -1223,7 +1238,10 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                       placeholderText={t(cell.cell_type === 'markdown' ? 'notebook.markdownPlaceholder' : 'notebook.codePlaceholder')}
                       onChange={(text) => {
                         undone.current = []
-                        changeCell(cell.id, (value) => ({ ...value, source: text }), false)
+                        // Redraw only when the edit changes whether the last run matches, including undo.
+                        const run = lastRuns.current.get(cell.id)
+                        const changed = run !== undefined && (cell.source === run.source) !== (text === run.source)
+                        changeCell(cell.id, (value) => ({ ...value, source: text }), changed)
                       }}
                       onFocus={() => {
                         setSelected(cell.id)
@@ -1247,6 +1265,21 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                         else views.delete(cell.id)
                       }}
                     />
+                  )}
+                  {warning && (
+                    <div className="nb-output-warning">
+                      <span>{t(`notebook.output.${warning}`)}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const action = warning === 'edited' ? 'run' : 'run-to-here'
+                          recordCommand('lang:nb:' + action, currentPath())
+                          menuAction(action, cell.id)
+                        }}
+                      >
+                        {t(warning === 'edited' ? 'langMenu.nb.run' : 'langMenu.nb.run-to-here')}
+                      </button>
+                    </div>
                   )}
                   <Outputs outputs={cell.outputs} />
                   {inputRequest?.cell === cell.id && (

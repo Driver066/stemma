@@ -1,3 +1,5 @@
+Each block runs on its own. Completion can suggest names from above, so include any imports and definitions you need in the block you run. To share Python variables between cells, try [[sample.ipynb]].
+
 Python, C and C++ code blocks in notes run too: put the cursor in one and press Cmd/Ctrl+Enter, or press the run button on the block.
 
 ```python

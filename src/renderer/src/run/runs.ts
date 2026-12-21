@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import type { RunAction, RunEvent, RunRequest } from '../../../shared/run'
-import { flushDocument, hasUnsavedChanges, runRequestOf } from '../editor/registry'
+import { codeBlockStartingAt, markedRunBlock, markRunBlock } from '../editor/codeRun'
+import { documentAt, flushDocument, hasUnsavedChanges, runRequestOf } from '../editor/registry'
 import { describeError } from '../errors'
-import { recordCommand } from '../exercises/facts'
+import { recordCommand, recordRun } from '../exercises/facts'
 import { notices } from '../fileOps'
 import { t } from '../i18n'
 import { runLanguageOfFile } from '../../../shared/run'
@@ -27,6 +28,9 @@ export interface RunView {
   title: string
   items: OutputItem[]
   running: boolean
+  input: 'starting' | 'queued' | 'ready'
+  inputEnded: boolean
+  hadInput: boolean
   code: number | null
   stopped: boolean
   ms: number
@@ -93,6 +97,9 @@ export function reduce(current: OutputState, event: RunEvent): OutputState {
         title: event.title,
         items: [],
         running: true,
+        input: 'starting',
+        inputEnded: false,
+        hadInput: false,
         code: null,
         stopped: false,
         ms: 0
@@ -104,6 +111,17 @@ export function reduce(current: OutputState, event: RunEvent): OutputState {
   switch (event.kind) {
     case 'step':
       return { ...current, run: { ...run, items: append(run.items, { kind: 'step', text: event.command }) } }
+    case 'ready':
+      return { ...current, run: { ...run, input: 'ready' } }
+    case 'input':
+      return {
+        ...current,
+        run: {
+          ...run,
+          hadInput: run.hadInput || event.text.trim().length > 0,
+          items: append(run.items, { kind: 'input', text: event.text })
+        }
+      }
     case 'output':
       return {
         ...current,
@@ -122,10 +140,34 @@ export function reduce(current: OutputState, event: RunEvent): OutputState {
   }
 }
 
-window.stemma.run.onEvent((event) => set(reduce(state, event)))
+window.stemma.run.onEvent((event) => {
+  const { run } = state
+  if (event.kind === 'end' && run?.id === event.id && !event.stopped && event.code === 0) {
+    const { action, source } = run.request
+    if (action === 'run' && source.kind === 'file') {
+      recordRun('run:success', source.path)
+      if (run.hadInput) recordRun('run:with-input', source.path)
+    }
+  }
+  set(reduce(state, event))
+})
+
+// The process reports a run id. Its mark lives only in the open note,
+// so reopening a file at the same path cannot run a different block.
+let lastBlock: { id: number; key: symbol } | null = null
+
+function currentBlockRequest(request: RunRequest, key: symbol): RunRequest | null {
+  const { source } = request
+  if (source.kind !== 'block') return null
+  const editor = documentAt(source.note)?.state?.()
+  const block = editor && markedRunBlock(editor, key)
+  if (!block || block.language !== request.language) return null
+  return { ...request, source: { ...source, line: block.codeLine, code: block.code } }
+}
 
 /** Runs or checks code. Files are saved first, since the run reads them from disk. */
 export async function startRun(request: RunRequest): Promise<void> {
+  let key: symbol | undefined
   if (request.source.kind === 'file') {
     const { path } = request.source
     await flushDocument(path)
@@ -135,10 +177,27 @@ export async function startRun(request: RunRequest): Promise<void> {
       return
     }
   } else if (request.source.kind === 'block') {
-    await flushDocument(request.source.note)
+    const { note, line, code } = request.source
+    const view = documentAt(note)?.view?.()
+    const block = view && codeBlockStartingAt(view.state, line)
+    if (!view || !block || block.language !== request.language || block.code !== code) {
+      notices.publish(t('run.blockLost'))
+      return
+    }
+    key = Symbol()
+    view.dispatch({ effects: markRunBlock.of({ key, from: block.from, close: block.close }) })
+    await flushDocument(note)
+    // Edits made during the save must also reach the runner.
+    const fresh = currentBlockRequest(request, key)
+    if (!fresh) {
+      notices.publish(t('run.blockLost'))
+      return
+    }
+    request = fresh
   }
   try {
-    await window.stemma.run.start(request)
+    const id = await window.stemma.run.start(request)
+    lastBlock = key ? { id, key } : null
   } catch (error) {
     notices.publish(describeError(error))
   }
@@ -188,10 +247,9 @@ export function runAgain(): void {
     void startRun(now && now.language === request.language ? { ...request, source: { kind: 'draft', code: now.code } } : request)
     return
   }
-  // The block may have changed since; take its code as it is now if the
-  // note is still open, and else run what ran before.
-  const fresh = runRequestOf(source.note, request.action, source.line)
-  void startRun(fresh ?? request)
+  const fresh = lastBlock && lastBlock.id === state.run?.id && currentBlockRequest(request, lastBlock.key)
+  if (fresh) void startRun(fresh)
+  else notices.publish(t('run.blockLost'))
 }
 
 export function stopRun(): void {
@@ -199,11 +257,16 @@ export function stopRun(): void {
   if (run?.running) void window.stemma.run.stop(run.id)
 }
 
-export function sendInput(text: string | null): void {
+/** Enter sends complete lines. EOF also accepts a final line with no newline. */
+export function sendInput(id: number, text: string, end = false): void {
   const run = state.run
-  if (!run?.running) return
-  if (text !== null) set({ ...state, run: { ...run, items: append(run.items, { kind: 'input', text }) } })
-  void window.stemma.run.input(run.id, text === null ? null : `${text}\n`)
+  if (!run?.running || run.id !== id || run.inputEnded || run.request.action !== 'run') return
+  if (run.input !== 'ready' || end) {
+    set({ ...state, run: { ...run, input: run.input === 'ready' ? 'ready' : 'queued', inputEnded: end } })
+  }
+  if (!end && !text.endsWith('\n')) text += '\n'
+  if (text) void window.stemma.run.input(id, text)
+  if (end) void window.stemma.run.input(id, null)
 }
 
 export function clearOutput(): void {
@@ -225,6 +288,7 @@ export function showPanel(view: PanelView): void {
  */
 export function resetOutput(): void {
   stopRun()
+  lastBlock = null
   set({ ...state, open: state.open && state.view === 'terminal', run: null })
 }
 

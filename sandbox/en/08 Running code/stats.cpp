@@ -7,9 +7,19 @@
 int main() {
     std::cout << "How many numbers, then the numbers:" << std::endl;
     int n = 0;
-    std::cin >> n;
-    std::vector<double> xs(n);
-    for (auto& x : xs) std::cin >> x;
+    if (!(std::cin >> n) || n <= 0) {
+        std::cerr << "Enter a positive sample count." << std::endl;
+        return 1;
+    }
+    std::vector<double> xs;
+    for (int i = 0; i < n; ++i) {
+        double x;
+        if (!(std::cin >> x)) {
+            std::cerr << "Enter the requested number of values." << std::endl;
+            return 1;
+        }
+        xs.push_back(x);
+    }
 
     double mean = 0;
     for (double x : xs) mean += x;
