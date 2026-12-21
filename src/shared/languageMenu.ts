@@ -5,6 +5,7 @@ import {
   CHEMISTRY_ENTRIES,
   LAB_ENTRIES,
   NOTE_CHEMISTRY_ENTRIES,
+  C_TEMPLATES,
   CPP_TEMPLATES,
   JAVA_TEMPLATES,
   describeEntry,
@@ -19,12 +20,12 @@ import type { EditingMode, Settings } from './settings'
 
 /**
  * The menu that the menu bar shows for the language of the file in front:
- * Python, C++, Markdown or LaTeX. The main process builds it from this
+ * Python, C, C++, Markdown, LaTeX or Jupyter. The main process builds it from this
  * description; a chosen item sends its command to the page, as the other
  * menus do. Commands that start with `lang:` are the menu's own.
  */
 
-export const MENU_LANGUAGES = ['python', 'cpp', 'java', 'markdown', 'latex', 'notebook'] as const
+export const MENU_LANGUAGES = ['python', 'c', 'cpp', 'java', 'markdown', 'latex', 'notebook'] as const
 export type MenuLanguage = (typeof MENU_LANGUAGES)[number]
 
 /** What the page tells the main process about the file in front. */
@@ -76,6 +77,7 @@ export interface MenuInput {
 
 export const MENU_TITLES: Record<MenuLanguage, string> = {
   python: 'Python',
+  c: 'C',
   cpp: 'C++',
   java: 'Java',
   markdown: 'Markdown',
@@ -153,6 +155,7 @@ export function runLabels(language: MenuLanguage | null): { run: MessageKey; che
       return { run: 'langMenu.run', check: 'langMenu.python.check' }
     case 'java':
       return { run: 'langMenu.cpp.run', check: 'java.check' }
+    case 'c':
     case 'cpp':
       return { run: 'langMenu.cpp.run', check: 'langMenu.cpp.check' }
     case 'markdown':
@@ -252,19 +255,22 @@ function inserts(ids: readonly (string | null)[], locale: string): MenuSpec[] {
   })
 }
 
-/** The C++ standard that the compiler options ask for, such as "c++17". */
-export function cppStandard(flags: string): string | null {
-  return /(?:^|\s)-std=((?:c|gnu)\+\+\w+)/.exec(flags)?.[1] ?? null
+/** The last -std option is the one the compiler uses. */
+export function compilerStandard(flags: string): string | null {
+  return [...flags.matchAll(/(?:^|\s)-std=(\S+)/g)].at(-1)?.[1] ?? null
 }
 
 /** The compiler options with another standard. */
-export function withCppStandard(flags: string, standard: string): string {
+export function withCompilerStandard(flags: string, standard: string): string {
   const option = `-std=${standard}`
-  if (/(?:^|\s)-std=\S+/.test(flags)) return flags.replace(/(^|\s)-std=\S+/, `$1${option}`)
+  if (compilerStandard(flags)) return flags.replace(/(^|\s)-std=\S+/g, `$1${option}`)
   return `${option} ${flags}`.trim()
 }
 
-export const CPP_STANDARDS = ['c++11', 'c++14', 'c++17', 'c++20', 'c++23'] as const
+export const COMPILER_STANDARDS: Record<'c' | 'cpp', readonly string[]> = {
+  c: ['c99', 'c11', 'c17', 'c23'],
+  cpp: ['c++11', 'c++14', 'c++17', 'c++20', 'c++23']
+}
 
 function pythonMenu({ t, locale, settings, pythons, platform }: MenuInput): MenuSpec[] {
   const labels = runLabels('python')
@@ -333,22 +339,25 @@ function javaMenu({ t, locale, platform }: MenuInput): MenuSpec[] {
   ]
 }
 
-function cppMenu({ t, locale, settings, platform }: MenuInput): MenuSpec[] {
-  const labels = runLabels('cpp')
-  const standard = cppStandard(settings.cppFlags)
+function compilerMenu(language: 'c' | 'cpp', { t, locale, settings, platform }: MenuInput): MenuSpec[] {
+  const labels = runLabels(language)
+  const isC = language === 'c'
+  const standard = compilerStandard(isC ? settings.cFlags : settings.cppFlags)
   return [
     shownItem('run', t(labels.run), 'run', platform),
     item('lang:run-terminal', t('langMenu.cpp.runInTerminal')),
     item('lang:run-command', t('langMenu.runWithCommand')),
-    item('lang:run-sanitize', t('langMenu.cpp.sanitize')),
+    platform === 'win32'
+      ? item('lang:run-debug', t('langMenu.cpp.debug'))
+      : item('lang:run-sanitize', t('langMenu.cpp.sanitize')),
     shownItem('check', t(labels.check), 'check', platform),
     shownItem('stop-run', t('langMenu.stop'), 'stop-run', platform),
     SEPARATOR,
     {
       kind: 'submenu',
-      label: t('langMenu.cpp.standard'),
-      items: CPP_STANDARDS.map((option) =>
-        item(`lang:std:${option}`, option.replace('c++', 'C++'), { type: 'radio', checked: standard === option })
+      label: t(isC ? 'langMenu.c.standard' : 'langMenu.cpp.standard'),
+      items: COMPILER_STANDARDS[language].map((option) =>
+        item(`lang:std:${option}`, option.toUpperCase(), { type: 'radio', checked: standard === option })
       )
     },
     item('settings', t('langMenu.cpp.compiler')),
@@ -356,16 +365,18 @@ function cppMenu({ t, locale, settings, platform }: MenuInput): MenuSpec[] {
     shownItem('format-code', t('langMenu.format.cpp'), 'format-code', platform),
     editorItem('lang:toggle-comment', t('langMenu.toggleComment'), 'toggle-comment', platform),
     item('lang:switch-header', t('langMenu.cpp.switchHeader')),
-    { kind: 'submenu', label: t('langMenu.insertCode'), items: inserts(CPP_TEMPLATES, locale) },
+    { kind: 'submenu', label: t('langMenu.insertCode'), items: inserts(isC ? C_TEMPLATES : CPP_TEMPLATES, locale) },
     SEPARATOR,
     {
       kind: 'submenu',
       label: t('langMenu.docs'),
       items: [
         item('docs-lookup', t('langMenu.cpp.docsLookup')),
-        item('docs-open', t('langMenu.cpp.docsOpen')),
-        item('lang:open-url:https://en.cppreference.com/w/cpp/header', t('langMenu.cpp.docsHeaders')),
-        item('lang:open-url:https://en.cppreference.com/w/cpp/algorithm', t('langMenu.cpp.docsAlgorithms'))
+        item('docs-open', t(isC ? 'langMenu.c.docsOpen' : 'langMenu.cpp.docsOpen')),
+        item(`lang:open-url:https://en.cppreference.com/w/${language}/header`, t('langMenu.cpp.docsHeaders')),
+        isC
+          ? item('lang:open-url:https://en.cppreference.com/w/c/io', t('langMenu.c.docsIO'))
+          : item('lang:open-url:https://en.cppreference.com/w/cpp/algorithm', t('langMenu.cpp.docsAlgorithms'))
       ]
     }
   ]
@@ -643,8 +654,8 @@ export function languageMenu(input: MenuInput): LanguageMenu | null {
   const items =
     language === 'python'
       ? pythonMenu(input)
-      : language === 'cpp'
-        ? cppMenu(input)
+      : language === 'cpp' || language === 'c'
+        ? compilerMenu(language, input)
         : language === 'markdown'
           ? markdownMenu(input)
           : language === 'notebook'

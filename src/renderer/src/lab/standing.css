@@ -1,0 +1,14 @@
+.standing-setup { margin-bottom: 10px; gap: 8px 16px; }
+.lab-standing .lab-grab { cursor: ew-resize; }
+.lab-standing .lab-grab:active { cursor: grabbing; }
+.lab-standing .lab-parameter input { width: 78px; }
+.lab-standing .lab-tools button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.standing-time { flex: 1 1 85px; min-width: 70px; margin: 0; accent-color: var(--accent); }
+@container (max-width: 540px) {
+  .lab-standing .lab-tools, .standing-setup { gap: 6px 8px; }
+  .lab-standing .lab-tools button { padding-inline: 5px; }
+}

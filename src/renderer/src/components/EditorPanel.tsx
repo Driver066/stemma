@@ -29,8 +29,7 @@ import type { EditingMode } from '../../../shared/settings'
 import { baseName, joinPath, isValidName, parentDir, splitExtension } from '../../../shared/paths'
 import { runLanguageOfFile } from '../../../shared/run'
 import type { RunAction, RunRequest } from '../../../shared/run'
-import { javaHelpers } from '../../../shared/javaSnippet'
-import { codeBlockAt, codeBlockStartingAt, codeBlocksIn, codeRun } from '../editor/codeRun'
+import { codeBlockAt, codeRun, runBlockMark } from '../editor/codeRun'
 import { completion } from '../editor/completion'
 import { rightClickPlacesCursor, showEditorMenu } from '../editor/contextMenu'
 import { attachments, cellAttachments } from '../editor/attachments'
@@ -161,7 +160,7 @@ function kindExtensions(
     reading ? [] : (kind === 'markdown' || kind === 'python') && settings.mathSnippets
       ? mathSnippets(() => getActiveSnippets().compiled, () => getSettings(), kind === 'python' ? kind : undefined)
       : insertionStops(),
-    kind === 'markdown' ? (readingSource ? [] : run.note) : kind === 'python' || kind === 'cpp' || kind === 'java' ? run.file : kind === 'latex' ? run.tex : [],
+    kind === 'markdown' ? [runBlockMark, readingSource ? [] : run.note] : kind === 'python' || kind === 'cpp' || kind === 'java' ? run.file : kind === 'latex' ? run.tex : [],
     reading ? [] : formatKeys(kind),
     prose
       ? [
@@ -352,26 +351,18 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
       ? {
           language: block.language,
           action,
-          source: {
-            kind: 'block', note: currentPath(), line: block.codeLine, code: block.code,
-            helpers: block.language === 'java' && viewRef.current ? javaHelpers(block.code, codeBlocksIn(viewRef.current.state, 0, block.from)
-              .filter((other) => other.language === 'java' && other.from < block.from)
-              .map((other) => ({ line: other.codeLine, code: other.code }))) : undefined
-          }
+          source: { kind: 'block', note: currentPath(), line: block.codeLine, code: block.code }
         }
       : null
 
   /** See `OpenDocument.runRequest`. */
-  const runRequest = (action: RunAction, codeLine?: number): RunRequest | null => {
+  const runRequest = (action: RunAction): RunRequest | null => {
     const view = viewRef.current
     const latest = currentPath()
     const language = runLanguageOfFile(latest)
     if (language) return { language, action, source: { kind: 'file', path: latest } }
     if (!view || kindRef.current !== 'markdown') return null
-    const block =
-      codeLine === undefined
-        ? codeBlockAt(view.state, view.state.selection.main.head)
-        : codeBlockStartingAt(view.state, codeLine)
+    const block = codeBlockAt(view.state, view.state.selection.main.head)
     return block ? blockRequest(block, action) : null
   }
 

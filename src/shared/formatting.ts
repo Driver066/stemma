@@ -586,11 +586,12 @@ export function calloutEntries(custom: readonly { id: string }[]): string[] {
 }
 
 export const MORE_STYLES = ['md.strike', 'md.sup', 'md.sub', 'md.small', 'md.kbd', null, 'md.comment', 'md.clear']
-export const LAB_ENTRIES = labKinds.map(kind => {
+// Separate mechanics, electromagnetism, waves and light, and the remaining benches.
+export const LAB_ENTRIES = labKinds.flatMap(kind => {
   const id = 'md.lab.' + kind, fence = '```lab ' + kind
   const [en, zh] = labTitles[kind]
   add(id, en, zh, { kind: 'block', template: fence + '\n```\n$0' }, fence)
-  return id
+  return kind === 'field' || kind === 'standing' || kind === 'piston' ? [null, id] : [id]
 })
 const NOTE_INSERTS = [
   'md.table', 'md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp', 'md.codeblock.java', null,
@@ -789,6 +790,28 @@ add(
 )
 
 add(
+  'c.program',
+  'Program',
+  '程序骨架',
+  { kind: 'insert', template: '#include <stdio.h>\n\nint main(void) {\n    puts("${1:Hello, world!}");\n    $0\n    return 0;\n}\n' },
+  'int main(void) { … }'
+)
+add(
+  'c.readInt',
+  'Read an Integer',
+  '读入整数',
+  { kind: 'insert', template: 'int ${1:x};\nif (scanf("%d", &${1:x}) != 1) {\n    return 1;\n}\n$0' },
+  'scanf("%d", &x)'
+)
+add('c.printInt', 'Print an Integer', '输出整数', { kind: 'insert', template: 'printf("%d\\n", ${1:x});\n$0' }, 'printf("%d\\n", x)')
+add(
+  'c.arrayPointer',
+  'Array and Pointer',
+  '数组与指针',
+  { kind: 'insert', template: 'int ${1:values}[] = {${2:1, 2, 3}};\nint *${3:p} = ${1:values};\nprintf("%d\\n", *${3:p});\n$0' },
+  'int *p = values'
+)
+add(
   'cpp.program',
   'Program',
   '程序骨架',
@@ -854,6 +877,13 @@ export const CPP_TEMPLATES: (string | null)[] = [
   'cpp.for', 'cpp.forRange', 'cpp.while', 'cpp.if', 'cpp.switch', null,
   'cpp.function', 'cpp.template', 'cpp.class', 'cpp.struct', null,
   'cpp.readVector', 'cpp.sort', 'cpp.map', 'cpp.cout'
+]
+
+// The basic control-flow and declaration snippets use the same syntax in C and C++.
+export const C_TEMPLATES: (string | null)[] = [
+  'c.program', 'c.readInt', 'c.printInt', 'c.arrayPointer', null,
+  'cpp.for', 'cpp.while', 'cpp.if', 'cpp.switch', null,
+  'cpp.function', 'cpp.struct', 'cpp.headerGuard'
 ]
 
 /** All statically registered commands. */

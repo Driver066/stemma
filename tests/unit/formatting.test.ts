@@ -5,7 +5,7 @@ import { applyFormatById } from '../../src/renderer/src/editor/formatting'
 import type { FileKind } from '../../src/renderer/src/editor/languages'
 import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
 import { moveStop, tabstopField } from '../../src/renderer/src/editor/snippets/tabstops'
-import { allFormatEntries, formatEntry, LATEX_BAR, MARKDOWN_BAR } from '../../src/shared/formatting'
+import { allFormatEntries, C_TEMPLATES, formatEntry, LATEX_BAR, MARKDOWN_BAR } from '../../src/shared/formatting'
 import { parseTemplate } from '../../src/renderer/src/editor/snippets/template'
 
 /** An editor on `text`, in which `|` marks the cursor and `[...]` a selection. */
@@ -56,6 +56,15 @@ function tab(state: EditorState): EditorState {
 }
 
 describe('the aids', () => {
+  it('offers a complete C program and only C-compatible snippets', () => {
+    const skeleton = format(editor('|'), 'c.program', 'cpp')
+    expect(show(skeleton)).toContain('#include <stdio.h>\n\nint main(void) {\n    puts("[Hello, world!]");')
+    expect(show(tab(skeleton))).toContain('\n    |\n    return 0;\n}')
+    for (const id of C_TEMPLATES) {
+      if (id) expect(format(editor('|'), id, 'cpp').doc.toString()).not.toMatch(/std::|iostream|\bclass\b|\btemplate\b|<vector>/)
+    }
+  })
+
   it('all parse as templates, and every button names an aid', () => {
     for (const entry of allFormatEntries()) {
       const { action } = entry

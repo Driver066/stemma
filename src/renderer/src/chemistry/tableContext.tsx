@@ -19,12 +19,15 @@ interface TableContextValue {
 
 const TableContext = createContext<TableContextValue | null>(null)
 
-export function ChemistryProvider({ children, sidebarOpen }: { children: ReactNode; sidebarOpen: boolean }) {
+export function ChemistryProvider({ children, sidebarOpen, search }: {
+  children: ReactNode
+  sidebarOpen: boolean
+  search: RefObject<HTMLInputElement | null>
+}) {
   const [state, dispatch] = useReducer(updateTable, initialTable)
   const [visible, setVisible] = useState(false)
   const grid = useRef<HTMLDivElement>(null)
   const actions = useRef<HTMLDivElement>(null)
-  const search = useRef<HTMLInputElement>(null)
   return (
     <TableContext.Provider value={{ state, dispatch, grid, actions, search, visible, setVisible, sideDetails: visible && sidebarOpen }}>
       {children}
@@ -52,19 +55,13 @@ export function locationOf(element: ChemicalElement): string {
 
 /** Only handle keys inside the chemistry surface. Leave editors and IMEs alone. */
 export function useTableKeys() {
-  const { state, dispatch, search } = useTable()
+  const { state, dispatch } = useTable()
   return (event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.nativeEvent.isComposing || event.metaKey || event.ctrlKey || event.altKey) return
-    if (event.key === '/' && !(event.target instanceof HTMLInputElement)) {
-      event.preventDefault()
-      search.current?.focus()
-      search.current?.select()
-    } else if (event.key === 'Escape') {
-      if (state.query) dispatch({ type: 'search', query: '' })
-      else if (state.category) dispatch({ type: 'category', category: state.category })
-      else if (state.pinned) dispatch({ type: 'pin' })
-      else return
-      event.preventDefault()
-    }
+    if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.metaKey || event.ctrlKey || event.altKey) return
+    if (state.query) dispatch({ type: 'search', query: '' })
+    else if (state.category) dispatch({ type: 'category', category: state.category })
+    else if (state.pinned) dispatch({ type: 'pin' })
+    else return
+    event.preventDefault()
   }
 }

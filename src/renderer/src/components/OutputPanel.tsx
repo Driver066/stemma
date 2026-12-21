@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { joinPath, parentDir } from '../../../shared/paths'
 import { revealCodeDraft, showDraft } from '../pageCommands'
@@ -7,6 +7,7 @@ import { BLOCK_FILE, DRAFT_FILE, findLocations } from '../../../shared/run'
 import type { RunRequest } from '../../../shared/run'
 import type { RevealTarget } from '../editor/registry'
 import { t, useLocale } from '../i18n'
+import { recordRun } from '../exercises/facts'
 import {
   clearOutput,
   runAgain,
@@ -35,7 +36,12 @@ function seconds(ms: number): string {
 }
 
 function statusOf(run: RunView): string {
-  if (run.running) return t('output.running')
+  if (run.running) {
+    if (run.request.action === 'check') return t('output.checking')
+    if (run.input === 'ready') return t('output.running')
+    const stage = run.request.language === 'python' ? t('output.starting') : t('run.compiling')
+    return run.input === 'queued' ? `${stage} · ${t('output.queued')}` : stage
+  }
   if (run.stopped) return t('output.stopped', { time: seconds(run.ms) })
   if (run.code === null) return t('output.ended', { time: seconds(run.ms) })
   return t('output.exited', { code: String(run.code), time: seconds(run.ms) })
@@ -98,6 +104,7 @@ function Linked({
         const exists = await window.stemma.fs.mtime(path).catch(() => null)
         if (exists !== null) {
           onOpen(path, target)
+          recordRun('run:location', path)
           return
         }
       }
@@ -128,7 +135,7 @@ function Item({
     case 'note':
       return <span className="output-note" data-tone={item.tone}>{`${item.text}\n`}</span>
     case 'input':
-      return <span className="output-input">{`${item.text}\n`}</span>
+      return <span className="output-input">{item.text}</span>
     case 'output':
       return (
         <span className="output-text" data-stream={item.stream}>
@@ -146,20 +153,20 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
   const [height, setHeight] = useState(storedHeight)
   const [input, setInput] = useState('')
   const body = useRef<HTMLPreElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
   // Follows new output while the view is at the bottom.
   const following = useRef(true)
 
+  // Clear an unsent draft before showing the next run's input box.
+  useLayoutEffect(() => {
+    following.current = true
+    setInput('')
+  }, [run?.id])
+
+  // Keep the last prompt visible as the input box grows.
   useLayoutEffect(() => {
     const node = body.current
     if (node && following.current) node.scrollTop = node.scrollHeight
-  }, [run?.items])
-
-  // A new run starts at the bottom. The editor keeps the focus, so that
-  // the same key runs the code again.
-  useEffect(() => {
-    following.current = true
-  }, [run?.id])
+  }, [run?.items, input])
 
   if (!open) return null
 
@@ -182,7 +189,7 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
     window.addEventListener('pointerup', up)
   }
 
-  const waitingForInput = view === 'output' && run?.running === true && run.request.action === 'run'
+  const waitingForInput = view === 'output' && run?.running === true && run.request.action === 'run' && !run.inputEnded
   const viewTab = (name: 'output' | 'terminal' | 'latex', label: string): ReactNode => (
     <button
       type="button"
@@ -269,27 +276,34 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
           className="output-input-row"
           onSubmit={(event) => {
             event.preventDefault()
-            sendInput(input)
+            sendInput(run.id, input)
             setInput('')
           }}
         >
           <span aria-hidden="true">›</span>
-          <input
-            ref={inputRef}
+          <textarea
+            rows={1}
+            style={{ maxHeight: Math.max(26, Math.min(108, height - 88)) }}
             value={input}
             placeholder={t('output.input')}
             aria-label={t('output.input')}
             spellCheck={false}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+              if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+                event.preventDefault()
+                event.currentTarget.form?.requestSubmit()
+              }
               // Ctrl+D ends the input, as in a terminal.
               if (event.key === 'd' && event.ctrlKey && !event.metaKey) {
                 event.preventDefault()
-                sendInput(null)
+                sendInput(run.id, input, true)
               }
             }}
           />
-          <button type="button" className="output-button" onClick={() => sendInput(null)}>
+          <button type="submit" className="output-button">{t('output.send')}</button>
+          <button type="button" className="output-button" onClick={() => sendInput(run.id, input, true)}>
             {t('output.endInput')}
           </button>
         </form>

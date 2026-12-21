@@ -1,6 +1,6 @@
 import IndigoWorker from 'indigo-worker?worker'
 import { workspaceFileUrl } from '../../../shared/api'
-import { drawElectrons, ketStructure, placeAtoms, withMarker } from '../../../shared/chemistry/electronPicture'
+import { drawElectrons, ketStructure, pictureMarker, placeAtoms, withMarker } from '../../../shared/chemistry/electronPicture'
 import { hasElectrons, splitCdx, splitElectrons } from '../../../shared/chemistry/electrons'
 import type { Electrons } from '../../../shared/chemistry/electrons'
 import { isBinaryStructure } from '../../../shared/links'
@@ -120,9 +120,11 @@ async function withElectronsSvg(ketText: string, electrons: Electrons): Promise<
   if (structure.atoms.length === 0) return structureSvg(ketText)
   const { atoms, bond } = placeAtoms(electrons, structure)
   // Among the atoms, so that it changes nothing of the picture's size.
-  const marker = structure.atoms[0].at
+  const marker = pictureMarker(structure)
   const svg = await structureSvg(JSON.stringify(withMarker(ket, marker)))
-  return svg === null ? null : drawElectrons(svg, marker, atoms, bond, electrons)
+  if (svg === null) return null
+  // If the marker cannot be located, never show it on the first atom.
+  return drawElectrons(svg, marker, atoms, bond, electrons) ?? structureSvg(ketText)
 }
 
 /** The `<svg>` of a structure in any format Indigo reads; null when there is nothing drawn. */
