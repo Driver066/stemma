@@ -1948,9 +1948,10 @@ body.resizing-sidebar * {
 /*
  * A theme's pattern behind the text of notes, such as graph paper; it scrolls
  * with the text. Only for themes that have one (theme.ts marks the root), so
- * that other themes scroll notes exactly as before.
+ * that other themes scroll notes exactly as before. Nested editors (e.g. a
+ * table cell) must not start a new sheet of paper.
  */
-:root[data-note-pattern='true'] .editor-panel[data-mode] .cm-scroller {
+:root[data-note-pattern='true'] .editor-panel[data-mode] .editor-host > .cm-editor > .cm-scroller {
   background-image: var(--note-pattern, none);
   background-size: var(--note-pattern-size, auto);
   background-position: var(--note-pattern-position, 0 0);

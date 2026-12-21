@@ -16,6 +16,20 @@ async function openTable(rows: string[]): Promise<void> {
   await expect(grid().first()).toBeVisible()
 }
 
+test('keeps paper patterns on the note while editing a table cell', async () => {
+  await openTable(['| Quantity | Unit |', '| --- | --- |', '| Mass | kg |'])
+  const unit = cell(1, 1)
+  await unit.click()
+  await expect(unit.locator('.cm-content')).toBeFocused()
+  const paper = editor('sample.md').locator('.editor-host > .cm-editor > .cm-scroller')
+  for (const colorTheme of ['blueprint', 'graph'] as const) {
+    await page.evaluate((colorTheme) => window.stemma.settings.update({ theme: 'light', colorTheme }), colorTheme)
+    await expect(page.locator('html')).toHaveAttribute('data-color-theme', colorTheme)
+    await expect(paper).toHaveCSS('background-image', /linear-gradient/)
+    await expect(unit.locator('.cm-scroller')).toHaveCSS('background-image', 'none')
+  }
+})
+
 test('extends a series, summarizes a column and sorts whole rows', async () => {
   await openTable(['| Run | Time |', '| --- | --- |', '| 1 | 2.5 |', '| 2 | 1.5 |', '| | 2 |', '| | 3 |'])
   await cell(1, 0).dragTo(cell(2, 0))
