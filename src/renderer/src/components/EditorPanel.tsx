@@ -455,8 +455,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   /** Connects the editor to its language server, or disconnects it, when that changed. */
   const connectServer = (view: EditorView): void => {
     const kind = kindRef.current
-    const wanted = getSettings().codeCompletion && (kind === 'python' || kind === 'cpp')
-    const { key, extension } = wanted ? serverExtension(kind, currentPath()) : { key: '', extension: [] }
+    const wanted = getSettings().codeCompletion && (kind === 'python' || kind === 'cpp' || kind === 'java')
+    const { key, extension } = wanted ? serverExtension(kind, currentPath(), kind === 'java' ? view.state.doc.toString() : undefined) : { key: '', extension: [] }
     if (key === serverKey.current) return
     serverKey.current = key
     view.dispatch({ effects: serverCompartment.reconfigure(key ? [extension, fileCodeIntelligence] : []) })

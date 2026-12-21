@@ -1,0 +1,190 @@
+import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { promisify } from 'node:util'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import type { Settings } from '../shared/settings'
+import { javaRoot, javaSource } from '../shared/java'
+import { findJdk, jdks } from './jdk'
+
+const version = '1.64.0'
+const download = 'https://download.eclipse.org/jdtls/milestones/1.64.0/jdt-language-server-1.64.0-202612071418.tar.gz'
+const checksum = '3621cbc4649c676873676bfde8bcf07bf3ed08da19e04bd98ab8aff5debdf6fd'
+const temurin = '25.0.5.1_2'
+const runtimeChecksums: Record<string, string> = {
+  aarch64_linux: 'c6161dcfb365024fbfbcda265343d562d6f821c78dd8e7aeaeaf294893f6ff8b',
+  aarch64_mac: '70adbb3ce5cf924c8b60dd84272fdd5fba6d021014aa0c1f5cf66a198bd270c5',
+  x64_linux: '2edef9e4f81ec5ee426d023336d4cfbd7b4644e99884e7a73a6a867b70b17acf',
+  x64_mac: 'fac7e81bba96b45cfc3381dbc8bbca6ffd129e3e30aed70493245b61dde7d639',
+  x64_windows: '3260a1b9899f30ac80d737daafc053042c525249f52d066101fbf81d78d73f25'
+}
+const windows = process.platform === 'win32'
+const mac = process.platform === 'darwin'
+const config = 'config_' + (mac ? 'mac' : windows ? 'win' : 'linux') + (process.arch === 'arm64' && !windows ? '_arm' : '')
+const executable = (home: string) => path.join(home, 'bin', windows ? 'java.exe' : 'java')
+let cache: string
+export function setJavaCache(folder: string): void {
+  cache = folder
+  // A process can outlive the window during app shutdown. Reap its private data on next launch.
+  void fs.readdir(folder).then((names) => Promise.all(names.filter((n) => /^session-[a-zA-Z0-9]{6}$/.test(n))
+    .map((n) => fs.rm(path.join(folder, n), { recursive: true, force: true })))).catch(() => undefined)
+}
+
+async function launcher(folder: string): Promise<string | null> {
+  if (!path.isAbsolute(folder)) return null
+  try {
+    await fs.access(path.join(folder, config, 'config.ini'))
+    const plugins = path.join(folder, 'plugins')
+    const name = (await fs.readdir(plugins)).find((n) => /^org\.eclipse\.equinox\.launcher_.*\.jar$/.test(n))
+    return name ? path.join(plugins, name) : null
+  } catch {
+    return null
+  }
+}
+
+async function runtime(settings: Settings, env: NodeJS.ProcessEnv): Promise<string | null> {
+  const configured = settings.javaRuntimeHome.trim()
+  const homes = configured ? [configured] : [
+    settings.javaHome, env.JAVA_HOME, ...(await jdks(env)).map((jdk) => jdk.path),
+    path.join(cache, temurin, ...(mac ? ['Contents', 'Home'] : []))
+  ]
+  for (const home of new Set(homes)) {
+    if (!home || !path.isAbsolute(home)) continue
+    const release = await fs.readFile(path.join(home, 'release'), 'utf8').catch(() => '')
+    if (Number(/^JAVA_VERSION="(\d+)/m.exec(release)?.[1]) >= 25 && await fs.stat(executable(home)).then((stat) => stat.isFile(), () => false)) return home
+  }
+  return null
+}
+
+type Fetch = (url: string, signal: AbortSignal) => Promise<Response>
+
+/** Staged install. Only pinned Eclipse and Temurin distributions can be unpacked. */
+async function unpack(fetch: Fetch, url: string, sha: string, dest: string, strip: boolean): Promise<void> {
+  await fs.mkdir(cache, { recursive: true })
+  const work = await fs.mkdtemp(path.join(cache, 'install-'))
+  const archive = path.join(work, url.endsWith('.zip') ? 'download.zip' : 'download.tar.gz')
+  const payload = path.join(work, 'payload')
+  try {
+    const response = await fetch(url, AbortSignal.timeout(240_000))
+    if (!response.ok || !response.body) throw new Error('Download failed (' + response.status + ')')
+    const hash = createHash('sha256')
+    const reader = response.body.getReader()
+    const file = await fs.open(archive, 'wx')
+    try {
+      let size = 0
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        size += value.length
+        if (size > 160 * 1024 * 1024) throw new Error('Unexpected archive size')
+        hash.update(value)
+        await file.writeFile(value)
+      }
+    } finally {
+      await file.close()
+      await reader.cancel().catch(() => undefined)
+    }
+    if (hash.digest('hex') !== sha) throw new Error('SHA-256 mismatch')
+    await fs.mkdir(payload)
+    // Windows includes bsdtar, which also reads Temurin's zip format.
+    await promisify(execFile)('tar', ['-xf', archive, '-C', payload, ...(strip ? ['--strip-components=1'] : [])], { windowsHide: true, cwd: work })
+    await fs.rename(payload, dest)
+  } finally {
+    await fs.rm(work, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+let installing: Promise<void> | null = null
+export function installJavaServer(settings: Settings, env: NodeJS.ProcessEnv, fetch: Fetch): Promise<void> {
+  return installing ??= (async () => {
+    const folder = path.join(cache, version)
+    if (!settings.javaServerPath.trim() && !env.JDTLS_HOME && !await launcher(folder)) await unpack(fetch, download, checksum, folder, false)
+    if (!settings.javaRuntimeHome.trim() && !await runtime(settings, env)) {
+      const key = (process.arch === 'arm64' && !windows ? 'aarch64' : 'x64') + '_' + (windows ? 'windows' : mac ? 'mac' : 'linux')
+      const url = 'https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_' +
+        key + '_hotspot_' + temurin + (windows ? '.zip' : '.tar.gz')
+      await unpack(fetch, url, runtimeChecksums[key], path.join(cache, temurin), true)
+    }
+  })().finally(() => { installing = null })
+}
+
+export interface JavaSession {
+  folders: Set<string>
+  settings: object
+  autoImport: boolean
+  dispose(): void
+}
+
+export async function javaServer(settings: Settings, env: NodeJS.ProcessEnv, start: boolean) {
+  const folder = settings.javaServerPath.trim() || env.JDTLS_HOME || path.join(cache, version)
+  const jar = await launcher(folder)
+  if (!jar) return { missing: 'Eclipse JDT LS' } as const
+  const home = await runtime(settings, env)
+  if (!home) return { missing: 'Java 25' } as const
+  const file = executable(home)
+  if (!start) return { file, args: [jar], env }
+  const course = await findJdk(settings.javaHome, env)
+  const major = course.version?.match(/\d+/)?.[0]
+  await fs.mkdir(cache, { recursive: true })
+  const work = await fs.mkdtemp(path.join(cache, 'session-'))
+  const dispose = () => { void fs.rm(work, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined) }
+  try {
+    // Equinox writes lock and cache files beside config.ini. Keep them private to this window.
+    const configuration = path.join(work, 'config')
+    await fs.mkdir(configuration)
+    await fs.copyFile(path.join(folder, config, 'config.ini'), path.join(configuration, 'config.ini'))
+    const session: JavaSession = {
+      folders: new Set(), autoImport: settings.autoImport, dispose,
+      settings: { java: {
+        project: { sourcePaths: ['.'], referencedLibraries: settings.javaClasspath.split(path.delimiter).filter(Boolean) },
+        configuration: {
+          updateBuildConfiguration: 'disabled',
+          runtimes: major && course.path ? [{ name: 'JavaSE-' + major, path: course.path, default: true }] : []
+        },
+        import: { maven: { enabled: false }, gradle: { enabled: false } },
+        autobuild: { enabled: false }, signatureHelp: { enabled: true }, format: { enabled: true }
+      } }
+    }
+    return {
+      file, env: { ...env, JAVA_HOME: home }, session,
+      args: [
+        '-Declipse.application=org.eclipse.jdt.ls.core.id1', '-Dosgi.bundles.defaultStartLevel=4',
+        '-Declipse.product=org.eclipse.jdt.ls.core.product', '-Djava.import.generatesMetadataFilesAtProjectRoot=false',
+        '-Xms96m', '-Xmx768m', '--add-modules=ALL-SYSTEM', '--add-opens', 'java.base/java.util=ALL-UNNAMED',
+        '--add-opens', 'java.base/java.lang=ALL-UNNAMED', '-jar', jar, '-configuration', configuration, '-data', path.join(work, 'data')
+      ]
+    }
+  } catch (error) {
+    dispose()
+    throw error
+  }
+}
+
+/** Each course exercise is its own workspace folder, even if the assignments use identical names. */
+export function javaFolder(root: string, uri: unknown, text?: unknown): string | null {
+  if (typeof uri !== 'string') return null
+  try {
+    const relative = path.relative(root, fileURLToPath(uri)).split(path.sep).join('/')
+    if (relative === '..' || relative.startsWith('../') || path.isAbsolute(relative)) return null
+    const folder = typeof text === 'string' ? javaRoot(relative, javaSource(text).packageName) : relative
+    return pathToFileURL(path.join(root, folder)).href
+  } catch {
+    return null
+  }
+}
+
+/** CodeMirror applies snippets and extra edits through mutually exclusive paths. */
+export function javaCompletions(body: string, autoImport: boolean): string {
+  if (!body.includes('additionalTextEdits')) return body
+  type Item = { additionalTextEdits?: unknown[]; insertTextFormat?: number; insertText?: string; textEditText?: string; textEdit?: { newText: string } }
+  const response = JSON.parse(body) as { result?: Item[] | { items?: Item[] } }
+  const items = Array.isArray(response.result) ? response.result : response.result?.items
+  if (!Array.isArray(items)) return body
+  for (const item of items) {
+    if (!item.additionalTextEdits?.length) continue
+    if (!autoImport) delete item.additionalTextEdits
+    else if (!/\$(?:\d|\{)/.test(item.textEdit?.newText ?? item.textEditText ?? item.insertText ?? '')) item.insertTextFormat = 1
+  }
+  return JSON.stringify(response)
+}

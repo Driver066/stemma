@@ -298,6 +298,8 @@ export interface Settings {
    * The Python that runs Python code: a command such as `python3`, or a
    * full path. Empty finds `python3` or `python` by itself.
    */
+  javaServerPath: string
+  javaRuntimeHome: string
   javaHome: string
   javaClasspath: string
   pythonPath: string
@@ -442,6 +444,8 @@ export const DEFAULT_SETTINGS: Settings = {
   matrixShortcuts: true,
   removeSnippetWhitespace: true,
   rainbowBrackets: true,
+  javaServerPath: '',
+  javaRuntimeHome: '',
   javaHome: '',
   javaClasspath: '',
   pythonPath: '',
@@ -620,6 +624,8 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     matrixShortcuts: flag(input.matrixShortcuts, base.matrixShortcuts),
     removeSnippetWhitespace: flag(input.removeSnippetWhitespace, base.removeSnippetWhitespace),
     rainbowBrackets: flag(input.rainbowBrackets, base.rainbowBrackets),
+    javaServerPath: text(input.javaServerPath, base.javaServerPath),
+    javaRuntimeHome: text(input.javaRuntimeHome, base.javaRuntimeHome),
     javaHome: text(input.javaHome, base.javaHome),
     javaClasspath: text(input.javaClasspath, base.javaClasspath),
     pythonPath: text(input.pythonPath, base.pythonPath),

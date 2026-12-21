@@ -1,9 +1,51 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, installed, page, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, installed, page, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
+test('JDT LS imports a completion, formats it and resolves assignment-local classes', async () => {
+  test.skip(!process.env.JDTLS_HOME, 'Requires JDT LS')
+  test.setTimeout(120000)
+  expect(await page.evaluate(() => window.stemma.languageServer.find('java'))).toBeTruthy()
+  await page.evaluate(() => window.stemma.settings.update({ autoImport: true }))
+  for (const name of ['first', 'second']) {
+    await fs.mkdir(path.join(workspace, name))
+    await fs.writeFile(path.join(workspace, name, 'Main.java'), 'public class Main {\nstatic int v = Helper.answer();\nArrayLis\n}')
+    await fs.writeFile(path.join(workspace, name, 'Helper.java'), 'class Helper {\nstatic int answer() { return ' + (name === 'first' ? 1 : 2) + '; }\n}')
+  }
+  await treeItem('first').click()
+  await treeItem('Main.java').click()
+  const first = editor('first/Main.java')
+  await first.locator('.cm-line').filter({ hasText: 'ArrayLis' }).click()
+  await page.keyboard.press('End')
+  const option = first.getByRole('option').filter({ hasText: /ArrayList.*java.util/ }).first()
+  await expect(async () => {
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Control+Space')
+    await expect(option).toBeVisible({ timeout: 2500 })
+  }).toPass({ timeout: 60000 })
+  await page.waitForTimeout(180)
+  await option.click()
+  await page.keyboard.type('<String> names;')
+  await expect(first.locator('.cm-content')).toContainText('import java.util.ArrayList;')
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'format-code'))
+  await expect(first.locator('.cm-content')).toContainText('ArrayList<String> names;', { timeout: 15000 })
+  await expect(first.locator('.cm-line').filter({ hasText: 'static int' })).toHaveText(/^\s+static int/)
+  await treeItem('second').click()
+  await expect(treeItem('Main.java')).toHaveCount(2)
+  await treeItem('Main.java').last().click()
+  const second = editor('second/Main.java')
+  await second.locator('.cm-line').filter({ hasText: 'answer' }).click({ timeout: 8000 })
+  await page.keyboard.press('End')
+  for (let n = 0; n < 5; n++) await page.keyboard.press('ArrowLeft')
+  await expect(async () => {
+    await page.keyboard.press('F12')
+    await expect(editor('second/Helper.java').locator('.cm-content')).toContainText('return 2', { timeout: 2500 })
+  }).toPass({ timeout: 25000 })
+  expect(await fs.readdir(path.join(workspace, 'first'))).toEqual(['Helper.java', 'Main.java'])
+})
+
 const output = () => page.locator('.output-panel')
 const status = () => output().locator('.output-status')
 

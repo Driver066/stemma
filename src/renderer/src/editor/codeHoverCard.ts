@@ -1,10 +1,10 @@
 import { t } from '../i18n'
 import { clangSignature, pythonSignature } from './hoverSignature'
-import { highlightCpp, highlightPython } from './staticHighlight'
+import { highlightCpp, highlightJava, highlightPython } from './staticHighlight'
 
 interface Summary {
   signature: string
-  language: 'python' | 'cpp'
+  language: 'python' | 'cpp' | 'java'
   provider?: string
   doc?: Element | null
   keepOriginal: boolean
@@ -13,6 +13,12 @@ interface Summary {
 /** Recognize the structures emitted by pyright and clangd, never arbitrary prose. */
 function summaryOf(body: HTMLElement): Summary | null {
   const first = body.firstElementChild
+  const java = first?.querySelector(':scope > code.language-java')
+  if (first?.matches('pre') && java) {
+    const signature = java.textContent.trim()
+    first.remove()
+    return { language: 'java', signature, doc: body.firstElementChild, keepOriginal: false }
+  }
   const python = first?.querySelector(':scope > code.language-python')
   if (first?.matches('pre') && python) {
     const code = python.textContent.trim()
@@ -67,7 +73,7 @@ export function renderCodeHover(dom: HTMLElement, html: string): void {
 
   const signature = document.createElement('pre')
   signature.className = 'cm-hover-signature'
-  signature.innerHTML = (info.language === 'python' ? highlightPython : highlightCpp)(info.signature)
+  signature.innerHTML = (info.language === 'python' ? highlightPython : info.language === 'java' ? highlightJava : highlightCpp)(info.signature)
   dom.append(signature)
   if (info.doc?.matches('p')) {
     const summary = document.createElement('div')

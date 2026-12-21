@@ -24,6 +24,10 @@ Create `Main.java` and insert a Java program from the Java menu. The public clas
 
 Each build uses a fresh temporary directory. Keep assignments in separate folders to reuse `Main.java`. For `package lab;`, put the file under `src/lab/` and other packages under the same `src/`. The program runs from the file’s folder. Click a compiler error or a file and line in a stack trace to go to the source.
 
+For completion, diagnostics, F12, parameter help and formatting, choose **Install Java language tools** in Settings > Run. Stemma verifies Eclipse JDT LS and downloads a separate Temurin 25 runtime if needed. For offline setup, enter the unpacked JDT LS folder and a Java 25 or newer home. The course JDK still determines which APIs your assignment can use. Running and basic editing work without this service.
+
+Open a Java file, type `ArrayLis`, and pick `ArrayList`. Settings > Add imports for suggestions controls whether to add `import java.util.ArrayList;`. Each assignment folder opens separately, so F12 can find its own helper class.
+
 ## Code blocks in notes
 
 ` ```python `, ` ```c ` and ` ```cpp ` code blocks in notes have a run button at their top right, and Cmd/Ctrl+Enter runs the block the cursor is in. The output shows in the output panel.
@@ -38,6 +42,7 @@ While a Python or C++ file is in front, the menu bar has a Python or C++ menu (c
 
 Opt+Shift+F (Windows and Linux: Alt+Shift+F), Edit > Format Code, or Format File on the right-click menu lays code out in one consistent style:
 
+- Java is formatted by Eclipse JDT LS.
 - Python is formatted with ruff, or black if ruff is not installed; C++ and C with clang-format. Without them you are told what to install (such as `pip install ruff` or `brew install clang-format`). Python formatter under Settings > Run > Python can pick only ruff or only black.
 - The tools follow the settings of the file's folder: `pyproject.toml`, `ruff.toml`, `.clang-format`.
 - In a note, with the cursor in a ` ```python `, ` ```cpp ` or ` ```c ` block, that block is formatted; in a callout or a list, its `>` marks and indentation stay.

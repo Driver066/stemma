@@ -40,7 +40,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Cmd+/ | 注释或取消注释，用于代码和 LaTeX |
 | Cmd+Opt+F | [专注模式](02-editing.md#专注模式)：开或关，其余文字变暗 |
 | Cmd+Opt+Shift+F | 切换专注范围：行、块、节 |
-| Opt+Shift+F | [格式化代码](11-running-code.md#格式化代码)：Python、C++ 文件，或笔记里光标所在的代码块 |
+| Opt+Shift+F | [格式化代码](11-running-code.md#格式化代码)：Python、Java、C++ 文件，或笔记里光标所在的代码块 |
 | Opt+拖动 | [选一列](02-editing.md#多光标和列选择)：每行一个光标，改矩阵的一列很方便 |
 | Cmd+Opt+Up / Cmd+Opt+Down | 在上一行 / 下一行加光标 |
 | Ctrl+Cmd+D（Windows 和 Linux：Alt+Shift+D） | [查词典](02-editing.md#查词典和同义词)：macOS 打开系统词典，其他系统显示 WordNet 释义卡片 |

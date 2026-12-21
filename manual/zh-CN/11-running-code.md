@@ -24,6 +24,10 @@
 
 每次编译都使用独立的临时目录。无包名的作业各放一个文件夹，可以重复使用 `Main.java`。写了 `package lab;` 的文件应放在 `src/lab/`，同一作业的其他包放在 `src/` 下。程序从当前文件所在目录运行。点击编译错误或异常堆栈里的文件名和行号，可跳到相应源码。
 
+需要补全、诊断、F12 跳转、参数提示和格式化时，在「设置 > 运行」选择「安装 Java 语言工具」。Stemma 会下载并校验 Eclipse JDT LS，必要时单独安装 Temurin 25 运行时。离线安装可以填写已解压的 JDT LS 目录和 Java 25 或更高版本的目录。课程 JDK 仍决定作业可用的 API。没有语言服务时也能编辑、编译和运行。
+
+输入 `ArrayLis` 并选中 `ArrayList`，可在设置里切换是否自动加入 `import java.util.ArrayList;`。各份作业按源码目录分开，按 F12 可以跳到当前作业的辅助类。
+
 ## 笔记里的代码块
 
 笔记里 ` ```python `、` ```c `、` ```cpp ` 代码块的右上角有运行按钮，光标在代码块里时 Cmd/Ctrl+Enter 也能运行。运行结果显示在输出面板。
@@ -38,6 +42,7 @@
 
 Opt+Shift+F（Windows 和 Linux：Alt+Shift+F），或「编辑 > 格式化代码」、右键「格式化文件」，把代码按统一的风格重新排版：
 
+- Java 使用 Eclipse JDT LS 格式化。
 - Python 用 ruff，没装就用 black；C++ 和 C 用 clang-format。都没装时会提示安装（比如 `pip install ruff`、`brew install clang-format`）。「设置 > 运行 > Python」的「Python 格式化工具」可以指定只用 ruff 或只用 black。
 - 工具会读文件所在文件夹的设置：`pyproject.toml`、`ruff.toml`、`.clang-format`。
 - 笔记里光标在 ` ```python `、` ```cpp `、` ```c ` 代码块中时，格式化的是这个代码块；callout 或列表里的代码块，`>` 和缩进会保留。

@@ -476,7 +476,7 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   menu.item(t('langMenu.runWithCommand'), command('lang:run-command'))
   menu.separator()
   menu.item(t('langMenu.toggleComment'), command('lang:toggle-comment'), { accelerator: keys('toggle-comment') })
-  if (kind !== 'java') menu.item(t(kind === 'python' ? 'langMenu.format.python' : 'langMenu.format.cpp'), command('format-code'), { accelerator: keys('format-code') })
+  menu.item(t(kind === 'java' ? 'java.format' : kind === 'python' ? 'langMenu.format.python' : 'langMenu.format.cpp'), command('format-code'), { accelerator: keys('format-code') })
   if (kind === 'cpp') menu.item(t('langMenu.cpp.switchHeader'), command('lang:switch-header'))
   menu.separator()
   clipboard(menu, view)

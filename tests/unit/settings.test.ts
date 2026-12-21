@@ -67,6 +67,8 @@ describe('normalizeSettings', () => {
       pythonPath: '/opt/miniconda3/bin/python',
       pythonFormatter: 'black',
       formatOnSave: true,
+      javaServerPath: '/opt/jdtls',
+      javaRuntimeHome: '/opt/jdk25',
       javaHome: '/opt/jdk-21',
       javaClasspath: '/opt/course.jar',
       cppCompiler: 'g++-14',

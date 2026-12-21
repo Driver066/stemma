@@ -40,7 +40,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | Cmd+/ | Comment or uncomment, in code and LaTeX |
 | Cmd+Opt+F | [Focus mode](02-editing.md#focus-mode): on or off, dimming the rest of the text |
 | Cmd+Opt+Shift+F | Next focus unit: line, block, section |
-| Opt+Shift+F | [Format code](11-running-code.md#formatting-code): a Python or C++ file, or the code block at the cursor in a note |
+| Opt+Shift+F | [Format code](11-running-code.md#formatting-code): a Python, Java or C++ file, or the code block at the cursor in a note |
 | Opt+drag | [Select a column](02-editing.md#several-cursors-and-column-selection): a cursor on each line, as for one column of a matrix |
 | Cmd+Opt+Up / Cmd+Opt+Down | Add a cursor on the line above / below |
 | Ctrl+Cmd+D (Windows and Linux: Alt+Shift+D) | [Look up](02-editing.md#dictionary-and-synonyms): the macOS dictionary on a Mac, a WordNet card elsewhere |

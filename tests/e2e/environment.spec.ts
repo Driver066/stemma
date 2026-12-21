@@ -15,7 +15,7 @@ test('checks the programs that features use, from the Help menu', async () => {
   await menuCommand('check-environment')
   const group = page.locator('#environment-check')
   await expect(group).toBeVisible()
-  await expect(group.locator('.env-check-row')).toHaveCount(9)
+  await expect(group.locator('.env-check-row')).toHaveCount(10)
   await expect(group.getByRole('status')).not.toHaveText('Checking…', { timeout: 60_000 })
   // The tests run with a Python, as the notebook tests need.
   await expect(group.locator('.env-check-row[data-item="python"]')).toHaveAttribute('data-found', 'true')
