@@ -1,4 +1,4 @@
-import { acceptsRoot, rootBounds } from '../../../shared/formulas/rootBounds'
+import { acceptsRoot, beforeRootBounds, rootBounds } from '../../../shared/formulas/rootBounds'
 import { EditorSelection } from '@codemirror/state'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { scoped, visibleBefore } from '../../../shared/check/scope'
@@ -137,6 +137,9 @@ export function evaluateAtCursor(
   }
   // What follows the last statement with a relation on the line, as `m^2 =` of `m = 2, \quad m^2 =`, is
   // worked out alone; spacing between what has none, as in `2 + \quad 3 =`, does not part a sum.
+  const lineWithBounds = source
+  source = beforeRootBounds(source)
+  if (source !== lineWithBounds) earlier.push(lineWithBounds.slice(source.length))
   const statements = splitMath(source).statements
   const given = statements.slice(0, -1).findLastIndex((statement) => statement.sides.length >= 2)
   const next = given >= 0 ? statements[given + 1] : undefined

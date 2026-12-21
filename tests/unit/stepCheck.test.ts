@@ -435,7 +435,8 @@ describe('numeric equalities in working', () => {
   })
 
   it('keeps recurring digits in the arithmetic and handles degree signs without interpreting composition', () => {
-    for (const form of ['\\overline{3}', '\\dot{3}', '\\bar{3}']) {
+    expect(marked(items('18\\mathrm{km}/3\\mathrm{h}=100\\mathrm{km/h}'))).toEqual(['unequal: 100\\mathrm{km/h}'])
+    for (const form of ['\\overline{3}', '\\dot{3}', '\\bar{3}', '\\,\\bar{3}', '\\!\\overline{3}']) {
       expect(marked(items('0.'+form+'=1/3'))).toEqual([])
       expect(marked(items('0.'+form+'=0.3'))).toEqual(['unequal: 0.3'])
     }

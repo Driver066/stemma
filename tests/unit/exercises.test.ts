@@ -383,6 +383,23 @@ describe('domains of equality exercises', () => {
     expect(grade(testStep(original, quotient, 'x\\ge1'))).toEqual([false])
   })
 
+  it('checks the one allowed value where two closed bounds meet', () => {
+    const check = (answer: string, ...givens: string[]) =>
+      grade(testStep('y=2x', answer, givens.join('$, $')))[0]
+    expect(check('2', 'x\\ge 1', 'x\\le 1')).toBe(true)
+    expect(check('2', 'x\\leq 1', 'x\\geq 1', 'x=1')).toBe(true)
+    expect(check('2', 'x=1', 'x≥1', 'x≤1')).toBe(true)
+    expect(check('2', '1≤x≤1')).toBe(true)
+    expect(check('2', 'x\\in [1,1]')).toBe(true)
+    expect(check('3', 'x\\ge 1', 'x\\le 1')).toBe(false)
+    expect(check('2', 'x>1', 'x\\le 1')).toBe(false)
+    expect(check('2', 'x\\ge 1', 'x<1')).toBe(false)
+    expect(check('2', 'x\\ge 1', 'x\\le 1', 'x\\ne 1')).toBe(false)
+    expect(check('2', 'x\\ge 1', 'x\\le 1', 'x=2')).toBe(false)
+    expect(check('2', 'x\\ge 2', 'x\\le 1')).toBe(false)
+    expect(check('2', 'x=2', 'x=1')).toBe(false)
+  })
+
   it('uses bounds and exact numbers from the prompt without taking assumptions from other answers', () => {
     const start = 'y=\\sqrt{x^2}'
     expect(grade(testStep(start, 'x', 'x>0') + testStep(start, 'x'))).toEqual([true, false])

@@ -54,6 +54,7 @@ export function mixedNumberAt(source: string, tokens: Token[], start: number): M
     top = digits(tokens, gap)
     // Keep explicitly grouped thousands in e.g. 1\,234/567. Malformed slash
     // fractions must not fall through to concatenation (2 3/2 becoming 23/2).
+    if (top.length === 3 && /^\d{1,3}(?:\s+\d{3}){2,}$/.test(source.slice(tokens[start].from, tokens[at - 1].to))) return null
     if (top.length === 3 && /\\[, ]/.test(source.slice(tokens[gap - 1].to, tokens[gap].from))) return null
     bottom = digits(tokens, at + 1)
     if (!bottom || /^[.^!]$/.test(tokens[at + 1 + bottom.length]?.text)) return 'gap'

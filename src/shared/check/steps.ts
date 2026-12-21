@@ -1,6 +1,6 @@
 import { EvalError, evaluate, evaluateValue, findRoot, isVector, solveFor } from '../formulas/evaluate'
 import type { Functions, Residual, Value } from '../formulas/evaluate'
-import { ParseError, parseRelation, symbolsIn } from '../formulas/expression'
+import { endsInDecimal, ParseError, parseRelation, symbolsIn } from '../formulas/expression'
 import type { Expr } from '../formulas/expression'
 import { canonicalText } from '../formulas/latex'
 import { compatibleDimensions } from '../formulas/units'
@@ -187,7 +187,7 @@ const INDEX = new Set(['n', 'k', 'j', 'N', '\\ell'])
  * A slash before a product, as `L^2/m\\alpha` or `L/2m`: books mean `L^2/(m\\alpha)`,
  * which is not how it reads. Which is meant cannot be told.
  */
-export const AMBIGUOUS_SLASH = /\/\s*(?:\d+|[a-zA-Z]|\\[a-zA-Z]+(?![a-zA-Z]))(?:_(?:\{[^}]*\}|\w))?(?:\^(?:\{[^}]*\}|\w))?\s*(?:[a-zA-Z(]|\\(?!right|cdot|times|quad|qquad|text|Big|big)[a-zA-Z]+)/
+export const AMBIGUOUS_SLASH = /\/\s*(?:\d+|[a-zA-Z]|\\[a-zA-Z]+(?![a-zA-Z]))(?:_(?:\{[^}]*\}|\w))?(?:\^(?:\{[^}]*\}|\w))?\s*(?:[a-zA-Z(]|\\(?!right|cdot|times|quad|qquad|text|mathrm\b|Big|big)[a-zA-Z]+)/
 
 /** How many pieces of math a number worked out in the working is kept for. */
 const NUMBER_LIFE = 10
@@ -631,7 +631,7 @@ function outOfReachIn(written: string, complexMath = false): string | null {
   // A degree superscript is a scale factor. A standalone circle may be composition.
   const text = (complexMath ? withConjugates(expandMacros(written)) : expandMacros(written))
     .replace(/\^\s*(?:\{\s*\\circ\s*\}|\\circ\b)/g, '')
-    .replace(/(\.\d*\s*)\\bar(?=\s*\{?\d)/g, '$1')
+    .replace(/\\bar(?=\s*\{?\d)/g, (bar, offset: number, source: string) => endsInDecimal(source.slice(0, offset)) ? '' : bar)
     .replace(/(\d)\s*\\%/g, '$1')
   for (const pattern of [OUT_OF_REACH, STARRED_OPERATOR, DERIVATIVE, ZERO_VECTOR, CROSS, AMBIGUOUS_SLASH, ...(complexMath ? [] : [LOG]), OPERATOR, MATRIX]) {
     const match = pattern.exec(text)
@@ -1515,7 +1515,7 @@ const BOUND = /^(.*?)(<|>|\\(?:le|ge)(?:q(?:slant)?)?(?![a-zA-Z]))(.*?)(?:(<|>|\
  * `\mu \ge 1` or `\theta \in (0, \pi)`. Null when the math is not one.
  */
 export function rangesIn(latex: string): Map<string, Range> | null {
-  const text = latex.trim()
+  const text = latex.trim().replace(/≥/g, '\\ge ').replace(/≤/g, '\\le ')
   const interval = /^(.*?)\\in\s*(?:\\left)?\s*([([])(.*),(.*?)(?:\\right)?\s*([)\]])$/s.exec(text)
   if (interval) {
     const names = symbolNames(interval[1])
@@ -1713,7 +1713,10 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number, givens: 
           range.max = bound.max
           range.maxClosed = bound.maxClosed
         }
-        if (range.min !== undefined && range.max !== undefined && range.min >= range.max) return false
+        if (range.min !== undefined && range.max !== undefined) {
+          if (range.min > range.max) return false
+          if (range.min === range.max && !(range.minClosed && range.maxClosed)) return false
+        }
         ranges.set(name, range)
       }
     } else {
@@ -1732,7 +1735,20 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number, givens: 
       if (!assignment) continue
       const name = readSide(assignment[1], new Set())
       const value = readSide(assignment[2], new Set())
-      if (name?.kind === 'symbol' && value && exactNumber(value)) constants.set(name.name, value)
+      if (name?.kind !== 'symbol' || !value) continue
+      const assigned = exactNumber(value)
+      if (!assigned) continue
+      const previous = constants.get(name.name)
+      const prior = previous && exactNumber(previous)
+      if (prior && (prior.num !== assigned.num || prior.den !== assigned.den)) return false
+      constants.set(name.name, value)
+    }
+  }
+  // A closed interval [c,c] is the assignment x = c. Use the same
+  // exclusion checks and substitution as an explicit assignment.
+  for (const [name, range] of ranges) {
+    if (range.min !== undefined && range.min === range.max && !constants.has(name)) {
+      constants.set(name, { kind: 'number', value: range.min })
     }
   }
   if (constants.size) {

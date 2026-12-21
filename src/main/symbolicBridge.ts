@@ -856,24 +856,25 @@ def solve_domains(builder, request, variables):
     for v in variables:
         if v.is_positive:
             domains[v] = sp.Interval.open(0, sp.oo)
+    def restriction(rule, base):
+        op = rule["op"]
+        if op == "or":
+            return sp.Union(*(sp.Intersection(*(restriction(item, base) for item in group))
+                              for group in rule["alternatives"]))
+        if op == "integer":
+            return sp.S.Integers
+        if op == "real":
+            return sp.S.Reals
+        end = builder.build(rule["endpoint"])
+        if op == "!=":
+            return base - sp.FiniteSet(end)
+        if op in ("<", "<="):
+            return sp.Interval(-sp.oo, end, right_open=(op == "<"))
+        return sp.Interval(end, sp.oo, left_open=(op == ">"))
     for rule in request.get("rootBounds", []):
         var = builder.symbols.get(rule["name"])
-        if var not in domains:
-            continue
-        op = rule["op"]
-        if op == "integer":
-            allowed = sp.S.Integers
-        elif op == "real":
-            allowed = sp.S.Reals
-        else:
-            end = builder.build(rule["endpoint"])
-            if op == "!=":
-                allowed = domains[var] - sp.FiniteSet(end)
-            elif op in ("<", "<="):
-                allowed = sp.Interval(-sp.oo, end, right_open=(op == "<"))
-            else:
-                allowed = sp.Interval(end, sp.oo, left_open=(op == ">"))
-        domains[var] = domains[var].intersect(allowed)
+        if var in domains:
+            domains[var] = domains[var].intersect(restriction(rule, domains[var]))
     return domains
 
 def solve_equations(builder, request, equations, variables):

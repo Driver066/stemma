@@ -31,6 +31,7 @@ describe('mixed numbers and products', () => {
     expect(value('2(\\frac13)')).toBe(2 / 3)
     expect(value('2\\cdot\\frac13')).toBe(2 / 3)
     expect(value('-(2+\\frac13)')).toBe(-7 / 3)
+    expect(value('1 000 000/10')).toBe(100000)
     expect(value('1\\,234/567')).toBe(1234 / 567)
     expect(value('1\\,234+56')).toBe(1290)
     expect(value('−6×4÷3')).toBe(-8)

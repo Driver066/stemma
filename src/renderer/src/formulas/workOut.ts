@@ -1,4 +1,4 @@
-import { rootBounds } from '../../../shared/formulas/rootBounds'
+import { beforeRootBounds, rootBounds } from '../../../shared/formulas/rootBounds'
 import { compute } from './feedback'
 import type { Notify } from './feedback'
 import type { MathResult } from '../../../shared/formulas/calculate'
@@ -111,7 +111,7 @@ export async function workOut(path: string, notify: Notify, describe: (result: M
     return
   }
   const given = { ...givenBy(known), functions, definitions, moving }
-  const plan = planSymbolic('evaluate', at.before, at.whole, names, given)
+  const plan = planSymbolic('evaluate', beforeRootBounds(at.before), at.whole, names, given)
   if ('error' in plan) {
     // An equality of known symbolic values (e.g. a calculator's binomial coefficient)
     // has no variable to solve for. Ask the same engine to check it, without rewriting it.

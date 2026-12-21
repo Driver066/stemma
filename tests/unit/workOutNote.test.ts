@@ -60,6 +60,10 @@ describe('a symbol alone after the equation it is worked out from', () => {
     const equation = '$x^2 = 9 \\implies x =|$'
     expect(workedOut(equation)).toBe(' -3 \\quad\\text{or}\\quad x = 3')
     expect(workedOut('$x < 0$\n\n' + equation)).toBe(' -3')
+    expect(workedOut('$x < 0\\quad\\text{or}\\quad x > 0$\n\n' + equation)).toBe(workedOut(equation))
+    expect(workedOut('$x < 0\\quad\\text{或}\\quad x > 4$\n\n' + equation)).toBe(' -3')
+    expect(workedOut('$-4<x<0 \\lor 0<x<3$\n\n' + equation)).toBe(' -3')
+    expect(workedOut('$x < 0 \\lor x > 0$\n\n$x>1$\n\n' + equation)).toBe(' 3')
     expect(workedOut('$-3 < x \\le 3$\n\n' + equation)).toBe(' 3')
     expect(workedOut('$x \\in [-3,3)$\n\n' + equation)).toBe(' -3')
     expect(workedOut('$x \\ne 3$\n\n' + equation)).toBe(' -3')
@@ -238,6 +242,14 @@ describe('an equation with more than one solution', () => {
     expect(workedOut('$8 = \\frac{1}{2} v^2 \\implies v =|$')).toBe(' -4 \\quad\\text{or}\\quad v = 4')
     // Both, though one is before the throw: which is meant is for the writer to say.
     expect(workedOut('$0 = 5 t - \\frac{1}{2} \\cdot 9.8 \\cdot t^2 + 1 \\implies t =|$')).toBe(' -0.1713 \\quad\\text{or}\\quad t \\approx 1.192')
+  })
+
+  it('keeps a restriction written after the equation, without solving a separate check', () => {
+    expect(workedOut('$x^2=9, x<0|$')).toContain('x = -3')
+    expect(workedOut('$x^2=9, x>0|$')).toMatch(/x = 3$/)
+    expect(workedOut('$x^2=9, x>4|$')).toBe('no-solution')
+    expect(workedOut('$x^2=9, y>0|$')).toBe('condition')
+    expect(workedOut('$a=2, a>1|$')).toBe('comparison')
   })
 
   it('finds a root the sides touch without crossing', () => {
