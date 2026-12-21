@@ -11,6 +11,7 @@ import { pythonHighlight } from './pythonHighlight'
 import { mathBracketMatching, mathHighlight } from './mathHighlight'
 import { livePreview } from './livePreview'
 import { hideMarkers } from './hideMarkers'
+import { boldHan } from './boldHan'
 import { mathPreview } from './mathPreview'
 import { blockDrag } from './blockDrag'
 import { plotPreview } from './plotPreview'
@@ -290,7 +291,7 @@ const highlightStyle = HighlightStyle.define([
 
 export function editorTheme(prose: boolean): Extension {
   // Earlier themes win, so the prose overrides come first.
-  return [prose ? proseTheme : [], baseTheme, syntaxHighlighting(highlightStyle), pythonHighlight]
+  return [prose ? [proseTheme, boldHan] : [], baseTheme, syntaxHighlighting(highlightStyle), pythonHighlight]
 }
 
 /** The look of a Markdown note in each editing mode. */
@@ -299,6 +300,7 @@ export function markdownTheme(mode: EditingStyle, readOnly: boolean): Extension 
     case 'live':
       return [
         proseTheme,
+        boldHan,
         baseTheme,
         syntaxHighlighting(highlightStyle),
         pythonHighlight,
@@ -321,6 +323,7 @@ export function markdownTheme(mode: EditingStyle, readOnly: boolean): Extension 
     case 'live-marks':
       return [
         proseTheme,
+        boldHan,
         baseTheme,
         syntaxHighlighting(highlightStyle),
         pythonHighlight,
@@ -369,6 +372,7 @@ export function markdownTheme(mode: EditingStyle, readOnly: boolean): Extension 
 export function cellTheme(marks: boolean): Extension {
   return [
     diagnosticTooltips,
+    boldHan,
     syntaxHighlighting(highlightStyle),
     mathHighlight,
     mathPreview,

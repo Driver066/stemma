@@ -49,6 +49,10 @@ The theme colors the whole app: the sidebars, tabs, code, callouts, the lines of
 
 System, System serif, System Song and System Kai use fonts the computer already has. Latin and Chinese are chosen apart: in one line, Latin letters take the Latin font and Chinese characters the Chinese one. JetBrains Mono, Fira Code and Cascadia Code join signs such as `!=` and `->` into one, and Chinese in code comments takes the Chinese font chosen.
 
+Choose **LXGW WenKai** for Chinese text or Headings to show the **LXGW WenKai bold stroke** slider above the font sample. Drag it to compare the bold Chinese characters in 角动量 with the adjacent Latin letters. Only bold Chinese characters set in WenKai get a thicker stroke. It follows the text color. Headings set to Same as the text follow the Chinese text font.
+
+The width scales with the font size. The default of `0.025 em` adds a 0.4 pixel stroke at 16 pixels. Choose a width from 0 to 0.050 em. Set it to 0 to use the font's original bold or click Reset to return to 0.025 em. Stemma remembers the width when you switch fonts.
+
 ## Motion
 
 Stemma moves a little when something is done, without moving the text you are writing:

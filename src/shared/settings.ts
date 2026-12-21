@@ -122,6 +122,7 @@ export const PYTHON_FORMATTERS = ['auto', 'ruff', 'black'] as const
 export type PythonFormatter = (typeof PYTHON_FORMATTERS)[number]
 
 export const FONT_SIZE = { min: 12, max: 24, default: 16 } as const
+export const WENKAI_BOLD_STROKE = { min: 0, max: 0.05, step: 0.001, default: 0.025 } as const
 
 /**
  * How wide the tabs above the editor are: each as wide as its whole name
@@ -174,6 +175,8 @@ export interface Settings {
   latexColors: LatexColors
   /** The fonts of notes and code (shared/fonts.ts). */
   fonts: FontSettings
+  /** Extra stroke width in em for bold Chinese characters in LXGW WenKai. */
+  wenkaiBoldStroke: number
   /** Size of the text in notes, in pixels. Code is shown slightly smaller. */
   fontSize: number
   /** How wide the text of a note is. */
@@ -404,6 +407,7 @@ export const DEFAULT_SETTINGS: Settings = {
   styleColors: NO_STYLE_COLORS,
   latexColors: { light: {}, dark: {} },
   fonts: DEFAULT_FONTS,
+  wenkaiBoldStroke: WENKAI_BOLD_STROKE.default,
   fontSize: FONT_SIZE.default,
   noteWidth: 'readable',
   inlineTitle: true,
@@ -549,6 +553,7 @@ function oneOf<T extends string>(choices: readonly T[], value: unknown, fallback
 export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTINGS): Settings {
   const input = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   const size = input.fontSize
+  const stroke = input.wenkaiBoldStroke
   const profiles =
     input.texExportProfiles === undefined ? base.texExportProfiles : normalizeTexProfiles(input.texExportProfiles)
   return {
@@ -568,6 +573,10 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     latexColors: input.latexColors === undefined ? base.latexColors : normalizeLatexColors(input.latexColors),
     styleColors: input.styleColors === undefined ? base.styleColors : normalizeStyleColors(input.styleColors),
     fonts: input.fonts === undefined ? base.fonts : normalizeFonts(input.fonts),
+    wenkaiBoldStroke:
+      typeof stroke === 'number' && Number.isFinite(stroke)
+        ? Math.min(WENKAI_BOLD_STROKE.max, Math.max(WENKAI_BOLD_STROKE.min, Math.round(stroke * 1000) / 1000))
+        : base.wenkaiBoldStroke,
     fontSize:
       typeof size === 'number' && Number.isFinite(size)
         ? Math.min(FONT_SIZE.max, Math.max(FONT_SIZE.min, Math.round(size)))

@@ -22,6 +22,7 @@ import type { Draw } from '../links/filePreviews'
 import { findWikiTarget, openMarkdownLink, openWikiLink } from '../links/openLink'
 import { fillStructures } from '../chemistry/structurePictures'
 import { renderNote } from '../print/renderNote'
+import { markRenderedBold } from './boldHan'
 import { getSettings } from '../settings'
 import { describeError } from '../errors'
 import { calloutLook, defaultTitle } from './callouts'
@@ -416,6 +417,7 @@ class PreviewBox {
       return
     }
     body.innerHTML = preview.html ?? message(t('preview.notFound'))
+    markRenderedBold(body)
     void fillStructures(body, fileVersion).then(() => this.place())
     // Pictures change the box's size once they load.
     for (const image of body.querySelectorAll('img')) image.addEventListener('load', () => this.place())

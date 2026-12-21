@@ -353,6 +353,13 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(check(index + 1, {}, '[[#^my-id]]')).toBe(true)
   })
 
+  it('checks the WenKai exercise when the slider moves, even if the font is later restored', async () => {
+    const { exercises, check } = await practice('01')
+    const index = exercises.findIndex((e) => e.checks.some((c) => c.kind === 'event' && c.name === 'settings:wenkai-stroke'))
+    expect(check(index, { events: ['settings:latex-color'] })).toBe(false)
+    expect(check(index, { events: ['settings:wenkai-stroke'] })).toBe(true)
+  })
+
   it('requires both the example and a LaTeX color change for the source color exercise', async () => {
     const { check } = await practice('11')
     const opened = ['example.tex']

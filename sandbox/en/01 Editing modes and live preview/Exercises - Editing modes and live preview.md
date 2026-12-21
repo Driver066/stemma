@@ -37,6 +37,11 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 Newton stated three laws of motion.
 
+> [!exercise] Try WenKai bold %%event settings:wenkai-stroke%%
+> In Settings > Appearance > Fonts, choose LXGW WenKai for Chinese text. Drag the LXGW WenKai bold stroke slider while watching 角动量 and L in the sample. Try 0 for the original bold. Settings persist outside the sandbox, so you can click Reset to return to 0.025 em and switch back to your previous font.
+
+Compare 角动量 L with **角动量 L**. Watch the Chinese characters and the Latin letter.
+
 > [!exercise] Italic %%re /(?<!\*)\*inertia\*(?!\*)|_inertia_/%%
 > Make "inertia" below italic: select it and press Cmd/Ctrl+I.
 

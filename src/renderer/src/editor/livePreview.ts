@@ -10,6 +10,7 @@ import { cellBars } from '../../../shared/tableRows'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
 import { fillStructures } from '../chemistry/structurePictures'
 import { renderNote } from '../print/renderNote'
+import { markRenderedBold } from './boldHan'
 import { calloutLook, defaultTitle, frameAt } from './callouts'
 import { centerPairs } from './centerBlocks'
 import { equationField } from './equationNumbers'
@@ -230,6 +231,7 @@ class TableDom {
       equationLabels: this.widget.labels,
       equationDisplay: this.widget.display
     })
+    markRenderedBold(box)
     return box
   }
 

@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { app, editor, page, showPanel, storedSettings, treeItem, useWorkspace } from './harness'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { app, editor, page, showPanel, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 /** Color themes, note colors chosen one by one, and fonts. */
 
@@ -192,6 +194,60 @@ test('fonts come with the app and go into the font variables', async () => {
   await page.getByRole('combobox', { name: 'Chinese text' }).selectOption('theme')
   await page.getByRole('combobox', { name: 'Code', exact: true }).selectOption('theme')
   await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--font-prose'))).toBe('')
+})
+
+test('WenKai stroke follows the chosen Chinese and heading fonts independently', async () => {
+  await openAppearance()
+  const text = page.getByRole('combobox', { name: 'Chinese text' })
+  const heading = page.getByRole('combobox', { name: 'Headings', exact: true })
+  const stroke = page.getByRole('slider', { name: 'LXGW WenKai bold stroke' })
+  const sample = page.locator('.font-preview-text .bold-han')
+  const title = page.locator('.font-preview-heading .heading-han').first()
+  await expect(stroke).toHaveCount(0)
+  await text.selectOption('wenkai')
+  await expect(stroke).toHaveValue('0.025')
+  await expect(sample).toHaveCSS('-webkit-text-stroke-width', '0.4px')
+  await expect(title).toHaveCSS('-webkit-text-stroke-width', '0.5px')
+  await stroke.press('Home')
+  await expect(sample).toHaveCSS('-webkit-text-stroke-width', '0px')
+  await expect.poll(async () => (await storedSettings()).wenkaiBoldStroke).toBe(0)
+  await stroke.fill('0.031')
+  await expect(stroke).toHaveAttribute('aria-valuetext', '0.031 em')
+  await heading.selectOption('smiley')
+  await expect(title).toHaveCSS('-webkit-text-stroke-width', '0px')
+  await expect(sample).toHaveCSS('-webkit-text-stroke-width', '0.496px')
+  await text.selectOption('noto-serif')
+  await expect(stroke).toHaveCount(0)
+  await expect(sample).toHaveCSS('-webkit-text-stroke-width', '0px')
+  await heading.selectOption('wenkai')
+  await expect(stroke).toHaveValue('0.031')
+  await expect(title).toHaveCSS('-webkit-text-stroke-width', '0.62px')
+  await page.getByRole('button', { name: 'Reset', exact: true }).click()
+  await expect.poll(async () => (await storedSettings()).wenkaiBoldStroke).toBe(0.025)
+  await expect(title).toHaveCSS('-webkit-text-stroke-width', '0.5px')
+})
+
+test('only bold Han characters get the extra stroke in a mixed note and its table', async () => {
+  const file = '笔记 A.md'
+  await fs.writeFile(path.join(workspace, file), '# 标题 A\n\n正文 **角动量 L** **`代码`**\n\n| 量 |\n| --- |\n| **速度 v** |\n')
+  await treeItem(file).click()
+  const note = editor(file)
+  const bold = note.locator('.cm-line .bold-han')
+  await expect(bold).toHaveText(['角动量'])
+  await expect(bold).toHaveCSS('-webkit-text-stroke-width', '0px')
+  await page.evaluate(() => window.stemma.settings.update({
+    fonts: { latin: 'theme', cjk: 'wenkai', heading: 'text', code: 'theme' }
+  }))
+  await expect(bold).toHaveCSS('-webkit-text-stroke-width', '0.4px')
+  await expect(bold.locator('..')).toHaveCSS('-webkit-text-stroke-width', '0px')
+  await expect(note.locator('.cm-inline-title .heading-han')).toHaveText('笔记')
+  await expect(note.locator('.cm-line .heading-han')).toHaveCSS('-webkit-text-stroke-width', '0.64px')
+  const cell = note.locator('td .bold-han')
+  await expect(cell).toHaveText('速度')
+  await expect(cell).toHaveCSS('-webkit-text-stroke-width', '0.4px')
+  await page.evaluate(() => window.stemma.settings.update({ wenkaiBoldStroke: 0 }))
+  await expect(bold).toHaveCSS('-webkit-text-stroke-width', '0px')
+  await expect(cell).toHaveCSS('-webkit-text-stroke-width', '0px')
 })
 
 test('graph paper rules the paper of notes, not of code', async () => {

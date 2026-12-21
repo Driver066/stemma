@@ -7,6 +7,7 @@ import type { ColorTheme, ColorThemeInfo, Look, LatexColor } from '../../../shar
 import type { Label } from '../../../shared/formatting'
 import { CJK_FONTS, CODE_FONTS, HEADING_FONTS, LATIN_FONTS } from '../../../shared/fonts'
 import type { FontChoice, FontSettings } from '../../../shared/fonts'
+import { WENKAI_BOLD_STROKE } from '../../../shared/settings'
 import { recordEvent } from '../exercises/facts'
 import { getLocale, t } from '../i18n'
 import { getSettings, updateSettings, useSettings } from '../settings'
@@ -260,6 +261,8 @@ const FONT_ROWS: { key: keyof FontSettings; list: readonly FontChoice[] }[] = [
 /** The fonts of notes and code, with a line of each to see them in. */
 export function FontSettingsGroup() {
   const settings = useSettings()
+  const { fonts, wenkaiBoldStroke } = settings
+  const strokeLabel = `${wenkaiBoldStroke.toFixed(3)} em`
   return (
     <Group title={t('settings.group.fonts')} hint={t('settings.group.fonts.hint')}>
       {FONT_ROWS.map(({ key, list }) => (
@@ -277,10 +280,39 @@ export function FontSettingsGroup() {
           </select>
         </Setting>
       ))}
+      {(fonts.cjk === 'wenkai' || fonts.heading === 'wenkai') && (
+        <Setting label={t('settings.wenkaiBoldStroke')} hint={t('settings.wenkaiBoldStroke.hint')} stacked>
+          <input
+            type="range"
+            className="wenkai-stroke-slider"
+            aria-label={t('settings.wenkaiBoldStroke')}
+            aria-valuetext={strokeLabel}
+            min={WENKAI_BOLD_STROKE.min}
+            max={WENKAI_BOLD_STROKE.max}
+            step={WENKAI_BOLD_STROKE.step}
+            value={wenkaiBoldStroke}
+            onChange={(event) => {
+              recordEvent('settings:wenkai-stroke')
+              void updateSettings({ wenkaiBoldStroke: Number(event.target.value) })
+            }}
+          />
+          <output className="settings-value">{strokeLabel}</output>
+          <button
+            type="button"
+            className="settings-button"
+            disabled={wenkaiBoldStroke === WENKAI_BOLD_STROKE.default}
+            onClick={() => void updateSettings({ wenkaiBoldStroke: WENKAI_BOLD_STROKE.default })}
+          >
+            {t('settings.reset')}
+          </button>
+        </Setting>
+      )}
       <div className="font-preview" aria-hidden="true">
-        <div className="font-preview-heading">第 7 章 角动量 Angular momentum</div>
+        <div className="font-preview-heading">
+          <span className="heading-han">第</span> 7 <span className="heading-han">章 角动量</span> Angular momentum
+        </div>
         <div className="font-preview-text">
-          刚体绕定轴转动时，角动量 L = Iω，力矩 τ = dL/dt。The torque equals the rate of change of angular momentum.
+          刚体绕定轴转动时，<strong><span className="bold-han">角动量</span> L</strong> = Iω，力矩 τ = dL/dt。The torque equals the rate of change of angular momentum.
         </div>
         <div className="font-preview-code">{'def inertia(m, r):  # 转动惯量\n    return sum(m * r**2) if r != 0 else 0  # -> float'}</div>
       </div>
