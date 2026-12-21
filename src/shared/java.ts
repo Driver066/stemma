@@ -11,6 +11,22 @@ export interface JavaSource {
 
 export const javaTypeNodes = new Set(['ClassDeclaration', 'InterfaceDeclaration', 'RecordDeclaration', 'EnumDeclaration', 'AnnotationTypeDeclaration'])
 
+/** Parse only the type and dimensions. Annotations may themselves contain commas or parentheses. */
+function mainParameters(args: SyntaxNode | null, read: (node: SyntaxNode | null) => string): boolean {
+  if (!args || args.getChild('ReceiverParameter')) return false
+  const params = [...args.getChildren('FormalParameter'), ...args.getChildren('SpreadParameter')]
+  if (params.length === 0) return !args.getChild('⚠')
+  if (params.length !== 1) return false
+  const param = params[0]
+  const array = param.getChild('ArrayType')
+  const dimensions = (array?.getChildren('Dimension').length ?? 0) + param.getChildren('Dimension').length +
+    Number(param.name === 'SpreadParameter')
+  if (dimensions !== 1) return false
+  const type = array ?? param
+  const name = read(type.getChild('TypeName') ?? type.getChild('ScopedTypeName')).replace(/\s/g, '')
+  return name === 'String' || name === 'java.lang.String'
+}
+
 /** Only declarations count. Words in comments, strings and nested methods do not name the file. */
 export function javaSource(text: string): JavaSource {
   const result: JavaSource = { packageName: '', types: [], entries: [] }
@@ -30,8 +46,7 @@ export function javaSource(text: string): JavaSource {
       const members = body.getChild('EnumBodyDeclarations') ?? body
       for (const method of members.getChildren('MethodDeclaration')) {
         if (read(method.getChild('Definition')) !== 'main' || !method.getChild('void') || method.getChild('Modifiers')?.getChild('private')) continue
-        const args = read(method.getChild('FormalParameters')).replace(/\s+/g, '')
-        if (/^\((?:(?:final)?(?:java\.lang\.)?String(?:(?:\[\]|\.\.\.)[\p{ID_Continue}$]+|[\p{ID_Continue}$]+\[\]))?\)$/u.test(args)) {
+        if (mainParameters(method.getChild('FormalParameters'), read)) {
           result.entries.push(name)
           break
         }
@@ -50,7 +65,7 @@ export function javaRoot(file: string, packageName: string): string {
 }
 
 export function javaEntry(source: JavaSource, file: string): string {
-  return source.entries[0] ?? source.publicType ?? source.types[0] ?? file.split('/').pop()!.replace(/\.java$/i, '')
+  return source.entries[0] ?? source.publicType ?? source.types[0] ?? file.split(/[\\/]/).pop()!.replace(/\.java$/i, '')
 }
 
 /** javac expands @files in its VM. A UTF-8 @file avoids the Windows launcher's ANSI conversion. */

@@ -10,10 +10,22 @@ describe('coursework Java', () => {
     expect(src).toEqual({ packageName: 'org.lab', types: ['例', 'App', 'Demo'], publicType: '例', entries: ['App', 'Demo'] })
     expect(javaEntry(src, '例.java')).toBe('App')
     expect(javaEntry(javaSource('void main() {}'), 'Demo.java')).toBe('Demo')
+    expect(javaEntry(javaSource('void main() {}'), 'C:\\Temp\\StemmaDraft.java')).toBe('StemmaDraft')
     expect(javaRoot('课程 1/src/org/lab/例.java', src.packageName)).toBe('课程 1/src')
     expect(javaRoot('hw2/例.java', src.packageName)).toBe('hw2')
     expect(javaRoot('hw1/Main.java', '')).toBe('hw1')
   })
+  it('accepts annotated main parameters and rejects the wrong type or dimensions', () => {
+    const source = javaSource([
+      'class Main { public static void main(@SuppressWarnings("unused") String[] args) {} }',
+      'class Demo { static void main(@A(value={1,2}) final java.lang.String args[]) {} }',
+      'class Plain { static void main(String @A [] args) {} }',
+      'class Wrong { void main(String[][] args) {} void main(String arg) {} void main(int... names) {} }'
+    ].join('\n'))
+    expect(source.entries).toEqual(['Main', 'Demo', 'Plain'])
+    expect(javaEntry(source, 'Main.java')).toBe('Main')
+  })
+
   it('quotes javac response files without an ANSI round trip', () => {
     expect(javacArguments(['-sourcepath', 'C:\\课程 1\\src', '例.java'])).toBe('"-sourcepath"\n"C:\\\\课程 1\\\\src"\n"例.java"\n')
   })

@@ -217,11 +217,17 @@ function javaParameters(node: SyntaxNode, code: string): { type: string; name: s
 
 function javadoc(text: string): string {
   const tick = String.fromCharCode(96)
-  return text.replace(/\{@(?:code|literal)\s+([^}]+)\}/g, (_, body: string) => tick + body + tick)
+  // DocBody displays Examples as literal text. Keep inline Markdown out of that section.
+  return text.split(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi).map((part, index) => {
+    if (index % 2) {
+      const example = part.trim().replace(/^\{@(?:code|literal)\s+([\s\S]*)\}$/, '$1').trim()
+      return '\n\nExamples:\n' + example + '\n'
+    }
+    return part.replace(/\{@(?:code|literal)\s+([^}]+)\}/g, (_, body: string) => tick + body + tick)
     .replace(/\{@link(?:plain)?\s+([^\s}]+)(?:\s+([^}]+))?\}/g,
       (_, ref: string, label: string) => (label ? label + ' ' : '') + tick + ref.replace(/^#/, '') + tick)
     .replace(/<p\s*\/?>/gi, '\n\n')
-    .replace(/<pre>([\s\S]*?)<\/pre>/gi, (_, body: string) => '\n\nExamples:\n' + tick.repeat(3) + 'java\n' + body.trim() + '\n' + tick.repeat(3) + '\n')
+  }).join('')
 }
 
 export function javaFunctions(code: string): FunctionEntry[] {
