@@ -74,7 +74,7 @@ What every file gets, whatever the language, is in [Writing and the workspace](w
 
 ## Code in notes
 
-- Press Cmd/Ctrl+Enter in a `` ```python ``, `` ```c `` or `` ```cpp `` block, or click **Run block alone**. Completion can find names in earlier blocks. Each block runs independently, so include the imports and definitions it needs in the same block.
-- The scratchpad has a **code draft**: Python cells in a kernel, or a short Python, C or C++ program, kept until you clear it.
+- Press Cmd/Ctrl+Enter in a `` ```python ``, `` ```java ``, `` ```c `` or `` ```cpp `` block, or click **Run block alone**. Completion can find names in earlier blocks. Include the imports and definitions you need in each block. Java can also use uniquely named helper classes from earlier blocks without running earlier statements.
+- The scratchpad has a **code draft**: Python cells in a kernel, or a short Python, Java, C or C++ program, kept until you clear it.
 
 More: the manual's chapters on [running code](../../manual/en/11-running-code.md), [notebooks](../../manual/en/12-notebooks.md) and [functions and documentation](../../manual/en/13-functions-and-docs.md).

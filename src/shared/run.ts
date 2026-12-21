@@ -19,7 +19,7 @@ export type RunSource =
    * A code block of a note, run from the note's folder. `line` is the line
    * of the note, counted from 1, that holds the block's first line of code.
    */
-  | { kind: 'block'; note: string; line: number; code: string }
+  | { kind: 'block'; note: string; line: number; code: string; helpers?: import('./javaSnippet').JavaBlock[] }
   /** The code of the scratchpad's code draft, run from the open folder. */
   | { kind: 'draft'; code: string }
 
@@ -108,6 +108,7 @@ export function runLanguageOfFile(path: string): RunLanguage | null {
 /** What language a code block is run as, from the word after its fence, or null. */
 export function runLanguageOfFence(info: string): RunLanguage | null {
   const word = info.trim().split(/[\s{]/)[0].toLowerCase()
+  if (word === 'java') return 'java'
   if (word === 'python' || word === 'py' || word === 'python3') return 'python'
   if (word === 'cpp' || word === 'c++' || word === 'cc' || word === 'cxx') return 'cpp'
   if (word === 'c') return 'c'

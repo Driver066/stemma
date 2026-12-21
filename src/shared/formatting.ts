@@ -194,6 +194,7 @@ add(
 )
 add('md.codeblock', 'Code Block', '代码块', { kind: 'block', template: '```$1\n${VISUAL}$2\n```\n$0' }, '```')
 add('md.codeblock.python', 'Python Code Block', 'Python 代码块', { kind: 'block', template: '```python\n${VISUAL}$1\n```\n$0' }, '```python')
+add('md.codeblock.java', 'Java Code Block', 'Java 代码块', { kind: 'block', template: '```java\n${VISUAL}$1\n```\n$0' }, '```java')
 add('md.codeblock.cpp', 'C++ Code Block', 'C++ 代码块', { kind: 'block', template: '```cpp\n${VISUAL}$1\n```\n$0' }, '```cpp')
 add('md.hr', 'Divider', '分割线', { kind: 'block', template: '---\n$0' }, '---')
 add('md.footnote', 'Footnote', '脚注', { kind: 'insert', template: '[^$1]$0' }, '[^1]')
@@ -593,7 +594,7 @@ export const LAB_ENTRIES = labKinds.flatMap(kind => {
   return kind === 'field' || kind === 'standing' || kind === 'piston' ? [null, id] : [id]
 })
 const NOTE_INSERTS = [
-  'md.table', 'md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp', null,
+  'md.table', 'md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp', 'md.codeblock.java', null,
   ...LAB_ENTRIES, null,
   'md.hr', 'md.break', 'md.footnote', 'md.inlineFootnote', 'md.blockId', null, 'md.drawing'
 ]
@@ -660,7 +661,7 @@ export const MARKDOWN_TOOLS: BarItem[] = [
     id: 'group.codeBlock',
     label: { en: 'Code Block', zh: '代码块' },
     icon: icon('codeBlock'),
-    entries: ['md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp']
+    entries: ['md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp', 'md.codeblock.java']
   },
   { kind: 'button', entry: 'md.hr', icon: icon('hr') },
   { kind: 'button', entry: 'md.inlineMath', icon: { text: '$', style: 'serif' } },

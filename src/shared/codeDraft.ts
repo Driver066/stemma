@@ -1,3 +1,4 @@
+import { javaSnippet } from './javaSnippet'
 import { emptyNotebook, newCell, serializeNotebook } from './notebook'
 import type { NotebookCell } from './notebook'
 import type { RunLanguage } from './run'
@@ -31,7 +32,7 @@ export function codeDraftIsEmpty(state: CodeDraftState): boolean {
 /** What was kept, as far as it can be read: anything else starts empty. */
 export function parseCodeDraft(text: string): CodeDraftState {
   const raw = JSON.parse(text) as Partial<CodeDraftState>
-  const state = emptyCodeDraft(raw.mode === 'code' ? 'code' : 'notebook', raw.language === 'cpp' || raw.language === 'c' ? raw.language : 'python')
+  const state = emptyCodeDraft(raw.mode === 'code' ? 'code' : 'notebook', raw.language === 'java' || raw.language === 'cpp' || raw.language === 'c' ? raw.language : 'python')
   if (typeof raw.code === 'string') state.code = raw.code
   if (Array.isArray(raw.cells)) {
     const cells = raw.cells.filter(
@@ -49,6 +50,12 @@ export function codeDraftFile(state: CodeDraftState, names: { notebook: string; 
   const notebook = state.mode === 'notebook' ? !cellsEmpty || state.code.trim() === '' : cellsEmpty === false && state.code.trim() === ''
   if (notebook) {
     return { name: `${names.notebook}.ipynb`, content: serializeNotebook({ ...emptyNotebook(), cells: state.cells }) }
+  }
+  if (state.language === 'java') {
+    const unit = javaSnippet(state.code.trimEnd(), 1, [], true)
+    const body = unit.origins.indexOf(null) + 2
+    const content = unit.text.split('\n').map((line, i) => unit.wrapped && unit.origins[i] && line && i >= body ? '        ' + line : line).join('\n')
+    return { name: unit.file, content: content + '\n' }
   }
   return { name: `${names.code}.${CODE_EXTENSIONS[state.language]}`, content: state.code.endsWith('\n') ? state.code : `${state.code}\n` }
 }

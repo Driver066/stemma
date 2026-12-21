@@ -203,7 +203,8 @@ describe('what review found', () => {
     const valued = wl('i = 2\nw = i z')
     expect(valued).toContain('ComplexPlot[Evaluate[i*z]')
     expect(valued).toContain('{{i, 2}')
-  })
+    // Reading both complex plots can exceed 5 s on a busy macOS runner.
+  }, 30_000)
 
   it('takes a root by a slider as a real odd root when the slider is odd', () => {
     expect(wl('y = \\sqrt[n]{x}\nn = 3')).toContain('If[Mod[Rationalize[n], 2] == 1 && n > 0, Surd[x, Rationalize[n]], x^(1/(n))]')

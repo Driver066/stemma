@@ -1,6 +1,16 @@
-Each block runs on its own. Completion can suggest names from above, so include any imports and definitions you need in the block you run. To share Python variables between cells, try [[sample.ipynb]].
+Each block runs on its own. In Python, C and C++, completion can suggest names from above, so include any imports and definitions you need in the block you run. To share Python variables between cells, try [[sample.ipynb]].
 
-Python, C and C++ code blocks in notes run too: put the cursor in one and press Cmd/Ctrl+Enter, or press the run button on the block.
+Python, Java, C and C++ code blocks in notes run too: put the cursor in one and press Cmd/Ctrl+Enter, or press the run button on the block.
+
+Run the second Java block. It uses the helper from the first block and prints 42.
+
+```java
+class Twice { static int of(int n) { return 2 * n; } }
+```
+
+```java
+System.out.println(Twice.of(21));
+```
 
 ```python
 import math

@@ -7,6 +7,8 @@ import type { LSPClient } from '@codemirror/lsp-client'
 import { documentationHtml } from './codeDocumentation'
 import type { ServerLanguage } from '../../../shared/languageServer'
 import type { RunLanguage } from '../../../shared/run'
+import { javaHelpers, javaSnippet, javaSnippetPath } from '../../../shared/javaSnippet'
+import type { CodeBlock } from './codeRun'
 import { codeBlocksIn, stripper } from './codeRun'
 import { fileUri, readyClient, sameFile, serverRoot } from './languageServer'
 
@@ -47,8 +49,8 @@ export const embeddedCode = Facet.define<(state: EditorState, pos: number) => Em
 })
 
 /** The server and file name ending of each language of a code block. */
-const BLOCK_SERVERS: Record<RunLanguage, { language: ServerLanguage; languageId: string; extension: string } | null> = {
-  java: null,
+const BLOCK_SERVERS: Record<RunLanguage, { language: ServerLanguage; languageId: string; extension: string }> = {
+  java: { language: 'java', languageId: 'java', extension: 'java' },
   python: { language: 'python', languageId: 'python', extension: 'py' },
   cpp: { language: 'cpp', languageId: 'cpp', extension: 'cpp' },
   c: { language: 'cpp', languageId: 'c', extension: 'c' }
@@ -58,6 +60,61 @@ const BLOCK_SERVERS: Record<RunLanguage, { language: ServerLanguage; languageId:
 function hiddenPath(path: string, extension: string): string {
   const slash = path.lastIndexOf('/')
   return `${path.slice(0, slash + 1)}.${path.slice(slash + 1)}.stemma.${extension}`
+}
+
+const javaLayouts = new WeakMap<Text, Map<string, Embedded>>()
+
+/** Each program has its own main method, imports and source coordinates. */
+export function javaEmbedded(state: EditorState, owner: string, here?: CodeBlock): Embedded {
+  const { doc } = state
+  const first = here?.codeLine ?? 1
+  const key = owner + ':' + first
+  const cached = javaLayouts.get(doc)?.get(key)
+  if (cached) return cached
+  const code = here ? here.code.replace(/\n$/, '') : doc.toString()
+  const previous = here ? codeBlocksIn(state, 0, here.from).filter((block) => block.language === 'java' && block.from < here.from) : []
+  const helpers = javaHelpers(code, previous.map((block) => ({ code: block.code, line: block.codeLine })))
+  const unit = javaSnippet(code, first, helpers, !here)
+  const prefixes = new Map<number, number>()
+  for (const block of here ? [...previous, here] : []) {
+    const strip = stripper(block.prefix)
+    const end = Math.min(doc.lines, block.codeLine + block.code.split('\n').length - 2)
+    for (let n = block.codeLine; n <= end; n++) {
+      const text = doc.line(n).text
+      prefixes.set(n, text.length - strip(text).length)
+    }
+  }
+  const layout: Embedded = {
+    owner, top: doc.line(first).from, language: 'java', languageId: 'java',
+    text: unit.text, path: javaSnippetPath(owner, first, unit.file),
+    toServer(pos) {
+      const line = doc.lineAt(pos)
+      const offset = pos - line.from - (prefixes.get(line.number) ?? 0)
+      for (let i = unit.origins.length - 1; i >= 0; i--) {
+        const origin = unit.origins[i]
+        if (origin?.line === line.number && offset >= origin.column) return { line: i, character: offset - origin.column }
+      }
+      return null
+    },
+    fromServer(line, character) {
+      const origin = unit.origins[line]
+      if (!origin || origin.line > doc.lines) return null
+      const row = doc.line(origin.line)
+      return Math.min(row.to, row.from + (prefixes.get(origin.line) ?? 0) + origin.column + character)
+    },
+    locate(line) {
+      const origin = unit.origins[line]
+      return origin ? { line: origin.line } : null
+    },
+    prefixAt(pos) {
+      const line = doc.lineAt(pos)
+      return line.text.slice(0, prefixes.get(line.number) ?? 0)
+    }
+  }
+  const layouts = javaLayouts.get(doc) ?? new Map()
+  layouts.set(key, layout)
+  javaLayouts.set(doc, layouts)
+  return layout
 }
 
 const noteLayouts = new WeakMap<Text, Map<RunLanguage, Embedded>>()
@@ -72,9 +129,9 @@ export function noteEmbedded(state: EditorState, pos: number, path: string): Emb
   // An opening fence on the last line has no code yet.
   if (!here?.language || here.codeLine > state.doc.lines || pos < state.doc.line(here.codeLine).from) return null
   const language = here.language
-  if (!BLOCK_SERVERS[language]) return null
+  if (language === 'java') return javaEmbedded(state, path, here)
   const cached = noteLayouts.get(state.doc)?.get(language)
-  if (cached && cached.path === hiddenPath(path, BLOCK_SERVERS[language]!.extension)) return { ...cached, top: state.doc.line(here.codeLine).from }
+  if (cached && cached.path === hiddenPath(path, BLOCK_SERVERS[language].extension)) return { ...cached, top: state.doc.line(here.codeLine).from }
   const { doc } = state
   const lines: string[] = new Array<string>(doc.lines).fill('')
   /** How much each line of code has before it in the note, as quote marks: by line number. */
@@ -91,7 +148,7 @@ export function noteEmbedded(state: EditorState, pos: number, path: string): Emb
       prefixes.set(number, text.length - code.length)
     }
   }
-  const server = BLOCK_SERVERS[language]!
+  const server = BLOCK_SERVERS[language]
   const layout: Embedded = {
     top: doc.line(here.codeLine).from,
     language: server.language,
@@ -125,7 +182,8 @@ export function noteEmbedded(state: EditorState, pos: number, path: string): Emb
 
 /** Code that is all of an editor, as the scratchpad's. */
 export function wholeEmbedded(state: EditorState, path: string, language: RunLanguage): Embedded {
-  const server = BLOCK_SERVERS[language]!
+  if (language === 'java') return javaEmbedded(state, path)
+  const server = BLOCK_SERVERS[language]
   const { doc } = state
   return {
     top: 0,
@@ -357,7 +415,7 @@ export function hiddenVersion(client: LSPClient, uri: string): number | null {
 export function connectEmbedded(state: EditorState, pos: number, view?: EditorView): { client: LSPClient; embedded: Embedded; uri: string } | null {
   const embedded = state.facet(embeddedCode)(state, pos)
   if (!embedded) return null
-  const client = readyClient(embedded.language)
+  const client = readyClient(embedded.language, embedded.path, embedded.text)
   const root = serverRoot()
   if (!client || root === null) return null
   const uri = fileUri(root.replace(/[\\/]+$/, '') + '/' + embedded.path)

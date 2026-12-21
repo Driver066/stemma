@@ -33,11 +33,13 @@ Open a Java file, type `ArrayLis`, and pick `ArrayList`. Settings > Add imports 
 
 ## Code blocks in notes
 
-Click **Run block alone** at the top right of a `` ```python ``, `` ```c `` or `` ```cpp `` block, or put the cursor in the block and press Cmd/Ctrl+Enter.
+Click **Run block alone** at the top right of a `` ```python ``, `` ```java ``, `` ```c `` or `` ```cpp `` block, or put the cursor in the block and press Cmd/Ctrl+Enter.
 
-Completion can find names from earlier blocks. Each block runs on its own, so put the imports and definitions it needs in that block. To share variables across several pieces of Python code, use a [notebook](12-notebooks.md).
+Completion can find names from earlier blocks. Python, C and C++ blocks run on their own, so include the imports and definitions each block needs. To share variables across several pieces of Python code, use a [notebook](12-notebooks.md).
 
 After adding or removing lines above the block, click **Run again** in the output panel to run the latest code in the same block. If Stemma cannot identify the original block, go back to the note and use the run or check button on the block you want.
+
+Use `java` after the opening fence. Each block can have its own `public class Main`, or just statements such as `System.out.println(6 * 7);`. Imports stay outside the generated main method. A later block can use a uniquely named helper class from an earlier block without a main method. Other programs and earlier statements do not run. Click a stack frame to return to the original line, including inside a callout.
 
 ## Choosing Python and the compilers
 
@@ -64,7 +66,7 @@ Opt+Shift+F (Windows and Linux: Alt+Shift+F), Edit > Format Code, or Format File
 - Java is formatted by Eclipse JDT LS.
 - Python is formatted with ruff, or black if ruff is not installed; C++ and C with clang-format. Without them you are told what to install (such as `pip install ruff` or `brew install clang-format`). Python formatter under Settings > Run > Python can pick only ruff or only black.
 - The tools follow the settings of the file's folder: `pyproject.toml`, `ruff.toml`, `.clang-format`.
-- In a note, with the cursor in a ` ```python `, ` ```cpp ` or ` ```c ` block, that block is formatted; in a callout or a list, its `>` marks and indentation stay.
+- In a note, with the cursor in a ` ```python `, ` ```cpp `, ` ```java ` or ` ```c ` block, that block is formatted; in a callout or a list, its `>` marks and indentation stay.
 - Formatting is an edit like any other: Cmd/Ctrl+Z takes it back.
 - To format each time you save, turn on Format code when pressing Save in Settings > General > Saving. Only pressing Cmd/Ctrl+S does it, not the saving that follows typing.
 

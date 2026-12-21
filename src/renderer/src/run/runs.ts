@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import type { RunAction, RunEvent, RunRequest } from '../../../shared/run'
 import { javaRoot, javaSource } from '../../../shared/java'
-import { codeBlockStartingAt, markedRunBlock, markRunBlock } from '../editor/codeRun'
+import { javaHelpers } from '../../../shared/javaSnippet'
+import { codeBlocksIn, codeBlockStartingAt, markedRunBlock, markRunBlock } from '../editor/codeRun'
 import { documentAt, documentText, unsavedDocuments, flushDocument, hasUnsavedChanges, runRequestOf } from '../editor/registry'
 import { describeError } from '../errors'
 import { recordCommand, recordRun } from '../exercises/facts'
@@ -162,8 +163,12 @@ function currentBlockRequest(request: RunRequest, key: symbol): RunRequest | nul
   if (source.kind !== 'block') return null
   const editor = documentAt(source.note)?.state?.()
   const block = editor && markedRunBlock(editor, key)
-  if (!block || block.language !== request.language) return null
-  return { ...request, source: { ...source, line: block.codeLine, code: block.code } }
+  if (!editor || !block || block.language !== request.language) return null
+  // Re-read helpers too, since a definition above the marked block can change between runs.
+  const helpers = block.language === 'java' ? javaHelpers(block.code, codeBlocksIn(editor, 0, block.from)
+    .filter((other) => other.language === 'java' && other.from < block.from)
+    .map((other) => ({ line: other.codeLine, code: other.code }))) : undefined
+  return { ...request, source: { ...source, line: block.codeLine, code: block.code, helpers } }
 }
 
 export async function javaFile(path: string) {

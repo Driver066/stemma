@@ -421,7 +421,7 @@ function markdownEditingItems({ t, locale, settings, platform }: MenuInput): Men
     {
       kind: 'submenu',
       label: t('langMenu.md.blocks'),
-      items: inserts(['md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp', null, 'md.table', 'md.hr', null, 'md.drawing'], locale)
+      items: inserts(['md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp', 'md.codeblock.java', null, 'md.table', 'md.hr', null, 'md.drawing'], locale)
     },
     {
       kind: 'submenu',

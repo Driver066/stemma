@@ -7,6 +7,8 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import type { KernelEvent, KernelInfo, KernelState } from '../../../shared/kernel'
 import { appendOutput, newCell } from '../../../shared/notebook'
 import type { NotebookCell, NotebookOutput } from '../../../shared/notebook'
+import { javaSnippet, javaSnippetPath, unwrapJava } from '../../../shared/javaSnippet'
+import { notices } from '../fileOps'
 import { LANGUAGE_NAMES } from '../../../shared/run'
 import type { RunLanguage } from '../../../shared/run'
 import { completion } from '../editor/completion'
@@ -21,6 +23,7 @@ import type { CellKeys } from '../notebook/CellEditor'
 import { Outputs } from '../notebook/outputs'
 import { bindDraftCode, startRun, stopRun, useOutput } from '../run/runs'
 import { getSettings } from '../settings'
+import { revealCodeDraft } from '../pageCommands'
 import { codeDraft } from './codeDraft'
 import type { CodeDraftMode, CodeDraftState } from './codeDraft'
 import type { DraftPageHandle, DraftPageProps } from './types'
@@ -35,7 +38,7 @@ const DRAFT_CELLS = 'Scratchpad cells'
  * and starts over when the draft is cleared.
  */
 
-const LANGUAGES: RunLanguage[] = ['python', 'cpp', 'c']
+const LANGUAGES: RunLanguage[] = ['python', 'cpp', 'c', 'java']
 
 type RunState = 'queued' | 'running'
 
@@ -89,7 +92,7 @@ function CodeEditor(props: { language: RunLanguage; initial: string; generation:
 
   useEffect(() => {
     let current = true
-    const language = props.language === 'python' ? 'python' : 'cpp'
+    const language = props.language === 'c' ? 'cpp' : props.language
     void languageSupport(language).then((support) => {
       if (!current) return
       const assist = getSettings().codeCompletion ? [completion(language), draftCodeIntelligence(props.language)] : []
@@ -186,6 +189,13 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
     startedIn.current = root
     if (kernel.started) stopKernel()
   }, [root])
+
+  useEffect(() => revealCodeDraft.subscribe((number) => {
+    const view = codeView.current
+    if (!view || number < 1 || number > view.state.doc.lines) return
+    view.dispatch({ selection: { anchor: view.state.doc.line(number).from }, scrollIntoView: true })
+    view.focus()
+  }), [])
 
   // "Run again" in the output panel takes the code as it is then.
   useEffect(() => {
@@ -386,6 +396,24 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
 
   const output = useOutput()
   const codeRunning = output.run?.running === true && output.run.request.source.kind === 'draft'
+  const formatProgram = async (): Promise<void> => {
+    const view = codeView.current
+    if (!view) return
+    const doc = view.state.doc
+    const unit = javaSnippet(doc.toString().trimEnd(), 1, [], true)
+    try {
+      const { formatJava } = await import('../editor/javaFormatting')
+      const formatted = await formatJava(javaSnippetPath('FormatDraft', 1, unit.file), unit.text)
+      if (formatted === null) return void notices.publish(t('java.serverMissing'))
+      const text = unit.wrapped ? unwrapJava(formatted) : formatted
+      if (text !== null && codeView.current === view && view.state.doc === doc && text !== doc.toString()) {
+        view.dispatch({ changes: { from: 0, to: doc.length, insert: text }, userEvent: 'input.format' })
+      }
+    } catch (error) {
+      notices.publish(describeError(error))
+    }
+  }
+
   const runCode = (): void => {
     const { code, language } = codeDraft.get()
     if (!code.trim()) return
@@ -433,6 +461,8 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
                 </option>
               ))}
             </select>
+            {state.language === 'java' && <button type="button" className="draft-text-button" title={t('java.format')}
+              disabled={!state.code.trim()} onClick={() => void formatProgram()}>{t('menu.formatCode')}</button>}
             {codeRunning ? (
               <button type="button" className="draft-text-button" onClick={stopRun}>
                 ■ {t('drafts.code.stop')}

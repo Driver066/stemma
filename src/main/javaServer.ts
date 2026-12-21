@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { promises as fs } from 'node:fs'
+import { promises as fs, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -109,8 +109,73 @@ export function installJavaServer(settings: Settings, env: NodeJS.ProcessEnv, fe
   })().finally(() => { installing = null })
 }
 
+/** Eclipse needs a file on disk for diagnostics. Keep working copies out of students' folders. */
+export class JavaDocuments {
+  private roots = new Map<string, string>()
+  private originals = new Map<string, string>()
+  private documents = new Map<string, { real: string; folder: string }>()
+  private nextRoot = 0
+  constructor(private readonly work: string) {}
+
+  folder(uri: string): string {
+    if (!/\.stemma-java-\d+$/.test(uri)) return uri
+    let dir = this.roots.get(uri)
+    if (!dir) {
+      dir = path.join(this.work, 'sources', String(this.nextRoot++))
+      mkdirSync(dir, { recursive: true })
+      this.roots.set(uri, dir)
+    }
+    return pathToFileURL(dir).href
+  }
+
+  open(folder: string, uri: string, code: string): void {
+    const dir = this.roots.get(folder)
+    if (!dir) return
+    const name = path.basename(fileURLToPath(uri))
+    if (!/^[\p{ID_Start}_$][\p{ID_Continue}$]*\.java$/u.test(name)) return
+    const pkg = javaSource(code).packageName
+    const file = path.join(dir, ...pkg.split('.'), name)
+    mkdirSync(path.dirname(file), { recursive: true })
+    writeFileSync(file, '', { flag: 'a' })
+    const real = pathToFileURL(file).href
+    this.documents.set(uri, { real, folder })
+    this.originals.set(file, uri)
+  }
+
+  translate(uri: string): string {
+    return this.documents.get(uri)?.real ?? uri
+  }
+
+  /** Release only a synthetic root, and only once its last open file has closed. */
+  close(uri: string): string | null {
+    const item = this.documents.get(uri)
+    if (!item) return null
+    this.documents.delete(uri)
+    this.originals.delete(fileURLToPath(item.real))
+    for (const other of this.documents.values()) if (other.folder === item.folder) return null
+    const dir = this.roots.get(item.folder)
+    if (!dir) return null
+    this.roots.delete(item.folder)
+    // IDs are monotonic so the next didOpen cannot reuse a directory being removed.
+    void fs.rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined)
+    return pathToFileURL(dir).href
+  }
+
+  restore(body: string): string {
+    if (!this.originals.size || !body.includes('file:')) return body
+    return JSON.stringify(JSON.parse(body, (key, value) => {
+      if ((key === 'uri' || key === 'targetUri') && typeof value === 'string' && value.startsWith('file:')) {
+        try { return this.originals.get(fileURLToPath(value)) ?? value } catch { return value }
+      }
+      return value
+    }))
+  }
+}
+
 export interface JavaSession {
-  folders: Set<string>
+  documents: JavaDocuments
+  folders: Map<string, string>
+  nextFolder: number
   settings: object
   autoImport: boolean
   dispose(): void
@@ -142,7 +207,7 @@ export async function javaServer(settings: Settings, env: NodeJS.ProcessEnv, sta
     await fs.mkdir(configuration)
     await fs.copyFile(path.join(folder, config, 'config.ini'), path.join(configuration, 'config.ini'))
     const session: JavaSession = {
-      folders: new Set(), autoImport: settings.autoImport, dispose,
+      documents: new JavaDocuments(work), folders: new Map(), nextFolder: 1, autoImport: settings.autoImport, dispose,
       settings: { java: {
         project: { sourcePaths: ['.'], referencedLibraries: settings.javaClasspath.split(path.delimiter).filter(Boolean) },
         configuration: {

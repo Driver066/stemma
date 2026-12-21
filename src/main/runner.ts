@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { findJdk } from './jdk'
+import { javaSnippet } from '../shared/javaSnippet'
 import { javacArguments, javaEntry, javaSource, javaRoot, javaSteps } from '../shared/java'
 import { BLOCK_FILE, DRAFT_FILE, runSteps, showCommand } from '../shared/run'
 import type { RunEvent, RunLanguage, RunRequest, RunTools, Step, ToolInfo } from '../shared/run'
@@ -437,6 +438,8 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
     let cwd: string
     let file: string
     let shownName: string
+    const snippet = language !== 'java' || source.kind === 'file' ? null : source.kind === 'block'
+      ? javaSnippet(source.code, source.line, source.helpers) : javaSnippet(source.code, 1, [], true)
     if (source.kind === 'file') {
       const absolute = await context.resolve(source.path)
       cwd = path.dirname(absolute)
@@ -446,8 +449,8 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
       // The draft runs in the open folder, so that it can read the files there.
       cwd = source.kind === 'block' ? path.dirname(await context.resolve(source.note)) : context.root
       shownName = (source.kind === 'block' ? BLOCK_FILE : DRAFT_FILE)[language]
-      file = path.join(temp, shownName)
-      await fs.writeFile(file, source.code, 'utf8')
+      file = path.join(temp, snippet?.file ?? shownName)
+      await fs.writeFile(file, snippet?.text ?? source.code, 'utf8')
     }
     const env = await environment()
     if (source.kind !== 'file' && language === 'python') {
@@ -456,18 +459,18 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
     }
     let steps: Step[]
     if (language === 'java') {
-      if (source.kind !== 'file') throw new Error('Expected a Java source file')
-      const src = javaSource(await fs.readFile(path.join(cwd, file), 'utf8'))
-      const root = javaRoot(source.path, src.packageName)
-      if (src.packageName && root === path.posix.dirname(source.path).replace(/^\.$/, '') && messages.packageMismatch) {
+      const absolute = source.kind === 'file' ? path.join(cwd, file) : file
+      const src = javaSource(snippet?.text ?? await fs.readFile(absolute, 'utf8'))
+      const root = source.kind === 'file' ? javaRoot(source.path, src.packageName) : ''
+      if (source.kind === 'file' && src.packageName && root === path.posix.dirname(source.path).replace(/^\.$/, '') && messages.packageMismatch) {
         send({ kind: 'note', id, tone: 'info', text: messages.packageMismatch(src.packageName.replaceAll('.', '/')) })
       }
       const entry = action === 'run' && src.entries.length > 1 && context.chooseMain
         ? await context.chooseMain(src.entries) : javaEntry(src, file)
       if (!entry) { run.stopped = true; return }
       steps = javaSteps({
-        home: tool.path, file: path.join(cwd, file), out: temp,
-        sourcePath: path.join(context.root, root),
+        home: tool.path, file: absolute, out: temp,
+        sourcePath: snippet ? cwd : path.join(context.root, root),
         main: [src.packageName, entry].filter(Boolean).join('.'),
         libraries: settings.javaClasspath.trim(), windows: isWindows, action
       })
@@ -489,7 +492,12 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
     // Programs may name files by their real path, which differs from the
     // one Stemma knows where a folder on the way is a link, as /var is on macOS.
     const real = (dir: string): Promise<string> => fs.realpath(dir).catch(() => dir)
-    const rewrite = pathRewriter([context.root, await real(context.root)], [temp, await real(temp)])
+    const paths = pathRewriter([context.root, await real(context.root)], [temp, await real(temp)])
+    const location = snippet && new RegExp(escapeRegExp(snippet.file) + ':(\\d+)', 'g')
+    const rewrite = (text: string) => snippet && location ? paths(text).replace(location, (match, number: string) => {
+      const origin = snippet.origins[Number(number) - 1]
+      return origin ? shownName + ':' + origin.line : match
+    }) : paths(text)
     for (const [index, step] of steps.entries()) {
       if (run.stopped) break
       const last = index === steps.length - 1

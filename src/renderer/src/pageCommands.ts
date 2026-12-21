@@ -10,5 +10,6 @@ export const pageCommands = createChannel<MenuCommand>()
 
 /** A context menu can belong to a file that is not in front, or not open at all. */
 export const fileCommands = createChannel<{ command: MenuCommand; path: string }>()
+export const revealCodeDraft = createChannel<number>()
 export const showDraft = createChannel<DraftId>()
 export const browserCommands = createChannel<{ tabId: string; action: 'reload' | 'mute' | 'clip' }>()
