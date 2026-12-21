@@ -71,11 +71,12 @@ export function sameSample(left: Sample, right: Sample): boolean {
   return same(left.exact.re, right.exact.re) && same(left.exact.im, right.exact.im)
 }
 
-export function scalarSample(expr: Expr, evaluate: (expr: Expr) => Complex): Sample | null {
+export function scalarSample(expr: Expr, evaluate: (expr: Expr) => Complex, unitless = false): Sample | null {
   let exact = true
   function read(part: Expr): Scalar {
     switch (part.kind) {
       case 'unit':
+        if (unitless) throw new Unusable()
         // Some unit factors are themselves rounded, e.g. 101325/760 for a torr.
         if (Number(part.factor.toPrecision(15)) !== part.factor) exact = false
         return { re: fraction(part.factor), im: ZERO }
@@ -137,4 +138,23 @@ export function scalarSample(expr: Expr, evaluate: (expr: Expr) => Complex): Sam
     if (error instanceof Unusable) return null
     throw error
   }
+}
+
+/** Bare arithmetic only. Units may carry measurement precision, and
+ * transcendental functions and radicals may need a rounded comparison. */
+export function exactNumber(expr: Expr): Rational | null {
+  switch (expr.kind) {
+    case 'number':
+    case 'negate':
+    case 'add':
+    case 'subtract':
+    case 'multiply':
+    case 'divide':
+    case 'power':
+      break
+    default:
+      return null
+  }
+  const sample = scalarSample(expr, () => { throw new Unusable() }, true)
+  return sample?.exact?.re ?? null
 }

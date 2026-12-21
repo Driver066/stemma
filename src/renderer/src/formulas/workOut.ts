@@ -1,3 +1,4 @@
+import { rootBounds } from '../../../shared/formulas/rootBounds'
 import { compute } from './feedback'
 import type { Notify } from './feedback'
 import type { MathResult } from '../../../shared/formulas/calculate'
@@ -5,7 +6,7 @@ import { scoped, visibleBefore } from '../../../shared/check/scope'
 import { splitMath } from '../../../shared/check/structure'
 import { callsDefined, complexAt, complexSymbols, definedFunctions, matrixNames, positiveBefore, tidyLatex } from '../../../shared/symbolic'
 import type { FunctionDefinition, MatrixNames, SymbolicRequest, Tree } from '../../../shared/symbolic'
-import { beforeSolved, givenBy, planSymbolic, sameMath, symbolDefinitions, timeDependent } from '../../../shared/symbolicCommands'
+import { beforeSolved, givenBy, planEquality, planSymbolic, sameMath, symbolDefinitions, timeDependent } from '../../../shared/symbolicCommands'
 import { mathItems, placeOf } from '../editor/noteMath'
 import { editDocument } from '../editor/registry'
 import { t } from '../i18n'
@@ -40,6 +41,7 @@ export async function workOut(path: string, notify: Notify, describe: (result: M
   let definitions: Map<string, Tree> = new Map()
   let moving: Set<string> = new Set()
   let positive: string[] = []
+  let limits: SymbolicRequest['rootBounds']
   let complex = false
   let formula = ''
   let head = -1
@@ -55,6 +57,7 @@ export async function workOut(path: string, notify: Notify, describe: (result: M
       complex = complexAt(items, target.math.from, target.whole, place)
       const earlier = visibleBefore(items, target.math.from, place).map((item) => item.latex)
       const texts = [...earlier, target.before]
+      limits = rootBounds(texts)
       names = matrixNames(texts, true)
       // A symbol with a value worked out keeps it in what others are defined as, as numbers do. What an
       // equation solved for a symbol in it says, as `a = b` of `a = b \implies b =`, defines nothing: it is solved.
@@ -96,6 +99,10 @@ export async function workOut(path: string, notify: Notify, describe: (result: M
   // equation: numbers would take f for a value, or solve for it.
   const statement = at ? splitMath(at.before.replace(/(?:=|\\approx)\s*$/, '')).statements.at(-1) : undefined
   const calls = callsDefined([found.expression, ...(statement?.sides.map((side) => side.text) ?? [])].join(' '), functions)
+  if (result.kind === 'failure' && result.reason === 'unreadable' && result.near === 'ambiguousMixedNumber') {
+    notify(describe(result) ?? '', 'mixed')
+    return
+  }
   const failed =
     (result.kind === 'failure' && SYMPY_CAN.has(result.reason) && !(result.reason === 'unreadable' && result.unknownUnit)) || calls
   // What is selected is worked out by the symbolic commands, not here.
@@ -103,8 +110,25 @@ export async function workOut(path: string, notify: Notify, describe: (result: M
     withNumbers()
     return
   }
-  const plan = planSymbolic('evaluate', at.before, at.whole, names, { ...givenBy(known), functions, definitions, moving })
+  const given = { ...givenBy(known), functions, definitions, moving }
+  const plan = planSymbolic('evaluate', at.before, at.whole, names, given)
   if ('error' in plan) {
+    // An equality of known symbolic values (e.g. a calculator's binomial coefficient)
+    // has no variable to solve for. Ask the same engine to check it, without rewriting it.
+    if (plan.error === 'noEquation' && statement?.sides.length === 2 && statement.relations[0] === '=') {
+      const check = planEquality(at.before, names, given)
+      if (check) {
+        const answer = await compute(check)
+        if (answer.ok && answer.equal != null) {
+          notify(t(answer.equal ? 'evaluate.symbolicEqual' : 'evaluate.symbolicUnequal'))
+          return
+        }
+        if (!answer.ok) {
+          notify(failureMessage(answer))
+          return
+        }
+      }
+    }
     // A function the note defines called with quantities with units, as V(x_0) of `V_0 = 4.00\,\mathrm{J}`: numbers put it in.
     // Not else numbers' reading of it; nor 0 for the derivative of y, which nothing defines.
     if (calls && found.change && plan.error === 'units') withNumbers()
@@ -119,6 +143,7 @@ export async function workOut(path: string, notify: Notify, describe: (result: M
     return
   }
   const request: SymbolicRequest = { op: plan.op, exprs: plan.exprs, vars: plan.vars([]), positive }
+  if (plan.op === 'solve' && limits?.length) request.rootBounds = limits
   if (complex) request.complex = complexSymbols(plan.written ?? plan.symbols).filter((name) => !positive.includes(name))
   if (plan.modulus !== undefined) request.modulus = plan.modulus
   // Symbols that change with time, as r and θ of x = r\cos\theta when \dot x is worked out.
@@ -127,6 +152,20 @@ export async function workOut(path: string, notify: Notify, describe: (result: M
   if (timed?.values) request.timeValues = timed.values
   if (plan.present) request.present = true
   const answer = await compute(request)
+  if (!answer.ok && answer.unsupported === 'undefined') {
+    notify(failureMessage(answer))
+    return
+  }
+  // Once SymPy has excluded a candidate or identified a non-finite solution
+  // set, never replace its verdict by a sampled numerical root.
+  if (plan.op === 'solve' && !answer.ok && answer.unsupported) {
+    notify(failureMessage(answer))
+    return
+  }
+  if (plan.op === 'solve' && answer.ok && !answer.solutions?.length) {
+    notify(t('symbolic.noSolution'))
+    return
+  }
   if (exactWanted) {
     // An exact form only when there is one, as π/4 for arctan 1, and it is not what was written, as √2.
     // Solutions, as 4 - 2\\sqrt{2} or 4 + 2\\sqrt{2}: exact when no decimal was written.
@@ -162,7 +201,7 @@ export async function workOut(path: string, notify: Notify, describe: (result: M
     const symbols = kept.map(tidyLatex).join(', ')
     const key = scope === 'section' ? 'evaluate.symbolic.section' : 'evaluate.symbolic'
     notify(kept.length === 0 ? '' : t(kept.length > 1 ? `${key}.many` : key, { symbols }), kept.length > 0)
-    const change = writeChange(state, at, written)
+    const change = writeChange(state, at, written, answer.domain)
     const { main } = state.selection
     return asResult(main.empty && main.head === at.pos ? change : { ...change, selection: undefined, scrollIntoView: false })
   })

@@ -70,7 +70,7 @@ test('inserts a constant with its unit, which Work Out Result then uses', async 
   })
   await expect
     .poll(() => readFile('work.md'), { timeout: 15_000 })
-    .toMatch(/\\mathrm\{nm\}\} = 3\.97\d* \\times 10\^\{-19\}\\,\\mathrm\{J\}\$/)
+    .toMatch(/\\mathrm\{nm\}\} \\approx 3\.97\d* \\times 10\^\{-19\}\\,\\mathrm\{J\}\$/)
 })
 
 test('rounds to the figures chosen, shows other units, and puts plain numbers into code', async () => {

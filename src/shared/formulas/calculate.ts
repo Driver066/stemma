@@ -292,6 +292,13 @@ function readSide(text: string): Expr | null {
   }
 }
 
+/** Keep the precision of the expression before a rounded answer. Fall back to the answer when the expression needs unknowns. */
+function preferredValues(sides: (Expr | null)[], relations: readonly string[]): Expr[] {
+  const index = relations.indexOf('\\approx')
+  const order = index < 0 ? sides.reverse() : [...sides.slice(0, index).reverse(), ...sides.slice(index).reverse()]
+  return order.filter((side): side is Expr => side !== null)
+}
+
 /**
  * What a piece of math gives symbols: a symbol, then what it is, as
  * `m = 2\,\mathrm{kg}`, `k := 2a`, `g \approx 9.8` or a chain such as
@@ -309,7 +316,7 @@ function givenIn(latex: string): Giving[] {
       if (sides.length >= 2 && sides[0].kind === 'symbol' && relations.every((relation) => GIVING.has(relation))) {
         // With the user's own commands written out, as `\\defeq` for `:=`.
         const intent = /:=|\\coloneqq|\\equiv(?![a-zA-Z])/.test(expandMacros(latex)) ? 'define' : null
-        return [{ name: sides[0].name, sides: sides.slice(1).reverse(), intent }]
+        return [{ name: sides[0].name, sides: preferredValues(sides.slice(1), relations), intent }]
       }
     } catch {
       // Maybe several statements, as `m = 2, g = 9.8`: read as the step check does.
@@ -318,13 +325,33 @@ function givenIn(latex: string): Giving[] {
   const given: Giving[] = []
   // With the user's own commands written out, as `x \defeq 2` for `x = 2`, as the reading of each side does.
   const read = expandMacros(latex)
-  for (const statement of splitMath(read).statements) {
+  const statements = splitMath(read).statements
+  // A solved equation may write several *alternatives*. Treat every named
+  // branch as an equation for both the values panel and symbolic definitions.
+  // A separate given in the same formula still counts, as m = 2 before solving.
+  const alternatives = new Set<string>()
+  const separators = Array.from(read.matchAll(/\\(?:text\s*\{\s*(?:or|或)\s*\}|lor\b|vee\b)/gi), (match) => match.index)
+  if (separators.length) {
+    const branches = new Map<string, number>()
+    let branch = 0
+    for (const statement of statements) {
+      const first = statement.sides[0]
+      if (!first || statement.sides.length < 2 || !GIVING.has(statement.relations[0])) continue
+      const symbol = readSide(first.text)
+      if (symbol?.kind !== 'symbol') continue
+      while (branch < separators.length && separators[branch] < first.from) branch++
+      const previous = branches.get(symbol.name)
+      if (previous !== undefined && previous !== branch) alternatives.add(symbol.name)
+      branches.set(symbol.name, branch)
+    }
+  }
+  for (const statement of statements) {
     if (statement.continues || statement.sides.length < 2 || !GIVING.has(statement.relations[0])) continue
     const symbol = readSide(statement.sides[0].text)
     if (symbol?.kind !== 'symbol') continue
     const intents = statement.relations.map((relation, at) => relationIntent(read, statement.relationRanges[at], relation))
     // A check anywhere makes the statement one, as `x = 2 \\overset{?}{=} 3`: as the variables panel takes it.
-    const intent = intents.includes('check') ? 'check' : intents[0]
+    const intent = alternatives.has(symbol.name) ? 'equation' : intents.includes('check') ? 'check' : intents[0]
     // `V(x_0) = 0`, `f(2) = 4`: the value of a function at a point, not of V nor f. Not counted, as the variables
     // panel does not count it.
     if (writtenAsCall(statement.sides[0].text)) continue
@@ -333,11 +360,9 @@ function givenIn(latex: string): Giving[] {
     const sides = statement.sides
       .slice(1, joined === -1 ? undefined : joined + 1)
       .map((side) => readSide(side.text))
-      .filter((side): side is Expr => side !== null)
-      .reverse()
     // Kept even with no side that can be read, as `x = \lim_{t \to 0} t`, so that definitions are counted as the
     // variables panel counts them (see sources).
-    given.push({ name: symbol.name, sides, intent })
+    given.push({ name: symbol.name, sides: preferredValues(sides, statement.relations), intent })
   }
   return given
 }
@@ -353,7 +378,7 @@ interface Giving {
  * The values given to symbols in math such as `$m = 2$`,
  * `$g = 9.81\,\mathrm{m/s^2}$`, `$k := 2a$` or `$g \approx 9.8$`: one
  * symbol, then what it is, which may use units and symbols given before.
- * Of a chain, the last side that can be worked out counts. Units can also
+ * Of a chain, the last side that can be worked out before rounding counts. Units can also
  * be given alone, as `$[m] = \mathrm{kg}$`: a value without a unit then
  * takes that unit. Values are kept in SI units, with the unit they were
  * given. Later values win. A value written with `\pm` keeps its
@@ -503,7 +528,7 @@ export function propagate(
 }
 
 /** Whether an expression has a unit written in it, or a symbol whose unit is known. */
-function hasUnit(expr: Expr, units: ReadonlyMap<string, Dimension>): boolean {
+export function hasUnit(expr: Expr, units: ReadonlyMap<string, Dimension>): boolean {
   if (expr.kind === 'unit') return true
   if (expr.kind === 'symbol') return units.has(expr.name)
   return Object.values(expr).some(
@@ -524,11 +549,14 @@ export function symbolLatex(name: string): string {
 export type MathResult =
   /** A value worked out, with the text to insert after the cursor. */
   /** `exactWanted`: worked out from exact numbers, its value is no fraction, as π/4: an exact form may be found for it. */
-  | { kind: 'value'; value: number; text: string; exactWanted?: boolean }
+  | { kind: 'value'; value: number; text: string; exactWanted?: boolean; rounded?: boolean }
   /** An equation whose one symbol without a value was worked out, with the text to insert; `answer` is its value alone. */
-  | { kind: 'solved'; unknown: string; value: number; text: string; answer: string; exactWanted?: boolean }
+  | { kind: 'solved'; unknown: string; value: number; text: string; answer: string; exactWanted?: boolean; rounded?: boolean }
   /** An equation with nothing left to work out: whether its sides are equal, and their units agree. */
   | { kind: 'check'; equal: boolean; sides: string[]; units: 'agree' | 'disagree' | 'unknown' }
+  /** A complete inequality or approximation. Never append a value to its last side. */
+  | { kind: 'comparison'; holds: boolean; sides: string[] }
+  | { kind: 'failure'; reason: 'condition' | 'zero-power' }
   | { kind: 'failure'; reason: 'unreadable'; near?: string; unknownUnit?: boolean }
   /** Symbols without a value: one in an expression, or more than one in an equation. */
   | { kind: 'failure'; reason: 'missing' | 'too-many-unknowns'; missing: string[] }
@@ -633,11 +661,13 @@ export function exactLatex(value: number): string | null {
   const fraction = fractionOf(value)
   if (!fraction) return null
   const { numerator, denominator } = fraction
+  if (Math.abs(numerator / denominator - value) > 1e-14 * Math.abs(value)) return null
   if (denominator === 1) return String(numerator)
   return `${numerator < 0 ? '-' : ''}\\frac{${Math.abs(numerator)}}{${denominator}}`
 }
 
 export interface Presentation {
+  digits?: number
   figures?: number
   uncertainty?: number
   written?: readonly WrittenUnit[]
@@ -651,8 +681,41 @@ export function resultLatex(value: number, dimension: Dimension | null, how: Pre
     const { text, grouped } = formatUncertain(shown, how.uncertainty / unit.factor)
     return unit.latex && !grouped ? `\\left(${text}\\right)${unit.latex}` : text + unit.latex
   }
-  const number = how.figures !== undefined && Number.isFinite(how.figures) ? formatSignificant(shown, how.figures) : formatNumber(shown)
+  const number = how.figures !== undefined && Number.isFinite(how.figures) ? formatSignificant(shown, how.figures) : formatNumber(shown, how.digits)
   return number + unit.latex
+}
+
+/** Ignore binary residue (as in 0.1 + 0.2), but mark a decimal shortened for display. */
+export function roundedForDisplay(value: number): boolean {
+  return Math.abs(Number(value.toPrecision(DIGITS)) - value) > 1e-14 * Math.abs(value)
+}
+
+/** Never blur adjacent integers together, even when they differ by less than one part in a trillion. */
+function comparisonTolerance(left: number, right: number): number {
+  if (Number.isSafeInteger(left) && Number.isSafeInteger(right)) return 0
+  return 1e-14 * Math.max(Math.abs(left), Math.abs(right))
+}
+
+/** Compare approximations at the precision of the decimal on the right, including unit prefixes. */
+function holds(relation: string, left: number, right: number, written: Expr, known: Known): boolean | null {
+  const difference = Math.abs(left - right)
+  const tolerance = comparisonTolerance(left, right)
+  const near = difference <= tolerance
+  switch (relation) {
+    case '=': return near
+    case '<': return left < right && !near
+    case '>': return left > right && !near
+    case '\\le': case '\\leq': return left < right || near
+    case '\\ge': case '\\geq': return left > right || near
+    case '\\ne': case '\\neq': return !near
+    case '\\approx': {
+      const place = significanceOf(written, known.values, known.significance ?? new Map()).place
+      // An integer written as a rounded result, as π ≈ 3, is rounded to the unit.
+      const step = Number.isFinite(place) ? 10 ** place : Number.isInteger(right) ? 1 : 0
+      return difference <= step / 2 + tolerance
+    }
+    default: return null
+  }
 }
 
 /**
@@ -687,7 +750,7 @@ function failureOf(error: unknown): MathResult {
 interface EvaluationOptions {
   significant?: boolean
   decimal?: boolean
-  /** When solving for a function input, its domain decides which roots to keep. */
+  /** Keep only roots allowed by the note, including when a function has been expanded. */
   acceptRoot?: (symbol: string, value: number) => boolean
 }
 
@@ -761,6 +824,7 @@ function evaluateOne(
     ;({ sides, relations } = parseRelation(body))
   } catch (error) {
     // A name that is not math, as `\mathrm{pH} = -\log(…) =`: what is worked out is after the last equals sign.
+    if (error instanceof ParseError && error.near === 'ambiguousMixedNumber') return failureOf(error)
     const last = body.lastIndexOf('=')
     if (!open || last < 0) return failureOf(error)
     try {
@@ -769,7 +833,11 @@ function evaluateOne(
       return failureOf(error)
     }
   }
-  const equation = !open && sides.length >= 2 && relations.every((relation) => relation === '=')
+  const comparing = relations.some((relation) => relation !== '=' && relation !== ':=')
+  const equation = (!open || comparing) && sides.length >= 2
+  // A bare 0^0 depends on convention. Keep powers inside sums and series as written.
+  if (sides.some((expr) => expr.kind === 'power' && expr.base.kind === 'number' && expr.base.value === 0 &&
+    expr.exponent.kind === 'number' && expr.exponent.value === 0)) return { kind: 'failure', reason: 'zero-power' }
   // The units of the values used, then those written in this math, which come first.
   const written = [
     ...sides.flatMap((side) => symbolsIn(side)).flatMap((name) => note.writtenAs?.get(name) ?? []),
@@ -785,22 +853,21 @@ function evaluateOne(
       // From exact numbers, an exact answer: `= \frac{11}{3}` rather than 3.667. After `\approx`, the decimal.
       const exactWanted = !options.significant && !/\\approx$/.test(trimmed) && exactInput(expr)
       const exact = exactWanted ? exactLatex(value) : null
-      const text =
-        exact ??
-        resultLatex(value, dimensionOf(expr, units), {
-          figures: figuresOf(expr),
-          uncertainty: propagate(expr, values, uncertainty),
-          written
-        })
+      const dimension = dimensionOf(expr, units)
+      const spread = propagate(expr, values, uncertainty)
+      const text = exact ?? resultLatex(value, dimension, { figures: figuresOf(expr), uncertainty: spread, written })
+      const rounded = !exact && !options.significant && !spread && roundedForDisplay(value / displayUnit(dimension, written).factor)
       return {
         kind: 'value',
         value,
-        text: open ? `${source.endsWith(' ') ? '' : ' '}${text}` : ` = ${text}`,
+        text: open ? `${source.endsWith(' ') ? '' : ' '}${text}` : ` ${rounded ? '\\approx' : '='} ${text}`,
+        ...(rounded ? { rounded: true } : {}),
         ...(exactWanted && exact === null ? { exactWanted: true } : {})
       }
     }
 
     const missing = [...new Set(sides.flatMap((side) => symbolsIn(side)))].filter((name) => !values.has(name))
+    if (comparing && missing.length) return { kind: 'failure', reason: 'condition' }
     if (missing.length > 1 || (missing.length === 1 && sides.length > 2)) {
       return { kind: 'failure', reason: 'too-many-unknowns', missing }
     }
@@ -810,10 +877,10 @@ function evaluateOne(
       const unit = unitOfUnknown(sides, unknown, units)
       // Every solution, as 4 - 2\\sqrt{2} and 4 + 2\\sqrt{2} of `-\\frac{9}{2} r^2 + 36 r - 36 = 0`.
       const { roots, unsure } = solveForEvery(sides, unknown, values)
-      // Without a domain for the roots, keep the usual positive branch for a pair ±a, as for a speed.
-      const each = roots.filter((x) =>
-        options.acceptRoot ? options.acceptRoot(unknown, x) : !(x < 0 && roots.some((y) => y > 0 && Math.abs(x + y) <= 1e-9 * y))
-      )
+      // A variable name or a unit does not distinguish speed from signed velocity.
+      // Only an explicit restriction on the unknown can discard a branch.
+      if (unsure && !roots.length) return { kind: 'failure', reason: 'cannot-work-out' }
+      const each = roots.filter((x) => !options.acceptRoot || options.acceptRoot(unknown, x))
       if (!Number.isFinite(each[0])) return { kind: 'failure', reason: 'no-solution' }
       const inEquation = new Set(sides.flatMap((side) => symbolsIn(side)))
       const uncertain = new Map([...uncertainty].filter(([name]) => inEquation.has(name)))
@@ -843,23 +910,22 @@ function evaluateOne(
       const exactly = !options.significant && !options.decimal && sides.every((side) => exactInput(side, [unknown]))
       const exacts = each.map((x) => (exactly ? exactLatex(x) : null))
       const results = each.map((x, i) => exacts[i] ?? resultLatex(x, unit, { figures, uncertainty: spreadAt(x), written }))
-      const result = results.join(` \\quad\\text{or}\\quad ${symbolLatex(unknown)} ${options.decimal ? '\\approx' : '='} `)
+      const factor = displayUnit(unit, written).factor
+      const rounded = each.map((x, i) => !exacts[i] && !options.significant && !uncertain.size && roundedForDisplay(x / factor))
+      const relation = (i: number): string => options.decimal || rounded[i] ? '\\approx' : '='
+      const result = results.map((answer, i) => i === 0 ? answer : `${symbolLatex(unknown)} ${relation(i)} ${answer}`).join(' \\quad\\text{or}\\quad ')
       // `U = m g h` goes on as `= 58.86`; elsewhere the unknown is named.
       const first = sides[0]
-      const text =
-        first.kind === 'symbol' && first.name === unknown
-          ? ` = ${result}`
-          : ` \\quad\\Rightarrow\\quad ${symbolLatex(unknown)} = ${result}`
+      const prefix = first.kind === 'symbol' && first.name === unknown ? '' : ` \\quad\\Rightarrow\\quad ${symbolLatex(unknown)}`
+      const text = `${prefix} ${relation(0)} ${result}`
       // Exact numbers whose solutions are no fractions, as 4 ± 2\\sqrt{2}: an exact form may be found for them.
       // So too where roots may be missed, as close together: SymPy finds them all.
       const exactWanted = exactly && (unsure || exacts.some((found) => found === null))
-      return { kind: 'solved', unknown, value: each[0], text, answer: result, ...(exactWanted ? { exactWanted: true } : {}) }
+      return { kind: 'solved', unknown, value: each[0], text, answer: result, ...(rounded[0] ? { rounded: true } : {}), ...(exactWanted ? { exactWanted: true } : {}) }
     }
 
     const sideValues = sides.map((side) => evaluate(side, values))
     if (!sideValues.every(Number.isFinite)) return { kind: 'failure', reason: 'not-a-number' }
-    const scale = Math.max(...sideValues.map(Math.abs))
-    const equal = sideValues.every((value) => Math.abs(value - sideValues[0]) <= 1e-9 * scale)
     const check = checkDimensions(sides, units)
     const dimensions = sides.map((side) => {
       try {
@@ -868,12 +934,23 @@ function evaluateOne(
         return null
       }
     })
-    return {
-      kind: 'check',
-      equal,
-      sides: sideValues.map((value, i) => resultLatex(value, dimensions[i], { written })),
-      units: check.kind
+    // Show the difference even when both numbers round to the same four digits.
+    const shown = (digits: number): string[] => sideValues.map((value, i) => resultLatex(value, dimensions[i], { written, digits }))
+    const labels = shown(DIGITS)
+    let valuesShown = labels
+    const distinct = new Set(sideValues).size
+    if (new Set(valuesShown).size < distinct) valuesShown = shown(13)
+    if (new Set(valuesShown).size < distinct) valuesShown = shown(17)
+    if (comparing) {
+      if (check.kind === 'disagree') {
+        return { kind: 'failure', reason: 'units', left: dimensionUnitLatex(check.left, true), right: dimensionUnitLatex(check.right, true) }
+      }
+      const matches = relations.map((rel, i) => holds(rel, sideValues[i], sideValues[i + 1], sides[i + 1], note))
+      if (matches.includes(null)) return { kind: 'failure', reason: 'condition' }
+      return { kind: 'comparison', holds: matches.every(Boolean), sides: valuesShown }
     }
+    const equal = check.kind !== 'disagree' && sideValues.every((value) => Math.abs(value - sideValues[0]) <= comparisonTolerance(value, sideValues[0]))
+    return { kind: 'check', equal, sides: equal ? labels : valuesShown, units: check.kind }
   } catch (error) {
     if (error instanceof EvalError && /no solution|more than one/.test(error.message)) {
       return { kind: 'failure', reason: 'no-solution' }
@@ -906,7 +983,8 @@ export function solveLedTo(
     const read = parseRelation(equation.trim())
     if (read.sides.length < 2 || read.relations.some((relation) => relation !== '=')) return null
     if (!read.sides.some((side) => symbolsIn(side).includes(name))) return null
-  } catch {
+  } catch (error) {
+    if (error instanceof ParseError && error.near === 'ambiguousMixedNumber') return { result: failureOf(error), known }
     return null
   }
   const without = <T>(map: Map<string, T> | undefined): Map<string, T> | undefined =>

@@ -28,8 +28,12 @@ Plot blocks and Plot Draft use the built-in and custom snippets for display math
 - Curves by a parameter take $t \in [0, 2\pi]$, polar curves $\theta \in [0, 2\pi]$, unless you write `t \in [0, 10]`.
 - To draw part of a graph, add a comma and a range: `y = \sqrt{x}, \quad 0 \le x \le 4`.
 - When a range is written with `\pi`, the ticks are π/2, π and so on.
+- A range after a comma restricts the curve. In `y = x, 0 < x \le 1` the hollow circle at (0, 0) excludes that point, so it is not a zero. The filled circle includes (1, 1). You can also write `y = x, x \in (0, 1]`.
+- A block containing only `0 < x \le 1` shades a vertical strip. In a block with a graph, that range on its own line sets the viewport. To shade the strip alongside another graph, write `0 < x, x \le 1` on one line.
 
 ## Regions and cases
+
+Plot Math preserves strict and inclusive boundaries. Try `x^2 < y \le 4`. The parabola is dashed and the horizontal line is solid. A comma keeps conditions together, so `y = x, 0 < x < 1` stays a restricted graph.
 
 - An inequality in x and y shades where it holds; `<` and `>` give a dashed edge, `\le` and `\ge` a solid one.
 - `x^2 \le y \le 4` is the part between; conditions after commas, as `x + y \le 4, \quad x \ge 0, \quad y \ge 0`, narrow it to where all hold.
@@ -39,6 +43,8 @@ Plot blocks and Plot Draft use the built-in and custom snippets for display math
 2. Change `<` to `\le` in the disc: its edge turns solid.
 
 ## Parameters and sliders
+
+- Before comparing slopes in `y = m x`, choose **Fix axes**. With automatic framing the vertical scale can change with m, so the line can look unchanged. With no axis ranges specified, a graph overlaid on an implicit or parametric curve uses equal units on the two axes. For a fixed square window, write `x \in [-3, 3]` and `y \in [-3, 3]` on separate lines.
 
 1. Write a line `a = 1` and a slider for a shows below the picture. The picture follows the slider as you drag it, and the new value is written into the block when you let go.
 2. Set the slider's range with `0 \le a \le 5`, or on the same line: `a = 1, \quad 0 \le a \le 5`.

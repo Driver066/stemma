@@ -51,6 +51,13 @@ $\int_0^1 x^x\,dx$
 
 $x^2 - 2 = 0$
 
+> [!exercise] Restrict the roots %%did symbolic-solve%% %%re /u = -3/%% %%not-re /u = 3/%%
+> Solve the equation for $u$ with the condition below. Check why the positive root is excluded.
+
+$u<0$
+
+$u^2=9$
+
 > [!exercise] Solve a system %%re /T =[^$]*a =|a =[^$]*T =/%%
 > With the cursor in the system below, choose Solve…, click $a$ and $T$ and press Enter: a new formula below gives $T$ and $a$.
 

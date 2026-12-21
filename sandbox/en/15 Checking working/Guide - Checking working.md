@@ -2,7 +2,11 @@ Stemma checks your working as you write it: steps whose two sides are not equal 
 
 ## Step by step
 
-In a chain `a = b = c = d`, the first `=` states something and each `=` after it is a step. Stemma puts random values in for the symbols, both positive and negative, and sees whether the two sides of each step agree. What was written earlier as `x = …` (or `x := …`, or a number as `x \approx 9.8`) is put in, so later working can use earlier results. By default that is what the same section wrote, with what the headings above it and the lines before the first heading wrote; Values to use under Settings > Math can make it the whole file.
+In a symbolic chain `a = b = c = d`, the first `=` states something and each `=` after it is a step. Stemma puts random values in for the symbols, both positive and negative, and sees whether the two sides of each step agree. What was written earlier as `x = …` (or `x := …`, or a number as `x \approx 9.8`) is put in, so later working can use earlier results. By default that is what the same section wrote, with what the headings above it and the lines before the first heading wrote; Values to use under Settings > Math can make it the whole file.
+
+For arithmetic with numbers alone, Stemma also checks the first `=`. It compares fractions, finite decimals and integer powers exactly, so it flags `7 + 5 = 13` and `0.1 + 0.2 = 0.4`. Use `\approx` for rounded answers such as `1/3 \approx 0.33`. It also checks conversions such as `1\mathrm{m} = 100\mathrm{cm}`. Calculations with units and notes with `sigfigs: true` still allow for rounding.
+
+Try writing `f(x) = 2x + 3` in a formula, followed by `f(5) = 11` in the same section. Hover over the marked value to see what the formula gives. Replace `11` with `13`.
 
 1. Open [[Homework sample]] and find the three marks in Problem 1. Two display formulas have a bar on the left. The inline momentum formula has a light red tint and a red wavy underline.
 2. Hover over the momentum formula to see which values make the two sides differ.

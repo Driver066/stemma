@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { calculate, CalcError, CONSTANTS, equationLatex, exactForm, formatNumber, hintsFor } from '../../src/shared/calculator'
 import type { AngleUnit, Context, Variable } from '../../src/shared/calculator'
+import { evaluateMath } from '../../src/shared/formulas/calculate'
 
 function context(angle: AngleUnit = 'deg', variables: Record<string, number> = {}, ans: number | null = null): Context {
   const exact = (value: number): Variable => ({ value, exact: Number.isInteger(value) })
@@ -48,6 +49,77 @@ describe('the calculator', () => {
     expect(value('(2+3')).toBe(5)
     expect(value('sqrt(2*8')).toBe(4)
     expect(value('|−3| + 2|x|', context('deg', { x: -1 }))).toBe(5)
+  })
+
+  it('treats each mixed number as one factor and shows the sum explicitly', () => {
+    expect(equationLatex(calculate('-2 1/3', context()))).toBe('-\\left(2 + \\frac{1}{3}\\right) = -\\frac{7}{3}')
+    expect(value('2 1/3+1 1/2')).toBeCloseTo(23 / 6, 12)
+    expect(value('(27 1/2 - 9 3/4)/2')).toBe(8.875)
+    expect(value('1 1/2^2')).toBe(2.25)
+    expect(value('(-1 1/2)^2')).toBe(2.25)
+    expect(value('2 1/3x', context('deg', { x: 3 }))).toBe(7)
+    expect(value('2×1/3')).toBe(2 / 3)
+    expect(value('2(1/3)')).toBe(2 / 3)
+    expect(value('a = 2 1/3')).toBe(7 / 3)
+    expect(failure('2 1/0')).toBe('divide-by-zero')
+    expect(failure('1 234+56')).toBe('number-gap')
+    expect(failure('1 234/567')).toBe('number-gap')
+    expect(failure('2 3/2')).toBe('number-gap')
+  })
+
+  it('reads pasted fractions and full-width arithmetic without changing superscripts or function arguments', () => {
+    expect(value('1½ + 2 ¼')).toBe(3.75)
+    expect(value('½ + ¼')).toBe(0.75)
+    expect(value('1⁄2+1⁄4')).toBe(0.75)
+    expect(value('３６÷（２＋４）')).toBe(6)
+    expect(value('２² × ２５％')).toBe(1)
+    expect(value('mean(１，２，３)')).toBe(2)
+  })
+
+  it('keeps left-to-right division, ordinary percentages and the empty-product convention visible', () => {
+    expect(value('2/3÷4/5')).toBe(1 / 30)
+    expect(value('8/4/2')).toBe(1)
+    expect(value('200-15%')).toBe(199.85)
+    expect(value('0^0')).toBe(1)
+    expect(hintsFor('2/3÷4/5', context())).toEqual([{ kind: 'divide-fraction' }])
+    expect(hintsFor('2/3÷(4/5)', context())).toEqual([])
+    expect(hintsFor('200-15%', context())).toEqual([{ kind: 'percent-base' }])
+    expect(hintsFor('200*(1-15%)', context())).toEqual([])
+    expect(hintsFor('0^0', context())).toEqual([{ kind: 'zero-power-zero' }])
+  })
+
+  it('distinguishes combinations from an electrical unit or a named variable', () => {
+    expect(failure('5C2')).toBe('combination-or-unit 5C2')
+    expect(failure('2+10C3')).toBe('combination-or-unit 10C3')
+    expect(value('5C2', context('deg', { C2: 4 }))).toBe(20)
+    expect(value('nCr(5,2)')).toBe(10)
+    expect(value('5 C2')).toBe(value('5 C^2'))
+    expect(value('5C²')).toBe(value('5 C^2'))
+    expect(value('5C2 to C2')).toBe(5)
+  })
+
+  it('explains the constant reading while preserving variables and explicit units', () => {
+    expect(hintsFor('5 g + 3 g', context())).toEqual([{ kind: 'gravity' }])
+    expect(hintsFor('5 h + 2 h', context())).toEqual([{ kind: 'planck' }])
+    expect(hintsFor('5 g + 3 g to g', context())).toEqual([])
+    expect(hintsFor('5g', context('deg', { g: 1 }))).toEqual([])
+    expect(hintsFor('h*c', context())).toEqual([])
+    expect(value('5 g + 3 g to g')).toBe(8)
+    expect(value('5 h + 2 h to h')).toBe(7)
+    expect(value('5 gram')).toBe(0.005)
+    expect(value('5 hr')).toBe(18000)
+  })
+
+  it('copies the physical constants it actually used into notes, keeping symbols in the preview', () => {
+    const outcome = calculate('5 g + 3 g', context())
+    expect(outcome.latex).toBe('5g + 3g')
+    const note = equationLatex(outcome)
+    expect(note).toContain('9.80665')
+    expect(evaluateMath(note, new Map())).toMatchObject({ kind: 'check', equal: true })
+    expect(equationLatex(calculate('h*c', context()))).toContain('6.62607015 \\times 10^{-34}')
+    expect(equationLatex(calculate('g_n * 70 kg to lbf', context()))).toContain('9.80665\\,\\mathrm{m}/\\mathrm{s}^{2}')
+    expect(equationLatex(calculate('5g', context('deg', { g: 3 })))).toBe('5g = 15')
+    expect(equationLatex(calculate('5 g to g', context()))).toBe('5\\,\\mathrm{g} = 5\\,\\mathrm{g}')
   })
 
   it('reads numbers in powers of ten', () => {
@@ -361,6 +433,14 @@ describe('cases the third review found', () => {
 
 describe('cases the fourth review found', () => {
   it('rounds without overflowing on the way', () => {
+    expect(value('round(1.005,2)')).toBe(1.01)
+    expect(value('round(2.675,2)')).toBe(2.68)
+    expect(value('round(-1.005,2)')).toBe(-1.01)
+    expect(value('round(-2.5)')).toBe(-3)
+    expect(value('round(1.004999999999,2)')).toBe(1)
+    expect(value('round(1.005e4,-2)')).toBe(10100)
+    expect(value('round(1e-310,310)')).toBe(1e-310)
+    expect(value('round(0.05,1)')).toBe(0.1)
     expect(value('round(1e308, 2)')).toBe(1e308)
     expect(value('round(1, 309)')).toBe(1)
     expect(value('round(1234, -2)')).toBe(1200)

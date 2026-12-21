@@ -26,6 +26,8 @@ Definite Integral… asks for the bounds too (`0`, `\pi` and `\infty` all work) 
 
 With the cursor in the formula, choose Solve…: every equation of the formula is solved together. Click the unknowns in the window that opens, then press Enter.
 
+Try $x^2=9$ in a fresh section. You should see both signs. Put $x<0$ above the original equation and solve it again to keep only $-3$. For a speed, write $v\ge 0$ before solving. A velocity component can have either sign.
+
 7. In the pulley system of [[Symbolic math sample]], choose Solve… and click $a$ and $T$: a formula below gives $T$ and $a$.
 8. For math inside a line, the answer goes in the same formula, after $\Rightarrow$.
 

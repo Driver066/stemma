@@ -118,6 +118,8 @@ function describeResult(result: MathResult): string | null {
     case 'value':
     case 'solved':
       return null
+    case 'comparison':
+      return t(result.holds ? 'evaluate.holds' : 'evaluate.fails', { sides: result.sides.map(plainText).join(', ') })
     case 'check': {
       const sides = result.sides.map(plainText)
       const units =
@@ -138,6 +140,7 @@ function describeResult(result: MathResult): string | null {
         case 'too-many-unknowns':
           return t('evaluate.tooManyUnknowns', { symbols: names(result.missing) })
         case 'unreadable':
+          if (result.near === 'ambiguousMixedNumber') return t('evaluate.mixed')
           if (result.unknownUnit && result.near) return t('evaluate.unknownUnit', { unit: result.near })
           if (result.near) return t('evaluate.unreadableNear', { part: result.near })
           return t('evaluate.unreadable')
@@ -147,6 +150,10 @@ function describeResult(result: MathResult): string | null {
           return t('evaluate.noSolution')
         case 'cannot-work-out':
           return t('evaluate.cannot')
+        case 'condition':
+          return t('evaluate.condition')
+        case 'zero-power':
+          return t('evaluate.zeroPower')
         case 'not-a-number':
           return t('evaluate.notANumber')
         case 'probability': {

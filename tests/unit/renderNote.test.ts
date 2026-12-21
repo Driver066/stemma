@@ -27,6 +27,13 @@ describe('rendering a note for print', () => {
     expect(render('```lab titration\n<bad>\n```\n')).toContain('&lt;bad&gt;')
   })
 
+  it('keeps prices literal before inline math in print', () => {
+    const html = render('Items cost $5 and $10. Find $x$. Then $5 + 2$.')
+    expect(html).toContain('Items cost $5 and $10. Find <span class="katex">')
+    expect(html.match(/class="katex"/g)).toHaveLength(2)
+    expect(html).not.toContain('katex-error')
+  })
+
   it('sets math with KaTeX, inline and in blocks, and leaves prices alone', () => {
     const html = render('Newton: $F = ma$, costs $5 and $10.\n\n$$\n\\int_0^1 x\\,dx\n$$\n')
     expect(html).toContain('<span class="katex">')

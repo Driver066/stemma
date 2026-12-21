@@ -64,6 +64,11 @@ describe('the outline', () => {
       { kind: 'text', text: ' ' },
       { kind: 'math', tex: 'x_1 * y' }
     ])
+    expect(headingParts('$5 and $10. Find $x$.')).toEqual([
+      { kind: 'text', text: '$5 and $10. Find ' },
+      { kind: 'math', tex: 'x' },
+      { kind: 'text', text: '.' }
+    ])
     // Not marks: snake_case, a lone star, prices, an escaped star; links show their text.
     expect(headingParts('snake_case_name * 2 costs $5 and $6 \\*no\\* [[a#b]] [**t**](x.md) ^id')).toEqual([
       { kind: 'text', text: 'snake_case_name * 2 costs $5 and $6 *no* a › b ' },

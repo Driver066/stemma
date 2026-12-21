@@ -18,3 +18,11 @@ describe('step check messages', () => {
     expect(negative.message).toBe('This step can fail when v₀ is negative.')
   })
 })
+
+it('compares exact numbers without a blank substitution or identical rounded values', () => {
+  const mark = diagnosticOf({kind:'unequal',from:0,to:1,approx:false,sample:null,arithmetic:['0.3','0.4']})
+  expect(mark.message).toContain('The left side is 0.3 and the right side is 0.4.')
+  expect(mark.example).toMatchObject({left:'0.3',right:'0.4'})
+  const close = diagnosticOf({kind:'unequal',from:0,to:1,approx:false,sample:{values:[],left:1.2345,right:1.2346}})
+  expect(close.message).toContain('1.2345 and the right side is 1.2346')
+})

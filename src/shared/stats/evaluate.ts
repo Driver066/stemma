@@ -1,3 +1,6 @@
+import { calculatorNumber } from '../calculator'
+import { hasUnit } from '../formulas/calculate'
+import { evaluate } from '../formulas/evaluate'
 import { splitMath } from '../check/structure'
 import { ParseError, parseRelation, symbolName, symbolsIn } from '../formulas/expression'
 import type { Expr } from '../formulas/expression'
@@ -119,6 +122,25 @@ export function numberLatex(value: number): string {
   return `${mantissa} \\times 10^{${exponent}}`
 }
 
+/** `\\operatorname{mean}\\left(1, 2\\right)` or a TI-style probability from calculator history. */
+const CALCULATOR_CALL = /^(?:\\operatorname\s*\{\s*([A-Za-z][A-Za-z0-9]*)\s*\}|(round))\s*(?:\\left\s*)?(?=\()/
+
+function fromCalculator(name: string, inside: string): number | null {
+  // Only numbers. Keep a random variable for Var(X), a symbol for a named function, and never discard units.
+  const args = splitTop(inside, /^,/)
+  const values: number[] = []
+  for (const arg of args) {
+    try {
+      const expr = parseExpr(arg)
+      if (symbolsIn(expr).length || hasUnit(expr, new Map())) return null
+      values.push(evaluate(expr, new Map()))
+    } catch {
+      return null
+    }
+  }
+  return calculatorNumber(name, values)
+}
+
 const EXPECTATION = /^(?:\\mathbb\s*\{\s*E\s*\}|\\mathbb\s+E|\\operatorname\s*\{\s*E\s*\}|\\mathrm\s*\{\s*E\s*\}|E)\s*(?:\\left\s*)?(?=[([])/
 const SPREAD = /^(?:\\(?:operatorname|mathrm|text)\s*\{\s*(Var|SD|sd)\s*\}|(Var|SD))\s*(?:\\left\s*)?(?=[([])/
 const PHI = /^\\Phi\s*(\^\s*\{\s*-\s*1\s*\}|\^\s*-\s*1)?\s*(?:\\left\s*)?(?=\()/
@@ -199,7 +221,8 @@ export function withProbabilities(source: string, laws: ReadonlyMap<string, Law>
     const spread = starts ? SPREAD.exec(rest) : null
     const phi = !context.functions.has('\\Phi') ? PHI.exec(rest) : null
     const ofLaw = starts ? OF_LAW.exec(rest) : null
-    const match = probability ?? expectation ?? spread ?? phi ?? ofLaw
+    const calculator = starts || rest.startsWith('\\') ? CALCULATOR_CALL.exec(rest) : null
+    const match = probability ?? expectation ?? spread ?? phi ?? ofLaw ?? calculator
     if (!match) {
       out += source[index]
       index++
@@ -209,8 +232,16 @@ export function withProbabilities(source: string, laws: ReadonlyMap<string, Law>
     const close = closing(source, open)
     if (close < 0) return null
     const inside = unsized(source.slice(open + 1, close)).trim()
+    const name = calculator && (calculator[1] ?? calculator[2])
+    const calculated = name && !context.functions.has(name) ? fromCalculator(name, inside) : null
     let value: number
-    if (probability) {
+    if (calculated !== null) {
+      value = calculated
+    } else if (calculator && !spread && !expectation && !probability) {
+      out += source.slice(index, open)
+      index = open
+      continue
+    } else if (probability) {
       let event = inside
       let given: string | null = null
       const split = conditional(inside, labels)

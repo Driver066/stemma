@@ -4,6 +4,7 @@
 
 `$...$` is inline math and `$$...$$` is display math on lines of its own, both typeset by KaTeX.
 
+- In `The book costs $5. Find $x$.`, the price stays as text and `$x$` is a formula. To make a literal dollar sign unambiguous, write `\$5`. In a formula, write `$25\%$` for 25 percent.
 - In Live Preview, math shows its source while the cursor is in it and the typeset result when the cursor leaves.
 - With the cursor in inline math, a typeset preview floats above it; when editing display math in a callout, the preview is below.
 - The source of math is colored by its structure: commands, brackets, sub- and superscripts and numbers each have a color, so unmatched brackets stand out.

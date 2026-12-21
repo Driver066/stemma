@@ -1,7 +1,7 @@
 import { dotsOf, dottedNames, undotted } from './check/derivatives'
 import { splitMath, writtenAsCall } from './check/structure'
 import { ParseError, parseRelation, symbolName } from './formulas/expression'
-import { formatNumber, quantitiesIn } from './formulas/calculate'
+import { formatNumber, quantitiesIn, roundedForDisplay } from './formulas/calculate'
 import type { Known } from './formulas/calculate'
 import {
   capturedBySum,
@@ -21,7 +21,7 @@ import {
   tidyLatex,
   withValues
 } from './symbolic'
-import type { FunctionDefinition, MatrixNames, SymbolicAnswer, SymbolicOp, Tree } from './symbolic'
+import type { FunctionDefinition, MatrixNames, SymbolicAnswer, SymbolicOp, SymbolicRequest, Tree } from './symbolic'
 
 /**
  * The symbolic commands of the Edit menu: what each asks SymPy about the
@@ -1029,16 +1029,29 @@ function planEvaluate(before: string, names?: MatrixNames, given?: Given): Plan 
     ...timed,
     write: (answer) => {
       const number = answer.number
-      if (number && (approxWritten || answer.decimals || answer.closed === false)) return put(complexLatex(number), !answer.decimals)
+      if (number && (approxWritten || answer.decimals || answer.closed === false)) return put(complexLatex(number), !answer.decimals || number.some(roundedForDisplay))
       const latex = tidyLatex(answer.latex ?? '')
       if (sameMath(latex, found.text)) {
         // A number that is what was written, as √2 + i, in decimals; math with symbols, not again.
-        if (number) return put(complexLatex(number), !answer.decimals)
+        if (number) return put(complexLatex(number), !answer.decimals || number.some(roundedForDisplay))
         return { error: 'unchanged' }
       }
       return put(latex, false)
     }
   }
+}
+
+/** Two closed scalar expressions SymPy can check when a numeric parser can't read the notation. */
+export function planEquality(before: string, names?: MatrixNames, given?: Given): SymbolicRequest | null {
+  const statement = splitMath(before).statements.at(-1)
+  if (!statement || statement.sides.length !== 2 || statement.relations[0] !== '=') return null
+  const exprs: Tree[] = []
+  for (const side of statement.sides) {
+    const plan = planSymbolic('evaluate', `${side.text} =`, side.text, names, given)
+    if ('error' in plan || plan.op !== 'simplify' || plan.symbols.length || plan.modulus || plan.coordinates || plan.exprs.length !== 1) return null
+    exprs.push(plan.exprs[0])
+  }
+  return { op: 'equal', exprs, vars: [] }
 }
 
 /**

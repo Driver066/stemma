@@ -1,5 +1,6 @@
 import { Tag, tags } from '@lezer/highlight'
 import type { BlockContext, Element, InlineContext, Line, MarkdownConfig } from '@lezer/markdown'
+import { mathEnd } from '../../../shared/inlineMath'
 
 /**
  * Teaches the Markdown parser about math, the way Obsidian and Pandoc write
@@ -17,15 +18,6 @@ export const mathTag = Tag.define()
 export const mathMarkTag = Tag.define(tags.processingInstruction)
 
 const DOLLAR = 36
-const BACKSLASH = 92
-
-function isSpace(code: number): boolean {
-  return code === 32 || code === 9 || code === 10 || code === 13
-}
-
-function isDigit(code: number): boolean {
-  return code >= 48 && code <= 57
-}
 
 /**
  * Parses math inside a line. `$` opens math only if what follows is not a
@@ -39,31 +31,15 @@ function isDigit(code: number): boolean {
 function parseInlineMath(cx: InlineContext, next: number, pos: number): number {
   if (next !== DOLLAR) return -1
   const width = cx.char(pos + 1) === DOLLAR ? 2 : 1
-  const start = pos + width
-  const first = cx.char(start)
-  if (first < 0 || (width === 1 && isSpace(first))) return -1
-
-  for (let index = start; index < cx.end; index++) {
-    const code = cx.char(index)
-    if (code === BACKSLASH) {
-      index++ // whatever is escaped, including a dollar, is part of the math
-      continue
-    }
-    if (code !== DOLLAR) continue
-    if (index === start) return -1 // nothing between the dollars
-    if (width === 2) {
-      if (cx.char(index + 1) !== DOLLAR) continue
-    } else if (isDigit(cx.char(index + 1))) {
-      continue
-    }
-    return cx.addElement(
-      cx.elt('InlineMath', pos, index + width, [
-        cx.elt('MathMark', pos, start),
-        cx.elt('MathMark', index, index + width)
-      ])
-    )
-  }
-  return -1
+  const end = mathEnd(cx.text, pos - cx.offset)
+  if (end < 0) return -1
+  const to = end + cx.offset
+  return cx.addElement(
+    cx.elt('InlineMath', pos, to, [
+      cx.elt('MathMark', pos, pos + width),
+      cx.elt('MathMark', to - width, to)
+    ])
+  )
 }
 
 /**

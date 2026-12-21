@@ -335,17 +335,23 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(fix('4i + 3.1')).toBe(false)
   })
 
+  it('checks the exact sum and the bound in the last two checking exercises', async () => {
+    const { check, exercises } = await practice('15')
+    expect(check(exercises.length - 2, {}, '$a = 0.1 + 0.2 = 0.3$')).toBe(true)
+    expect(check(exercises.length - 1, {}, '$y = \\sqrt{t^2} = t$')).toBe(true)
+  })
+
   it('checks numerical results rather than accepting an arbitrary number', async () => {
     const math = await practice('07')
     const commands = [{ id: 'evaluate-math', file: path.basename(math.note) }]
     expect(math.check(5, { commands }, 'U = m g h = 58.86')).toBe(true)
     expect(math.check(5, { commands }, 'U = m g h = 9999')).toBe(false)
-    expect(math.check(6, { commands }, 'v = \\sqrt{2 g h} = 7.672')).toBe(true)
+    expect(math.check(6, { commands }, 'v = \\sqrt{2 g h} \\approx 7.672')).toBe(true)
     const conversion = (input: string) => equationLatex(calculate(input, { angle: 'deg', ans: null, variables: new Map() }))
     expect(math.check(13, {}, conversion('10 deltaF to deltaC'))).toBe(true)
     expect(math.check(13, {}, conversion('10 degF to degC'))).toBe(false)
-    expect(math.check(16, {}, 'E = \\frac{h c}{\\lambda} = 3.973 \\times 10^{-19}')).toBe(true)
-    expect(math.check(16, {}, 'E = \\frac{h c}{\\lambda} = 3.973 \\times 10^{19}')).toBe(false)
+    expect(math.check(16, {}, 'E = \\frac{h c}{\\lambda} \\approx 3.973 \\times 10^{-19}')).toBe(true)
+    expect(math.check(16, {}, 'E = \\frac{h c}{\\lambda} \\approx 3.973 \\times 10^{19}')).toBe(false)
     const step = await practice('15')
     expect(step.check(1, {}, 'v = 2.309')).toBe(true)
     expect(step.check(1, {}, 'v = 2.399')).toBe(false)

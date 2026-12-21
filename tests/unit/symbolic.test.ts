@@ -1,3 +1,4 @@
+import { rootBounds } from '../../src/shared/formulas/rootBounds'
 import { execFileSync } from 'node:child_process'
 import { afterAll, describe, expect, it } from 'vitest'
 import { stopSymbolic, symbolic } from '../../src/main/symbolic'
@@ -377,6 +378,15 @@ describe('working out with SymPy', () => {
     return tidyLatex(answer.latex ?? '')
   }
 
+  it('retains holes after cancellation without restricting a bound variable or duplicating a pole', async () => {
+    const simplify = (source: string) => ask({ op: 'simplify', exprs: [side(source)] })
+    expect(await simplify('\\frac{x^2-1}{x-1}')).toMatchObject({ ok: true, latex: 'x + 1', domain: 'x \\ne 1' })
+    expect(await simplify('x/x')).toMatchObject({ ok: true, latex: '1', domain: 'x \\ne 0' })
+    expect(await simplify('\\frac{x-1}{x^2-1}')).toMatchObject({ ok: true, domain: 'x \\ne 1' })
+    expect(await simplify('1/(x+1)')).not.toHaveProperty('domain')
+    expect(await simplify('\\lim_{x\\to0}\\frac{\\sin x}{x}')).toMatchObject({ ok: true, latex: '1' })
+  })
+
   it('simplifies, expands, factors and works out derivatives and integrals exactly', async () => {
     expect(await latex({ op: 'simplify', exprs: [side('\\cosh^2 x - \\sinh^2 x')] })).toBe('1')
     expect(await latex({ op: 'simplify', exprs: [side('\\frac{d}{dx}\\left(x^2\\sin x\\right)')] })).toBe('x \\left(x \\cos x + 2 \\sin x\\right)')
@@ -422,6 +432,30 @@ describe('working out with SymPy', () => {
     expect(answer).toEqual({ ok: true, solutions: [[['a', '\\frac{g \\left(M - m\\right)}{M + m}'], ['T', '\\frac{2 M g m}{M + m}']]] })
     const roots = await ask({ op: 'solve', exprs: [{ kind: 'equation', left: side('x^2'), right: side('2') }], vars: [symbolTree('x')] })
     expect(roots.ok && roots.solutions?.map((solution) => solution[0][1])).toEqual(['- \\sqrt{2}', '\\sqrt{2}'])
+  }, 60_000)
+
+  it('checks every root against the stated domain and the original operands', async () => {
+    const solve = (equation: string, ...conditions: string[]) =>
+      ask({ op: 'solve', exprs: plan('solve', '', equation).exprs, vars: [symbolTree('x')], rootBounds: rootBounds(conditions) })
+    const both = { ok: true, solutions: [[['x', '-3']], [['x', '3']]] }
+    const none = { ok: true, solutions: [] }
+    expect(await solve('x^2 = 9')).toEqual(both)
+    expect(await solve('|x| = 3')).toEqual(both)
+    expect(await solve('x^2 = 9', '-3 \\le x < 3')).toEqual({ ok: true, solutions: [[['x', '-3']]] })
+    expect(await solve('x^2 = 9', 'x \\ge 0', 'x < 3')).toEqual(none)
+    expect(await solve('x^2 = -1')).toEqual(none)
+    expect(await solve('x^2 = 2', 'x \\in \\mathbb{Z}')).toEqual(none)
+    expect(await solve('x^2 = 9', 'x, y > 0')).toEqual({ ok: true, solutions: [[['x', '3']]] })
+    expect(await solve('x = a', 'x > 5')).toMatchObject({ ok: false, unsupported: 'unresolved-roots' })
+    const complex = await ask({ op: 'solve', exprs: plan('solve', '', 'x^2 = -1').exprs, vars: [symbolTree('x')], complex: ['x'] })
+    expect(complex.ok && complex.solutions?.length).toBe(2)
+    expect(await solve('x = x + 1')).toEqual(none)
+    expect(await solve('x = x')).toMatchObject({ ok: false, unsupported: 'identity' })
+    expect(await solve('x/x = 1+x')).toEqual(none)
+    expect(await solve('\\sqrt{x+2} = x')).toEqual({ ok: true, solutions: [[['x', '2']]] })
+    expect(await solve('\\sin x = 0')).toMatchObject({ ok: false, unsupported: 'infinite-roots' })
+    expect(await solve('\\sin x = 0', '0 \\le x < 2\\pi')).toEqual({ ok: true, solutions: [[['x', '0']], [['x', '\\pi']]] })
+    expect(await solve('\\cos x = x')).toMatchObject({ ok: false, unsupported: 'unresolved-roots' })
   }, 60_000)
 
   it('works with matrices', async () => {

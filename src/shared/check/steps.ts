@@ -11,8 +11,10 @@ import type { Branch, Complex, ComplexContext } from './complex'
 import { functionsIn, hasDerivative, namesIn, resolveDerivatives, UnknownDerivative } from './derivatives'
 import type { DerivativeContext } from './derivatives'
 import { isVectorName, random, randomFunction, sampleValues } from './sampling'
-import { sameSample, scalarSample } from './sampleArithmetic'
+import { rationalText, toNumber } from '../chemistry/rational'
+import { exactNumber, sameSample, scalarSample } from './sampleArithmetic'
 import type { Range, Signs } from './sampling'
+import { denominatorProbes } from './stepDomain'
 import { inherited } from './scope'
 import type { Place } from './scope'
 import { relationIntent, splitMath } from './structure'
@@ -60,7 +62,8 @@ export interface Sample {
 
 export type Finding =
   /** The two sides of a step are not equal. */
-  | { kind: 'unequal'; from: number; to: number; sample: Sample | null; approx: boolean; sides?: [string, string]; worked?: [string, string] }
+  | { kind: 'unequal'; from: number; to: number; sample: Sample | null; approx: boolean; sides?: [string, string]; worked?: [string, string]; arithmetic?: [string, string] }
+  | { kind: 'divide-zero'; from: number; to: number }
   /** A step holds for positive values only: `names` taking a negative value breaks it. */
   | { kind: 'negative'; from: number; to: number; names: string[]; section: number }
   /** What follows `\Rightarrow` does not follow from what comes before. */
@@ -568,6 +571,53 @@ class Checker {
   }
 }
 
+/** A previously defined f(5) can be arithmetic. Leave f(x) and calls
+ * with unknown parameters alone: the equality may define the function or
+ * constrain a boundary value. Only substitute a numerical argument into
+ * a formula in that single parameter. */
+function calculationLeft(text: string, knowledge: Knowledge): Expr | null {
+  const functions = new Set<string>()
+  if (text.includes('(')) {
+    for (const [name, fact] of knowledge.facts) {
+      if (fact.param !== undefined) functions.add(name)
+    }
+  }
+  const expr = readSide(text, functions)
+  if (expr?.kind !== 'apply') return expr
+  const fact = knowledge.facts.get(expr.fn)
+  if (fact?.param === undefined || !exactNumber(expr.argument)) return null
+  if (symbolsIn(fact.expr).some((name) => name !== fact.param)) return null
+  const result = substitute(fact.expr, fact.param, expr.argument)
+  return exactNumber(result) ? result : null
+}
+
+/** An equality between numbers cannot define a symbol. Conversions
+ * with explicitly written units still use the measurement tolerance. */
+function calculation(left: Side, right: Side, knowledge: Knowledge): boolean {
+  if (!/\d/.test(left.text) || !/\d/.test(right.text)) return false
+  const a = calculationLeft(left.text, knowledge)
+  if (!a || symbolsIn(a).length) return false
+  const b = readSide(right.text, new Set())
+  if (!b || symbolsIn(b).length) return false
+  if (exactNumber(a) && exactNumber(b)) return true
+  return writesUnits(a, knowledge, new Set()) && writesUnits(b, knowledge, new Set()) && compatibleDimensions([a, b], [])
+}
+
+/** Treat both finite decimals and fractions as exact in bare arithmetic. */
+function arithmetic(left: Side, right: Side, knowledge: Knowledge) {
+  if (!/\d/.test(left.text) || !/\d/.test(right.text)) return null
+  const lExpr = calculationLeft(left.text, knowledge)
+  const a = lExpr && exactNumber(lExpr)
+  const rExpr = a && readSide(right.text, new Set())
+  const b = rExpr && exactNumber(rExpr)
+  if (!a || !b) return null
+  if (a.num === b.num && a.den === b.den) return { kind: 'holds' as const }
+  const l = toNumber(a)
+  const r = toNumber(b)
+  const values: [string, string] = l === r ? [rationalText(a), rationalText(b)] : [String(l), String(r)]
+  return { kind: 'arithmetic' as const, values }
+}
+
 function sideTexts(...sides: Side[]): string[] {
   return sides.map((side) => side.text)
 }
@@ -578,7 +628,11 @@ function sideTexts(...sides: Side[]): string[] {
  */
 function outOfReachIn(written: string, complexMath = false): string | null {
   // In complex math, a bar is a conjugate and \\log the natural logarithm.
-  const text = complexMath ? withConjugates(expandMacros(written)) : expandMacros(written)
+  // A degree superscript is a scale factor. A standalone circle may be composition.
+  const text = (complexMath ? withConjugates(expandMacros(written)) : expandMacros(written))
+    .replace(/\^\s*(?:\{\s*\\circ\s*\}|\\circ\b)/g, '')
+    .replace(/(\.\d*\s*)\\bar(?=\s*\{?\d)/g, '$1')
+    .replace(/(\d)\s*\\%/g, '$1')
   for (const pattern of [OUT_OF_REACH, STARRED_OPERATOR, DERIVATIVE, ZERO_VECTOR, CROSS, AMBIGUOUS_SLASH, ...(complexMath ? [] : [LOG]), OPERATOR, MATRIX]) {
     const match = pattern.exec(text)
     if (!match) continue
@@ -773,8 +827,12 @@ function derivativeContext(knowledge: Knowledge, sides: Expr[], text: string): D
 }
 
 /** Checks one step: whether `left` and `right` are equal. */
-function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Side, relation: Relation, whole: string) {
+function checkStep(checker: Checker, knowledge: Knowledge, left: Side, right: Side, relation: Relation, whole: string, significant: boolean) {
   if (relation !== '=' && relation !== ':=' && relation !== '\\approx') return null
+  if (relation === '=' && !significant) {
+    const exact = arithmetic(left, right, knowledge)
+    if (exact) return exact
+  }
   // `\pm \frac{\sqrt{6}}{2} \approx \pm 1.225`: both sides with the same sign hold with each sign, read as written,
   // so that `\pm 1 + 2 = \pm 3` is wrong for the minus.
   const [leftSign, rightSign] = [signOf(left.text), signOf(right.text)]
@@ -1279,7 +1337,7 @@ function number(value: Value): number {
 }
 
 /** Checks that `then` follows from `given`: an equation from an equation, or an inequality from an inequality. */
-function checkImplication(checker: Checker, knowledge: Knowledge, given: Statement, then: Statement) {
+function checkImplication(checker: Checker, knowledge: Knowledge, given: Statement, then: Statement, equivalent: boolean) {
   const a = ends(given)
   const b = ends(then)
   if (!a || !b) return null
@@ -1334,6 +1392,23 @@ function checkImplication(checker: Checker, knowledge: Knowledge, given: Stateme
     // `… \Rightarrow x = expr`: the x found must make the first equation hold.
     if (bl.kind === 'symbol' && !symbolsIn(br).includes(bl.name) && symbolsIn(al).concat(symbolsIn(ar)).includes(bl.name)) {
       const unknown = bl.name
+      // Substitution alone cannot refute x^2 = 4 iff x = 2. Try the
+      // opposite sign as an exact witness only for an explicit equivalence
+      // with no earlier restrictions on the unknown.
+      if (equivalent && !minus && !knowledge.ranges.has(unknown) && !knowledge.facts.has(unknown) &&
+          !knowledge.equations.slice(0, -1).some(eq => symbolsIn(eq.left).includes(unknown) || symbolsIn(eq.right).includes(unknown))) {
+        const value = exactNumber(br)
+        if (value && value.num !== 0n) {
+          const opposite: Expr = { kind: 'negate', operand: br }
+          const left = exactNumber(substitute(al, unknown, opposite))
+          const right = exactNumber(substitute(ar, unknown, opposite))
+          if (left && right && left.num === right.num && left.den === right.den) {
+            const x = toNumber(value)
+            const sample: Sample = { values: [[unknown, -x]], left: -x, right: x }
+            return { kind: 'fails' as const, sample }
+          }
+        }
+      }
       const holdsAt = (values: Map<string, Value>, fns: Functions, right: Expr): boolean | null => {
         const at = new Map(values).set(unknown, evaluateValue(right, values, fns))
         return equal(evaluateValue(al, at, fns), evaluateValue(ar, at, fns), tol)
@@ -1433,7 +1508,7 @@ function constant(text: string): number | null {
   }
 }
 
-const BOUND = /^(.*?)(<|>|\\le|\\leq|\\ge|\\geq|\\leqslant|\\geqslant)(.*?)(?:(<|>|\\le|\\leq|\\ge|\\geq|\\leqslant|\\geqslant)(.*))?$/s
+const BOUND = /^(.*?)(<|>|\\(?:le|ge)(?:q(?:slant)?)?(?![a-zA-Z]))(.*?)(?:(<|>|\\(?:le|ge)(?:q(?:slant)?)?(?![a-zA-Z]))(.*))?$/s
 
 /**
  * The ranges an assumption gives: `x > 0`, `m, M > 0`, `0 < \theta < \pi/2`,
@@ -1446,12 +1521,16 @@ export function rangesIn(latex: string): Map<string, Range> | null {
     const names = symbolNames(interval[1])
     const [min, max] = [constant(interval[3]), constant(interval[4])]
     if (!names || min === null || max === null) return null
-    return new Map(names.map((name) => [name, { min, max }]))
+    return new Map(names.map((name) => [name, {
+      min, max, ...(interval[2] === '[' ? { minClosed: true } : {}), ...(interval[5] === ']' ? { maxClosed: true } : {})
+    }]))
   }
   const match = BOUND.exec(text)
   if (!match) return null
   const [, first, op1, second, op2, third] = match
   const below = (op: string): boolean => op === '<' || op.startsWith('\\le')
+  const boundOf = (key: 'min' | 'max', bound: number, op: string): Range =>
+    op.startsWith('\\') ? { [key]: bound, [key + 'Closed']: true } : { [key]: bound }
   if (op2 === undefined) {
     // `names > c` or `c < names`.
     const leftNames = symbolNames(first)
@@ -1459,12 +1538,12 @@ export function rangesIn(latex: string): Map<string, Range> | null {
     if (leftNames) {
       const bound = constant(second)
       if (bound === null) return null
-      return new Map(leftNames.map((name) => [name, below(op1) ? { max: bound } : { min: bound }]))
+      return new Map(leftNames.map((name) => [name, boundOf(below(op1) ? 'max' : 'min', bound, op1)]))
     }
     if (rightNames) {
       const bound = constant(first)
       if (bound === null) return null
-      return new Map(rightNames.map((name) => [name, below(op1) ? { min: bound } : { max: bound }]))
+      return new Map(rightNames.map((name) => [name, boundOf(below(op1) ? 'min' : 'max', bound, op1)]))
     }
     return null
   }
@@ -1472,7 +1551,8 @@ export function rangesIn(latex: string): Map<string, Range> | null {
   const names = symbolNames(second)
   const [low, high] = [constant(first), constant(third)]
   if (!names || low === null || high === null || below(op1) !== below(op2)) return null
-  return new Map(names.map((name) => [name, below(op1) ? { min: low, max: high } : { min: high, max: low }]))
+  const range = { ...boundOf(below(op1) ? 'min' : 'max', low, op1), ...boundOf(below(op1) ? 'max' : 'min', high, op2) }
+  return new Map(names.map((name) => [name, range]))
 }
 
 /** The symbols of `a, b, c`, or null when that is not a list of symbols. */
@@ -1616,12 +1696,62 @@ function forDimensions(expr: Expr): Expr {
  * evaluators and samples. Require agreement at every reliable point in the
  * original domain, without rounding to the precision of a typed decimal.
  */
-export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean {
+export function stepsHold(chain: readonly Expr[], firstNewSide: number, givens: readonly string[] = []): boolean {
+  const ranges = new Map<string, Range>()
+  const constants = new Map<string, Expr>()
+  const excluded = new Map<string, Set<number>>()
+  for (const latex of givens) {
+    const bounds = rangesIn(latex)
+    if (bounds) {
+      for (const [name, bound] of bounds) {
+        const range = ranges.get(name) ?? {}
+        if (bound.min !== undefined && (range.min === undefined || bound.min > range.min || (bound.min === range.min && !bound.minClosed))) {
+          range.min = bound.min
+          range.minClosed = bound.minClosed
+        }
+        if (bound.max !== undefined && (range.max === undefined || bound.max < range.max || (bound.max === range.max && !bound.maxClosed))) {
+          range.max = bound.max
+          range.maxClosed = bound.maxClosed
+        }
+        if (range.min !== undefined && range.max !== undefined && range.min >= range.max) return false
+        ranges.set(name, range)
+      }
+    } else {
+      const except = /^(.*?)(?:\\neq?(?![a-zA-Z])|≠)(.+)$/.exec(latex)
+      if (except) {
+        const name = readSide(except[1], new Set())
+        const value = constant(except[2])
+        if (name?.kind === 'symbol' && value !== null) {
+          const points = excluded.get(name.name) ?? new Set<number>()
+          points.add(value)
+          excluded.set(name.name, points)
+        }
+        continue
+      }
+      const assignment = /^([^=]+)=([^=]+)$/.exec(latex)
+      if (!assignment) continue
+      const name = readSide(assignment[1], new Set())
+      const value = readSide(assignment[2], new Set())
+      if (name?.kind === 'symbol' && value && exactNumber(value)) constants.set(name.name, value)
+    }
+  }
+  if (constants.size) {
+    for (const [name, expr] of constants) {
+      const number = exactNumber(expr)
+      if (!number) return false
+      const value = toNumber(number)
+      const range = ranges.get(name)
+      if (excluded.get(name)?.has(value)) return false
+      if (range?.min !== undefined && (value < range.min || (value === range.min && !range.minClosed))) return false
+      if (range?.max !== undefined && (value > range.max || (value === range.max && !range.maxClosed))) return false
+    }
+    const replace = (expr: Expr): Expr => expr.kind === 'symbol' ? constants.get(expr.name) ?? expr : mapChildren(expr, replace)
+    chain = chain.map(replace)
+  }
   const [start, ...answers] = chain.slice(firstNewSide - 1)
   if (!start || !answers.length) return false
   const symbols = [...new Set(chain.flatMap((side) => symbolsIn(side)))]
   const next = random(hashOf(JSON.stringify(start)))
-  const ranges = new Map<string, Range>()
   const conjugates = new Set(symbols.map(conjugated).filter((name): name is string => name !== null))
   // Inspect the entire chain, including the givens. A principal function
   // can establish the complex domain even without an explicit i.
@@ -1650,6 +1780,26 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean
   const complexNames = complexMath ? names.filter((name) => COMPLEX_NAME.test(name) || conjugates.has(name)) : []
   const real = names.filter((name) => !complexNames.includes(name))
   const offsets = complexNames.map(() => next())
+  if (!complexMath && !vectors) {
+    for (const [name, point] of denominatorProbes(answers, ranges)) {
+      if (excluded.get(name)?.has(point)) continue
+      const values = sampleValues(real, next, ranges, { kind: 'mixed' })
+      values.set(name, point)
+      const at = (expr: Expr) => complex(evaluate(expr, values))
+      let expected
+      try {
+        expected = scalarSample(start, at)
+      } catch (error) {
+        if (error instanceof EvalError) continue
+        throw error
+      }
+      if (!expected) continue // The original expression already excludes this point.
+      for (const side of answers) {
+        const actual = scalarSample(side, at)
+        if (!actual || !sameSample(expected, actual)) return false
+      }
+    }
+  }
   // Try both signs at different scales. The usual range around 1 misses
   // domains such as x > 10 for ln(x-10), or 0 < x < 0.1.
   let valid = 0
@@ -1661,9 +1811,12 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean
     for (let i = 0; i < (complexMath ? COMPLEX_SAMPLES : SAMPLES); i++) {
       const values = sampleValues(real, next, ranges, { kind: 'mixed' }, i)
       for (const [name, value] of values) {
+        // Rescaling or rounding a bounded sample can take it outside its Given.
+        if (ranges.has(name)) continue
         if (typeof value === 'number') values.set(name, vectors ? value * factor : sample(value))
         else if (!name.includes('\\hat')) values.set(name, value.map((component) => component * factor))
       }
+      if (excluded.size && [...excluded].some(([name, points]) => points.has(values.get(name) as number))) continue
       if (vectors) {
         const expected = evaluateValue(start, values)
         if (!finite(expected) || size(expected) > 1e12) continue
@@ -1701,20 +1854,20 @@ export function stepsHold(chain: readonly Expr[], firstNewSide: number): boolean
 export type StepCache = Map<string, unknown>
 
 /** Checks the working of a note's math, in order. */
-export function checkMath(items: readonly MathItem[], cache: StepCache = new Map(), skipped?: Skipped[]): Finding[] {
+export function checkMath(items: readonly MathItem[], cache: StepCache = new Map(), skipped?: Skipped[], significant = false): Finding[] {
   // Math that cannot be worked out at a point throws, often many thousand
   // times; without stack traces that costs next to nothing.
   const errors = Error as ErrorConstructor & { stackTraceLimit?: number }
   const limit = errors.stackTraceLimit
   errors.stackTraceLimit = 0
   try {
-    return checkItems(items, cache, skipped)
+    return checkItems(items, cache, skipped, significant)
   } finally {
     errors.stackTraceLimit = limit
   }
 }
 
-function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skipped[]): Finding[] {
+function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skipped[], significant = false): Finding[] {
   const checker = new Checker(1)
   const findings: Finding[] = []
   const fresh = (): Knowledge => ({ facts: new Map(), ranges: new Map(), equations: [], forgotten: new Set(), context: 0x811c9dc5, complex: false, branch: null })
@@ -1764,7 +1917,7 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
     }
     const at = (side: Side): { from: number; to: number } => ({ from: item.from + side.from, to: item.from + side.to })
 
-    const context = `${knowledge.context}\u0001${item.latex}\u0001`
+    const context = (significant ? 'measured:' : '') + `${knowledge.context}\u0001${item.latex}\u0001`
     knowledge.context = hashOf((item.given ? 'given:' : '') + item.latex, knowledge.context)
     const written = expandMacros(item.latex)
     if (COMPLEX_PLANE.test(written) || (imaginaryIn(written, knowledge) && !INDEX_I.test(written))) knowledge.complex = true
@@ -1802,6 +1955,15 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
       const intents = statement.relations.map((relation, at) => relationIntent(source, statement.relationRanges[at], relation))
       // Steps in the statement.
       if (report) {
+        if (statement.relations.includes('=') && !MODULAR.test(item.latex) && !CYCLE.test(item.latex)) {
+          for (const side of statement.sides) {
+            if (!/(?:\\[dt]?frac|\\div|[÷/])/.test(side.text)) continue
+            const expr = readSide(side.text, new Set())
+            if (expr?.kind === 'divide' && exactNumber(expr.right)?.num === 0n && exactNumber(expr.left)) {
+              findings.push({ kind: 'divide-zero', ...at(side) })
+            }
+          }
+        }
         const pairs: { left: Side; right: Side; relation: Relation }[] = []
         if (statement.continues) {
           const previous = s > 0 ? statements[s - 1].sides.at(-1) : last && last.item.display && item.display ? last.side : null
@@ -1817,9 +1979,19 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
           const derived = first >= 0 && statement.relations[first] === '=' && readSide(statement.sides[first].text, new Set())?.kind === 'derivative'
           // So is a function the section defines at a value, as `V(x_0) = 0\,\mathrm{J}` after `V(x) = …` and `x_0 = 2`.
           // Not one said to define it anew, as `f(t) \overset{def}{=} 3t`.
+          const numeric = !significant && first === 0 && statement.relations[0] === '=' && statement.sides.length >= 2 &&
+            intents[0] !== 'define' && intents[0] !== 'equation' && calculation(statement.sides[0], statement.sides[1], knowledge)
+          if (!numeric && first === 0 && statement.relations[0] === '=' && statement.sides.length >= 2 && skipped) {
+            const ambiguous = statement.sides.slice(0, 2).find(side =>
+              /\d\s*(?:\\[dt]?frac|\d+\s*\/)/.test(side.text) && unreadablePart(side.text) === 'ambiguousMixedNumber')
+            if (ambiguous && statement.relations.length === 1) {
+              skipped.push({ ...at(ambiguous), reason: 'unreadable', detail: 'ambiguousMixedNumber' })
+            }
+          }
           const worked =
-            derived ||
-            (first >= 0 && statement.relations[first] === '=' && intents[first] !== 'define' && definedAtValue(statement.sides[first].text, knowledge))
+            numeric || derived ||
+            (first >= 0 && statement.relations[first] === '=' && intents[first] !== 'define' && intents[first] !== 'equation' &&
+              definedAtValue(statement.sides[first].text, knowledge))
           for (let i = worked ? first : first + 1; i < statement.relations.length; i++) {
             // `q_1 = q_2 = q` lists what is equal: a symbol nothing gives a value to starts no step.
             const alone = readSide(statement.sides[i].text, new Set())
@@ -1857,7 +2029,7 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
         for (const [p, { left, right, relation }] of pairs.entries()) {
           // The sides are in the key: whether a line goes on from the one before changes what is compared.
           const verdict = cached(`${context}${s}:${p}\u0001${left.text}\u0001${relation}\u0001${right.text}`, () =>
-            checkStep(checker, knowledge, left, right, relation, item.latex)
+            checkStep(checker, knowledge, left, right, relation, item.latex, significant)
           )
           if (!verdict) continue
           if (verdict.kind === 'skipped') {
@@ -1868,6 +2040,8 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
           }
           if (verdict.kind === 'branch') {
             findings.push({ kind: 'branch', ...at(right) })
+          } else if (verdict.kind === 'arithmetic') {
+            findings.push({ kind: 'unequal', ...at(right), sample: null, approx: false, arithmetic: verdict.values })
           } else if (verdict.kind === 'fails') {
             const sides: [string, string] | undefined = 'complex' in verdict && verdict.complex ? undefined : [left.text, right.text]
             findings.push({ kind: 'unequal', ...at(right), sample: verdict.sample, approx: relation === '\\approx', ...(sides ? { sides } : {}) })
@@ -1880,9 +2054,9 @@ function checkItems(items: readonly MathItem[], cache: StepCache, skipped?: Skip
         if (s > 0 && links[s - 1] !== 'none' && !TEXT.test(item.latex)) {
           const given = statements[s - 1]
           const span = { from: item.from + statement.sides[0].from, to: item.from + (statement.sides.at(-1) as Side).to }
-          const forward = cached(`${context}${s}:then`, () => checkImplication(checker, knowledge, given, statement))
+          const forward = cached(`${context}${s}:then`, () => checkImplication(checker, knowledge, given, statement, links[s - 1] === 'iff'))
           const backward =
-            links[s - 1] === 'iff' ? cached(`${context}${s}:back`, () => checkImplication(checker, knowledge, statement, given)) : null
+            links[s - 1] === 'iff' ? cached(`${context}${s}:back`, () => checkImplication(checker, knowledge, statement, given, true)) : null
           for (const verdict of [forward, backward]) {
             if (!verdict) continue
             if (verdict.kind === 'fails') {

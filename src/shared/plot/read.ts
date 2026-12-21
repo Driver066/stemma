@@ -82,6 +82,9 @@ export interface Range {
   from: Expr
   to: Expr
   line: number
+  /** A restriction on a curve can exclude either end. A viewport only uses the bounds. */
+  openFrom?: boolean
+  openTo?: boolean
   /** The range is written with π, so its ticks are in π. */
   pi: boolean
 }
@@ -272,6 +275,11 @@ function withoutComment(line: string): string {
   return line
 }
 
+/** Pasted comparisons bypass the editor's math snippets. Keep the original source offsets for slider values. */
+export function plotComparisons(text: string): string {
+  return text.replace(/<=|≤/g, '\\le ').replace(/>=|≥/g, '\\ge ')
+}
+
 /** Splits at commas outside brackets; `\quad` and the like around them go too. */
 function pieces(line: string): Piece[] {
   const out: Piece[] = []
@@ -304,7 +312,7 @@ function pieces(line: string): Piece[] {
         if (!trail || trail[0].length === 0) break
         end -= trail[0].length
       }
-      return { text: text.slice(lead, end), at: at + lead }
+      return { text: plotComparisons(text.slice(lead, end)), at: at + lead }
     })
     .filter((piece) => piece.text !== '')
 }
@@ -315,17 +323,25 @@ function parseExpr(latex: string, functions: ReadonlySet<string>): Expr {
   return sides[0]
 }
 
-/** `x \in [a, b]`, `a \le x \le b`: the symbol and its bounds. */
-function readRange(text: string, functions: ReadonlySet<string>): { name: string; from: Expr; to: Expr; pi: boolean } | null {
-  const inForm = new RegExp(String.raw`^(${NAME})\s*\\in\s*(?:\\left\s*)?[[(]([\s\S]*),([\s\S]*?)(?:\\right\s*)?[\])]$`).exec(text)
-  const between = new RegExp(String.raw`^([^<>]*?)(?:<|\\leq?(?![a-z]))\s*(${NAME})\s*(?:<|\\leq?(?![a-z]))([^<>]*)$`).exec(text)
-  const [name, low, high] = inForm ? [inForm[1], inForm[2], inForm[3]] : between ? [between[2], between[1], between[3]] : []
-  if (name === undefined || low === undefined || high === undefined) return null
+const INTERVAL = new RegExp(String.raw`^(${NAME})\s*\\in\s*(?:\\left\s*)?([[(])([\s\S]*),([\s\S]*?)(?:\\right\s*)?([\])])$`)
+const ASCENDING = new RegExp(String.raw`^([^<>]*?)(<|\\leq?(?![a-z]))\s*(${NAME})\s*(<|\\leq?(?![a-z]))([^<>]*)$`)
+const DESCENDING = new RegExp(String.raw`^([^<>]*?)(>|\\geq?(?![a-z]))\s*(${NAME})\s*(>|\\geq?(?![a-z]))([^<>]*)$`)
+
+/** `x \in [a, b)`, `a \le x < b` or `b > x \ge a`, with both inclusion flags intact. */
+function readRange(text: string, functions: ReadonlySet<string>): (Omit<Range, 'line'> & { name: string }) | null {
+  const interval = INTERVAL.exec(text)
+  const ascending = ASCENDING.exec(text)
+  const match = interval ?? ascending ?? DESCENDING.exec(text)
+  if (!match) return null
+  const [, first, second, third, fourth, last] = match
+  const [name, low, high] = interval ? [first, third, fourth] : ascending ? [third, first, last] : [third, last, first]
   if (low.trim() === '' || high.trim() === '') return null
   return {
     name: symbolName(name),
     from: parseExpr(low, functions),
     to: parseExpr(high, functions),
+    openFrom: interval ? second === '(' : ascending ? second === '<' : fourth === '>',
+    openTo: interval ? last === ')' : ascending ? fourth === '<' : second === '>',
     pi: /\\pi/.test(low + high)
   }
 }
@@ -482,7 +498,7 @@ const RELATION: Record<string, Relation> = {
 /** A comparison as written, or null when it is not one. */
 function readCondition(text: string, functions: ReadonlySet<string>): Condition | null {
   // `x \in [0, 1)`: a range, open where its bracket is round.
-  const inForm = new RegExp(String.raw`^(${NAME})\s*\\in\s*(?:\\left\s*)?([[(])([\s\S]*),([\s\S]*?)(?:\\right\s*)?([\])])$`).exec(text.trim())
+  const inForm = INTERVAL.exec(text.trim())
   if (inForm) {
     const name: Expr = { kind: 'symbol', name: symbolName(inForm[1]) }
     return {
@@ -867,7 +883,7 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
     if (color) lineColors.set(index, color)
   }
   // What each line shows in the legend: the cases as written, not the symbols that stand for them.
-  const shown = lines.map((line) => withoutComment(line).trim())
+  const shown = lines.map((line) => plotComparisons(withoutComment(line)).trim())
   const caseTexts: string[] = []
   // Not from comments: a commented-out definition is no problem of the plot.
   const caseLines: number[] = []
@@ -886,10 +902,16 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
   // Functions first: every line reads `f(…)` as calling them.
   const functionNames = new Set<string>()
   let complexPlane = false
+  let nonSliderLines = 0
   /** The names the block gives distributions, as X in `X \sim N(0, 1)`. */
   const labels = new Set<string>()
   for (const line of lines) {
     const [main] = pieces(withoutComment(line))
+    if (main) {
+      const assignment = splitAssignment(main.text)
+      const name = assignment && loneName(assignment.left)
+      if (!assignment || !name || AXES.has(name) || !NUMBER.test(assignment.right.trim())) nonSliderLines++
+    }
     const definition = main && definitionOf(main.text)
     if (definition) for (const name of [definition.name, `${definition.name} '`, `${definition.name} ' '`]) functionNames.add(name)
     if (main && COMPLEX_PLANE.test(main.text)) complexPlane = true
@@ -908,7 +930,7 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
   caseTexts.forEach((text, index) => {
     const name = symbolName(`\\Xi_{97${index}}`)
     try {
-      spec.functions.set(name, { variable: '', body: { kind: 'number', value: Number.NaN }, cases: readCases(text, functionNames) })
+      spec.functions.set(name, { variable: '', body: { kind: 'number', value: Number.NaN }, cases: readCases(plotComparisons(text), functionNames) })
     } catch (error) {
       const line = caseLines[index]
       fail(line, error)
@@ -969,6 +991,9 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
   const axes = spec.three ? AXES_3D : AXES
   const space = (symbol: string): boolean => symbol === 'x' || symbol === 'y' || (spec.three && symbol === 'z')
 
+  // A lone x or y interval draws a region even if its bounds have sliders.
+  // Alongside another plot, a standalone interval still sets the viewport.
+  const onlyLine = !spec.three && nonSliderLines === 1
   const pending: Pending[] = []
   const rates: Rate[] = []
   // Symbols with a value, from `a = 1` or `k = 2a`.
@@ -995,7 +1020,7 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
       const range = readRange(main.text, functionNames)
       // `0 \le y \le x^2` is a region: its bounds vary over the plane.
       const varying = range !== null && [range.from, range.to].some((bound) => freeIn(bound).some(space))
-      if (range && rest.length === 0 && !varying) {
+      if (range && rest.length === 0 && !varying && !(onlyLine && space(range.name))) {
         spec.ranges.set(range.name, { from: range.from, to: range.to, line, pi: range.pi })
         return
       }
@@ -1336,12 +1361,15 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
         else spec.items.push({ ...stat.item, line, latex } as Item)
         continue
       }
-      const restriction = (): Range | undefined => {
+      const restriction = (variable: string): Range | undefined => {
         if (rest.length === 0) return undefined
         if (rest.length > 1) throw new ParseError('restriction', rest[1].text)
         const range = readRange(rest[0].text, functionNames)
-        if (!range) throw new ParseError('restriction', rest[0].text)
-        return { from: range.from, to: range.to, line, pi: range.pi }
+        if (!range || range.name !== variable) throw new ParseError('restriction', rest[0].text)
+        const missing = [...new Set([range.from, range.to].flatMap((side) => unknownIn(side, new Set())))]
+        if (missing.some((symbol) => symbol === variable || space(symbol))) throw new ParseError('restriction', rest[0].text)
+        if (missing.length) problem(line, { kind: 'unknown', symbols: missing })
+        return { from: range.from, to: range.to, line, pi: range.pi, openFrom: range.openFrom, openTo: range.openTo }
       }
       // `w = f(z)`, or `f(z) = …` with i in it or after `z \in \mathbb{C}`: a complex function.
       const definition = definitionOf(main.text)
@@ -1390,7 +1418,7 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
         }
         // In three dimensions a function is only used, not drawn.
         if (spec.three) continue
-        spec.items.push({ kind: 'graph', line, latex, expr: fn.body, variable: fn.variable, axis: 'x', name: 'y', restrict: restriction() })
+        spec.items.push({ kind: 'graph', line, latex, expr: fn.body, variable: fn.variable, axis: 'x', name: 'y', restrict: restriction(fn.variable) })
         continue
       }
       const assignment = splitAssignment(main.text)
@@ -1448,7 +1476,7 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
           // A field, uniform when it uses neither x nor y, as \vec F = (1, 0).
           spec.items.push({ kind: 'field', line, latex, x: first, y: second })
         } else if (free.length === 1) {
-          spec.items.push({ kind: 'curve', line, latex, x: first, y: second, variable: free[0], polar: false, restrict: restriction() })
+          spec.items.push({ kind: 'curve', line, latex, x: first, y: second, variable: free[0], polar: false, restrict: restriction(free[0]) })
         } else {
           problem(line, { kind: 'unknown', symbols: free.filter((symbol) => !variables.has(symbol)) })
         }
@@ -1500,13 +1528,12 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
       }
       const lone = left.kind === 'symbol' ? left.name : null
       const rightFree = unknownIn(right, new Set())
-      const restrict = restriction()
       if (lone === 'y' && !rightFree.includes('y') && rightFree.length <= 1) {
-        spec.items.push({ kind: 'graph', line, latex, expr: right, variable: rightFree[0] ?? 'x', axis: 'x', name: 'y', restrict })
+        spec.items.push({ kind: 'graph', line, latex, expr: right, variable: rightFree[0] ?? 'x', axis: 'x', name: 'y', restrict: restriction(rightFree[0] ?? 'x') })
         continue
       }
       if (lone === 'x' && !rightFree.includes('x') && rightFree.every((symbol) => symbol === 'y')) {
-        spec.items.push({ kind: 'graph', line, latex, expr: right, variable: 'y', axis: 'y', name: 'x', restrict })
+        spec.items.push({ kind: 'graph', line, latex, expr: right, variable: 'y', axis: 'y', name: 'x', restrict: restriction('y') })
         continue
       }
       if (lone === 'r' && rightFree.every((symbol) => symbol === THETA)) {
@@ -1519,13 +1546,13 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
           y: { kind: 'multiply', left: right, right: { kind: 'call', fn: 'sin', argument: theta } },
           variable: THETA,
           polar: true,
-          restrict
+          restrict: restriction(THETA)
         })
         continue
       }
       if (lone !== null && rightFree.length === 1 && rightFree[0] !== lone && variables.has(rightFree[0]) && !rightFree.includes(lone)) {
         // `v = 3t`, `x = A\\cos(\\omega t)`: v, or x, against t.
-        spec.items.push({ kind: 'graph', line, latex, expr: right, variable: rightFree[0], axis: 'x', name: lone, restrict })
+        spec.items.push({ kind: 'graph', line, latex, expr: right, variable: rightFree[0], axis: 'x', name: lone, restrict: restriction(rightFree[0]) })
         continue
       }
       if (lone !== null && !rightFree.includes(lone) && rightFree.some((symbol) => variables.has(symbol)) && rightFree.some((symbol) => !variables.has(symbol))) {
@@ -1533,6 +1560,8 @@ export function readPlot(source: string, note: ReadonlyMap<string, number> = new
         problem(line, { kind: 'unknown', symbols: rightFree.filter((symbol) => !variables.has(symbol)) })
         continue
       }
+      // Do not silently drop a condition on an implicit equation.
+      if (rest.length) throw new ParseError('restriction', rest[0].text)
       const difference: Expr = { kind: 'subtract', left, right }
       const free = unknownIn(difference, new Set())
       if (free.length > 0 && free.every((symbol) => symbol === 'x' || symbol === 'y')) {

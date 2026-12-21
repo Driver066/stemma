@@ -90,6 +90,7 @@ export function inspect(spec: PlotSpec, scene: Scene, values: Readonly<Record<st
   const px = (x: number): number => (x - view.x0) * sx
   const py = (y: number): number => height - (y - view.y0) * sy
   const traces = tracesOf(spec, base, view)
+  const holes = scene.shapes.filter((shape) => shape.kind === 'point' && shape.open)
 
   let found: Mark[] | null = null
   const marks = (): Mark[] => (found ??= findMarks(traces, view, sx, sy))
@@ -139,6 +140,9 @@ export function inspect(spec: PlotSpec, scene: Scene, values: Readonly<Record<st
     let best: { trace: Trace; x: number; y: number; d: number; s?: number } | null = null
     const consider = (trace: Trace, x: number, y: number, s?: number): void => {
       if (!finite(x) || !finite(y)) return
+      // Numerical minimization can land infinitesimally inside an excluded endpoint.
+      // The hollow marker itself is not a selectable point of this trace.
+      if (holes.some((hole) => hole.kind === 'point' && hole.item === trace.item && Math.hypot(hole.x - px(x), hole.y - py(y)) <= 4)) return
       const d = Math.hypot(px(x) - qx, py(y) - qy)
       if (d <= within && (!best || d < best.d)) best = { trace, x, y, d, s }
     }
@@ -232,16 +236,21 @@ function tracesOf(spec: PlotSpec, base: Env, view: PlotView): Trace[] {
   spec.items.forEach((item: Item, index) => {
     const color = colors[index]
     try {
+      const range = 'restrict' in item ? item.restrict : undefined
+      const restrict = range && rangeFromExprs(spec, range, base)
+      if (restrict === null) return
+      const excluded = (s: number): boolean => !!restrict &&
+        ((range?.openFrom ? s <= restrict[0] : s < restrict[0]) || (range?.openTo ? s >= restrict[1] : s > restrict[1]))
       if (item.kind === 'graph') {
         const env: Env = { ...base }
         const fn = compile(item.expr, spec.functions)
-        const restrict = item.restrict && rangeFromExprs(spec, item.restrict, env)
         const [v0, v1] = item.axis === 'x' ? [view.x0, view.x1] : [view.y0, view.y1]
         const a = Math.max(v0, restrict?.[0] ?? -Infinity)
         const b = Math.min(v1, restrict?.[1] ?? Infinity)
         if (!(b > a)) return
         const variable = item.axis === 'x' ? item.variable : 'y'
         const f = (s: number): number => {
+          if (excluded(s)) return NaN
           env[variable] = s
           return fn(env)
         }
@@ -250,8 +259,9 @@ function tracesOf(spec: PlotSpec, base: Env, view: PlotView): Trace[] {
       } else if (item.kind === 'curve') {
         const env: Env = { ...base }
         const [fx, fy] = [compile(item.x, spec.functions), compile(item.y, spec.functions)]
-        const [a, b] = (item.restrict && rangeFromExprs(spec, item.restrict, env)) ?? rangeOf(spec, item.variable, env) ?? [0, 2 * Math.PI]
+        const [a, b] = restrict ?? rangeOf(spec, item.variable, env) ?? [0, 2 * Math.PI]
         const at = (s: number): [number, number] => {
+          if (excluded(s)) return [NaN, NaN]
           env[item.variable] = s
           return [fx(env), fy(env)]
         }
@@ -415,6 +425,7 @@ function meet(
     const [f, g] = [one.graph.f, other.graph.f]
     const a = Math.max(one.a, other.a)
     const b = Math.min(one.b, other.b)
+    if (a === b && finite(f(a)) && f(a) === g(a)) out.push([a, f(a)])
     if (!(b > a)) return out
     const h = (s: number): number => f(s) - g(s)
     const found = scan(h, a, b, 1000)
@@ -547,7 +558,7 @@ export function scan(f: (s: number) => number, a: number, b: number, count: numb
   const s: number[] = []
   const v: number[] = []
   for (let i = 0; i <= count; i++) {
-    const at = a + ((b - a) * i) / count
+    const at = i === count ? b : a + ((b - a) * i) / count
     s.push(at)
     v.push(f(at))
   }

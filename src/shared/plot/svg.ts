@@ -229,7 +229,8 @@ export function sceneSvg(scene: Scene): string {
       const faint = shape.faint ? ' stroke-opacity="0.45"' : ''
       if (shape.d) parts.push(`<path d="${shape.d}" data-plot-item="${shape.item}" fill="none" ${paint('stroke', shape.color)} stroke-width="1.4"${faint} stroke-linejoin="round" stroke-linecap="round"/>`)
     } else {
-      parts.push(`<circle cx="${r(shape.x)}" cy="${r(shape.y)}" r="4" data-plot-item="${shape.item}" ${paint('fill', shape.color)}/>`)
+      const ink = shape.open ? `fill="var(--surface, #fff)" stroke-width="2" ${paint('stroke', shape.color)}` : paint('fill', shape.color)
+      parts.push(`<circle cx="${r(shape.x)}" cy="${r(shape.y)}" r="4" data-plot-item="${shape.item}" ${ink}/>`)
       if (shape.label || shape.note) {
         // Put long coordinates on the side with space. The point keeps
         // its original color, the type has the contrast of the page.

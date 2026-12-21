@@ -101,3 +101,18 @@ print(mean(values))
 
 > [!exercise] Spelling in code comments %%opened spelling_sample.py%%
 > Open [[spelling_sample.py]]: "windw" and "lastt" in its comments are marked, but "averge", used as a name in the code, is not.
+
+## Exact values and givens
+
+> [!exercise] Add decimals %%step a = 0.1 + 0.2%%
+> Replace the last number with the exact sum.
+
+$a = 0.1 + 0.2 = 0.4$
+
+> [!exercise] Use the sign of a variable %%step y = \sqrt{t^2}%%
+> Fix the last step using the given sign of $t$.
+>
+> > [!given]
+> > $t > 0$
+
+$y = \sqrt{t^2} = -t$

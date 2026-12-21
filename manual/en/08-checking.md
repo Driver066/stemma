@@ -4,7 +4,9 @@ Stemma checks your working as you write it: steps whose two sides are not equal,
 
 ## Step by step
 
-In a chain `a = b = c = d`, the first `=` states something and each `=` after it is a step. Stemma puts random values in for the symbols, positive and negative, and sees whether the two sides of each step agree. What was written earlier as `x = …` is put in, so later working can use earlier results. By default that is what the same section wrote (the same heading, the headings above it, and what comes before the first heading); Values to use under Settings > Math can make it the whole note.
+In a symbolic chain `a = b = c = d`, the first `=` states something and each `=` after it is a step. Stemma puts random values in for the symbols, positive and negative, and sees whether the two sides of each step agree. What was written earlier as `x = …` is put in, so later working can use earlier results. By default that is what the same section wrote (the same heading, the headings above it, and what comes before the first heading); Values to use under Settings > Math can make it the whole note.
+
+For arithmetic with numbers alone, Stemma also checks the first `=`. It compares fractions, finite decimals and integer powers exactly, so it flags `7 + 5 = 13` and `0.1 + 0.2 = 0.4`. Use `\approx` for rounded answers such as `1/3 \approx 0.33`. It also checks conversions such as `1\mathrm{m} = 100\mathrm{cm}`. Calculations with units and notes with `sigfigs: true` still allow for rounding.
 
 - Display math gets a bar on the left. Inline math gets a light tint and a wavy underline. Red means a mistake and orange means the step needs an extra condition.
 - In Live Preview, hover over the marked formula to see why, including the values that made the two sides differ.
@@ -13,7 +15,7 @@ In a chain `a = b = c = d`, the first `=` states something and each `=` after it
 - With SymPy installed, a step is checked exactly with SymPy before it is marked as unequal, and what SymPy proves equal is not marked.
 - A value solved for after `\implies`, as $8\,\mathrm{J} = \frac{1}{2} M v^2 \implies v = 2.309\,\mathrm{m/s}$, is put back into the equation before it to see whether it holds; with $v = \pm 4$, both signs must. A case supposed that leads to a contradiction, as $m = 2 \implies m = 3$, is not checked.
 - A step whose sides both start with `\pm`, as $\pm \frac{\sqrt{6}}{2} \approx \pm 1.225$, is compared without it.
-- A function the section defines, worked out at a value with a unit, is checked too: given $V(x) = V_0 \left[ (x/a)^2 - 1 \right]^2$, $V_0$, $a$ and $x_0 = 2.00\,\mathrm{m}$, $V(x_0) = 1.00\,\mathrm{J}$ is marked. When the function has letters nothing gives values to, as $y(x) = \alpha \sin x + \beta \cos x$, $y(0) = y(1) = 0$ is a condition on $\alpha$ and $\beta$, and is not checked.
+- After `f(x) = 2x + 3`, Stemma checks `f(5) = 11` and reports that the result should be `13`. It can do this when substituting the number leaves only arithmetic. It also checks functions at values with units. Given $V(x) = V_0 \left[ (x/a)^2 - 1 \right]^2$, $V_0$, $a$ and $x_0 = 2.00\,\mathrm{m}$, $V(x_0) = 1.00\,\mathrm{J}$ is marked. When the function has letters nothing gives values to, as $y(x) = \alpha \sin x + \beta \cos x$, $y(0) = y(1) = 0$ is a condition on $\alpha$ and $\beta$, and is not checked.
 - So are its derivatives written with primes: given $V(r) = cr^4$, $c$ and $r_c$, $V''(r_c)$ is the derivative of the definition at $r_c$ ($12 c r_c^2$). Primes on a function nothing defines, as $y''$, are still not checked, and the hint names what they are on.
 
 ## Resume checking

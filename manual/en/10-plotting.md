@@ -54,8 +54,12 @@ What follows `%` is a comment. A line that cannot be drawn is named in red below
 - Parametric and polar curves go over $[0, 2\pi]$ unless, for example, `t \in [0, 10]` says otherwise.
 - To draw only a piece, put a comma and a range after the math: `y = \sqrt{x}, \quad 0 \le x \le 4`.
 - When a range has `\pi` in it, the ticks are π/2, π and so on.
+- A range after a comma restricts the curve. In `y = x, 0 < x \le 1` the hollow circle at (0, 0) excludes that point, so it is not a zero. The filled circle includes (1, 1). You can also write `y = x, x \in (0, 1]`.
+- A block containing only `0 < x \le 1` shades a vertical strip. In a block with a graph, that range on its own line sets the viewport. To shade the strip alongside another graph, write `0 < x, x \le 1` on one line.
 
 ## Regions
+
+Plot Math preserves strict and inclusive boundaries. Try `x^2 < y \le 4`. The parabola is dashed and the horizontal line is solid. A comma keeps conditions together, so `y = x, 0 < x < 1` stays a restricted graph.
 
 - An inequality in x and y shades where it holds: `y > x^2`, `x^2 + y^2 \le 4`, `x \ge 1`. Its edge is a solid line where the edge belongs to the region (`\le`, `\ge`) and dashed where it does not (`<`, `>`).
 - A chain is the part between: `x^2 \le y \le 4`, `0 \le y \le \sin x`.
@@ -71,7 +75,7 @@ y = \begin{cases} x^2 & x < 0 \\ 2x & \text{if } 0 \le x < 1 \\ 2 & \text{otherw
 ```
 ````
 
-The cases may go over several lines of the block, and may be inside `\left\{ … \right.`. Where no piece holds there is no value, and a jump between pieces is left open, not joined by a line. A function defined by cases, as `f(x) = \begin{cases} … \end{cases}`, can be used in the other lines.
+The cases may go over several lines of the block, and may be inside `\left\{ … \right.`. Where no piece holds there is no value, and a jump between pieces is left open, not joined by a line. A function defined by cases, as `f(x) = \begin{cases} … \end{cases}`, can be used in the other lines. At a jump defined by simple interval conditions, a hollow circle shows an excluded value and a filled dot shows the value taken at that input. For more complicated conditions, check the formula itself.
 
 ## Families, derivatives and areas
 
@@ -179,6 +183,7 @@ z = \sin x \cos y
 
 ## Looking around
 
+- Before comparing slopes in `y = m x`, choose **Fix axes**. With automatic framing the vertical scale can change with m, so the line can look unchanged. With no axis ranges specified, a graph overlaid on an implicit or parametric curve uses equal units on the two axes. For a fixed square window, write `x \in [-3, 3]` and `y \in [-3, 3]` on separate lines.
 - The current axis ranges, values set in the block and values from the note appear below the plot. With `g = 9.8` and `v = gt`, you can check g even with the source hidden. On a 2D plot, **Fix axes** keeps the scale steady as you vary a parameter. Press it again to restore the initial framing.
 - In **Plot options**, turn **Snap to points** on or off, or raise **Significant digits** from 4 to as many as 15. Extra digits do not improve the accuracy of estimates. These settings apply to this plot only and leave the note unchanged.
 - Point to a curve to highlight its formula in the legend. A curve in a family also shows its parameter value. Fit results appear even with a single scatter series.

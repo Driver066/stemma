@@ -11,6 +11,7 @@ import { checkMath } from '../../../shared/check/steps'
 import type { Finding, MathItem, Sample, SampleValue, Skipped, StepCache } from '../../../shared/check/steps'
 import { checkUnits, unitLabel } from '../../../shared/check/units'
 import type { UnitFinding } from '../../../shared/check/units'
+import { countsSignificantFigures, FRONT_MATTER_READ } from '../../../shared/chemistry/sigfigs'
 import type { Dimension } from '../../../shared/formulas/units'
 import { DIMENSIONLESS, sameDimension } from '../../../shared/formulas/units'
 import { plainName } from '../../../shared/plot/svg'
@@ -150,16 +151,22 @@ function sentences(first: string, second: string): string {
 export function diagnosticOf(finding: Finding): CardDiagnostic {
   const base = { from: finding.from, to: finding.to, source: t('steps.source'), markClass: STEP_MARK }
   switch (finding.kind) {
+    case 'divide-zero':
+      return { ...base, severity: 'error', message: t('calc.error.divideByZero'), actions: [ignoreAction()] }
     case 'unequal': {
       const head = t(finding.approx ? 'steps.unequal.approx' : 'steps.unequal')
-      const sample = finding.sample
-        ? t('steps.sample', { values: valuesText(finding.sample), left: shortValue(finding.sample.left), right: shortValue(finding.sample.right) })
+      const values = finding.sample && valuesText(finding.sample)
+      let left = finding.arithmetic?.[0] ?? (finding.sample ? shortValue(finding.sample.left) : undefined)
+      let right = finding.arithmetic?.[1] ?? (finding.sample ? shortValue(finding.sample.right) : undefined)
+      if (left === right && finding.sample && typeof finding.sample.left === 'number' && typeof finding.sample.right === 'number') {
+        left = String(finding.sample.left)
+        right = String(finding.sample.right)
+      }
+      const sample = left && right && left !== right
+        ? values ? t('steps.sample', { values, left, right }) : t('steps.values', { left, right })
         : finding.worked
           ? t('steps.permutation', { left: plainPermutation(finding.worked[0]), right: plainPermutation(finding.worked[1]) })
           : ''
-      const values = finding.sample && valuesText(finding.sample)
-      const left = finding.sample ? shortValue(finding.sample.left) : undefined
-      const right = finding.sample ? shortValue(finding.sample.right) : undefined
       const example = left && right && left !== right
         ? { explanation: head, at: values ? t('steps.exampleAt', { values }) : '', left, right }
         : undefined
@@ -197,6 +204,9 @@ export const SKIPPED_MARK = 'cm-step-skipped'
 
 /** Why a step was not checked, as a note shown while the mouse is over it. */
 export function skippedDiagnosticOf(skipped: Skipped): Diagnostic {
+  if (skipped.detail === 'ambiguousMixedNumber') {
+    return { from: skipped.from, to: skipped.to, severity: 'info', source: t('steps.source'), markClass: SKIPPED_MARK, message: t('steps.mixed') }
+  }
   const what = skipped.detail ?? ''
   const message =
     skipped.reason === 'command'
@@ -402,7 +412,8 @@ function stepLinter(options: () => StepCheckOptions): Extension {
         return unitMarks
       }
       // The user's own commands change what math reads as.
-      const key = `${macrosVersion()}\u0001${keyOf(items)}`
+      const significant = countsSignificantFigures(view.state.sliceDoc(0, Math.min(doc.length, FRONT_MATTER_READ)))
+      const key = (significant ? 'measured:' : '') + `${macrosVersion()}\u0001${keyOf(items)}`
       let findings: Finding[]
       let skipped: Skipped[] = []
       if (last && last.key === key) {
@@ -411,7 +422,7 @@ function stepLinter(options: () => StepCheckOptions): Extension {
       } else {
         if (cache.size > CACHE_LIMIT || cacheMacros !== macrosVersion()) cache.clear()
         cacheMacros = macrosVersion()
-        findings = checkMath(items, cache, skipped)
+        findings = checkMath(items, cache, skipped, significant)
       }
       last = { key, items, findings, skipped }
       // A step that was passed over says why, where no mark says more.

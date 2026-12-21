@@ -86,6 +86,8 @@ class Builder:
         self.keys = set()
         # Whether a number with decimals was written: the answer is given in decimals then.
         self.decimals = False
+        # Guards on the original operands, before SymPy can cancel a denominator.
+        self.guards = None
         # What takes a derivative by t, as it is built, with the symbols that change with time: see in_time.
         self.timed = None
 
@@ -149,6 +151,8 @@ class Builder:
             right = self.build(node["right"])
             if isinstance(right, sp.MatrixBase):
                 raise Unsupported("matrix-divide")
+            if self.guards is not None:
+                self.guards.append(sp.Ne(right, 0))
             return self.build(node["left"]) / right
         if kind == "power":
             base = self.build(node["base"])
@@ -166,14 +170,24 @@ class Builder:
                     raise Unsupported("matrix-power")
                 if power < 0 and sp.simplify(base.det()) == 0:
                     raise Unsupported("singular")
+            if self.guards is not None and not isinstance(base, sp.MatrixBase):
+                if power.is_negative:
+                    self.guards.append(sp.Ne(base, 0))
+                if not self.complex_mode and power.is_Rational and power.q % 2 == 0:
+                    self.guards.append(base >= 0)
             return base ** power
         if kind == "negate":
             return -self.build(node["operand"])
         if kind == "call":
+            argument = self.build(node["argument"])
+            if node["fn"] in ("log", "Log", "ln") and argument == 0:
+                raise Unsupported("undefined")
+            if self.guards is not None and node["fn"] in ("log", "Log", "ln"):
+                self.guards.append(sp.Ne(argument, 0) if self.complex_mode else argument > 0)
             # In complex analysis log is the natural logarithm.
             if node["fn"] == "log" and self.complex_mode:
-                return sp.log(self.build(node["argument"]))
-            return FUNCTIONS[node["fn"]](self.build(node["argument"]))
+                return sp.log(argument)
+            return FUNCTIONS[node["fn"]](argument)
         if kind == "infinity":
             return sp.oo if node.get("sign", 1) > 0 else -sp.oo
         if kind == "limit":
@@ -195,6 +209,8 @@ class Builder:
             return reduce(sp.gcd if node["fn"] == "gcd" else sp.lcm, args)
         if kind == "root":
             radicand, index = self.build(node["radicand"]), self.build(node["index"])
+            if self.guards is not None and not self.complex_mode and index.is_even:
+                self.guards.append(radicand >= 0)
             # An odd root of a negative number is the real one, as the rest of Stemma takes it.
             if index.is_Integer and index % 2 == 1 and radicand.is_negative:
                 return -sp.root(-radicand, index)
@@ -542,6 +558,10 @@ def simplified(value):
 def number_of(value):
     # A number's real and imaginary parts, and whether it is a closed form: no function left in it,
     # as of sin(1), nor a decimal. Nothing for what is not a finite number.
+    # Complex infinity from division by zero and NaN are not values to insert into a note.
+    # Keep signed infinity for genuine limits and improper integrals.
+    if value.has(sp.zoo, sp.nan):
+        raise Unsupported("undefined")
     if isinstance(value, sp.MatrixBase) or not value.is_number or value.has(sp.Integral, sp.Limit):
         return {}
     try:
@@ -831,6 +851,134 @@ ${SOLID_CONICS}
 
 ${SOLID_SYMBOLIC}
 
+def solve_domains(builder, request, variables):
+    domains = {v: (sp.S.Reals if v.is_real else sp.S.Complexes) for v in variables}
+    for v in variables:
+        if v.is_positive:
+            domains[v] = sp.Interval.open(0, sp.oo)
+    for rule in request.get("rootBounds", []):
+        var = builder.symbols.get(rule["name"])
+        if var not in domains:
+            continue
+        op = rule["op"]
+        if op == "integer":
+            allowed = sp.S.Integers
+        elif op == "real":
+            allowed = sp.S.Reals
+        else:
+            end = builder.build(rule["endpoint"])
+            if op == "!=":
+                allowed = domains[var] - sp.FiniteSet(end)
+            elif op in ("<", "<="):
+                allowed = sp.Interval(-sp.oo, end, right_open=(op == "<"))
+            else:
+                allowed = sp.Interval(end, sp.oo, left_open=(op == ">"))
+        domains[var] = domains[var].intersect(allowed)
+    return domains
+
+def solve_equations(builder, request, equations, variables):
+    guards = builder.guards
+    builder.guards = None
+    domains = solve_domains(builder, request, variables)
+    if any(domain is sp.S.EmptySet for domain in domains.values()) or sp.S.false in equations or sp.S.false in guards:
+        return []
+    equations = [eq for eq in equations if eq is not sp.S.true and eq != 0]
+    if not equations and not (len(variables) == 1 and domains[variables[0]].is_finite_set):
+        raise Unsupported("identity")
+    # solve() may return just representative angles or [] for both identities and contradictions.
+    # For a scalar equation with no parameters use the solution set in the stated domain.
+    scalar = len(variables) == 1 and all(eq.free_symbols <= set(variables) for eq in equations)
+    if scalar:
+        var = variables[0]
+        domain = domains[var]
+        roots = domain
+        for eq in equations:
+            roots = roots.intersect(sp.solveset(eq, var, domain=domain))
+        if roots is sp.S.EmptySet:
+            return []
+        if roots.has(sp.ConditionSet):
+            raise Unsupported("unresolved-roots")
+        if roots.is_finite_set is not True:
+            # SymPy leaves is_finite_set unknown on images of the integers.
+            # A nonconstant arithmetic progression in a union certifies infinity.
+            pieces = roots.args if isinstance(roots, sp.Union) else (roots,)
+            progression = any(isinstance(part, sp.ImageSet) and part.base_set == sp.S.Integers
+                              and part.lamda.expr.is_polynomial(*part.lamda.variables)
+                              and sp.degree(part.lamda.expr, part.lamda.variables[0]) == 1
+                              for part in pieces)
+            raise Unsupported("infinite-roots" if roots.is_finite_set is False or progression else "unresolved-roots")
+        if not isinstance(roots, (sp.FiniteSet, sp.Range)) or len(roots) > 256:
+            raise Unsupported("unresolved-roots")
+        key = (lambda value: float(value.evalf())) if domain.is_subset(sp.S.Reals) else sp.default_sort_key
+        found = [{var: value} for value in sorted(roots, key=key)]
+    else:
+        if any(f.has(*variables) for eq in equations for f in eq.atoms(sp.sin, sp.cos, sp.tan, sp.cot, sp.csc, sp.sec)):
+            raise Unsupported("unresolved-roots")
+        found = sp.solve(equations, variables, dict=True)
+        if not found and any(eq.free_symbols - set(variables) for eq in equations):
+            raise Unsupported("unresolved-roots")
+    checked = []
+    for solution in found:
+        allowed = [guard.subs(solution) for guard in guards]
+        conditional = False
+        for var, value in solution.items():
+            if value.has(sp.zoo, sp.nan, sp.oo, -sp.oo):
+                allowed.append(sp.S.false)
+            # A symbolic formula in parameters may require assumptions on those
+            # parameters. Never guess whether it satisfies an explicit interval.
+            if not value.free_symbols or domains[var] not in (sp.S.Reals, sp.S.Complexes):
+                member = domains[var].contains(value)
+                allowed.append(member)
+                if member is not sp.S.true:
+                    conditional = True
+        if sp.S.false in allowed:
+            continue
+        if conditional or any(test is not sp.S.true and (scalar or not test.free_symbols) for test in allowed):
+            raise Unsupported("unresolved-roots")
+        checked.append(solution)
+    return checked
+
+def rational_expression(node):
+    # Restrict this to ordinary algebra. A variable inside a limit, integral or sum
+    # may be bound, and its exclusions do not belong on the result.
+    kind = node["kind"]
+    if kind in ("number", "symbol", "constant"):
+        return True
+    if kind == "negate":
+        return rational_expression(node["operand"])
+    if kind in ("add", "subtract", "multiply", "divide"):
+        return rational_expression(node["left"]) and rational_expression(node["right"])
+    if kind == "power":
+        exponent = node["exponent"]
+        if exponent["kind"] == "negate":
+            exponent = exponent["operand"]
+        return (exponent["kind"] == "number" and isinstance(exponent["value"], int)
+                and exponent["value"] <= 32 and rational_expression(node["base"]))
+    return False
+
+def cancelled_points(builder, result):
+    # Only list exclusions that the simplified expression no longer shows.
+    # Keep them out of the LaTeX value used by other symbolic operations.
+    if not builder.guards or builder.decimals:
+        return {}
+    exclusions = []
+    for guard in builder.guards:
+        if not isinstance(guard, sp.Unequality) or len(guard.free_symbols) != 1:
+            continue
+        x, = guard.free_symbols
+        denominator = guard.lhs.as_numer_denom()[0]
+        if not denominator.is_polynomial(x) or sp.degree(denominator, x) not in (1, 2):
+            continue
+        for root in sp.roots(denominator, x):
+            if x.is_real and root.is_real is not True or x.is_positive and root.is_positive is not True:
+                continue
+            if result.subs(x, root).has(sp.zoo, sp.nan, sp.oo, -sp.oo):
+                continue
+            text = builder.latex(x) + r" \ne " + builder.latex(root)
+            if text not in exclusions:
+                exclusions.append(text)
+    return {"domain": r",\; ".join(exclusions)} if exclusions else {}
+
 def handle(request):
     builder = Builder(request.get("positive"), request.get("complex"))
     op = request["op"]
@@ -850,6 +998,7 @@ def handle(request):
         given = {builder.build(name): builder.build(each) for name, each in request.get("timeValues", [])}
         return value.subs(given, simultaneous=True) if given and builder.timed is not None else value
     if op == "solve":
+        builder.guards = []
         equations = []
         for each in exprs:
             if each["kind"] == "equation":
@@ -861,7 +1010,10 @@ def handle(request):
             variables = [name for name in variables if any(getattr(each, "has", lambda _: False)(name) for each in equations)]
             if not variables or len(variables) > len(equations):
                 raise Unsupported("unknowns")
-        found = sp.solve(equations, variables, dict=True)
+        found = within(5, lambda: solve_equations(builder, request, equations, variables))
+        # A root is written after an equality. Keep exact rationals and radicals
+        # even when a decimal occurred in the equation or its bounds.
+        builder.decimals = False
         solutions = []
         for solution in found:
             solutions.append([[builder.latex(name), builder.latex(simplified(solution[name]))] for name in variables if name in solution])
@@ -873,11 +1025,15 @@ def handle(request):
         modulus = found[0][1]
         residues = ", ".join(str(r) for r, _ in found)
         return {"latex": builder.latex(variables[0]) + r" \equiv " + residues + r" \pmod{" + str(modulus) + "}"}
+    if op == "simplify" and not request.get("modulus") and rational_expression(exprs[0]):
+        builder.guards = []
     value = built(exprs[0])
     if op in MATRIX_OPS:
         return matrix_op(builder, worked(value), op)
     if op == "equal":
         other = builder.build(exprs[1])
+        if value.has(sp.nan, sp.zoo) or other.has(sp.nan, sp.zoo):
+            raise Unsupported("undefined")
         difference = simplified(worked(value) - worked(other))
         if isinstance(difference, sp.MatrixBase):
             zero = all(cell == 0 for cell in difference)
@@ -936,7 +1092,7 @@ def handle(request):
         if isinstance(value, sp.MatrixBase):
             return {"latex": matrix_latex(builder, simplified(value)), "decimals": builder.decimals}
         result = simplified(value)
-        return dict({"latex": builder.latex(result), "decimals": builder.decimals}, **number_of(result))
+        return dict({"latex": builder.latex(result), "decimals": builder.decimals}, **number_of(result), **cancelled_points(builder, result))
     if op == "expand":
         if isinstance(value, sp.MatrixBase):
             return {"latex": builder.latex(value.applyfunc(sp.expand))}

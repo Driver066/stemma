@@ -4,7 +4,7 @@ import { stopSymbolic, symbolic } from '../../src/main/symbolic'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 import { evaluateMath, quantitiesIn } from '../../src/shared/formulas/calculate'
 import { definedFunctions, freeSymbols, inlineFunctions, matrixNames, readSymbolic, withValues } from '../../src/shared/symbolic'
-import { beforeSolved, complexLatex, givenBy, planSymbolic, sameMath, symbolDefinitions, timeDependent } from '../../src/shared/symbolicCommands'
+import { beforeSolved, complexLatex, givenBy, planEquality, planSymbolic, sameMath, symbolDefinitions, timeDependent } from '../../src/shared/symbolicCommands'
 
 /** A Python with SymPy, by its full path. */
 function sympyPython(): string {
@@ -134,6 +134,27 @@ describe('values put into math for SymPy', () => {
 describe('working out with SymPy what numbers cannot', () => {
   afterAll(() => stopSymbolic())
   const settings = { ...DEFAULT_SETTINGS, pythonPath: sympyPython() }
+  it('checks known symbolic values from a calculator without solving for a variable', async () => {
+    for (const input of ['\\gcd\\left(12,18\\right) = 6', '\\binom{5}{2} = 10', '17 \\bmod 5 = 2']) {
+      const check = planEquality(input)
+      expect(check).toBeTruthy()
+      expect(await symbolic(check!, settings)).toMatchObject({ ok: true, equal: true })
+      expect(await symbolic(planEquality(input.replace(/= .+$/, '= 9'))!, settings)).toMatchObject({ ok: true, equal: false })
+    }
+    expect(planEquality('\\binom{5}{2} = x')).toBeNull()
+    expect(planEquality('\\binom{5}{2} = 10\\,\\mathrm{kg}')).toBeNull()
+    expect(planEquality('\\binom{5}{2} > 10')).toBeNull()
+  })
+
+  it('does not return complex infinity or NaN for an undefined arithmetic operation', async () => {
+    for (const input of ['1/0', '0/0', '\\frac{1}{2-2}', '\\ln(0)']) {
+      const response = await symbolic({ op: 'simplify', exprs: readSymbolic(input).sides }, settings)
+      expect(response).toMatchObject({ ok: false, unsupported: 'undefined' })
+    }
+    const limit = await symbolic({ op: 'simplify', exprs: readSymbolic('\\lim_{x \\to \\infty} x^2').sides }, settings)
+    expect(limit).toMatchObject({ ok: true, latex: '\\infty' })
+  })
+
   /** What Work Out Result writes for `before`, the formula up to the cursor, with the math before it. */
   const workOut = async (before: string, earlier: string[] = []): Promise<string> => {
     const names = matrixNames([...earlier, before], true)
