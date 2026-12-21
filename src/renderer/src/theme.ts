@@ -80,9 +80,18 @@ function mark(): void {
   // Whether notes have a pattern behind them in this look (styles.css).
   const pattern = String(Boolean(theme['note-pattern']))
   if (root.notePattern !== pattern) root.notePattern = pattern
-  const stacks = fontStacks(getSettings().fonts, theme['font-prose'] ?? DEFAULT_PROSE_STACK, theme['font-mono'] ?? DEFAULT_MONO_STACK)
+  const { fonts, wenkaiBoldStroke } = getSettings()
+  const stacks = fontStacks(fonts, theme['font-prose'] ?? DEFAULT_PROSE_STACK, theme['font-mono'] ?? DEFAULT_MONO_STACK)
+  const stroke = `${wenkaiBoldStroke}em`
+  const heading = fonts.heading === 'text' ? fonts.cjk : fonts.heading
   const style = document.documentElement.style
-  for (const [name, value] of [['--font-prose', stacks.prose], ['--font-heading', stacks.heading], ['--font-mono', stacks.mono]] as const) {
+  for (const [name, value] of [
+    ['--font-prose', stacks.prose],
+    ['--font-heading', stacks.heading],
+    ['--font-mono', stacks.mono],
+    ['--wenkai-bold-stroke', fonts.cjk === 'wenkai' ? stroke : null],
+    ['--wenkai-heading-stroke', heading === 'wenkai' ? stroke : null]
+  ] as const) {
     if (value === null) style.removeProperty(name)
     else if (style.getPropertyValue(name) !== value) style.setProperty(name, value)
   }

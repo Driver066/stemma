@@ -1,6 +1,7 @@
 import { EditorState, Prec, StateEffect, StateField } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { Decoration, EditorView, keymap, WidgetType } from '@codemirror/view'
+import { markHan } from './boldHan'
 
 export interface InlineTitleOptions {
   /** Gives the title field its accessible name, which may change with the interface language. */
@@ -54,16 +55,17 @@ class TitleWidget extends WidgetType {
     block.className = 'cm-inline-title-block'
     const field = block.appendChild(document.createElement('div'))
     field.className = TITLE_CLASS
-    field.textContent = this.title
+    const revert = (): void => {
+      field.textContent = this.title
+      markHan(field, true)
+    }
+    revert()
     if (this.readOnly) return block
     field.contentEditable = 'plaintext-only'
     field.spellcheck = false
     field.setAttribute('role', 'textbox')
     this.options.label(field)
 
-    const revert = (): void => {
-      field.textContent = this.title
-    }
     const commit = (): void => {
       const title = (field.textContent ?? '').replace(/\s+/g, ' ').trim()
       if (title === '' || title === this.title) {

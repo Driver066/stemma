@@ -24,6 +24,7 @@ describe('normalizeSettings', () => {
       styleColors: { light: { 'h1-color': '#123456' }, dark: {} },
       latexColors: { light: {}, dark: { 'latex-math-command': '#123456' } },
       fonts: { latin: 'inter', cjk: 'wenkai', heading: 'smiley', code: 'fira-code' },
+      wenkaiBoldStroke: 0.032,
       fontSize: 18,
       noteWidth: 70,
       inlineTitle: false,
@@ -113,6 +114,18 @@ describe('normalizeSettings', () => {
       quickCaptureKey: 'Alt+Shift+K'
     }
     expect(normalizeSettings(settings)).toEqual(settings)
+  })
+
+  it('keeps the WenKai stroke in thousandths of an em, including zero and older settings', () => {
+    expect(normalizeSettings({ fonts: { cjk: 'wenkai' } }).wenkaiBoldStroke).toBe(0.025)
+    expect(normalizeSettings({ wenkaiBoldStroke: 0 }).wenkaiBoldStroke).toBe(0)
+    expect(normalizeSettings({ wenkaiBoldStroke: 0.0139 }).wenkaiBoldStroke).toBe(0.014)
+    expect(normalizeSettings({ wenkaiBoldStroke: -1 }).wenkaiBoldStroke).toBe(0)
+    expect(normalizeSettings({ wenkaiBoldStroke: 1 }).wenkaiBoldStroke).toBe(0.05)
+    const current = { ...DEFAULT_SETTINGS, wenkaiBoldStroke: 0.016 }
+    for (const wenkaiBoldStroke of [null, '0.02', NaN, Infinity]) {
+      expect(applyChange(current, { wenkaiBoldStroke })).toEqual(current)
+    }
   })
 
   it('keeps export profiles whole, with an id each, and one of them chosen', () => {

@@ -10806,6 +10806,10 @@ mark.links-match {
 .link-preview-body h5, .nb-markdown h5 { color: var(--h5-color, inherit); }
 .link-preview-body h6, .nb-markdown h6 { color: var(--h6-color, inherit); }
 
+.bold-han { -webkit-text-stroke-width: var(--wenkai-bold-stroke, 0); }
+.heading-han { -webkit-text-stroke-width: var(--wenkai-heading-stroke, 0); }
+
+.font-preview-text strong,
 .link-preview-body strong,
 .nb-markdown strong,
 .cm-table-preview strong {
@@ -10922,13 +10926,14 @@ mark.links-match {
   margin-top: auto;
 }
 
+.wenkai-stroke-slider { flex: 1; }
+
 /* A line of each font chosen, under the font settings. */
 .font-preview {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 14px 16px;
-  border-top: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
   user-select: none;
@@ -10943,7 +10948,7 @@ mark.links-match {
 
 .font-preview-text {
   font-family: var(--font-prose);
-  font-size: 15px;
+  font-size: var(--editor-font-size);
   line-height: 1.7;
 }
 

@@ -7,6 +7,7 @@ import { t, useLocale } from '../i18n'
 import { lastChapter, onRequest, rememberChapter, takeRequest, useManualChapters } from '../manual/manual'
 import type { ManualRequest } from '../manual/manual'
 import { renderNote } from '../print/renderNote'
+import { markRenderedBold } from '../editor/boldHan'
 
 /**
  * Stemma's manual: its chapters on the left, or what a search found in
@@ -122,6 +123,7 @@ export function ManualView({ onClose }: { onClose?(): void }) {
       if (heading) element.id = `manual-${heading.anchor}`
     })
     markWords(content, shown.marks)
+    markRenderedBold(content)
     const target = shown.anchor ? content.querySelector<HTMLElement>(`[id="manual-${CSS.escape(shown.anchor)}"]`) : null
     const mark = shown.marks.length > 0 ? content.querySelector<HTMLElement>('.manual-mark') : null
     // Below the heading, the section's first word searched for.

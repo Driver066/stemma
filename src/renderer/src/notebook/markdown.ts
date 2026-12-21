@@ -1,4 +1,5 @@
 import { calloutLook, defaultTitle } from '../editor/callouts'
+import { markRenderedBold } from '../editor/boldHan'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
 import { fillStructures } from '../chemistry/structurePictures'
 import { attachmentUrl } from '../../../shared/notebook'
@@ -22,10 +23,11 @@ export function renderMarkdown(text: string, notePath = '', attachments?: unknow
 }
 
 /**
- * Draws the structures of Markdown rendered by `renderMarkdown`: structure
- * files and SMILES blocks come as pictures without a source until then.
- * For the `ref` of the element the HTML is put in.
+ * Finishes a rendered cell in the DOM. Markdown cells use the note fonts.
+ * Structure files and SMILES blocks in cells and outputs need their pictures.
  */
 export function drawStructures(element: HTMLElement | null): void {
-  if (element) void fillStructures(element, fileVersion)
+  if (!element) return
+  if (element.classList.contains('nb-markdown')) markRenderedBold(element)
+  void fillStructures(element, fileVersion)
 }
