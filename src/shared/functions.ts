@@ -1,4 +1,6 @@
 import type { SyntaxNode, Tree } from '@lezer/common'
+import { javaTypeNodes } from './java'
+import { parser as javaParser } from '@lezer/java'
 import { parser as cppParser } from '@lezer/cpp'
 import { parser as pythonParser } from '@lezer/python'
 import { parseNotebook } from './notebook'
@@ -10,7 +12,7 @@ import { parseNotebook } from './notebook'
  * definition in C and C++.
  */
 
-export type FunctionLanguage = 'python' | 'c' | 'cpp'
+export type FunctionLanguage = 'python' | 'c' | 'cpp' | 'java'
 
 export interface FunctionEntry {
   /** The name alone, such as `area`. */
@@ -31,12 +33,15 @@ export interface FunctionEntry {
   /** In a notebook, the index of the cell, counted from 0. */
   cell?: number
   language: FunctionLanguage
+  parameterTypes?: string[]
+  isConstructor?: boolean
 }
 
 /** Files bigger than this are not read for functions: they are rarely written by hand. */
 export const MAX_FUNCTION_FILE_BYTES = 1_000_000
 
 const LANGUAGE_BY_EXTENSION: Record<string, FunctionLanguage | 'notebook'> = {
+  java: 'java',
   py: 'python',
   pyi: 'python',
   ipynb: 'notebook',
@@ -81,6 +86,7 @@ export function functionsOf(path: string, text: string): FunctionEntry[] {
   const source = functionSourceOf(path)
   if (source === null) return []
   if (source === 'notebook') return notebookFunctions(text)
+  if (source === 'java') return javaFunctions(text)
   return source === 'python' ? pythonFunctions(text) : cFunctions(text, source)
 }
 
@@ -185,6 +191,91 @@ export function cleanDoc(text: string): string {
 }
 
 // ---------------------------------------------------------------- C and C++
+
+const JAVA_MEMBERS = new Set(['MethodDeclaration', 'ConstructorDeclaration', 'CompactConstructorDeclaration'])
+
+function javaParameters(node: SyntaxNode, code: string): { type: string; name: string }[] {
+  const params = node.getChild('FormalParameters') ?? (node.name === 'CompactConstructorDeclaration' ? node.parent?.parent?.getChild('RecordHeader') : null)
+  const found: { type: string; name: string }[] = []
+  for (let param = params?.firstChild; param; param = param.nextSibling) {
+    const name = param.getChild('Definition') ?? param.getChild('VariableDeclarator')?.getChild('Definition')
+    if (!name) continue
+    const start = param.getChild('Modifiers')?.to ?? param.from
+    const type = (code.slice(start, name.from) + code.slice(name.to, param.to)).replace(/\s+/g, '')
+    found.push({ type, name: code.slice(name.from, name.to) })
+  }
+  return found
+}
+
+function javadoc(text: string): string {
+  const tick = String.fromCharCode(96)
+  // DocBody displays Examples as literal text. Keep inline Markdown out of that section.
+  return text.split(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi).map((part, index) => {
+    if (index % 2) {
+      const example = part.trim().replace(/^\{@(?:code|literal)\s+([\s\S]*)\}$/, '$1').trim()
+      return '\n\nExamples:\n' + example + '\n'
+    }
+    return part.replace(/\{@(?:code|literal)\s+([^}]+)\}/g, (_, body: string) => tick + body + tick)
+    .replace(/\{@link(?:plain)?\s+([^\s}]+)(?:\s+([^}]+))?\}/g,
+      (_, ref: string, label: string) => (label ? label + ' ' : '') + tick + ref.replace(/^#/, '') + tick)
+    .replace(/<p\s*\/?>/gi, '\n\n')
+  }).join('')
+}
+
+export function javaFunctions(code: string): FunctionEntry[] {
+  const lines = lineStarts(code)
+  const entries: FunctionEntry[] = []
+  const scope: string[] = []
+  javaParser.parse(code).iterate({
+    enter(ref) {
+      const node = ref.node
+      if (javaTypeNodes.has(node.name)) {
+        const name = node.getChild('Definition')
+        scope.push(name ? code.slice(name.from, name.to) : '')
+      }
+      if (!JAVA_MEMBERS.has(node.name)) return
+      const name = node.getChild('Definition')
+      if (!name) return
+      const written = code.slice(name.from, name.to)
+      const body = node.getChild('Block') ?? node.getChild('ConstructorBody')
+      const params = javaParameters(node, code)
+      let signature = oneLine(code.slice(node.from, body?.from ?? node.to)).replace(/;$/, '')
+      if (node.name === 'CompactConstructorDeclaration') signature += '(' + params.map((p) => p.type + ' ' + p.name).join(', ') + ')'
+      entries.push({
+        language: 'java', name: written, qualifiedName: [...scope, written].filter(Boolean).join('.'),
+        signature, parameterTypes: params.map((p) => p.type), isConstructor: node.name !== 'MethodDeclaration',
+        doc: javadoc(commentAbove(node, code)), line: lineOf(lines, name.from), span: spanOf(code, lines, node.from, node.to)
+      })
+      return false
+    },
+    leave(ref) {
+      if (javaTypeNodes.has(ref.name)) scope.pop()
+    }
+  })
+  return entries
+}
+
+/** Offer the missing comment above a member, preserving its indentation and annotations. */
+export function javaDocStub(code: string, pos: number): { from: number; insert: string; cursor: number } | null {
+  let node: SyntaxNode | null = javaParser.parse(code).resolveInner(pos, 1)
+  while (node && !JAVA_MEMBERS.has(node.name)) node = node.parent
+  if (!node || commentAbove(node, code)) return null
+  const from = code.lastIndexOf('\n', node.from - 1) + 1
+  const indent = code.slice(from, node.from)
+  if (indent.trim()) return null
+  const tags: string[] = []
+  for (const param of node.getChild('TypeParameters')?.getChildren('TypeParameter') ?? []) {
+    const name = param.getChild('Definition')
+    if (name) tags.push('@param <' + code.slice(name.from, name.to) + '>')
+  }
+  for (const param of javaParameters(node, code)) tags.push('@param ' + param.name)
+  if (node.name === 'MethodDeclaration' && !node.getChild('void')) tags.push('@return')
+  const errors = node.getChild('Throws')
+  if (errors) for (const name of code.slice(errors.from + 6, errors.to).split(',')) tags.push('@throws ' + name.trim())
+  const head = indent + '/**\n' + indent + ' * '
+  const insert = head + '\n' + tags.map((tag) => indent + ' * ' + tag + '\n').join('') + indent + ' */\n'
+  return { from, insert, cursor: from + head.length }
+}
 
 export function cFunctions(code: string, language: 'c' | 'cpp'): FunctionEntry[] {
   const tree: Tree = cppParser.parse(code)

@@ -126,7 +126,7 @@ export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelP
       for (const entry of file.functions) {
         if (!matchesFunction(entry, file.path, terms)) continue
         found.push({
-          key: `${file.path}\u0000${entry.cell ?? ''}\u0000${entry.line}\u0000${entry.qualifiedName}`,
+          key: `${file.path}\u0000${entry.cell ?? ''}\u0000${entry.line}\u0000${entry.qualifiedName}\u0000${entry.signature}`,
           path: file.path,
           entry,
           rank: rank(entry, terms),
@@ -290,7 +290,7 @@ export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelP
                   { label: t('ctx.documentation'), run: () => { setOpen(result.key); setSelected(result.key) } },
                   { label: t('ctx.call'), enabled: !!view, run: () => {
                     if (!view) return
-                    const call = entry.qualifiedName + '()'
+                    const call = (entry.isConstructor ? 'new ' + entry.qualifiedName.split('.').slice(0, -1).join('.') : entry.qualifiedName) + '()'
                     const { from, to } = view.state.selection.main
                     view.dispatch({ changes: { from, to, insert: call }, selection: { anchor: from + call.length - 1 }, userEvent: 'input' })
                     view.focus()

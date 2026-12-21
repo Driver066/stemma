@@ -2,6 +2,7 @@ import { DocInput, ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import type { EditorState, Text } from '@codemirror/state'
 import { NodeProp } from '@lezer/common'
 import type { SyntaxNode, Tree } from '@lezer/common'
+import { parser as javaParser } from '@lezer/java'
 import { parser as cppParser } from '@lezer/cpp'
 import { parser as pythonParser } from '@lezer/python'
 import { commentMasks, hasWords, makePiece } from '../../../shared/spell/prose'
@@ -138,18 +139,18 @@ export function notePieces(state: EditorState, checkComments = true): ProsePiece
 /** Kinds of nodes in Python and C++ that are comments. */
 const COMMENTS = new Set(['Comment', 'LineComment', 'BlockComment'])
 /** Kinds of nodes that name something in code: the words of these are not misspelled in its comments. */
-const NAMES = /Name$|Identifier$|^Identifier/
+const NAMES = /Name$|Identifier$|^Identifier|^Definition$/
 
 /** Read the same ranges as the highlighter, even inside a list or blockquote. */
 function fencedComments(doc: Text, fence: SyntaxNode, pieces: ProsePiece[]): void {
   const info = fence.getChild('CodeInfo')
   if (!info) return
   const language = codeLanguage(doc.sliceString(info.from, info.to))?.name
-  if (language !== 'python' && language !== 'cpp') return
+  if (language !== 'python' && language !== 'cpp' && language !== 'java') return
   const ranges = fence.getChildren('CodeText')
   if (!ranges.length) return
   // A notebook cell can be checked before the highlighter has loaded its parser.
-  const parser = language === 'python' ? pythonParser : cppParser
+  const parser = language === 'python' ? pythonParser : language === 'java' ? javaParser : cppParser
   const mounted = fence.prop(NodeProp.mounted)?.tree
   const base = ranges[0].from
   const tree = mounted?.type.name === parser.topNode.name && mounted.length === ranges[ranges.length - 1].to - base
@@ -159,14 +160,14 @@ function fencedComments(doc: Text, fence: SyntaxNode, pieces: ProsePiece[]): voi
 }
 
 /** The pieces of code to check: its comments, and in Python its docstrings, for spelling alone. */
-export function codePieces(state: EditorState, language: 'python' | 'cpp'): ProsePiece[] {
+export function codePieces(state: EditorState, language: 'python' | 'cpp' | 'java'): ProsePiece[] {
   const pieces: ProsePiece[] = []
   collectComments(state.doc, treeOf(state), language, 0, pieces)
   return pieces
 }
 
 /** Share names within one file, cell or fence, never with surrounding prose or other fences. */
-function collectComments(doc: Text, tree: Tree, language: 'python' | 'cpp', base: number, pieces: ProsePiece[]): void {
+function collectComments(doc: Text, tree: Tree, language: 'python' | 'cpp' | 'java', base: number, pieces: ProsePiece[]): void {
   const known = new Set<string>()
   // Comments that follow one another line by line are read as one.
   let run: { from: number; to: number } | null = null

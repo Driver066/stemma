@@ -183,6 +183,8 @@ function texSection(doc: Text, line: number): FocusRange {
 
 /** The nodes that are a function or class, in Python and C++. */
 const DEFINITIONS = new Set([
+  'MethodDeclaration', 'ConstructorDeclaration', 'CompactConstructorDeclaration',
+  'ClassDeclaration', 'InterfaceDeclaration', 'RecordDeclaration', 'EnumDeclaration',
   'FunctionDefinition',
   'ClassDefinition',
   'ClassSpecifier',
@@ -282,7 +284,7 @@ export function focusRange(state: EditorState, kind: FileKind, unit: FocusUnit, 
     return lines(doc, block.from, end)
   }
   if (kind === 'latex') return unit === 'section' ? trimEnd(doc, texSection(doc, line.number), line.number) : texBlock(doc, line.number)
-  if (kind === 'python' || kind === 'cpp') {
+  if (kind === 'python' || kind === 'cpp' || kind === 'java') {
     const definitions = isBlank(doc, line.number) ? definitionsAt(tree, head) : definitionsAt(tree, at)
     const chosen = unit === 'block' ? definitions[0] : definitions[definitions.length - 1]
     if (chosen) return trimEnd(doc, lines(doc, chosen.from, chosen.to), line.number)

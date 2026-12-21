@@ -189,7 +189,7 @@ function readField(
     const { text, last } = rest(match[3])
     return { section: 'raises', item: { name: match[2], text }, last }
   }
-  match = /^\s*[@\\]param(?:\[[a-z, ]+\])?\s+(\w+)\s*(.*)$/.exec(line)
+  match = /^\s*[@\\]param(?:\[[a-z, ]+\])?\s+(<[\p{ID_Continue}$]+>|[\p{ID_Continue}$]+)\s*(.*)$/u.exec(line)
   if (match) {
     const { text, last } = rest(match[2])
     return { section: 'params', item: { name: match[1], text }, last }

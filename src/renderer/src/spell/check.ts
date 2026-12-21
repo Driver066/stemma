@@ -6,7 +6,7 @@ import { harperConfig, lintTexts } from './harper'
 import { codePieces, notePieces } from './pieces'
 
 /** What the spelling and grammar check reads: a note or a notebook's text cell, or the comments of code. */
-export type SpellTarget = 'note' | 'python' | 'cpp'
+export type SpellTarget = 'note' | 'python' | 'cpp' | 'java'
 
 type SpellSettings = Pick<
   Settings,

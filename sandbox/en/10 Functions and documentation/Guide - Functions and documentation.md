@@ -1,6 +1,10 @@
 ## The function index
 
-The Functions page of the right sidebar lists the functions of the file in front or of the whole folder: Python, Jupyter notebooks, C and C++.
+The Functions page of the right sidebar lists the functions of the file in front or of the whole folder: Python, Java, Jupyter notebooks, C and C++.
+
+Open [[Lengths.java]] and compare both overloads in the list.
+
+Use `[[Lengths.java#Lengths.twice(double)]]` for the double overload. For a unique method, the shorter `[[Lengths.java#Lengths.twice]]` works too.
 
 > [!example] Try it
 > 1. Open [[geometry.py]] and select Functions in the right sidebar. Clear the search box and choose This file. The list shows only functions and methods defined in `geometry.py`, including `circle_area` and `triangle_area`.

@@ -8,6 +8,9 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] C++ functions %%opened vectors.hpp%%
 > Leave This file selected and open [[vectors.hpp]]. The list changes to show the functions in that file. Click `dot` to see the parameters and return value from its Doxygen comment. Then open [[use_vectors.cpp]].
 
+> [!exercise] Find a Java overload %%opened Lengths.java%%
+> Open [[Lengths.java]], search for twice in Functions and expand the double overload to see its formula. Return and hover over [[Lengths.java#Lengths.twice(double)]] to check its signature.
+
 > [!exercise] Pin a file while writing %%event functions:pin%%
 > Stay in this note. In Functions, clear the search box and click **Find a file to pin**, search for `geometry.py` and select it. Expand `circle_area` to find out which exception a negative radius raises. Click the pin to unpin the file.
 

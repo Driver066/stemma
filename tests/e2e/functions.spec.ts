@@ -58,6 +58,30 @@ const panel = () => page.locator('.function-panel')
 const search = () => panel().getByRole('searchbox', { name: 'Search functions' })
 const item = (name: string) => panel().locator(`.function-item[data-function="${name}"]`)
 
+test('lists overloads with their own Javadoc cards without a Java language server', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ codeCompletion: false }))
+  await write('Stats.java', [
+    'public class Stats {',
+    '    public int twice(int x) { return 2*x; }',
+    '    /** Double a length $2x$.',
+    '     * @param x length in metres',
+    '     * @return twice the length',
+    '     */',
+    '    public double twice(double x) { return 2*x; }',
+    '}'
+  ].join('\n'))
+  await treeItem('Stats.java').click()
+  await showPanel('functions')
+  await expect(item('Stats.twice')).toHaveCount(2)
+  await search().fill('metres')
+  await expect(item('Stats.twice')).toHaveCount(1)
+  await item('Stats.twice').click()
+  const card = item('Stats.twice').locator('.function-card')
+  await expect(card.locator('.function-card-signature')).toContainText('double twice(double x)')
+  await expect(card.locator('.katex')).toHaveCount(1)
+  await expect(card).toContainText('length in metres')
+})
+
 test('lists the functions of the folder, finds them by their docs, and shows a usage card', async () => {
   await write('mech/energy.py', PYTHON)
   await write('mech/fall.c', C)
@@ -202,7 +226,7 @@ test('lists the functions of the file being edited, as they are typed', async ()
   await treeItem('README.md').click()
   await expect(editor('README.md')).toBeVisible()
   await showPanel('functions')
-  await expect(panel()).toContainText('Open a Python, notebook, C or C++ file to list its functions.')
+  await expect(panel()).toContainText('Open a Python, Java, notebook, C or C++ file to list its functions.')
   await panel().getByRole('combobox', { name: 'Where to look' }).selectOption('folder')
 })
 

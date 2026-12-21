@@ -60,7 +60,7 @@ A link to a file that is not a note previews the file itself:
 | --- | --- |
 | A PDF | Scroll through the whole PDF from page 1 or start at a specific page with `[[slides.pdf#page=3]]`. Use `#pages=2-5` or `#page=2-5` for pages 2 through 5 only, or `#pages=2-2` for page 2 alone. Click the title to open the PDF at the linked starting page. |
 | A structure file (.cdxml, .cdx, .mol, .ket and others) | The structure, drawn |
-| A code file (.py, .c, .cpp, .tex, .txt, .json and others) | The code, colored and with line numbers; a click edits it there. `[[hw.py#area]]` shows only the function `area` (a method is `Class.method`), and `[[hw.py#L10-L20]]` only lines 10 to 20; the title opens the file there |
+| A code file (.py, .java, .c, .cpp, .tex, .txt, .json and others) | The code, colored and with line numbers; a click edits it there. `[[Lengths.java#Lengths.twice(double)]]` selects a Java overload by parameter type. `[[hw.py#area]]` shows only the function `area` (a method is `Class.method`), and `[[hw.py#L10-L20]]` only lines 10 to 20; the title opens the file there |
 | A Jupyter notebook | The cells and their outputs, plots too. `#cell=3` shows only the third cell, and `#name` the cell that defines that function |
 | A picture | The picture |
 

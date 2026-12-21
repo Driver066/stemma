@@ -2,7 +2,7 @@
 
 ## The function list
 
-The Functions view of the right sidebar lists functions (Python, Jupyter notebooks, C, C++):
+The Functions view of the right sidebar lists functions (Python, Java, Jupyter notebooks, C, C++):
 
 - Choose This file to list only the functions and methods defined in the active file. The list updates when you switch files.
 - Choose All files to browse the whole folder. With the search box empty, functions are grouped by file. When you search, each result shows its file name.
@@ -17,6 +17,12 @@ If you’re already writing, click **Find a file to pin** beside the pin. Search
 The documentation it reads: Python docstrings in the Google, NumPy and reStructuredText styles, and Doxygen or Javadoc style comments (`/** ... */`) in C and C++.
 
 Separate search words with spaces to find functions that match all of them in any order. The list highlights matches in names, signatures, documentation and file paths. For a match deep in a description or example, the list shows the surrounding text.
+
+## Java methods and overloads
+
+Java methods, constructors and nested types are indexed locally, even without a language server. Right-click an undocumented method and choose **Insert Javadoc for Method**. The template lists type parameters, arguments, the return value and declared exceptions. Cards show `@param`, `@return`, `@throws`, inline code and math.
+
+Use `[[Lengths.java#Lengths.twice(double)]]` for the double overload. For a unique method, the shorter `[[Lengths.java#Lengths.twice]]` works too.
 
 ## Edit a Python docstring
 

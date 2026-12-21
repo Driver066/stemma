@@ -201,7 +201,7 @@ For long writing, focus mode leaves the part you are writing as it is and dims t
   - **Block** (the default): a paragraph, a heading, a block of math (`$$ … $$`), a code block, a table, a whole callout or quote; in a list, the item at the cursor with the items indented under it.
   - **Section**: everything under the cursor's heading, with the smaller headings below it; the text before the first heading is a section of its own.
 - In a LaTeX file a block is a paragraph (between blank lines), grown to hold the whole of any environment it starts or ends, such as `\begin{equation}`; sections follow `\section`, `\subsection` and the like.
-- In a Python, C or C++ file a block is the function or class the cursor is in (the innermost, with its decorators or `template` line), and a section the outermost class or function. Outside any, a block is the lines without a blank line between them, and a section the code between the definitions before and after it.
+- In a Python, Java, C or C++ file a block is the function or class the cursor is in (the innermost, with its decorators or `template` line), and a section the outermost class or function. Outside any, a block is the lines without a blank line between them, and a section the code between the definitions before and after it.
 - **Typewriter scrolling**: turned on in View > Typewriter Scrolling or in the settings, it keeps the line you are typing on in the middle of the editor in focus mode. Clicking somewhere does not make the text jump.
 - All three are in Settings > Editor > Focus mode, and every window and tab shares them. Notebooks, link previews and the scratchpad are not dimmed.
 

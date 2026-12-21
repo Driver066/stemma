@@ -28,6 +28,7 @@ import type { TableChange } from '../../../shared/tableFormat'
 import { getLocale, t } from '../i18n'
 import { docsNameAt, lookUpName } from '../languageCommands'
 import { createChannel } from '../events'
+import { javaDocStub } from '../../../shared/functions'
 import { docTarget } from './docstring'
 import type { DocTarget } from './docstring'
 import { pageCommands } from '../pageCommands'
@@ -466,6 +467,12 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   if (name) {
     menu.item(t('editorMenu.lookUp', { name: shortName(name) }), command('docs-lookup'))
   }
+  if (kind === 'java' && !state.readOnly && javaDocStub(state.doc.toString(), state.selection.main.head)) {
+    menu.item(t('java.docStub'), edit(view, (now) => {
+      const stub = javaDocStub(now.doc.toString(), now.selection.main.head)
+      return stub ? { changes: { from: stub.from, insert: stub.insert }, selection: { anchor: stub.cursor }, userEvent: 'input' } : null
+    }))
+  }
   if (kind === 'python') {
     docItem(menu, view)
     menu.item(t(state.selection.main.empty ? 'editorMenu.runLine' : 'editorMenu.runSelection'), command('lang:run-selection'))
@@ -618,7 +625,7 @@ function spelling(menu: Menu, view: EditorView): void {
 /** The menu for a right-click in the editor, with what its items do. */
 export function editorMenu(target: EditorMenuTarget): { items: ContextMenuItem[]; choose(id: string | null): void } {
   const menu = new Menu()
-  if (!target.beside && (target.kind === 'markdown' || target.kind === 'python' || target.kind === 'cpp')) spelling(menu, target.view)
+  if (!target.beside && (target.kind === 'markdown' || target.kind === 'python' || target.kind === 'cpp' || target.kind === 'java')) spelling(menu, target.view)
   if (target.beside && isProse(target.kind)) viewChoices(menu, target)
   else if (target.kind === 'markdown') noteMenu(menu, target)
   else if (target.kind === 'python' || target.kind === 'cpp' || target.kind === 'java') codeMenu(menu, target)

@@ -2,7 +2,7 @@
 
 ## 函数列表
 
-右侧栏的「函数」页列出函数（Python、Jupyter 笔记本、C、C++）：
+右侧栏的「函数」页列出函数（Python、Java、Jupyter 笔记本、C、C++）：
 
 - 选「当前文件」只列出当前文件中定义的函数和方法。切换文件时，列表也会更新。
 - 选「所有文件」可以查看整个文件夹里的函数。搜索框为空时，函数按文件分组。输入关键词后，每条结果都会标出文件名。
@@ -17,6 +17,12 @@
 能读的文档格式：Google、NumPy、reStructuredText 风格的 Python docstring，以及 C/C++ 的 Doxygen 或 Javadoc 风格注释（`/** ... */`）。
 
 用空格分隔多个关键词，可以找到同时包含这些词的函数，顺序不限。列表会高亮函数名、签名、文档和文件路径中匹配的文字。关键词出现在较长的说明或示例里时，列表会直接显示相关片段。
+
+## Java 方法与重载
+
+Java 的方法、构造器和嵌套类型直接从源码提取，无需安装语言服务。右键点一个还没有注释的方法，选「为方法插入 Javadoc」，会根据签名列出类型参数、参数、返回值和异常。用法卡片会显示 `@param`、`@return`、`@throws`、行内代码和公式。
+
+用 `[[Lengths.java#Lengths.twice(double)]]` 引用 double 版本。没有重载时也可以写 `[[Lengths.java#Lengths.twice]]`。
 
 ## 编辑 Python docstring
 
