@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { tabsThatFit } from '../../src/renderer/src/panels/tabLayout'
 import {
   ALL_PANELS,
   DEFAULT_PANEL_LAYOUT,
@@ -46,6 +47,25 @@ describe('the default arrangement of the side bars', () => {
   it('is what settings without an arrangement get', () => {
     expect(normalizeSettings({}).panelLayout).toEqual(DEFAULT_PANEL_LAYOUT)
     expect(DEFAULT_SETTINGS.panelLayout).toEqual(DEFAULT_PANEL_LAYOUT)
+  })
+})
+
+describe('fitting sidebar tabs on one line', () => {
+  it('reserves the last slot for the list only when the whole row cannot fit', () => {
+    const panels = ['files', 'outline', 'links'] as const
+    expect(tabsThatFit([], 100)).toBe(0)
+    expect(tabsThatFit(panels, 19)).toBe(0)
+    expect(tabsThatFit(panels, 38)).toBe(1)
+    expect(tabsThatFit(panels, 56.9)).toBe(1)
+    expect(tabsThatFit(panels, 57)).toBe(3)
+  })
+
+  it('counts dividers between visible kinds, including repeated changes of kind', () => {
+    const panels = ['files', 'constants', 'outline', 'draft-code'] as const
+    expect(tabsThatFit(panels, 63)).toBe(1)
+    expect(tabsThatFit(panels, 64)).toBe(2)
+    expect(tabsThatFit(panels, 90)).toBe(3)
+    expect(tabsThatFit(panels, 97)).toBe(4)
   })
 })
 

@@ -361,7 +361,8 @@ test('keeps a problem copied from a note in the Markdown draft, works out its ma
 
 test('a table cell being edited in the Markdown draft has the draft\'s menu and takes changed settings', async () => {
   await page.getByRole('button', { name: 'Show right sidebar' }).click()
-  await bar().getByRole('tab', { name: 'Markdown Draft' }).click()
+  await bar().getByRole('button', { name: 'More sidebar tabs' }).click()
+  await bar().getByRole('menuitemradio', { name: 'Markdown Draft' }).click()
   const draft = bar().locator('.draft-markdown')
   await draft.locator('.cm-content').click()
   // In one piece, past the keys that line up a table being typed.

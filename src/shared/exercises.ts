@@ -91,6 +91,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'settings:latex-color',
   'settings:wenkai-stroke',
   'panels:reset',
+  'panels:overflow',
   'format-bar:reset',
   /** The preview of the formula a reference such as `\eqref{…}` names. */
   'equation-preview',

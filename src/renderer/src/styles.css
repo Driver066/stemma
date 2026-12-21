@@ -1006,25 +1006,74 @@ body.resizing-sidebar * {
   flex: 1;
   min-width: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0;
   min-height: 26px;
 }
 
-/* Narrower than other icon buttons, and without gaps, so that the right bar's tabs fit on one line at its usual width. */
+/* tabLayout.ts shares the widths of the buttons and dividers with the fit calculation. */
 .side-tab {
   position: relative;
+  flex: none;
+}
+
+.side-tab-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
   width: 19px;
+  height: 26px;
 }
 
 /* A thin line between the kinds of panel: finding the way, resources, drafts. */
 .side-tab-divider {
   flex: none;
-  width: 1px;
   height: 16px;
-  margin: 0 3px;
-  background: var(--border);
+  background: linear-gradient(var(--border), var(--border)) center / 1px 100% no-repeat;
+}
+
+.side-tab-more {
+  margin-left: auto;
+}
+
+/* The button is the popover's implicit anchor. Keep the list inside the
+   window even when the left bar is narrower than the list. */
+.side-tab-menu {
+  --menu-width: 210px;
+  position: fixed;
+  position-anchor: auto;
+  inset: auto;
+  top: anchor(bottom);
+  left: max(6px, calc(anchor(right) - var(--menu-width)));
+  width: var(--menu-width);
+  max-height: calc(100vh - var(--title-bar-height) - 58px);
+  overflow: auto;
+  margin: 4px 0 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.side-tab-item {
+  display: flex;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  color: var(--text);
+  text-align: left;
+}
+
+.side-tab-name {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* Where a dragged tab would go. */
@@ -1068,7 +1117,9 @@ body.resizing-sidebar * {
   color: var(--text-muted);
 }
 
-.sidebar-tabs .icon-button[aria-selected='true'] {
+.sidebar-tabs .icon-button[aria-selected='true'],
+.side-tab-more[data-active],
+.side-tab-item[aria-checked='true'] {
   background: var(--active);
   color: var(--accent);
 }
@@ -8235,11 +8286,7 @@ mark.links-match {
 }
 
 /* A tab whose draft holds something has a dot. */
-.draft-tab {
-  position: relative;
-}
-
-.draft-tab[data-filled]::after {
+[data-draft][data-filled] > .side-tab-icon::after {
   content: '';
   position: absolute;
   right: 3px;

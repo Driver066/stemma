@@ -206,7 +206,8 @@ test('draws in the scratchpad and puts the drawing into the note in front', asyn
 
   await page.getByRole('button', { name: 'Show right sidebar' }).click()
   const bar = page.locator('.drafts')
-  await bar.getByRole('tab', { name: 'Drawing Board' }).click()
+  await bar.getByRole('button', { name: 'More sidebar tabs' }).click()
+  await bar.getByRole('menuitemradio', { name: 'Drawing Board' }).click()
   await drawRectangle(bar.locator('.draft-drawing-board'), { x: 0, y: 60 })
   await expect(bar.locator('.draft-clear')).toHaveAttribute('data-filled', 'true', { timeout: 10_000 })
 

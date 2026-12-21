@@ -1,4 +1,4 @@
-Each exercise says "To do" beside its title; once you have done what it asks, that turns into "✓ Done". The drafts are the tabs right of the thin line in the right sidebar. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt.
+Each exercise starts with "To do" beside its title and changes to "✓ Done" once you finish it. Drafts are in the right sidebar by default. Look under **…** for tabs that do not fit. The keys are a Mac's. On Windows and Linux use Ctrl for Cmd and Alt for Opt.
 
 ## Opening and switching
 
@@ -46,3 +46,6 @@ Problem: a block of mass $m = 2\,\mathrm{kg}$ slides from rest down a smooth slo
 
 > [!exercise] Restore the default layout %%event panels:reset%%
 > Press Cmd+, and open Settings > Appearance > Sidebar tabs. If the default layout is already in use, move Functions to the left first. Click Restore Default Layout to restore the positions and visibility of all tabs.
+
+> [!exercise] Choose a tab from the overflow list %%event panels:overflow%%
+> Choose View > Formulas. If **…** is missing, drag the left edge of the right sidebar to the right to make the bar narrower. Click **…** and choose any tab in the list. Each tab remembers its width, so **…** may disappear when you switch.

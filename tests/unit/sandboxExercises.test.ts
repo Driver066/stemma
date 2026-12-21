@@ -505,6 +505,8 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(panels.check(9, { events: ['panel-hidden:functions'] })).toBe(true)
     expect(panels.check(10, { commands: [{ id: 'settings', file: null }] })).toBe(false)
     expect(panels.check(10, { events: ['panels:reset'] })).toBe(true)
+    expect(panels.check(11, { events: ['panel:draft-markdown'] })).toBe(false)
+    expect(panels.check(11, { events: ['panels:overflow'] })).toBe(true)
     const palette = await practice('23')
     const commands = [{ id: 'command-palette', file: 'other.md' }]
     expect(palette.check(5, { commands, opened: ['cmd_demo.py'] })).toBe(false)
