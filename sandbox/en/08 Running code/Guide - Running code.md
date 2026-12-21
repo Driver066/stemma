@@ -44,7 +44,7 @@ Python and C++ files are completed as you type:
 - Open `greet.py`, add `import math` at the end, press Enter, then type `math.sq`: `sqrt` is suggested, and typing `(` shows its parameters.
 - The highlighted suggestion's signature and documentation show beside the list.
 - A name is found by the starts of its words: in `greet.py`, `pri` finds `print`, and for a function `kinetic_energy`, typing `ke` finds it. The suggestion you picked last after the same letters comes first next time.
-- In `stats.cpp`, try `std::sqrt(var)`. Point at `sqrt` for its signature, then at `var` for its type and definition location. Open **Details** for the declaration. The `0` here is the initial value.
+- In `stats.cpp`, try `std::sqrt(var)`. Point at `sqrt` for its signature, then at `var` for its type and definition location. Open **Details** for the declaration. The `0` here is the initial value. Click **Collapse** in the same spot.
 - With numpy installed, `np.lins` suggests `linspace`.
 
 Python uses pyright, which comes with the app; C and C++ need clangd (on a Mac it comes with the Xcode command line tools; on Debian or Ubuntu, `sudo apt install clangd`). Without a language server, the editor suggests built-ins, keywords and the names in the file.

@@ -5,6 +5,53 @@ import { chooseFromNextMenu, editor, modifier, page, treeItem, useWorkspace, wor
 
 useWorkspace()
 
+test('keeps Details under the pointer with and without a diagnostic on the call', async () => {
+  test.setTimeout(60000)
+  const file = 'motion.py'
+  await fs.writeFile(path.join(workspace, file), [
+    '# pyright: strict',
+    'def energy(mass: float, speed: float) -> float:',
+    '    """Compute the kinetic energy.',
+    '',
+    '    Measure mass in kilograms and speed in metres per second.',
+    '',
+    '    The result is in joules.',
+    '    """',
+    '    return mass * speed ** 2 / 2',
+    '\n'.repeat(12),
+    'energy(2, 3)',
+    'energy()',
+    '\n'.repeat(25)
+  ].join('\n'))
+  await treeItem(file).click()
+  const pane = editor(file)
+  await expect(pane.locator('.cm-lintRange').filter({ hasText: 'energy()' })).toBeVisible({ timeout: 40000 })
+  const tip = pane.locator('.cm-tooltip-hover')
+  const toggle = tip.locator('.cm-hover-toggle')
+  for (const call of ['energy(2, 3)', 'energy()']) {
+    const name = pane.locator('.cm-line', { hasText: call }).getByText('energy', { exact: true })
+    await name.evaluate((el, checked) => {
+      const target = checked ? window.innerHeight - 140 : 200
+      el.closest('.cm-scroller')!.scrollTop += el.getBoundingClientRect().top - target
+    }, call === 'energy()')
+    await name.hover()
+    await expect(toggle).toBeInViewport()
+    await expect(tip.locator('.cm-code-definition-link')).toBeVisible()
+    await expect(tip.locator('.check-card')).toHaveCount(call === 'energy()' ? 1 : 0)
+    const box = (await toggle.boundingBox())!
+    const x = box.x + box.width / 2, y = box.y + box.height / 2
+    await page.mouse.click(x, y)
+    await expect(tip.locator('.cm-hover-details')).toContainText('joules')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await expect.poll(() => toggle.evaluate((el, point) => el.contains(document.elementFromPoint(point.x, point.y)), { x, y })).toBe(true)
+    await page.mouse.move(x + 1, y)
+    await page.mouse.click(x, y)
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await page.mouse.move(5, 5)
+    await expect(tip).toHaveCount(0)
+  }
+})
+
 test('keeps the hover in its split pane, highlights the name and dismisses it with Escape', async () => {
   test.setTimeout(60000)
   const file = 'energy.py'

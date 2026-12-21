@@ -1,4 +1,6 @@
+import type { EditorView } from '@codemirror/view'
 import { t } from '../i18n'
+import { keepDisclosure } from './hoverLayout'
 import { clangSignature, pythonSignature } from './hoverSignature'
 import { highlightCpp, highlightPython } from './staticHighlight'
 
@@ -56,7 +58,7 @@ function summaryOf(body: HTMLElement): Summary | null {
 }
 
 /** The compact card reuses the server's rendered Markdown, including the fallback and details. */
-export function renderCodeHover(dom: HTMLElement, html: string): void {
+export function renderCodeHover(view: EditorView, dom: HTMLElement, html: string): void {
   const body = document.createElement('div')
   body.innerHTML = html
   const info = summaryOf(body)
@@ -97,7 +99,10 @@ export function renderCodeHover(dom: HTMLElement, html: string): void {
       dom.classList.toggle('cm-hover-expanded', open)
     }
     expand(false)
-    toggle.addEventListener('click', () => expand(!!body.hidden))
+    toggle.addEventListener('click', () => {
+      keepDisclosure(view, toggle)
+      expand(!!body.hidden)
+    })
     dom.append(toggle, body)
   }
 }

@@ -7,7 +7,7 @@ Stemma checks your working as you write it: steps whose two sides are not equal,
 In a chain `a = b = c = d`, the first `=` states something and each `=` after it is a step. Stemma puts random values in for the symbols, positive and negative, and sees whether the two sides of each step agree. What was written earlier as `x = …` is put in, so later working can use earlier results. By default that is what the same section wrote (the same heading, the headings above it, and what comes before the first heading); Values to use under Settings > Math can make it the whole note.
 
 - Display math gets a bar on the left. Inline math gets a light tint and a wavy underline. Red means a mistake and orange means the step needs an extra condition.
-- In Live Preview, hover over the marked formula to see why, including the values that made the two sides differ.
+- In Live Preview, hover over the marked formula to see why, including the values that made the two sides differ. If several steps in one formula are marked, the card lists them in order. Scroll inside the card to see any steps that don't fit.
 - Click **Ignore** on the card to skip the formula. Stemma adds `%%nocheck%%`. The same card is available over the underlined source.
 - For real $x$, the last step of $y = \sqrt{x^2} = x$ gets an orange mark. It holds for $x \ge 0$. Click Assume positive to add the stronger condition $x > 0$ to the problem’s givens.
 - With SymPy installed, a step is checked exactly with SymPy before it is marked as unequal, and what SymPy proves equal is not marked.
@@ -119,7 +119,7 @@ What is not:
 Fixing:
 
 - Hover over an underline. A red Spelling icon or blue Grammar icon identifies the check. The explanation follows the interface language both here and in the Problems panel. The original word and suggestions stay in English.
-- A single suggestion shows the original and the proposed change. For several suggestions, compare them in context and click the row you want. The first three appear at once. Click **More suggestions** to see the rest.
+- A single suggestion shows the original and the proposed change. For several suggestions, compare them in context and click the row you want. The first three appear at once. Click **More suggestions** to see the fourth in place of the button. Scroll inside the card for any further suggestions.
 - With the editor focused, use ↑ and ↓ to select a row, Enter to apply it or Esc to close the card. Spelling cards also offer **Add to dictionary** and grammar cards offer **Turn off this kind**.
 - Right-click a marked word: its suggestions come first in the menu (up to six), then Add "…" to Dictionary or Turn Off Suggestions Like This.
 
