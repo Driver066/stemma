@@ -378,6 +378,7 @@ describe('working out with SymPy', () => {
     return tidyLatex(answer.latex ?? '')
   }
 
+  // The first request includes starting Python and importing SymPy.
   it('retains holes after cancellation without restricting a bound variable or duplicating a pole', async () => {
     const simplify = (source: string) => ask({ op: 'simplify', exprs: [side(source)] })
     expect(await simplify('\\frac{x^2-1}{x-1}')).toMatchObject({ ok: true, latex: 'x + 1', domain: 'x \\ne 1' })
@@ -385,7 +386,7 @@ describe('working out with SymPy', () => {
     expect(await simplify('\\frac{x-1}{x^2-1}')).toMatchObject({ ok: true, domain: 'x \\ne 1' })
     expect(await simplify('1/(x+1)')).not.toHaveProperty('domain')
     expect(await simplify('\\lim_{x\\to0}\\frac{\\sin x}{x}')).toMatchObject({ ok: true, latex: '1' })
-  })
+  }, 60_000)
 
   it('simplifies, expands, factors and works out derivatives and integrals exactly', async () => {
     expect(await latex({ op: 'simplify', exprs: [side('\\cosh^2 x - \\sinh^2 x')] })).toBe('1')
