@@ -66,6 +66,7 @@ import {
   resizeTerminal,
   writeTerminal
 } from './terminal'
+import { installJavaServer, setJavaCache } from './javaServer'
 import { findServer, forgetServers, sendToServer, startServer, stopServer, stopServers } from './languageServers'
 import type { ServerStatus } from '../shared/languageServer'
 import { watchWorkspace } from './watcher'
@@ -157,6 +158,7 @@ const exportPages = new Map<number, string>()
 /** The window that was in front last. */
 let lastFocused: WindowState | null = null
 let quitting = false
+setJavaCache(path.join(app.getPath('userData'), 'java-tools'))
 let settings: Settings = DEFAULT_SETTINGS
 let snippetStore: SnippetStore | null = null
 /** The links between notes, for each folder a window shows, since each keeps the notes of one folder. */
@@ -240,6 +242,8 @@ async function changeSettings(change: unknown): Promise<Settings> {
   settings = applyChange(settings, change)
   const stored = settings
   // A server reads these when it starts, so it starts again with the new ones.
+  if (stored.javaHome !== before.javaHome || stored.javaClasspath !== before.javaClasspath ||
+      stored.javaServerPath !== before.javaServerPath || stored.javaRuntimeHome !== before.javaRuntimeHome) stopServer('java')
   if (stored.pythonPath !== before.pythonPath) stopServer('python')
   if (stored.cppFlags !== before.cppFlags || stored.cFlags !== before.cFlags) stopServer('cpp')
   if (stored.autoImport !== before.autoImport) stopServers()
@@ -1332,8 +1336,12 @@ function registerIpc(): void {
       }
     })
   })
+  ipcMain.handle(IPC.javaInstall, async () => {
+    await installJavaServer(settings, await environment(), (url, signal) => net.fetch(url, { signal }))
+    stopServer('java')
+  })
   ipcMain.handle(IPC.lspStart, (event, language: unknown): Promise<ServerStatus> => {
-    if (language !== 'python' && language !== 'cpp') return Promise.resolve({ available: false, missing: '' })
+    if (language !== 'python' && language !== 'cpp' && language !== 'java') return Promise.resolve({ available: false, missing: '' })
     const root = rootOf(event.sender)
     if (root === null) return Promise.resolve({ available: false, missing: '' })
     const page = event.sender
@@ -1349,10 +1357,10 @@ function registerIpc(): void {
     })
   })
   ipcMain.handle(IPC.lspFind, (_event, language: unknown) =>
-    language === 'python' || language === 'cpp' ? findServer(language) : null
+    language === 'python' || language === 'cpp' || language === 'java' ? findServer(language, settings) : null
   )
   ipcMain.on(IPC.lspSend, (event, language: unknown, message: unknown) => {
-    if ((language === 'python' || language === 'cpp') && typeof message === 'string') sendToServer(event.sender.id, language, message)
+    if ((language === 'python' || language === 'cpp' || language === 'java') && typeof message === 'string') sendToServer(event.sender.id, language, message)
   })
   ipcMain.on(IPC.terminalAck, (_event, id: unknown, length: unknown) => {
     if (typeof id === 'number' && typeof length === 'number') acknowledgeTerminal(id, length)

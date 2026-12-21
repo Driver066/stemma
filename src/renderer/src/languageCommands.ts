@@ -321,7 +321,7 @@ function commandChange(state: EditorState, command: typeof toggleComment): Trans
   return tr ? { changes: tr.changes, selection: tr.selection, effects: tr.effects, scrollIntoView: tr.scrollIntoView } : null
 }
 
-async function formatFile(path: string, language: 'python' | 'cpp', quiet = false): Promise<void> {
+async function formatFile(path: string, language: 'python' | 'cpp' | 'java', quiet = false): Promise<void> {
   const text = documentText(path)
   if (text === null) return
   const formatted = await formatWith(language, text, path, quiet)
@@ -339,12 +339,17 @@ async function formatFile(path: string, language: 'python' | 'cpp', quiet = fals
  * .clang-format. Quietly, a formatter that is not installed says nothing.
  */
 async function formatWith(
-  language: 'python' | 'cpp',
+  language: 'python' | 'cpp' | 'java',
   text: string,
   path: string,
   quiet: boolean
 ): Promise<{ text: string; tool: string } | null> {
   try {
+    if (language === 'java') {
+      const result = await (await import('./editor/javaFormatting')).formatJava(path, text)
+      if (result === null && !quiet) notices.publish(t('java.serverMissing'))
+      return result === null ? null : { text: result, tool: 'JDT LS' }
+    }
     const result = await window.stemma.code.format(language, text, path)
     if (result.ok) return result
     if (result.tool === null) {
@@ -410,7 +415,7 @@ async function formatBlock(path: string): Promise<void> {
 export function formatCodeIn(path: string | null): void {
   if (path === null) return
   const kind = fileKind(path)
-  if (kind === 'python' || kind === 'cpp') void formatFile(path, kind)
+  if (kind === 'python' || kind === 'cpp' || kind === 'java') void formatFile(path, kind)
   else if (kind === 'markdown') void formatBlock(path)
   else toasts.publish(t('format.notCode'))
 }
@@ -422,7 +427,7 @@ export function formatCodeIn(path: string | null): void {
 export async function beforeSave(path: string): Promise<void> {
   const kind = fileKind(path)
   const settings = getSettings()
-  if ((kind === 'python' || kind === 'cpp') && settings.formatOnSave) await formatFile(path, kind, true)
+  if ((kind === 'python' || kind === 'cpp' || kind === 'java') && settings.formatOnSave) await formatFile(path, kind, true)
   if (kind === 'markdown' && settings.cjkSpacingOnSave) editDocument(path, (state) => cjkSpacingChange(state, true))
 }
 
@@ -674,7 +679,7 @@ async function run(command: string, target: CommandTarget): Promise<void> {
       return
     }
     case 'format':
-      if (language === 'python' || language === 'cpp' || language === 'c') await formatFile(path, language === 'c' ? 'cpp' : language)
+      if (language === 'python' || language === 'java' || language === 'cpp' || language === 'c') await formatFile(path, language === 'c' ? 'cpp' : language)
       return
     case 'run-terminal': {
       const commandLine = await terminalCommand(path)

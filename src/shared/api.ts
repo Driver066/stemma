@@ -468,6 +468,7 @@ export interface StemmaApi {
     onChange(listener: (snippets: UserSnippets) => void): () => void
   }
   languageServer: {
+    installJava(): Promise<void>
     /** Starts the language server for a language in the open folder, unless it runs already. */
     start(language: ServerLanguage): Promise<ServerStatus>
     /** Where the server program for a language is, or null if it is not there. Starts nothing. */
@@ -845,6 +846,7 @@ export const IPC = {
   terminalResize: 'terminal:resize',
   terminalKill: 'terminal:kill',
   terminalAck: 'terminal:ack',
+  javaInstall: 'java:install',
   lspStart: 'lsp:start',
   lspFind: 'lsp:find',
   lspSend: 'lsp:send',

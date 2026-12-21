@@ -29,6 +29,7 @@
 
 ![输入 np.linsp 后提示 NumPy 的 linspace，列表旁边显示它的签名](../images/zh-CN/completion.png)
 
+- 在「设置 > 运行」安装 **Eclipse JDT LS**，可用 Java 补全、导入、诊断、F12 和格式化。
 - Python 由 **pyright**（随应用附带）、C 和 C++ 由 **clangd** 提供补全、函数签名、输入参数时的提示，以及鼠标悬停时的文档。NumPy 这类装好的库也能补全。
 - 按单词开头匹配（`lsp` 找到 `linspace`，`ke` 找到 `kinetic_energy`），上次选过的排在前面。
 - 选中一个还没导入的模块里的名字，会自动在顶部加上 `import` 或 `#include`。

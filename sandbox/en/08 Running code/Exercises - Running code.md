@@ -42,6 +42,9 @@ for k in range(1, 4):
 
 ## Formatting code
 
+> [!exercise] Format a Java file %%did format-code in Main.java%%
+> Install the Java language tools under Settings > Run, then open [[Main.java]]. Remove the spaces around the equals sign and press Opt+Shift+F. On `twice`, press F12 to visit [[Stats.java]].
+
 > [!exercise] Format a Python file %%did format-code in messy_format.py%% %%file messy_format.py re /def kinetic_energy\(m, v\):/%%
 > Open [[messy_format.py]] and press Opt+Shift+F (Edit > Format Code): indents, spaces and brackets are tidied.
 

@@ -29,6 +29,7 @@ What every file gets, whatever the language, is in [Writing and the workspace](w
 
 ![NumPy's linspace suggested after np.linsp, with its signature beside the list](../images/en/completion.png)
 
+- Install **Eclipse JDT LS** under Settings > Run for Java completion, imports, diagnostics, F12 and formatting.
 - **pyright** (included) reads Python, and **clangd** C and C++: completion, signatures, parameter hints as you type a call, and documentation when you rest the pointer on a name. Installed libraries such as NumPy are completed from their own code.
 - Names are found by the starts of their words (`lsp` finds `linspace`, `ke` finds `kinetic_energy`), and the one you picked last comes first.
 - Picking a name from a module not yet imported writes its `import` or `#include` at the top.

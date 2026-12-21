@@ -332,6 +332,7 @@ function javaMenu({ t, locale, platform }: MenuInput): MenuSpec[] {
     SEPARATOR,
     item('lang:java-jdk', t('java.choose')),
     item('settings', t('java.classpath')),
+    shownItem('format-code', t('java.format'), 'format-code', platform),
     SEPARATOR,
     editorItem('lang:toggle-comment', t('langMenu.toggleComment'), 'toggle-comment', platform),
     { kind: 'submenu', label: t('langMenu.insertCode'), items: inserts(JAVA_TEMPLATES, locale) }
