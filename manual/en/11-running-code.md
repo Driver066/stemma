@@ -131,3 +131,9 @@ Ctrl+\` opens a terminal below, in the open folder; Ctrl+Shift+\` opens another.
 
 - `.ipynb` notebooks: [Notebooks](12-notebooks.md).
 - The function list, usage cards and offline documentation: [Functions and documentation](13-functions-and-docs.md).
+
+### Interactive C and C++
+
+In a C or C++ file, choose **Open Interactive Console** from the language menu. Install Jupyter Console and a matching kernel in the same environment (see [Notebooks](12-notebooks.md)). Pick the kernel if several are available. Use **Run Line or Selection in Console** for a line or a complete multiline definition, including its closing brace. You can also type at the prompt.
+
+**Choose Console Kernel** switches standards. Return to an existing console to keep its variables. Each folder, language, environment and kernel has its own terminal. A notebook has a separate session. **Restart Interactive Console** closes that console and starts with empty state. Finish any partial input at the prompt before sending more code. Use **Run in Terminal** for a full program that reads stdin.

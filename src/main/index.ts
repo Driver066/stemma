@@ -32,6 +32,8 @@ import {
   executeCell,
   interruptKernel,
   kernelSpecs,
+  nativeRuntime,
+  listSpecs,
   restartKernel,
   sendKernelInput,
   startKernel,
@@ -39,6 +41,7 @@ import {
   stopKernel,
   stopKernelsIn
 } from './kernels'
+import { nativeLanguage } from '../shared/nativeKernel'
 import type { KernelEvent } from '../shared/kernel'
 import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild, stopTexBuildsIn, stopTexBuildsOf, texToPdf, texToSource } from './latex'
 import type { TexContext } from './latex'
@@ -1388,7 +1391,22 @@ function registerIpc(): void {
         : root
     const jdk = mode === 'jshell' ? (await findJdk(settings.javaHome, await environment())).path : null
     if (mode === 'jshell' && !jdk) throw new Error(t('java.missing'))
+    let prompt
+    if (mode !== undefined && mode !== 'jshell') {
+      const request = mode as Partial<import('../shared/terminal').NativeConsole> | null
+      const runtime = await nativeRuntime(settings, await environment())
+      if (!runtime || request?.root !== root || (request.language !== 'c' && request.language !== 'cpp')) {
+        throw new Error(t('native.noConsole'))
+      }
+      const installed = await listSpecs(runtime.program, runtime.env)
+      const spec = installed.find((spec) => spec.name === request.kernel && nativeLanguage(spec.language) === request.language)
+      if (!spec || rootOf(event.sender) !== root || request.python !== (settings.nativeKernelPython.trim() || settings.pythonPath.trim())) {
+        throw new Error(t('native.noConsole'))
+      }
+      prompt = { ...runtime, kernel: spec.name, label: spec.display }
+    }
     return createTerminal({
+      console: prompt,
       jshell: jdk ? { jdk, classpath: settings.javaClasspath.trim() } : undefined,
       cwd,
       cols: typeof cols === 'number' ? cols : 80,

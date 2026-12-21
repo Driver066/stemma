@@ -44,9 +44,9 @@ function shell(): { file: string; args: string[] } {
   return { file, args: ['-l'] }
 }
 
-function environment(): Record<string, string> {
+function environment(source = process.env): Record<string, string> {
   const env: Record<string, string> = {}
-  for (const [key, value] of Object.entries(process.env)) {
+  for (const [key, value] of Object.entries(source)) {
     if (value !== undefined && !key.startsWith('ELECTRON_')) env[key] = value
   }
   env.TERM = 'xterm-256color'
@@ -86,6 +86,7 @@ async function prepareSpawnHelper(): Promise<void> {
 }
 
 export interface TerminalOptions {
+  console?: { program: string; env: NodeJS.ProcessEnv; kernel: string; label: string }
   jshell?: { jdk: string; classpath: string }
   cwd: string | null
   cols: number
@@ -96,11 +97,14 @@ export interface TerminalOptions {
 }
 
 /** Starts a shell. Resolves to its id; what it prints arrives through `send`. */
-export async function createTerminal({ cwd, cols, rows, owner, send, jshell }: TerminalOptions): Promise<{ id: number; title: string }> {
+export async function createTerminal({ cwd, cols, rows, owner, send, jshell, console: prompt }: TerminalOptions): Promise<{ id: number; title: string }> {
   // Loaded when first needed, so that the app starts even if the module is missing.
   const pty = await import('node-pty')
   await allowSpawnHelper()
-  const { file, args } = jshell ? {
+  const { file, args } = prompt ? {
+    file: prompt.program,
+    args: ['-m', 'jupyter_console', '--kernel=' + prompt.kernel, '--no-confirm-exit']
+  } : jshell ? {
     file: path.join(jshell.jdk, 'bin', process.platform === 'win32' ? 'jshell.exe' : 'jshell'),
     args: jshell.classpath ? ['--class-path', jshell.classpath] : []
   } : shell()
@@ -110,7 +114,7 @@ export async function createTerminal({ cwd, cols, rows, owner, send, jshell }: T
     cols: Math.max(2, Math.floor(cols)),
     rows: Math.max(1, Math.floor(rows)),
     cwd: cwd ?? os.homedir(),
-    env: environment()
+    env: prompt ? { ...environment(prompt.env), PYTHONSAFEPATH: '1', PROMPT_TOOLKIT_NO_CPR: '1' } : environment()
   })
   const running: Running = { pty: process_, unacknowledged: 0, paused: false, cwd: cwd ?? os.homedir(), owner: owner ?? null }
   terminals.set(id, running)
@@ -140,7 +144,7 @@ export async function createTerminal({ cwd, cols, rows, owner, send, jshell }: T
     send({ kind: 'exit', id, code: exitCode })
   })
   const name = file.split(/[\\/]/).pop() ?? file
-  return { id, title: name.replace(/\.exe$/i, '') }
+  return { id, title: prompt?.label ?? name.replace(/\.exe$/i, '') }
 }
 
 export function writeTerminal(id: number, data: string): void {

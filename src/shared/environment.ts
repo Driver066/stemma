@@ -5,7 +5,7 @@
  * the features that need it.
  */
 
-export const ENVIRONMENT_ITEMS = ['python', 'jupyter', 'sympy', 'matplotlib', 'cpp', 'c', 'cNotebook', 'cppNotebook', 'latex', 'clangd', 'java', 'jdt'] as const
+export const ENVIRONMENT_ITEMS = ['python', 'jupyter', 'sympy', 'matplotlib', 'cpp', 'c', 'cNotebook', 'cppNotebook', 'nativeConsole', 'latex', 'clangd', 'java', 'jdt'] as const
 export type EnvironmentItem = (typeof ENVIRONMENT_ITEMS)[number]
 
 /** What the check found of one item. */
@@ -108,6 +108,7 @@ export function installGuide(item: EnvironmentItem, report: Pick<EnvironmentRepo
         ]
       }
       return [{ text: 'aptPython', command: 'sudo apt install python3 python3-pip python3-venv' }, { text: 'pickPython' }]
+    case 'nativeConsole':
     case 'cNotebook':
     case 'cppNotebook':
       return [
