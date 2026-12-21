@@ -3,7 +3,7 @@ import { forEachDiagnostic, linter, setDiagnosticsEffect } from '@codemirror/lin
 import type { Action, Diagnostic } from '@codemirror/lint'
 import { Prec, StateEffect } from '@codemirror/state'
 import type { EditorState, Extension, Transaction } from '@codemirror/state'
-import { closeHoverTooltips, EditorView, ViewPlugin } from '@codemirror/view'
+import { closeHoverTooltips, EditorView, repositionTooltips, ViewPlugin } from '@codemirror/view'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
@@ -63,6 +63,37 @@ function pointAt(pointer: HTMLElement | null, target: Element | null) {
   return () => observer?.disconnect()
 }
 
+/** The same usable viewport for initial placement and later expansion. */
+export function tooltipSpace(view: EditorView) {
+  const doc = view.dom.ownerDocument
+  const win = doc.defaultView ?? window
+  const top = doc.querySelector('.title-bar')?.getBoundingClientRect().bottom ?? 0
+  return { top, bottom: win.innerHeight, left: 0, right: win.innerWidth }
+}
+
+// Measure the free space on the current side before the native disclosure
+// opens. Otherwise CodeMirror can flip the card and expose a different
+// equation under the stationary pointer.
+function toggleMasses(view: EditorView, summary: HTMLElement): void {
+  const tooltip = summary.closest('.cm-tooltip-hover')
+  const list = summary.closest<HTMLElement>('.cm-tooltip-lint')
+  if (!tooltip || !list) return
+  const box = tooltip.getBoundingClientRect()
+  const above = tooltip.classList.contains('cm-tooltip-above')
+  const space = tooltipSpace(view)
+  const room = above ? box.top - space.top : space.bottom - box.bottom
+  const limit = list.getBoundingClientRect().height + Math.max(0, room)
+  list.style.setProperty('--check-room', Math.floor(limit) + 'px')
+
+  // Reposition before the next paint. Scroll only the list if the expanded
+  // table would push the disclosure away from where it was clicked.
+  const top = summary.getBoundingClientRect().top
+  repositionTooltips(view)
+  requestAnimationFrame(() => {
+    if (summary.isConnected) list.scrollTop += summary.getBoundingClientRect().top - top
+  })
+}
+
 /** Resolve a mark's current range, including changes made above the mark
  * since the last lint run. Never edit a different document from the preview. */
 function card(view: EditorView, mark: CardDiagnostic, arrow = false): HTMLElement {
@@ -99,6 +130,8 @@ function card(view: EditorView, mark: CardDiagnostic, arrow = false): HTMLElemen
   </>))
   const details = mark.reaction && reactionDetails(view, from, to)
   if (!details) return host
+  const summary = details.querySelector('summary')
+  if (summary) summary.addEventListener('click', () => toggleMasses(view, summary))
   const group = document.createElement('div')
   group.append(host, details)
   return group
