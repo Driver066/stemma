@@ -2,7 +2,7 @@ Chemical formulas and equations go in `\ce{…}` in math, as mhchem writes them.
 
 ## Try it
 
-1. Open [[Chemistry sample]]. The equations of its first section are not balanced and have a yellow wavy underline. Rest the mouse on one to see which atoms differ. Check the green coefficients in the preview and click Balance.
+1. Open [[Chemistry sample]]. The unbalanced equations in the first section have a yellow wavy underline. Point at the second equation to see which atom counts differ. Click **Molar masses** to see the values for all three substances, then check the green coefficients in the preview and click **Balance**.
 2. Rest the mouse on any formula, such as $\ce{CuSO4*5H2O}$, to see its molar mass and each element's share. Over the rest of an equation, it shows the molar mass of every species.
 3. Type `cee` in an empty formula to get `\ce{}`, then type `Fe^3+ + e- -> Fe^2+`. In the text, `cee` gives `$\ce{}$` at once.
 4. Click the Chemistry button of the format bar on the right (the one showing H₂O) and try arrows, charges, states and precipitates.

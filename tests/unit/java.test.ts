@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { javaEntry, javaRoot, javaSource, javaSteps } from '../../src/shared/java'
+import { javacArguments, javaEntry, javaRoot, javaSource, javaSteps } from '../../src/shared/java'
 import { findLocations, runLanguageOfFile } from '../../src/shared/run'
 import { findJdk } from '../../src/main/jdk'
 
@@ -13,6 +13,9 @@ describe('coursework Java', () => {
     expect(javaRoot('课程 1/src/org/lab/例.java', src.packageName)).toBe('课程 1/src')
     expect(javaRoot('hw2/例.java', src.packageName)).toBe('hw2')
     expect(javaRoot('hw1/Main.java', '')).toBe('hw1')
+  })
+  it('quotes javac response files without an ANSI round trip', () => {
+    expect(javacArguments(['-sourcepath', 'C:\\课程 1\\src', '例.java'])).toBe('"-sourcepath"\n"C:\\\\课程 1\\\\src"\n"例.java"\n')
   })
   it('uses one JDK and class path, even for paths containing spaces', () => {
     const options = { home: 'X:/Java 21', windows: true, file: 'Main.java', sourcePath: 'X:/hw 1', out: 'classes', libraries: 'X:/jar a.jar;X:/b.jar', main: 'lab.Main' }
