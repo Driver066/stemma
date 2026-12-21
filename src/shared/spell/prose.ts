@@ -395,7 +395,7 @@ export function normalizeRules(value: unknown): string[] {
 }
 
 /** The text of a comment to check: what is between its marks, with lines that look like code left out. */
-export function commentMasks(text: string, language: 'python' | 'cpp'): Mask[] {
+export function commentMasks(text: string, language: 'python' | 'cpp' | 'java'): Mask[] {
   const masks: Mask[] = []
   let offset = 0
   for (const line of text.split('\n')) {
@@ -405,7 +405,12 @@ export function commentMasks(text: string, language: 'python' | 'cpp'): Mask[] {
         : /^(\s*(?:\/\/+!?|\/\*+!?|\*+(?!\/)))/.exec(line)
     const start = lead?.[0].length ?? 0
     if (start) masks.push({ from: offset, to: offset + start })
-    const end = language === 'cpp' ? /\*+\/\s*$/.exec(line) : null
+    if (language === 'java') {
+      for (const item of line.matchAll(/\{@(?:code|link|literal|linkplain)\s+[^}]*\}|@(?:param|throws|exception)\s+\S+|@\w+/g)) {
+        masks.push({ from: offset + item.index, to: offset + item.index + item[0].length })
+      }
+    }
+    const end = language !== 'python' ? /\*+\/\s*$/.exec(line) : null
     if (end) masks.push({ from: offset + end.index, to: offset + line.length })
     // Keep the words around an inline example or call. Leave a placeholder
     // for the line test so that "result = mean(x)" still looks like code.

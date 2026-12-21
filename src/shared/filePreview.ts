@@ -64,6 +64,16 @@ function linesOf(wanted: string): { first: number; last: number } | null {
 
 /** The function of `functions` called `wanted`: by its full name first, then by its name alone, then ignoring case. */
 export function functionNamed(functions: readonly FunctionEntry[], wanted: string): FunctionEntry | null {
+  const method = /^(.+?)\((.*)\)$/.exec(wanted)
+  if (method) {
+    const normalized = (value: string) => value.replace(/\s+/g, '').replace(/\.\.\./g, '[]')
+    const types = normalized(method[2])
+    const matches = functions.filter((entry) => entry.language === 'java' && (entry.qualifiedName === method[1] || entry.name === method[1]))
+    const exact = matches.find((entry) => normalized(entry.parameterTypes?.join(',') ?? '') === types)
+    if (exact) return exact
+    const simple = matches.filter((entry) => normalized(entry.parameterTypes?.join(',') ?? '').replace(/(?:\b[a-z_]\w*\.)+/g, '') === types)
+    if (simple.length === 1) return simple[0]
+  }
   const lower = wanted.toLowerCase()
   return (
     functions.find((entry) => entry.qualifiedName === wanted) ??

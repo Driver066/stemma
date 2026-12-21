@@ -54,7 +54,7 @@
 
 ![函数侧栏显示 projectile_range 的用法卡片，包括参数、返回值、公式和示例](../images/zh-CN/functions.png)
 
-- **「函数」**视图列出文件夹里所有的函数，Python 文件、notebook、C 和 C++ 都算，可以按名字、签名或文档里的字词搜索。
+- **「函数」**视图列出文件夹里所有的函数，Python 文件、Java 方法与构造器、notebook、C 和 C++ 都算，可以按名字、签名或文档里的字词搜索。
 - Google、NumPy、reStructuredText 风格的 docstring，以及 C 和 C++ 里 Doxygen、Javadoc 风格的注释，会变成**用法卡片**：参数、返回值、异常和示例分开列，`$…$` 公式会排版。
 - 点一下跳到定义（notebook 里跳到所在单元格）。在笔记里用 `[[projectile.py#projectile_range]]` 链接到它，按住 Cmd（Ctrl）悬停在链接上可以预览代码。
 

@@ -54,7 +54,7 @@ What every file gets, whatever the language, is in [Writing and the workspace](w
 
 ![The Functions sidebar showing a usage card for projectile_range, with its parameters, return value, formula and example](../images/en/functions.png)
 
-- The **Functions** view lists every function in your folder, across Python files, notebooks, C and C++, and finds them by name, signature or words in their documentation.
+- The **Functions** view lists every function in your folder, across Python files, Java methods and constructors, notebooks, C and C++, and finds them by name, signature or words in their documentation.
 - Docstrings in the Google, NumPy or reStructuredText style, and Doxygen or Javadoc comments in C and C++, become **usage cards**: parameters, return values, exceptions and examples apart, with `$…$` math typeset.
 - Click a function to go to its definition, or to its cell in a notebook. Link to it from a note with `[[projectile.py#projectile_range]]`, and hold Cmd (Ctrl) over the link to preview its code.
 

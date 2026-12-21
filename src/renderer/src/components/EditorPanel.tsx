@@ -198,7 +198,7 @@ function kindExtensions(
     // Only a tab checks exercises and records progress.
     kind === 'markdown' && !inPreview ? exercises(style === 'live' || style === 'live-marks' ? 'live' : 'source') : [],
     // English spelling and grammar, apart from previews; it follows its settings by itself.
-    inPreview || reading ? [] : kind === 'markdown' ? spellCheck('note') : kind === 'python' || kind === 'cpp' ? spellCheck(kind) : [],
+    inPreview || reading ? [] : kind === 'markdown' ? spellCheck('note') : kind === 'python' || kind === 'cpp' || kind === 'java' ? spellCheck(kind) : [],
     kind === 'markdown' ? markdownTheme(style, reading) : editorTheme(prose)
   ]
 }
