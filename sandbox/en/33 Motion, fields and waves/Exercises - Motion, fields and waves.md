@@ -35,3 +35,9 @@ Keep both requested records in the same experiment. Other trials can stay in the
 
 ```lab photoelectric
 ```
+
+> [!exercise] What does multiplying by i do to the wave? %%re /^(?:"records":\[)?\{"kind":"phasor"(?=.*"amplitude":2[,}])(?=.*"phase":0[,}])(?=.*"time":0[,}])(?=.*"multiply":false[,}])/m%% %%re /^(?:"records":\[)?\{"kind":"phasor"(?=.*"amplitude":2[,}])(?=.*"phase":0[,}])(?=.*"time":0[,}])(?=.*"multiply":true[,}])(?=.*"scale":1[,}])(?=.*"rotation":1\.570(?:79\d*|8)[,}])/m%%
+> Reset the setup. Set A to 2 and φ to 0°. Record at t = 0 with Complex multiplication off. Turn it on, choose i and record again. How far did the point rotate? Compare the imaginary parts of z and iz at t = 0 and after a quarter period.
+
+```lab phasor
+```

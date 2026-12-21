@@ -11,7 +11,7 @@ Turn off Prediction. Set the speed to 6 m/s, leaving the height at 4.905 m and t
 
 Both balls land after 1 s. The launched ball travels 6 m. Change only the speed to land in a basket 8 m away at the same time.
 
-## Check your six comparisons
+## Check your comparisons
 
 | Change | Readings | What else could you test? |
 | --- | --- | --- |
@@ -21,6 +21,7 @@ Both balls land after 1 s. The launched ball travels 6 m. Change only the speed 
 | Closed loop to open circuit | EMF stays at 5 mV. Current falls from 5 mA to zero. | Which way does the braking force point if you reverse motion? |
 | Fixed to free right end | The fundamental drops from 5 Hz to 2.5 Hz. | Are even harmonics allowed with one free end? |
 | Incident power from 10 µW to 20 µW | Current rises from 30.225 nA to 60.450 nA. Stopping voltage stays near 1.029 V. | With zinc, can more power compensate for insufficient frequency? |
+| Multiply by i | The point rotates 90° counterclockwise. The imaginary part goes from 0 to 2 at t = 0. After a quarter period it goes from 2 to 0. | What would multiplying by i twice do to the wave? |
 
 ## Reverse the motion
 

@@ -18,6 +18,7 @@ import type { Setup } from '../../src/shared/lab/session'
 import { labMarkdown } from '../../src/shared/lab/report'
 import { rolling, rollingRace } from '../../src/shared/lab/rolling'
 import { projectile, projectileFlight } from '../../src/shared/lab/projectile'
+import { phasor } from '../../src/shared/lab/phasor'
 import { field } from '../../src/shared/lab/field'
 import { induction } from '../../src/shared/lab/induction'
 import { standing } from '../../src/shared/lab/standing'
@@ -147,13 +148,15 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
       return { ...run, time: rollingRace(run).duration }
     }
     const frame = { ...induction, scene: 'frame' as const, x: 0 }
+    const wave = { ...phasor, amplitude: 2, phase: 0 }
     const pairs: [Setup, Setup][] = [
       [launch(30), launch(60)],
       [race(0.4), race(0.2)],
       [field, { ...field, qb: 1 }],
       [frame, { ...frame, open: true }],
       [{ ...standing, frequency: 5 }, { ...standing, free: true, frequency: 2.5 }],
-      [photoelectric, { ...photoelectric, power: 20 }]
+      [photoelectric, { ...photoelectric, power: 20 }],
+      [wave, { ...wave, multiply: true }]
     ]
     expect(exercises).toHaveLength(pairs.length)
     for (const [i, [a, b]] of pairs.entries()) {

@@ -52,7 +52,7 @@ Outside the sandbox, Manual at the left of the status bar (or F1) explains every
 - [[Guide - To-Do|30 To-Do]]: the to-do list of the sidebar, in groups by course, with days due, and quick capture from any app
 - [[Guide - Virtual lab|31 Virtual lab]] lets you swing pendulums, wire circuits, titrate an acid or a base and restore recorded setups.
 - [[Guide - Physics labs|32 Physics labs]] covers collisions, friction, springs, RC circuits, optical interference and gas pistons.
-- [[Guide - Motion, fields and waves|33 Motion, fields and waves]] covers projectiles, rolling, electric fields, induction, standing waves and the photoelectric effect.
+- [[Guide - Motion, fields and waves|33 Motion, fields and waves]] covers projectiles, rolling, electric fields, induction, phasors, standing waves and the photoelectric effect.
 
 ## Shortcuts that work everywhere
 
