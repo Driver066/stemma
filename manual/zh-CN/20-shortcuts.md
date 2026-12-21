@@ -75,7 +75,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | F12 或 Cmd+点击 | 跳到代码里名字的定义 |
 | Cmd+Shift+Space | 显示正在写的调用的参数 |
 
-「运行」菜单会随当前文件变化。Python 的 F5 和 F6 是「运行文件」和「检查语法」，C 和 C++ 是「编译并运行」和「检查错误」。在笔记里按 F5 运行当前代码块，在 LaTeX 里按 F5 编译 PDF。
+「运行」菜单会随当前文件变化。Python 的 F5 和 F6 是「运行文件」和「检查语法」，Java 是「编译并运行」和「仅编译」，C 和 C++ 是「编译并运行」和「检查错误」。在笔记里按 F5 运行当前代码块，在 LaTeX 里按 F5 编译 PDF。
 
 在[输出面板](11-running-code.md#给程序输入数据)里，Shift+Enter 换行，Enter 发送，Ctrl+D 结束输入。
 

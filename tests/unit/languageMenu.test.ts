@@ -29,7 +29,7 @@ describe('language menus', () => {
   it('is named after the language, and every item that inserts names an aid', () => {
     for (const language of MENU_LANGUAGES) {
       const menu = languageMenu(input({ context: { language, mode: 'live' } }))
-      expect(menu?.label).toBe({ python: 'Python', c: 'C', cpp: 'C++', markdown: 'Markdown', latex: 'LaTeX', notebook: 'Jupyter' }[language])
+      expect(menu?.label).toBe({ python: 'Python', c: 'C', cpp: 'C++', java: 'Java', markdown: 'Markdown', latex: 'LaTeX', notebook: 'Jupyter' }[language])
       for (const item of items(menu?.items ?? [])) {
         if (item.command.startsWith('lang:insert:')) {
           expect(formatEntry(item.command.slice('lang:insert:'.length)), item.command).toBeDefined()

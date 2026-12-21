@@ -2,7 +2,7 @@
 
 ## Running with one key
 
-Open a Python, C or C++ file and press the run button in its tab bar, or Cmd/Ctrl+Enter (F5 works too). What the program prints shows in the output panel below.
+Open a Python, Java, C or C++ file and press the run button in its tab bar, or Cmd/Ctrl+Enter (F5 works too). What the program prints shows in the output panel below.
 
 | Keys | Do |
 | --- | --- |
@@ -18,6 +18,14 @@ Click a file name and line number in an error message to jump to the line.
 - In the output panel, press Enter or click **Send**. Use Shift+Enter to start another line, or paste several lines at once. Blank lines are preserved. Stemma adds a final newline if needed.
 - If the program reads until the end of the file (EOF), press Ctrl+D or click **End input**. This sends any remaining text exactly as typed, without adding a newline, then ends the input.
 - You can submit input while the compiler works. Stemma delivers it in order when the program starts. Queued input is discarded if compilation fails or you stop or restart the run.
+
+## Java coursework
+
+Install the JDK your course uses, such as 17, 21 or 25. Check it under Help > Check Environment. Enter the JDK home folder in Settings > Run or switch versions from the Java menu. Add absolute paths to course JARs or class directories there, separated by semicolons on Windows or colons on macOS and Linux.
+
+Create `Main.java` and insert a Java program from the Java menu. The public class takes its name from the file. F5 compiles and runs the program. Choose an entry class if several have a main method. Type input in the output panel. F6 only compiles, which also works for helper classes. Shift+F5 stops the program. The Java menu also lets you run in a terminal or edit the command.
+
+Each build uses a fresh temporary directory. Keep assignments in separate folders to reuse `Main.java`. For `package lab;`, put the file under `src/lab/` and other packages under the same `src/`. The program runs from the file’s folder. Click a compiler error or a file and line in a stack trace to go to the source.
 
 ## Code blocks in notes
 

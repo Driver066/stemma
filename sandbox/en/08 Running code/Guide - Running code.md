@@ -1,6 +1,6 @@
 ## One key to run
 
-Open a Python, C or C++ file and press the run button on the tab bar, or Cmd/Ctrl+Enter (or F5). The output panel below shows what the program prints.
+Open a Python, Java, C or C++ file and press the run button on the tab bar, or Cmd/Ctrl+Enter (or F5). The output panel below shows what the program prints.
 
 | Key | What it does |
 | --- | --- |
@@ -21,6 +21,8 @@ Which Python and which C and C++ compilers are used is chosen under Settings > R
 - Run `greet.py` and paste your name and age on separate lines. You can also use Shift+Enter for a new line, Enter to send and Ctrl+D to end input.
 - Run `stats.cpp` and send `3 1 2 3` while it compiles. Run it again and try `0` to see how it handles an empty sample.
 - F6 checks C and C++ syntax. If F5 reports a missing definition at link time, choose Run with Command… in the language menu and add the other source files after the current file name.
+
+Try [[Main.java]] and [[Stats.java]]. Select your course JDK in Settings > Run. Press F5 in Main.java and enter 21. You can also check the helper on its own with F6.
 
 ## Formatting code
 

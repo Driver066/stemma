@@ -47,7 +47,7 @@ function status(id: EnvironmentItem, path: string | null, version: string | null
 
 export async function checkEnvironment(settings: Settings): Promise<EnvironmentReport> {
   const [tools, tex, engine, clangd, env] = await Promise.all([
-    findTools(settings),
+    findTools(settings, true),
     findTexTool(settings),
     settings.texTool === 'latexmk' ? findTexEngine(settings) : Promise.resolve(null),
     findServer('cpp').catch(() => null),
@@ -66,6 +66,8 @@ export async function checkEnvironment(settings: Settings): Promise<EnvironmentR
     switch (id) {
       case 'python':
         return status(id, python, tools.python.version)
+      case 'java':
+        return status(id, tools.java.path, tools.java.version)
       case 'cpp':
         return status(id, tools.cpp.path, tools.cpp.version)
       case 'c':

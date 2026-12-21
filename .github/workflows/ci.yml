@@ -32,6 +32,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: javac -version
       - run: npm ci
       # Notebook, symbolic math and formatting tests.
       - uses: actions/setup-python@v5

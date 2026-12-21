@@ -34,6 +34,12 @@ for k in range(1, 4):
 > [!exercise] Start a C program %%file hello.c has int main(void)%% %%event run:success hello.c%%
 > Click below the comment in [[hello.c]], choose C > Insert Code > Program and press F5. Look for `Hello, world!` in the output.
 
+> [!exercise] Run a Java assignment %%did run in Main.java%%
+> With a JDK installed, open [[Main.java]], press F5 and enter 21. The helper in a second file returns 42. Run again with a negative number and click the Stats.java line in the exception.
+
+> [!exercise] Compile a helper class %%did check in Stats.java%%
+> Open [[Stats.java]] and press F6 to check a class without a main method.
+
 ## Formatting code
 
 > [!exercise] Format a Python file %%did format-code in messy_format.py%% %%file messy_format.py re /def kinetic_energy\(m, v\):/%%

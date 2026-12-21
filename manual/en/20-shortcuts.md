@@ -75,7 +75,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | F12 or Cmd+click | Go to where a name in code is defined |
 | Cmd+Shift+Space | Show the parameters of the call being typed |
 
-The Run menu follows the current file. For Python, F5 and F6 are Run File and Check Syntax. For C and C++, they are Compile and Run and Check for Errors. F5 runs the current block in a note and builds a PDF in LaTeX.
+The Run menu follows the current file. For Python, F5 and F6 are Run File and Check Syntax. For Java, they are Compile and Run and Compile Only. For C and C++, they are Compile and Run and Check for Errors. F5 runs the current block in a note and builds a PDF in LaTeX.
 
 In the [output panel](11-running-code.md#giving-a-program-input), Shift+Enter starts a new line, Enter sends the text and Ctrl+D ends the input.
 

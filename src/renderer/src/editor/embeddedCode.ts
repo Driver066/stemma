@@ -47,7 +47,8 @@ export const embeddedCode = Facet.define<(state: EditorState, pos: number) => Em
 })
 
 /** The server and file name ending of each language of a code block. */
-const BLOCK_SERVERS: Record<RunLanguage, { language: ServerLanguage; languageId: string; extension: string }> = {
+const BLOCK_SERVERS: Record<RunLanguage, { language: ServerLanguage; languageId: string; extension: string } | null> = {
+  java: null,
   python: { language: 'python', languageId: 'python', extension: 'py' },
   cpp: { language: 'cpp', languageId: 'cpp', extension: 'cpp' },
   c: { language: 'cpp', languageId: 'c', extension: 'c' }
@@ -71,8 +72,9 @@ export function noteEmbedded(state: EditorState, pos: number, path: string): Emb
   // An opening fence on the last line has no code yet.
   if (!here?.language || here.codeLine > state.doc.lines || pos < state.doc.line(here.codeLine).from) return null
   const language = here.language
+  if (!BLOCK_SERVERS[language]) return null
   const cached = noteLayouts.get(state.doc)?.get(language)
-  if (cached && cached.path === hiddenPath(path, BLOCK_SERVERS[language].extension)) return { ...cached, top: state.doc.line(here.codeLine).from }
+  if (cached && cached.path === hiddenPath(path, BLOCK_SERVERS[language]!.extension)) return { ...cached, top: state.doc.line(here.codeLine).from }
   const { doc } = state
   const lines: string[] = new Array<string>(doc.lines).fill('')
   /** How much each line of code has before it in the note, as quote marks: by line number. */
@@ -89,7 +91,7 @@ export function noteEmbedded(state: EditorState, pos: number, path: string): Emb
       prefixes.set(number, text.length - code.length)
     }
   }
-  const server = BLOCK_SERVERS[language]
+  const server = BLOCK_SERVERS[language]!
   const layout: Embedded = {
     top: doc.line(here.codeLine).from,
     language: server.language,
@@ -123,7 +125,7 @@ export function noteEmbedded(state: EditorState, pos: number, path: string): Emb
 
 /** Code that is all of an editor, as the scratchpad's. */
 export function wholeEmbedded(state: EditorState, path: string, language: RunLanguage): Embedded {
-  const server = BLOCK_SERVERS[language]
+  const server = BLOCK_SERVERS[language]!
   const { doc } = state
   return {
     top: 0,
