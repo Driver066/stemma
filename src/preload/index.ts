@@ -105,6 +105,7 @@ const api: StemmaApi = {
     }
   },
   languageServer: {
+    installJava: () => ipcRenderer.invoke(IPC.javaInstall),
     start: (language) => ipcRenderer.invoke(IPC.lspStart, language),
     find: (language) => ipcRenderer.invoke(IPC.lspFind, language),
     send: (language, message) => ipcRenderer.send(IPC.lspSend, language, message),

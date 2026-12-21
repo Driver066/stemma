@@ -2,12 +2,12 @@
 
 ## 一键运行
 
-打开 Python、C 或 C++ 文件，点标签栏的运行按钮，或按 Cmd/Ctrl+Enter（也可以 F5）。程序的输出显示在下方的输出面板。
+打开 Python、Java、C 或 C++ 文件，点标签栏的运行按钮，或按 Cmd/Ctrl+Enter（也可以 F5）。程序的输出显示在下方的输出面板。
 
 | 按键 | 作用 |
 | --- | --- |
 | Cmd/Ctrl+Enter 或 F5 | 运行 |
-| Cmd/Ctrl+Shift+Enter 或 F6 | 检查语法，不运行。C 和 C++ 不做链接 |
+| Cmd/Ctrl+Shift+Enter 或 F6 | Python、C 和 C++ 检查语法，C 和 C++ 不链接。Java 只编译。均不运行 |
 | Shift+F5 | 停止 |
 | Cmd/Ctrl+J | 显示或隐藏输出面板 |
 
@@ -47,6 +47,18 @@
 - 每例限时默认 5 秒，可设为 0.1 到 60 秒，整组共用这个设置。超时、异常退出和编译失败会单独标明。
 - 每份输入或文件最多 256 KiB，整组样例文件最多 2 MiB。
 
+## Java 课程作业
+
+安装课程指定的 JDK（例如 17、21 或 25）。在「帮助 > 检查运行环境…」中确认已找到 JDK，也可以在「设置 > 运行」填写安装目录，在 Java 菜单中切换版本。附加类路径可以填课程 JAR 或类目录的绝对路径，多个路径在 Windows 用分号分隔，在 macOS 和 Linux 用冒号分隔。
+
+新建 `Main.java`，用 Java 菜单插入主程序，公开类名会跟随文件名。按 F5 编译运行，在输出面板输入数据。按 F6 只编译，适合检查没有 main 方法的工具类。多个类都有入口时可以选择要运行的类。按 Shift+F5 停止。也可从 Java 菜单在终端运行或修改命令。
+
+每次编译都使用独立的临时目录。无包名的作业各放一个文件夹，可以重复使用 `Main.java`。写了 `package lab;` 的文件应放在 `src/lab/`，同一作业的其他包放在 `src/` 下。程序从当前文件所在目录运行。点击编译错误或异常堆栈里的文件名和行号，可跳到相应源码。
+
+需要补全、诊断、F12 跳转、参数提示和格式化时，在「设置 > 运行」选择「安装 Java 语言工具」。Stemma 会下载并校验 Eclipse JDT LS，必要时单独安装 Temurin 25 运行时。离线安装可以填写已解压的 JDT LS 目录和 Java 25 或更高版本的目录。课程 JDK 仍决定作业可用的 API。没有语言服务时也能编辑、编译和运行。
+
+输入 `ArrayLis` 并选中 `ArrayList`，可在设置里切换是否自动加入 `import java.util.ArrayList;`。各份作业按源码目录分开，按 F12 可以跳到当前作业的辅助类。
+
 ## 笔记里的代码块
 
 笔记里 `` ```python ``、`` ```c ``、`` ```cpp `` 代码块右上角有「单独运行」按钮。光标放在块里按 Cmd/Ctrl+Enter 也能运行。
@@ -77,6 +89,7 @@ F5 默认只编译当前源文件。如果 F6 检查通过，F5 却报 `undefine
 
 Opt+Shift+F（Windows 和 Linux：Alt+Shift+F），或「编辑 > 格式化代码」、右键「格式化文件」，把代码按统一的风格重新排版：
 
+- Java 使用 Eclipse JDT LS 格式化。
 - Python 用 ruff，没装就用 black；C++ 和 C 用 clang-format。都没装时会提示安装（比如 `pip install ruff`、`brew install clang-format`）。「设置 > 运行 > Python」的「Python 格式化工具」可以指定只用 ruff 或只用 black。
 - 工具会读文件所在文件夹的设置：`pyproject.toml`、`ruff.toml`、`.clang-format`。
 - 笔记里光标在 ` ```python `、` ```cpp `、` ```c ` 代码块中时，格式化的是这个代码块；callout 或列表里的代码块，`>` 和缩进会保留。

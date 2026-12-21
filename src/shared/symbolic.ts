@@ -6,6 +6,7 @@ import type { MathItem } from './check/steps'
 import { visibleBefore } from './check/scope'
 import type { Place } from './check/scope'
 import type { Expr } from './formulas/expression'
+import type { RootBound } from './formulas/rootBounds'
 
 /**
  * Symbolic math with SymPy: what is asked of the Python program in
@@ -64,6 +65,8 @@ export interface SymbolicRequest {
   order?: number
   /** Symbols known to be positive; the others are real, but for those in `complex`. */
   positive?: string[]
+  /** Explicit restrictions on the unknowns of an equation, with open or closed endpoints. */
+  rootBounds?: RootBound[]
   /** Symbols that are complex numbers, as z in complex analysis. */
   complex?: string[]
   /** The point a series is taken about. */
@@ -104,6 +107,8 @@ export type SymbolicAnswer =
   | {
       ok: true
       latex?: string
+      /** Points excluded by a cancelled denominator, for the note only. */
+      domain?: string
       /** Each solution: the unknowns and their values, in LaTeX. */
       solutions?: [string, string][][]
       /** Each eigenvalue, its multiplicity and its eigenvectors, in LaTeX. */
@@ -200,7 +205,7 @@ function bracketedFunctions(text: string, placed: Tree[], names?: MatrixNames): 
  * `\left.` before what is evaluated at a point, as `\left. \frac{d}{dx} x^2 \right|_{x = 3}`; at the start,
  * the `.` alone, as the formula's statements give it, without `\left`.
  */
-const EVALUATED = /\\left\s*\.|^\s*\.(?![0-9])/
+const EVALUATED = /\\left\s*\.|^\s*\.(?![0-9]|\s*\\(?:dot|bar|overline)\s*\{?\s*[0-9])/
 
 /**
  * `\left. f \right|_{x = a}`, f with a put for x, in `text` put in `placed` and replaced by

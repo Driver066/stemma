@@ -3,9 +3,9 @@ import { spawn } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { runLanguageOfFile, runSteps } from '../shared/run'
+import { runSteps } from '../shared/run'
 import type { RunLanguage, Step } from '../shared/run'
-import { MAX_SAMPLE_BYTES } from '../shared/samples'
+import { MAX_SAMPLE_BYTES, sampleLanguageOfFile } from '../shared/samples'
 import type { SampleCase, SampleEvent, SampleRequest, SampleResult } from '../shared/samples'
 import type { Settings } from '../shared/settings'
 import { configuredTool, environment, findTool, killTree, needsMathLibrary } from './runner'
@@ -193,7 +193,7 @@ async function runCase(
 export async function runSamples(request: SampleRequest, context: SampleContext): Promise<void> {
   const { token, path: source, set } = request
   const { settings, file, signal, send } = context
-  const language = runLanguageOfFile(source)
+  const language = sampleLanguageOfFile(source)
   if (!language || !set.cases.length) return
   let current = set.cases[0].id
   const report = (result: SampleResult): void => {

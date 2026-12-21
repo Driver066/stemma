@@ -22,6 +22,21 @@ async function open(name: string): Promise<void> {
   await expect(panel()).toBeVisible()
 }
 
+test('keeps Java run and check available without offering unsupported samples', async () => {
+  await write('task.py', 'print(1)\n')
+  await write('Main.java', 'class Main {}\n')
+  await open('task.py')
+  await expect(panel().locator('.sample-name')).toBeVisible()
+  await treeItem('Main.java').click()
+  await expect(editor('Main.java').locator('.cm-content')).toBeVisible()
+  await expect(page.locator('.run-button')).toBeVisible()
+  await expect(page.locator('.check-button')).toBeVisible()
+  await expect(page.locator('.samples-button')).toHaveCount(0)
+  await expect(page.locator('.sample-empty')).toContainText('Python')
+  await treeItem('task.py').click()
+  await expect(panel().locator('.sample-name')).toBeVisible()
+})
+
 test('saves Python samples, reruns only failures, and keeps ordinary input separate', async () => {
   test.setTimeout(90_000)
   await write('add.py', 'print(int(input()) + int(input()))\n')

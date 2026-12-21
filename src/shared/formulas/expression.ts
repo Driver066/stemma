@@ -1,4 +1,5 @@
 import { canonicalize, tokenize } from './latex'
+import { mixedNumberAt, repeatingDecimal, type MixedNumber } from './numberNotation'
 import { expandMacros } from '../mathMacros'
 import { parseUnitValue, UnitError } from './unitTable'
 import type { Dimension } from './unitTable'
@@ -96,11 +97,15 @@ export class ParseError extends Error {
 }
 
 /** A unit as written in LaTeX, `kg\cdot m/s^{2}` or `N\,m`, in the plain form `parseUnit` reads, `kg*m/s^2`. */
-export function unitText(latex: string): string {
+export function unitText(latex: string, inText = false): string {
+  // Keep the preposition in `x \text{ in } A` a word. The calculator writes
+  // inches as `\mathrm{in}`, and a trailing unit can also be `\text{ in}`.
+  if (inText && /^\s+in\s+$/.test(latex)) return ''
   return latex
     // `\mathrm{\frac{J}{m^4}}`: a fraction is a quotient.
     .replace(/\\[dt]?frac\s*\{((?:[^{}]|\{[^{}]*\})*)\}\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g, '($1)/($2)')
     .replace(/\\(?:,|;|:|!|\s|quad)/g, ' ')
+    .replace(/\bfl\s+oz\b/g, 'floz')
     .replace(/\\cdot|\\times|·/g, '*')
     .replace(/\\Omega|Ω/g, 'Ohm')
     .replace(/\^\{([^{}]*)\}/g, '^$1')
@@ -142,6 +147,43 @@ const IGNORED = new Set([
   '\\left', '\\right', '\\big', '\\Big', '\\bigg', '\\Bigg', '\\bigl', '\\bigr', '\\Bigl', '\\Bigr',
   '\\,', '\\;', '\\:', '\\!', '\\ ', '\\quad', '\\qquad', '\\displaystyle', '\\limits'
 ])
+
+/** The structure reader must preserve the bar even across TeX spacing commands. */
+export function endsInDecimal(source: string): boolean {
+  const tokens = tokenize(source).filter((token) => !IGNORED.has(token.text))
+  let i = tokens.length - 1
+  while (i >= 0 && /^\d$/.test(tokens[i].text)) i--
+  return tokens[i]?.text === '.'
+}
+
+/** Pasted operators have the same arithmetic and vector semantics as their TeX spellings. */
+function arithmeticTokens(latex: string): Token[] {
+  const tokens = canonicalize(tokenize(latex)).filter((token) => !IGNORED.has(token.text))
+  for (const token of tokens) {
+    if (token.text === '×') token.text = '\\times'
+    if (token.text === '÷') token.text = '\\div'
+    if (token.text === '−') token.text = '-'
+  }
+  return tokens
+}
+
+class AmbiguousMixedNumber extends ParseError {
+  constructor(readonly mixed: MixedNumber | 'gap') {
+    super('ambiguous mixed number', 'ambiguousMixedNumber')
+  }
+}
+
+/** Only offer edits for a literal the parser actually reached, at its original source offsets. */
+export function findMixedNumber(latex: string): MixedNumber | null {
+  if (expandMacros(latex) !== latex) return null
+  try {
+    parseRelation(latex)
+  } catch (error) {
+    if (!(error instanceof ParseError)) throw error
+    if (error instanceof AmbiguousMixedNumber && error.mixed !== 'gap') return error.mixed
+  }
+  return null
+}
 
 const OPEN = new Map([
   ['(', ')'],
@@ -193,6 +235,11 @@ export interface ParseOptions {
   applicable?: (name: string) => void
 }
 
+function endsInUnit(expr: Expr): boolean {
+  const last = expr.kind === 'multiply' ? expr.right : expr
+  return last.kind === 'unit' || (last.kind === 'power' && last.base.kind === 'unit')
+}
+
 class Parser {
   private index = 0
   private readonly tokens: Token[]
@@ -210,7 +257,7 @@ class Parser {
     // Arguments without braces get braces, so that `x^2` and `x^{2}` read alike.
     // The user's own commands from the settings are written out first.
     this.source = expandMacros(latex)
-    this.tokens = canonicalize(tokenize(this.source)).filter((token) => !IGNORED.has(token.text))
+    this.tokens = arithmeticTokens(this.source)
   }
 
   private peek(offset = 0): string | undefined {
@@ -353,7 +400,20 @@ class Parser {
         left = { kind: 'multiply', left, right: this.unary(), ...(op ? { op } : {}) }
       } else if (token === '/' || token === '\\div') {
         this.next()
-        left = { kind: 'divide', left, right: this.unary() }
+        // 18 km / 3 h divides two quantities. A pure coefficient such as
+        // 1/2 m, a parenthesized divisor or an explicit product keeps its grouping.
+        const scalar = /^[0-9.]$/.test(this.peek(this.peek() === '-' || this.peek() === '+' ? 1 : 0) ?? '')
+        let right = this.unary()
+        while (scalar && endsInUnit(left) && (this.peek() === '\\mathrm' || this.peek() === '\\text')) {
+          const before = this.index
+          const unit = this.power()
+          if (endsInUnit(unit)) right = { kind: 'multiply', left: right, right: unit }
+          else {
+            this.index = before
+            break
+          }
+        }
+        left = { kind: 'divide', left, right }
       } else if (this.startsFactor(token)) {
         left = { kind: 'multiply', left, right: this.power() }
       } else {
@@ -379,6 +439,10 @@ class Parser {
     for (;;) {
       if (this.takeDegrees()) {
         base = { kind: 'multiply', left: base, right: { kind: 'divide', left: { kind: 'constant', name: 'pi' }, right: { kind: 'number', value: 180 } } }
+      } else if (this.peek() === '\\%') {
+        // The escaped TeX percent is an exact scale factor, including on a group.
+        this.next()
+        base = { kind: 'divide', left: base, right: { kind: 'number', value: 100 } }
       } else if (this.peek() === '^') {
         this.next()
         base = { kind: 'power', base, exponent: this.group() }
@@ -416,10 +480,20 @@ class Parser {
   }
 
   private number(): Expr {
+    const mixed = mixedNumberAt(this.source, this.tokens, this.index)
+    if (mixed) throw new AmbiguousMixedNumber(mixed)
     let text = ''
     while (this.peek() !== undefined && /^[0-9.]$/.test(this.peek() as string)) text += this.next()
     const value = Number(text)
-    if (!Number.isFinite(value) || text === '.') throw new ParseError(`bad number ${text}`)
+    if (!Number.isFinite(value) && text !== '.') throw new ParseError('bad number', text)
+    const repeat = repeatingDecimal(text, this.tokens, this.index)
+    if (repeat === 'invalid') throw new ParseError('bad repeating decimal', this.peek())
+    if (repeat) {
+      this.index = repeat.end
+      const left: Expr = { kind: 'number', value: repeat.numerator }
+      return repeat.denominator === 1 ? left : { kind: 'divide', left, right: { kind: 'number', value: repeat.denominator } }
+    }
+    if (text === '.') throw new ParseError(`bad number ${text}`)
     return { kind: 'number', value, text }
   }
 
@@ -527,7 +601,7 @@ class Parser {
 
   /** A unit in upright letters, as `\mathrm{kg\cdot m/s^{2}}`, read from the LaTeX as written. */
   private unit(): Expr {
-    this.next()
+    const inText = this.next() === '\\text'
     const open = this.tokens[this.index]
     let depth = 0
     let close = this.index
@@ -539,7 +613,7 @@ class Parser {
     if (close >= this.tokens.length) throw new ParseError('unexpected end')
     const written = this.source.slice(open.to, this.tokens[close].from)
     this.index = close + 1
-    const text = unitText(written)
+    const text = unitText(written, inText)
     if (text === 'e') return { kind: 'constant', name: 'e' }
     try {
       const { dimension, factor } = parseUnitValue(text)

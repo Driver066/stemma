@@ -1015,7 +1015,7 @@ function MathSettings() {
 }
 
 /** The tools that runs use, as found with the current settings. */
-function useRunTools(pythonPath: string, cppCompiler: string, cCompiler: string): RunTools | null {
+function useRunTools(pythonPath: string, cppCompiler: string, cCompiler: string, javaHome: string): RunTools | null {
   const [tools, setTools] = useState<RunTools | null>(null)
   useEffect(() => {
     let current = true
@@ -1030,7 +1030,7 @@ function useRunTools(pythonPath: string, cppCompiler: string, cCompiler: string)
       current = false
       clearTimeout(timer)
     }
-  }, [pythonPath, cppCompiler, cCompiler])
+  }, [pythonPath, cppCompiler, cCompiler, javaHome])
   return tools
 }
 
@@ -1080,7 +1080,7 @@ function ServerStatus() {
   )
 }
 
-type ToolKey = 'pythonPath' | 'cppCompiler' | 'cCompiler'
+type ToolKey = 'javaHome' | 'pythonPath' | 'cppCompiler' | 'cCompiler'
 
 const CUSTOM = '\u0000custom'
 
@@ -1187,10 +1187,48 @@ function ToolPicker(props: { language: RunLanguage; settingKey: ToolKey; label: 
   )
 }
 
+function JavaServerSettings() {
+  const settings = useSettings()
+  const [installing, setInstalling] = useState(false)
+  const [found, setFound] = useState<string | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let active = true
+    void window.stemma.languageServer.find('java').then((file) => { if (active) setFound(file) })
+    return () => { active = false }
+  }, [settings.javaServerPath, settings.javaRuntimeHome, settings.javaHome, installing])
+  const install = async () => {
+    setInstalling(true)
+    setError('')
+    try {
+      await window.stemma.languageServer.installJava()
+      if (!await window.stemma.languageServer.find('java')) setError(t('java.serverMissing'))
+    } catch (reason) {
+      setError(String(reason))
+    } finally {
+      setInstalling(false)
+    }
+  }
+  return <>
+    <Setting label={t('java.server')} hint={t('java.serverHint')} stacked>
+      <input className="settings-text" aria-label={t('java.server')} spellCheck={false} value={settings.javaServerPath}
+        placeholder={found ?? 'JDTLS_HOME'} onChange={(event) => void updateSettings({ javaServerPath: event.target.value })} />
+      {!found && <button type="button" className="settings-button" disabled={installing} onClick={() => void install()}>
+        {t(installing ? 'java.installing' : 'java.install')}
+      </button>}
+      {error && <span className="settings-tool" data-found="false" role="status">{error}</span>}
+    </Setting>
+    <Setting label={t('java.runtime')} hint={t('java.runtimeHint')} stacked>
+      <input className="settings-text" aria-label={t('java.runtime')} placeholder={t('langMenu.python.auto')}
+        value={settings.javaRuntimeHome} spellCheck={false} onChange={(event) => void updateSettings({ javaRuntimeHome: event.target.value })} />
+    </Setting>
+  </>
+}
+
 function RunSettings() {
   useLocale()
   const settings = useSettings()
-  const tools = useRunTools(settings.pythonPath, settings.cppCompiler, settings.cCompiler)
+  const tools = useRunTools(settings.pythonPath, settings.cppCompiler, settings.cCompiler, settings.javaHome)
   const flags = (key: 'cppFlags' | 'cFlags', placeholder: string): ReactNode => (
     <input
       type="text"
@@ -1222,6 +1260,16 @@ function RunSettings() {
             ))}
           </select>
         </Setting>
+      </Group>
+      <Group title="Java">
+        <Setting label={t('java.jdk')} hint={t('java.jdkHint')} stacked>
+          <ToolPicker language="java" settingKey="javaHome" label={t('java.jdk')} placeholder="JAVA_HOME" tool={tools?.java} />
+        </Setting>
+        <Setting label={t('java.classpath')} hint={t('java.classpathHint', { sep: window.stemma.platform === 'win32' ? ';' : ':' })} stacked>
+          <input className="settings-text" aria-label={t('java.classpath')} value={settings.javaClasspath} spellCheck={false}
+            onChange={(event) => void updateSettings({ javaClasspath: event.target.value })} />
+        </Setting>
+        <JavaServerSettings />
       </Group>
       <Group title="C++">
         <Setting label={t('settings.cppCompiler')} hint={t('settings.cppCompiler.hint')} stacked>

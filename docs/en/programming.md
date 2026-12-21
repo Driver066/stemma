@@ -2,7 +2,7 @@
 
 [简体中文](../zh-CN/programming.md) · [Back to the README](../../README.md)
 
-Run Python, C and C++ next to your notes and edit Jupyter notebooks cell by cell. Language servers provide completions and diagnostics. You can look up documentation offline and find a function you wrote weeks ago along with its usage card.
+Run Python, Java, C and C++ next to your notes and edit Jupyter notebooks cell by cell. Language servers provide completions and diagnostics. You can look up documentation offline and find a function you wrote weeks ago along with its usage card.
 
 - [Run code next to your notes](#run-code-next-to-your-notes)
 - [Check assignment samples](#check-assignment-samples)
@@ -19,8 +19,9 @@ What every file gets, whatever the language, is in [Writing and the workspace](w
 
 ![A Python file run from the editor, with its output in the panel below](../images/en/code.png)
 
-- Press **Cmd/Ctrl+Enter** or F5 to run a Python, C or C++ file. **Cmd/Ctrl+Shift+Enter** or F6 checks syntax without linking or running. C and C++ build one source file by default. For assignments with several source files, include them in [Run with Command…](../../manual/en/11-running-code.md#compiling-and-linking-c-and-c).
+- Press **Cmd/Ctrl+Enter** or F5 to run a Python, Java, C or C++ file. **Cmd/Ctrl+Shift+Enter** or F6 checks syntax or compiles without running. C and C++ build one source file by default. For assignments with several source files, include them in [Run with Command…](../../manual/en/11-running-code.md#compiling-and-linking-c-and-c).
 - Paste several lines into the output panel and press Enter to send them together. Input submitted during compilation waits until the program starts. Click a file name and line number in an error to jump to that line.
+- The Java menu switches JDKs and inserts a main program. Stemma uses package names to find related sources and links exception stack frames to the right files.
 - **Choose Python** under Settings > Run, including conda and pyenv environments and the folder's own `.venv`. After a switch, selected code goes to the new environment and the previous prompt stays open. Choose the C and C++ compilers and flags here too.
 - **Terminals** sit in the same panel (Ctrl+\`), as many as you like, in the open folder, with colors and programs working as in the system's terminal.
 - Help > Check Environment… shows which compilers, Python packages and language servers this computer has, with the commands to install the rest.
@@ -37,6 +38,7 @@ Try `sum_files.py` in the sandbox under **08 Running code**. See [Check an assig
 
 ![NumPy's linspace suggested after np.linsp, with its signature beside the list](../images/en/completion.png)
 
+- Install **Eclipse JDT LS** under Settings > Run for Java completion, imports, diagnostics, F12 and formatting.
 - **pyright** (included) reads Python, and **clangd** C and C++: completion, signatures, parameter hints as you type a call, and documentation when you rest the pointer on a name. Installed libraries such as NumPy are completed from their own code.
 - Names are found by the starts of their words (`lsp` finds `linspace`, `ke` finds `kinetic_energy`), and the one you picked last comes first.
 - Picking a name from a module not yet imported writes its `import` or `#include` at the top.

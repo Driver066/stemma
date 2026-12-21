@@ -1,6 +1,6 @@
 import { splitMath } from '../check/structure'
 import { symbolLatex } from '../symbolic'
-import { readPlot } from './read'
+import { plotComparisons, readPlot } from './read'
 
 /**
  * The lines of a ```plot block that draws a formula of the note: each
@@ -11,17 +11,31 @@ import { readPlot } from './read'
  */
 export function plotSourceFromMath(math: string, known: ReadonlyMap<string, number> = new Map()): string | null {
   const lines: string[] = []
-  for (const statement of splitMath(math).statements) {
+  const source = plotComparisons(math)
+  let lastEnd = -1
+  for (const statement of splitMath(source).statements) {
     if (statement.continues) continue
     const sides = statement.sides.map((side) => side.text.trim()).filter((side) => side !== '')
     if (sides.length === 0) continue
     const { relations } = statement
+    // A comma joins simultaneous inequalities or attaches a restriction to
+    // a curve. A line break starts a new plot or sets the viewport.
+    const separator = source.slice(lastEnd, statement.sides[0].from)
+    const addCondition = (condition: string): void => {
+      if (lines.length && /^\s*[,，](?:\s|\\q?quad|\\[,;! ])*$/.test(separator)) lines[lines.length - 1] += `, ${condition}`
+      else lines.push(condition)
+    }
+    lastEnd = statement.sides.at(-1)!.to
     if (relations.length === 0) {
       if (sides.length === 1) lines.push(`y = ${sides[0]}`)
     } else if (relations.every((relation) => relation === '=' || relation === ':=' || relation === '\\approx')) {
       lines.push(`${sides[0]} = ${sides[sides.length - 1]}`)
-    } else if (relations.length === 2 && relations.every((relation) => relation === '<' || relation === '\\le') && sides.length === 3) {
-      lines.push(`${sides[0]} \\le ${sides[1]} \\le ${sides[2]}`)
+    } else if (relations.every((relation) => ['<', '>', '\\le', '\\ge'].includes(relation)) && sides.length === relations.length + 1) {
+      addCondition(relations.reduce((line, relation, i) => `${line} ${relation} ${sides[i + 1]}`, sides[0]))
+    } else if (relations.length === 1 && relations[0] === '?' && sides.length === 2 && /^[[(]/.test(sides[1])) {
+      // The generic structure reader groups membership with other unchecked relations.
+      const relation = statement.relationRanges[0]
+      if (source.slice(relation.from, relation.to) === '\\in') addCondition(`${sides[0]} \\in ${sides[1]}`)
     }
   }
   if (lines.length === 0) return null

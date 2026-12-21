@@ -30,7 +30,7 @@ A body of mass $m = 2\,\mathrm{kg}$ falls from a height $h = 3\,\mathrm{m}$, wit
 
 $U = m g h =$
 
-> [!exercise] With a root %%re /v = \\sqrt\{2 g h\} = ?7\.672\d*(?![\d.])/%%
+> [!exercise] With a root %%re /v = \\sqrt\{2 g h\} \\approx ?7\.672\d*(?![\d.])/%%
 > In the same way, work out the speed at the ground.
 
 $v = \sqrt{2 g h} =$
@@ -72,7 +72,7 @@ $x = 2$
 
 Given 
 
-> [!exercise] A photon's energy from constants %%re /E = \\frac\{h c\}\{\\lambda\} = ?3\.97(?:3|29|28[89])\d*\s*\\times\s*10\^\{-19\}/%%
+> [!exercise] A photon's energy from constants %%re /E = \\frac\{h c\}\{\\lambda\} \\approx ?3\.97(?:3|29|28[89])\d*\s*\\times\s*10\^\{-19\}/%%
 > This exercise gives you the Planck constant and the speed of light. Put the cursor after the last equals sign in the energy formula and press Cmd+Shift+E.
 >
 > > [!given]

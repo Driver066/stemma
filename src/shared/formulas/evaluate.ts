@@ -499,7 +499,9 @@ export function findRoot(f: (x: number) => Residual, guess: number): number {
  * `2 - \\sqrt{2}` and `2 + \\sqrt{2}` of `x^2 - 4x + 2 = 0`: those `solveFor` chooses from. Throws as it does.
  */
 export function solveForAll(sides: readonly Expr[], unknown: string, values: ReadonlyMap<string, Value>, guess = 1): number[] {
-  return solveForEvery(sides, unknown, values, guess).roots
+  const { roots, unsure } = solveForEvery(sides, unknown, values, guess)
+  if (!roots.length && unsure) throw new EvalError('could not determine solution set')
+  return roots
 }
 
 /**
@@ -536,9 +538,10 @@ export function solveForEvery(
     const last = roots.at(-1)
     if (last === undefined || Math.abs(x - last) > 1e-6 * Math.max(Math.abs(x), Math.abs(last), 1e-12)) roots.push(x)
   }
-  // An equation with many solutions, as `\sin x = 0`, keeps the one nearest the guess, as before: a list of
-  // them all would be long and still not all of them.
-  return roots.length > 0 && roots.length <= MOST_SOLUTIONS ? { roots, unsure: found.some((each) => each.unsure) } : single()
+  // One lucky sample is not the solution set of an identity or a periodic equation.
+  // Let symbolic solving distinguish these from a finite set or an empty set.
+  if (roots.length > MOST_SOLUTIONS) return { roots: [], unsure: true }
+  return roots.length > 0 ? { roots, unsure: found.some((each) => each.unsure) } : single()
 }
 
 /** The most solutions written out for one unknown, as the four of a polynomial of degree 4. */

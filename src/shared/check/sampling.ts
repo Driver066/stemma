@@ -22,6 +22,8 @@ export function random(seed: number): () => number {
 export interface Range {
   min?: number
   max?: number
+  minClosed?: boolean
+  maxClosed?: boolean
 }
 
 /** How signs are chosen for symbols without a range. */

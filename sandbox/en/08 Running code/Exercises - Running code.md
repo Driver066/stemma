@@ -1,4 +1,4 @@
-Each exercise says "To do" beside its title; once you have done what it asks, that turns into "✓ Done". To really run code you need Python and a C/C++ compiler (Help > Check Environment…); formatting needs ruff or black, and clang-format. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt.
+Each exercise says "To do" beside its title; once you have done what it asks, that turns into "✓ Done". Install Python, a C/C++ compiler or a JDK as needed for the exercise. See Help > Check Environment… to check what is installed. Formatting needs ruff or black for Python, clang-format for C/C++ and Eclipse JDT LS for Java. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt.
 
 ## Running with one key
 
@@ -34,12 +34,21 @@ for k in range(1, 4):
 > [!exercise] Start a C program %%file hello.c has int main(void)%% %%event run:success hello.c%%
 > Click below the comment in [[hello.c]], choose C > Insert Code > Program and press F5. Look for `Hello, world!` in the output.
 
+> [!exercise] Run a Java assignment %%did run in Main.java%%
+> With a JDK installed, open [[Main.java]], press F5 and enter 21. The helper in a second file returns 42. Run again with a negative number and click the Stats.java line in the exception.
+
+> [!exercise] Compile a helper class %%did check in Stats.java%%
+> Open [[Stats.java]] and press F6 to check a class without a main method.
+
 ## Assignment samples
 
 > [!exercise] Check an answer written to a file %%event samples:passed sum_files.py%%
 > Open [[sum_files.py]], click **Samples** next to Run and run all three samples. Select **Negative number** and **Empty file** to see why one gives the wrong total and the other leaves no file. Edit the program to write the sum of the absolute values in `data.in` to `sum.txt`. It should write `0` for an empty input file. Keep the supplied samples unchanged and run all three again to make sure they pass.
 
 ## Formatting code
+
+> [!exercise] Format a Java file %%did format-code in Main.java%%
+> Install the Java language tools under Settings > Run, then open [[Main.java]]. Remove the spaces around the equals sign and press Opt+Shift+F. On `twice`, press F12 to visit [[Stats.java]].
 
 > [!exercise] Format a Python file %%did format-code in messy_format.py%% %%file messy_format.py re /def kinetic_energy\(m, v\):/%%
 > Open [[messy_format.py]] and press Opt+Shift+F (Edit > Format Code): indents, spaces and brackets are tidied.

@@ -1,3 +1,4 @@
+import { acceptsRoot, beforeRootBounds, rootBounds } from '../../../shared/formulas/rootBounds'
 import { EditorSelection } from '@codemirror/state'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { scoped, visibleBefore } from '../../../shared/check/scope'
@@ -5,7 +6,7 @@ import type { ValueScope } from '../../../shared/check/scope'
 import { evaluateMath, quantitiesIn, solveLedTo } from '../../../shared/formulas/calculate'
 import type { Known, MathResult } from '../../../shared/formulas/calculate'
 import { splitMath } from '../../../shared/check/structure'
-import { callsDefined, definedFunctions, inlineFunctions, positiveBefore, quantitiesCalled, usesVariable } from '../../../shared/symbolic'
+import { callsDefined, definedFunctions, inlineFunctions, quantitiesCalled, usesVariable } from '../../../shared/symbolic'
 import { lawsIn, numberLatex, solveProbability, withProbabilities } from '../../../shared/stats/evaluate'
 import type { ProbabilityWork } from '../../../shared/stats/evaluate'
 import type { FunctionDefinition } from '../../../shared/symbolic'
@@ -136,6 +137,9 @@ export function evaluateAtCursor(
   }
   // What follows the last statement with a relation on the line, as `m^2 =` of `m = 2, \quad m^2 =`, is
   // worked out alone; spacing between what has none, as in `2 + \quad 3 =`, does not part a sum.
+  const lineWithBounds = source
+  source = beforeRootBounds(source)
+  if (source !== lineWithBounds) earlier.push(lineWithBounds.slice(source.length))
   const statements = splitMath(source).statements
   const given = statements.slice(0, -1).findLastIndex((statement) => statement.sides.length >= 2)
   const next = given >= 0 ? statements[given + 1] : undefined
@@ -185,29 +189,30 @@ export function evaluateAtCursor(
     : withProbabilities(source, laws, chances)
   if (chance && 'failure' in chance) return { result: { kind: 'failure', reason: 'probability', problem: chance }, change: null, known: plainKnown, expression: '', significant }
   if (chance && !chanceSolved) source = chance.text
-  // A function can take the same value at both x and -x. Keep both inputs unless the note says x > 0.
-  const optionsFor = (original: string, expanded: string) => {
-    if (original === expanded) return { significant }
-    const positive = positiveBefore(items, math.from, place)
-    return { significant, acceptRoot: (name: string, value: number) => value > 0 || !positive.includes(name) }
-  }
+  const limits = rootBounds([...before, ...earlier])
+  const options = { significant, acceptRoot: (name: string, value: number) => limits.every((rule) => rule.name !== name || acceptsRoot(rule, value)) }
   const equation = led && !chanceSolved ? using(solving)(led.equation) : null
-  const solved = led && ledKnown && equation ? solveLedTo(equation, source, ledKnown, optionsFor(led.equation, equation)) : null
+  const solved = led && ledKnown && equation ? solveLedTo(equation, source, ledKnown, options) : null
   // Its own value, figures and all, left out of what SymPy is given too.
   const known = solved ? solved.known : quantitiesIn([...before, ...assigning(earlier)])
   const expanded = using(defined)(source)
-  const result = chanceSolved && chance ? evaluateMath(chance.text, known, { significant }) : (solved?.result ?? evaluateMath(expanded, known, optionsFor(source, expanded)))
+  const result = chanceSolved && chance ? evaluateMath(chance.text, known, { significant }) : (solved?.result ?? evaluateMath(expanded, known, options))
   // What is worked out: the last side, before a relation the line ends with.
   const expression = splitMath(source.replace(/(?:=|\\approx)\s*$/, '')).statements.at(-1)?.sides.at(-1)?.text.trim() ?? ''
   if (result.kind !== 'value' && result.kind !== 'solved') return { result, change: null, known, expression, significant }
+  // A decimal rounded for display must not turn the user's trailing = into a false equation.
+  // Use the source line, since functions and probabilities may already have been expanded above.
+  const equals = result.rounded && /[ \t]*=[ \t]*$/.exec(lineText)
+  const from = main.head - (equals ? equals[0].length : 0)
+  const insert = equals ? ` \\approx ${result.text.trimStart()}` : result.text
   return {
     result,
     known,
     expression,
     significant,
     change: {
-      changes: { from: main.head, insert: result.text },
-      selection: EditorSelection.cursor(main.head + result.text.length),
+      changes: { from, to: main.head, insert },
+      selection: EditorSelection.cursor(from + insert.length),
       scrollIntoView: true,
       userEvent: 'input.evaluate'
     }

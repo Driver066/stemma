@@ -8,7 +8,9 @@ import { EDITING_MODES } from '../../shared/settings'
 import type { EditingMode } from '../../shared/settings'
 import { TABLE_CHANGES } from '../../shared/tableFormat'
 import type { TableChange } from '../../shared/tableFormat'
-import { applyFormatById } from './editor/formatting'
+import { javaEntry, javaSteps } from '../../shared/java'
+import { formatEntry } from '../../shared/formatting'
+import { applyFormat, applyFormatById } from './editor/formatting'
 import { codeBlockAt, continuationPrefix } from './editor/codeRun'
 import type { CodeBlock } from './editor/codeRun'
 import { cjkSpacingChange } from './editor/cjkSpacing'
@@ -18,8 +20,6 @@ import { inTableRow, tableEdit } from './editor/tableCommands'
 import {
   documentText,
   editDocument,
-  flushDocument,
-  hasUnsavedChanges,
   statusOf
 } from './editor/registry'
 import { lookUpDocs as lookUpOffline, openDocs as openOffline } from './docs/docs'
@@ -30,7 +30,7 @@ import { buildOf, stopBuild } from './latex/builds'
 import { exportPython } from './notebook/export'
 import { notebookCommand } from './notebook/commands'
 import { showInPdf } from './latex/sync'
-import { showPanel } from './run/runs'
+import { javaFile, saveForRun, showPanel } from './run/runs'
 import { getSettings, updateSettings } from './settings'
 import {
   cursorLine,
@@ -114,6 +114,35 @@ function compileAndRun(path: string, extraFlags: string): string {
   return andThen(compile, isWindows ? `& ${binary}` : binary)
 }
 
+async function terminalCommand(path: string): Promise<string | null> {
+  if (fileKind(path) !== 'java') return defaultCommand(path)
+  const home = (await window.stemma.run.tools()).java.path
+  if (!home) throw new Error(t('java.missing'))
+  const src = await javaFile(path)
+  let entry = javaEntry(src, path)
+  if (src.entries.length > 1) {
+    const choice = await window.stemma.showContextMenu(src.entries.map((id) => ({ id, label: id })))
+    if (!choice) return null
+    entry = choice
+  }
+  const sourcePath = src.root === parentDir(path) ? '.' : src.packageName.split('.').map(() => '..').join('/')
+  const out = '$stemmaClasses'
+  const steps = javaSteps({
+    home, file: './' + baseName(path), out, sourcePath, windows: isWindows, action: 'run',
+    main: [src.packageName, entry].filter(Boolean).join('.'), libraries: getSettings().javaClasspath.trim()
+  })
+  const command = steps.map(({ command, args }) => [program(command), ...args.map((arg) => {
+    if (!arg.startsWith(out)) return quote(arg)
+    const suffix = arg.slice(out.length)
+    if (isWindows) return suffix ? '(' + out + ' + ' + quote(suffix) + ')' : out
+    return '"' + out + '"' + (suffix ? quote(suffix) : '')
+  })].join(' '))
+  const run = andThen(command[0], command[1])
+  return isWindows
+    ? '& { $stemmaClasses = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName()); [void](New-Item -Type Directory -Path $stemmaClasses -ErrorAction Stop); try { ' + run + ' } finally { Remove-Item -LiteralPath $stemmaClasses -Recurse -Force } }'
+    : '(stemmaClasses=$(mktemp -d) && trap \'rm -rf -- "$stemmaClasses"\' EXIT && ' + run + ')'
+}
+
 /** The command that runs a file in a terminal, from the file's folder. */
 export function defaultCommand(path: string): string | null {
   const name = quote(baseName(path))
@@ -185,11 +214,7 @@ function absoluteDir(root: string, path: string): string {
 /** Types a command into the run terminal, from the folder of `path`. */
 async function runInTerminal(target: CommandTarget, path: string, command: string): Promise<void> {
   if (!target.root) return
-  await flushDocument(path)
-  if (hasUnsavedChanges(path)) {
-    notices.publish(t('run.unsaved'))
-    return
-  }
+  if (!await saveForRun(path)) return
   const dir = absoluteDir(target.root, path)
   const cd = isWindows ? `Set-Location -LiteralPath ${quote(dir)}` : `cd ${quote(dir)}`
   if (terminalAlive(runTerminal)) {
@@ -296,7 +321,7 @@ function commandChange(state: EditorState, command: typeof toggleComment): Trans
   return tr ? { changes: tr.changes, selection: tr.selection, effects: tr.effects, scrollIntoView: tr.scrollIntoView } : null
 }
 
-async function formatFile(path: string, language: 'python' | 'cpp', quiet = false): Promise<void> {
+async function formatFile(path: string, language: 'python' | 'cpp' | 'java', quiet = false): Promise<void> {
   const text = documentText(path)
   if (text === null) return
   const formatted = await formatWith(language, text, path, quiet)
@@ -314,12 +339,17 @@ async function formatFile(path: string, language: 'python' | 'cpp', quiet = fals
  * .clang-format. Quietly, a formatter that is not installed says nothing.
  */
 async function formatWith(
-  language: 'python' | 'cpp',
+  language: 'python' | 'cpp' | 'java',
   text: string,
   path: string,
   quiet: boolean
 ): Promise<{ text: string; tool: string } | null> {
   try {
+    if (language === 'java') {
+      const result = await (await import('./editor/javaFormatting')).formatJava(path, text)
+      if (result === null && !quiet) notices.publish(t('java.serverMissing'))
+      return result === null ? null : { text: result, tool: 'JDT LS' }
+    }
     const result = await window.stemma.code.format(language, text, path)
     if (result.ok) return result
     if (result.tool === null) {
@@ -349,6 +379,7 @@ async function formatBlock(path: string): Promise<void> {
     return
   }
   const language = found.language === 'python' ? 'python' : 'cpp'
+  if (found.language === 'java') return
   const extension = { python: 'py', cpp: 'cpp', c: 'c' }[found.language]
   const dir = parentDir(path)
   // A name beside the note, so that the formatter finds the settings of its folder.
@@ -384,7 +415,7 @@ async function formatBlock(path: string): Promise<void> {
 export function formatCodeIn(path: string | null): void {
   if (path === null) return
   const kind = fileKind(path)
-  if (kind === 'python' || kind === 'cpp') void formatFile(path, kind)
+  if (kind === 'python' || kind === 'cpp' || kind === 'java') void formatFile(path, kind)
   else if (kind === 'markdown') void formatBlock(path)
   else toasts.publish(t('format.notCode'))
 }
@@ -396,7 +427,7 @@ export function formatCodeIn(path: string | null): void {
 export async function beforeSave(path: string): Promise<void> {
   const kind = fileKind(path)
   const settings = getSettings()
-  if ((kind === 'python' || kind === 'cpp') && settings.formatOnSave) await formatFile(path, kind, true)
+  if ((kind === 'python' || kind === 'cpp' || kind === 'java') && settings.formatOnSave) await formatFile(path, kind, true)
   if (kind === 'markdown' && settings.cjkSpacingOnSave) editDocument(path, (state) => cjkSpacingChange(state, true))
 }
 
@@ -544,6 +575,7 @@ function openDocs(language: MenuLanguage): void {
   if (language === 'cpp' || language === 'c') return openOffline({ language })
   openUrl(
     {
+      java: 'https://docs.oracle.com/en/java/javase/25/docs/api/',
       markdown: 'https://help.obsidian.md/Editing+and+formatting/Basic+formatting+syntax',
       latex: 'https://www.overleaf.com/learn'
     }[language]
@@ -570,6 +602,17 @@ async function run(command: string, target: CommandTarget): Promise<void> {
     case 'open-url':
       if (/^https:\/\//.test(argument)) openUrl(argument)
       return
+    case 'java-jdk': {
+      const choices = await window.stemma.run.choices('java')
+      const current = getSettings().javaHome
+      const chosen = await window.stemma.showContextMenu([
+        { id: 'auto', label: t('langMenu.python.auto'), checked: !current },
+        ...choices.map((jdk) => ({ id: jdk.path, label: jdk.version + ' — ' + jdk.path, checked: current === jdk.path }))
+      ])
+      if (chosen) await updateSettings({ javaHome: chosen === 'auto' ? '' : chosen })
+      if (!choices.length) notices.publish(t('java.missing'))
+      return
+    }
     case 'python':
       await updateSettings({ pythonPath: argument })
       toasts.publish(argument ? t('langMenu.python.chosen', { python: argument }) : t('langMenu.python.autoChosen'))
@@ -611,7 +654,12 @@ async function run(command: string, target: CommandTarget): Promise<void> {
       return
     case 'insert': {
       const kind = fileKind(path)
-      editDocument(path, (state) => applyFormatById(state, argument, kind))
+      const entry = formatEntry(argument)
+      const stem = splitExtension(baseName(path)).stem
+      if (argument === 'java.program' && entry?.action.kind === 'insert' && /^[\p{ID_Start}_][\p{ID_Continue}]*$/u.test(stem)) {
+        const action = { ...entry.action, template: entry.action.template.replace('class Main', 'class ' + stem) }
+        editDocument(path, (state) => applyFormat(state, { ...entry, action }, kind))
+      } else editDocument(path, (state) => applyFormatById(state, argument, kind))
       return
     }
     case 'mode':
@@ -631,15 +679,15 @@ async function run(command: string, target: CommandTarget): Promise<void> {
       return
     }
     case 'format':
-      if (language === 'python' || language === 'cpp' || language === 'c') await formatFile(path, language === 'c' ? 'cpp' : language)
+      if (language === 'python' || language === 'java' || language === 'cpp' || language === 'c') await formatFile(path, language === 'c' ? 'cpp' : language)
       return
     case 'run-terminal': {
-      const commandLine = defaultCommand(path)
+      const commandLine = await terminalCommand(path)
       if (commandLine) await runInTerminal(target, path, commandLine)
       return
     }
     case 'run-command': {
-      const fallback = defaultCommand(path)
+      const fallback = await terminalCommand(path)
       if (!fallback) return
       setPrompt({
         title: t('langMenu.prompt.runTitle', { name: baseName(path) }),

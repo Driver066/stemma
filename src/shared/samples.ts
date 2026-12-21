@@ -1,3 +1,11 @@
+import { runLanguageOfFile } from './run'
+
+/** Only single-file runners with the sample working-directory contract. */
+export function sampleLanguageOfFile(path: string): 'python' | 'c' | 'cpp' | null {
+  const language = runLanguageOfFile(path)
+  return language === 'python' || language === 'c' || language === 'cpp' ? language : null
+}
+
 /** Assignment samples are data. Opening a set never runs a program. */
 export interface SampleFile {
   path: string

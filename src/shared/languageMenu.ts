@@ -7,6 +7,7 @@ import {
   NOTE_CHEMISTRY_ENTRIES,
   C_TEMPLATES,
   CPP_TEMPLATES,
+  JAVA_TEMPLATES,
   describeEntry,
   formatEntry,
   PYTHON_TEMPLATES,
@@ -24,7 +25,7 @@ import type { EditingMode, Settings } from './settings'
  * menus do. Commands that start with `lang:` are the menu's own.
  */
 
-export const MENU_LANGUAGES = ['python', 'c', 'cpp', 'markdown', 'latex', 'notebook'] as const
+export const MENU_LANGUAGES = ['python', 'c', 'cpp', 'java', 'markdown', 'latex', 'notebook'] as const
 export type MenuLanguage = (typeof MENU_LANGUAGES)[number]
 
 /** What the page tells the main process about the file in front. */
@@ -78,6 +79,7 @@ export const MENU_TITLES: Record<MenuLanguage, string> = {
   python: 'Python',
   c: 'C',
   cpp: 'C++',
+  java: 'Java',
   markdown: 'Markdown',
   latex: 'LaTeX',
   notebook: 'Jupyter'
@@ -151,6 +153,8 @@ export function runLabels(language: MenuLanguage | null): { run: MessageKey; che
   switch (language) {
     case 'python':
       return { run: 'langMenu.run', check: 'langMenu.python.check' }
+    case 'java':
+      return { run: 'langMenu.cpp.run', check: 'java.check' }
     case 'c':
     case 'cpp':
       return { run: 'langMenu.cpp.run', check: 'langMenu.cpp.check' }
@@ -314,6 +318,24 @@ function pythonMenu({ t, locale, settings, pythons, platform }: MenuInput): Menu
         item('lang:open-url:https://numpy.org/doc/stable/reference/index.html', t('langMenu.python.docsNumpy'))
       ]
     }
+  ]
+}
+
+function javaMenu({ t, locale, platform }: MenuInput): MenuSpec[] {
+  const labels = runLabels('java')
+  return [
+    shownItem('run', t(labels.run), 'run', platform),
+    item('lang:run-terminal', t('langMenu.cpp.runInTerminal')),
+    item('lang:run-command', t('langMenu.runWithCommand')),
+    shownItem('check', t(labels.check), 'check', platform),
+    shownItem('stop-run', t('langMenu.stop'), 'stop-run', platform),
+    SEPARATOR,
+    item('lang:java-jdk', t('java.choose')),
+    item('settings', t('java.classpath')),
+    shownItem('format-code', t('java.format'), 'format-code', platform),
+    SEPARATOR,
+    editorItem('lang:toggle-comment', t('langMenu.toggleComment'), 'toggle-comment', platform),
+    { kind: 'submenu', label: t('langMenu.insertCode'), items: inserts(JAVA_TEMPLATES, locale) }
   ]
 }
 
@@ -628,6 +650,7 @@ function notebookMenu({ t, platform }: MenuInput): MenuSpec[] {
 export function languageMenu(input: MenuInput): LanguageMenu | null {
   const { language } = input.context
   if (language === null) return null
+  if (language === 'java') return { label: MENU_TITLES.java, items: javaMenu(input) }
   const items =
     language === 'python'
       ? pythonMenu(input)

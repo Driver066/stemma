@@ -34,6 +34,8 @@ export type Node =
 export type CalcErrorCode =
   | 'empty'
   | 'syntax'
+  | 'number-gap'
+  | 'combination-or-unit'
   | 'unknown'
   | 'arguments'
   | 'divide-by-zero'
@@ -295,7 +297,7 @@ export function isReserved(name: string): boolean {
 // ---------------------------------------------------------------------------
 
 type Token =
-  | { kind: 'number'; value: number; text: string }
+  | { kind: 'number'; value: number; text: string; fraction?: { top: string; bottom: string } }
   | { kind: 'name'; text: string }
   | { kind: 'op'; text: string }
 
@@ -337,6 +339,15 @@ const SUPERSCRIPT_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹'
 /** What a subscript can be written with. */
 const SUBSCRIPT = /[\p{L}\p{N}∞☉⊕]/u
 
+/** Fold only the arithmetic characters. Normalizing the entire line would turn x² into the name x2. */
+function arithmeticSpelling(input: string): string {
+  return input
+    .replace(/[！％（）＊＋，－．／０-９＝＾]/g, (char) => char.normalize('NFKC'))
+    .replace(/(?:(\d)\s*)?([¼½¾⅐-⅞])/g, (_, digit: string | undefined, char: string) =>
+      digit ? digit + ' ' + char.normalize('NFKC') : '(' + char.normalize('NFKC') + ')')
+    .replace(/⁄/g, '/')
+}
+
 export function tokenize(input: string): Token[] {
   const tokens: Token[] = []
   let at = 0
@@ -358,13 +369,23 @@ export function tokenize(input: string): Token[] {
       continue
     }
     if (DIGIT.test(char) || (char === '.' && DIGIT.test(input[at + 1] ?? ''))) {
+      if (tokens.at(-1)?.kind === 'number' && /\s/.test(input[at - 1])) throw new CalcError('number-gap')
       const match = /^(\d*\.?\d*)(?:[eE]([+\-−]?\d+))?/.exec(input.slice(at))!
       let text = match[0]
       // `2e` is 2 times e, not a number cut short; `2E` likewise.
       if (match[2] === undefined) text = match[1]
       const value = Number(text.replace('−', '-'))
-      tokens.push({ kind: 'number', value, text })
       at += text.length
+      // A mixed number is one factor, so the sign in −2 1/3 applies to all of it.
+      // Three digits after a space could be a thousands group, as in 1 234/567.
+      const part = /^\d+$/.test(text) && /^\s+([1-9]\d*)\/(\d+)(?![\d.]|[eE][+\-−]?\d)/.exec(input.slice(at))
+      if (part) {
+        const [, top, bottom] = part
+        if (Number(bottom) === 0) throw new CalcError('divide-by-zero')
+        if (Number(top) >= Number(bottom) || (top.length === 3 && text.length <= 3)) throw new CalcError('number-gap')
+        tokens.push({ kind: 'number', value, text, fraction: { top, bottom } })
+        at += part[0].length
+      } else tokens.push({ kind: 'number', value, text })
       continue
     }
     // A function whose name has digits inside, as chi2cdf, is one name.
@@ -414,6 +435,8 @@ export function tokenize(input: string): Token[] {
 
 /** What a name stands for, while reading. */
 interface Names {
+  /** Whether the line is being read as a quantity. */
+  units?: boolean
   isFunction(name: string): boolean
   isValue(name: string): boolean
   /** Whether it is a variable given a value. */
@@ -556,7 +579,16 @@ class Parser {
     for (;;) {
       if (this.isOp('*') || this.isOp('/')) {
         const op = this.take().text as '*' | '/'
-        left = { kind: 'binary', op, left, right: this.unary() }
+        // Divide a measured quantity by a measured quantity: 12 mi / 2 h.
+        // Keep 1/2 m as half a metre, and an explicit / 2 * h left-associative.
+        const coefficient = this.isOp('-') || this.isOp('+') ? this.tokens[this.at + 1] : this.peek()
+        const measured = this.names.units && op === '/' && coefficient?.kind === 'number' && splitUnit(left) !== null
+        let right = this.unary()
+        const unit = this.peek()
+        if (measured && unit?.kind === 'name' && unitNamed(unit.text) && !this.isOp('(', this.tokens[this.at + 1])) {
+          right = { kind: 'binary', op: '*', left: right, right: this.power(), implicit: true }
+        }
+        left = { kind: 'binary', op, left, right }
       } else if (this.peek()?.kind === 'name' && (this.peek() as { text: string }).text === 'mod') {
         this.at++
         left = { kind: 'binary', op: 'mod', left, right: this.unary() }
@@ -661,7 +693,18 @@ class Parser {
     const token = this.take()
     if (token.kind === 'number') {
       if (Number.isNaN(token.value)) throw new CalcError('syntax', token.text)
-      return { kind: 'number', value: token.value, text: token.text }
+      const whole: Node = { kind: 'number', value: token.value, text: token.text }
+      if (!token.fraction) return whole
+      // Keep the fraction exact and make the intended sum visible in the preview and in notes.
+      const { top, bottom } = token.fraction
+      return {
+        kind: 'binary', op: '+', left: whole,
+        right: {
+          kind: 'binary', op: '/',
+          left: { kind: 'number', value: Number(top), text: top },
+          right: { kind: 'number', value: Number(bottom), text: bottom }
+        }
+      }
     }
     if (token.kind === 'name') {
       const fn =
@@ -768,6 +811,8 @@ export interface Outcome {
   shown: string
   /** The calculation as LaTeX, with Ans as its value. */
   latex: string
+  /** For notes, where a physical constant's name might stand for a different variable. */
+  substitutedLatex?: string
   /** Whether `latex` writes Ans rounded, so that it is only near the result. */
   approximate?: boolean
   /** Whether the result is an angle in degrees, as that of asin(1) is in degree mode. */
@@ -917,6 +962,20 @@ function medianOf(values: number[]): number {
   return n % 2 === 1 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2
 }
 
+/** Recheck numeric calculator output with the same argument counts and conventions as the calculator. */
+export function calculatorNumber(fn: string, args: number[]): number | null {
+  if (fn !== 'round' && (!STATISTICS.has(fn) || (OF_DISTRIBUTION.has(fn) && !DATA_OR_DISTRIBUTION.has(fn)))) return null
+  const [least, most] = FUNCTIONS[fn].arity
+  if (args.length < least || args.length > most || !args.every(Number.isFinite)) return null
+  try {
+    const value = fn === 'round' ? roundDecimal(args[0], args[1] ?? 0) : statistic(fn, args)
+    return Number.isFinite(value) ? value : null
+  } catch (error) {
+    if (error instanceof CalcError) return null
+    throw error
+  }
+}
+
 /** A function of statistics of numbers: of data, or as a TI-84 has it. */
 function statistic(fn: string, args: number[]): number {
   const [a, b, c, d] = args
@@ -1009,6 +1068,20 @@ function ofDistribution(fn: string, law: Distribution, args: number[]): number {
       return Math.sqrt(law.variance)
   }
   throw new CalcError('unknown', fn)
+}
+
+/** Round the decimal digits directly. Multiplying 1.005 by 100 in binary gives 100.49999999999999. */
+function roundDecimal(value: number, places: number): number {
+  wholeArguments('round', places)
+  if (!Number.isFinite(value) || value === 0) return value
+  const [mantissa, exponent] = Math.abs(value).toExponential().split('e')
+  const digits = mantissa.replace('.', '')
+  const keep = Number(exponent) + places + 1
+  if (keep < 0) return 0
+  if (keep >= digits.length) return value
+  // At a tie, round away from zero. At most 17 digits, even at the limits of a double.
+  const rounded = BigInt(digits.slice(0, keep) || '0') + (digits[keep] >= '5' ? 1n : 0n)
+  return Math.sign(value) * Number(`${rounded}e${-places}`)
 }
 
 class Evaluator {
@@ -1201,15 +1274,8 @@ class Evaluator {
         return Math.floor(x)
       case 'ceil':
         return Math.ceil(x)
-      case 'round': {
-        const digits = args.length === 2 ? y : 0
-        wholeArguments(fn, digits)
-        const scale = 10 ** digits
-        // To more places than the number has, it stays as it is; to fewer than it has whole digits, it is 0.
-        if (scale === 0) return 0
-        if (!Number.isFinite(scale) || !Number.isFinite(x * scale)) return x
-        return Math.round(x * scale) / scale
-      }
+      case 'round':
+        return roundDecimal(x, args[1] ?? 0)
       case 'sign':
         return Math.sign(x)
       case 'nCr':
@@ -1333,6 +1399,7 @@ class Evaluator {
 
 function namesOf(context: Context, units = false): Names {
   return {
+    units,
     // In a conversion, min is minutes.
     isFunction: (name) => functionNamed(name) !== undefined && !context.variables.has(name) && !(units && unitNamed(name)),
     isValue: (name) =>
@@ -1349,8 +1416,13 @@ function namesOf(context: Context, units = false): Names {
  * units and no `to`, as `65 mph`, gives the quantity in SI.
  */
 export function calculate(input: string, context: Context): Outcome {
+  input = arithmeticSpelling(input)
   const conversion = conversionOf(input)
   if (conversion) return convert(conversion, context)
+  // In a conversion, C2 is square coulombs. Elsewhere a compact 5C2 also reads as "5 choose 2".
+  for (const match of input.matchAll(/(?<![\w.])(\d+)C(\d+)(?![\w.])/g)) {
+    if (!context.variables.has('C' + match[2])) throw new CalcError('combination-or-unit', match[0])
+  }
   try {
     return calculatePlain(input, context)
   } catch (error) {
@@ -1393,14 +1465,13 @@ function calculatePlain(input: string, context: Context): Outcome {
   const value = evaluator.value(statement.expression)
   if (Number.isNaN(value)) throw new CalcError('domain')
   if (!Number.isFinite(value)) throw new CalcError('overflow')
-  const latex = toLatex(statement.expression, context)
   return {
     value: value === 0 ? 0 : value,
     exact: evaluator.exact,
     assigns: statement.assigns,
     constants: [...evaluator.constants],
     shown: (statement.assigns ? `${statement.assigns} = ` : '') + show(statement.expression),
-    latex: (statement.assigns ? `${nameLatex(statement.assigns)} = ` : '') + latex,
+    ...expressionLatex(statement.expression, context, evaluator.constants, statement.assigns),
     approximate: roundsAns(statement.expression, context),
     degrees: context.angle === 'deg' && givesDegrees(statement.expression)
   }
@@ -1604,8 +1675,18 @@ function lawLatex(family: Family, args: string[]): string {
   return `${LAW_LATEX[family] ?? `\\operatorname{${family}}`}\\left(${args.join(', ')}\\right)`
 }
 
-export function toLatex(node: Node, context: Context, units = false): string {
-  const write = (inner: Node): string => toLatex(inner, context, units)
+/** Keep the symbols in the calculator. In a copied equation make each physical
+ * constant explicit so that the note cannot solve 5g + 3g = 78.4532 for g.
+ * A standalone constant such as q_e is already a definition of its value. */
+function expressionLatex(node: Node, context: Context, constants: Set<Constant>, assigns?: string, units = false) {
+  const prefix = assigns ? nameLatex(assigns) + ' = ' : ''
+  const latex = prefix + toLatex(node, context, units)
+  if ((!assigns && !units && node.kind === 'name') || ![...constants].some((constant) => !constant.math)) return { latex }
+  return { latex, substitutedLatex: prefix + toLatex(node, context, units, true) }
+}
+
+export function toLatex(node: Node, context: Context, units = false, substitute = false): string {
+  const write = (inner: Node): string => toLatex(inner, context, units, substitute)
   const brackets = (inner: Node, least: number): string =>
     precedence(inner) < least ? `\\left(${write(inner)}\\right)` : write(inner)
   switch (node.kind) {
@@ -1621,6 +1702,12 @@ export function toLatex(node: Node, context: Context, units = false): string {
       if (unit) return unit.latex
       if (!context.variables.has(node.name)) {
         const constant = constantNamed(node.name)
+        if (constant && !constant.math && substitute) {
+          const value = numberLatex(String(constant.value))
+          const dimension = units && constant.si ? unitExpression(constant.si) : null
+          const suffix = dimension ? '\\,' + unitLatexOf(dimension) : ''
+          return '\\left(' + value + suffix + '\\right)'
+        }
         if (constant) return constant.latex
       }
       return nameLatex(node.name)
@@ -1809,6 +1896,7 @@ export function exactForm(value: number, exact: boolean): ExactForm | null {
  * `x = 3`.
  */
 export function equationLatex(outcome: Outcome): string {
+  if (outcome.substitutedLatex) outcome = { ...outcome, latex: outcome.substitutedLatex }
   if (outcome.quantity) return quantityLatex(outcome, outcome.quantity)
   // An angle in degrees says so: \arcsin(1) = 90°, not 90.
   const unit = outcome.degrees ? '^\\circ' : ''
@@ -1827,13 +1915,13 @@ export function equationLatex(outcome: Outcome): string {
   return `${outcome.latex} ${number.whole && !outcome.approximate ? '=' : '\\approx'} ${number.latex}`
 }
 
-export type Hint = { kind: 'pi-in-degrees' } | { kind: 'degrees-in-radians'; angle: string }
+export type Hint =
+  | { kind: 'pi-in-degrees' | 'gravity' | 'planck' | 'percent-base' | 'divide-fraction' | 'zero-power-zero' }
+  | { kind: 'degrees-in-radians'; angle: string }
 
-/**
- * Slips the angle unit makes likely: π in an angle while the calculator
- * takes degrees, or an angle such as 30 or 45 while it takes radians.
- */
+/** Flag readings that are valid but easy to mistake, next to the preview. */
 export function hintsFor(input: string, context: Context): Hint[] {
+  input = arithmeticSpelling(input)
   let statement: Statement
   try {
     statement = parse(input, namesOf(context))
@@ -1841,6 +1929,7 @@ export function hintsFor(input: string, context: Context): Hint[] {
     return []
   }
   const hints = new Map<string, Hint>()
+  if (/÷\s*\d+\s*\/\s*\d/.test(input)) hints.set('divide-fraction', { kind: 'divide-fraction' })
   const mentionsPi = (node: Node): boolean => {
     switch (node.kind) {
       case 'name':
@@ -1868,6 +1957,17 @@ export function hintsFor(input: string, context: Context): Hint[] {
       }
       node.args.forEach(visit)
     } else if (node.kind === 'binary') {
+      if (node.implicit && node.right.kind === 'name' && !context.variables.has(node.right.name)) {
+        if (node.right.name === 'g') hints.set('gravity', { kind: 'gravity' })
+        if (node.right.name === 'h') hints.set('planck', { kind: 'planck' })
+      }
+      if ((node.op === '+' || node.op === '-') && node.right.kind === 'postfix' && node.right.op === '%' &&
+          !(node.left.kind === 'number' && node.left.value === 1)) {
+        hints.set('percent-base', { kind: 'percent-base' })
+      }
+      if (node.op === '^' && node.left.kind === 'number' && node.left.value === 0 && node.right.kind === 'number' && node.right.value === 0) {
+        hints.set('zero-power-zero', { kind: 'zero-power-zero' })
+      }
       visit(node.left)
       visit(node.right)
     } else if (node.kind === 'negate' || node.kind === 'postfix') visit(node.operand)
@@ -2520,7 +2620,7 @@ function convert(asked: Conversion, context: Context): Outcome {
     assigns: conversion.assigns,
     constants: [...evaluator.constants],
     shown: `${assigned}${show(source, true)}${shownTarget}`,
-    latex: (conversion.assigns ? `${nameLatex(conversion.assigns)} = ` : '') + toLatex(source, context, true),
+    ...expressionLatex(source, context, evaluator.constants, conversion.assigns, true),
     approximate: roundsAns(source, context),
     quantity: {
       unit: unit.name,
@@ -2549,5 +2649,8 @@ function quantityLatex(outcome: Outcome, quantity: Quantity): string {
     : [write(outcome.value, quantity.unitLatex, false)]
   // Rounded, or Ans written rounded on the left: only near.
   const equals = !outcome.approximate && written.every((part) => part.whole) ? '=' : '\\approx'
-  return `${outcome.latex} ${equals} ${written.map((part) => part.latex).join('\\ ')}`
+  // In a note, juxtaposition means multiplication. Spell out the sum of
+  // parts, including the sign that inParts writes only on the first one.
+  const separator = outcome.value < 0 ? ' - ' : ' + '
+  return `${outcome.latex} ${equals} ${written.map((part) => part.latex).join(separator)}`
 }

@@ -1,3 +1,4 @@
+import { mathEnd } from './inlineMath'
 import { maskCode } from './links'
 import type { Heading } from './links'
 import { noteParser, withoutHidden } from './noteMarkdown'
@@ -129,21 +130,7 @@ function spanEnd(text: string, at: number): number {
     const close = text.indexOf('`'.repeat(run), at + run)
     return close === -1 ? -1 : close + run
   }
-  if (text[at] === '$') {
-    if (text[at + 1] === '$') {
-      const close = text.indexOf('$$', at + 2)
-      return close === -1 ? -1 : close + 2
-    }
-    // As in Obsidian: no space just inside the dollars, and no digit right after the closing one.
-    if (text[at + 1] === undefined || /\s/.test(text[at + 1])) return -1
-    for (let index = at + 1; index < text.length; index++) {
-      if (text[index] === '\\') index++
-      else if (text[index] === '$') {
-        if (/\s/.test(text[index - 1]) || /\d/.test(text[index + 1] ?? '')) continue
-        return index + 1
-      }
-    }
-  }
+  if (text[at] === '$') return mathEnd(text, at)
   return -1
 }
 

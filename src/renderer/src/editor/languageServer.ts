@@ -6,6 +6,7 @@ import type { EditorState } from '@codemirror/state'
 import type { CompletionContext, CompletionResult } from '@codemirror/autocomplete'
 import type { Extension } from '@codemirror/state'
 import type { ServerLanguage } from '../../../shared/languageServer'
+import { javaRoot, javaSource } from '../../../shared/java'
 import { fileUri, sameFile } from './fileUris'
 
 export { fileUri, sameFile } from './fileUris'
@@ -193,27 +194,29 @@ function fileDiagnostics(): ReturnType<typeof serverDiagnostics> {
 }
 
 /** Starts the server for a language unless it runs, is starting, or cannot run. */
-function ensure(language: ServerLanguage): void {
+function ensure(language: ServerLanguage, path?: string, text = ''): void {
   if (states.has(language) || root === null) return
   const folder = root
-  states.set(language, { kind: 'starting' })
+  const starting = { kind: 'starting' } as const
+  states.set(language, starting)
   void (async () => {
     try {
       const status = await window.stemma.languageServer.start(language)
-      if (root !== folder) return
+      if (root !== folder || states.get(language) !== starting) return
       if (!status.available) {
         states.set(language, { kind: 'unavailable', missing: status.missing })
+        notify()
         return
       }
       const client = new LSPClient({
-        rootUri: fileUri(folder),
-        timeout: 10_000,
+        rootUri: fileUri(language === 'java' && path ? folder + '/' + javaRoot(path, javaSource(text).packageName) : folder),
+        timeout: language === 'java' ? 60_000 : 10_000,
         // What a server finds wrong in the hidden files of code that is not a file of its own goes to the editors showing it.
         notificationHandlers: { 'textDocument/publishDiagnostics': (from, params) => hiddenDiagnostics?.(from, params) ?? false },
         extensions: [fileDiagnostics()]
       }).connect(transport(language))
       await client.initializing
-      if (root !== folder || states.get(language)?.kind !== 'starting') {
+      if (root !== folder || states.get(language) !== starting) {
         client.disconnect()
         return
       }
@@ -221,7 +224,10 @@ function ensure(language: ServerLanguage): void {
       notify()
     } catch (error) {
       console.error(`The ${language} language server did not start:`, error)
-      if (root === folder) states.set(language, { kind: 'unavailable', missing: '' })
+      if (root === folder && states.get(language) === starting) {
+        states.set(language, { kind: 'unavailable', missing: '' })
+        notify()
+      }
     }
   })()
 }
@@ -230,10 +236,21 @@ function ensure(language: ServerLanguage): void {
  * The client of a language's server once it is ready, for code that is not
  * a file of its own; null until then. Asking starts the server.
  */
-export function readyClient(language: ServerLanguage): LSPClient | null {
-  ensure(language)
+export function readyClient(language: ServerLanguage, path?: string, text?: string): LSPClient | null {
+  ensure(language, path, text)
   const state = states.get(language)
   return state?.kind === 'ready' && state.client.connected ? state.client : null
+}
+
+export async function javaClient(path: string, text: string): Promise<LSPClient | null> {
+  ensure('java', path, text)
+  if (states.get('java')?.kind === 'starting') await new Promise<void>((resolve) => {
+    const done = () => { stop(); clearTimeout(timer); resolve() }
+    const timer = setTimeout(done, 60000)
+    const stop = onServersChange(() => { if (states.get('java')?.kind !== 'starting') done() })
+  })
+  const state = states.get('java')
+  return state?.kind === 'ready' ? state.client : null
 }
 
 /** The open folder that the servers run in. */
@@ -264,8 +281,8 @@ const clientNumbers = new WeakMap<LSPClient, number>()
  * server or the file does: nothing until the server is ready. Asking
  * starts the server.
  */
-export function serverExtension(language: ServerLanguage, path: string): { key: string; extension: Extension } {
-  ensure(language)
+export function serverExtension(language: ServerLanguage, path: string, text?: string): { key: string; extension: Extension } {
+  ensure(language, path, text)
   const state = states.get(language)
   if (state?.kind !== 'ready' || root === null) return { key: '', extension: [] }
   const uri = fileUri(root.replace(/[\\/]+$/, '') + '/' + path)

@@ -2,8 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { isValidName } from '../shared/paths'
-import { runLanguageOfFile } from '../shared/run'
-import { MAX_SET_BYTES, parseSampleSet } from '../shared/samples'
+import { MAX_SET_BYTES, parseSampleSet, sampleLanguageOfFile } from '../shared/samples'
 import type { SampleRequest, StoredSamples } from '../shared/samples'
 import { readRegular } from './sampleFiles'
 
@@ -21,8 +20,7 @@ export function parseSampleRequest(raw: unknown): SampleRequest {
 /** Follow the chosen root itself, but no links on the way to a source or its samples. */
 export async function sampleSource(root: string, source: unknown): Promise<string> {
   if (typeof source !== 'string') throw new Error('SAMPLES_SOURCE')
-  const language = runLanguageOfFile(source)
-  if (language !== 'python' && language !== 'c' && language !== 'cpp') throw new Error('SAMPLES_SOURCE')
+  if (!sampleLanguageOfFile(source)) throw new Error('SAMPLES_SOURCE')
   const parts = source.split('/')
   if (!parts.every(isValidName)) throw new Error('SAMPLES_SOURCE')
   try {

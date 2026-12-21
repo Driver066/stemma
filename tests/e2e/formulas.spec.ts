@@ -423,3 +423,21 @@ test('a calculation hint closes before Escape leaves the formula and links to it
   await hint.getByRole('button', { name: 'Change value scope' }).click()
   await expect(page.getByRole('radiogroup', { name: 'Values to use' })).toBeInViewport()
 })
+
+test('resolving a mixed number changes only the chosen literal and retains its sign', async () => {
+  await openNote('$a=3\\frac14,\\quad -2\\frac13+1 1/2=$')
+  await page.keyboard.press('ArrowLeft')
+  const calculate = () => app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'evaluate-math')
+  })
+  const hint = panel().locator('.math-hint')
+  await calculate()
+  await expect(hint).toContainText('Mixed number or product?')
+  await expect(content()).toContainText('-2\\frac13+1 1/2=')
+  await hint.getByRole('button', { name: '2 + 1/3' }).click()
+  await expect(content()).toContainText('a=3\\frac14,\\quad -(2+\\frac{1}{3})+1 1/2=')
+  await calculate()
+  await hint.getByRole('button', { name: '1 × 1/2' }).click()
+  await calculate()
+  await expect(content()).toContainText('-(2+\\frac{1}{3})+(1\\cdot\\frac{1}{2})= -\\frac{11}{6}')
+})

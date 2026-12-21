@@ -96,6 +96,8 @@ $y = a\sqrt{x^2} = ax$
 
 For example, `%%step a = (b + c)^2%%` asks for a formula starting with `a = (b + c)^2`. Both `= b^2 + 2bc + c^2` and `= b^2 + c^2 + 2bc` complete it. Stemma [checks the steps](08-checking.md) by substituting numbers, without using givens from other exercises. Repeating the original expression, deleting the last step or writing a step Stemma cannot check leaves the exercise open. Use `step` for simple algebra. It needs enough reliable numerical samples and consistent units. It skips summations, product operators, integrals and powers of quantities with units when the exponent varies.
 
+`has 6` also matches `16` because it looks for text. Use `step` to check equivalence. It accepts different forms of the same value. For a numerical value or a simple bound such as `x > 0`, nest a `[!given]` callout in the prompt, or place it before the first exercise in this section or a parent section. Keep the answer to one formula. Stemma also tries values that could make a new denominator zero. For example, changing `x + 1` to `(x^2 - 1)/(x - 1)` loses `x = 1`. Sampling cannot prove that every point is covered.
+
 Keys, commands, opened files and events count from when the folder was opened. Exercises that share a check can turn green together. A malformed argument or regular expression in a recognized check is flagged beside the title. Unknown keywords are treated as ordinary comments. A callout with only such comments does not count as an exercise.
 
 These events distinguish actions that can otherwise look alike.

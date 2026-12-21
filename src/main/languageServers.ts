@@ -5,6 +5,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { ServerLanguage, ServerStatus } from '../shared/languageServer'
 import { splitArguments } from '../shared/run'
+import { javaCompletions, javaFolder, javaServer } from './javaServer'
+import type { JavaSession } from './javaServer'
 import type { Settings } from '../shared/settings'
 import { environment, findTools, locate } from './runner'
 
@@ -17,6 +19,7 @@ import { environment, findTools, locate } from './runner'
  */
 
 interface Server {
+  session?: JavaSession
   child: ChildProcessWithoutNullStreams
   /** Bytes read from the server that do not yet make a whole message. */
   pending: Buffer
@@ -40,6 +43,7 @@ interface Group {
   host: ServerHost | null
   /** Counts stops, so that a start that was still looking for its program when servers stopped does not go on. */
   generation: number
+  javaRevision: number
 }
 
 const groups = new Map<number, Group>()
@@ -47,7 +51,7 @@ const groups = new Map<number, Group>()
 function groupOf(owner: number): Group {
   let group = groups.get(owner)
   if (!group) {
-    group = { servers: new Map(), host: null, generation: 0 }
+    group = { servers: new Map(), host: null, generation: 0, javaRevision: 0 }
     groups.set(owner, group)
   }
   return group
@@ -57,8 +61,9 @@ function groupOf(owner: number): Group {
 async function command(
   language: ServerLanguage,
   host: ServerHost | null = null
-): Promise<{ file: string; args: string[]; env: NodeJS.ProcessEnv } | { missing: string }> {
+): Promise<{ file: string; args: string[]; env: NodeJS.ProcessEnv; session?: JavaSession } | { missing: string }> {
   const env = await environment()
+  if (language === 'java') return host ? javaServer(host.settings, env, true) : { missing: 'Eclipse JDT LS' }
   if (language === 'python') {
     // Pyright is JavaScript; Electron runs it as Node.
     const entry = require.resolve('pyright/langserver.index.js').replace('app.asar', 'app.asar.unpacked')
@@ -86,7 +91,11 @@ function xcrunClangd(): Promise<string | null> {
 }
 
 /** Which program the server for `language` would be, without starting it: its path, or null if it is not there. */
-export async function findServer(language: ServerLanguage): Promise<string | null> {
+export async function findServer(language: ServerLanguage, settings?: Settings): Promise<string | null> {
+  if (language === 'java' && settings) {
+    const result = await javaServer(settings, await environment(), false)
+    return 'missing' in result ? null : result.args[0]
+  }
   const how = await command(language)
   if ('missing' in how) return null
   return language === 'python' ? 'pyright' : how.file
@@ -103,13 +112,17 @@ export async function startServer(owner: number, language: ServerLanguage, next:
   const { servers } = group
   if (servers.has(language)) return { available: true }
   const started = group.generation
+  const revision = group.javaRevision
   const how = await command(language, next)
-  if (started !== group.generation) throw new Error('The language servers were stopped while this one started.')
+  const stale = started !== group.generation || (language === 'java' && revision !== group.javaRevision)
+  if (!('missing' in how) && (stale || servers.has(language))) how.session?.dispose()
+  if (stale) throw new Error('The language servers were stopped while this one started.')
   if ('missing' in how) return { available: false, missing: how.missing }
   if (servers.has(language)) return { available: true }
 
   const child = spawn(how.file, how.args, { cwd: next.root, env: how.env, stdio: 'pipe' })
-  const server: Server = { child, pending: Buffer.alloc(0) }
+  if (how.session) child.once('close', how.session.dispose)
+  const server: Server = { child, session: how.session, pending: Buffer.alloc(0) }
   servers.set(language, server)
   child.stdout.on('data', (chunk: Buffer) => receive(group, language, server, chunk))
   child.stderr.on('data', () => undefined)
@@ -168,7 +181,7 @@ function handle(group: Group, language: ServerLanguage, server: Server, body: st
       return
     }
   }
-  group.host?.send(language, body)
+  group.host?.send(language, server.session ? javaCompletions(body, server.session.autoImport) : body)
 }
 
 function answerRequest(
@@ -227,7 +240,7 @@ export function sendToServer(owner: number, language: ServerLanguage, body: stri
       initializationOptions?: unknown
       rootUri?: unknown
       workspaceFolders?: unknown
-      textDocument?: { uri?: unknown }
+      textDocument?: { uri?: unknown; text?: unknown }
     }
   }
   try {
@@ -244,12 +257,33 @@ export function sendToServer(owner: number, language: ServerLanguage, body: stri
     if (!message.params.workspaceFolders && typeof message.params.rootUri === 'string') {
       message.params.workspaceFolders = [{ uri: message.params.rootUri, name: 'workspace' }]
     }
+    if (server.session && host) {
+      const uri = javaFolder(host.root, message.params.rootUri)
+      if (!uri) return
+      server.session.folders.add(uri)
+      capabilities.workspace = { workspaceFolders: true }
+      // Request complete edits for both real files and the lightweight embedded editor.
+      const text = capabilities.textDocument as { completion?: { completionList?: object } } | undefined
+      if (text?.completion) text.completion.completionList = { itemDefaults: [] }
+      message.params.workspaceFolders = [{ uri, name: 'assignment' }]
+      message.params.initializationOptions = { workspaceFolders: [uri], settings: server.session.settings }
+    }
     if (language === 'cpp' && host) {
       // A file with no build setup is compiled with the options runs use.
       message.params.initializationOptions = { fallbackFlags: fallbackFlags(host.settings.cppFlags) }
     }
     write(server, message)
     return
+  }
+  if (server.session && host && message.method === 'textDocument/didOpen') {
+    const doc = message.params?.textDocument
+    const uri = javaFolder(host.root, doc?.uri, doc?.text)
+    if (!uri) return
+    if (!server.session.folders.has(uri)) {
+      server.session.folders.add(uri)
+      const name = 'assignment-' + server.session.folders.size
+      write(server, { jsonrpc: '2.0', method: 'workspace/didChangeWorkspaceFolders', params: { event: { added: [{ uri, name }], removed: [] } } })
+    }
   }
   if (language === 'cpp' && host && message.method === 'textDocument/didOpen') {
     const uri = message.params?.textDocument?.uri
@@ -339,7 +373,11 @@ export function forgetServers(owner: number): void {
  * the next time, with new settings.
  */
 export function stopServer(language: ServerLanguage): void {
-  for (const group of groups.values()) endServer(group, language)
+  for (const group of groups.values()) {
+    if (language === 'java') group.javaRevision++
+    if (language === 'java' && !group.servers.has(language)) group.host?.exited(language, false)
+    else endServer(group, language)
+  }
 }
 
 function endServer(group: Group, language: ServerLanguage): void {

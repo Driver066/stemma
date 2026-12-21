@@ -48,6 +48,19 @@ describe('inline math', () => {
     expect(math('empty $$ here')).toEqual([])
   })
 
+  it('keeps prices apart from the formulas that follow them', () => {
+    for (const cost of ['$5', '$5.50', '$5 and $10', '$.75', '\\$5']) {
+      for (const expression of ['x', '5 + 2', '\\frac{1}{2}', '|x|']) {
+        const doc = `The cost is ${cost}. Find $${expression}$.`
+        expect(math(doc).map((entry) => entry.tex)).toEqual([expression])
+      }
+    }
+    expect(math('The cost is $5.\nFind $x$.').map((entry) => entry.tex)).toEqual(['x'])
+    expect(math('The price is $5 and $$x^2$$ applies.').map((entry) => entry.tex)).toEqual(['x^2'])
+    expect(math('$2|x|$和$2!$都非负。').map((entry) => entry.tex)).toEqual(['2|x|', '2!'])
+    expect(math('Use $5 + 2 $. Then $x$.').map((entry) => entry.tex)).toEqual(['5 + 2 ', 'x'])
+  })
+
   it('lets a space come before the closing dollar, but not after the opening one', () => {
     // While a formula that already has its closing dollar is typed, it
     // often ends in a space.

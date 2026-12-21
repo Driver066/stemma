@@ -284,10 +284,10 @@ describe('calculate', () => {
     expect(evaluateMath('2^{20}', none)).toMatchObject({ text: ' = 1048576' })
     expect(evaluateMath('3x + 1 = 12', none)).toMatchObject({ kind: 'solved', text: ' \\quad\\Rightarrow\\quad x = \\frac{11}{3}' })
     // No fraction for what is not one, nor from decimals, units or values of the note.
-    expect(evaluateMath('\\sqrt{2}', none)).toMatchObject({ text: ' = 1.414' })
-    expect(evaluateMath('0.5 + \\frac{1}{3}', none)).toMatchObject({ text: ' = 0.8333' })
-    expect(evaluateMath('5\\,\\mathrm{m} / 3', none)).toMatchObject({ text: ' = 1.667\\,\\mathrm{m}' })
-    expect(evaluateMath('m / 3', new Map([['m', 2]]))).toMatchObject({ text: ' = 0.6667' })
+    expect(evaluateMath('\\sqrt{2}', none)).toMatchObject({ text: ' \\approx 1.414' })
+    expect(evaluateMath('0.5 + \\frac{1}{3}', none)).toMatchObject({ text: ' \\approx 0.8333' })
+    expect(evaluateMath('5\\,\\mathrm{m} / 3', none)).toMatchObject({ text: ' \\approx 1.667\\,\\mathrm{m}' })
+    expect(evaluateMath('m / 3', new Map([['m', 2]]))).toMatchObject({ text: ' \\approx 0.6667' })
     // Only a fraction that is the value to its last digits: not 0 for 10^{-10}, nor 333333333 for 10^9/3.
     expect(evaluateMath('1/10000000000', none)).toMatchObject({ text: ' = 1 \\times 10^{-10}' })
     expect(evaluateMath('1000000000/3', none)).toMatchObject({ text: ' = \\frac{1000000000}{3}' })
@@ -323,6 +323,8 @@ describe('calculate', () => {
     // Chains count by the last side that can be worked out.
     expect(quantitiesIn(['m = 2\\,\\mathrm{kg} = 2000\\,\\mathrm{g}']).values.get('m')).toBe(2)
     expect(quantitiesIn(['a = 2', 'v = a t = 2 \\cdot 3 = 6']).values.get('v')).toBe(6)
+    expect(quantitiesIn(['x = \\sqrt{2} \\approx 1.414']).values.get('x')).toBe(Math.SQRT2)
+    expect(quantitiesIn(['x = t \\approx 1.414']).values.get('x')).toBe(1.414)
     // Definitions however they are written, and values given as approximately so.
     for (const latex of ['k := 2', 'k \\coloneqq 2', 'k \\equiv 2', 'k \\approx 2']) expect(quantitiesIn([latex]).values.get('k')).toBe(2)
     // Several in one formula.
@@ -348,8 +350,19 @@ describe('calculate', () => {
       units: 'agree'
     })
     expect(evaluateMath('2\\,\\mathrm{s} = 3\\,\\mathrm{m}', new Map())).toMatchObject({ kind: 'check', equal: false, units: 'disagree' })
+    expect(evaluateMath('1\\,\\mathrm{s} = 1\\,\\mathrm{m}', new Map())).toMatchObject({ kind: 'check', equal: false, units: 'disagree' })
+    expect(evaluateMath('1000000000000000=1000000000000001', new Map())).toMatchObject({ kind: 'check', equal: false })
     const known = quantitiesIn(['m = 2\\,\\mathrm{kg}', 'g = 9.81\\,\\mathrm{m/s^2}', 'h = 3\\,\\mathrm{m}', 'U = 58.86\\,\\mathrm{J}'])
     expect(evaluateMath('U = m g h', known)).toMatchObject({ kind: 'check', equal: true, units: 'agree' })
+  })
+
+  it('shows enough digits to explain an equality that only appears to hold after rounding', () => {
+    expect(evaluateMath('\\sqrt{2}=1.414', new Map())).toMatchObject({
+      kind: 'check', equal: false, sides: ['1.414213562373', '1.414']
+    })
+    expect(evaluateMath('1.0/7=0.1429', new Map())).toMatchObject({
+      kind: 'check', equal: false, sides: ['0.1428571428571', '0.1429']
+    })
   })
 
   it('solves an equation for its one symbol without a value', () => {
@@ -359,7 +372,7 @@ describe('calculate', () => {
     // Elsewhere it is named.
     const period = quantitiesIn(['T = 2\\,\\mathrm{s}', 'g = 9.81\\,\\mathrm{m/s^2}'])
     const solved = evaluateMath('T = 2\\pi\\sqrt{\\frac{L}{g}}', period)
-    expect(solved).toMatchObject({ kind: 'solved', unknown: 'L', text: ' \\quad\\Rightarrow\\quad L = 0.994\\,\\mathrm{m}' })
+    expect(solved).toMatchObject({ kind: 'solved', unknown: 'L', text: ' \\quad\\Rightarrow\\quad L \\approx 0.994\\,\\mathrm{m}' })
     expect(evaluateMath('T = 2\\pi\\sqrt{\\frac{L}{g}}', quantitiesIn(['T = 2']))).toEqual({
       kind: 'failure',
       reason: 'too-many-unknowns',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculate, CalcError } from '../../src/shared/calculator'
+import { calculate, CalcError, equationLatex } from '../../src/shared/calculator'
 import type { Context } from '../../src/shared/calculator'
 
 const context = (): Context => ({ angle: 'rad', ans: null, variables: new Map() })
@@ -16,6 +16,11 @@ function failure(input: string): string {
 }
 
 describe('calculator statistics', () => {
+  it('marks probabilities rounded to fewer digits in the copied equation', () => {
+    expect(equationLatex(calculate('binomcdf(10,0.3,3)', context()))).toContain(' = 0.6496107184')
+    expect(equationLatex(calculate('binomcdf(17,0.23,4)', context()))).toContain('\\approx 0.650008568')
+  })
+
   it('takes a distribution as the first argument', () => {
     expect(value('cdf(N(0,1), 1.96)')).toBeCloseTo(0.975002, 5)
     expect(value('cdf(N(0,1), -1.96, 1.96)')).toBeCloseTo(0.950004, 5)

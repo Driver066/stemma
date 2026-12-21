@@ -4,10 +4,10 @@
  * to agree on, and the parts that can be worked out without a process.
  */
 
-export type RunLanguage = 'python' | 'cpp' | 'c'
+export type RunLanguage = 'java' | 'python' | 'cpp' | 'c'
 
 /** How each language is named to the user. */
-export const LANGUAGE_NAMES: Record<RunLanguage, string> = { python: 'Python', cpp: 'C++', c: 'C' }
+export const LANGUAGE_NAMES: Record<RunLanguage, string> = { java: 'Java', python: 'Python', cpp: 'C++', c: 'C' }
 
 /** `run` runs the program; `check` only looks for mistakes in the code. */
 export type RunAction = 'run' | 'check'
@@ -24,6 +24,7 @@ export type RunSource =
   | { kind: 'draft'; code: string }
 
 export interface RunRequest {
+  javaRoot?: string
   language: RunLanguage
   action: RunAction
   source: RunSource
@@ -51,6 +52,7 @@ export interface ToolChoice {
 }
 
 export interface RunTools {
+  java: ToolInfo
   python: ToolInfo
   cpp: ToolInfo
   c: ToolInfo
@@ -76,6 +78,7 @@ export type RunEvent =
 
 /** The name a code block's code is saved under while it runs. */
 export const BLOCK_FILE: Record<RunLanguage, string> = {
+  java: 'StemmaBlock.java',
   python: 'block.py',
   cpp: 'block.cpp',
   c: 'block.c'
@@ -83,6 +86,7 @@ export const BLOCK_FILE: Record<RunLanguage, string> = {
 
 /** The name the code draft's code is saved under while it runs. */
 export const DRAFT_FILE: Record<RunLanguage, string> = {
+  java: 'StemmaDraft.java',
   python: 'draft.py',
   cpp: 'draft.cpp',
   c: 'draft.c'
@@ -94,6 +98,7 @@ export function runLanguageOfFile(path: string): RunLanguage | null {
   const dot = name.lastIndexOf('.')
   if (dot <= 0) return null
   const extension = name.slice(dot + 1).toLowerCase()
+  if (extension === 'java') return 'java'
   if (extension === 'py') return 'python'
   if (extension === 'cpp' || extension === 'cc' || extension === 'cxx') return 'cpp'
   if (extension === 'c') return 'c'
@@ -163,7 +168,7 @@ export interface Step {
  * `shownName` is how a syntax check names the file in its messages.
  */
 export function runSteps(options: {
-  language: RunLanguage
+  language: Exclude<RunLanguage, 'java'>
   action: RunAction
   tool: string
   file: string
@@ -217,6 +222,7 @@ export interface OutputLocation {
   file: string
   line: number
   column?: number
+  javaPackage?: string
 }
 
 /**
@@ -235,7 +241,13 @@ export function findLocations(text: string): OutputLocation[] {
       line: Number(match[2])
     })
   }
-  const compiler = /^([^\s:][^:\n]*):(\d+):(?:(\d+):)? (?:fatal error|error|warning|note)/gm
+  const javaFrame = /\bat (?:[\w.]+\/)?([\p{ID_Continue}.$]+)\.[^(\s]+\(([^():\n/\\]+\.java):(\d+)\)/gu
+  for (const match of text.matchAll(javaFrame)) {
+    const from = match.index + match[0].lastIndexOf('(') + 1
+    const pkg = match[1].split('.').slice(0, -1).join('/')
+    found.push({ from, to: match.index + match[0].length - 1, file: match[2], line: Number(match[3]), javaPackage: pkg })
+  }
+  const compiler = /^([^\s:][^:\n]*):(\d+):(?:(\d+):)? (?:fatal error|error|warning|note|错误|警告|注)/gm
   for (const match of text.matchAll(compiler)) {
     const end = match.index + match[1].length + 1 + match[2].length + (match[3] ? match[3].length + 1 : 0)
     found.push({

@@ -51,6 +51,7 @@ describe('cellBars', () => {
     expect(cellBars('| a \\| b | c |')).toEqual([0, 9, 13])
     // Dollars that open no math leave the bars alone.
     expect(cellBars('| $5 | $10 |')).toEqual([0, 5, 11])
+    expect(cellBars('| $5 | $|x|$ |')).toEqual([0, 5, 13])
     expect(cellBars('| $ | $ |')).toEqual([0, 4, 8])
   })
 })

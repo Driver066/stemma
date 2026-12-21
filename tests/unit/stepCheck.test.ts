@@ -198,7 +198,7 @@ describe('assumptions', () => {
       ])
     )
     expect(rangesIn('0 < \\theta < \\frac{\\pi}{2}')?.get('\\theta')).toEqual({ min: 0, max: Math.PI / 2 })
-    expect(rangesIn('\\mu \\ge 1')?.get('\\mu')).toEqual({ min: 1 })
+    expect(rangesIn('\\mu \\ge 1')?.get('\\mu')).toEqual({ min: 1, minClosed: true })
     expect(rangesIn('x \\in (0, \\pi)')?.get('x')).toEqual({ min: 0, max: Math.PI })
     expect(rangesIn('a < b')).toBeNull()
   })
@@ -412,4 +412,60 @@ describe('physics working with derivatives, dots and units', () => {
       expect(marked(items(...latex)).filter((line) => !line.startsWith('definition'))).toEqual([])
     })
   }
+})
+
+describe('numeric equalities in working', () => {
+  it('checks a numerical first equality and each continuation, keeping definitions and givens separate', () => {
+    expect(marked(items('7+5=13', '7+5=13=10+3', '7+5=12=10+3'))).toEqual(['unequal: 13', 'unequal: 13', 'unequal: 10+3'])
+    expect(marked(items('x=7+5', '7+5:=13', '7+5\\overset{!}{=}13', { latex: '7+5=13', given: true }, { latex: '7+5=13', ignored: true }))).toEqual([])
+    expect(marked(items('3+5=1\\pmod{7}', '1+2=0\\text{ mod }3'))).toEqual([])
+  })
+  it('checks finite decimals and fractions exactly, without applying that rule to measured or approximate steps', () => {
+    for (const equation of ['0.1+0.2=0.4', '0.10+0.20=0.40', '3/4=0.7', '1/3=0.33', '1.00001=1.00002']) {
+      expect(marked(items(equation, 'a='+equation)), equation).toHaveLength(2)
+    }
+    expect(marked(items('0.1+0.2=0.30', '1/3\\approx0.33', 'a=1/3\\approx0.33', 'd=1.25\\mathrm{m}+1.23\\mathrm{m}=2.5\\mathrm{m}'))).toEqual([])
+    expect(marked(items('a=0.1+0.2=0.3=3/10', 'a=10^{20}+1-10^{20}=1'))).toEqual([])
+    expect(marked(items('a=10^{20}+1-10^{20}=0'))).toEqual(['unequal: 0'])
+  })
+  it('checks a direct conversion and leaves dimension mismatches to the unit checker', () => {
+    expect(marked(items('1\\mathrm{m}=10\\mathrm{cm}'))).toEqual(['unequal: 10\\mathrm{cm}'])
+    expect(marked(items('1\\mathrm{m}=100\\mathrm{cm}', '1\\mathrm{m}=1\\mathrm{s}'))).toEqual([])
+    expect(marked(items('1.25\\mathrm{m}+1.23\\mathrm{m}=2.5\\mathrm{m}'))).toEqual([])
+  })
+
+  it('keeps recurring digits in the arithmetic and handles degree signs without interpreting composition', () => {
+    expect(marked(items('18\\mathrm{km}/3\\mathrm{h}=100\\mathrm{km/h}'))).toEqual(['unequal: 100\\mathrm{km/h}'])
+    for (const form of ['\\overline{3}', '\\dot{3}', '\\bar{3}', '\\,\\bar{3}', '\\!\\overline{3}']) {
+      expect(marked(items('0.'+form+'=1/3'))).toEqual([])
+      expect(marked(items('0.'+form+'=0.3'))).toEqual(['unequal: 0.3'])
+    }
+    expect(marked(items('y=\\sin 30^\\circ=1','y=\\sin 30^{\\circ}=1/2'))).toEqual(['unequal: 1'])
+    expect(marked(items('y=f\\circ g=g\\circ f'))).toEqual([])
+  })
+  it('leaves a mixed number or product ambiguous until the operation is explicit', () => {
+    const skipped: import('../../src/shared/check/steps').Skipped[] = []
+    expect(checkMath(items('2\\frac12=1','a=2\\frac{1}{2}=1'),new Map(),skipped)).toEqual([])
+    expect(skipped.map(s=>s.detail)).toEqual(['ambiguousMixedNumber','ambiguousMixedNumber'])
+    expect(marked(items('2+\\frac12=5/2','2\\cdot\\frac12=1'))).toEqual([])
+  })
+})
+
+it('preserves rounding when a note counts significant figures, even with cached steps', () => {
+  const cache = new Map()
+  const measured = items('a=1.25+1.23=2.5')
+  expect(checkMath(measured, cache)).toHaveLength(1)
+  expect(checkMath(measured, cache, [], true)).toEqual([])
+})
+
+it('reports explicit division by zero in a numeric equality', () => {
+  expect(marked(items('1/0=0'))).toEqual(['divide-zero: 1/0'])
+  expect(marked(items('a=\\frac{3}{2-2}'))).toEqual(['divide-zero: \\frac{3}{2-2}'])
+})
+
+it('checks for a missing opposite root in an unrestricted equivalence', () => {
+  expect(marked(items('x^2=4\\iff x=2'))).toEqual(['not-implied: x=2'])
+  expect(marked(items('x^2=4\\iff x=\\pm 2'))).toEqual([])
+  expect(marked(items({ latex: 'x>0', given: true }, 'x^2=4\\iff x=2'))).toEqual([])
+  expect(marked(items('v^2=4\\Rightarrow v=2'))).toEqual([])
 })

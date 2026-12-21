@@ -1,3 +1,5 @@
+import { mathEnd } from './inlineMath'
+
 /**
  * Where a table row divides into cells. As in GitHub Markdown, every `|`
  * that is not escaped divides cells, also inside code, with these
@@ -14,36 +16,6 @@ const DOLLAR = 0x24
 const BACKSLASH = 0x5c
 const BACKTICK = 0x60
 const BAR = 0x7c
-
-const isSpace = (code: number): boolean => code === 32 || code === 9 || code === 10 || code === 13
-const isDigit = (code: number): boolean => code >= 48 && code <= 57
-
-/**
- * The end of the math that opens with the dollar at `pos`, by the rules of
- * inline math (mathSyntax.ts), or -1 if no math opens there.
- */
-export function mathEnd(text: string, pos: number, to = text.length): number {
-  if (text.charCodeAt(pos) !== DOLLAR) return -1
-  const width = text.charCodeAt(pos + 1) === DOLLAR ? 2 : 1
-  const start = pos + width
-  if (start >= to || (width === 1 && isSpace(text.charCodeAt(start)))) return -1
-  for (let index = start; index < to; index++) {
-    const code = text.charCodeAt(index)
-    if (code === BACKSLASH) {
-      index++
-      continue
-    }
-    if (code !== DOLLAR) continue
-    if (index === start) return -1
-    if (width === 2) {
-      if (text.charCodeAt(index + 1) !== DOLLAR) continue
-    } else if (isDigit(text.charCodeAt(index + 1))) {
-      continue
-    }
-    return index + width
-  }
-  return -1
-}
 
 /** The end of the code span that opens with the backticks at `pos`, or -1. */
 function codeEnd(text: string, pos: number, to: number): number {

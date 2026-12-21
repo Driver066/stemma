@@ -351,7 +351,7 @@ function noteContext(menu: Menu, view: EditorView, inDraft: boolean): void {
     menu.item(t('ctx.code'), () => sendCode(block.code, lang))
     const language = lang === 'python' ? 'python' : 'cpp'
     const name = docsNameAt(state, language)
-    if (name) menu.item(t('editorMenu.lookUp', { name: shortName(name) }), () => lookUpName(name, lang, block.code))
+    if (name && lang !== 'java') menu.item(t('editorMenu.lookUp', { name: shortName(name) }), () => lookUpName(name, lang, block.code))
     if (!inDraft && !state.readOnly) menu.item(t('menu.formatCode'), command('format-code'), { accelerator: keys('format-code') })
   }
 
@@ -462,7 +462,7 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   const { view, kind } = target
   const { state } = view
   const language = kind === 'python' ? 'python' : 'cpp'
-  const name = docsNameAt(state, language)
+  const name = kind === 'java' ? '' : docsNameAt(state, language)
   if (name) {
     menu.item(t('editorMenu.lookUp', { name: shortName(name) }), command('docs-lookup'))
   }
@@ -471,12 +471,12 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
     menu.item(t(state.selection.main.empty ? 'editorMenu.runLine' : 'editorMenu.runSelection'), command('lang:run-selection'))
   }
   menu.item(t('editorMenu.runFile'), command('run'), { accelerator: keys('run') })
-  menu.item(t(kind === 'python' ? 'langMenu.python.check' : 'langMenu.cpp.check'), command('check'), { accelerator: keys('check') })
+  menu.item(t(kind === 'java' ? 'java.check' : kind === 'python' ? 'langMenu.python.check' : 'langMenu.cpp.check'), command('check'), { accelerator: keys('check') })
   menu.item(t('langMenu.runInTerminal'), command('lang:run-terminal'))
   menu.item(t('langMenu.runWithCommand'), command('lang:run-command'))
   menu.separator()
   menu.item(t('langMenu.toggleComment'), command('lang:toggle-comment'), { accelerator: keys('toggle-comment') })
-  menu.item(t(kind === 'python' ? 'langMenu.format.python' : 'langMenu.format.cpp'), command('format-code'), { accelerator: keys('format-code') })
+  menu.item(t(kind === 'java' ? 'java.format' : kind === 'python' ? 'langMenu.format.python' : 'langMenu.format.cpp'), command('format-code'), { accelerator: keys('format-code') })
   if (kind === 'cpp') menu.item(t('langMenu.cpp.switchHeader'), command('lang:switch-header'))
   menu.separator()
   clipboard(menu, view)
@@ -621,7 +621,7 @@ export function editorMenu(target: EditorMenuTarget): { items: ContextMenuItem[]
   if (!target.beside && (target.kind === 'markdown' || target.kind === 'python' || target.kind === 'cpp')) spelling(menu, target.view)
   if (target.beside && isProse(target.kind)) viewChoices(menu, target)
   else if (target.kind === 'markdown') noteMenu(menu, target)
-  else if (target.kind === 'python' || target.kind === 'cpp') codeMenu(menu, target)
+  else if (target.kind === 'python' || target.kind === 'cpp' || target.kind === 'java') codeMenu(menu, target)
   else if (target.kind === 'latex') latexMenu(menu, target)
   else clipboard(menu, target.view)
   return { items: menu.done(), choose: (id) => menu.run(id) }

@@ -21,6 +21,25 @@ function failure(input: string): string {
 }
 
 describe('units in the calculator', () => {
+  it('reads mixed numbers with customary units and in arithmetic', () => {
+    expect(value('3 1/2 ft to in')).toBeCloseTo(42, 10)
+    expect(value('1 1/2 cups to tbsp')).toBeCloseTo(24, 10)
+    expect(value('(27 1/2 in - 9 3/4 in)/2 to in')).toBeCloseTo(8.875, 10)
+    expect(value('-5 ft 1 1/2 in to in')).toBeCloseTo(-61.5, 10)
+    expect(value('1½ h to min')).toBeCloseTo(90, 10)
+  })
+
+  it('divides measured quantities while preserving fractional coefficients and explicit products', () => {
+    expect(value('12 mi / 2 h to mph')).toBeCloseTo(6, 10)
+    expect(value('12 mi / -2 h to mph')).toBeCloseTo(-6, 10)
+    expect(value('12 mi / 1 1/2 h to mph')).toBeCloseTo(8, 10)
+    expect(value('1 kg / 2 m^2 to kg/m2')).toBeCloseTo(0.5, 10)
+    expect(value('12 mi / 2 * h')).toBe(value('(12 mi / 2) h'))
+    expect(value('1/2 m/s to cm/s')).toBe(50)
+    expect(value('1/2 m')).toBe(0.5)
+    expect(equationLatex(outcome('12 mi / 2 h to mph'))).toBe('\\frac{12\\,\\mathrm{mi}}{2\\,\\mathrm{h}} = 6\\,\\mathrm{mph}')
+  })
+
   it('converts US customary units', () => {
     expect(value('65 mph to m/s')).toBeCloseTo(29.0576, 10)
     expect(value('100 km/h to mph')).toBeCloseTo(62.13711922, 7)
@@ -138,7 +157,8 @@ describe('units in the calculator', () => {
     expect(equationLatex(outcome('350 °F to °C'))).toBe('350\\,{}^{\\circ}\\mathrm{F} \\approx 176.6666667\\,{}^{\\circ}\\mathrm{C}')
     expect(equationLatex(outcome('9.8 m/s^2 to ft/s^2'))).toBe('9.8\\,\\mathrm{m}/\\mathrm{s}^{2} \\approx 32.15223097\\,\\mathrm{ft}/\\mathrm{s}^{2}')
     expect(equationLatex(outcome('180 deg to rad'))).toBe('180\\,{}^{\\circ} = \\pi\\,\\mathrm{rad}')
-    expect(equationLatex(outcome('180 cm to ft in'))).toBe('180\\,\\mathrm{cm} \\approx 5\\,\\mathrm{ft}\\ 10.86614173\\,\\mathrm{in}')
+    expect(equationLatex(outcome('180 cm to ft in'))).toBe('180\\,\\mathrm{cm} \\approx 5\\,\\mathrm{ft} + 10.86614173\\,\\mathrm{in}')
+    expect(equationLatex(outcome('-65 in to ft in'))).toBe('-65\\,\\mathrm{in} = -5\\,\\mathrm{ft} - 5\\,\\mathrm{in}')
     expect(outcome('9.8 m/s^2 to ft/s^2').shown).toBe('9.8 m/s² → ft/s²')
   })
 

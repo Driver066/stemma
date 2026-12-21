@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CircleCheck, CircleDashed, CircleX, Clock3, Copy, ListChecks, Play, PlayCircle, Plus, RefreshCw, RotateCw, Save, Square, Trash2, TriangleAlert } from 'lucide-react'
 import { baseName } from '../../../shared/paths'
-import { runLanguageOfFile } from '../../../shared/run'
-import { MAX_CASES, MAX_TIMEOUT, MIN_TIMEOUT } from '../../../shared/samples'
+import { MAX_CASES, MAX_TIMEOUT, MIN_TIMEOUT, sampleLanguageOfFile } from '../../../shared/samples'
 import type { SampleCase, SampleResult } from '../../../shared/samples'
 import { t, useLocale } from '../i18n'
 import { FileFields } from './FileFields'
@@ -233,7 +232,7 @@ function SetView({ book }: { book: Book }) {
 export function SamplesPanel({ path, active }: Props) {
   useLocale()
   const { books } = useSamples()
-  const source = path && runLanguageOfFile(path) ? path : null
+  const source = path && sampleLanguageOfFile(path) ? path : null
   useEffect(() => {
     if (active && source) void loadSamples(source)
   }, [active, source])

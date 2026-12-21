@@ -1,4 +1,5 @@
 import { highlightTree, tagHighlighter, tags as t } from '@lezer/highlight'
+import { parser as javaParser } from '@lezer/java'
 import { parser as cppParser } from '@lezer/cpp'
 import { parser as pythonParser } from '@lezer/python'
 import { pythonEscapes } from './pythonEscapes'
@@ -28,6 +29,10 @@ const escape = (text: string): string =>
 /** Python code as HTML, colored. */
 export function highlightPython(code: string): string {
   return highlighted(code, pythonParser)
+}
+
+export function highlightJava(code: string): string {
+  return highlighted(code, javaParser)
 }
 
 export function highlightCpp(code: string): string {

@@ -2,6 +2,7 @@ import { ArrowRightToLine, BookOpen, Check, CodeXml, ListChecks, LockKeyhole, Pl
 import type { IDockviewHeaderActionsProps } from 'dockview-react'
 import { useEffect, useState } from 'react'
 import { runLanguageOfFile } from '../../../shared/run'
+import { sampleLanguageOfFile } from '../../../shared/samples'
 import { EDITING_MODES, editingStyle, isReadingMode } from '../../../shared/settings'
 import type { EditingMode } from '../../../shared/settings'
 import { fileKind } from '../editor/languages'
@@ -28,15 +29,17 @@ function RunButtons({ path }: { path: string }) {
   const check = `${t('run.checkHint')} (${CHECK_KEY})`
   return (
     <>
-      <button
-        type="button"
-        className="icon-button samples-button"
-        title={t('samples.title')}
-        aria-label={t('samples.title')}
-        onClick={() => pageCommands.publish('show-samples')}
-      >
-        <ListChecks />
-      </button>
+      {sampleLanguageOfFile(path) && (
+        <button
+          type="button"
+          className="icon-button samples-button"
+          title={t('samples.title')}
+          aria-label={t('samples.title')}
+          onClick={() => pageCommands.publish('show-samples')}
+        >
+          <ListChecks />
+        </button>
+      )}
       <button
         type="button"
         className="icon-button check-button"

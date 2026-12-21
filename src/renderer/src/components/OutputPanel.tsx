@@ -58,7 +58,8 @@ function targetsOf(
   request: RunRequest,
   file: string,
   line: number,
-  column: number | undefined
+  column: number | undefined,
+  javaPackage?: string
 ): { path: string; target: RevealTarget }[] {
   const { source } = request
   const target: RevealTarget = { line, ...(column ? { column: column - 1 } : {}) }
@@ -68,8 +69,11 @@ function targetsOf(
     if (file !== BLOCK_FILE[request.language]) return []
     return [{ path: source.note, target: { ...target, line: source.line + line - 1 } }]
   }
-  const clean = file.replace(/^\.\//, '')
+  const clean = file.replace(/\\/g, '/').replace(/^\.\//, '')
   const candidates = [joinPath(parentDir(source.path), clean), clean]
+  if (javaPackage !== undefined && request.javaRoot !== undefined) {
+    candidates.unshift([request.javaRoot, javaPackage, clean].filter(Boolean).join('/'))
+  }
   return [...new Set(candidates)].map((path) => ({ path, target }))
 }
 
@@ -84,7 +88,7 @@ function Linked({
   onOpen(path: string, target: RevealTarget): void
 }) {
   const locations = findLocations(text).filter(
-    (location) => targetsOf(request, location.file, location.line, location.column).length > 0
+    (location) => targetsOf(request, location.file, location.line, location.column, location.javaPackage).length > 0
   )
   if (locations.length === 0) return <>{text}</>
   const parts: ReactNode[] = []
@@ -93,7 +97,7 @@ function Linked({
     if (location.from < at) continue
     parts.push(text.slice(at, location.from))
     const open = async (): Promise<void> => {
-      for (const { path, target } of targetsOf(request, location.file, location.line, location.column)) {
+      for (const { path, target } of targetsOf(request, location.file, location.line, location.column, location.javaPackage)) {
         const exists = await window.stemma.fs.mtime(path).catch(() => null)
         if (exists !== null) {
           onOpen(path, target)

@@ -3,7 +3,7 @@ import type { StreamParser } from '@codemirror/language'
 import type { Extension } from '@codemirror/state'
 import { latexLanguage } from './latexSyntax'
 
-export type FileKind = 'markdown' | 'latex' | 'python' | 'cpp' | 'text'
+export type FileKind = 'markdown' | 'latex' | 'python' | 'cpp' | 'java' | 'text'
 
 const KIND_BY_EXTENSION: Record<string, FileKind> = {
   md: 'markdown',
@@ -12,6 +12,7 @@ const KIND_BY_EXTENSION: Record<string, FileKind> = {
   sty: 'latex',
   cls: 'latex',
   bib: 'latex',
+  java: 'java',
   py: 'python',
   pyi: 'python',
   c: 'cpp',
@@ -80,7 +81,7 @@ const CODE_LANGUAGES: LanguageDescription[] = [
     async () => (await import('@codemirror/legacy-modes/mode/javascript')).typescript
   ),
   streamed('json', [], async () => (await import('@codemirror/legacy-modes/mode/javascript')).json),
-  streamed('java', [], async () => (await import('@codemirror/legacy-modes/mode/clike')).java),
+  LanguageDescription.of({ name: 'java', load: async () => (await import('@codemirror/lang-java')).java() }),
   streamed(
     'shell',
     ['sh', 'bash', 'zsh', 'console'],
@@ -164,6 +165,8 @@ export async function languageSupport(kind: FileKind, path = ''): Promise<Extens
       const { latexBrackets } = await import('./mathBrackets')
       return [latexLanguage, latexBrackets]
     }
+    case 'java':
+      return (await import('@codemirror/lang-java')).java()
     case 'python':
       return pythonDescription.load()
     case 'cpp': {

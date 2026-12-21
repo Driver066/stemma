@@ -298,6 +298,10 @@ export interface Settings {
    * The Python that runs Python code: a command such as `python3`, or a
    * full path. Empty finds `python3` or `python` by itself.
    */
+  javaServerPath: string
+  javaRuntimeHome: string
+  javaHome: string
+  javaClasspath: string
   pythonPath: string
   /** Which formatter formats Python: the first one found of ruff and black, or one of them. */
   pythonFormatter: PythonFormatter
@@ -440,6 +444,10 @@ export const DEFAULT_SETTINGS: Settings = {
   matrixShortcuts: true,
   removeSnippetWhitespace: true,
   rainbowBrackets: true,
+  javaServerPath: '',
+  javaRuntimeHome: '',
+  javaHome: '',
+  javaClasspath: '',
   pythonPath: '',
   pythonFormatter: 'auto',
   formatOnSave: false,
@@ -616,6 +624,10 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     matrixShortcuts: flag(input.matrixShortcuts, base.matrixShortcuts),
     removeSnippetWhitespace: flag(input.removeSnippetWhitespace, base.removeSnippetWhitespace),
     rainbowBrackets: flag(input.rainbowBrackets, base.rainbowBrackets),
+    javaServerPath: text(input.javaServerPath, base.javaServerPath),
+    javaRuntimeHome: text(input.javaRuntimeHome, base.javaRuntimeHome),
+    javaHome: text(input.javaHome, base.javaHome),
+    javaClasspath: text(input.javaClasspath, base.javaClasspath),
     pythonPath: text(input.pythonPath, base.pythonPath),
     pythonFormatter: oneOf(PYTHON_FORMATTERS, input.pythonFormatter, base.pythonFormatter),
     formatOnSave: flag(input.formatOnSave, base.formatOnSave),
