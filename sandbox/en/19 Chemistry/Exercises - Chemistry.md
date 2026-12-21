@@ -49,7 +49,7 @@ $\ce{Fe^3+ -> Fe^2+}$
 > Click [[Caffeine.cdxml]]: ChemDraw files open in the structure editor too, and are saved as ChemDraw files.
 
 > [!exercise] Change a structure in the editor %%opened Esterification.ket%%
-> Open [[Esterification.ket]] and add an atom or a bond: it is saved as you draw. Click the cube on the toolbar to turn the molecule in 3D, and press Esc to close it.
+> Open [[Esterification.ket]] and add an atom or a bond: it is saved as you draw. Then go back to [[Structures]] and follow “Compare two views” to inspect ethanol and the ring.
 
 > [!exercise] Write SMILES %%re /^```smiles\n[^`]*c1ccccc1/m%%
 > Write a smiles code block below with one line `c1ccccc1` (benzene): its picture is drawn under it.

@@ -149,6 +149,8 @@ Click the pictures to edit the block. A line that cannot be read says so.
 
 The 3D button works out the molecule's shape, with its hydrogens: bond lengths and angles from crystal structures, then a force field (MMFF94). Drag to turn it, scroll to zoom, and choose Ball and stick, Sticks or Space-filling. Esc closes it. Reactions have no 3D.
 
+If the 3D calculation fails, the viewer tries to draw a flat diagram and labels it at the bottom. You can rotate it to inspect which atoms are connected. The diagram cannot tell you the actual bond angles or shape.
+
 ### From ChemDraw
 
 Copy a drawing in ChemDraw and paste it into a note: it is saved as a `.cdx` file where pasted pictures go, embedded, and drawn. Edit opens it in the structure editor.

@@ -60,6 +60,32 @@ test('opens a structure file in the editor, saves changes to it and shows it in 
   await expect(dialog).toHaveCount(0)
 })
 
+test('opens a ring with consecutive double bonds from a SMILES block', async () => {
+  await write('ring.md', '# Ring\n\n```smiles\nC1=C=C=C=1\n```\n\nlast line\n')
+  await treeItem('ring.md').click()
+  const note = editor('ring.md')
+  await note.getByText('last line').click()
+  // With no side margin the block handle sits inside the text column.
+  await note.evaluate((el) => el.style.setProperty('--note-width', '100%'))
+  const figure = note.locator('.cm-smiles-figure')
+  await expect(figure.locator('img')).toHaveAttribute('src', /^data:image\/svg\+xml/, { timeout: 30_000 })
+  await figure.hover()
+  await figure.getByRole('button', { name: '3D' }).click()
+  const dialog = page.locator('.viewer3d')
+  await expect(dialog).toHaveAttribute('data-atoms', '4', { timeout: 30_000 })
+  // Headless runners can lack WebGL even when the molecule was laid out correctly.
+  if (await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) {
+    await expect(dialog.getByRole('status')).toContainText('flat diagram')
+    await expect(dialog.locator('canvas').first()).toBeVisible()
+    await dialog.getByRole('radio', { name: 'Sticks', exact: true }).click()
+    await expect(dialog.getByRole('status')).toContainText('flat diagram')
+  } else {
+    await expect(dialog.getByRole('alert')).toContainText('WebGL')
+  }
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+})
+
 test('draws embedded structure files and SMILES blocks in a note', async () => {
   await write('ethanol.cdxml', ETHANOL_CDXML)
   await write(
