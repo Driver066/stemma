@@ -59,3 +59,4 @@ Every feature in the sandbox has a page of Exercises. Each exercise is checked b
 34. [[Exercises - Formula recognition and clipping]]: math from screenshots, pictures and boxes on PDFs, clipping a whole page or a part of it
 35. [[Exercises - Virtual lab]] covers pendulums, circuits, titration and recording data in a table.
 36. [[Exercises - Physics labs]] explores collisions, friction, springs, charging, interference and work on a gas.
+37. [[Exercises - Motion, fields and waves]] pairs two trials per experiment to test what changes and what stays the same.

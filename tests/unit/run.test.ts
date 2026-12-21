@@ -12,10 +12,22 @@ import {
 } from '../../src/shared/run'
 
 vi.mock('../../src/renderer/src/i18n', () => ({ t: (key: string) => key }))
-const { codeBlockAt, codeBlocksIn, codeBlockStartingAt, continuationPrefix } = await import(
+const { codeBlockAt, codeBlocksIn, codeBlockStartingAt, continuationPrefix, markedRunBlock, markRunBlock, runBlockMark } = await import(
   '../../src/renderer/src/editor/codeRun'
 )
-const { pathRewriter } = await import('../../src/main/runner')
+const { missingDefinition, pathRewriter } = await import('../../src/main/runner')
+
+it('distinguishes missing linker definitions from syntax and header errors', () => {
+  for (const message of [
+    "main.cpp: undefined reference to `twice(int)'",
+    'Undefined symbols for architecture arm64:',
+    'ld.lld: error: undefined symbol: twice(int)',
+    'main.obj : error LNK2019: unresolved external symbol _twice',
+    '对 twice 的未定义的引用'
+  ]) expect(missingDefinition(message)).toBe(true)
+  expect(missingDefinition('error: undeclared identifier')).toBe(false)
+  expect(missingDefinition('fatal error: score.h: No such file or directory')).toBe(false)
+})
 
 describe('what can run', () => {
   it('knows Python and C++ files and fences', () => {
@@ -190,7 +202,7 @@ describe('output paths', () => {
 
 describe('code blocks of a note', () => {
   const state = (doc: string) => {
-    const initial = EditorState.create({ doc, extensions: [markdown({ base: markdownLanguage })] })
+    const initial = EditorState.create({ doc, extensions: [markdown({ base: markdownLanguage }), runBlockMark] })
     // Without a view, finish the parse and publish its tree before looking up fences.
     ensureSyntaxTree(initial, initial.doc.length, 5000)
     return initial.update({}).state
@@ -240,5 +252,41 @@ describe('code blocks of a note', () => {
 
   it('runs an unclosed block to the end of the note', () => {
     expect(codeBlocksIn(state('```py\nprint(1)\nprint(2)'))[0].code).toBe('print(1)\nprint(2)\n')
+  })
+
+  const tracked = (text: string) => {
+    const initial = state(text)
+    const { from, close } = codeBlocksIn(initial)[0]
+    const key = Symbol()
+    return { key, doc: initial.update({ effects: markRunBlock.of({ key, from, close }) }).state }
+  }
+
+  it('tracks the same block when a different one takes its line, and reads edits inside it', () => {
+    const { doc, key } = tracked('> ~~~python\n> print(1)\n> ~~~\n')
+    const line = doc.doc.line(2)
+    const moved = doc.update({ changes: [
+      { from: 0, insert: '```py\nprint(99)\n```\n\n' },
+      { from: line.from, to: line.to, insert: '> print(2)\n> print(3)' }
+    ] }).state
+    expect(markedRunBlock(moved, key)).toMatchObject({ codeLine: 6, code: 'print(2)\nprint(3)\n' })
+    expect(markedRunBlock(moved, Symbol())).toBeNull()
+    expect(markedRunBlock(moved.update({ changes: { from: 0, to: moved.doc.line(5).from } }).state, key)?.codeLine).toBe(2)
+  })
+
+  it('forgets a deleted or replaced block, even if the next block looks identical', () => {
+    const text = '```cpp\nint a;\n```\n'
+    const { doc, key } = tracked(text + text)
+    for (const insert of ['', text]) {
+      const replaced = doc.update({ changes: { from: 0, to: text.length, insert } }).state
+      expect(markedRunBlock(replaced, key)).toBeNull()
+    }
+  })
+
+  it('rejects a merged or split block when the original opening fence survives', () => {
+    const { doc, key } = tracked('```c\nint a;\n```\n\n```c\nint b;\n```')
+    const merged = doc.update({ changes: { from: doc.doc.line(3).from, to: doc.doc.line(6).from } }).state
+    const split = doc.update({ changes: { from: doc.doc.line(2).from, insert: '```\n\n```c\n' } }).state
+    expect(markedRunBlock(merged, key)).toBeNull()
+    expect(markedRunBlock(split, key)).toBeNull()
   })
 })

@@ -127,15 +127,15 @@ test('follows a change of the interface language without a restart', async () =>
   await treeItem('callouts.md').click()
   await panel().getByText('last line').click()
   await expect(lines('.cm-callout-title')).toHaveText(['Work and energy', 'Tip', 'Lab-note', 'Proof'])
-  await expect(panel().locator('.cm-code-action-run')).toHaveText('Run')
+  await expect(panel().locator('.cm-code-action-run')).toHaveText('Run block alone')
 
   await page.locator('.title-bar').getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: 'General', exact: true }).click()
   await page.getByRole('combobox', { name: 'Language' }).selectOption('zh-CN')
   await page.locator('.dv-tab', { hasText: 'callouts.md' }).click()
   await expect(lines('.cm-callout-title')).toHaveText(['Work and energy', '提示', 'Lab-note', '证明'])
-  await expect(panel().locator('.cm-code-action-run')).toHaveText('运行')
-  await expect(panel().locator('.cm-code-action-run')).toHaveAttribute('title', '运行')
+  await expect(panel().locator('.cm-code-action-run')).toHaveText('单独运行')
+  await expect(panel().locator('.cm-code-action-run')).toHaveAttribute('title', /只运行当前代码块.*Notebook/)
   await expect(page.locator('.status-bar')).toContainText('行')
 })
 

@@ -40,7 +40,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | Cmd+/ | Comment or uncomment, in code and LaTeX |
 | Cmd+Opt+F | [Focus mode](02-editing.md#focus-mode): on or off, dimming the rest of the text |
 | Cmd+Opt+Shift+F | Next focus unit: line, block, section |
-| Opt+Shift+F | [Format code](11-running-code.md#formatting-code): a Python or C++ file, or the code block at the cursor in a note |
+| Opt+Shift+F | [Format](11-running-code.md#formatting-code) a Python, C or C++ file or the code block at the cursor in a note |
 | Opt+drag | [Select a column](02-editing.md#several-cursors-and-column-selection): a cursor on each line, as for one column of a matrix |
 | Cmd+Opt+Up / Cmd+Opt+Down | Add a cursor on the line above / below |
 | Ctrl+Cmd+D (Windows and Linux: Alt+Shift+D) | [Look up](02-editing.md#dictionary-and-synonyms): the macOS dictionary on a Mac, a WordNet card elsewhere |
@@ -75,7 +75,9 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | F12 or Cmd+click | Go to where a name in code is defined |
 | Cmd+Shift+Space | Show the parameters of the call being typed |
 
-The Run menu names F5 and F6 as the file in front does: Run File and Check Syntax for Python, Compile and Run and Compile Only for Java, Compile and Run and Check for Errors for C++, Run Code Block for a note, Build PDF for LaTeX.
+The Run menu follows the current file. For Python, F5 and F6 are Run File and Check Syntax. For Java, they are Compile and Run and Compile Only. For C and C++, they are Compile and Run and Check for Errors. F5 runs the current block in a note and builds a PDF in LaTeX.
+
+In the [output panel](11-running-code.md#giving-a-program-input), Shift+Enter starts a new line, Enter sends the text and Ctrl+D ends the input.
 
 ## LaTeX
 

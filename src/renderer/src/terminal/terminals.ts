@@ -19,6 +19,8 @@ import { terminalWriter } from './output'
 export interface TerminalTab {
   id: number
   title: string
+  /** For prompts opened by Stemma. An empty pythonPath means automatic selection. */
+  repl?: { root: string; pythonPath: string }
   /** The shell's exit code once it has ended. */
   exitCode: number | null
   terminal: Terminal
@@ -143,7 +145,7 @@ function clipboardKeys(terminal: Terminal) {
  * Starts a new terminal in the open folder, or in its folder `cwd`, and
  * shows it. Resolves to its id, or null if it could not start.
  */
-export async function newTerminal(cwd?: string): Promise<number | null> {
+export async function newTerminal(cwd?: string, repl?: TerminalTab['repl']): Promise<number | null> {
   showPanel('terminal')
   const style = getComputedStyle(document.documentElement)
   const terminal = new Terminal({
@@ -174,7 +176,7 @@ export async function newTerminal(cwd?: string): Promise<number | null> {
   terminal.onData((data) => window.stemma.terminal.write(id, data))
   terminal.onResize(({ cols, rows }) => window.stemma.terminal.resize(id, cols, rows))
   const write = window.stemma.platform === 'win32' ? terminal.write.bind(terminal) : terminalWriter(terminal)
-  const tab: TerminalTab = { id, title: created.title, exitCode: null, terminal, write, fit, element, opened: false }
+  const tab: TerminalTab = { id, title: created.title, repl, exitCode: null, terminal, write, fit, element, opened: false }
   set({ tabs: [...state.tabs, tab], active: id })
   return id
 }

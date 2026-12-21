@@ -13,10 +13,29 @@ import { rc, validRc } from './rc'
 import { spring, validSpring } from './spring'
 import { slits, validSlits } from './slits'
 import { piston, validPiston } from './piston'
+import { projectile, validProjectile } from './projectile'
+import { rolling, validRolling } from './rolling'
+import { field, validField } from './field'
+import { induction, validInduction } from './induction'
+import { standing, validStanding } from './standing'
+import { photoelectric, validPhotoelectric } from './photoelectric'
 
 export type { Kind }
-const experiments = { collision, incline, rc, spring, slits, piston }
-export type Setup = Pendulum | Circuit | Titration | (typeof experiments)[keyof typeof experiments]
+const experiments = {
+  collision: flatExperiment(collision, validCollision),
+  incline: flatExperiment(incline, validIncline),
+  rc: flatExperiment(rc, validRc),
+  spring: flatExperiment(spring, validSpring),
+  slits: flatExperiment(slits, validSlits),
+  piston: flatExperiment(piston, validPiston),
+  projectile: flatExperiment(projectile, validProjectile),
+  rolling: flatExperiment(rolling, validRolling),
+  field: flatExperiment(field, validField),
+  induction: flatExperiment(induction, validInduction),
+  standing: flatExperiment(standing, validStanding),
+  photoelectric: flatExperiment(photoelectric, validPhotoelectric)
+}
+export type Setup = Pendulum | Circuit | Titration | (typeof experiments)[keyof typeof experiments]['setup']
 export interface Session { setup: Setup; records: Setup[] }
 export const maxRecords = 100
 
@@ -28,7 +47,7 @@ export function initial(kind: Kind): Setup {
   if (kind === 'pendulum') return pendulum
   if (kind === 'circuit') return preset('simple')
   if (kind === 'titration') return titration
-  return experiments[kind]
+  return experiments[kind].setup
 }
 
 function between(value: unknown, min: number, max: number): value is number {
@@ -42,11 +61,15 @@ function object(value: unknown, keys: string): value is Record<string, unknown> 
 
 /** Check stored primitives before passing the setup to the model for
  * domain checks such as non-overlapping carts or attainable piston states. */
-function validFlat<T extends { kind: Kind }>(s: unknown, defaults: T, validate: (v: T) => boolean) {
-  const entries = Object.entries(defaults)
-  return object(s, Object.keys(defaults).join(' ')) && s.kind === defaults.kind &&
-    entries.every(([key, value]) => typeof s[key] === typeof value &&
-      (typeof value !== 'number' || Number.isFinite(s[key]))) && validate(s as T)
+function flatExperiment<T extends { kind: Kind }>(setup: T, validate: (v: T) => boolean) {
+  const entries = Object.entries(setup)
+  const keys = Object.keys(setup).join(' ')
+  function valid(s: unknown) {
+    return object(s, keys) && s.kind === setup.kind &&
+      entries.every(([key, value]) => typeof s[key] === typeof value &&
+        (typeof value !== 'number' || Number.isFinite(s[key]))) && validate(s as T)
+  }
+  return { setup, valid }
 }
 
 const fields = {
@@ -86,15 +109,8 @@ function valid(s: unknown, kind: Kind): s is Setup {
   if (kind === 'titration' && object(s, 'kind acid molarity volume base indicator added flask burette blind')) {
     Object.assign(s, { baseType: 'NaOH', acidInBurette: false })
   }
-  switch (kind) {
-    case 'circuit': return validCircuit(s)
-    case 'collision': return validFlat(s, collision, validCollision)
-    case 'incline': return validFlat(s, incline, validIncline)
-    case 'rc': return validFlat(s, rc, validRc)
-    case 'spring': return validFlat(s, spring, validSpring)
-    case 'slits': return validFlat(s, slits, validSlits)
-    case 'piston': return validFlat(s, piston, validPiston)
-  }
+  if (kind === 'circuit') return validCircuit(s)
+  if (kind !== 'pendulum' && kind !== 'titration') return experiments[kind].valid(s)
   if (!object(s, fields[kind]) || s.kind !== kind) return false
   switch (kind) {
     case 'pendulum':

@@ -7,14 +7,17 @@ Open a Python, Java, C or C++ file and press the run button in its tab bar, or C
 | Keys | Do |
 | --- | --- |
 | Cmd/Ctrl+Enter or F5 | Run |
-| Cmd/Ctrl+Shift+Enter or F6 | Only check (compile or check the syntax), without running |
+| Cmd/Ctrl+Shift+Enter or F6 | Check syntax without running. For C and C++, this skips linking |
 | Shift+F5 | Stop |
 | Cmd/Ctrl+J | Show or hide the output panel |
 
-- When a program reads from the keyboard, type in the output panel and press Enter.
-- File names and line numbers in error messages can be clicked to go to that line.
-- C programs are linked with the math library.
-- The Run menu names the two keys as the file in front does: Run File and Check Syntax for Python, Compile and Run and Compile Only for Java, Compile and Run and Check for Errors for C++, Run Code Block in a note.
+Click a file name and line number in an error message to jump to the line.
+
+## Giving a program input
+
+- In the output panel, press Enter or click **Send**. Use Shift+Enter to start another line, or paste several lines at once. Blank lines are preserved. Stemma adds a final newline if needed.
+- If the program reads until the end of the file (EOF), press Ctrl+D or click **End input**. This sends any remaining text exactly as typed, without adding a newline, then ends the input.
+- You can submit input while the compiler works. Stemma delivers it in order when the program starts. Queued input is discarded if compilation fails or you stop or restart the run.
 
 ## Java coursework
 
@@ -26,13 +29,29 @@ Each build uses a fresh temporary directory. Keep assignments in separate folder
 
 ## Code blocks in notes
 
-` ```python `, ` ```c ` and ` ```cpp ` code blocks in notes have a run button at their top right, and Cmd/Ctrl+Enter runs the block the cursor is in. The output shows in the output panel.
+Click **Run block alone** at the top right of a `` ```python ``, `` ```c `` or `` ```cpp `` block, or put the cursor in the block and press Cmd/Ctrl+Enter.
+
+Completion can find names from earlier blocks. Each block runs on its own, so put the imports and definitions it needs in that block. To share variables across several pieces of Python code, use a [notebook](12-notebooks.md).
+
+After adding or removing lines above the block, click **Run again** in the output panel to run the latest code in the same block. If Stemma cannot identify the original block, go back to the note and use the run or check button on the block you want.
 
 ## Choosing Python and the compilers
 
-Settings > Run chooses which Python, which C and which C++ compiler to use, and their flags. conda and pyenv environments and the folder's own virtual environment (`.venv`) are listed; press Refresh if the list is out of date.
+Under Settings > Run, choose Python, the C and C++ compilers and their flags. The list includes conda and pyenv environments and the folder's own virtual environment (`.venv`). Click Refresh to search again.
 
-While a Python or C++ file is in front, the menu bar has a Python or C++ menu (clicking the language in the status bar opens it too): change the interpreter or the C++ standard, format the code, insert common code, look things up in the documentation.
+Click the language in the status bar to open the current file's menu. Use it to format code, insert common code or look up documentation.
+
+- Choose **Python > Python Interpreter** to switch environments. **Send Selection or Line to Python** then uses a prompt in the selected environment. Stemma keeps the previous terminal open. Switch back to keep working with its variables. Hover over a Python terminal tab to see its interpreter setting.
+- In a blank `.c` file, choose **C > Insert Code > Program** and press F5 to run it. The menu also has examples for integer input and output, arrays and pointers. **C > C Standard** defaults to C17. You can also choose C99, C11 or C23 if your compiler supports it. Stemma links the math library for C programs.
+- Choose the C++ standard separately under **C++ > C++ Standard**. Header files, including `.h`, also use the C++ menu.
+
+## Compiling and linking C and C++
+
+F5 compiles only the current source file by default. If F6 passes but F5 reports an `undefined reference` or an `undefined symbol`, check that you are linking the source file or library that defines the function.
+
+For example, suppose `main.cpp` includes `score.h` and the function is defined in `score.cpp` in the same folder. Open `main.cpp`, choose **C++ > Run with Command…** and add a space and `score.cpp` after `main.cpp` in the compiler command. Keep the rest of the command intact. Confirm to run it in the terminal. **Run with Command…** remembers that command for this file.
+
+On macOS and Linux, choose **Run with Memory Checks (Sanitizers)** to catch errors such as out-of-bounds access if your compiler supports it. On Windows, **Compile and Run a Debug Build** adds `-g -O0`. Memory checks are off by default.
 
 ## Formatting code
 

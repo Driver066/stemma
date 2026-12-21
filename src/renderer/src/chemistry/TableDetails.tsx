@@ -1,5 +1,5 @@
 import { ArrowLeftRight, ArrowUpRight, Pin, PinOff, Plus } from 'lucide-react'
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { configurationLatex, elementBySymbol, groundLevelLatex, massText, shellCounts, valenceElectrons } from '../../../shared/chemistry/element'
 import type { ChemicalElement } from '../../../shared/chemistry/element'
@@ -151,11 +151,8 @@ function Comparison({ pinned, selected }: { pinned: ChemicalElement; selected: C
   )
 }
 
-const suggestions = ['Cu', 'Fe', 'Co', 'Ni'].map((symbol) => elementBySymbol(symbol)!)
-
 function ElementDetails({ element, full }: { element: ChemicalElement; full: boolean }) {
-  const { state: { pinned }, dispatch } = useTable()
-  const pin = useRef<HTMLButtonElement>(null)
+  const { state: { pinned }, dispatch, search } = useTable()
   const compare = pinned && pinned !== element
   const mass = `${element.standardWeight ? '' : '\\approx '}${element.mass}\\,\\mathrm{g/mol}`
   return (
@@ -170,20 +167,15 @@ function ElementDetails({ element, full }: { element: ChemicalElement; full: boo
         { label: t('chem.molarMass'), name: t('chem.insertMolarMass'), latex: mass },
         { label: t('chem.configuration'), name: t('chem.insertConfiguration'), latex: configurationLatex(element.configuration) }
       ]} />
-      <button ref={pin} type="button" className="chem-pin" aria-pressed={!!pinned} onClick={() => dispatch({ type: 'pin' })}>
+      <button type="button" className="chem-pin" aria-pressed={!!pinned} onClick={() => {
+        dispatch({ type: 'pin' })
+        if (!pinned) search.current?.focus()
+      }}>
         {pinned ? <PinOff size={14} /> : <Pin size={14} />}{t(pinned ? 'chem.unpin' : 'chem.pin')}
       </button>
       {pinned === element && (
-        <div className="chem-suggestions">
+        <div className="chem-pin-hint" role="status">
           {t('chem.pickSecond', { symbol: pinned.symbol })}
-          <div>
-            {suggestions.filter((e) => e !== pinned).slice(0, 3).map((e) => (
-              <button type="button" key={e.symbol} onClick={() => {
-                dispatch({ type: 'select', element: e })
-                pin.current?.focus()
-              }}>{e.symbol} {nameOf(e)}</button>
-            ))}
-          </div>
         </div>
       )}
       {compare && <button type="button" className="chem-link" onClick={() => dispatch({ type: 'swap' })}>

@@ -57,7 +57,9 @@ export function escapeTex(value: string): string {
  * as plain text in pdfLaTeX. Only pass unformatted text here. */
 function measurementText(text: string): string {
   return escapeTex(text).replaceAll('θ₀', '$\\theta_0$')
-    .replaceAll('μₛ', '$\\mu_s$').replaceAll('μₖ', '$\\mu_k$').replaceAll('μ', '$\\mu$')
+    .replaceAll('μₛ', '$\\mu_s$').replaceAll('μₖ', '$\\mu_k$').replace(/[μµ]/g, '$\\mu$')
+    .replaceAll('ω', '$\\omega$').replaceAll('ₜ', '$_t$').replaceAll('ᵣ', '$_r$')
+    .replaceAll('Kₘₐₓ', '$K_{\\max}$').replaceAll('Ṅ', '$\\dot N$').replaceAll('⁻¹', '$^{-1}$')
     .replaceAll('θ', '$\\theta$').replaceAll('λ', '$\\lambda$').replaceAll('ℓ', '$\\ell$')
     .replaceAll('Uᴄ', '$U_C$').replaceAll('₀', '$_0$').replaceAll('·', '$\\cdot$')
     .replaceAll('²', '$^2$').replaceAll('°', '$^\\circ$').replaceAll('Ω', '$\\Omega$')
