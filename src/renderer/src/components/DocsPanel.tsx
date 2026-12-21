@@ -17,10 +17,11 @@ const CPPREFERENCE_ARCHIVES = 'https://en.cppreference.com/w/Cppreference:Archiv
 
 type Shown = { kind: 'page'; id: DocsId; path: string } | { kind: 'package'; doc: PackageDoc } | { kind: 'none' }
 
-function pageUrl(id: DocsId, page: string): string {
+function pageUrl(id: DocsId, page: string, revision: number): string {
   const [file, anchor] = page.split('#')
   const encoded = file.split('/').map(encodeURIComponent).join('/')
-  return `${FILE_SCHEME}://docs/${id}/${encoded}${anchor ? `#${anchor}` : ''}`
+  const query = id === 'java' ? '?set=' + revision : ''
+  return `${FILE_SCHEME}://docs/${id}/${encoded}${query}${anchor ? `#${anchor}` : ''}`
 }
 
 function megabytes(bytes: number): string {
@@ -44,6 +45,16 @@ export function DocsPanel() {
   const [packageMissing, setPackageMissing] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const installed = sources.filter((source) => source.installed !== null)
+
+  // Two JDKs can provide different versions of the very same page and anchor.
+  const [javaRevision, setJavaRevision] = useState(0)
+  useEffect(() => window.stemma.docs.onEvent((event) => {
+    if (event.id === 'java' && event.kind === 'done') setJavaRevision((version) => version + 1)
+  }), [])
+  const hasJava = installed.some((source) => source.id === 'java')
+  useEffect(() => {
+    if (!hasJava) setShown((value) => value.kind === 'page' && value.id === 'java' ? { kind: 'none' } : value)
+  }, [hasJava])
 
   // A request to look something up, made before or after the panel opened.
   useEffect(() => {
@@ -82,7 +93,7 @@ export function DocsPanel() {
       current = false
       clearTimeout(timer)
     }
-  }, [query, language, installedKey])
+  }, [query, language, installedKey, javaRevision])
 
   const lookUpPackage = async (name: string): Promise<void> => {
     setLooking(true)
@@ -171,10 +182,10 @@ export function DocsPanel() {
       <div className="docs-view">
         {shown.kind === 'page' && (
           <iframe
-            key={`${shown.id}:${shown.path}`}
+            key={pageUrl(shown.id, shown.path, javaRevision)}
             className="docs-frame"
             title={sourceTitle(shown.id)}
-            src={pageUrl(shown.id, shown.path)}
+            src={pageUrl(shown.id, shown.path, javaRevision)}
             // Pages are read, not run: no scripts, no pop-ups, no leaving the frame.
             sandbox="allow-same-origin"
           />
