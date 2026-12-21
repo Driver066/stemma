@@ -287,3 +287,15 @@ test('puts in what symbols are defined as, with their derivatives by time', asyn
     .poll(() => readFile('work.md'), { timeout: 30_000 })
     .toBe(`${above}$$\nv^{2} = \\dot{x}^{2} + \\dot{y}^{2} + \\dot{z}^{2} = \\alpha^{2} \\dot{r}^{2} + r^{2} \\dot{\\theta}^{2} + \\dot{r}^{2}\n$$`)
 })
+
+test('analyzes a rational function before cancellation and keeps its hole in the note', async () => {
+  await openNote('Work\n\n$f(x)=\\frac{x^2-1}{x-1}$')
+  await page.keyboard.press('ArrowLeft')
+  await command('symbolic-analyze')
+  await expect.poll(() => readFile('work.md'), { timeout: 30_000 }).toContain('\\operatorname{Holes}')
+  const note = await readFile('work.md')
+  expect(note).toContain('\\frac{x^2-1}{x-1}')
+  expect(note).toContain('(1, 2)')
+  expect(note).toContain('\\operatorname{Range}')
+  expect(note).toContain('\\setminus')
+})

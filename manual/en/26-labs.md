@@ -1,8 +1,11 @@
 # Virtual lab
 
-In a note choose Markdown > Virtual Lab, or use Insert on the format bar. Choose one of the 15 experiments. You can also put any of these blocks on lines of their own outside lists and quotes. Both live preview modes work. Expand the tip above a setup for an experiment to try.
+In a note choose Markdown > Virtual Lab, or use Insert on the format bar. Choose an experiment. You can also put any of these blocks on lines of their own outside lists and quotes. Both live preview modes work. Expand the tip above a setup for an experiment to try.
 
 ````markdown
+```lab transform
+```
+
 ```lab pendulum
 ```
 
@@ -62,6 +65,16 @@ In a note choose Markdown > Virtual Lab, or use Insert on the format bar. Choose
 - Insert Markdown table adds a static copy below the block labeled Simulated data. Select a column to [analyze the readings](02-editing.md). Editing this table leaves the lab unchanged. PDF and LaTeX exports include the recorded readings, or calculated values for the current setup if you have yet to record any.
 - Edit source in the upper right reveals the block. Move the cursor outside to hide the source. If the data or version is invalid, try Undo or File History. Emptying the block between the fences also removes the records.
 - Try the exercises under 31 Virtual lab, 32 Physics labs and 33 Motion, fields and waves in File > Open Sandbox. Copy any notes you want to keep to your own folder before leaving.
+
+## Functions and transformations
+
+Select a base function in `lab transform`. The two colors show the original and the result $g$. The four readouts describe $g$ on its real domain. Open circles mark excluded points. The dashed asymptotes are vertical or horizontal. The graph samples a finite window and skips unresolved oscillations and values beyond numerical precision.
+
+- **Transform** sends $P=(u,f(u))$ to $Q=(c+u/b,a f(u)+d)$. Drag P to trace the correspondence, or drag Q to translate the graph. Enter $a,b$ with magnitudes from 0.1 to 5. Negative signs reflect the graph. Set $c,d,u$ between −10 and 10. Use the zoom controls to inspect a point outside the initial window.
+- **Compose** evaluates $h(u)$ first and then $f(h(u))$. Swap the functions with $u=-2$. Squaring a real square root requires $u\ge 0$, while the square root of a square gives $|u|$.
+- **Inverse** reflects the restricted graph in $y=x$. Pick a half-axis for the square and absolute value functions. Sine uses $[-\pi/2,\pi/2]$. Selecting a branch here has no effect on equation solving.
+
+Try the comparisons in Sandbox 17. For your own rational formulas, use [Analyze Rational Function](09-symbolic.md).
 
 ## Simple pendulums
 

@@ -1,5 +1,6 @@
 /** Keep menus, snippets and the Markdown fence parser in agreement. */
 export const labTitles = {
+  transform: ['Functions and Transformations', '函数与变换', 'math'],
   projectile: ['Projectile Motion Lab', '抛体与落点预测实验'],
   pendulum: ['Pendulum Lab', '单摆实验'],
   spring: ['Spring Oscillator Lab', '弹簧振子实验'],
@@ -20,4 +21,9 @@ export const labTitles = {
 } as const
 
 export type Kind = keyof typeof labTitles
-export const labKinds = Object.keys(labTitles) as Kind[]
+// Math benches form a single group before the physics and chemistry benches.
+const names = Object.keys(labTitles) as Kind[]
+export const labKinds = [
+  ...names.filter(k => labTitles[k][2] === 'math'),
+  ...names.filter(k => labTitles[k][2] !== 'math')
+]

@@ -230,6 +230,7 @@ export type MenuCommand =
   | 'symbolic-definite'
   | 'symbolic-series'
   | 'symbolic-solve'
+  | 'symbolic-analyze'
   | 'symbolic-eigen'
   | 'symbolic-charpoly'
   | 'symbolic-inverse'

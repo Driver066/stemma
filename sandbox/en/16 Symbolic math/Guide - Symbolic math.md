@@ -12,6 +12,10 @@ Put the cursor after an expression and choose Simplify (⌥⌘E), Expand or Fact
 2. Simplify also works out derivatives and integrals that are written out: try ⌥⌘E after $\frac{d}{dx}\left(x^2 \sin x\right)$ or $\int_0^1 x^2\,dx$.
 3. Math written with decimals gets an answer in decimals; with whole numbers and fractions only, the answer is exact.
 
+## Real domain and range
+
+Try Analyze Rational Function at the end of $\frac{x^2-1}{x-1}$. The hole $(1,2)$ shows that the limit is $2$ even though the original function has no value at $1$. Now analyze $x+1/x$. How do the two branches give the gap $(-2,2)$ in its range? This command starts from the full real line for each expression.
+
 ## Differentiate and integrate
 
 Differentiate… and Integrate… ask which variable, unless there is only one. When the math says $y = …$ or $f(x) = …$, the answer is written as $\frac{dy}{dx} = …$ or $f'(x) = …$; an indefinite integral gets $+ C$.

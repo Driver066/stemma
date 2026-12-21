@@ -759,6 +759,7 @@ export function App() {
         case 'symbolic-definite':
         case 'symbolic-series':
         case 'symbolic-solve':
+        case 'symbolic-analyze':
         case 'symbolic-eigen':
         case 'symbolic-charpoly':
         case 'symbolic-inverse':

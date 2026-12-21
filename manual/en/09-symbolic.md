@@ -20,6 +20,7 @@ Symbolic math uses the Python chosen under Settings > Run, which needs SymPy: ru
 | Definite Integral… | | Asks for the variable and the bounds (as `0`, `\pi` or `\infty`) and writes $\int_a^b \dots\,dx = …$; with no closed form, the value as a decimal after $\approx$ |
 | Series Expansion… | | Asks for the variable and the point, as `0`, `1`, `i` or `\infty`; writes the Taylor or Laurent series there in powers of $z - a$, to the third term that is not zero, with $O(\dots)$ |
 | Solve… | | Solves every equation in the math together; pick the unknowns in the window and press Enter |
+| Analyze Rational Function | | Finds the natural real domain, range, zeros, holes and straight-line asymptotes of a polynomial or rational expression |
 | Matrix › Inverse, Transpose, Determinant, Rank, Trace, Reduced Row Echelon Form, Kernel, Image, Eigenvalues and Eigenvectors, Characteristic Polynomial, Diagonalize, Matrix Exponential | | Of the matrix before the cursor, or the one in the math at the cursor (see Matrices below) |
 | Equations of Motion from L… | | Lagrange's equations, solved for the accelerations $\ddot q$ |
 | Hamiltonian from L… | | The momenta $p_q$, the Hamiltonian $H$ and Hamilton's equations |
@@ -40,6 +41,14 @@ Symbolic math uses the Python chosen under Settings > Run, which needs SymPy: ru
 - A velocity component can be negative. For a speed or a length, state $v\ge 0$ or $L\ge 0$ explicitly. A variable name or unit alone leaves both signs possible.
 - Solving $\sin x=0$ on the real line gives infinitely many roots. Add $0\le x<2\pi$ before the equation and solve again to get $0$ and $\pi$. If the full solution set cannot be determined, the command says so. An identity still requires both sides to be defined, so $x/x=1$ excludes zero.
 - Solve keeps fractions and radicals exact, including when the equation contains a decimal. Other symbolic commands generally give decimal results when the input has decimals.
+
+## Analyze a rational function
+
+Select the original expression or place the cursor at its end and choose **Analyze Rational Function**. Use one variable, rational coefficients and integer powers. The command examines the natural domain over the full real line, independently of earlier conditions for Solve. Decimals are treated as fractions.
+
+For $f(x)=\frac{x^2-1}{x-1}$, the result gives $\mathbb R\setminus\{1\}$ for Dom and $\mathbb R\setminus\{2\}$ for Range. The hole $(1,2)$ records the missing input and the limit there. The only zero is $-1$. Compare with $\frac{x^2(x-1)}{x-1}$, where $x=-1$ still gives the missing point's height of $1$.
+
+For $x+1/x$, Asymptotes lists $x=0$ and $y=x$. A graph that coincides with a line on its domain has no separate slant or horizontal asymptote. An empty set means none. A question mark means the range or zeros could not be given in closed form. If the exclusions themselves cannot be determined explicitly, the command leaves the note unchanged.
 
 ## Limits and residues
 

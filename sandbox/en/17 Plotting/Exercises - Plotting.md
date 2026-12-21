@@ -118,3 +118,11 @@ $x(t) = \cos(\omega t)$
 ```plot
 y = x, 0 \le x \le 1
 ```
+
+## Functions and transformations
+
+> [!exercise] When does order matter? %%re /^(?:"records":\[)?\{"kind":"transform"(?=.*"mode":"compose")(?=.*"u":-2[,}])(?=.*"family":"square")(?=.*"inner":"sqrt")/m%% %%re /^(?:"records":\[)?\{"kind":"transform"(?=.*"mode":"compose")(?=.*"u":-2[,}])(?=.*"family":"sqrt")(?=.*"inner":"square")/m%%
+> Choose Compose. Keep the outer function at $x^2$ and the inner at $\sqrt{x}$. Set $u=-2$ and record. Swap the order and record again. Check the domain each time. Can you explain the missing point in the first trial?
+
+```lab transform
+```
