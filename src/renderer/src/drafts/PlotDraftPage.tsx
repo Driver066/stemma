@@ -1,9 +1,10 @@
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { history, historyKeymap } from '@codemirror/commands'
 import { Compartment, EditorSelection, EditorState } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { Decoration, drawSelection, EditorView, keymap } from '@codemirror/view'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { editorKeymap } from '../editor/editorKeymap'
 import { isTextNote } from '../../../shared/drawing'
 import { mathTypingCompletion } from '../editor/completion'
 import { languageSupport } from '../editor/languages'
@@ -83,7 +84,7 @@ const PlotDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function PlotD
           drawSelection(),
           EditorState.allowMultipleSelections.of(true),
           closeBrackets(),
-          keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap]),
+          keymap.of([...closeBracketsKeymap, ...editorKeymap, ...historyKeymap]),
           typing.of([]),
           EditorView.lineWrapping,
           language.of([]),

@@ -1,9 +1,10 @@
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { bracketMatching, indentOnInput, indentUnit } from '@codemirror/language'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { editorKeymap } from '../editor/editorKeymap'
 import type { KernelEvent, KernelInfo, KernelState } from '../../../shared/kernel'
 import { appendOutput, JSHELL_SPEC, newCell } from '../../../shared/notebook'
 import type { NotebookCell, NotebookOutput } from '../../../shared/notebook'
@@ -71,7 +72,7 @@ function CodeEditor(props: { language: RunLanguage; initial: string; generation:
           EditorState.tabSize.of(4),
           indentUnit.of('    '),
           placeholder(t('drafts.code.placeholder')),
-          keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+          keymap.of([...closeBracketsKeymap, ...editorKeymap, ...historyKeymap, indentWithTab]),
           kind.of([]),
           editorTheme(false),
           EditorView.updateListener.of((update) => {

@@ -1,6 +1,7 @@
-import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands'
+import { history, historyKeymap, isolateHistory } from '@codemirror/commands'
 import { EditorView, keymap, placeholder } from '@codemirror/view'
 import { useEffect, useRef, useState } from 'react'
+import { editorKeymap } from '../editor/editorKeymap'
 import type { DocItem } from '../../../shared/docstrings'
 import { docLiteral, formatDoc, initialDraft } from '../editor/docstring'
 import type { DocStyle } from '../editor/docstring'
@@ -30,7 +31,7 @@ function Field({ label, value, hint, change }: {
         placeholder(hint ?? ''),
         history(),
         getSettings().mathSnippets ? mathSnippets(() => getActiveSnippets().compiled, getSettings, 'field') : [],
-        keymap.of([...defaultKeymap, ...historyKeymap]),
+        keymap.of([...editorKeymap, ...historyKeymap]),
         EditorView.updateListener.of((event) => {
           if (event.docChanged) update.current(event.state.doc.toString())
         })

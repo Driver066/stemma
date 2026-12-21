@@ -1,6 +1,6 @@
 import { SaveIssue } from './SaveIssue'
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import {
   foldGutter,
   foldKeymap,
@@ -21,6 +21,7 @@ import {
 } from '@codemirror/view'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { editorKeymap } from '../editor/editorKeymap'
 import type { FileContent } from '../../../shared/api'
 import { EditorSelection } from '@codemirror/state'
 import type { StateEffect } from '@codemirror/state'
@@ -126,7 +127,7 @@ function baseExtensions(): Extension[] {
     indentUnit.of('    '),
     keymap.of([
       ...closeBracketsKeymap,
-      ...defaultKeymap,
+      ...editorKeymap,
       ...historyKeymap,
       ...searchKeymap,
       indentWithTab

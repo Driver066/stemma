@@ -60,6 +60,25 @@ test('Cmd/Ctrl+B and Cmd/Ctrl+I make text bold and italic in a note and in LaTeX
   await expect.poll(() => readFile('paper.tex')).toContain('\\textbf{Hello')
 })
 
+test('a focused Markdown editor leaves the right sidebar shortcut to the View menu', async () => {
+  await openNote('note.md', 'one\ntwo\n')
+  const content = editor('note.md').locator('.cm-content')
+  await expect(content).toBeFocused()
+  const view = await menuItems('View')
+  expect(view.find((item) => item.label === 'Toggle Right Sidebar')?.accelerator).toBe('Alt+CmdOrCtrl+\\')
+
+  // Synthetic key events never reach the native menu. Check that CodeMirror
+  // lets the event through, then invoke the same menu item to test the toggle.
+  const allowed = await content.evaluate((node, mac) => node.dispatchEvent(new KeyboardEvent('keydown', {
+    key: '\\', code: 'Backslash', altKey: true, metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true
+  })), process.platform === 'darwin')
+  expect(allowed).toBe(true)
+  await choose('View', 'Toggle Right Sidebar')
+  await expect(page.locator('.drafts')).toBeVisible()
+  await choose('View', 'Toggle Right Sidebar')
+  await expect(page.locator('.drafts')).toBeHidden()
+})
+
 test('the View menu lists every panel of the sidebar with keys of its own', async () => {
   const view = await menuItems('View')
   const panels = view.filter((item) => /^Ctrl\+Shift\+\d$|^Ctrl\+CmdOrCtrl\+\d$/.test(item.accelerator ?? ''))
