@@ -182,7 +182,16 @@ describe.each(LANGUAGES)('the samples in %s', (language) => {
 
   it('have notebooks that read as JSON', async () => {
     const notebooks = (await filesIn(root)).filter((file) => file.endsWith('.ipynb'))
-    expect(notebooks).toHaveLength(5)
+    expect(notebooks).toHaveLength(7)
+    for (const [file, name, language, results] of [
+      ['BinarySearch.ipynb', 'xcpp20', 'cpp', ['2', '6']],
+      ['Memory.ipynb', 'xc11', 'c', ['42', '7']]
+    ] as const) {
+      const sample = notebooks.find((entry) => entry.endsWith(file))!
+      const parsed = JSON.parse(await fs.readFile(path.join(root, sample), 'utf8'))
+      expect(parsed.metadata.kernelspec).toMatchObject({ name, language })
+      expect(parsed.cells.flatMap((cell: { outputs?: { text: string }[] }) => cell.outputs?.map((o) => o.text.trim()) ?? [])).toEqual(results)
+    }
     const java = notebooks.find((file) => file.endsWith('Steps.ipynb'))!
     expect(JSON.parse(await fs.readFile(path.join(root, java), 'utf8')).metadata.kernelspec)
       .toMatchObject({ language: 'java', name: 'stemma-jshell' })

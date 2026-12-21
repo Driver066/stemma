@@ -11,6 +11,10 @@ Open **Help → Check Environment** for the conda command to install xeus-cpp. I
 
 Run `#include <stdio.h>` and `int n = 6;` in one cell, then `printf("%d\n", n * 7);` in another. With xeus-cpp print values explicitly. Restart before repeating definitions, or assign new values to existing variables. To use scanf with a real terminal, run a complete C file. A separate xeus-cling environment can display the value of a final C++ expression without a semicolon.
 
+In C++ cells and drafts, **≪** turns the final expression into a visible `std::cout` statement and adds `<iostream>` when needed. Try `a.size()` on the last line. Click **≪**, check the source and then run it. The edit is undoable and does not execute code. Use values with a stream insertion operator. Keep calls that return void, such as `a.push_back(11)`, on earlier lines.
+
+To check the standard, include `<stdio.h>` and print the compiler macro with `printf("%ld\n", (long)__STDC_VERSION__);` in C or `printf("%ld\n", (long)__cplusplus);` in C++. C11 prints 201112 and C++20 prints 202002. Available kernels vary by platform.
+
 ## Java notebooks
 
 Open or create an `.ipynb`, click the kernel name and choose **Java (JShell)**. Choose JDK 17 or newer in Settings > Run. The built-in kernel uses this JDK and your Java classpath. It works without Python or a Jupyter installation.

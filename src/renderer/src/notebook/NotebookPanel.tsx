@@ -36,6 +36,7 @@ import { t, useLocale } from '../i18n'
 import type { MessageKey } from '../../../shared/i18n'
 import { resyncOwner } from '../editor/embeddedCode'
 import { CellEditor } from './CellEditor'
+import { PrintExpression } from './PrintExpression'
 import { bindNotebook } from './commands'
 import type { CellKeys } from './CellEditor'
 import { drawStructures, renderMarkdown } from './markdown'
@@ -1339,6 +1340,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                   )}
                 </div>
                 <div className="nb-cell-tools">
+                  {language === 'cpp' && cell.cell_type === 'code' && <PrintExpression editor={() => views.get(cell.id)} />}
                   <button type="button" title={t('notebook.moveUp')} aria-label={t('notebook.moveUp')} onClick={() => moveCell(cell.id, -1)}>
                     ↑
                   </button>

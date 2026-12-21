@@ -69,3 +69,11 @@
 
 > [!exercise] 在 Java 单元格间复用方法 %%did lang:nb:run-all in Steps.ipynb%%
 > 打开 [[Steps.ipynb]]，确认内核为 Java (JShell)。用 Jupyter 菜单运行全部单元格，最后一格应得到 42。
+
+## C 和 C++ 实验（需要对应内核）
+
+> [!exercise] 用 C++20 做二分查找 %%did lang:nb:run-all in BinarySearch.ipynb%%
+> 打开 [[BinarySearch.ipynb]]，从 Jupyter 菜单运行全部单元格，观察下标 2 和长度 6。把末格换成 `a.size()`，点 **≪** 后运行这一格。再运行一次会改变长度吗？
+
+> [!exercise] 用 C11 共享和释放内存 %%did lang:nb:run-all in Memory.ipynb%%
+> 打开 [[Memory.ipynb]]，从 Jupyter 菜单运行全部单元格，核对 42 和 7。释放后再运行读取格，看看空指针保护如何处理。

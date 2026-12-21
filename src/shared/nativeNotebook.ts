@@ -73,3 +73,25 @@ export function nativeNotebookLayout(cells: Cell[]): { text: string; origins: (O
   }
   return { text: lines.join('\n'), origins }
 }
+
+/** A visible source edit only. Kernels differ on whether a bare value is displayed. */
+export function cppPrintEdit(source: string): { from: number; to: number; insert: string }[] | null {
+  // Supply an optional final semicolon after trailing // comments. If the
+  // expression was already terminated this creates an empty statement.
+  const tree = parser.parse(source + '\n;')
+  let node = tree.topNode.lastChild
+  if (node?.name === 'ExpressionStatement' && node.from > source.length) node = node.prevSibling
+  while (node?.name.endsWith('Comment')) node = node.prevSibling
+  const expr = node?.firstChild
+  if (!node || node.name !== 'ExpressionStatement' || !expr || expr.to > source.length) return null
+  let invalid = false
+  tree.iterate({ enter: ({ type }) => { if (type.isError) invalid = true } })
+  const value = source.slice(expr.from, expr.to)
+  if (invalid || /^(?:std::)?(?:cout|cerr|clog)\s*<</.test(value)) return null
+  const suffix = node.to > source.length ? ';' : ''
+  const edits = [{ from: expr.from, to: expr.to, insert: "std::cout << (" + value + ") << '\\n'" + suffix }]
+  if (!/^\s*#\s*include\s*<iostream>/m.test(source)) {
+    edits.unshift({ from: 0, to: 0, insert: '#include <iostream>\n' })
+  }
+  return edits
+}

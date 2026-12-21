@@ -137,6 +137,7 @@ Linux 版需要 glibc 2.35 或更新：Ubuntu 22.04、Debian 12、Fedora 36 及�
 | 运行 Python 并有补全 | Python 3。在「设置 > 运行」里选用哪一个，conda 和虚拟环境都可以。 |
 | 符号计算和精确的逐步核对 | [SymPy](https://www.sympy.org)：`python -m pip install sympy` |
 | 运行 Java notebook 和 JShell | JDK 17 及以上版本，使用内置 Java (JShell) 内核 |
+| C 和 C++ 笔记本及交互式终端 | [单独安装 xeus-cpp](manual/zh-CN/12-notebooks.md) 和 jupyter-console。在「帮助 → 检查运行环境」查看安装命令。 |
 | 运行 Python notebook | `python -m pip install ipykernel` |
 | 运行 Java | 安装包含 `javac` 和 `java` 的 JDK，在「设置 > 运行」中选择课程版本。 |
 | 运行 C 和 C++ 并补全 | 编译器和 clangd。Mac 上运行 `xcode-select --install`；Windows 上装 [LLVM](https://llvm.org) 或 MinGW；Debian 或 Ubuntu 上运行 `sudo apt install build-essential clangd`。 |

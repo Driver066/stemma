@@ -49,6 +49,7 @@ Try `sum_files.py` in the sandbox under **08 Running code**. See [Check an assig
 
 ![A Jupyter notebook with a Matplotlib plot, in the dark theme](../images/en/notebook.png)
 
+- **C and C++** use installed kernels such as those from xeus-cpp. See Help → Check Environment for the installation command. Send a selection or a line of a source file to a separate interactive terminal. For notebooks, try `BinarySearch.ipynb` and `Memory.ipynb` in the sandbox.
 - `.ipynb` files keep their cells and outputs in Jupyter format. Click the kernel name and choose a Python environment, an installed Jupyter kernel, or **Java (JShell)**.
 - Java notebooks use your course JDK 17 or later, including its classpath. Run `int width = 6;` in one cell and `width * 7` in the next. Use Jupyter > Documentation to look up a Java name in the selected cell. To run the notebook outside Stemma, select a Java kernel there.
 - **Jupyter's keys**: Shift+Enter, Esc then A, B, M, Y, DD, Z, II, 00, and Ctrl+Shift+- to split a cell.
@@ -87,6 +88,6 @@ Try `sum_files.py` in the sandbox under **08 Running code**. See [Check an assig
 ## Code in notes
 
 - Press Cmd/Ctrl+Enter in a `` ```python ``, `` ```java ``, `` ```c `` or `` ```cpp `` block, or click **Run block alone**. Completion can find names in earlier blocks. Include the imports and definitions you need in each block. Java can also use uniquely named helper classes from earlier blocks without running earlier statements.
-- The scratchpad has a **code draft**: Python or Java cells in a kernel, or a short Python, Java, C or C++ program, kept until you clear it.
+- The scratchpad has a **code draft**: Python, Java, C or C++ cells in a kernel, or a short Python, Java, C or C++ program, kept until you clear it.
 
 More: the manual's chapters on [running code](../../manual/en/11-running-code.md), [notebooks](../../manual/en/12-notebooks.md) and [functions and documentation](../../manual/en/13-functions-and-docs.md).

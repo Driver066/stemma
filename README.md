@@ -137,6 +137,7 @@ Writing notes, math, formulas, plots and PDF export need nothing else. Some feat
 | Run Python, and get completion for it | Python 3. Choose which one in Settings > Run, conda and virtual environments included. |
 | Use symbolic math and exact step checks | [SymPy](https://www.sympy.org): `python -m pip install sympy` |
 | Run Java notebooks and JShell | JDK 17+ and the built-in Java (JShell) kernel |
+| C and C++ notebooks and interactive terminals | [Install xeus-cpp](manual/en/12-notebooks.md) and jupyter-console. See Help → Check Environment for the command. |
 | Run Python notebooks | `python -m pip install ipykernel` |
 | Run Java | A JDK with `javac` and `java`. Select your course version in Settings > Run. |
 | Run C and C++, and complete their names | A compiler and clangd. On a Mac: `xcode-select --install`. On Windows: [LLVM](https://llvm.org) or MinGW. On Debian or Ubuntu: `sudo apt install build-essential clangd`. |
