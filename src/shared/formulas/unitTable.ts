@@ -1,3 +1,5 @@
+import { unitNamed } from '../units'
+
 /**
  * The units Stemma knows: the SI base units and the derived units with
  * names, each with its dimension, as powers of the base units, and its size
@@ -128,6 +130,21 @@ define('M', 'mol/L')
 define('Da', 'kg', 1.66053906892e-27)
 define('u', 'kg', 1.66053906892e-27)
 define('amu', 'kg', 1.66053906892e-27)
+
+// The calculator writes these customary units into notes. Share its factors
+// without importing its aliases, offset temperatures or broader prefix rules
+// (e.g. pH and dV must not become prefixed units here).
+const CUSTOMARY = [
+  'in', 'ft', 'yd', 'mi', 'nmi', 'mil', 'acre', 'lb', 'oz', 'ton', 'st', 'slug', 'gr',
+  'gal', 'qt', 'pt', 'cup', 'floz', 'tbsp', 'tsp', 'mph', 'kn', 'lbf', 'kip', 'psi',
+  'inHg', 'BTU', 'therm', 'hp'
+]
+for (const name of CUSTOMARY) {
+  const unit = unitNamed(name)!
+  // Calculator dimensions start with length, mass. Formulas use mass, length.
+  const [length, mass, ...rest] = unit.dimension
+  UNITS.set(name, { factor: unit.factor, dimension: [mass, length, ...rest] })
+}
 
 /** SI prefixes, written in plain letters: `u` stands for micro. */
 const PREFIXES = new Map<string, number>([

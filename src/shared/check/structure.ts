@@ -1,4 +1,4 @@
-import { unitText } from '../formulas/expression'
+import { endsInDecimal, unitText } from '../formulas/expression'
 import { tokenize } from '../formulas/latex'
 import type { Token } from '../formulas/latex'
 import { parseUnitValue } from '../formulas/unitTable'
@@ -99,7 +99,7 @@ function closingBrace(tokens: readonly Token[], open: number): number {
 
 /** Whether words in math are a unit, as `m`, `eV s` or `kg\cdot m/s^2`. */
 function isUnit(words: string): boolean {
-  const text = unitText(words)
+  const text = unitText(words, true)
   if (text === '' || text === '1') return false
   try {
     parseUnitValue(text)
@@ -161,6 +161,8 @@ export function plainMath(source: string): string {
       const command = '\\' + match[1]
       const start = match.index
       const after = start + match[0].length
+      // A bar on the digits after a decimal point denotes a recurring decimal.
+      if (command === '\\overline' && endsInDecimal(text.slice(0, start))) continue
       if (SEE_THROUGH.has(command) && text[after] === '{') {
         const end = groupEnd(text, after)
         if (end < 0) continue

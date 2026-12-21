@@ -1,5 +1,5 @@
 import { complex } from '../check/complex'
-import { compile, PlotError } from './compile'
+import { compile, compileCondition, PlotError } from './compile'
 import type { Compiled, Env } from './compile'
 import { complexFunction, domainColoring, gridValues } from './domain'
 import type { ComplexFunction } from './domain'
@@ -35,8 +35,8 @@ export type Shape =
   /** A picture over the whole plot, as domain coloring is. */
   | { kind: 'image'; href: string; item: number }
   | { kind: 'arrows'; d: string; color: string; item: number; faint?: boolean }
-  /** `note`: what is written after the label, as its coordinates. */
-  | { kind: 'point'; x: number; y: number; color: string; label: string | null; item: number; note?: string }
+  /** Open endpoints use a hollow marker and cannot be selected. */
+  | { kind: 'point'; x: number; y: number; color: string; label: string | null; item: number; note?: string; open?: boolean }
 
 export interface Scene {
   width: number
@@ -125,6 +125,7 @@ interface Compiled2 {
   color: string
   fx: Compiled
   fy?: Compiled
+  bounds?: [number, number]
 }
 
 /** A bounding box in the plane, grown point by point. */
@@ -208,6 +209,57 @@ function padded([a, b]: [number, number], share = 0.06): [number, number] {
   return [a - pad, b + pad]
 }
 
+/**
+ * Mark the ends of pieces with simple interval tests, e.g. x < a or 0 ≤ x < 1.
+ * Resolve which branch wins on either side before evaluating its value at the
+ * breakpoint. Never infer a limit or a closed point from a sampled jump.
+ */
+function caseEnds(
+  item: Extract<Item, { kind: 'graph' }>,
+  spec: PlotSpec,
+  env: Env,
+  a: number,
+  b: number,
+  mark: (s: number, value: number, open: boolean) => void
+): void {
+  const pieces = item.expr.kind === 'symbol' && spec.functions.get(item.expr.name)?.cases
+  if (!pieces) return
+  const cuts = new Set<number>()
+  for (const piece of pieces) {
+    if (!piece.when) continue
+    for (const side of piece.when.sides) {
+      if (side.kind === 'symbol' && side.name === item.variable) continue
+      if (symbolsWith(side, spec.functions).includes(item.variable)) return
+      const c = compile(side, spec.functions)(env)
+      if (c > a && c < b) cuts.add(c)
+    }
+  }
+  if (!cuts.size) return
+  const branches = pieces.map(({ when, value }) => ({
+    test: when ? compileCondition(when, spec.functions) : () => true,
+    value: compile(value, spec.functions)
+  }))
+  const branchAt = (s: number) => {
+    env[item.variable] = s
+    return branches.find((branch) => branch.test(env))
+  }
+  const sorted = [a, ...Array.from(cuts).sort((x, y) => x - y), b]
+  for (let i = 1; i < sorted.length - 1; i++) {
+    const s = sorted[i]
+    const before = branchAt((sorted[i - 1] + s) / 2)
+    const after = branchAt((sorted[i + 1] + s) / 2)
+    const included = branchAt(s)
+    if (before === after && after === included) continue
+    const left = before?.value(env)
+    const right = after?.value(env)
+    const value = included?.value(env)
+    if (left === value && right === value) continue
+    if (left !== undefined && left !== value) mark(s, left, true)
+    if (right !== undefined && right !== value && right !== left) mark(s, right, true)
+    if (value !== undefined) mark(s, value, false)
+  }
+}
+
 export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
   const env = environment(spec, options.values)
   const width = options.width ?? DEFAULT_WIDTH
@@ -253,9 +305,15 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       return
     }
     try {
-      if (item.kind === 'graph' || item.kind === 'implicit') compiled.push({ item, index, color, fx: compile(item.expr, spec.functions) })
+      const bounds = 'restrict' in item && item.restrict ? rangeFromExprs(spec, item.restrict, env) : undefined
+      if (bounds === null) {
+        // An empty or unreadable domain must never turn into an unlimited graph.
+        if (!problems.some((entry) => entry.line === item.line)) problems.push({ line: item.line, problem: { kind: 'range' } })
+        return
+      }
+      if (item.kind === 'graph' || item.kind === 'implicit') compiled.push({ item, index, color, fx: compile(item.expr, spec.functions), bounds })
       else if (item.kind === 'flow') compiled.push({ item, index, color, fx: compile(item.rates[0], spec.functions), fy: compile(item.rates[1], spec.functions) })
-      else compiled.push({ item, index, color, fx: compile(item.x, spec.functions), fy: compile(item.y, spec.functions) })
+      else compiled.push({ item, index, color, bounds, fx: compile(item.x, spec.functions), fy: compile(item.y, spec.functions) })
     } catch (error) {
       problems.push({ line: item.line, problem: { kind: 'unreadable', near: error instanceof PlotError ? error.near : undefined } })
     }
@@ -281,8 +339,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
 
   const curveRange = (entry: Compiled2): [number, number] => {
     const item = entry.item as Extract<Item, { kind: 'curve' }>
-    const restrict = item.restrict && rangeFromExprs(spec, item.restrict, env)
-    return restrict ?? rangeOf(spec, item.variable, env) ?? [0, 2 * Math.PI]
+    return entry.bounds ?? rangeOf(spec, item.variable, env) ?? [0, 2 * Math.PI]
   }
 
   // Complex functions: domain coloring shows the z-plane, a grid the w-plane it is taken to.
@@ -359,7 +416,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
           box.add(entry.fx(env), entry.fy!(env))
         }
       } else if (item.kind === 'graph' && item.axis === 'y') {
-        const [a, b] = (item.restrict && rangeFromExprs(spec, item.restrict, env)) ?? yRange ?? DEFAULT_SPAN
+        const [a, b] = entry.bounds ?? yRange ?? DEFAULT_SPAN
         for (let i = 0; i <= 400; i++) {
           env.y = a + ((b - a) * i) / 400
           box.add(entry.fx(env), env.y)
@@ -411,10 +468,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       let xs: [number, number] = xRange ?? DEFAULT_SPAN
       if (!xRange) {
         // Graphs drawn over part of the axis only: that part.
-        const parts = graphs.map((entry) => {
-          const item = entry.item as Extract<Item, { kind: 'graph' }>
-          return item.restrict ? rangeFromExprs(spec, item.restrict, env) : null
-        })
+        const parts = graphs.map((entry) => entry.bounds ?? null)
         if (parts.length > 0 && parts.every((part) => part !== null)) {
           xs = padded([Math.min(...parts.map((part) => part![0])), Math.max(...parts.map((part) => part![1]))], 0.05)
         }
@@ -424,7 +478,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       if (!ys) {
         const series = graphs.map((entry) => {
           const item = entry.item as Extract<Item, { kind: 'graph' }>
-          const restrict = item.restrict && rangeFromExprs(spec, item.restrict, env)
+          const restrict = entry.bounds
           const a = Math.max(xs[0], restrict?.[0] ?? -Infinity)
           const b = Math.min(xs[1], restrict?.[1] ?? Infinity)
           return b > a ? samples(entry.fx, item.variable, env, a, b, 600) : []
@@ -435,7 +489,16 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       }
       view = { x0: xs[0], x1: xs[1], y0: ys[0], y1: ys[1] }
       const ratio = (ys[1] - ys[0]) / (xs[1] - xs[0])
-      height = Math.round(width * (yRange && ratio >= 0.4 && ratio <= 1 ? ratio : GOLDEN))
+      if (!xRange && !yRange && graphs.length && compiled.some(({ item }) => item.kind === 'implicit' || item.kind === 'curve')) {
+        // Adding a graph to a geometric curve should not stretch it. Expand only
+        // the shorter span, retaining the graph's auto-fit and any steep extrema.
+        const aspect = Math.min(1, Math.max(0.5, ratio))
+        const dx = Math.max(xs[1] - xs[0], (ys[1] - ys[0]) / aspect)
+        const dy = dx * aspect
+        const cx = (xs[0] + xs[1]) / 2, cy = (ys[0] + ys[1]) / 2
+        view = { x0: cx - dx / 2, x1: cx + dx / 2, y0: cy - dy / 2, y1: cy + dy / 2 }
+        height = Math.round(width * aspect)
+      } else height = Math.round(width * (yRange && ratio >= 0.4 && ratio <= 1 ? ratio : GOLDEN))
     } else if (xRange && yRange) {
       view = { x0: xRange[0], x1: xRange[1], y0: yRange[0], y1: yRange[1] }
       const ratio = (yRange[1] - yRange[0]) / (xRange[1] - xRange[0])
@@ -550,37 +613,41 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
     if (first < last) shapes.push({ kind: 'path', d: trace(along, first, last, Math.ceil(width / 1.5), frame), color: area.color, item: area.index, width: 'thin' })
   }
   shapes.push(...stats.shapes(view, width, height))
+  // Draw endpoints above paths, with included points on top of any coinciding holes.
+  const ends: Extract<Shape, { kind: 'point' }>[] = []
   for (const entry of compiled) {
-    const { item, color, index } = entry
-    if (item.kind === 'graph') {
-      const restrict = item.restrict && rangeFromExprs(spec, item.restrict, env)
-      const variable = item.variable
-      if (item.axis === 'x') {
-        const a = Math.max(view.x0, restrict?.[0] ?? -Infinity)
-        const b = Math.min(view.x1, restrict?.[1] ?? Infinity)
-        if (b <= a) continue
-        const at = (s: number): [number, number] => {
-          env[variable] = s
-          return [px(s), py(entry.fx(env))]
-        }
-        shapes.push({ kind: 'path', d: trace(at, a, b, Math.ceil(width / 1.5), frame), color, item: index })
-      } else {
-        const a = Math.max(view.y0, restrict?.[0] ?? -Infinity)
-        const b = Math.min(view.y1, restrict?.[1] ?? Infinity)
-        if (b <= a) continue
-        const at = (s: number): [number, number] => {
-          env.y = s
-          return [px(entry.fx(env)), py(s)]
-        }
-        shapes.push({ kind: 'path', d: trace(at, a, b, Math.ceil(height / 1.5), frame), color, item: index })
-      }
-    } else if (item.kind === 'curve') {
-      const [a, b] = curveRange(entry)
+    const { item, color, index, bounds } = entry
+    if (item.kind === 'graph' || item.kind === 'curve') {
+      const vertical = item.kind === 'graph' && item.axis === 'y'
+      const [low, high] = vertical ? [view.y0, view.y1] : [view.x0, view.x1]
+      const [a, b] = item.kind === 'curve' ? curveRange(entry) : [Math.max(low, bounds?.[0] ?? -Infinity), Math.min(high, bounds?.[1] ?? Infinity)]
+      if (b <= a) continue
       const at = (s: number): [number, number] => {
         env[item.variable] = s
-        return [px(entry.fx(env)), py(entry.fy!(env))]
+        if (item.kind === 'curve') return [px(entry.fx(env)), py(entry.fy!(env))]
+        return vertical ? [px(entry.fx(env)), py(s)] : [px(s), py(entry.fx(env))]
       }
-      shapes.push({ kind: 'path', d: trace(at, a, b, 800, frame), color, item: index })
+      const count = item.kind === 'curve' ? 800 : Math.ceil((vertical ? height : width) / 1.5)
+      shapes.push({ kind: 'path', d: trace(at, a, b, count, frame), color, item: index })
+      const endpoint = (x: number, y: number, open = false): void => {
+        if (x >= 0 && x <= width && y >= 0 && y <= height) ends.push({ kind: 'point', x, y, open, label: null, color, item: index })
+      }
+      if (bounds && item.restrict) {
+        const first = at(bounds[0]), last = at(bounds[1])
+        // Completing a full turn can reach the same point at both ends.
+        if (item.kind === 'curve' && Math.hypot(first[0] - last[0], first[1] - last[1]) < 1e-8) {
+          if (item.restrict.openFrom && item.restrict.openTo) endpoint(...first, true)
+        } else {
+          endpoint(...first, item.restrict.openFrom)
+          endpoint(...last, item.restrict.openTo)
+        }
+      }
+      if (item.kind === 'graph') {
+        caseEnds(item, spec, env, a, b, (s, value, open) => {
+          if (vertical) endpoint(px(value), py(s), open)
+          else endpoint(px(s), py(value), open)
+        })
+      }
     } else if (item.kind === 'implicit') {
       shapes.push({ kind: 'path', d: contour(entry.fx, env, view, frame), color, item: index })
     } else if (item.kind === 'field') {
@@ -616,6 +683,14 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
     }
   }
 
+  if (ends.length) {
+    // A separate named point can fill a hole. Keep it above the endpoint markers.
+    const points = shapes.filter((shape) => shape.kind === 'point')
+    const paths = shapes.filter((shape) => shape.kind !== 'point')
+    shapes.length = 0
+    shapes.push(...paths, ...ends.filter((point) => point.open), ...ends.filter((point) => !point.open), ...points)
+  }
+
   // How each line is drawn, as its options say.
   for (const shape of shapes) {
     const look = spec.items[shape.item]?.look
@@ -623,7 +698,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
     if (shape.kind === 'path') {
       if (look.dash) shape.dash = look.dash
       if (look.width) shape.width = look.width
-    } else if (shape.kind === 'point' && look.coordinates && !shape.note) {
+    } else if (shape.kind === 'point' && !shape.open && look.coordinates && !shape.note) {
       // Points produced by the statistics painters are already in pixels.
       const x = view.x0 + (shape.x / width) * (view.x1 - view.x0)
       const y = view.y0 + ((height - shape.y) / height) * (view.y1 - view.y0)

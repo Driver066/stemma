@@ -27,7 +27,7 @@ export function dismissMathHint(view: EditorView): boolean {
 const escape = Prec.highest(keymap.of([{ key: 'Escape', run: dismissMathHint }]))
 
 /** A second CodeMirror tooltip, so the preview and the hint make room for each other. */
-export function showMathHint(view: EditorView, text: string, closeLabel: string, action?: { label: string; run: () => void }): void {
+export function showMathHint(view: EditorView, text: string, closeLabel: string, actions: { label: string; run: () => void }[] = []): void {
   const previous = view.state.field(hint, false)
   const count = previous?.text === text ? previous.count + 1 : 1
   const next: Hint = {
@@ -39,12 +39,12 @@ export function showMathHint(view: EditorView, text: string, closeLabel: string,
       const body = document.createElement('div')
       body.textContent = count > 1 ? text + ' (×' + count + ')' : text
       const close = (): void => view.dispatch({ effects: updateHint.of(null) })
-      if (action) {
-        const settings = document.createElement('button')
-        settings.type = 'button'
-        settings.textContent = action.label
-        settings.onclick = () => { close(); action.run() }
-        body.append(settings)
+      for (const action of actions) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.textContent = action.label
+        button.onclick = () => { close(); action.run() }
+        body.append(button)
       }
       const dismiss = document.createElement('button')
       dismiss.type = 'button'

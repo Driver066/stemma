@@ -3,7 +3,7 @@ import type { Expr, FunctionName } from '../formulas/expression'
 import { FAMILIES } from '../stats/distributions'
 import type { Family } from '../stats/distributions'
 import { fraction } from './compile'
-import type { CasePiece, Condition, Item, PlotSpec, Relation, Style } from './read'
+import type { CasePiece, Condition, Item, PlotSpec, Range, Relation, Style } from './read'
 import { buildScene, itemColors } from './scene'
 import type { Scene } from './scene'
 import { histogramBins } from './stats'
@@ -567,6 +567,11 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
   for (const name of spec.constants.keys()) resolve(name, new Set())
 
   const x = (e: Expr): string => write(e, w)[0]
+  const restricted = (expr: string, variable: string, range?: Range): string => {
+    if (!range || !(range.openFrom || range.openTo)) return expr
+    const domain = `${x(range.from)} ${range.openFrom ? '<' : '<='} ${variable} ${range.openTo ? '<' : '<='} ${x(range.to)}`
+    return `ConditionalExpression[${expr}, ${domain}]`
+  }
   const view = scene.view
   const span = (name: string, axis: 'x' | 'y'): string => {
     const range = spec.ranges.get(name) ?? spec.ranges.get(axis)
@@ -694,14 +699,15 @@ function writePlot(spec: PlotSpec, options: WolframOptions): string {
           const [inner, name] = scope([item.variable])
           const variable = name(item.variable)
           const range = item.restrict ? `{${variable}, ${x(item.restrict.from)}, ${x(item.restrict.to)}}` : item.axis === 'x' ? across(variable) : up(variable)
-          if (item.axis === 'x') plots.push(`Plot[Evaluate[${write(item.expr, inner)[0]}], ${range}, PlotStyle -> ${style}]`)
-          else plots.push(`ParametricPlot[Evaluate[{${write(item.expr, inner)[0]}, ${variable}}], ${range}, PlotStyle -> ${style}]`)
+          const expr = restricted(write(item.expr, inner)[0], variable, item.restrict)
+          if (item.axis === 'x') plots.push(`Plot[Evaluate[${expr}], ${range}, PlotStyle -> ${style}]`)
+          else plots.push(`ParametricPlot[Evaluate[{${expr}, ${variable}}], ${range}, PlotStyle -> ${style}]`)
           break
         }
         case 'curve': {
           const [inner, name] = scope([item.variable])
-          const y = (e: Expr): string => write(e, inner)[0]
           const variable = name(item.variable)
+          const y = (e: Expr): string => restricted(write(e, inner)[0], variable, item.restrict)
           const range = item.restrict ?? spec.ranges.get(item.variable)
           const over = range ? `{${variable}, ${x(range.from)}, ${x(range.to)}}` : `{${variable}, 0, 2*Pi}`
           if (item.polar) {

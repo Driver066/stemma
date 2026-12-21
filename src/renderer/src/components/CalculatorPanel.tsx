@@ -35,6 +35,12 @@ export function describeCalcError(error: CalcError): string {
       return t('calc.error.empty')
     case 'syntax':
       return name ? t('calc.error.syntax', { near: name }) : t('calc.error.syntaxEnd')
+    case 'number-gap':
+      return t('calc.error.numberGap')
+    case 'combination-or-unit': {
+      const [n, r] = name.split('C')
+      return t('calc.error.combinationOrUnit', { n, r })
+    }
     case 'unknown':
       return t('calc.error.unknown', { name })
     case 'arguments':
@@ -96,7 +102,22 @@ function QuantityNotes({ quantity }: { quantity: Quantity }) {
 }
 
 function hintText(hint: Hint): string {
-  return hint.kind === 'pi-in-degrees' ? t('calc.hint.piInDegrees') : t('calc.hint.degreesInRadians', { angle: hint.angle })
+  switch (hint.kind) {
+    case 'pi-in-degrees':
+      return t('calc.hint.piInDegrees')
+    case 'degrees-in-radians':
+      return t('calc.hint.degreesInRadians', { angle: hint.angle })
+    case 'gravity':
+      return t('calc.hint.gravity')
+    case 'planck':
+      return t('calc.hint.planck')
+    case 'percent-base':
+      return t('calc.hint.percentBase')
+    case 'divide-fraction':
+      return t('calc.hint.divideFraction')
+    case 'zero-power-zero':
+      return t('calc.hint.zeroPowerZero')
+  }
 }
 
 interface Key {
@@ -287,14 +308,17 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
 
   const context = useMemo(() => contextOf(state), [state])
   /** The result shown while typing, before Enter. */
-  const preview = useMemo(() => {
+  const checked = useMemo(() => {
     if (state.input.trim() === '') return null
     try {
       return calculate(state.input, context)
-    } catch {
+    } catch (caught) {
+      if (caught instanceof CalcError &&
+          (caught.code === 'combination-or-unit' || (caught.code === 'number-gap' && /\d\s+\d{3}/.test(state.input)))) return caught
       return null
     }
   }, [state.input, context])
+  const preview = checked instanceof CalcError ? null : checked
   const hints = useMemo(() => {
     // A hint is extra: whatever it trips on must not stop the page.
     try {
@@ -473,6 +497,7 @@ export const CalculatorPanel = forwardRef<DraftPageHandle, DraftPageProps>(funct
           </p>
         )}
         {!error && preview?.quantity && <QuantityNotes quantity={preview.quantity} />}
+        {!error && checked instanceof CalcError && <p className="calc-note calc-hint">{describeCalcError(checked)}</p>}
         {hints.map((hint) => (
           <p key={hint.kind} className="calc-note calc-hint">
             {hintText(hint)}

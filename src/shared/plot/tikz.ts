@@ -79,7 +79,8 @@ export function sceneTikz(scene: Scene): string {
     if (shape.kind === 'point') {
       // Coordinates as math: a plain minus.
       const note = shape.note?.replace(/−/g, '-')
-      lines.push(`    \\fill[color=${color(shape.color)}] (${r(shape.x)},${r(shape.y)}) circle[radius=4];`)
+      const ink = shape.open ? `\\draw[draw=${color(shape.color)}, fill=white, line width=1pt]` : `\\fill[color=${color(shape.color)}]`
+      lines.push(`    ${ink} (${r(shape.x)},${r(shape.y)}) circle[radius=4];`)
       if (shape.label) {
         const right = shape.x < w - 40
         lines.push(

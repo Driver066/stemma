@@ -109,3 +109,12 @@ z \in [-1, 2]
 > Put the cursor in the math below and press Opt+Cmd+P (Markdown > Math > Plot Math): a plot block for it appears under it, with a slider for $\omega$, which has no value.
 
 $x(t) = \cos(\omega t)$
+
+## Endpoints
+
+> [!exercise] Exclude the origin %%re /^```plot\s*\n *y *= *x *, *(?:\\quad *)?0 *< *x *\\leq? *1 *\n```$/m%%
+> Change just the first `\le` to `<`. Compare the two endpoint markers and check whether the origin is still marked as a zero.
+
+```plot
+y = x, 0 \le x \le 1
+```

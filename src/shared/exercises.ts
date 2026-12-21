@@ -1,5 +1,6 @@
 import { readEquality, stepsHold } from './check/steps'
 import type { Expr } from './formulas/expression'
+import { maskCode } from './links'
 
 /**
  * Exercises that check themselves, as the sandbox's practice notes have
@@ -30,7 +31,7 @@ export type ExerciseCheck =
   /** The answer does not match this regular expression. */
   | { kind: 'not-re'; pattern: RegExp }
   /** An equality chain that starts as given and continues with equivalent expressions. */
-  | { kind: 'step'; start: Expr[] }
+  | { kind: 'step'; start: Expr[]; givens?: string[] }
   /** The whole note contains this text. */
   | { kind: 'note-has'; text: string }
   /** The whole note matches this regular expression. */
@@ -289,6 +290,53 @@ function fencedLines(lines: string[]): boolean[] {
   return inside
 }
 
+/**
+ * Keep only the author's explicit Given blocks. A stated example in the
+ * prompt and a new assumption in an answer must not change the task.
+ * Before the first exercise of a section a Given is shared. Within an
+ * exercise it must be nested in that prompt.
+ */
+function attachStepGivens(lines: string[], fenced: boolean[], exercises: (Exercise & { line: number })[]): void {
+  const byLine = new Map(exercises.map(exercise => [exercise.line, exercise]))
+  const shared: string[][] = [[]]
+  let inAnswer = false
+  function formulas(quoted: string[]): string[] {
+    const body = maskCode(quoted.join('\n')).replace(/%%[\s\S]*?%%/g, '')
+    return Array.from(body.matchAll(/(?<!\\)(\${1,2})([^$]+)\1/g), match => match[2].trim())
+  }
+  for (let i = 0; i < lines.length; i++) {
+    if (fenced[i]) continue
+    const heading = /^(#{1,6})[ \t]/.exec(lines[i])
+    if (heading) {
+      const level = heading[1].length
+      if (level <= 2) inAnswer = false
+      if (!inAnswer) {
+        shared.length = level
+        shared.push([])
+      }
+    }
+    if (CALLOUT_LINE.test(lines[i])) {
+      inAnswer = true
+      const steps = byLine.get(i)?.checks.filter(check => check.kind === 'step')
+      if (!steps?.length) continue
+      const givens = shared.flat()
+      while (/^[ \t]*>/.test(lines[i + 1] ?? '') && !CALLOUT_LINE.test(lines[i + 1])) {
+        if (!/^[ \t]*>[ \t]*>[ \t]*\[!given\]/i.test(lines[++i])) continue
+        const block: string[] = []
+        const quote = /^[ \t]*>[ \t]*>[ \t]?/
+        while (quote.test(lines[i + 1] ?? '')) block.push(lines[++i].replace(quote, ''))
+        givens.push(...formulas(block))
+      }
+      if (givens.length) for (const step of steps) step.givens = givens
+    } else if (!inAnswer && /^[ \t]*>[ \t]*\[!given\]/i.test(lines[i])) {
+      const quote = /^[ \t]*>[ \t]?/
+      const block: string[] = []
+      while (quote.test(lines[i + 1] ?? '') && !CALLOUT_LINE.test(lines[i + 1])) block.push(lines[++i].replace(quote, ''))
+      shared[shared.length - 1].push(...formulas(block))
+    }
+  }
+}
+
 /** Every exercise of a note, in order. */
 export function findExercises(text: string): Exercise[] {
   const starts = lineStarts(text)
@@ -339,6 +387,9 @@ export function findExercises(text: string): Exercise[] {
     while (end < limit && (fenced[end] || !HEADING.test(lines[end]))) end++
     exercise.answerTo = end < lines.length ? Math.max(exercise.answerFrom, starts[end] - 1) : text.length
   }
+  if (found.some(e => e.checks.some(check => check.kind === 'step')) && /\[!given\]/i.test(text)) {
+    attachStepGivens(lines, fenced, found)
+  }
   return found.map(({ line: _line, ...exercise }) => exercise)
 }
 
@@ -384,14 +435,14 @@ function deepEqual(a: unknown, b: unknown): boolean {
 }
 
 /** Check the formula itself, never a substring that also occurs in a wrong answer. */
-function completedStep(start: Expr[], answer: string): boolean {
+function completedStep(start: Expr[], answer: string, givens?: readonly string[]): boolean {
   const math = /^(\${1,2})([^$]+)\1$/.exec(answer.trim())
   if (!math) return false
   try {
     const expressions = readEquality(math[2])
     if (expressions.length <= start.length || !deepEqual(expressions.slice(0, start.length), start)) return false
     if (deepEqual(expressions.at(-1), start.at(-1))) return false
-    return stepsHold(expressions, start.length)
+    return stepsHold(expressions, start.length, givens)
   } catch {
     // The student may still be typing the expression.
     return false
@@ -414,7 +465,7 @@ export function checkHolds(check: ExerciseCheck, answer: string, text: string, n
     case 'not-re':
       return !check.pattern.test(answer)
     case 'step':
-      return completedStep(check.start, answer)
+      return completedStep(check.start, answer, check.givens)
     case 'note-has':
       return collapse(text).includes(collapse(check.text))
     case 'note-re':

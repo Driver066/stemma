@@ -361,3 +361,60 @@ describe('shortcuts chosen in the menu by their keys', () => {
     expect(shortcutOfAccelerator('CmdOrCtrl+Q', 'linux')).toBeNull()
   })
 })
+
+describe('domains of equality exercises', () => {
+  const grade = (note: string) => findExercises(note).map((ex) => exerciseDone(ex, note, 'work.md', facts()))
+  const testStep = (start: string, end: string, given = '') =>
+    '> [!exercise] Try %%step ' + start + '%%\n> Simplify.' +
+    (given ? '\n>\n> > [!given]\n> > $' + given + '$' : '') + '\n\n$' + start + '=' + end + '$\n\n'
+
+  it('probes excluded points in intermediate and final expressions, keeping the original domain', () => {
+    const original = 'y=x+1'
+    const quotient = '\\frac{x^2-1}{x-1}'
+    expect(grade(testStep(original, quotient))).toEqual([false])
+    expect(grade(testStep(original, '(x+1)x/x=x+1'))).toEqual([false])
+    expect(grade(testStep(original, '(x+1)(x^2-4)/(x^2-4)'))).toEqual([false])
+    expect(grade(testStep('y=' + quotient, 'x+1'))).toEqual([true])
+    expect(grade(testStep('y=' + quotient, 'x+1=' + quotient + '+0'))).toEqual([true])
+    expect(grade(testStep(original, quotient, 'x>1'))).toEqual([true])
+    expect(grade(testStep(original, quotient, 'x\\neq 1'))).toEqual([true])
+    expect(grade(testStep(original, quotient, 'x\\ne 0'))).toEqual([false])
+    expect(grade(testStep(original, quotient, 'x\\geq 1'))).toEqual([false])
+    expect(grade(testStep(original, quotient, 'x\\ge1'))).toEqual([false])
+  })
+
+  it('checks the one allowed value where two closed bounds meet', () => {
+    const check = (answer: string, ...givens: string[]) =>
+      grade(testStep('y=2x', answer, givens.join('$, $')))[0]
+    expect(check('2', 'x\\ge 1', 'x\\le 1')).toBe(true)
+    expect(check('2', 'x\\leq 1', 'x\\geq 1', 'x=1')).toBe(true)
+    expect(check('2', 'x=1', 'x≥1', 'x≤1')).toBe(true)
+    expect(check('2', '1≤x≤1')).toBe(true)
+    expect(check('2', 'x\\in [1,1]')).toBe(true)
+    expect(check('3', 'x\\ge 1', 'x\\le 1')).toBe(false)
+    expect(check('2', 'x>1', 'x\\le 1')).toBe(false)
+    expect(check('2', 'x\\ge 1', 'x<1')).toBe(false)
+    expect(check('2', 'x\\ge 1', 'x\\le 1', 'x\\ne 1')).toBe(false)
+    expect(check('2', 'x\\ge 1', 'x\\le 1', 'x=2')).toBe(false)
+    expect(check('2', 'x\\ge 2', 'x\\le 1')).toBe(false)
+    expect(check('2', 'x=2', 'x=1')).toBe(false)
+  })
+
+  it('uses bounds and exact numbers from the prompt without taking assumptions from other answers', () => {
+    const start = 'y=\\sqrt{x^2}'
+    expect(grade(testStep(start, 'x', 'x>0') + testStep(start, 'x'))).toEqual([true, false])
+    expect(grade(testStep(start, 'x', 'x<0'))).toEqual([false])
+    expect(grade(testStep('y=|x-10|', 'x-10', 'x>10'))).toEqual([true])
+    expect(grade(testStep('y=2a', '6', 'a=3'))).toEqual([true])
+    expect(grade(testStep('y=2a', '6', 'a=4'))).toEqual([false])
+    expect(grade(testStep('y=2a', '6').replace('Simplify.', 'Assume $a=3$.'))).toEqual([false])
+    expect(grade(testStep('y=2a', '6').replace('Simplify.', 'Simplify.\n\n> [!given]\n> $a=3$'))).toEqual([false])
+  })
+
+  it('shares explicit givens above the first prompt of a group, excluding code and comments', () => {
+    const first = '> [!given]\n> $a=3$\n\n## First\n> [!given]\n> $b=4$\n\n'
+    const answer = testStep('y=2a', '6') + testStep('y=2b', '8')
+    expect(grade(first + answer + '## Second\n' + answer)).toEqual([true, true, true, false])
+    expect(grade('> [!given]\n> `$a=3$` %%$b=4$%%\n\n' + answer)).toEqual([false, false])
+  })
+})

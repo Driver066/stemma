@@ -213,11 +213,33 @@ describe('steps that work out a physics problem', () => {
     expect(marks([...energy, ...display('K = E - V(x_0) = 3.00\\,\\mathrm{J}')])).toEqual(['unequal: 3.00\\,\\mathrm{J}'])
   })
 
+  it('checks a numerical function value once the formula and its argument are fully specified', () => {
+    // With a previously defined formula, a numerical result is a calculation.
+    expect(marks([...display('f(x) = x^2'), '', ...display('f(1) = 2')])).toEqual(['unequal: 2'])
+    expect(marked('$f(x)=2x+3$\n\n$f(5)=11$')).toEqual(['unequal: 11'])
+    expect(marked('$f(x)=2x+3,\\quad f(5)=11$')).toEqual(['unequal: 11'])
+    expect(marked('$f(x)=2x+3$ and $f(5)=13$')).toEqual([])
+    expect(marked('$f(x)=2x+3$ and $f(-1/2)=2$')).toEqual([])
+    expect(marked('$f(x)=x+0.1$ and $f(0.2)=0.4$')).toEqual(['unequal: 0.4'])
+    // Explicit definitions and equations override this interpretation. An
+    // unknown coefficient can be fixed by a boundary condition such as y(0).
+    expect(marked('$f(x)=2x+3$ and $f(5)\\overset{!}{=}11$')).toEqual([])
+    expect(marked('$f(x)=2x+3$ and $f(5)\\overset{def}{=}11$')).toEqual([])
+    expect(marked('$f(x)=2x+3$ and $f(5):=11$')).toEqual([])
+    expect(marked('$f(x)=2x+3$ and $f(y)=11$')).toEqual([])
+    expect(marked('$f(x)=2x+3$ and $f(5)=a+1$')).toEqual([])
+    expect(marked('$y(x)=2x+b$ and $y(0)=11$')).toEqual([])
+    expect(marked('$f(x)=2x+3$\n\n> [!given]\n> $f(5)=11$')).toEqual([])
+    expect(marked('$f(x)=2x+3$\n\n$f(5)=11$%%nocheck%%')).toEqual([])
+    expect(marked('$f(x)=2x+3$\n\n$f(x):=x+6$\n\n$f(5)=11$')).toEqual([])
+    expect(marked('# First\n$f(x)=2x+3$\n\n# Second\n$f(5)=11$')).toEqual([])
+  })
+
   it('leaves alone a case supposed and a factor dropped', () => {
     expect(marks(display('m = 2 \\implies m = 3'))).toEqual([])
     expect(marks(display('(1 + \\lambda^2) v = 0 \\implies \\lambda^2 = -1'))).toEqual([])
-    // What a function is at a number more often says what the function is.
-    expect(marks([...display('f(x) = x^2'), '', ...display('f(1) = 2')])).toEqual([])
+    // A value on its own can define the function or give a boundary condition.
+    expect(marks(display('f(1) = 2'))).toEqual([])
     // A function with unknowns in it: `y(0) = y(1)` is a condition on them.
     expect(marks([...display('y(x) = \\alpha \\sin x + \\beta \\cos x'), '', 'so that $y(0) = y(1) = 0$.'])).toEqual([])
   })

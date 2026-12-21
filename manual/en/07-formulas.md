@@ -36,7 +36,7 @@ The library also holds theorems, lemmas and definitions, such as Lagrange's theo
 
 ## Putting numbers into a formula
 
-Open a formula in the library to give its symbols values (with units if you like) and work out the one that is left. Units that do not fit are pointed out. The working can then be inserted into the note.
+Open a formula in the library to give its symbols values (with units if you like) and work out the one that is left. Units that do not fit are pointed out. The working can then be inserted into the note. This gives one value. To examine all solutions, write the equation in the note.
 
 ## Work Out Result
 
@@ -45,9 +45,15 @@ Work Out Result (Cmd/Ctrl+Shift+E, in the Edit menu, in Markdown > Math and on a
 1. Earlier the note says `$m = 2\,\mathrm{kg}$`, `$g = 9.8\,\mathrm{m/s^2}$` and `$h = 3\,\mathrm{m}$`.
 2. Write `$U = m g h =$`, put the cursor after the equals sign and press Cmd/Ctrl+Shift+E: the result goes in at the cursor.
 3. With the cursor at the end of a whole equation, it checks that both sides are equal and that their units agree.
-4. After an equation, write `\implies v =` (or `\Rightarrow`, or `\therefore`) and put the cursor after the last equals sign: the equation before it is solved for $v$, and only the value goes after the equals sign. With `$M = 3\,\mathrm{kg}$` earlier, `8\,\mathrm{J} = \frac{1}{2} M v^2 \implies v =` gives $2.309\,\mathrm{m/s}$. A value given to $v$ before, as in an earlier problem, is not used then: the equation is. Math after it that uses $v$ takes the value just worked out.
+4. End the equation with `\implies v =` (or `\Rightarrow` or `\therefore`) and put the cursor after the last equals sign. For speed, write `$M = 3\,\mathrm{kg}$` and `$v \ge 0$` first. Working out `8\,\mathrm{J} = \frac{1}{2} M v^2 \implies v =` gives $v \approx 2.309\,\mathrm{m/s}$. Solving for $v$ ignores any earlier numerical value of $v$.
 
-Exact or decimal: math of exact numbers only, as whole numbers, fractions, roots and $\pi$ (no decimals, no units and no symbols given values earlier), gives an exact value: `\int_1^2 4x^3 - 7x^2 + 2x + 2\,dx =` gives $\frac{11}{3}$, `\arctan 1 =` gives $\frac{\pi}{4}$ and `\sqrt{8} =` gives $2\sqrt{2}$. End it with `\approx` instead for the decimal, $3.667$. With decimals, units or symbols given values, the result is a decimal, to four significant figures; so is what is already as simple as it gets, as $\sqrt{2}$ or $e^2$. Math that starts with `\pm` is worked out with both signs: `\pm \frac{\sqrt{6}}{2} \approx` gives $\pm 1.225$. An equation with several solutions gets them all: `-\frac{9}{2} r^2 + 36 r - 36 = 0 \implies r =` gives $4 - 2\sqrt{2}$ or $r = 2\sqrt{2} + 4$ (with `\approx`, $1.172$ or $r \approx 6.828$). When an equation has no calls to functions defined in the note, the numerical solver keeps only the positive root of a pair that differ in sign. For example, $8 = \frac{1}{2} v^2$ gives $v = 4$.
+Exact or decimal: math of exact numbers only, as whole numbers, fractions, roots and $\pi$ (no decimals, no units and no symbols given values earlier), gives an exact value: `\int_1^2 4x^3 - 7x^2 + 2x + 2\,dx =` gives $\frac{11}{3}$, `\arctan 1 =` gives $\frac{\pi}{4}$ and `\sqrt{8} =` gives $2\sqrt{2}$. End it with `\approx` instead for the decimal, $3.667$. With decimals, units or symbols given values, the result is a decimal, to four significant figures; so is what is already as simple as it gets, as $\sqrt{2}$ or $e^2$. Math that starts with `\pm` is worked out with both signs: `\pm \frac{\sqrt{6}}{2} \approx` gives $\pm 1.225$. An equation with several solutions gets them all: `-\frac{9}{2} r^2 + 36 r - 36 = 0 \implies r =` gives $4 - 2\sqrt{2}$ or $r = 2\sqrt{2} + 4$ (with `\approx`, $1.172$ or $r \approx 6.828$).
+
+**Signs and constraints** Both $x^2=9$ and $x^2=9.0$ have the real roots $-3$ and $3$. A velocity component $v$ can have either sign, regardless of units. Write `$x < 0$` first to keep only $-3$. The principal square root $\sqrt{9}$ is $3$. Work out a complete numeric inequality to check its truth. With unassigned symbols, see Variables and assumptions for the condition. Use `\lor` for alternatives between simple ranges of one variable. For example, `x<0 \lor x>0` keeps both roots of $x^2=9$.
+
+**Mixed numbers and products** In a note, `2\frac{1}{3}` and `2 1/3` prompt you to choose addition or multiplication. Then press Cmd/Ctrl+Shift+E again. Write `-(2+\frac13)` for a negative mixed number or `2\cdot\frac13` for a product. Expressions such as `2x`, `2\frac{x}{3}` and `\frac12 mv^2` still use implicit multiplication.
+
+**Precision and notation** Ordinary rounded answers use $\approx$, as in $\sqrt{2}\approx 1.414$. Division by zero inserts no result. A hint explains the convention for $0^0$. The repeating decimals `0.\overline{3}` and `0.\dot3` both give $\frac13$, and `0.1\overline{6}` gives $\frac16$. Write a percentage as `15\%` and units such as inches as `\mathrm{in}`. In `18\,\mathrm{km}/3\,\mathrm{h}` the divisor is 3 hours. The expression `1/2\,\mathrm{m}` still gives half a metre. Use parentheses or `\frac` for complex denominators.
 
 ### One key for most math
 
@@ -139,6 +145,9 @@ The Calculator tab of the [scratchpad](21-scratchpad.md) on the right (Ctrl+Opt+
 
 - Type a calculation to preview the typeset expression and its result. Press Enter to keep it in the history above the input. When the calculator is empty, click Fractions, Square root or Temperature change to try an example. You can edit it before pressing Enter.
 - Click the keys, or type it all: `2sin(30) + √2`, `5!`, `1.5e-3`, `3²`, `|x|`. A product needs no sign (`2π`, `3(4+1)`), and closing brackets left out at the end are added.
+- The calculator previews `2 1/3` as a mixed number. The minus in `-2 1/3` applies to the entire number. Try `3 1/2 ft to in` for 42 inches. Write `2 × (1/3)` to multiply. Omit thousands separators. Use `nCr(5,2)` for combinations and `5 C^2` for squared coulombs.
+- `round` rounds in decimal, with ties away from zero. Try `round(1.005,2)` for 1.01 or `round(-2.5)` for −3. The calculator uses the convention $0^0=1$. In limits the form $0^0$ is indeterminate.
+- `5 g+3 g` uses the physical constant. Use `5 g+3 g to g` for grams and `5 h+2 h to h` for hours.
 - DEG/RAD switches angles between degrees and radians. `30°` is 30 degrees in either. π in an angle while in degrees, or a whole angle such as `sin(30)` while in radians, brings a hint, so the unit does not catch you out.
 - Inv turns a row of keys into the inverse functions and the rarer keys: sin⁻¹, eˣ, 10ˣ, x³, ⁿ√x, ∛, nCr, nPr, |x|, the comma and °. It goes back after one key.
 - Results show 10 significant digits, with powers of ten for very large or small numbers. When available, the exact fraction or multiple of π comes first. For example, `1/3 + 1/6` gives $\frac{1}{2} = 0.5$ and `asin(1)` in radians gives $\frac{\pi}{2} \approx 1.570796327$.

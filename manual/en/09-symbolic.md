@@ -30,11 +30,16 @@ Symbolic math uses the Python chosen under Settings > Run, which needs SymPy: ru
 ## Where results go
 
 - Simplify, Expand and Factor: with the cursor after the math, the result follows as `= …`; when an `=` is already there, only the result is added.
+- Cancelling a factor keeps the original exclusions. For example, $\frac{x^2-1}{x-1}=x+1\quad(x\ne 1)$. Simplify can add missing exclusions for common linear and quadratic denominators in one variable. Check the original domain for more general expressions.
 - After $y = …$ or $f(x) = …$, a derivative is written as $\frac{dy}{dx} = …$ or $f'(x) = …$.
 - Math written as an integral or a derivative already, as `\int_0^1 x^2\,dx` or `\frac{d}{dx}(x^3)`, is worked out by Integrate, Definite Integral and Differentiate, not taken again. Definite Integral of an indefinite integral `\int f\,dx` asks only for the bounds.
 - With part of a formula selected, a command works on the selection alone: Solve solves the equations selected. When the selection is part of a side, as $(a+b)^2$ of $(a+b)^2 + c$, the result goes after the formula, not in the middle of it.
 - Solve: for display math the results go in new math below; for inline math they follow in the same math after $\Rightarrow$.
-- Math with decimals gets decimal results; with only whole numbers and fractions, results are exact fractions and roots.
+- When a result lists alternatives, neither branch sets the value on later lines. Write $x=-3$ separately to continue with that branch.
+- For a real unknown, both $x^2=9$ and $|x|=3$ give $x=-3$ or $x=3$. Put $x<0$ in a separate formula before the equation to keep only $-3$. Conditions in scope apply together, including $-3\le x<3$, $x\in[-3,3)$, $x\ne 0$ and $x\in\mathbb{Z}$. Use numeric endpoints or constants such as $\pi$.
+- A velocity component can be negative. For a speed or a length, state $v\ge 0$ or $L\ge 0$ explicitly. A variable name or unit alone leaves both signs possible.
+- Solving $\sin x=0$ on the real line gives infinitely many roots. Add $0\le x<2\pi$ before the equation and solve again to get $0$ and $\pi$. If the full solution set cannot be determined, the command says so. An identity still requires both sides to be defined, so $x/x=1$ excludes zero.
+- Solve keeps fractions and radicals exact, including when the equation contains a decimal. Other symbolic commands generally give decimal results when the input has decimals.
 
 ## Limits and residues
 

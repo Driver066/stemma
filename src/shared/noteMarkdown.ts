@@ -5,6 +5,7 @@ import footnotes from 'markdown-it-footnote'
 import highlights from 'markdown-it-mark'
 import { pairCenterTags, readCenterTag } from './centered'
 import type { CenterTag } from './centered'
+import { mathEnd } from './inlineMath'
 import { inlineHtmlStyle, readInlineTag } from './inlineHtml'
 import { findWikiLinks, maskCode } from './links'
 import { keptBars } from './tableRows'
@@ -243,36 +244,18 @@ function restoreBars(state: StateCore): void {
 
 // ------------------------------------------------------------------ Math
 
-const DOLLAR = 0x24
-
 /** `$x$` and `$$x$$` inside a line, by the same rules as the editor (mathSyntax.ts). */
 export function inlineMath(state: StateInline, silent: boolean): boolean {
   const { src, pos, posMax } = state
-  if (src.charCodeAt(pos) !== DOLLAR) return false
-  const width = src.charCodeAt(pos + 1) === DOLLAR ? 2 : 1
-  const start = pos + width
-  if (start >= posMax || (width === 1 && /\s/.test(src[start]))) return false
-  for (let index = start; index < posMax; index++) {
-    const code = src.charCodeAt(index)
-    if (code === 0x5c) {
-      index++
-      continue
-    }
-    if (code !== DOLLAR) continue
-    if (index === start) return false
-    if (width === 2) {
-      if (src.charCodeAt(index + 1) !== DOLLAR) continue
-    } else if (/\d/.test(src[index + 1] ?? '')) {
-      continue
-    }
-    if (!silent) {
-      const token = state.push(width === 2 ? 'math_display' : 'math_inline', 'math', 0)
-      token.content = src.slice(start, index)
-    }
-    state.pos = index + width
-    return true
+  const end = mathEnd(src, pos, posMax)
+  if (end < 0) return false
+  if (!silent) {
+    const width = src[pos + 1] === '$' ? 2 : 1
+    const token = state.push(width === 2 ? 'math_display' : 'math_inline', 'math', 0)
+    token.content = src.slice(pos + width, end - width)
   }
-  return false
+  state.pos = end
+  return true
 }
 
 /** `$$` blocks on lines of their own. */

@@ -45,11 +45,25 @@ With $F = 10\,\mathrm{N}$, find the acceleration (cursor at the end):
 
 $F = m a$
 
+For speed, specify $v \ge 0$. Remove the condition and repeat to see both possible signs of the velocity component.
+
 To get one symbol out of an equation, write `\implies v =` after it, put the cursor after the last `=` and press Cmd/Ctrl+Shift+E: the equation before it is solved. The $v$ worked out under "Giving symbols values" above does not count here:
 
 $$
 8\,\mathrm{J} = \frac{1}{2} \cdot m \cdot v^2 \implies v =
 $$
+
+## Making the operation explicit
+
+Press Cmd/Ctrl+Shift+E at the end of the first line. Choose addition and work it out again. Choose multiplication on the second line. Compare $\frac73$ and $\frac23$, then try a repeating decimal and a percentage. Finally, enter `3 1/2 ft to in` in the calculator and check for 42 inches.
+
+$2\frac13 =$
+
+$2\frac13 =$
+
+$0.1\overline{6} =$
+
+$200 \times 15\% =$
 
 ## Inserting a formula
 

@@ -1,3 +1,4 @@
+import { rootBounds } from '../../../shared/formulas/rootBounds'
 import { compute } from './feedback'
 import type { Notify } from './feedback'
 import { EditorSelection } from '@codemirror/state'
@@ -52,6 +53,10 @@ export function failureMessage(answer: Extract<SymbolicAnswer, { ok: false }>): 
   if (answer.noPython !== undefined) return t('symbolic.noPython', { command: answer.noPython })
   if (answer.missing) return t('symbolic.missing', { python: answer.python ?? 'python3' })
   if (answer.timeout) return t('symbolic.timeout')
+  if (answer.unsupported === 'identity') return t('symbolic.identity')
+  if (answer.unsupported === 'infinite-roots') return t('symbolic.infiniteRoots')
+  if (answer.unsupported === 'unresolved-roots') return t('symbolic.unresolvedRoots')
+  if (answer.unsupported === 'undefined') return t('evaluate.notANumber')
   if (answer.unsupported === 'unknowns') return t('symbolic.noEquation')
   if (answer.unsupported === 'integral') return t('symbolic.noIntegral')
   if (answer.unsupported === 'limit') return t('symbolic.noLimit')
@@ -89,6 +94,7 @@ export function targetOf(state: EditorState): Target | null {
 export function planMessage(error: PlanError): string {
   switch (error.error) {
     case 'unreadable':
+      if (error.near === 'ambiguousMixedNumber') return t('evaluate.mixed')
       return error.near ? t('symbolic.unreadableNear', { near: error.near }) : t('symbolic.unreadable')
     case 'nothing':
       return t('symbolic.nothing')
@@ -110,7 +116,8 @@ export function planMessage(error: PlanError): string {
 }
 
 /** The change that writes `writing` for the formula at `target`. */
-export function writeChange(state: EditorState, target: Target, writing: Writing): TransactionSpec {
+export function writeChange(state: EditorState, target: Target, writing: Writing, domain?: string): TransactionSpec {
+  if (domain) writing = { ...writing, text: writing.text + ' \\quad (' + domain + ')' }
   if (writing.where === 'cursor') {
     const at = target.pos - (writing.back ?? 0)
     const from = at - (writing.remove ?? 0)
@@ -172,6 +179,7 @@ function afterSelection(writing: Writing, target: Target): Writing {
 export async function runSymbolic(command: SymbolicCommand, path: string, notify: Notify): Promise<void> {
   let target: Target | null = null
   let positive: string[] = []
+  let limits: SymbolicRequest['rootBounds']
   let complex = false
   let names: MatrixNames = new Map()
   editDocument(path, (state) => {
@@ -184,7 +192,9 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
       complex = complexAt(items, target.math.from, target.whole, place)
       // The matrices named before, as A of `A = \begin{pmatrix}…`, in the formula too.
       const ahead = target.selected !== undefined ? target.before.slice(0, target.before.length - target.selected.length) : target.before
-      names = matrixNames([...visibleBefore(items, target.math.from, place).map((item) => item.latex), ahead], target.selected === undefined)
+      const earlier = visibleBefore(items, target.math.from, place).map((item) => item.latex)
+      if (command === 'solve') limits = rootBounds([...earlier, target.whole])
+      names = matrixNames([...earlier, ahead], target.selected === undefined)
     }
     return null
   })
@@ -197,7 +207,7 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
   const plan: Plan | PlanError =
     found.selected !== undefined ? planSymbolic(command, found.selected, found.selected, names) : planSymbolic(command, found.before, found.whole, names)
   if ('error' in plan) {
-    notify(planMessage(plan))
+    notify(planMessage(plan), plan.near === 'ambiguousMixedNumber' ? 'mixed' : undefined)
     return
   }
   let chosen = plan.choose?.chosen ?? []
@@ -218,6 +228,7 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
     bounds = picked.bounds
   }
   const request: SymbolicRequest = { op: plan.op, exprs: plan.exprs, vars: plan.vars(chosen), positive }
+  if (plan.op === 'solve' && limits?.length) request.rootBounds = limits
   if (complex) request.complex = complexSymbols(plan.symbols).filter((name) => !positive.includes(name))
   if (plan.modulus !== undefined) request.modulus = plan.modulus
   if (plan.asksPoint) {
@@ -266,7 +277,7 @@ export async function runSymbolic(command: SymbolicCommand, path: string, notify
       return null
     }
     notify('')
-    return asResult(writeChange(state, now, writing))
+    return asResult(writeChange(state, now, writing, answer.domain))
   })
   if (changed) notify(t('symbolic.changed'))
 }
