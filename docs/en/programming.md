@@ -20,7 +20,7 @@ What every file gets, whatever the language, is in [Writing and the workspace](w
 
 - Run Python, Java, C and C++ files with **Cmd/Ctrl+Enter** (or F5); Cmd/Ctrl+Shift+Enter only checks the syntax or compiles. What the program prints shows in the output panel below.
 - The output panel takes input when a program reads from the keyboard, and file names and line numbers in errors are links to that line.
-- The Java menu switches JDKs and inserts a main program. Stemma uses package names to find related sources and links exception stack frames to the right files.
+- The Java menu switches JDKs and inserts a main program. Stemma uses package names to find related sources and links exception stack frames to the right files. Send a line or selection to **JShell** to try a short expression or method in the current assignment folder.
 - **Choose the Python** under Settings > Run: conda and pyenv environments and the folder's own `.venv` are listed. Choose the C and C++ compilers and their flags there too, or the C++ standard from the C++ menu.
 - **Terminals** sit in the same panel (Ctrl+\`), as many as you like, in the open folder, with colors and programs working as in the system's terminal.
 - Help > Check Environment… shows which compilers, Python packages and language servers this computer has, with the commands to install the rest.
@@ -40,9 +40,10 @@ What every file gets, whatever the language, is in [Writing and the workspace](w
 
 ![A Jupyter notebook with a Matplotlib plot, in the dark theme](../images/en/notebook.png)
 
-- `.ipynb` files open as cells that run in a kernel from your own Python, and are saved in the format Jupyter writes, so they open in Jupyter and VS Code as they were.
+- `.ipynb` files keep their cells and outputs in Jupyter format. Click the kernel name and choose a Python environment, an installed Jupyter kernel, or **Java (JShell)**.
+- Java notebooks use your course JDK 17 or later, including its classpath. Run `int width = 6;` in one cell and `width * 7` in the next. To run the notebook outside Stemma, select a Java kernel there.
 - **Jupyter's keys**: Shift+Enter, Esc then A, B, M, Y, DD, Z, II, 00, and Ctrl+Shift+- to split a cell.
-- A **Jupyter menu** with Run All Above, Run Up to This Cell, Run This Cell and Below, Restart Kernel and Run All, split and merge cells, and **Export as Python Script**, which writes a `# %%` script that VS Code, PyCharm and Spyder read as cells.
+- A **Jupyter menu** with Run All Above, Run Up to This Cell, Run This Cell and Below, Restart Kernel and Run All, split and merge cells, and **Export Script**. Java exports a `.jsh` file you can open in JShell. Python exports a `.py` with `# %%` cell markers for VS Code, PyCharm and Spyder.
 - Rich outputs: pictures, tables, HTML, Markdown, and the terminal colors programs print, with progress bars that update in place. **Chinese labels in Matplotlib plots** work without setup.
 - Markdown cells typeset math and callouts as notes do. Code cells complete names that other cells define.
 
@@ -55,7 +56,7 @@ What every file gets, whatever the language, is in [Writing and the workspace](w
 ![The Functions sidebar showing a usage card for projectile_range, with its parameters, return value, formula and example](../images/en/functions.png)
 
 - The **Functions** view lists every function in your folder, across Python files, Java methods and constructors, notebooks, C and C++, and finds them by name, signature or words in their documentation.
-- Docstrings in the Google, NumPy or reStructuredText style, and Doxygen or Javadoc comments in C and C++, become **usage cards**: parameters, return values, exceptions and examples apart, with `$…$` math typeset.
+- Docstrings in the Google, NumPy or reStructuredText style, Doxygen comments in C and C++ and Javadoc in Java, become **usage cards**: parameters, return values, exceptions and examples apart, with `$…$` math typeset.
 - Click a function to go to its definition, or to its cell in a notebook. Link to it from a note with `[[projectile.py#projectile_range]]`, and hold Cmd (Ctrl) over the link to preview its code.
 
 ## Documentation, offline
