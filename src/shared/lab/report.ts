@@ -30,12 +30,16 @@ export function measurements(s: Setup, t: Translate) {
           numberText(m ? m.current * 1000 : null), numberText(m ? m.power * 1000 : null)]
       }
     }
-    case 'titration':
+    case 'titration': {
+      const acid = [s.acid, String(s.molarity)], base = [s.baseType, String(s.base)]
+      const [sample, titrant] = s.acidInBurette ? [base, acid] : [acid, base]
       return {
-        headers: [t('lab.acid'), 'cₐ (M)', 'Vₐ (mL)', 'NaOH (M)', t('lab.indicator'), 'V (mL)', 'pH', 'Vₑ (mL)', 'ΔV (mL)'],
-        values: [s.acid, String(s.molarity), String(s.volume), String(s.base), t(`lab.${s.indicator}`),
+        headers: [t('lab.sample'), t('lab.sample') + ' (M)', 'V (mL)', t('lab.titrant'), t('lab.titrant') + ' (M)',
+          t('lab.indicator'), t('lab.added') + ' (mL)', 'pH', 'Vₑ (mL)', 'ΔV (mL)'],
+        values: [...sample, String(s.volume), ...titrant, t(`lab.${s.indicator}`),
           s.added.toFixed(2), pH(s).toFixed(3), numberText(equivalent(s)), volumeError(s.added, equivalent(s))]
       }
+    }
   }
 }
 

@@ -90,6 +90,30 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(check(3, {}, labMarkdown([pendulum], createTranslator(language)))).toBe(true)
   })
 
+  it('requires a resized board and a pinned route in the same recorded setup', async () => {
+    const { check } = await practice('31')
+    const wide = { ...preset('simple'), width: 880 }
+    const pinned = { ...preset('simple'), vias: [null, [{ x: 145, y: 95 }]] }
+    const setup = { ...pinned, width: 880 }
+    expect(check(4, {}, writeLab({ setup, records: [] }))).toBe(false)
+    expect(check(4, {}, writeLab({ setup, records: [wide, pinned] }))).toBe(false)
+    expect(check(4, {}, writeLab({ setup, records: [setup] }))).toBe(true)
+    expect(check(4, {}, writeLab({ setup: wide, records: [wide, setup] }))).toBe(true)
+  })
+
+  it('checks the titrant, base, indicator and volume together, including retries', async () => {
+    const { check } = await practice('31')
+    const setup = { ...titration, baseType: 'NH3' as const, acidInBurette: true, indicator: 'methylRed' as const, added: 25 }
+    const early = { ...setup, added: 24.95 }
+    expect(check(5, {}, writeLab({ setup, records: [] }))).toBe(false)
+    expect(check(5, {}, writeLab({ setup, records: [
+      early, { ...setup, acidInBurette: false }, { ...setup, baseType: 'KOH' }, { ...setup, indicator: 'methylOrange' },
+      { ...setup, acid: 'HNO3' }, { ...setup, added: 25.05 }
+    ] }))).toBe(false)
+    expect(check(5, {}, writeLab({ setup, records: [setup] }))).toBe(true)
+    expect(check(5, {}, writeLab({ setup: early, records: [early, setup] }))).toBe(true)
+  })
+
   it('accepts both plain and raw docstrings for the rectangle exercises', async () => {
     const { check, note, exercises } = await practice('10')
     const rectangles = exercises.flatMap(({ checks }, index) =>

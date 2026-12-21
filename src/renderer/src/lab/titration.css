@@ -1,0 +1,20 @@
+.lab-reagents {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+}
+.lab-reagents button { grid-area: 1 / 2 / 3 / 3; }
+.lab-reagent b { flex: 0 0 7em; font-size: 12px; }
+.lab-reagent select { width: 98px; }
+.lab-transition { display: inline-flex; align-items: center; gap: 5px; }
+.lab-transition span {
+  width: 48px;
+  height: 9px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+}
+@container (max-width: 680px) {
+  .lab-reagents { grid-template-columns: minmax(0, 1fr); }
+  .lab-reagents button { grid-area: auto; justify-self: start; }
+}

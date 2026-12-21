@@ -118,3 +118,22 @@
   .lab-arms .lab-row { flex-direction: column; }
   .lab-palette button { flex: 1 1 26%; }
 }
+.lab-viewport { overflow: auto; max-height: min(70vh, 840px); border-radius: 9px; }
+.lab-viewport .lab-grid { max-width: none; height: auto; }
+.lab-viewport .lab-wire { cursor: move; touch-action: none; }
+.lab-pin { fill: var(--surface); stroke: var(--icon-teal); stroke-width: 3px; cursor: move; touch-action: none; }
+.lab-pin:hover { stroke: var(--accent); }
+.lab-board-controls { margin-top: 7px; gap: 5px; }
+.lab-board-controls .lab-field input { width: 60px; }
+.lab-board-controls button { padding: 3px 6px; }
+.lab-resize { color: var(--text-muted); cursor: nwse-resize; padding: 3px; touch-action: none; }
+.lab-resize svg { width: 18px; height: 18px; display: block; }
+.lab-resize:hover { color: var(--accent); }
+.lab-meters { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 auto; }
+.lab-meter { background: var(--lab-paper); padding: 6px 11px; border-radius: 7px; min-width: 82px; flex: 1; }
+.lab-meter span { display: block; color: var(--text-muted); font-size: 12px; }
+.lab-meter i { font: italic 600 14px Georgia, serif; margin-left: 4px; color: var(--accent); }
+.lab-meter strong { font: 600 17px/1.4 var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lab-meter small { color: var(--text-muted); font-size: 12px; font-weight: normal; }
+.lab-circuit .lab-bottom .lab-spacer { display: none; }
+.lab-circuit .lab-bottom .lab-muted:not(:empty) { order: 2; width: 100%; }

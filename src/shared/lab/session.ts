@@ -1,8 +1,8 @@
-import { componentKinds, partLimit, preset, wireLimit } from './circuit'
+import { componentKinds, defaultBoard, maxBoard, minBoard, partLimit, preset, wireLimit } from './circuit'
 import type { Circuit, ComponentKind } from './circuit'
 import { pendulum } from './pendulum'
 import type { Pendulum } from './pendulum'
-import { indicators, titration } from './titration'
+import { acids, bases, indicators, titration } from './titration'
 import type { Titration } from './titration'
 
 export type Setup = Pendulum | Circuit | Titration
@@ -30,15 +30,24 @@ function object(value: unknown, keys: string): value is Record<string, unknown> 
 const fields = {
   pendulum: Object.keys(pendulum).join(' '),
   titration: Object.keys(titration).join(' '),
-  circuit: Object.keys(preset('empty')).join(' ')
 }
 
-function validCircuit(s: Record<string, unknown>) {
+function validCircuit(s: unknown) {
+  if (typeof s !== 'object' || !s) return false
+  const optional = ['width','height','vias'].filter(key => Object.hasOwn(s, key))
+  if (!object(s, ['kind','parts','wires','probe',...optional].join(' ')) || s.kind !== 'circuit') return false
+  const width = s.width === undefined ? defaultBoard.width : s.width
+  const height = s.height === undefined ? defaultBoard.height : s.height
+  if (!between(width, minBoard.width, maxBoard.width) || !Number.isInteger(width) ||
+      !between(height, minBoard.height, maxBoard.height) || !Number.isInteger(height)) return false
   if (!Array.isArray(s.parts) || s.parts.length > partLimit || !Array.isArray(s.wires) || s.wires.length > wireLimit) return false
+  if (s.vias !== undefined && (!Array.isArray(s.vias) || s.vias.length > s.wires.length ||
+    !s.vias.every(v => v === null || (Array.isArray(v) && v.length === 1 && object(v[0], 'x y') &&
+      between(v[0].x, 4, width - 4) && Number.isInteger(v[0].x) && between(v[0].y, 4, height - 4) && Number.isInteger(v[0].y))))) return false
   const ids = new Set<number>()
   for (const p of s.parts) {
     if (!object(p, 'id turn type value x y') || !between(p.id, 1, 9999) || !Number.isInteger(p.id) || ids.has(p.id) ||
-        !between(p.x, 55, 605) || !between(p.y, 55, 275) || !between(p.turn, 0, 3) || !Number.isInteger(p.turn) ||
+        !between(p.x, 55, width - 55) || !between(p.y, 55, height - 55) || !between(p.turn, 0, 3) || !Number.isInteger(p.turn) ||
         !componentKinds.includes(p.type as ComponentKind)) return false
     if (p.type === 'battery' ? !between(p.value, 0.1, 100)
       : p.type === 'resistor' || p.type === 'lamp' ? !between(p.value, 0.1, 1e6)
@@ -51,14 +60,19 @@ function validCircuit(s: Record<string, unknown>) {
 }
 
 function valid(s: unknown, kind: Kind): s is Setup {
+  // Older titration snapshots always dispensed NaOH into the acid.
+  if (kind === 'titration' && object(s, 'kind acid molarity volume base indicator added flask burette blind')) {
+    Object.assign(s, { baseType: 'NaOH', acidInBurette: false })
+  }
+  if (kind === 'circuit') return validCircuit(s)
   if (!object(s, fields[kind]) || s.kind !== kind) return false
   switch (kind) {
     case 'pendulum':
       return between(s.angleA, -85, 85) && between(s.angleB, -85, 85) &&
         between(s.lengthA, 0.1, 3) && between(s.lengthB, 0.1, 3) && between(s.gravity, 1, 30)
-    case 'circuit': return validCircuit(s)
     case 'titration':
-      return (s.acid === 'HCl' || s.acid === 'CH3COOH') &&
+      return typeof s.acid === 'string' && Object.hasOwn(acids, s.acid) &&
+        typeof s.baseType === 'string' && Object.hasOwn(bases, s.baseType) && typeof s.acidInBurette === 'boolean' &&
         between(s.volume, 1, 50) && between(s.molarity, 0.001, 1) && between(s.base, 0.001, 1) &&
         between(s.added, 0, 50) && typeof s.indicator === 'string' && Object.hasOwn(indicators, s.indicator) &&
         typeof s.blind === 'boolean' && between(s.flask, 62, 224) && between(s.burette, 62, 224)
@@ -69,7 +83,7 @@ function valid(s: unknown, kind: Kind): s is Setup {
  * format or invalid record. Leave the source editable instead. */
 export function readLab(kind: Kind, source: string): Session | null {
   if (!source.trim()) return { setup: initial(kind), records: [] }
-  if (source.length > 600000) return null
+  if (source.length > 1000000) return null
   try {
     const data: unknown = JSON.parse(source)
     if (!object(data, 'records setup version') || data.version !== 1 || !valid(data.setup, kind) ||

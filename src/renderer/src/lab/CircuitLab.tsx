@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
-import { RotateCw, Trash2 } from 'lucide-react'
-import { componentKinds, part, partLimit, preset, solve, symbols, terminal, wireLimit } from '../../../shared/lab/circuit'
+import { Maximize, Minus, Plus, RotateCw, Trash2 } from 'lucide-react'
+import { componentKinds, defaultBoard, maxBoard, minBoard, part, partLimit, preset, solve, symbols, terminal, wireLimit } from '../../../shared/lab/circuit'
 import type { Circuit, ComponentKind, Part, Reading } from '../../../shared/lab/circuit'
+import { CircuitWires, withoutWires } from './CircuitWires'
 import { numberText } from '../../../shared/lab/report'
 import { t } from '../i18n'
 import { clamp, drag, Field, position, RecordButton } from './controls'
@@ -43,23 +44,11 @@ function label(p: Part, m?: Reading) {
   }
 }
 
-function place(p: Part, x: number, y: number): Part {
-  return { ...p, x: clamp(Math.round(x / 5) * 5, 60, 600), y: clamp(Math.round(y / 5) * 5, 60, 270) }
-}
-
-function route(p: Part, a: number, q: Part, b: number) {
-  const u = terminal(p, a), v = terminal(q, b)
-  const start = `M${u.x} ${u.y}`, end = `L${v.x} ${v.y}`
-  if (p.id === q.id) {
-    return start + (p.turn % 2 ? `h-36V${v.y}` : `v-36H${v.x}`) + end
-  }
-  if (p.turn % 2 !== q.turn % 2) return start + (p.turn % 2 ? `V${v.y}` : `H${v.x}`) + end
-  if (p.turn % 2) {
-    const y = u.y === v.y ? u.y + Math.sign(u.y - p.y) * 26 : (u.y + v.y) / 2
-    return start + `V${clamp(y, 4, 326)}H${v.x}` + end
-  }
-  const x = u.x === v.x ? u.x + Math.sign(u.x - p.x) * 26 : (u.x + v.x) / 2
-  return start + `H${clamp(x, 4, 656)}V${v.y}` + end
+function ReadingValue({ symbol, name, value, unit }: { symbol: string; name: string; value: number | null; unit: string }) {
+  return <div className="lab-meter">
+    <span>{name} <i>{symbol}</i></span>{' '}
+    <strong>{numberText(value)} <small>{unit}</small></strong>
+  </div>
 }
 
 function activate(event: KeyboardEvent, action: () => void) {
@@ -68,11 +57,36 @@ function activate(event: KeyboardEvent, action: () => void) {
 
 export function CircuitLab({ setup, change, record, full }: Bench<Circuit>) {
   const board = useRef<SVGSVGElement>(null)
+  const settings = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState<typeof defaultBoard | null>(null)
+  const [zoom, setZoom] = useState<number | null>(1)
+  const width = size?.width ?? setup.width ?? defaultBoard.width
+  const height = size?.height ?? setup.height ?? defaultBoard.height
+  const pins = setup.vias?.flatMap(v => v ?? []) ?? []
+  const minWidth = Math.ceil(Math.max(minBoard.width, ...setup.parts.map(p => p.x + 55), ...pins.map(p => p.x + 4)))
+  const minHeight = Math.ceil(Math.max(minBoard.height, ...setup.parts.map(p => p.y + 55), ...pins.map(p => p.y + 4)))
+  function resize(e: PointerEvent) {
+    const scale = board.current!.getScreenCTM()!.a
+    let next = { width, height }
+    drag(e, evt => {
+      next = {
+        width: clamp(Math.round(width + (evt.clientX - e.clientX) / scale), minWidth, maxBoard.width),
+        height: clamp(Math.round(height + (evt.clientY - e.clientY) / scale), minHeight, maxBoard.height)
+      }
+      setSize(next)
+    }, cancel => {
+      setSize(null)
+      if (!cancel && (next.width !== width || next.height !== height)) commit({ ...setup, ...next })
+    })
+  }
+  function place(p: Part, x: number, y: number) {
+    return { ...p, x: clamp(Math.round(x / 5) * 5, 55, width - 55), y: clamp(Math.round(y / 5) * 5, 55, height - 55) }
+  }
   const [pending, setPending] = useState<number | null>(null)
   const [tip, setTip] = useState<Point | null>(null)
   const [moving, setMoving] = useState<Part | null>(null)
   const [limit, setLimit] = useState(false)
-  const parts = setup.parts.map(p => moving?.id === p.id ? moving : p)
+  const parts = moving ? setup.parts.map(p => moving.id === p.id ? moving : p) : setup.parts
   if (moving && !setup.parts.some(p => p.id === moving.id)) parts.push(moving)
   const byId = new Map(parts.map(p => [p.id, p]))
   const get = (n: number) => byId.get(Math.floor(n / 2))!
@@ -90,8 +104,8 @@ export function CircuitLab({ setup, change, record, full }: Bench<Circuit>) {
   function toggle(p: Part) { update(p.type === 'switch' ? { ...p, value: 1 - p.value } : p) }
   function remove(p: Part) {
     const remaining = setup.parts.filter(part => part !== p)
-    commit({ ...setup, parts: remaining, probe: remaining[0]?.id ?? null,
-      wires: setup.wires.filter(w => w.every(n => Math.floor(n / 2) !== p.id)) })
+    const next = withoutWires(setup, w => w.some(n => Math.floor(n / 2) === p.id))
+    commit({ ...next, parts: remaining, probe: remaining[0]?.id ?? null })
   }
   function attach(a: number, b: number) {
     setPending(null)
@@ -133,7 +147,7 @@ export function CircuitLab({ setup, change, record, full }: Bench<Circuit>) {
     drag(e, event => {
       const point = position(svg, event)
       if (Math.hypot(from.x - point.x, from.y - point.y) < 4 && !next) return
-      inside = point.x >= 0 && point.x <= 660 && point.y >= 0 && point.y <= 330
+      inside = point.x >= 0 && point.x <= width && point.y >= 0 && point.y <= height
       next = fresh ? place(p, point.x, point.y) : place(p, p.x + point.x - from.x, p.y + point.y - from.y)
       setMoving(next)
     }, cancel => {
@@ -149,8 +163,8 @@ export function CircuitLab({ setup, change, record, full }: Bench<Circuit>) {
     if (parts.length >= partLimit) { setLimit(true); return }
     let id = 1
     while (byId.has(id)) id++
-    const p = part(id, type, 330, 165)
-    slots: for (const y of [165, 60, 270]) for (const x of [195, 465, 330, 65, 595]) {
+    const p = part(id, type, Math.round(width / 2), Math.round(height / 2))
+    slots: for (let y = 60; y <= height - 55; y += 105) for (let x = 65; x <= width - 55; x += 130) {
       if (parts.every(q => Math.abs(q.x - x) >= 120 || Math.abs(q.y - y) >= 90)) {
         p.x = x; p.y = y
         break slots
@@ -168,56 +182,80 @@ export function CircuitLab({ setup, change, record, full }: Bench<Circuit>) {
         <svg viewBox="-53 -24 106 48" fill="none" stroke="currentColor" strokeWidth="5">{symbol(part(0, type, 0, 0))}</svg>{t(`lab.${type}`)}
       </button>)}
     </div>
-    <svg ref={board} viewBox="0 0 660 330" className="lab-board lab-grid" onPointerDown={() => setPending(null)}>
-      {setup.wires.map(([a, b], i) => {
-        const d = route(get(a), a, get(b), b)
-        const cut = () => commit({ ...setup, wires: setup.wires.filter((_, j) => j !== i) })
-        return <g key={i} className="lab-wire" role="button" tabIndex={0} aria-label={t('lab.removeWire') + ' ' + (i + 1)}
-          onClick={cut} onKeyDown={e => activate(e, cut)} fill="none" strokeLinejoin="round">
-          <path d={d} stroke="transparent" strokeWidth="14" />
-          <path d={d} stroke="currentColor" strokeWidth="3" />
-        </g>
-      })}
-      {origin && tip && <line x1={origin.x} y1={origin.y} x2={tip.x} y2={tip.y} stroke="var(--accent)" strokeWidth="3" strokeDasharray="6 4" />}
-      {parts.map(p => {
-        const vertical = p.turn % 2 !== 0, side = p.x > 470 ? -1 : 1
-        return <g key={p.id} className="lab-part" data-type={p.type}>
-          <g transform={`translate(${p.x} ${p.y})`} className="lab-grab" role="button" tabIndex={0}
-            aria-label={t(`lab.${p.type}`) + ' ' + p.id} onPointerDown={e => move(e, p)}
-            onKeyDown={e => {
-              activate(e, () => toggle(p))
-              if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(p) }
-              if (e.key.startsWith('Arrow')) {
+    <div className="lab-viewport">
+      <svg ref={board} viewBox={`0 0 ${width} ${height}`} className="lab-board lab-grid"
+        style={{ width: zoom === null ? '100%' : (width / defaultBoard.width * zoom * 100) + '%', backgroundSize: `${2000 / width}% ${2000 / height}%` }}
+        onPointerDown={() => setPending(null)}>
+        <CircuitWires setup={setup} parts={parts} width={width} height={height} commit={commit} />
+        {origin && tip && <line x1={origin.x} y1={origin.y} x2={tip.x} y2={tip.y} stroke="var(--accent)" strokeWidth="3" strokeDasharray="6 4" />}
+        {parts.map(p => {
+          const vertical = p.turn % 2 !== 0, side = p.x > width - 190 ? -1 : 1
+          return <g key={p.id} className="lab-part" data-type={p.type}>
+            <g transform={`translate(${p.x} ${p.y})`} className="lab-grab" role="button" tabIndex={0}
+              aria-label={t(`lab.${p.type}`) + ' ' + p.id} onPointerDown={e => move(e, p)}
+              onDoubleClick={e => {
+                if (!['battery', 'resistor', 'lamp'].includes(p.type)) return
                 e.preventDefault()
-                update(place(p, p.x + (e.key === 'ArrowLeft' ? -5 : e.key === 'ArrowRight' ? 5 : 0),
-                  p.y + (e.key === 'ArrowUp' ? -5 : e.key === 'ArrowDown' ? 5 : 0)))
-              }
-            }}>
-            {vertical && <rect x={side === 1 ? 0 : -96} y="-19" width="96" height="38" fill="transparent" />}
-            <g transform={`rotate(${90 * p.turn})`}>
-              <rect x="-42" y="-25" width="84" height="50" rx="9" fill={p.id === setup.probe ? 'var(--selection)' : 'transparent'} />
-              <g stroke="currentColor" fill="none" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">{symbol(p, readings.get(p.id))}</g>
+                const input = settings.current?.querySelector('input')
+                input?.focus()
+                input?.select()
+              }}
+              onKeyDown={e => {
+                activate(e, () => toggle(p))
+                if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(p) }
+                if (e.key.startsWith('Arrow')) {
+                  e.preventDefault()
+                  update(place(p, p.x + (e.key === 'ArrowLeft' ? -5 : e.key === 'ArrowRight' ? 5 : 0),
+                    p.y + (e.key === 'ArrowUp' ? -5 : e.key === 'ArrowDown' ? 5 : 0)))
+                }
+              }}>
+              {vertical && <rect x={side === 1 ? 0 : -96} y="-19" width="96" height="38" fill="transparent" />}
+              <g transform={`rotate(${90 * p.turn})`}>
+                <rect x="-42" y="-25" width="84" height="50" rx="9" fill={p.id === setup.probe ? 'var(--selection)' : 'transparent'} />
+                <g stroke="currentColor" fill="none" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">{symbol(p, readings.get(p.id))}</g>
+              </g>
+              <g textAnchor={vertical ? side === 1 ? 'start' : 'end' : 'middle'} fill="currentColor" fontSize="15">
+                <text x={vertical ? 30 * side : 0} y={vertical ? -5 : -31} fontWeight="600">{symbols[p.type]}{p.id}</text>
+                <text x={vertical ? 30 * side : 0} y={vertical ? 15 : 41}>{label(p, readings.get(p.id))}</text>
+              </g>
             </g>
-            <g textAnchor={vertical ? side === 1 ? 'start' : 'end' : 'middle'} fill="currentColor" fontSize="15">
-              <text x={vertical ? 30 * side : 0} y={vertical ? -5 : -31} fontWeight="600">{symbols[p.type]}{p.id}</text>
-              <text x={vertical ? 30 * side : 0} y={vertical ? 15 : 41}>{label(p, readings.get(p.id))}</text>
-            </g>
+            {[2 * p.id, 2 * p.id + 1].map(n => {
+              const pt = terminal(p, n)
+              return <g key={n} className="lab-end" role="button" tabIndex={0} aria-pressed={pending === n}
+                aria-label={symbols[p.type] + p.id + ' ' + t(n % 2 ? 'lab.negative' : 'lab.positive')}
+                onPointerDown={e => wire(e, n)} onKeyDown={e => activate(e, () => choose(n))}>
+                <circle r="13" cx={pt.x} cy={pt.y} fill="transparent" />
+                <circle r="8" cx={pt.x} cy={pt.y} fill={n % 2 ? 'var(--icon-blue)' : 'var(--icon-red)'} />
+                <text x={pt.x} y={pt.y + 4.5} textAnchor="middle" fontWeight="bold" fontSize="13" fill="var(--surface)">{n % 2 ? '−' : '+'}</text>
+              </g>
+            })}
           </g>
-          {[2 * p.id, 2 * p.id + 1].map(n => {
-            const pt = terminal(p, n)
-            return <g key={n} className="lab-end" role="button" tabIndex={0} aria-pressed={pending === n}
-              aria-label={symbols[p.type] + p.id + ' ' + t(n % 2 ? 'lab.negative' : 'lab.positive')}
-              onPointerDown={e => wire(e, n)} onKeyDown={e => activate(e, () => choose(n))}>
-              <circle r="13" cx={pt.x} cy={pt.y} fill="transparent" />
-              <circle r="8" cx={pt.x} cy={pt.y} fill={n % 2 ? 'var(--icon-blue)' : 'var(--icon-red)'} />
-              <text x={pt.x} y={pt.y + 4.5} textAnchor="middle" fontWeight="bold" fontSize="13" fill="var(--surface)">{n % 2 ? '−' : '+'}</text>
-            </g>
-          })}
-        </g>
-      })}
-    </svg>
-    <div className="lab-row lab-tools">
-      <select aria-label={t('lab.layout')} value="" onChange={e => commit(preset(e.target.value as Parameters<typeof preset>[0]))}>
+        })}
+      </svg>
+    </div>
+    <div className="lab-row lab-board-controls">
+      <Field name={t('lab.boardWidth')} min={minWidth} max={maxBoard.width} value={width} step={20} unit=""
+        onChange={w => commit({ ...setup, width: Math.round(w) })} />
+      <Field name={t('lab.boardHeight')} min={minHeight} max={maxBoard.height} value={height} step={20} unit=""
+        onChange={h => commit({ ...setup, height: Math.round(h) })} />
+      <div className="lab-spacer" />
+      <button title={t('lab.zoomOut')} aria-label={t('lab.zoomOut')} disabled={zoom === 0.5}
+        onClick={() => setZoom(Math.max(.5, (zoom ?? defaultBoard.width / width) - .25))}><Minus /></button>
+      <button title={t('lab.fit')} aria-label={t('lab.fit')} onClick={() => setZoom(zoom === null ? 1 : null)}>
+        <Maximize />{zoom === null ? t('lab.fit') : Math.round(zoom * 100) + '%'}</button>
+      <button title={t('lab.zoomIn')} aria-label={t('lab.zoomIn')} disabled={zoom === 2}
+        onClick={() => setZoom(Math.min(2, (zoom ?? defaultBoard.width / width) + .25))}><Plus /></button>
+      {setup.vias?.some(Boolean) && <button onClick={() => commit({ ...setup, vias: undefined })}>{t('lab.autoRoute')}</button>}
+      <span className="lab-resize" onPointerDown={resize} title={t('lab.resizeBoard')} aria-label={t('lab.resizeBoard')}>
+        <svg viewBox="0 0 20 20" stroke="currentColor" strokeWidth="2"><path d="M4 17L17 4 M10 17L17 10 M16 17L17 16" /></svg>
+      </span>
+    </div>
+    <div className="lab-row lab-tools" ref={settings}>
+      <select aria-label={t('lab.layout')} value="" onChange={e => {
+        const template = preset(e.target.value as Parameters<typeof preset>[0])
+        commit({ ...template, width: Math.max(width, template.parts.length ? defaultBoard.width : 0),
+          height: Math.max(height, template.parts.length ? defaultBoard.height : 0) })
+      }}>
         <option value="" disabled>{t('lab.layout')}</option>
         {(['simple','series','parallel','empty'] as const).map(key => <option key={key} value={key}>{t(`lab.${key}`)}</option>)}
       </select>
@@ -236,7 +274,11 @@ export function CircuitLab({ setup, change, record, full }: Bench<Circuit>) {
     <div className="lab-row lab-bottom" aria-live="polite">
       {limit || issue ? <span className="lab-error">{t(limit ? 'lab.limit' : `lab.${issue!}`)}</span> :
         pending !== null ? t('lab.wire') : m && <>
-          <b>U {numberText(m.voltage)} V</b><b>I {numberText(m.current * 1000)} mA</b><b>P {numberText(m.power * 1000)} mW</b>
+          <div className="lab-meters">
+            <ReadingValue symbol="U" name={t('lab.voltage')} value={m.voltage} unit="V" />
+            <ReadingValue symbol="I" name={t('lab.current')} value={m.current * 1000} unit="mA" />
+            <ReadingValue symbol="P" name={t('lab.power')} value={m.power * 1000} unit="mW" />
+          </div>
           <span className="lab-muted">{m.voltage === null ? t('lab.floating') :
             [...readings.values()].every(r => r.current === 0) ? t('lab.noCurrent') : ''}</span>
         </>}
