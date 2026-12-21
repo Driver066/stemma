@@ -612,7 +612,7 @@ export function noteCodeIntelligence(path: (state: EditorState) => string): Exte
   })
 }
 
-/** A notebook's code cell, read by pyright with the cells around it. */
+/** A notebook's code cell, read by its language server with the cells around it. */
 export function notebookCodeIntelligence(code: () => NotebookCode | null): Extension {
   return embeddedIntelligence((state) => {
     const cells = code()

@@ -3,7 +3,7 @@ import { javaTypeNodes } from './java'
 import { parser as javaParser } from '@lezer/java'
 import { parser as cppParser } from '@lezer/cpp'
 import { parser as pythonParser } from '@lezer/python'
-import { parseNotebook } from './notebook'
+import { notebookLanguage, parseNotebook } from './notebook'
 
 /**
  * Finds the functions defined in Python, C and C++ code, and in the code
@@ -92,15 +92,23 @@ export function functionsOf(path: string, text: string): FunctionEntry[] {
 
 /** The functions of the code cells of a notebook, each with its cell. */
 export function notebookFunctions(text: string): FunctionEntry[] {
-  let cells
+  let notebook
   try {
-    cells = parseNotebook(text).cells
+    notebook = parseNotebook(text)
   } catch {
     return []
   }
   const found: FunctionEntry[] = []
-  cells.forEach((cell, index) => {
+  const java = notebookLanguage(notebook) === 'java'
+  notebook.cells.forEach((cell, index) => {
     if (cell.cell_type !== 'code') return
+    if (java) {
+      for (const entry of javaFunctions('class StemmaNotebook {\n' + cell.source + '\n}')) {
+        found.push({ ...entry, cell: index, qualifiedName: entry.qualifiedName.replace(/^StemmaNotebook\./, ''),
+          line: entry.line - 1, span: { first: entry.span.first - 1, last: entry.span.last - 1 } })
+      }
+      return
+    }
     for (const entry of pythonFunctions(cell.source)) found.push({ ...entry, cell: index })
   })
   return found

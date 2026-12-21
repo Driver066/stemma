@@ -182,7 +182,10 @@ describe.each(LANGUAGES)('the samples in %s', (language) => {
 
   it('have notebooks that read as JSON', async () => {
     const notebooks = (await filesIn(root)).filter((file) => file.endsWith('.ipynb'))
-    expect(notebooks).toHaveLength(4)
+    expect(notebooks).toHaveLength(5)
+    const java = notebooks.find((file) => file.endsWith('Steps.ipynb'))!
+    expect(JSON.parse(await fs.readFile(path.join(root, java), 'utf8')).metadata.kernelspec)
+      .toMatchObject({ language: 'java', name: 'stemma-jshell' })
     for (const notebook of notebooks) {
       const parsed = JSON.parse(await fs.readFile(path.join(root, notebook), 'utf8')) as { nbformat: number }
       expect(parsed.nbformat).toBe(4)

@@ -1,9 +1,19 @@
 # Notebook
 
-`.ipynb` 文件以单元格的形式打开，在 Jupyter 内核里运行，保存的格式和 Jupyter 写的一样。
+`.ipynb` 文件以单元格的形式打开，在 Jupyter 内核或 JShell 里运行，保存的格式和 Jupyter 写的一样。
 
-> [!warning] 需要 ipykernel
+> [!warning] Python 笔记本需要 ipykernel
 > 内核默认用「设置 > 运行」里选的 Python，它需要装 `ipykernel`（`python3 -m pip install ipykernel`；Linux 不让这样装时，用虚拟环境或 `sudo apt install python3-ipykernel`）。画图需要 `matplotlib`，表格需要 `pandas`。装没装可以用「帮助 > 检查运行环境…」看，那里有安装命令。
+
+## Java 笔记本
+
+新建或打开一个 `.ipynb` 文件，点击工具栏里的内核名称，选择 **Java (JShell)**。在「设置 > 运行」里选 JDK 17 或更高版本。内置内核使用这套 JDK 和已设置的 Java 类路径，无需另装 Python 或 Jupyter。
+
+在第一格运行 `int width = 6;`，在下一格运行 `width * 7`，结果是 42。重启或切换内核前，变量、方法和导入都能跨格复用。读 `System.in` 会显示输入框。长时间运行的计算可以用「中断」停止。
+
+代码格里可以直接写 JShell 片段。定义了带 main 方法的类时，需要自己调用该方法。`/open` 等 JShell 命令请在终端中使用。安装 Java 语言工具后，补全会按文件中的单元格顺序读取代码。实际执行顺序由你决定。
+
+文件会保存代码、输出和内核选择。用其他软件打开时，请在对应软件里选择已安装的 Java 内核。点「导出脚本」可得到 `.jsh` 文件，文字单元格会写成注释。可以在 JShell 里输入 `/open Steps.jsh` 加载导出的脚本。
 
 ## 运行
 
@@ -35,7 +45,7 @@
 - **内核**：中断（`II`，Shift+F5 也行）、重启（`00`）、**重启并清空输出**、**重启并运行全部**、选择内核。
 - **单元格**子菜单：在上方/下方插入代码格或 Markdown 格；改成代码 / Markdown / 原始（Raw）；**在光标处拆分**（Ctrl+Shift+-，Mac 上也是 Ctrl；有选区时拆成三段）；**与下方 / 上方合并**（`Shift+M` 合并下方，合并后保留上面那格的类型，输出清空）；上移、下移；删除、撤销删除（`Z`）。
 - **清空当前单元格输出**、**清空全部输出**。
-- **导出为 Python 脚本（.py）**：在笔记本旁边写一个同名 `.py`，每格以 `# %%` 开头（VS Code、PyCharm、Spyder 都认这种格式），Markdown 格变成注释，`%matplotlib`、`!pip` 这类只有 IPython 认的行也注释掉。再导出一次会覆盖上次导出的文件；同名文件不是导出的就不动。
+- **导出脚本（.py 或 .jsh）** 会为 Python 笔记本在旁边写一个同名 `.py`，每格以 `# %%` 开头（VS Code、PyCharm、Spyder 都认这种格式），Markdown 格变成注释，`%matplotlib`、`!pip` 这类只有 IPython 认的行也注释掉。再导出一次会覆盖上次导出的文件；同名文件不是导出的就不动。
 - **文档**：Python 离线文档、标准库、NumPy、Jupyter 使用指南。
 
 ## 画图里的中文
@@ -46,7 +56,7 @@ Matplotlib 自带的字体没有中文（日文、韩文也没有），会画成
 
 把鼠标停在调用处的函数名上，不运行单元格也能看到文档里的公式。函数在另一格定义时，点卡片里的单元格编号和行号就能跳过去。
 
-代码单元格由 pyright 当成一个文件来读，所以一个单元格能补全其他单元格定义的名字和库里的名字，也像 Python 文件一样显示文档、参数、错误和定义（见[运行代码](11-running-code.md)）。`%matplotlib inline`、`!pip install` 这类行会被跳过。
+Python 代码单元格由 pyright 当成一个文件来读，所以一个单元格能补全其他单元格定义的名字和库里的名字，也像 Python 文件一样显示文档、参数、错误和定义（见[运行代码](11-running-code.md)）。`%matplotlib inline`、`!pip install` 这类行会被跳过。
 
 [英文拼写检查](08-checking.md#英文拼写和语法)也会检查注释。在代码单元格里写 `# The avergae speed`，或在文字单元格的 Python 代码块里写同一句，都会标出 `avergae`。点「问题」面板里的条目可跳到对应单元格。
 

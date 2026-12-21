@@ -1269,6 +1269,7 @@ function registerIpc(): void {
         settings,
         messages: {
           notFound: (command) => t('run.notFound', { command, language: 'Python' }),
+          javaMissing: t('java.kernelMissing'),
           missing: (python) => t('kernel.missing', { python }),
           failedToStart: (message) => t('kernel.failedToStart', { message })
         },
