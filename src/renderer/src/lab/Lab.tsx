@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CodeXml, FlaskConical, Gauge, Play, RotateCcw, Table2, Trash2, Unplug, Waves } from 'lucide-react'
+import { Atom, CircleDot, CodeXml, FlaskConical, Gauge, Magnet, MoveUpRight, Play, RotateCcw, Sun, Table2, Trash2, Unplug, Waves } from 'lucide-react'
 import type { Bench } from './controls'
 import { initial, maxRecords } from '../../../shared/lab/session'
 import type { Session, Setup } from '../../../shared/lab/session'
@@ -14,7 +14,19 @@ import { RcLab } from './RcLab'
 import { SpringLab } from './SpringLab'
 import { SlitsLab } from './SlitsLab'
 import { PistonLab } from './PistonLab'
+import { ProjectileLab } from './ProjectileLab'
+import { RollingLab } from './RollingLab'
+import { FieldLab } from './FieldLab'
+import { InductionLab } from './InductionLab'
+import { StandingLab } from './StandingLab'
+import { PhotoelectricLab } from './PhotoelectricLab'
 import './lab.css'
+
+const icons = {
+  projectile: MoveUpRight, rolling: CircleDot, field: Atom, induction: Magnet, standing: Waves, photoelectric: Sun,
+  pendulum: Play, spring: Play, incline: Play, collision: Play, circuit: Unplug, rc: Unplug, slits: Waves,
+  titration: FlaskConical, piston: Gauge
+}
 
 interface Props {
   data: Session
@@ -35,8 +47,7 @@ export function Lab({ data: { setup, records }, save, edit, insert, locked }: Pr
     if (!full) save({ setup: next, records: [...records, next] })
   }
   const props = { change, record, full }
-  const Icon = kind === 'circuit' || kind === 'rc' ? Unplug : kind === 'titration' ? FlaskConical :
-    kind === 'slits' ? Waves : kind === 'piston' ? Gauge : Play
+  const Icon = icons[kind]
   return <section className={`lab lab-${kind}`} aria-label={t(`lab.${kind}`)} inert={locked}>
     <div className="lab-heading">
       <Icon size={17} /><strong>{t(`lab.${kind}`)}</strong><span>{t('lab.simulation')}</span>
@@ -76,5 +87,11 @@ function Apparatus(props: Bench<Setup>) {
     case 'spring': return <SpringLab {...props} setup={setup} />
     case 'slits': return <SlitsLab {...props} setup={setup} />
     case 'piston': return <PistonLab {...props} setup={setup} />
+    case 'projectile': return <ProjectileLab {...props} setup={setup} />
+    case 'rolling': return <RollingLab {...props} setup={setup} />
+    case 'field': return <FieldLab {...props} setup={setup} />
+    case 'induction': return <InductionLab {...props} setup={setup} />
+    case 'standing': return <StandingLab {...props} setup={setup} />
+    case 'photoelectric': return <PhotoelectricLab {...props} setup={setup} />
   }
 }

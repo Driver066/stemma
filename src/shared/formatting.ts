@@ -585,11 +585,12 @@ export function calloutEntries(custom: readonly { id: string }[]): string[] {
 }
 
 export const MORE_STYLES = ['md.strike', 'md.sup', 'md.sub', 'md.small', 'md.kbd', null, 'md.comment', 'md.clear']
-export const LAB_ENTRIES = labKinds.map(kind => {
+// Separate mechanics, electromagnetism, waves and light, and the remaining benches.
+export const LAB_ENTRIES = labKinds.flatMap(kind => {
   const id = 'md.lab.' + kind, fence = '```lab ' + kind
   const [en, zh] = labTitles[kind]
   add(id, en, zh, { kind: 'block', template: fence + '\n```\n$0' }, fence)
-  return id
+  return kind === 'field' || kind === 'standing' || kind === 'piston' ? [null, id] : [id]
 })
 const NOTE_INSERTS = [
   'md.table', 'md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp', null,
