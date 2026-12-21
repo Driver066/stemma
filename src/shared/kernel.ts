@@ -59,4 +59,5 @@ export interface KernelSpecInfo {
   language: string
   /** The program its kernel runs, such as a Python. */
   program: string
+  provider?: string
 }

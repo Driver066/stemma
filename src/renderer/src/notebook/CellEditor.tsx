@@ -6,6 +6,7 @@ import { Compartment, EditorState, Prec } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, placeholder } from '@codemirror/view'
 import { useEffect, useRef } from 'react'
+import type { RunLanguage } from '../../../shared/run'
 import type { CellType } from '../../../shared/notebook'
 import { rightClickPlacesCursor } from '../editor/contextMenu'
 import { completion } from '../editor/completion'
@@ -37,7 +38,7 @@ export interface CellKeys {
 
 interface Props {
   type: CellType
-  language?: 'java' | 'python'
+  language?: RunLanguage
   initial: string
   placeholderText: string
   onChange(text: string): void
@@ -53,16 +54,17 @@ interface Props {
   onCursor?(line: number, column: number, selected: number): void
 }
 
-/** The extensions for a kind of cell: Java or Python for code, Markdown with math snippets for text. */
-async function kindExtensions(type: CellType, language: 'java' | 'python', code: () => NotebookCode | null): Promise<Extension> {
+/** The extensions for a kind of cell: Java or kernel language for code, Markdown with math snippets for text. */
+async function kindExtensions(type: CellType, language: RunLanguage, code: () => NotebookCode | null): Promise<Extension> {
   const settings = getSettings()
   if (type === 'code') {
+    const mode = language === 'c' ? 'cpp' : language
     return [
-      await languageSupport(language),
+      await languageSupport(mode),
       rightClickPlacesCursor,
       language === 'python' && settings.mathSnippets ? mathSnippets(() => getActiveSnippets().compiled, getSettings, 'python') : [],
-      settings.codeCompletion ? [completion(language), notebookCodeIntelligence(code)] : [],
-      spellCheck(language),
+      settings.codeCompletion ? [completion(mode), mode === 'cpp' ? [] : notebookCodeIntelligence(code)] : [],
+      spellCheck(mode),
       editorTheme(false)
     ]
   }

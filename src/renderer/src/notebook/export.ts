@@ -10,7 +10,9 @@ import { t } from '../i18n'
 export async function exportScript(path: string, live?: Notebook): Promise<void> {
   try {
     const notebook = live ?? parseNotebook((await window.stemma.fs.read(path)).content)
-    const java = notebookLanguage(notebook) === 'java'
+    const language = notebookLanguage(notebook)
+    if (language === 'c' || language === 'cpp') return notices.publish(t('notebook.nativeExport'))
+    const java = language === 'java'
     const target = joinPath(parentDir(path), splitExtension(baseName(path)).stem + (java ? '.jsh' : '.py'))
     const there = (await window.stemma.fs.mtime(target)) !== null
     const existing = there ? await window.stemma.fs.read(target) : null

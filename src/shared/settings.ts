@@ -302,6 +302,7 @@ export interface Settings {
   javaRuntimeHome: string
   javaHome: string
   javaClasspath: string
+  nativeKernelPython: string
   pythonPath: string
   /** Which formatter formats Python: the first one found of ruff and black, or one of them. */
   pythonFormatter: PythonFormatter
@@ -448,6 +449,7 @@ export const DEFAULT_SETTINGS: Settings = {
   javaRuntimeHome: '',
   javaHome: '',
   javaClasspath: '',
+  nativeKernelPython: '',
   pythonPath: '',
   pythonFormatter: 'auto',
   formatOnSave: false,
@@ -628,6 +630,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     javaRuntimeHome: text(input.javaRuntimeHome, base.javaRuntimeHome),
     javaHome: text(input.javaHome, base.javaHome),
     javaClasspath: text(input.javaClasspath, base.javaClasspath),
+    nativeKernelPython: text(input.nativeKernelPython, base.nativeKernelPython),
     pythonPath: text(input.pythonPath, base.pythonPath),
     pythonFormatter: oneOf(PYTHON_FORMATTERS, input.pythonFormatter, base.pythonFormatter),
     formatOnSave: flag(input.formatOnSave, base.formatOnSave),

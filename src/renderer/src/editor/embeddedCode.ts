@@ -205,7 +205,7 @@ export function wholeEmbedded(state: EditorState, path: string, language: RunLan
 
 /** A notebook's code cells, as the notebook has them. */
 export interface NotebookCode {
-  language?: 'java' | 'python'
+  language?: RunLanguage
   /** The notebook's path in the open folder. */
   path: string
   /** Its code cells in order, by id, with their text and their place among all its cells, counted from 0. */

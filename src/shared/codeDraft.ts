@@ -1,3 +1,4 @@
+import { nativeLanguage } from './nativeKernel'
 import { javaSnippet } from './javaSnippet'
 import { emptyNotebook, JSHELL_SPEC, newCell, serializeNotebook, withKernel } from './notebook'
 import type { NotebookCell } from './notebook'
@@ -13,7 +14,8 @@ export type CodeDraftMode = 'notebook' | 'code'
 
 export interface CodeDraftState {
   mode: CodeDraftMode
-  notebookLanguage?: 'java' | 'python'
+  notebookLanguage?: RunLanguage
+  nativeSpec?: typeof JSHELL_SPEC
   /** The language of the piece of code. */
   language: RunLanguage
   code: string
@@ -35,6 +37,14 @@ export function parseCodeDraft(text: string): CodeDraftState {
   const raw = JSON.parse(text) as Partial<CodeDraftState>
   const state = emptyCodeDraft(raw.mode === 'code' ? 'code' : 'notebook', raw.language === 'java' || raw.language === 'cpp' || raw.language === 'c' ? raw.language : 'python')
   if (raw.notebookLanguage === 'java') state.notebookLanguage = 'java'
+  const spec = raw.nativeSpec
+  if (spec && typeof spec.name === 'string' && typeof spec.display === 'string' && typeof spec.language === 'string') {
+    const language = nativeLanguage(spec.language, spec.name)
+    if (language) {
+      state.nativeSpec = { name: spec.name, display: spec.display, language: spec.language }
+      state.notebookLanguage = language
+    }
+  }
   if (typeof raw.code === 'string') state.code = raw.code
   if (Array.isArray(raw.cells)) {
     const cells = raw.cells.filter(
@@ -51,7 +61,9 @@ export function codeDraftFile(state: CodeDraftState, names: { notebook: string; 
   // The side showing, unless only the other has something.
   const notebook = state.mode === 'notebook' ? !cellsEmpty || state.code.trim() === '' : cellsEmpty === false && state.code.trim() === ''
   if (notebook) {
-    return { name: `${names.notebook}.ipynb`, content: serializeNotebook({ ...(state.notebookLanguage === 'java' ? withKernel(emptyNotebook(), JSHELL_SPEC) : emptyNotebook()), cells: state.cells }) }
+    const spec = state.notebookLanguage === 'java' ? JSHELL_SPEC : state.nativeSpec
+    const file = spec ? withKernel(emptyNotebook(), spec) : emptyNotebook()
+    return { name: `${names.notebook}.ipynb`, content: serializeNotebook({ ...file, cells: state.cells }) }
   }
   if (state.language === 'java') {
     const unit = javaSnippet(state.code.trimEnd(), 1, [], true)

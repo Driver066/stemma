@@ -64,6 +64,7 @@ describe('normalizeSettings', () => {
       matrixShortcuts: false,
       removeSnippetWhitespace: false,
       rainbowBrackets: false,
+      nativeKernelPython: '/env/xeus/bin/python',
       pythonPath: '/opt/miniconda3/bin/python',
       pythonFormatter: 'black',
       formatOnSave: true,

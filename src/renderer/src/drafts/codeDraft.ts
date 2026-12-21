@@ -15,6 +15,6 @@ export const codeDraft = storedDraft<CodeDraftState>('code', {
 
 // Clearing keeps the language and whether it is a notebook.
 codeDraft.reset = () => {
-  const { mode, language, notebookLanguage } = codeDraft.get()
-  codeDraft.set({ ...emptyCodeDraft(mode, language), notebookLanguage })
+  const { mode, language, notebookLanguage, nativeSpec } = codeDraft.get()
+  codeDraft.set({ ...emptyCodeDraft(mode, language), notebookLanguage, nativeSpec })
 }
