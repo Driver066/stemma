@@ -121,6 +121,8 @@ test('keeps the last counterexample reachable when a formula has several incorre
   const card = panel().locator('.cm-tooltip-hover')
   const list = card.locator('.cm-tooltip-lint')
   await expect(list.locator('.check-example')).toHaveCount(4)
+  // CodeMirror mounts the examples off screen before fitting the card to the viewport.
+  await expect(card).toBeInViewport()
   const before = await card.boundingBox()
   await list.evaluate((el) => { el.scrollTop = el.scrollHeight })
   await expect(list.locator('.check-example').last()).toBeInViewport({ ratio: 1 })

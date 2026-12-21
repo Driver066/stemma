@@ -107,6 +107,7 @@ test('previews alternatives in context and replaces just the chosen word by keyb
   await spelling().hover()
   const card = page.locator('.cm-tooltip-lint')
   await expect(card.locator('.check-preview')).toHaveText(['The mode fits.', 'The model fits.', 'The module fits.'])
+  await expect(card).toBeInViewport()
   const box = await card.boundingBox()
   for (const choice of await card.locator('.check-choice').all()) {
     await choice.hover()
@@ -130,6 +131,7 @@ test('replaces More suggestions with a choice under the pointer without moving t
   const card = panel().locator('.cm-tooltip-hover')
   await grammar().hover()
   await expect(card.locator('.check-choice')).toHaveCount(3)
+  await expect(card).toBeInViewport()
   // Give the original card just enough space above the phrase. A taller
   // replacement used to flip it below and expose the previous line.
   const height = (await card.boundingBox())!.height
