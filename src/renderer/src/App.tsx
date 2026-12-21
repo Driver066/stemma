@@ -290,6 +290,8 @@ export function App() {
   const formulaRef = useRef<FormulaPanelHandle>(null)
   // Set when the formula library is asked for, to focus its search once it shows.
   const [pendingFormulaFocus, setPendingFormulaFocus] = useState(false)
+  const chemistrySearch = useRef<HTMLInputElement>(null)
+  const [pendingChemistryFocus, setPendingChemistryFocus] = useState(false)
   const { fontSize, noteWidth, matchColor } = useSettings()
   /** The search box, if open: by name and text, or only the text of the files. */
   const [searching, setSearching] = useState<'all' | 'contents' | 'replace' | { folder: string } | null>(null)
@@ -352,6 +354,7 @@ export function App() {
   }, [matchColor])
   const filesShowing = panels.showing('files')
   const formulasShowing = panels.showing('formulas')
+  const chemistryShowing = panels.showing('chemistry')
   // Set when "New File" is chosen while the sidebar is hidden.
   const [pendingNewFile, setPendingNewFile] = useState(false)
   // A file or folder to show in the file tree once it is showing.
@@ -415,6 +418,15 @@ export function App() {
     setPendingFormulaFocus(false)
     formulaRef.current?.focusSearch()
   }, [pendingFormulaFocus, formulasShowing])
+
+  // The sidebar and the full table share a single search field. Only move
+  // focus on an explicit command, never when an editor restores the sidebar.
+  useEffect(() => {
+    if (!pendingChemistryFocus || !chemistrySearch.current) return
+    setPendingChemistryFocus(false)
+    chemistrySearch.current.focus()
+    chemistrySearch.current.select()
+  }, [pendingChemistryFocus, chemistryShowing])
 
   useEffect(() => {
     void window.stemma.workspace.current().then((info) => {
@@ -577,12 +589,16 @@ export function App() {
         case 'file-history':
           if (workspaceRef.current) setHistoryOf(target())
           break
+        case 'show-chemistry':
+          if (!workspaceRef.current) break
+          if (!chemistrySearch.current) showPanel('chemistry')
+          setPendingChemistryFocus(true)
+          break
         case 'show-files':
         case 'show-outline':
         case 'show-links':
         case 'show-formulas':
         case 'show-constants':
-        case 'show-chemistry':
         case 'show-functions':
         case 'show-variables':
         case 'show-problems':
@@ -1096,7 +1112,7 @@ export function App() {
         </main>
       )}
       {workspace && (
-        <ChemistryProvider sidebarOpen={panels.showing('chemistry')}>
+        <ChemistryProvider sidebarOpen={chemistryShowing} search={chemistrySearch}>
           <div className="body">
             <SideBar
               side="left"
