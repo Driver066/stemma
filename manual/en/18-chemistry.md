@@ -46,9 +46,9 @@ Click **Open the Full Table** to keep your search and selection in a larger tab.
 
 - **Find an element.** Hover to preview its electron shells, period and group without changing what you insert. Click to see its configuration, ground term and common oxidation states.
 - **Explore trends.** Click a category in the legend to highlight it. Click again to clear it. Select **Electronegativity** for values on the Pauling scale. A dash means no data.
-- **Compare elements.** Select iron, click **Pin to Compare**, then pick copper. Click **Pin Cu instead** to swap columns. The insertion buttons use the element on the right.
+- **Compare elements.** Click **Pin to Compare**, then type the symbol, name or atomic number of any other element, or click it in the table. For example, pin iron and type `Cu` to compare iron and copper. Click **Pin Cu instead** to swap columns. The insertion buttons use the element on the right.
 - **Explore a formula.** Type `CuSO4*5H2O` to highlight copper, sulfur, oxygen and hydrogen. Click oxygen to see its properties alongside the atom counts, mass fractions and molar mass of the hydrate.
-- **Use the keyboard.** Press `/` in Chemistry or the table to focus search. In the full table, press Tab to enter the grid, use the arrow keys to move and press Tab again for the insertion buttons. Esc dismisses suggestions, clears the search or filter, then ends a comparison.
+- **Use the keyboard.** Press `Ctrl+Shift+6` (`Ctrl+Cmd+6` on Mac) or choose **View > Chemistry** to focus search and select the current query. You can type `5/8` in a note as usual. In the full table, press Tab to enter the grid, use the arrow keys to move and press Tab again for the insertion buttons. Esc dismisses suggestions, clears the search or filter, then ends a comparison.
 
 Place the cursor in a note, then click **Symbol**, **Molar mass** or **Configuration**. For a compound you can insert the formula or the full result, such as $M(\ce{CuSO4*5H2O}) = 249.677\,\mathrm{g/mol}$. The full table shows the destination file. Click its name to return to the note. When no editor is available, the buttons copy LaTeX.
 

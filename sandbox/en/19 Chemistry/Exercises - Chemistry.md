@@ -26,13 +26,13 @@ $\ce{Fe^3+ -> Fe^2+}$
 ## The periodic table
 
 > [!exercise] Open the chemistry tab %%event panel:chemistry%%
-> Click the flask in the right sidebar for Chemistry. Try searching for `iron`, `26` and `Fe`. Do all three find the same element?
+> From the note, press `Ctrl+Shift+6` (`Ctrl+Cmd+6` on Mac) to start a search or click the flask in the right sidebar for Chemistry. Try searching for `iron`, `26` and `Fe`. Do all three find the same element?
 
 > [!exercise] Insert the molar mass of iron %%re /55\.845/%%
 > Put the cursor on the empty line below, search Chemistry for `Fe` and click Molar mass.
 
 > [!exercise] Compare iron and copper %%event chem:compare%%
-> Click Open the Full Table, select Fe, click Pin to Compare, then pick Cu. Which element has just one electron in its outermost shell?
+> Click Open the Full Table, select Fe, click Pin to Compare, then type `Cu`. Which element has just one electron in its outermost shell? Pick any other element in the table to compare it with iron.
 
 > [!exercise] Explore electronegativity %%event chem:electronegativity%%
 > End the comparison and switch to Electronegativity in the full table. How do the values change from lithium to fluorine? The dash for neon means no data.
