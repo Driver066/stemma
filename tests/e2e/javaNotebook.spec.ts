@@ -92,3 +92,34 @@ test('the notebook in the code draft can also use Java', async () => {
   await page.keyboard.press('Shift+Enter')
   await expect(cell(1).locator('.nb-outputs')).toHaveText('42')
 })
+
+test('late output belongs to the original cell and Chinese output survives packet boundaries', async () => {
+  test.skip(!installed('jshell'), 'JDK required')
+  test.setTimeout(100_000)
+  await open(true, [
+    'new Thread(() -> {',
+    '  try { Thread.sleep(700); } catch (InterruptedException ignored) {}',
+    '  System.out.print("你".repeat(100));',
+    '}).start();'
+  ].join('\n'), 'Thread.sleep(1800);\nSystem.err.print("second");')
+  await button('Run all').click()
+  await expect(cell(1).locator('.nb-stream')).toHaveText('second', { timeout: 60_000 })
+  await expect(cell(0).locator('.nb-stream')).toHaveText('你'.repeat(100))
+  await expect.poll(async () => (await saved()).cells[0].outputs[0]?.text).toBe('你'.repeat(100))
+})
+
+test('interrupting System.in preserves the JShell state and another read can succeed', async () => {
+  test.skip(!installed('jshell'), 'JDK required')
+  test.setTimeout(100_000)
+  await open(true, 'int kept = 41;', 'new Scanner(System.in).nextLine()', 'kept + new Scanner(System.in).nextInt()')
+  await button('Run all').click()
+  await expect(cell(1).locator('.nb-input')).toBeVisible({ timeout: 60_000 })
+  await button('Interrupt').click()
+  await expect(cell(1).locator('.nb-error')).toContainText('InterruptedException', { timeout: 15_000 })
+  await cell(2).locator('.cm-content').click()
+  await page.keyboard.press('Shift+Enter')
+  const input = cell(2).locator('.nb-input input')
+  await input.fill('1')
+  await input.press('Enter')
+  await expect(cell(2).locator('.nb-outputs')).toHaveText('42')
+})

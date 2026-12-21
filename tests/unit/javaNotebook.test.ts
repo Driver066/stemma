@@ -1,8 +1,20 @@
 import { expect, it } from 'vitest'
+import { javaEvents } from '../../src/main/javaKernel'
 import { codeDraftFile, emptyCodeDraft, parseCodeDraft } from '../../src/shared/codeDraft'
 import { notebookFunctions } from '../../src/shared/functions'
 import { emptyNotebook, JSHELL_SPEC, kernelNameOf, newCell, notebookLanguage, parseNotebook, serializeNotebook, withKernel } from '../../src/shared/notebook'
 import { isExportedScript, notebookToJShell } from '../../src/shared/notebookScript'
+
+it('decodes split UTF-8 bytes independently for each cell and stream', () => {
+  const read = javaEvents()
+  const bytes = Buffer.from('你')
+  const head = bytes.subarray(0, 1).toString('base64')
+  const tail = bytes.subarray(1).toString('base64')
+  expect(read('stdout\tYQ==\t' + head)).toBeNull()
+  expect(read('stderr\tYQ==\tYg==')).toMatchObject({ id: 'a', output: { name: 'stderr', text: 'b' } })
+  expect(read('stdout\tYg==\tYw==')).toMatchObject({ id: 'b', output: { text: 'c' } })
+  expect(read('stdout\tYQ==\t' + tail)).toMatchObject({ id: 'a', output: { name: 'stdout', text: '你' } })
+})
 
 it('uses the requested Java kernel and keeps external kernel names when provided', () => {
   const other = withKernel(emptyNotebook(), { name: 'ijava', display: 'IJava', language: 'java' })

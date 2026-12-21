@@ -9,6 +9,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public class StemmaKernel {
     private static volatile JShell shell;
     private static volatile String id = "";
+    private static volatile boolean waitingForInput;
     private static final AtomicInteger generation = new AtomicInteger();
     private static final BlockingQueue<byte[]> replies = new LinkedBlockingQueue<>();
     private static final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -26,25 +27,64 @@ public class StemmaKernel {
         return new String(Base64.getDecoder().decode(s), UTF_8);
     }
 
+    // Tag output inside the execution VM, before JShell multiplexes all its threads.
+    // Child threads retain the cell that created them even after later cells start.
+    private static final String CHANNELS = """
+        class $StemmaChannels {
+            static final InheritableThreadLocal<String> cell = new InheritableThreadLocal<>();
+            static java.io.PrintStream wrap(java.io.PrintStream target) {
+                return new java.io.PrintStream(new java.io.OutputStream() {
+                    public void write(int value) { write(new byte[] { (byte) value }, 0, 1); }
+                    public void write(byte[] bytes, int offset, int length) {
+                        if (length == 0) return;
+                        byte[] part = java.util.Arrays.copyOfRange(bytes, offset, offset + length);
+                        target.println(cell.get() + "\\t" + java.util.Base64.getEncoder().encodeToString(part));
+                    }
+                }, true, java.nio.charset.StandardCharsets.UTF_8);
+            }
+            static void install() {
+                System.setOut(wrap(System.out));
+                System.setErr(wrap(System.err));
+            }
+        }
+        """;
+
+    // Reassemble complete ASCII records across arbitrary JShell transport boundaries.
     private static PrintStream stream(String name) {
-        return new PrintStream(new ByteArrayOutputStream() {
-            public synchronized void flush() {
-                if (size() == 0) return;
-                send(name, id, toString(UTF_8));
-                reset();
+        return new PrintStream(new OutputStream() {
+            private final StringBuilder line = new StringBuilder();
+            public void write(int value) {
+                if (value == '\n') {
+                    synchronized (StemmaKernel.class) {
+                        System.out.println(name + "\t" + line);
+                    }
+                    line.setLength(0);
+                } else if (value != '\r') line.append((char) value);
             }
         }, true, UTF_8);
+    }
+
+    private static void internal(String code) {
+        for (SnippetEvent event : shell.eval(code)) {
+            if (event.status() == Snippet.Status.REJECTED || event.exception() != null)
+                throw new IllegalStateException("JShell output capture failed", event.exception());
+        }
     }
 
     private static class CellInput extends InputStream {
         private ByteArrayInputStream line = new ByteArrayInputStream(new byte[0]);
         public int read() throws IOException {
             if (line.available() == 0) {
-                send("input", id);
+                waitingForInput = true;
                 try {
-                    line = new ByteArrayInputStream(replies.take());
+                    send("input", id);
+                    byte[] answer = replies.take();
+                    if (answer.length == 0) throw new InterruptedIOException("Input cancelled");
+                    line = new ByteArrayInputStream(answer);
                 } catch (InterruptedException e) {
-                    throw new InterruptedIOException();
+                    throw new InterruptedIOException("Input cancelled");
+                } finally {
+                    waitingForInput = false;
                 }
             }
             return line.read();
@@ -61,11 +101,20 @@ public class StemmaKernel {
 
     private static void start() {
         try {
-            if (shell != null) shell.close();
+            JShell previous = shell;
+            shell = null;
+            if (previous != null) previous.close();
             count = 0;
             replies.clear();
             shell = JShell.builder().in(new CellInput()).out(stream("stdout")).err(stream("stderr"))
                     .remoteVMOptions("-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8").build();
+            shell.onShutdown(closed -> {
+                if (closed != shell) return;
+                send("status", "dead");
+                System.exit(0);
+            });
+            internal(CHANNELS);
+            internal("$StemmaChannels.install();");
             String cp = System.getenv("STEMMA_JAVA_CLASSPATH");
             if (cp != null && !cp.isBlank()) shell.addToClasspath(cp);
             for (String pkg : List.of("io", "math", "net", "nio.file", "util", "util.concurrent", "util.function", "util.prefs", "util.regex", "util.stream"))
@@ -118,6 +167,8 @@ public class StemmaKernel {
         send("count", id, Integer.toString(++count));
         boolean success = false;
         try {
+            String owner = Base64.getEncoder().encodeToString(cell.getBytes(UTF_8));
+            internal("$StemmaChannels.cell.set(\"" + owner + "\");");
             success = evaluate(code, epoch);
         } catch (Throwable e) {
             if (epoch == generation.get()) send("error", id, e instanceof IllegalArgumentException ? "CompilationError" :
@@ -147,7 +198,14 @@ public class StemmaKernel {
                 generation.incrementAndGet();
                 String active = id;
                 if (!active.isEmpty()) {
-                    replies.offer(new byte[0]);
+                    // A JDI stop during an outstanding read can kill the remote VM.
+                    // Cancel the read first and let the snippet unwind normally.
+                    if (waitingForInput) {
+                        replies.offer(new byte[0]);
+                        for (int i = 0; active.equals(id) && i < 25; i++) {
+                            try { Thread.sleep(20); } catch (InterruptedException e) { break; }
+                        }
+                    }
                     // stop() is a no-op while javac is still preparing a snippet.
                     // Retry until evaluation ends, but never stop the following cell.
                     for (int attempt = 0; active.equals(id) && attempt < 150; attempt++) {
@@ -163,7 +221,9 @@ public class StemmaKernel {
             }
         }
         worker.shutdownNow();
-        if (shell != null) shell.close();
+        JShell previous = shell;
+        shell = null;
+        if (previous != null) previous.close();
         System.exit(0);
     }
 }

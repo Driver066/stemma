@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -27,18 +28,32 @@ export function javaCommand(command: { op: string; id?: string; value?: string; 
 /** Private per-kernel state, independent of Python or an installed Jupyter server. */
 export function javaEvents(): (line: string) => KernelMessage | null {
   const failed = new Set<string>()
+  // A previously started thread can still print after its cell has finished.
+  const streams = new Map<string, TextDecoder>()
   return (line) => {
     const [op, ...fields] = line.trimEnd().split('\t')
-    const [id, value = '', text = ''] = fields.map((field) => Buffer.from(field, 'base64').toString('utf8'))
+    const id = Buffer.from(fields[0] ?? '', 'base64').toString('utf8')
+    if (op === 'stdout' || op === 'stderr') {
+      const key = op + ':' + id
+      const bytes = Buffer.from(fields[1] ?? '', 'base64')
+      // Complete frames from late writers need no retained state.
+      if (!streams.has(key) && isUtf8(bytes)) {
+        return { type: 'output', id, output: { output_type: 'stream', name: op, text: bytes.toString('utf8') } }
+      }
+      const decoder = streams.get(key) ?? new TextDecoder()
+      streams.set(key, decoder)
+      const text = decoder.decode(bytes, { stream: true })
+      return text ? { type: 'output', id, output: { output_type: 'stream', name: op, text } } : null
+    }
+    const [value = '', text = ''] = fields.slice(1).map((field) => Buffer.from(field, 'base64').toString('utf8'))
     switch (op) {
-      case 'started': return { type: 'started', kernel: { ...JSHELL_SPEC, python: id } }
-      case 'status': return { type: 'status', state: id as 'busy' | 'idle' | 'restarting' }
+      case 'started':
+        streams.clear()
+        return { type: 'started', kernel: { ...JSHELL_SPEC, python: id } }
+      case 'status': return { type: 'status', state: id as 'busy' | 'idle' | 'restarting' | 'dead' }
       case 'fail': return { type: 'fail', message: id }
       case 'count': return { type: 'count', id, count: Number(value) }
       case 'input': return { type: 'input', id, prompt: 'System.in', password: false }
-      case 'stdout':
-      case 'stderr':
-        return { type: 'output', id, output: { output_type: 'stream', name: op, text: value } }
       case 'result':
         return { type: 'output', id, output: {
           output_type: 'execute_result', execution_count: Number(value), data: { 'text/plain': text }, metadata: {}
@@ -49,7 +64,10 @@ export function javaEvents(): (line: string) => KernelMessage | null {
           output_type: 'error', ename: value, evalue: text, traceback: [value + ': ' + text]
         } }
       case 'aborted': return { type: 'done', id, status: 'aborted' }
-      case 'done': return { type: 'done', id, status: failed.delete(id) ? 'error' : 'ok' }
+      case 'done':
+        streams.delete('stdout:' + id)
+        streams.delete('stderr:' + id)
+        return { type: 'done', id, status: failed.delete(id) ? 'error' : 'ok' }
       default: return null
     }
   }
