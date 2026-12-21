@@ -18,7 +18,7 @@ export interface CodeDraftState {
   cells: NotebookCell[]
 }
 
-export const CODE_EXTENSIONS: Record<RunLanguage, string> = { python: 'py', cpp: 'cpp', c: 'c' }
+export const CODE_EXTENSIONS: Record<RunLanguage, string> = { java: 'java', python: 'py', cpp: 'cpp', c: 'c' }
 
 export function emptyCodeDraft(mode: CodeDraftMode = 'notebook', language: RunLanguage = 'python'): CodeDraftState {
   return { mode, language, code: '', cells: [newCell('code')] }

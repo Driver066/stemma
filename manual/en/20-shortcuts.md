@@ -75,7 +75,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | F12 or Cmd+click | Go to where a name in code is defined |
 | Cmd+Shift+Space | Show the parameters of the call being typed |
 
-The Run menu names F5 and F6 as the file in front does: Run File and Check Syntax for Python, Compile and Run and Check for Errors for C++, Run Code Block for a note, Build PDF for LaTeX.
+The Run menu names F5 and F6 as the file in front does: Run File and Check Syntax for Python, Compile and Run and Compile Only for Java, Compile and Run and Check for Errors for C++, Run Code Block for a note, Build PDF for LaTeX.
 
 ## LaTeX
 

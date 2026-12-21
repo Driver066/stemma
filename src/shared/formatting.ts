@@ -836,6 +836,18 @@ export const PYTHON_TEMPLATES: (string | null)[] = [
   'py.numpy', 'py.plot'
 ]
 
+add('java.program', 'Java Program', 'Java 程序', { kind: 'insert', template: 'public class Main {\n    public static void main(String[] args) {\n        $0\n    }\n}\n' })
+add('java.main', 'Main Method', 'main 方法', { kind: 'insert', template: 'public static void main(String[] args) {\n    $0\n}' })
+add('java.print', 'Print', '输出', { kind: 'insert', template: 'System.out.println(${1:value});\n$0' })
+add('java.input', 'Read Input', '读入数据', { kind: 'insert', template: 'java.util.Scanner in = new java.util.Scanner(System.in);\nint ${1:n} = in.nextInt();\n$0' })
+add('java.for', 'Enhanced for Loop', '增强 for 循环', { kind: 'insert', template: 'for (${1:String} ${2:item} : ${3:items}) {\n    $0\n}' })
+add('java.method', 'Method', '方法', { kind: 'insert', template: 'static ${1:int} ${2:name}(${3:int x}) {\n    $0\n}' })
+add('java.class', 'Class', '类', { kind: 'insert', template: 'class ${1:Name} {\n    $0\n}' })
+add('java.try', 'Try / Catch', '捕获异常', { kind: 'insert', template: 'try {\n    $1\n} catch (${2:Exception} e) {\n    $0\n}' })
+export const JAVA_TEMPLATES: (string | null)[] = [
+  'java.program', 'java.main', 'java.class', 'java.method', null, 'java.print', 'java.input', 'cpp.for', 'java.for', 'cpp.while', 'cpp.if', 'java.try'
+]
+
 export const CPP_TEMPLATES: (string | null)[] = [
   'cpp.program', 'cpp.fastio', 'cpp.headerGuard', null,
   'cpp.for', 'cpp.forRange', 'cpp.while', 'cpp.if', 'cpp.switch', null,

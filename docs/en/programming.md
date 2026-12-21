@@ -2,7 +2,7 @@
 
 [简体中文](../zh-CN/programming.md) · [Back to the README](../../README.md)
 
-If you study computer science, or write Python and C++ for your science courses, this is what Stemma does for you: run code beside your notes with one key, Jupyter notebooks that open as cells, completion and errors from real language servers, documentation that works offline, and every function you have written listed with a usage card, so you can find it again weeks later.
+If you study computer science, or write Python, Java and C++ for your science courses, this is what Stemma does for you: run code beside your notes with one key, Jupyter notebooks that open as cells, completion and errors from real language servers, documentation that works offline, and every function you have written listed with a usage card, so you can find it again weeks later.
 
 - [Run code next to your notes](#run-code-next-to-your-notes)
 - [Completion, errors and definitions](#completion-errors-and-definitions)
@@ -18,8 +18,9 @@ What every file gets, whatever the language, is in [Writing and the workspace](w
 
 ![A Python file run from the editor, with its output in the panel below](../images/en/code.png)
 
-- Run Python, C and C++ files with **Cmd/Ctrl+Enter** (or F5); Cmd/Ctrl+Shift+Enter only checks the syntax or compiles. What the program prints shows in the output panel below.
+- Run Python, Java, C and C++ files with **Cmd/Ctrl+Enter** (or F5); Cmd/Ctrl+Shift+Enter only checks the syntax or compiles. What the program prints shows in the output panel below.
 - The output panel takes input when a program reads from the keyboard, and file names and line numbers in errors are links to that line.
+- The Java menu switches JDKs and inserts a main program. Stemma uses package names to find related sources and links exception stack frames to the right files.
 - **Choose the Python** under Settings > Run: conda and pyenv environments and the folder's own `.venv` are listed. Choose the C and C++ compilers and their flags there too, or the C++ standard from the C++ menu.
 - **Terminals** sit in the same panel (Ctrl+\`), as many as you like, in the open folder, with colors and programs working as in the system's terminal.
 - Help > Check Environment… shows which compilers, Python packages and language servers this computer has, with the commands to install the rest.

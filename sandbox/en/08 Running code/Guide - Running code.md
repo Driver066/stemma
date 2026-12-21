@@ -1,6 +1,6 @@
 ## One key to run
 
-Open a Python, C or C++ file and press the run button on the tab bar, or Cmd/Ctrl+Enter (or F5). The output panel below shows what the program prints.
+Open a Python, Java, C or C++ file and press the run button on the tab bar, or Cmd/Ctrl+Enter (or F5). The output panel below shows what the program prints.
 
 | Key | What it does |
 | --- | --- |
@@ -16,6 +16,8 @@ Open a Python, C or C++ file and press the run button on the tab bar, or Cmd/Ctr
 > 4. Open [[Code blocks in notes]]: each code block has a run button.
 
 Which Python and which C and C++ compilers are used is chosen under Settings > Run, which lists conda and pyenv environments and a virtual environment in the folder too. The Python and C++ menus in the menu bar also switch the interpreter or the C++ standard, format code and insert common code.
+
+Try [[Main.java]] and [[Stats.java]]. Select your course JDK in Settings > Run. Press F5 in Main.java and enter 21. You can also check the helper on its own with F6.
 
 ## Formatting code
 

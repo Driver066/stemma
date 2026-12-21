@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { RunAction, RunEvent, RunRequest } from '../../../shared/run'
-import { flushDocument, hasUnsavedChanges, runRequestOf } from '../editor/registry'
+import { javaRoot, javaSource } from '../../../shared/java'
+import { documentText, unsavedDocuments, flushDocument, hasUnsavedChanges, runRequestOf } from '../editor/registry'
 import { describeError } from '../errors'
 import { recordCommand } from '../exercises/facts'
 import { notices } from '../fileOps'
@@ -124,16 +125,32 @@ export function reduce(current: OutputState, event: RunEvent): OutputState {
 
 window.stemma.run.onEvent((event) => set(reduce(state, event)))
 
+export async function javaFile(path: string) {
+  const src = javaSource(documentText(path) ?? (await window.stemma.fs.read(path)).content)
+  return { ...src, root: javaRoot(path, src.packageName) }
+}
+
+/** Save dependencies of this assignment before javac reads them from disk. */
+export async function saveForRun(path: string): Promise<boolean> {
+  const paths = new Set([path])
+  if (runLanguageOfFile(path) === 'java') {
+    const { root } = await javaFile(path)
+    for (const other of unsavedDocuments()) {
+      if (runLanguageOfFile(other) === 'java' && (!root || other.startsWith(root + '/')) && (await javaFile(other)).root === root) paths.add(other)
+    }
+  }
+  await Promise.all([...paths].map(flushDocument))
+  if (![...paths].some(hasUnsavedChanges)) return true
+  notices.publish(t('run.unsaved'))
+  return false
+}
+
 /** Runs or checks code. Files are saved first, since the run reads them from disk. */
 export async function startRun(request: RunRequest): Promise<void> {
   if (request.source.kind === 'file') {
     const { path } = request.source
-    await flushDocument(path)
-    // A conflict or a failed save leaves other code on disk than in the editor.
-    if (hasUnsavedChanges(path)) {
-      notices.publish(t('run.unsaved'))
-      return
-    }
+    if (!await saveForRun(path)) return
+    if (request.language === 'java') request.javaRoot = (await javaFile(path)).root
   } else if (request.source.kind === 'block') {
     await flushDocument(request.source.note)
   }

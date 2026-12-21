@@ -1015,7 +1015,7 @@ function MathSettings() {
 }
 
 /** The tools that runs use, as found with the current settings. */
-function useRunTools(pythonPath: string, cppCompiler: string, cCompiler: string): RunTools | null {
+function useRunTools(pythonPath: string, cppCompiler: string, cCompiler: string, javaHome: string): RunTools | null {
   const [tools, setTools] = useState<RunTools | null>(null)
   useEffect(() => {
     let current = true
@@ -1030,7 +1030,7 @@ function useRunTools(pythonPath: string, cppCompiler: string, cCompiler: string)
       current = false
       clearTimeout(timer)
     }
-  }, [pythonPath, cppCompiler, cCompiler])
+  }, [pythonPath, cppCompiler, cCompiler, javaHome])
   return tools
 }
 
@@ -1080,7 +1080,7 @@ function ServerStatus() {
   )
 }
 
-type ToolKey = 'pythonPath' | 'cppCompiler' | 'cCompiler'
+type ToolKey = 'javaHome' | 'pythonPath' | 'cppCompiler' | 'cCompiler'
 
 const CUSTOM = '\u0000custom'
 
@@ -1190,7 +1190,7 @@ function ToolPicker(props: { language: RunLanguage; settingKey: ToolKey; label: 
 function RunSettings() {
   useLocale()
   const settings = useSettings()
-  const tools = useRunTools(settings.pythonPath, settings.cppCompiler, settings.cCompiler)
+  const tools = useRunTools(settings.pythonPath, settings.cppCompiler, settings.cCompiler, settings.javaHome)
   const flags = (key: 'cppFlags' | 'cFlags', placeholder: string): ReactNode => (
     <input
       type="text"
@@ -1221,6 +1221,15 @@ function RunSettings() {
               </option>
             ))}
           </select>
+        </Setting>
+      </Group>
+      <Group title="Java">
+        <Setting label={t('java.jdk')} hint={t('java.jdkHint')} stacked>
+          <ToolPicker language="java" settingKey="javaHome" label={t('java.jdk')} placeholder="JAVA_HOME" tool={tools?.java} />
+        </Setting>
+        <Setting label={t('java.classpath')} hint={t('java.classpathHint', { sep: window.stemma.platform === 'win32' ? ';' : ':' })} stacked>
+          <input className="settings-text" aria-label={t('java.classpath')} value={settings.javaClasspath} spellCheck={false}
+            onChange={(event) => void updateSettings({ javaClasspath: event.target.value })} />
         </Setting>
       </Group>
       <Group title="C++">

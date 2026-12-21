@@ -1187,13 +1187,22 @@ function registerIpc(): void {
     const root = requireWorkspace(event.sender)
     const sender = event.sender
     return startRun(valid, {
+      chooseMain: async (entries) => {
+        const owner = BrowserWindow.fromWebContents(sender)
+        if (!owner) return null
+        const { response } = await dialog.showMessageBox(owner, {
+          message: t('java.entry'), buttons: [...entries, t('dialog.cancel')], cancelId: entries.length
+        })
+        return entries[response] ?? null
+      },
       root,
       owner: sender.id,
       resolve: (relPath) => localized(() => resolveExistingEntry(root, relPath)),
       settings,
       messages: {
+        packageMismatch: (path) => t('java.packageMismatch', { path }),
         notFound: (language, command) =>
-          t('run.notFound', { command, language: LANGUAGE_NAMES[language] }),
+          language === 'java' ? t('java.missing') : t('run.notFound', { command, language: LANGUAGE_NAMES[language] }),
         compiling: t('run.compiling'),
         checkPassed: t('run.checkPassed'),
         tooMuchOutput: t('run.tooMuchOutput'),
@@ -1213,9 +1222,9 @@ function registerIpc(): void {
     if (typeof id === 'number') sendInput(id, typeof text === 'string' ? text : null)
   })
 
-  ipcMain.handle(IPC.runTools, () => findTools(settings))
+  ipcMain.handle(IPC.runTools, () => findTools(settings, true))
   ipcMain.handle(IPC.runChoices, (event, language: unknown) =>
-    language === 'python' || language === 'cpp' || language === 'c' ? toolChoices(language, rootOf(event.sender)) : []
+    language === 'python' || language === 'cpp' || language === 'c' || language === 'java' ? toolChoices(language, rootOf(event.sender)) : []
   )
 
   ipcMain.handle(IPC.kernelSpecs, () => kernelSpecs(settings))
@@ -1541,11 +1550,12 @@ function parseRunRequest(value: unknown): RunRequest {
     ? input.source
     : {}) as Record<string, unknown>
   const language =
-    input.language === 'cpp' || input.language === 'c' || input.language === 'python' ? input.language : null
+    input.language === 'java' || input.language === 'cpp' || input.language === 'c' || input.language === 'python' ? input.language : null
   const action = input.action === 'check' ? 'check' : input.action === 'run' ? 'run' : null
-  if (!language || !action) throw new TypeError('Unknown language or action')
+  if (!language || !action || (language === 'java' && source.kind !== 'file')) throw new TypeError('Unknown language or action')
   if (source.kind === 'file') {
-    return { language, action, source: { kind: 'file', path: asString(source.path) } }
+    const javaRoot = language === 'java' && typeof input.javaRoot === 'string' ? input.javaRoot : undefined
+    return { language, action, source: { kind: 'file', path: asString(source.path) }, javaRoot }
   }
   if (source.kind === 'block' && typeof source.line === 'number') {
     return {

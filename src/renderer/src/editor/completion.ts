@@ -211,6 +211,14 @@ const PYTHON_MEMBERS: Record<string, string> = {
 
 const PYTHON_CONSTANTS = new Set(words('pi e tau inf nan'))
 
+const javaNames = completeFromList([
+  ...words('abstract assert boolean break byte case catch char class continue default do double else enum extends final finally float for if implements import instanceof int interface long native new package private protected public record return short static super switch synchronized this throw throws try var void while true false null').map((label) => ({ label, type: 'keyword' })),
+  ...words('String System Scanner Math Integer Double Arrays Object List ArrayList Map HashMap Set HashSet Exception StringBuilder').map((label) => ({ label, type: 'class' })),
+  ...words('out println print printf main args length size nextInt nextLine').map((label) => ({ label }))
+])
+export const javaLocal = ifNotIn(['StringLiteral', 'LineComment', 'BlockComment', 'CharacterLiteral', 'TextBlock'],
+  (context) => merged(context, [javaNames, completeAnyWord]))
+
 const pythonDontComplete = ['String', 'FormatString', 'Comment']
 
 /** Keywords, module names after `import`, and the parts of a few modules after a dot. */
@@ -603,6 +611,8 @@ export function completion(kind: FileKind): Extension {
       ]
     case 'latex':
       return [autocompletion(MATH_UI), sources(rankedSource(latexFileCompletion, 'latex')), templateStops, rankingSupport()]
+    case 'java':
+      return [autocompletion({ ...CODE_UI, override: [rankedSource(preferServer(javaLocal), 'java')] }), tabAccepts, rankingSupport(true)]
     case 'python':
       return [autocompletion({ ...CODE_UI, override: [rankedSource(preferServer(pythonLocal), 'python')] }), tabAccepts, rankingSupport(true)]
     case 'cpp':

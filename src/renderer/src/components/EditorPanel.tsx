@@ -160,7 +160,7 @@ function kindExtensions(
     reading ? [] : (kind === 'markdown' || kind === 'python') && settings.mathSnippets
       ? mathSnippets(() => getActiveSnippets().compiled, () => getSettings(), kind === 'python' ? kind : undefined)
       : insertionStops(),
-    kind === 'markdown' ? (readingSource ? [] : run.note) : kind === 'python' || kind === 'cpp' ? run.file : kind === 'latex' ? run.tex : [],
+    kind === 'markdown' ? (readingSource ? [] : run.note) : kind === 'python' || kind === 'cpp' || kind === 'java' ? run.file : kind === 'latex' ? run.tex : [],
     reading ? [] : formatKeys(kind),
     prose
       ? [

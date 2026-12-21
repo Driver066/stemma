@@ -18,7 +18,7 @@ Stemma works on a folder. Until one is open, the welcome page has a [getting-sta
 - To select a range, click the first file or folder, then Shift-click the last. Only visible rows count. Shift-click another row or press Shift+↑/↓ to adjust the range from the same starting point. Esc keeps just the focused row.
 - Drag the selection to a folder in the tree to move it, or right-click a selected row to copy paths (one per line) or move the selection to the Trash. A selected folder takes its contents with it. If the selection contains only files, you can also open them in separate tabs.
 - New file: Cmd/Ctrl+N, or right-click in the file tree. A name without an extension makes a note (`.md`).
-- The icon before each file tells its type: notes, LaTeX, Python, C/C++, notebooks, Mathematica notebooks, chemical structures, data, pictures and so on. A gray TeX icon is a file a LaTeX build leaves beside the `.tex` file (`.aux`, `.toc`, `.synctex.gz`…).
+- The icon before each file tells its type: notes, LaTeX, Python, Java, C/C++, notebooks, Mathematica notebooks, chemical structures, data, pictures and so on. A gray TeX icon is a file a LaTeX build leaves beside the `.tex` file (`.aux`, `.toc`, `.synctex.gz`…).
 - Drag a file from the file tree to the center of a pane. When the whole pane lights up, drop it to open a tab there. Move toward the top, bottom, left or right edge to highlight just that half. Drop there to split only that pane and open the file on the highlighted side.
 - If the file already has a tab in that pane, dropping it in the center brings the tab forward. Drop the same note or code file at an edge to see two places at once. Edits appear in both views.
 - To insert links by dragging, turn off **Drag files to open tabs and splits** under Settings > General > Files and links. Drop a file from the tree into the text of a note to link it. Pictures and other embeddable files appear in the note.
@@ -62,7 +62,7 @@ Click the bell at the right end of the status bar to review the last 30 notifica
 
 When you cannot remember which menu has a command or what its keys are, press Cmd/Ctrl+Shift+P (or View > Command Palette…) and type its name.
 
-- What it finds: every command of the menu bar that can be chosen now (also the Python, C++, Markdown or LaTeX menu of the file in front, the recent folders, every sidebar tab and draft), the pages of the settings, and every section of this manual.
+- What it finds: every command of the menu bar that can be chosen now (also the Python, Java, C++, Markdown or LaTeX menu of the file in front, the recent folders, every sidebar tab and draft), the pages of the settings, and every section of this manual.
 - How it searches: best first, a name equal to what you typed, then one that starts with it, one with a word that starts with it, and one that contains it. You can type just the first letters of the words (`wkout` finds Work Out Result). With the interface in Chinese, names also match the first letters of their pinyin, or the whole syllables. With words separated by spaces, each has to match, either the name or the menus above it: `symbolic simp` finds Edit > Symbolic Math > Simplify.
 - Each row shows the menus it is under and, if it has some, its keys, so you pick them up as you go.
 - Arrow keys choose, Return runs, Esc closes. With nothing typed, the commands you used last come first.
@@ -125,6 +125,7 @@ Notes, math, plots and PDF export need nothing else installed. Running code, not
 | Jupyter kernel (ipykernel) | Notebooks |
 | SymPy | [Symbolic math](09-symbolic.md), and Work Out Result for what numbers cannot do |
 | Matplotlib and NumPy | Pictures in notebooks and Python code (optional) |
+| JDK | Compiling and running Java assignments |
 | C++ compiler, C compiler | Running C++ and C (clang on a Mac, gcc on Windows and Linux) |
 | LaTeX | Building `.tex` files to PDF (with latexmk or Tectonic, as chosen under Settings > LaTeX) |
 | clangd | Completions and errors as you type in C and C++ (optional) |

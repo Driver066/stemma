@@ -2,7 +2,7 @@
 
 ## Running with one key
 
-Open a Python, C or C++ file and press the run button in its tab bar, or Cmd/Ctrl+Enter (F5 works too). What the program prints shows in the output panel below.
+Open a Python, Java, C or C++ file and press the run button in its tab bar, or Cmd/Ctrl+Enter (F5 works too). What the program prints shows in the output panel below.
 
 | Keys | Do |
 | --- | --- |
@@ -14,7 +14,15 @@ Open a Python, C or C++ file and press the run button in its tab bar, or Cmd/Ctr
 - When a program reads from the keyboard, type in the output panel and press Enter.
 - File names and line numbers in error messages can be clicked to go to that line.
 - C programs are linked with the math library.
-- The Run menu names the two keys as the file in front does: Run File and Check Syntax for Python, Compile and Run and Check for Errors for C++, Run Code Block in a note.
+- The Run menu names the two keys as the file in front does: Run File and Check Syntax for Python, Compile and Run and Compile Only for Java, Compile and Run and Check for Errors for C++, Run Code Block in a note.
+
+## Java coursework
+
+Install the JDK your course uses, such as 17, 21 or 25. Check it under Help > Check Environment. Enter the JDK home folder in Settings > Run or switch versions from the Java menu. Add absolute paths to course JARs or class directories there, separated by semicolons on Windows or colons on macOS and Linux.
+
+Create `Main.java` and insert a Java program from the Java menu. The public class takes its name from the file. F5 compiles and runs the program. Choose an entry class if several have a main method. Type input in the output panel. F6 only compiles, which also works for helper classes. Shift+F5 stops the program. The Java menu also lets you run in a terminal or edit the command.
+
+Each build uses a fresh temporary directory. Keep assignments in separate folders to reuse `Main.java`. For `package lab;`, put the file under `src/lab/` and other packages under the same `src/`. The program runs from the file’s folder. Click a compiler error or a file and line in a stack trace to go to the source.
 
 ## Code blocks in notes
 

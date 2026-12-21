@@ -31,6 +31,12 @@ for k in range(1, 4):
 > [!exercise] See which interpreter is used %%event settings:run%%
 > Press Cmd+, for the settings and look at the Pythons and C/C++ compilers listed under Run (no need to change them). The Python menu of the menu bar can switch interpreters too.
 
+> [!exercise] Run a Java assignment %%did run in Main.java%%
+> With a JDK installed, open [[Main.java]], press F5 and enter 21. The helper in a second file returns 42. Run again with a negative number and click the Stats.java line in the exception.
+
+> [!exercise] Compile a helper class %%did check in Stats.java%%
+> Open [[Stats.java]] and press F6 to check a class without a main method.
+
 ## Formatting code
 
 > [!exercise] Format a Python file %%did format-code in messy_format.py%% %%file messy_format.py re /def kinetic_energy\(m, v\):/%%

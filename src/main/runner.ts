@@ -4,6 +4,8 @@ import { constants, promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
+import { findJdk } from './jdk'
+import { javaEntry, javaSource, javaRoot, javaSteps } from '../shared/java'
 import { BLOCK_FILE, DRAFT_FILE, runSteps, showCommand } from '../shared/run'
 import type { RunEvent, RunLanguage, RunRequest, RunTools, Step, ToolInfo } from '../shared/run'
 import type { Settings } from '../shared/settings'
@@ -165,6 +167,7 @@ export async function locate(command: string, searchPath: string): Promise<strin
 }
 
 const CANDIDATES: Record<RunLanguage, string[]> = {
+  java: ['javac'],
   python: isWindows ? ['python', 'py'] : ['python3', 'python'],
   cpp:
     process.platform === 'darwin'
@@ -177,6 +180,7 @@ const CANDIDATES: Record<RunLanguage, string[]> = {
 
 /** The compiler or interpreter that the settings name for a language; empty to find one. */
 function configuredTool(language: RunLanguage, settings: Settings): string {
+  if (language === 'java') return settings.javaHome
   return language === 'python' ? settings.pythonPath : language === 'c' ? settings.cCompiler : settings.cppCompiler
 }
 
@@ -230,6 +234,7 @@ const ESCAPES = /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u0
 
 async function findTool(language: RunLanguage, configured: string): Promise<ToolInfo> {
   const env = await environment()
+  if (language === 'java') return findJdk(configured, env)
   const searchPath = env.PATH ?? ''
   const wanted = configured.trim()
   const candidates = wanted ? [wanted] : CANDIDATES[language]
@@ -243,11 +248,13 @@ async function findTool(language: RunLanguage, configured: string): Promise<Tool
 }
 
 /** The Python and the C and C++ compilers that runs would use with these settings. */
-export async function findTools(settings: Settings): Promise<RunTools> {
+export async function findTools(settings: Settings, includeJava: true): Promise<RunTools>
+export async function findTools(settings: Settings): Promise<Omit<RunTools, 'java'>>
+export async function findTools(settings: Settings, includeJava = false): Promise<Omit<RunTools, 'java'>> {
   const [python, cpp, c] = await Promise.all(
     (['python', 'cpp', 'c'] as const).map((language) => findTool(language, configuredTool(language, settings)))
   )
-  return { python, cpp, c }
+  return { python, cpp, c, ...(includeJava ? { java: await findTool('java', settings.javaHome) } : {}) }
 }
 
 // ---------------------------------------------------------------------------
@@ -268,8 +275,10 @@ export interface RunContext {
     compiling: string
     checkPassed: string
     tooMuchOutput: string
+    packageMismatch?(path: string): string
     failedToStart(message: string): string
   }
+  chooseMain?(entries: string[]): Promise<string | null>
   send(event: RunEvent): void
 }
 
@@ -437,7 +446,24 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
       // Modules beside the note can be imported.
       env.PYTHONPATH = [cwd, env.PYTHONPATH].filter(Boolean).join(path.delimiter)
     }
-    const steps = runSteps({
+    let steps: Step[]
+    if (language === 'java') {
+      if (source.kind !== 'file') throw new Error('Expected a Java source file')
+      const src = javaSource(await fs.readFile(path.join(cwd, file), 'utf8'))
+      const root = javaRoot(source.path, src.packageName)
+      if (src.packageName && root === path.posix.dirname(source.path).replace(/^\.$/, '') && messages.packageMismatch) {
+        send({ kind: 'note', id, tone: 'info', text: messages.packageMismatch(src.packageName.replaceAll('.', '/')) })
+      }
+      const entry = action === 'run' && src.entries.length > 1 && context.chooseMain
+        ? await context.chooseMain(src.entries) : javaEntry(src, file)
+      if (!entry) { run.stopped = true; return }
+      steps = javaSteps({
+        home: tool.path, file: path.join(cwd, file), out: temp,
+        sourcePath: path.join(context.root, root),
+        main: [src.packageName, entry].filter(Boolean).join('.'),
+        libraries: settings.javaClasspath.trim(), windows: isWindows, action
+      })
+    } else steps = runSteps({
       language,
       action,
       tool: tool.path,

@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { RunLanguage, ToolChoice } from '../shared/run'
+import { jdks } from './jdk'
 import { environment, versionOf } from './runner'
 
 /**
@@ -14,6 +15,7 @@ import { environment, versionOf } from './runner'
 const isWindows = process.platform === 'win32'
 
 const NAMES: Record<RunLanguage, RegExp> = {
+  java: /^javac$/,
   python: /^python(?:3(?:\.\d+)?)?$/,
   cpp: /^(?:clang\+\+|g\+\+|c\+\+)(?:-\d+(?:\.\d+)*)?$/,
   c: /^(?:clang|gcc|cc)(?:-\d+(?:\.\d+)*)?$/
@@ -164,6 +166,7 @@ async function realPath(file: string): Promise<string> {
  */
 export async function toolChoices(language: RunLanguage, root: string | null): Promise<ToolChoice[]> {
   const env = await environment()
+  if (language === 'java') return jdks(env)
   const candidates = [
     ...(language === 'python' ? await environments(root) : []),
     ...(await onPath(language, env.PATH ?? ''))
