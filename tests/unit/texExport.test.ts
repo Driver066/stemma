@@ -43,6 +43,18 @@ describe('noteToTex', () => {
     expect(tex).not.toContain('verbatim')
   })
 
+  it('exports domain, range, roots and maps in tables of functions', () => {
+    const setup = initial('transform')
+    if (setup.kind !== 'transform') throw new Error('Expected a function bench')
+    const data = labMarkdown([setup, { ...setup, family: 'reciprocal' }, { ...setup, family: 'sin', d: 0 }], createTranslator('en'))
+    const tex = convert(data)
+    expect(tex).toContain('\\mathbb{R}')
+    expect(tex).toContain('\\mapsto')
+    expect(tex).toContain('\\setminus')
+    expect(tex).toContain('\\mathbb{Z}')
+    expect(tex).not.toMatch(/[ℝℤ∅−∞∖∈∪≥≠∣±π√∛³ᵏ↦∘]/)
+  })
+
   it('translates measurement symbols in static lab tables without touching formulas or code', () => {
     const t = createTranslator('en')
     for (const kind of labKinds) {

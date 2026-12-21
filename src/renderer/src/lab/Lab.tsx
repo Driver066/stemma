@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ChartSpline } from 'lucide-react'
 import { Atom, CircleDot, CodeXml, FlaskConical, Gauge, Magnet, MoveUpRight, Play, RotateCcw, Sun, Table2, Trash2, Unplug, Waves } from 'lucide-react'
 import type { Bench } from './controls'
 import { initial, maxRecords } from '../../../shared/lab/session'
@@ -8,6 +9,7 @@ import { t, useLocale } from '../i18n'
 import { CircuitLab } from './CircuitLab'
 import { PendulumLab } from './PendulumLab'
 import { TitrationLab } from './TitrationLab'
+import { TransformLab } from './TransformLab'
 import { CollisionLab } from './CollisionLab'
 import { InclineLab } from './InclineLab'
 import { RcLab } from './RcLab'
@@ -25,6 +27,7 @@ import { PhotoelectricLab } from './PhotoelectricLab'
 import './lab.css'
 
 const icons = {
+  transform: ChartSpline,
   projectile: MoveUpRight, rolling: CircleDot, field: Atom, induction: Magnet, standing: Waves, photoelectric: Sun,
   phasor: Orbit,
   pendulum: Play, spring: Play, incline: Play, collision: Play, circuit: Unplug, rc: Unplug, slits: Waves,
@@ -84,6 +87,7 @@ function Apparatus(props: Bench<Setup>) {
     case 'pendulum': return <PendulumLab {...props} setup={setup} />
     case 'circuit': return <CircuitLab {...props} setup={setup} />
     case 'titration': return <TitrationLab {...props} setup={setup} />
+    case 'transform': return <TransformLab {...props} setup={setup} />
     case 'collision': return <CollisionLab {...props} setup={setup} />
     case 'incline': return <InclineLab {...props} setup={setup} />
     case 'rc': return <RcLab {...props} setup={setup} />

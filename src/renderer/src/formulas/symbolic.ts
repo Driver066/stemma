@@ -33,6 +33,9 @@ const PICK_TITLES: Partial<Record<SymbolicCommand, MessageKey>> = {
 
 /** What to say when SymPy cannot do an algebra command. */
 const ALGEBRA_MESSAGES: Record<string, MessageKey> = {
+  'rational-function': 'symbolic.notRationalFunction',
+  analysis: 'symbolic.noAnalysis',
+  'analysis-size': 'symbolic.analysisSize',
   minpoly: 'symbolic.noMinpoly',
   galois: 'symbolic.noGalois',
   'galois-degree': 'symbolic.galoisDegree',
@@ -108,6 +111,8 @@ export function planMessage(error: PlanError): string {
       return t('symbolic.units')
     case 'notNumber':
       return t('symbolic.notNumber')
+    case 'notRationalFunction':
+      return t('symbolic.notRationalFunction')
     case 'notPolynomial':
       return t('symbolic.notPolynomial')
     case 'undefinedDerivative':

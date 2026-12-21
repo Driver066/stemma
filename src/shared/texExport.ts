@@ -53,10 +53,18 @@ export function escapeTex(value: string): string {
   return value.replace(/[\\{}$&#%_^~<>|]/g, (char) => SPECIAL[char])
 }
 
+const functionSymbols: Record<string, string> = {
+  'ℝ': '\\mathbb{R}', 'ℤ': '\\mathbb{Z}', '∅': '\\varnothing', '−': '-', '∞': '\\infty',
+  '∖': '\\setminus', '∈': '\\in', '∪': '\\cup', '≥': '\\ge', '≠': '\\ne', '∣': '\\vert',
+  '±': '\\pm', 'π': '\\pi', '√': '\\surd', '∛': '{}^3\\surd', '³': '^3', 'ᵏ': '^k',
+  '↦': '\\mapsto', '∘': '\\circ'
+}
+
 /** Lab reports and their editable table copies use symbols unavailable
  * as plain text in pdfLaTeX. Only pass unformatted text here. */
 function measurementText(text: string): string {
-  return escapeTex(text).replaceAll('θ₀', '$\\theta_0$')
+  return escapeTex(text).replace(/[ℝℤ∅−∞∖∈∪≥≠∣±π√∛³ᵏ↦∘]/g, ch => '$' + functionSymbols[ch] + '$')
+    .replaceAll('θ₀', '$\\theta_0$')
     .replaceAll('μₛ', '$\\mu_s$').replaceAll('μₖ', '$\\mu_k$').replace(/[μµ]/g, '$\\mu$')
     .replaceAll('ω', '$\\omega$').replaceAll('ₜ', '$_t$').replaceAll('ᵣ', '$_r$')
     .replaceAll('φ', '$\\varphi$')
@@ -435,6 +443,7 @@ class Writer {
     const rows: string[][] = []
     let aligns: string[] = []
     let row: string[] | null = null
+    let functionTable = false
     for (let at = index; at < close; at++) {
       const token = tokens[at]
       if (token.type === 'tr_open') row = []
@@ -447,7 +456,8 @@ class Writer {
         if (rows.length === 0) aligns.push(align)
         const children = tokens[at + 1].children ?? []
         const plain = children.length === 1 && children[0].type === 'text'
-        row.push(plain && (token.type === 'th_open' || /^[\d.]+ Ω$/.test(children[0].content))
+        if (token.type === 'th_open' && plain && children[0].content === 'P ↦ Q') functionTable = true
+        row.push(plain && (functionTable || token.type === 'th_open' || /^[\d.]+ Ω$/.test(children[0].content))
           ? measurementText(children[0].content) : this.inline(children))
       }
     }

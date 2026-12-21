@@ -199,6 +199,7 @@ export const SYMBOLIC_COMMANDS: (string | null)[] = [
   'definite',
   'series',
   'solve',
+  'analyze',
   null,
   'matrix',
   null,

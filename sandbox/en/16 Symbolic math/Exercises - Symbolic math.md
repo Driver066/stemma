@@ -22,6 +22,13 @@ $(a + b)^3$
 
 $x^2 - 5x + 6$
 
+> [!exercise] A hole and a limit %%did symbolic-analyze%% %%has \operatorname{Holes}%% %%has (1, 2)%%
+> Place the cursor at the end of the original fraction and choose Analyze Rational Function. Compare the missing input with the missing output. Which coordinate of the hole gives the limit?
+
+$$
+f(x)=\frac{x^2-1}{x-1}
+$$
+
 ## Derivatives and integrals
 
 > [!exercise] Differentiate %%did symbolic-diff%% %%re /f'\(x\) =/%%

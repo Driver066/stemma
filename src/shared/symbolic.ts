@@ -23,6 +23,7 @@ export type SymbolicOp =
   | 'integrate'
   | 'series'
   | 'solve'
+  | 'analyze'
   | 'eigen'
   | 'charpoly'
   | 'lagrange'
@@ -109,6 +110,15 @@ export type SymbolicAnswer =
       latex?: string
       /** Points excluded by a cancelled denominator, for the note only. */
       domain?: string
+      /** A rational expression on its natural real domain. A missing set was not determined exactly. */
+      analysis?: {
+        domain: string
+        range: string | null
+        zeros: string | null
+        holes: [string, string][]
+        poles: string[]
+        line: string | null
+      }
       /** Each solution: the unknowns and their values, in LaTeX. */
       solutions?: [string, string][][]
       /** Each eigenvalue, its multiplicity and its eigenvectors, in LaTeX. */

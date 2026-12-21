@@ -111,3 +111,7 @@ When a note is exported to PDF, each plot block is printed as its picture, with 
 12. File > Export to Mathematica Notebook writes [[Plotting sample]] as a `.nb` beside it, each plot an input cell.
 
 Try them in [[Plotting sample]].
+
+## Functions and transformations
+
+Insert `lab transform` through Markdown > Virtual Lab. Try $b=2$ and follow the same P as you change $c$. Its image has horizontal coordinate $c+u/2$. Compare the two inverse branches of $x^2$ by setting $u=2$ and switching the half-axis. The reflected points are $(4,2)$ and $(4,-2)$.
