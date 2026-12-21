@@ -40,6 +40,8 @@ import type { FunctionDefinition, MatrixNames, SymbolicAnswer, SymbolicOp, Symbo
  *   and writes `= ` the Taylor or Laurent series, `+ \cdots`. Limits and
  *   residues need no command of their own: Simplify works out a
  *   `\lim_{z \to a}` or `\operatorname{Res}_{z = a}` that is written.
+ * - Analyze Rational Function takes a single expression on its natural real
+ *   domain, keeping any points excluded before cancellation.
  * - Solve takes every equation of the formula, for the unknowns chosen.
  * - Series Expansion writes `= ` the Taylor series about 0 in a chosen
  *   variable, to the third term that is not zero.
@@ -77,6 +79,7 @@ export type SymbolicCommand =
   | 'definite'
   | 'series'
   | 'solve'
+  | 'analyze'
   | 'eigen'
   | 'charpoly'
   | 'minpoly'
@@ -115,6 +118,7 @@ export const SYMBOLIC_COMMANDS: readonly SymbolicCommand[] = [
   'definite',
   'series',
   'solve',
+  'analyze',
   ...MATRIX_COMMANDS,
   'minpoly',
   'galois',
@@ -124,7 +128,7 @@ export const SYMBOLIC_COMMANDS: readonly SymbolicCommand[] = [
 
 /** Why a command cannot be done: the key of its message, and what could not be read. */
 export interface PlanError {
-  error: 'unreadable' | 'nothing' | 'noEquation' | 'noMatrix' | 'noVelocity' | 'units' | 'notNumber' | 'notPolynomial' | 'undefinedDerivative'
+  error: 'unreadable' | 'nothing' | 'noEquation' | 'noMatrix' | 'noVelocity' | 'units' | 'notNumber' | 'notPolynomial' | 'notRationalFunction' | 'undefinedDerivative'
   near?: string
 }
 
@@ -268,6 +272,42 @@ function planExpression(command: Exclude<SymbolicCommand, 'solve' | 'evaluate' |
       modulus: found.ring,
       vars: () => [],
       write: (answer) => ({ text: `,\\quad ${found.text} = ${tidyLatex(answer.latex ?? '')}`, where: 'cursor' })
+    }
+  }
+  if (command === 'analyze') {
+    // In f(t) = 3 the argument names the independent variable. In f(t) = a
+    // the free parameter a cannot stand in for t.
+    const named = found.statement.length > 1 && /^[A-Za-z]\(([^()]+)\)$/.exec(found.statement[0])
+    const parameter = named && readSymbolic(named[1]).sides[0]
+    const variable = parameter && parameter.kind === 'symbol' ? parameter.name as string : read.symbols[0]
+    if (!variable || variable === 'i' || read.symbols.some((name) => name !== variable) || hasMatrix(read.sides[0]) || found.ring !== undefined) {
+      return { error: 'notRationalFunction' }
+    }
+    return {
+      op: command,
+      exprs: read.sides,
+      choose: null,
+      symbols: read.symbols,
+      vars: () => [symbolTree(variable)],
+      write: ({ analysis }) => {
+        if (!analysis) return { error: 'noSolution' }
+        const x = symbolLatex(variable)
+        const y = x === 'y' ? 'z' : 'y'
+        const set = (items: string[]) => items.length ? '\\left\\{' + items.join(',\\; ') + '\\right\\}' : '\\emptyset'
+        const lines = analysis.poles.map((pole) => x + ' = ' + pole)
+        if (analysis.line !== null) lines.push(y + ' = ' + analysis.line)
+        // Keep a selection identifiable when the analysis follows a larger
+        // formula, and preserve the original denominator in this mapping.
+        const rows = [
+          x + ' &\\longmapsto ' + text,
+          '\\operatorname{Dom}_{\\mathbb{R}} &= ' + analysis.domain,
+          '\\operatorname{Range} &= ' + (analysis.range ?? '?'),
+          '\\operatorname{Zeros} &= ' + (analysis.zeros ?? '?'),
+          '\\operatorname{Holes} &= ' + set(analysis.holes.map(([a, b]) => '(' + a + ', ' + b + ')')),
+          '\\operatorname{Asymptotes} &= ' + set(lines)
+        ]
+        return { where: 'after', text: '\\begin{aligned} ' + rows.join(' \\\\ ') + ' \\end{aligned}' }
+      }
     }
   }
   if (command === 'minpoly') {

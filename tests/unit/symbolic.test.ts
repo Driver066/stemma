@@ -1,4 +1,5 @@
 import { rootBounds } from '../../src/shared/formulas/rootBounds'
+import { quantitiesIn } from '../../src/shared/formulas/calculate'
 import { execFileSync } from 'node:child_process'
 import { afterAll, describe, expect, it } from 'vitest'
 import { stopSymbolic, symbolic } from '../../src/main/symbolic'
@@ -210,6 +211,25 @@ describe('planning a symbolic command', () => {
     expect(planSymbolic('galois', 'x^2 + y', 'x^2 + y')).toEqual({ error: 'notPolynomial' })
   })
 
+  it('analyzes the last side and keeps asymptote equations out of subsequent variable assignments', () => {
+    const analyze = plan('analyze', 'f(t) = t + 1/t')
+    expect(analyze.vars([])).toEqual([symbolTree('t')])
+    expect(analyze.exprs).toEqual([side('t + 1/t')])
+    const writing = analyze.write({
+      ok: true,
+      analysis: { domain: 'D', range: null, zeros: null, holes: [], poles: ['0', '1'], line: '2' }
+    }, [])
+    expect(writing).toMatchObject({ where: 'after' })
+    const text = textOf(writing)
+    expect(text).toContain('\\operatorname{Range} &= ?')
+    expect(text).toContain('t &\\longmapsto t + 1/t')
+    expect(text).toContain('t = 0,\\; t = 1,\\; y = 2')
+    expect(text).not.toContain('\n')
+    expect(quantitiesIn([text]).values.size).toBe(0)
+    expect(planSymbolic('analyze', 'x + a', 'x + a')).toEqual({ error: 'notRationalFunction' })
+    expect(planSymbolic('analyze', 'f(t)=a', 'f(t)=a')).toEqual({ error: 'notRationalFunction' })
+  })
+
   it('asks for the variable and the point of a series', () => {
     const series = plan('series', 'f(z) = \\frac{1}{z(z-1)}')
     expect(series.asksPoint).toBe(true)
@@ -385,6 +405,45 @@ describe('working out with SymPy', () => {
     expect(await simplify('\\frac{x-1}{x^2-1}')).toMatchObject({ ok: true, domain: 'x \\ne 1' })
     expect(await simplify('1/(x+1)')).not.toHaveProperty('domain')
     expect(await simplify('\\lim_{x\\to0}\\frac{\\sin x}{x}')).toMatchObject({ ok: true, latex: '1' })
+  })
+
+  it('analyzes the original real domain and the image of its separate branches', async () => {
+    const analyze = async (source: string) => {
+      const made = plan('analyze', source)
+      const answer = await ask({ op: made.op, exprs: made.exprs, vars: made.vars([]), positive: ['x'] })
+      if (!answer.ok) throw new Error(JSON.stringify(answer))
+      return answer.analysis
+    }
+    const except = (n: string) => '\\mathbb{R} \\setminus \\left\\{' + n + '\\right\\}'
+    expect(await analyze('f(x) = \\frac{x^2-1}{x-1}')).toEqual({
+      domain: except('1'), range: except('2'), zeros: '\\left\\{-1\\right\\}', holes: [['1', '2']], poles: [], line: null
+    })
+    // A different preimage may give the same value as the missing point.
+    expect(await analyze('x^2(x-1)/(x-1)')).toMatchObject({
+      range: '\\left[0, \\infty\\right)', holes: [['1', '1']]
+    })
+    expect(await analyze('1/(1/x)')).toMatchObject({
+      range: except('0'), zeros: '\\emptyset', holes: [['0', '0']]
+    })
+    expect(await analyze('0/x')).toMatchObject({ domain: except('0'), zeros: except('0'), range: '\\left\\{0\\right\\}' })
+    expect(await analyze('f(t)=3')).toMatchObject({ domain: '\\mathbb{R}', zeros: '\\emptyset', range: '\\left\\{3\\right\\}' })
+    expect(await analyze('x^{-1}')).toMatchObject({ range: except('0'), poles: ['0'], line: '0', holes: [] })
+    expect(await analyze('x + 1/x')).toMatchObject({
+      range: '\\left(-\\infty, -2\\right] \\cup \\left[2, \\infty\\right)', poles: ['0'], line: 'x', zeros: '\\emptyset'
+    })
+    expect(await analyze('(x-1)/(x^2-1)')).toMatchObject({ holes: [['1', '\\frac{1}{2}']], poles: ['-1'], line: '0' })
+    expect(await analyze('x/(x-0.5)')).toMatchObject({ domain: except('\\frac{1}{2}'), line: '1' })
+  })
+
+  it('leaves implicit roots unresolved and declines unsupported domains', async () => {
+    const analyze = (source: string) => ask({ op: 'analyze', exprs: [side(source)], vars: [symbolTree('x')] })
+    expect(await analyze('x^5-x-1')).toMatchObject({ ok: true, analysis: { zeros: null } })
+    expect(await analyze('1/(x^5-x-1)')).toMatchObject({ ok: false, unsupported: 'analysis' })
+    expect(await analyze('1/(x-x)')).toMatchObject({ ok: false, unsupported: 'undefined' })
+    expect(await analyze('\\sqrt{x}')).toMatchObject({ ok: false, unsupported: 'rational-function' })
+    expect(await analyze('\\sin x')).toMatchObject({ ok: false, unsupported: 'rational-function' })
+    expect(await analyze('x + \\pi')).toMatchObject({ ok: false, unsupported: 'rational-function' })
+    expect(await analyze('((x+1)^{32})^{32}')).toMatchObject({ ok: false, unsupported: 'analysis-size' })
   })
 
   it('simplifies, expands, factors and works out derivatives and integrals exactly', async () => {

@@ -7,6 +7,7 @@ import type { Titration } from './titration'
 
 import { labKinds } from './catalog'
 import type { Kind } from './catalog'
+import { transform, validTransform } from './transform'
 import { collision, validCollision } from './collision'
 import { incline, validIncline } from './incline'
 import { rc, validRc } from './rc'
@@ -22,6 +23,7 @@ import { photoelectric, validPhotoelectric } from './photoelectric'
 
 export type { Kind }
 const experiments = {
+  transform: flatExperiment(transform, validTransform),
   collision: flatExperiment(collision, validCollision),
   incline: flatExperiment(incline, validIncline),
   rc: flatExperiment(rc, validRc),

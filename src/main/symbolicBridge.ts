@@ -1,3 +1,4 @@
+import { RATIONAL_ANALYSIS } from './rationalAnalysis'
 import { SOLID_CONICS } from './solidConics'
 import { SOLID_SYMBOLIC } from './solidSymbolic'
 
@@ -9,7 +10,7 @@ import { SOLID_SYMBOLIC } from './solidSymbolic'
  * shared/symbolic.ts), not as code, so nothing that is sent is run.
  *
  * In:  {"id": 1, "op": "simplify" | "expand" | "factor" | "diff" | "integrate"
- *        | "solve" | "eigen" | "charpoly" | "equal" | "series" | "lagrange"
+ *        | "solve" | "analyze" | "eigen" | "charpoly" | "equal" | "series" | "lagrange"
  *        | "hamilton" | "plotPoint" | "plotIntersections",
  *       "exprs": [...], "vars": [...], "order": 1, "positive": ["x"],
  *       "coordinates": [[q, q dot, q double dot, other spellings of q dot], ...],
@@ -957,6 +958,8 @@ def rational_expression(node):
                 and exponent["value"] <= 32 and rational_expression(node["base"]))
     return False
 
+${RATIONAL_ANALYSIS}
+
 def cancelled_points(builder, result):
     # Only list exclusions that the simplified expression no longer shows.
     # Keep them out of the LaTeX value used by other symbolic operations.
@@ -991,6 +994,10 @@ def handle(request):
             if row and row[0].get("name") in builder.complex:
                 builder.complex.update(each.get("name") for each in row)
     variables = [builder.build(each) for each in request.get("vars", [])]
+    if op == "analyze":
+        # This command describes the natural real domain of the expression.
+        # A positive assumption elsewhere would erase exclusions before we see them.
+        return within(5, lambda: analyze_rational(exprs[0], request["vars"][0]))
     if op == "plotIntersections":
         return plot_intersections(builder, request, exprs, variables)
     # The values given the dots, put in once every derivative by t is taken: see in_time.

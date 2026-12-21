@@ -206,6 +206,18 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     }
   })
 
+  it('compares recorded composition orders at the same negative input', async () => {
+    const { check, exercises } = await practice('17')
+    const index = exercises.length - 1
+    const setup = initial('transform')
+    if (setup.kind !== 'transform') throw new Error('Expected a function bench')
+    const a = { ...setup, mode: 'compose' as const, u: -2 }
+    const b = { ...a, family: a.inner, inner: a.family }
+    expect(check(index, {}, writeLab({ setup: b, records: [a] }))).toBe(false)
+    expect(check(index, {}, writeLab({ setup, records: [b, { ...a, u: 2 }] }))).toBe(false)
+    expect(check(index, {}, writeLab({ setup, records: [a, b] }))).toBe(true)
+  })
+
   it('accepts compact plot lines and the powers and inequalities written by snippets', async () => {
     const { check } = await practice('17')
     const block = (body: string) => '```plot\n' + body + '\n```\n'
