@@ -7,6 +7,8 @@ import type { Settings } from '../shared/settings'
 import { JSHELL_SPEC } from '../shared/notebook'
 import { findJdk } from './jdk'
 import { javaCommand, javaEvents, javaKernelSource } from './javaKernel'
+import { KernelQueue } from './kernelQueue'
+import { nativeLanguage } from '../shared/nativeKernel'
 import { KERNEL_BRIDGE } from './kernelBridge'
 import { environment, findTools, killTree } from './runner'
 import { isInsideFolder } from './workspace'
@@ -23,6 +25,8 @@ export interface KernelContext {
   messages: {
     notFound(command: string): string
     javaMissing?: string
+    unavailable?(name: string): string
+    lost?: string
     missing(python: string): string
     failedToStart(message: string): string
   }
@@ -32,6 +36,7 @@ export interface KernelContext {
 interface Session {
   child: ChildProcess
   jshell: boolean
+  queue?: KernelQueue
   /** The notebook it runs. */
   file: string
   send: (event: KernelEvent) => void
@@ -52,6 +57,16 @@ export async function startKernel(request: KernelStart, context: KernelContext):
   stopKernel(request.session)
   const { session: id } = request
   const emit = (event: KernelMessage): void => context.send({ ...event, session: id })
+  const native = request.native ?? nativeLanguage('', request.kernelName)
+  const unavailable = (): void => {
+    const name = request.kernelName || (native === 'cpp' ? 'C++' : 'C')
+    emit({ type: 'fail', message: context.messages.unavailable?.(name) ?? context.messages.notFound(name) })
+  }
+  if (native && (!request.kernelName || request.python || request.kernelName === JSHELL_SPEC.name)) {
+    unavailable()
+    emit({ type: 'exit' })
+    return
+  }
   const token = Symbol(id)
   starting.set(id, token)
   // The notebook can close, or start again, while this one is still looking.
@@ -134,20 +149,39 @@ export async function startKernel(request: KernelStart, context: KernelContext):
         continue
       }
       if (sessions.get(id) !== session) return
+      if (message.type === 'started') {
+        const info = message.kernel as KernelSpecInfo
+        const language = nativeLanguage(info.language)
+        if (native && language !== native) {
+          unavailable()
+          return stopKernel(id)
+        }
+        if (language) session.queue = new KernelQueue((command) => write(session, command), emit)
+      }
       if (message.type === 'fail') {
+        if (message.unavailable) {
+          unavailable()
+          continue
+        }
         const text = String(message.message ?? '')
         emit({
           type: 'fail',
           message: message.missing ? context.messages.missing(program) : context.messages.failedToStart(text)
         })
+        if (session.queue) return stopKernel(id)
         continue
       }
       if (message.type === 'status') {
+        if (session.queue && message.state === 'dead') {
+          if (context.messages.lost) emit({ type: 'fail', message: context.messages.lost })
+          return stopKernel(id)
+        }
         // The bridge says "dead" for as long as the kernel is gone; once is enough.
         if (message.state === session.state && message.state === 'dead') continue
         session.state = message.state as KernelState
       }
       emit(message as KernelMessage)
+      if (message.type === 'done') session.queue?.finish(String(message.id), String(message.status))
     }
   })
   // Kept for when the bridge fails before it can say why.
@@ -174,7 +208,9 @@ export async function startKernel(request: KernelStart, context: KernelContext):
 export function executeCell(session: string, id: string, code: string): boolean {
   const running = sessions.get(session)
   if (!running) return false
-  write(running, { op: 'execute', id, code })
+  const request = { op: 'execute' as const, id, code }
+  if (running.queue) running.queue.execute(request)
+  else write(running, request)
   return true
 }
 
@@ -185,6 +221,7 @@ export function sendKernelInput(session: string, value: string): void {
 
 export function interruptKernel(session: string): void {
   const running = sessions.get(session)
+  running?.queue?.cancel()
   if (running) write(running, { op: 'interrupt' })
 }
 

@@ -43,6 +43,8 @@ export interface KernelStart {
   inFolder?: boolean
   /** The kernel spec the notebook names, if any. */
   kernelName: string
+  /** Require a compatible spec before submitting any C or C++ cells. */
+  native?: 'c' | 'cpp'
   /**
    * A Python to run the kernel in, chosen in the notebook, in place of the
    * kernel spec. It needs ipykernel.

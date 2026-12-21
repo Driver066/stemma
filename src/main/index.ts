@@ -1293,7 +1293,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.kernelSpecs, () => kernelSpecs(settings))
   ipcMain.handle(IPC.kernelStart, (event, request: unknown) => {
-    const { session, path: relPath, kernelName, python, inFolder } = (request ?? {}) as Record<string, unknown>
+    const { session, path: relPath, kernelName, python, native, inFolder } = (request ?? {}) as Record<string, unknown>
     const root = requireWorkspace(event.sender)
     const sender = event.sender
     // Its window stops it on closing.
@@ -1303,6 +1303,7 @@ function registerIpc(): void {
         session: asString(session),
         path: inFolder === true ? '' : asString(relPath),
         inFolder: inFolder === true,
+        native: native === 'c' || native === 'cpp' ? native : undefined,
         kernelName: typeof kernelName === 'string' ? kernelName : '',
         // Chosen by the user in the notebook, as a Python can be typed in the settings.
         python: typeof python === 'string' && path.isAbsolute(python) ? python : undefined
@@ -1314,6 +1315,8 @@ function registerIpc(): void {
         messages: {
           notFound: (command) => t('run.notFound', { command, language: 'Python' }),
           javaMissing: t('java.kernelMissing'),
+          unavailable: (name) => t('kernel.unavailable', { name }),
+          lost: t('kernel.lost'),
           missing: (python) => t('kernel.missing', { python }),
           failedToStart: (message) => t('kernel.failedToStart', { message })
         },
