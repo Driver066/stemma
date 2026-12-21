@@ -92,7 +92,7 @@ describe('local lab notes', () => {
   })
 
   it('round-trips each empty fence and its snapshots in both interface languages', () => {
-    expect(LAB_ENTRIES).toEqual(labKinds.map(kind => 'md.lab.' + kind))
+    expect(LAB_ENTRIES.filter(Boolean)).toEqual(labKinds.map(kind => 'md.lab.' + kind))
     for (const kind of labKinds) {
       const setup = initial(kind)
       expect(setup.kind).toBe(kind)

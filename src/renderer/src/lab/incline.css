@@ -11,7 +11,7 @@
 .lab-incline-panel .lab-row { justify-content: center; }
 .lab-incline-panel button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 .lab-incline .lab-tools { justify-content: space-between; }
-.lab-incline .lab-field input { width: 62px; }
+.lab-incline .lab-parameter input { width: 62px; }
 .lab-incline-time { margin-top: 8px; gap: 12px; }
 .lab-incline-time input { flex: 1; min-width: 70px; accent-color: var(--accent); }
 @container (max-width: 575px) {
