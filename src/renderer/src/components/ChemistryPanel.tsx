@@ -3,6 +3,8 @@ import { ArrowUpRight, Search, X } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { elementBySymbol } from '../../../shared/chemistry/element'
+import { VIEW_PANELS } from '../../../shared/panels'
+import { mainKeys, showKeys } from '../../../shared/shortcuts'
 import { ColorMode, Legend, PeriodicGrid } from '../chemistry/PeriodicGrid'
 import { TableDetails } from '../chemistry/TableDetails'
 import { nameOf, useTable, useTableKeys } from '../chemistry/tableContext'
@@ -10,6 +12,9 @@ import { t, useLocale } from '../i18n'
 import '../chemistry/periodic.css'
 
 const common = ['H', 'C', 'N', 'O', 'Na', 'Fe', 'Cu'].map((symbol) => elementBySymbol(symbol)!)
+const platform = window.stemma.platform
+const chemistryDigit = String(VIEW_PANELS.indexOf('chemistry') + 1)
+const searchKey = showKeys(mainKeys('sidebar-panel', platform), platform).replace('1–9', chemistryDigit)
 
 function SearchBox({ full }: { full: boolean }) {
   const { state, dispatch, grid, search, actions } = useTable()
@@ -76,7 +81,7 @@ function SearchBox({ full }: { full: boolean }) {
           dispatch({ type: 'search', query: '' })
           search.current?.focus()
         }}><X size={15} /></button>
-      ) : <kbd>/</kbd>}
+      ) : <kbd>{searchKey}</kbd>}
       {show && (
         <div className="chem-choices" role="listbox" id={list} aria-label={t('chem.search')}>
           {matches.map((element) =>
@@ -148,7 +153,7 @@ export function PeriodicTablePanel({ api }: IDockviewPanelProps) {
           <Legend />
           <SearchBox full />
           <PeriodicGrid />
-          <p className="periodic-help">{t('chem.keyboard')}</p>
+          <p className="periodic-help">{t('chem.keyboard', { keys: searchKey })}</p>
         </div>
         {!sideDetails && <aside className="periodic-inspector"><TableDetails full /></aside>}
       </div>

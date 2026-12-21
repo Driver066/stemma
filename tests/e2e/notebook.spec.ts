@@ -81,6 +81,23 @@ test('shows the cells of a notebook, with math and the outputs it was saved with
   await expect(page.locator('.nb-kernel-state')).toHaveText('Starts when a cell runs')
 })
 
+test('marks saved output on edit, keeps it intact on disk and removes the warning on undo', async () => {
+  await openNotebook()
+  const old = cell('old')
+  const warning = old.locator('.nb-output-warning')
+  await expect(warning).toHaveCount(0)
+  await old.locator('.cm-line').last().click()
+  await page.keyboard.press('End')
+  await page.keyboard.insertText(' # edited')
+  await expect(warning).toContainText('before your edit')
+  await expect(old.locator('.nb-stream')).toHaveText('from before')
+  await expect.poll(async () => (await stored()).cells[1], { timeout: 10_000 })
+    .toEqual({ ...NOTEBOOK.cells[1], source: ['g = 9.8\n', 'print("from before") # edited'] })
+  await page.keyboard.press(`${modifier}+z`)
+  await expect(warning).toHaveCount(0)
+  await expect(old.locator('.nb-stream')).toHaveText('from before')
+})
+
 test('runs cells in a kernel and saves their outputs as Jupyter does', async () => {
   test.skip(!python, 'no Python with Jupyter is installed')
   test.setTimeout(120_000)
@@ -283,8 +300,14 @@ test('shows what a thread prints after its cell is done, and restarts while a ce
   await page.keyboard.press(`${modifier}+Enter`)
   const field = cell('calc').getByRole('textbox', { name: 'Input for the running cell' })
   await expect(field).toBeVisible()
+  // Restart before the next queued cell can execute. Its old result should survive.
+  await cell('old').locator('.nb-run').click()
+  await expect(cell('old')).toHaveAttribute('data-run', 'queued')
+  await expect(cell('old').locator('.nb-stream')).toHaveText('from before')
   await page.locator('.nb-toolbar').getByRole('button', { name: 'Restart' }).click()
   await expect(field).toHaveCount(0)
+  await expect(cell('old').locator('.nb-count')).toHaveText('[7]')
+  await expect(cell('old').locator('.nb-stream')).toHaveText('from before')
   await expect(cell('calc').locator('.nb-count')).not.toHaveText('[*]')
   await expect(page.locator('.nb-kernel-state')).toHaveText('Idle', { timeout: 60_000 })
 })
@@ -303,6 +326,28 @@ test('stops running the rest of the notebook at an error', async () => {
   await expect(page.locator('.nb-kernel-state')).toHaveText('Idle')
   await expect(cell('calc').locator('.nb-count')).toHaveText('[ ]')
   await expect(cell('calc').locator('.nb-output')).toHaveCount(0)
+})
+
+test('keeps old output and its warning when Run Up to This Cell stops at an earlier error', async () => {
+  test.skip(!python, 'no Python with Jupyter is installed')
+  test.setTimeout(120_000)
+  await openNotebook()
+  await page.locator('.nb-toolbar').getByRole('button', { name: 'Run all' }).click()
+  const result = cell('calc')
+  await expect(result.locator('.nb-count')).toHaveText('[2]', { timeout: 60_000 })
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-save-state', 'saved', { timeout: 10_000 })
+  const saved = (await stored()).cells[2]
+  await cell('old').locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+a`)
+  await page.keyboard.insertText('1 / 0')
+  const warning = result.locator('.nb-output-warning')
+  await warning.getByRole('button', { name: 'Run Up to This Cell' }).click()
+  await expect(cell('old').locator('.nb-error')).toContainText('ZeroDivisionError')
+  await expect(result.locator('.nb-count')).toHaveText('[2]')
+  await expect(warning).toBeVisible()
+  await expect(result.locator('.nb-stream')).toHaveText('falls 19.6')
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-save-state', 'saved', { timeout: 10_000 })
+  expect((await stored()).cells[2]).toEqual(saved)
 })
 
 test('shows the colors a program prints, and errors in the colors of IPython', async () => {
@@ -347,9 +392,10 @@ test('says how to get Jupyter when the Python of the settings lacks it', async (
   await openNotebook()
   await page.evaluate((pythonPath) => window.stemma.settings.update({ pythonPath }), bare)
   await expect.poll(async () => (await storedSettings()).pythonPath).toBe(bare)
-  await cell('calc').locator('.cm-content').click()
-  await page.keyboard.press(`${modifier}+Enter`)
+  await page.locator('.nb-toolbar').getByRole('button', { name: 'Run all' }).click()
   await expect(page.locator('.nb-failure')).toContainText('cannot run notebooks', { timeout: 30_000 })
+  await expect(cell('old').locator('.nb-count')).toHaveText('[7]')
+  await expect(cell('old').locator('.nb-stream')).toHaveText('from before')
   await expect(page.locator('.nb-failure')).toContainText('-m pip install ipykernel jupyter_client')
   await expect(cell('calc').locator('.nb-count')).toHaveText('[ ]')
   await expect(page.locator('.nb-kernel-state')).toHaveText('Starts when a cell runs')
@@ -450,6 +496,15 @@ test('the Jupyter menu runs up to the selected cell, and restarts and runs every
   await menu('lang:nb:run-below')
   await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6')
   await expect(cell('calc').locator('.nb-count')).toHaveText('[2]')
+
+  // Rerunning the assignment leaves the old result visible until the user reruns through it.
+  await cell('old').locator('.nb-run').click()
+  const warning = cell('calc').locator('.nb-output-warning')
+  await expect(warning).toContainText('A cell above ran later')
+  await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6')
+  await warning.getByRole('button', { name: 'Run Up to This Cell' }).click()
+  await expect(cell('calc').locator('.nb-count')).toHaveText('[5]')
+  await expect(page.locator('.nb-output-warning')).toHaveCount(0)
 
   // Restart and run all: the counts start again at 1.
   await menu('lang:nb:restart-run-all')

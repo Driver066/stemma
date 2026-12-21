@@ -88,7 +88,14 @@ button.chem-link:hover, button.chem-destination:hover { text-decoration: underli
   outline: none;
 }
 .chem-search::-webkit-search-cancel-button { display: none; }
-.chem-search-box kbd { border: 1px solid var(--border); padding: 1px 5px; border-radius: 4px; }
+.chem-search-box kbd {
+  border: 1px solid var(--border);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+}
 .chem-search-box button { padding: 3px; }
 .chem-search-box button:hover { background: var(--hover); }
 
@@ -377,17 +384,15 @@ button.chem-pin:is(:hover, [aria-pressed=true]), .chem-actions button:hover {
   color: var(--accent);
 }
 .chem-hint { font-size: 12.5px; line-height: 1.6; margin: 10px 0; color: var(--text-muted); }
-.chem-suggestions {
+.chem-pin-hint {
   grid-area: 2 / 1 / 3 / -1;
+  text-wrap: balance;
   padding: 9px;
   background: var(--selection);
   border-radius: 6px;
   font-size: 12.5px;
   line-height: 1.6;
 }
-.chem-suggestions > div { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
-.chem-suggestions button { padding: 3px 8px; background: var(--surface); }
-.chem-suggestions button:hover { color: var(--accent); }
 .element-head { display: flex; align-items: center; gap: 13px; margin-bottom: 17px; }
 .element-head h3 { display: flex; flex-wrap: wrap; align-items: baseline; font-size: 20px; margin-bottom: 3px; gap: 7px; }
 .element-head h3 small { color: var(--text-muted); font-size: 14px; font-weight: 450; }
@@ -492,7 +497,7 @@ button.chem-destination { padding: 1px 0; max-width: 100%; }
 @container inspector (width < 245px) {
   .element-details { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   button.chem-pin { grid-area: 2 / 1; justify-self: start; }
-  .chem-suggestions { grid-row: 3; }
+  .chem-pin-hint { grid-row: 3; }
   .element-head, .molar-mass-parts button { flex-wrap: wrap; }
   .element-stats { grid-template-columns: 1fr; }
   .element-stats div + div { border: none; padding: 0; }

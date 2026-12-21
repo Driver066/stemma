@@ -18,7 +18,7 @@ export function Field({ name, value, min, max, step, unit, onChange }: {
   name: string; value: number; min: number; max: number; step: number; unit: string; onChange: (next: number) => void
 }) {
   const [draft, setDraft] = useState<string | null>(null)
-  return <label className="lab-field">{name}
+  return <label className="lab-parameter">{name}
     <input type="number" aria-label={name} min={min} max={max} step={step} value={draft ?? value}
       onChange={e => setDraft(e.currentTarget.value)}
       onKeyDown={e => {

@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { calculate, equationLatex } from '../../src/shared/calculator'
-import { EXERCISE_EVENTS, LINK_EVENTS, exerciseDone, findExercises } from '../../src/shared/exercises'
+import { EXERCISE_EVENTS, LINK_EVENTS, RUN_EVENTS, exerciseDone, findExercises } from '../../src/shared/exercises'
 import type { Exercise, ExerciseFacts } from '../../src/shared/exercises'
 import { blocksOf, lineOfSubpath } from '../../src/shared/links'
 import { plotSourceFromMath } from '../../src/shared/plot/fromMath'
@@ -16,6 +16,12 @@ import { titration } from '../../src/shared/lab/titration'
 import { initial, writeLab } from '../../src/shared/lab/session'
 import type { Setup } from '../../src/shared/lab/session'
 import { labMarkdown } from '../../src/shared/lab/report'
+import { rolling, rollingRace } from '../../src/shared/lab/rolling'
+import { projectile, projectileFlight } from '../../src/shared/lab/projectile'
+import { field } from '../../src/shared/lab/field'
+import { induction } from '../../src/shared/lab/induction'
+import { standing } from '../../src/shared/lab/standing'
+import { photoelectric } from '../../src/shared/lab/photoelectric'
 import { createTranslator } from '../../src/shared/i18n'
 
 /**
@@ -80,6 +86,17 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     return { note, text, exercises, check }
   }
 
+  it('waits for the requested program, input or error location in running-code exercises', async () => {
+    const { check } = await practice('08')
+    const commands = ['greet.py', 'error_demo.py', 'primes.c', 'stats.cpp'].map((file) => ({ id: 'run', file }))
+    for (const index of [0, 1, 3, 4]) expect(check(index, { commands })).toBe(false)
+    expect(check(0, { events: ['run:with-input greet.py'] })).toBe(true)
+    expect(check(1, { events: ['run:location error_demo.py'] })).toBe(true)
+    expect(check(3, { events: ['run:success primes.c'] })).toBe(true)
+    expect(check(4, { events: ['run:success stats.cpp', 'run:with-input greet.py'] })).toBe(false)
+    expect(check(4, { events: ['run:with-input stats.cpp'] })).toBe(true)
+  })
+
   it('recognizes actual lab records and the exported readings', async () => {
     const { check } = await practice('31')
     const circuit = preset('simple')
@@ -116,6 +133,35 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
       expect(check(i, {}, writeLab({ setup: correct, records: [setup] }))).toBe(false)
       expect(check(i, {}, writeLab({ setup, records: [correct] }))).toBe(true)
       expect(check(i, {}, writeLab({ setup, records: [setup, correct] }))).toBe(true)
+    }
+  })
+
+  it('requires a pair of recorded trials for each comparison in motion, fields and waves', async () => {
+    const { check, exercises } = await practice('33')
+    function launch(angle: number) {
+      const shot = { ...projectile, angle, height: 0 }
+      return { ...shot, time: projectileFlight(shot).duration }
+    }
+    function race(muS: number) {
+      const run = { ...rolling, muS }
+      return { ...run, time: rollingRace(run).duration }
+    }
+    const frame = { ...induction, scene: 'frame' as const, x: 0 }
+    const pairs: [Setup, Setup][] = [
+      [launch(30), launch(60)],
+      [race(0.4), race(0.2)],
+      [field, { ...field, qb: 1 }],
+      [frame, { ...frame, open: true }],
+      [{ ...standing, frequency: 5 }, { ...standing, free: true, frequency: 2.5 }],
+      [photoelectric, { ...photoelectric, power: 20 }]
+    ]
+    expect(exercises).toHaveLength(pairs.length)
+    for (const [i, [a, b]] of pairs.entries()) {
+      // Editing an apparatus, or duplicating one reading, cannot fill the other slot.
+      expect(check(i, {}, writeLab({ setup: a, records: [b, b] }))).toBe(false)
+      expect(check(i, {}, writeLab({ setup: b, records: [a, a] }))).toBe(false)
+      expect(check(i, {}, writeLab({ setup: b, records: [a, b] }))).toBe(true)
+      expect(check(i, {}, writeLab({ setup: a, records: [b, b, a] }))).toBe(true)
     }
   })
 
@@ -417,8 +463,8 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
             expect(known, `${where}: ${check.command}`).toBe(true)
           }
           if (check.kind === 'event') {
-            const link = LINK_EVENTS.find((name) => check.name.startsWith(`${name} `))
-            if (link) expect(files, where).toContain(check.name.slice(link.length + 1))
+            const target = [...LINK_EVENTS, ...RUN_EVENTS].find((name) => check.name.startsWith(`${name} `))
+            if (target) expect(files, where).toContain(check.name.slice(target.length + 1))
             else expect(EXERCISE_EVENTS, where).toContain(check.name)
           }
           if (check.kind === 'setting' || check.kind === 'setting-has') expect(settings.has(check.key), `${where}: ${check.key}`).toBe(true)

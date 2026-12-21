@@ -62,7 +62,7 @@ Click the bell at the right end of the status bar to review the last 30 notifica
 
 When you cannot remember which menu has a command or what its keys are, press Cmd/Ctrl+Shift+P (or View > Command Palette…) and type its name.
 
-- What it finds: every command of the menu bar that can be chosen now (also the Python, Java, C++, Markdown or LaTeX menu of the file in front, the recent folders, every sidebar tab and draft), the pages of the settings, and every section of this manual.
+- You can search for menu commands, settings pages and sections of this manual. Commands include those in the current file's Python, Java, C, C++, Jupyter, Markdown or LaTeX menu, as well as recent folders, sidebar tabs and drafts.
 - How it searches: best first, a name equal to what you typed, then one that starts with it, one with a word that starts with it, and one that contains it. You can type just the first letters of the words (`wkout` finds Work Out Result). With the interface in Chinese, names also match the first letters of their pinyin, or the whole syllables. With words separated by spaces, each has to match, either the name or the menus above it: `symbolic simp` finds Edit > Symbolic Math > Simplify.
 - Each row shows the menus it is under and, if it has some, its keys, so you pick them up as you go.
 - Arrow keys choose, Return runs, Esc closes. With nothing typed, the commands you used last come first.

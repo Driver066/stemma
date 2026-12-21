@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { describe, expect, test } from 'vitest'
 import {
@@ -14,7 +15,7 @@ import {
   splitElectrons
 } from '../../src/shared/chemistry/electrons'
 import type { Electrons, PlacedAtom } from '../../src/shared/chemistry/electrons'
-import { drawElectrons, findMarker, ketStructure, placeAtoms, withMarker } from '../../src/shared/chemistry/electronPicture'
+import { drawElectrons, findMarker, ketStructure, pictureMarker, placeAtoms, withMarker } from '../../src/shared/chemistry/electronPicture'
 
 const count = (label: string, bondOrders: number, hydrogens = 0, charge = 0, unpaired = 0): number =>
   lonePairCount({ label, bondOrders, hydrogens, charge, unpaired })
@@ -180,10 +181,56 @@ describe('pictures', () => {
     render(data: string, options: unknown): string
   }>
 
+  function renderMarked(indigo: Awaited<ReturnType<typeof load>>, ket: Record<string, unknown>) {
+    const structure = ketStructure(ket)
+    const options = new indigo.MapStringString()
+    for (const [key, value] of Object.entries({ 'render-output-format': 'svg', 'bond-length': '32', 'bond-length-unit': 'px' }))
+      options.set(key, value)
+    const marker = pictureMarker(structure)
+    const svg = Buffer.from(indigo.render(JSON.stringify(withMarker(ket, marker)), options), 'base64').toString()
+    return { structure, marker, svg }
+  }
+
+  test('draws all pairs and arrows in the sandbox ChemDraw example without leaving a rectangle on the first carbon', async () => {
+    const indigo = await load()
+    const cdxml = readFileSync(new URL('../../sandbox/en/19 Chemistry/SN2 (ChemDraw).cdxml', import.meta.url), 'utf8')
+    const { structure: bare, electrons } = splitElectrons('sn2.cdxml', cdxml)
+    const ket = JSON.parse(indigo.convert(bare, 'ket', new indigo.MapStringString()))
+    const { structure, marker, svg } = renderMarked(indigo, ket)
+    const { atoms, bond } = placeAtoms(electrons!, structure)
+    const drawn = drawElectrons(svg, marker, atoms, bond, electrons!)!
+    const found = findMarker(svg, marker)!
+    expect(findMarker(drawn, marker)).toBeNull()
+    expect(drawn.match(/<circle /g)).toHaveLength(6)
+    expect(drawn.match(/<path d="M[^"]*Q/g)).toHaveLength(2)
+    // Indigo draws the 0.48-unit C–O bond at 32 px, with the upper pair 12 px above O.
+    const [cx, cy] = found.place(structure.atoms[0].at)
+    const dots = [...drawn.matchAll(/<circle cx="([\d.-]+)" cy="([\d.-]+)"/g)]
+    expect((Number(dots[0][1]) + Number(dots[1][1])) / 2 - cx).toBeCloseTo(32, 1)
+    expect(cy - Number(dots[0][2])).toBeCloseTo(12, 1)
+  })
+
+  test.each([
+    { bonds: [[0, 1], [1, 2], [2, 3]], unit: 4 / 3 },
+    { bonds: [], unit: 5 / 4 }
+  ])('tracks Indigo’s scale for unevenly spaced atoms with $bonds', async ({ bonds, unit }) => {
+    const indigo = await load()
+    const ket = {
+      root: { nodes: [{ $ref: 'mol0' }] },
+      mol0: {
+        type: 'molecule',
+        atoms: [0, 1, 2, 4].map((x) => ({ label: 'C', location: [x, 0, 0] })),
+        bonds: bonds.map((atoms) => ({ type: 1, atoms }))
+      }
+    }
+    const { svg, marker } = renderMarked(indigo, ket)
+    expect(findMarker(svg, marker)?.scale).toBeCloseTo(32 / unit)
+  })
+
   test('draws the electrons where the atoms are in Indigo’s picture', async () => {
     const indigo = await load()
     const ket = JSON.parse(indigo.convert('CC(=O)[O-]', 'ket', new indigo.MapStringString())) as Record<string, unknown>
-    const structure = ketStructure(ket)
+    const { structure, marker, svg } = renderMarked(indigo, ket)
     expect(structure.atoms.map((atom) => atom.label)).toEqual(['C', 'C', 'O', 'O'])
     const oxygen = structure.atoms[3].at
     const electrons: Electrons = {
@@ -196,15 +243,10 @@ describe('pictures', () => {
     }
     const { atoms, bond } = placeAtoms(electrons, structure)
     expect(atoms[0]?.labelled).toBe(true)
-    const options = new indigo.MapStringString()
-    for (const [key, value] of Object.entries({ 'render-output-format': 'svg', 'bond-length': '32', 'bond-length-unit': 'px' }))
-      options.set(key, value)
-    const marker = structure.atoms[0].at
-    const svg = Buffer.from(indigo.render(JSON.stringify(withMarker(ket, marker)), options), 'base64').toString()
     const found = findMarker(svg, marker)!
     expect(found.scale).toBeCloseTo(32)
-    expect(findMarker(found.svg, marker)).toBeNull()
-    const drawn = drawElectrons(svg, marker, atoms, bond, electrons)
+    expect(drawElectrons(found.svg, marker, atoms, bond, electrons)).toBeNull()
+    const drawn = drawElectrons(svg, marker, atoms, bond, electrons)!
     const dots = [...drawn.matchAll(/<circle cx="([\d.-]+)" cy="([\d.-]+)"/g)].map((m) => [Number(m[1]), Number(m[2])])
     expect(dots).toHaveLength(2)
     // To the right of the oxygen, one above the other.

@@ -274,6 +274,7 @@ export interface RunContext {
     notFound(language: RunLanguage, command: string): string
     compiling: string
     checkPassed: string
+    missingDefinition: string
     tooMuchOutput: string
     packageMismatch?(path: string): string
     failedToStart(message: string): string
@@ -289,6 +290,10 @@ interface ActiveRun {
   /** The window that started it. */
   owner: number | null
   child: ChildProcess | null
+  /** Input belongs to this run, including while finding tools or compiling. */
+  pendingInput: string[]
+  inputEnded: boolean
+  writeInput?: (text: string | null) => void
   stopped: boolean
   /** Stops the run and resolves when it is over. */
   stop(): Promise<void>
@@ -361,6 +366,8 @@ async function begin(request: RunRequest, context: RunContext): Promise<number> 
     root: context.root,
     owner,
     child: null,
+    pendingInput: [],
+    inputEnded: request.action !== 'run',
     stopped: false,
     stop: () => {
       run.stopped = true
@@ -400,10 +407,11 @@ export function stopRunsOf(owner: number): void {
 
 /** Sends text to what the running program reads. Null ends its input. */
 export function sendInput(id: number, text: string | null): void {
-  const stdin = runWithId(id)?.child?.stdin
-  if (!stdin || stdin.destroyed) return
-  if (text === null) stdin.end()
-  else stdin.write(text)
+  const run = runWithId(id)
+  if (!run || run.stopped || run.inputEnded) return
+  if (text === null) run.inputEnded = true
+  if (run.writeInput) run.writeInput(text)
+  else if (text !== null) run.pendingInput.push(text)
 }
 
 async function execute(run: ActiveRun, request: RunRequest, context: RunContext): Promise<void> {
@@ -495,7 +503,11 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
         await fs.writeFile(args, javacArguments(step.args), 'utf8')
         actual = { command: step.command, args: ['-J-Dfile.encoding=UTF-8', '-J-Dstderr.encoding=UTF-8', '@' + args] }
       }
-      code = await spawnStep(run, actual, { cwd, env, rewrite, interactive: last && action === 'run' }, context)
+      code = await spawnStep(run, actual, {
+        cwd, env, rewrite,
+        interactive: last && action === 'run',
+        linkingFile: !last && source.kind === 'file' && (language === 'c' || language === 'cpp')
+      }, context)
       if (code !== 0) break
     }
     if (action === 'check' && code === 0 && !run.stopped) {
@@ -552,6 +564,11 @@ export function pathRewriter(
   }
 }
 
+/** GCC, LLVM (including Apple ld) and Windows linkers report a missing definition differently. */
+export function missingDefinition(message: string): boolean {
+  return /undefined reference to|undefined symbols?(?: for architecture|:)|unresolved external symbol|LNK(?:2001|2019)\b|未定义的引用|无法解析的外部符号/i.test(message)
+}
+
 function spawnStep(
   run: ActiveRun,
   step: Step,
@@ -560,6 +577,7 @@ function spawnStep(
     env: NodeJS.ProcessEnv
     rewrite: (text: string) => string
     interactive: boolean
+    linkingFile: boolean
   },
   context: RunContext
 ): Promise<number | null> {
@@ -578,6 +596,8 @@ function spawnStep(
 
     let sent = 0
     let warned = false
+    let diagnostic = ''
+    let missing = false
     const pending: { stream: 'stdout' | 'stderr'; text: string }[] = []
     let timer: ReturnType<typeof setTimeout> | null = null
     const flush = (): void => {
@@ -598,6 +618,12 @@ function spawnStep(
       const room = OUTPUT_LIMIT - sent
       const part = text.length > room ? text.slice(0, room) : text
       sent += part.length
+      if (options.linkingFile && stream === 'stderr' && !missing) {
+        // A diagnostic can span two reads of stderr.
+        diagnostic += part
+        missing = missingDefinition(diagnostic)
+        diagnostic = diagnostic.slice(-80)
+      }
       const last = pending[pending.length - 1]
       if (last && last.stream === stream) last.text += part
       else pending.push({ stream, text: part })
@@ -608,7 +634,26 @@ function spawnStep(
     child.stdout?.on('data', (chunk: Buffer) => take('stdout', out.write(chunk)))
     child.stderr?.on('data', (chunk: Buffer) => take('stderr', err.write(chunk)))
     // A program that stops reading its input must not bring Stemma down.
-    child.stdin?.on('error', () => undefined)
+    const stdin = child.stdin
+    if (options.interactive && stdin) {
+      stdin.on('error', () => undefined)
+      child.once('spawn', () => {
+        if (run.stopped) return
+        // Only the final step gets a pipe. Echo what made it into that pipe,
+        // never text queued for a program that failed to compile or start.
+        run.writeInput = (text) => {
+          if (!stdin.writable) return
+          if (text === null) stdin.end()
+          else stdin.write(text, (error) => {
+            if (!error) send({ kind: 'input', id, text })
+          })
+        }
+        for (const text of run.pendingInput) run.writeInput(text)
+        run.pendingInput = []
+        if (run.inputEnded) run.writeInput(null)
+        send({ kind: 'ready', id })
+      })
+    }
 
     let settled = false
     const finish = (code: number | null): void => {
@@ -618,6 +663,9 @@ function spawnStep(
       take('stderr', err.end())
       if (timer) clearTimeout(timer)
       flush()
+      if (missing && code && !run.stopped) {
+        send({ kind: 'note', id, text: messages.missingDefinition, tone: 'info' })
+      }
       if (run.child === child) run.child = null
       resolve(code)
     }
