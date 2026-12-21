@@ -262,7 +262,7 @@ export function sendToServer(owner: number, language: ServerLanguage, body: stri
       if (!root) return
       const uri = server.session.documents.folder(root)
       message.params.rootUri = uri
-      server.session.folders.add(uri)
+      server.session.folders.set(uri, 'assignment')
       capabilities.workspace = { workspaceFolders: true }
       // Request complete edits for both real files and the lightweight embedded editor.
       const text = capabilities.textDocument as { completion?: { completionList?: object } } | undefined
@@ -284,8 +284,8 @@ export function sendToServer(owner: number, language: ServerLanguage, body: stri
     const uri = server.session.documents.folder(root)
     server.session.documents.open(root, doc.uri, doc.text)
     if (!server.session.folders.has(uri)) {
-      server.session.folders.add(uri)
-      const name = 'assignment-' + server.session.folders.size
+      const name = 'assignment-' + ++server.session.nextFolder
+      server.session.folders.set(uri, name)
       write(server, { jsonrpc: '2.0', method: 'workspace/didChangeWorkspaceFolders', params: { event: { added: [{ uri, name }], removed: [] } } })
     }
   }
@@ -303,8 +303,17 @@ export function sendToServer(owner: number, language: ServerLanguage, body: stri
   }
   const doc = message.params?.textDocument
   if (server.session && typeof doc?.uri === 'string') {
-    doc.uri = server.session.documents.translate(doc.uri)
+    const original = doc.uri
+    doc.uri = server.session.documents.translate(original)
     write(server, message)
+    if (message.method === 'textDocument/didClose') {
+      const uri = server.session.documents.close(original)
+      if (!uri) return
+      const name = server.session.folders.get(uri)
+      if (!name) return
+      server.session.folders.delete(uri)
+      write(server, { jsonrpc: '2.0', method: 'workspace/didChangeWorkspaceFolders', params: { event: { added: [], removed: [{ uri, name }] } } })
+    }
   } else write(server, body)
 }
 
