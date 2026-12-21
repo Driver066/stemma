@@ -64,6 +64,8 @@ test('finds commands of the menus with their keys, and runs the one chosen', asy
 })
 
 test('gives the keyboard back to the editor before a command for it runs', async () => {
+  // A cold Electron launch on Windows can take most of the default test budget.
+  test.setTimeout(60_000)
   await fs.writeFile(path.join(workspace, 'work.md'), 'Sum: $2 \\cdot 3 + 4 =$')
   await treeItem('work.md').click()
   const content = editor('work.md').locator('.cm-content')
@@ -72,8 +74,9 @@ test('gives the keyboard back to the editor before a command for it runs', async
   await page.keyboard.press('ArrowLeft')
   await openPalette()
   await input().fill('work out')
+  await expect(palette().getByRole('option').first()).toContainText('Work Out Result')
   await input().press('Enter')
-  await expect.poll(() => readFile('work.md')).toBe('Sum: $2 \\cdot 3 + 4 = 10$')
+  await expect.poll(() => readFile('work.md'), { timeout: 15_000 }).toBe('Sum: $2 \\cdot 3 + 4 = 10$')
 })
 
 test('opens the manual at a section', async () => {
