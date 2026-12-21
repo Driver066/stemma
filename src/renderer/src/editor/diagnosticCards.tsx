@@ -6,6 +6,7 @@ import type { ChemFinding } from '../../../shared/chemistry/check'
 import type { SpellFinding } from '../../../shared/spell/prose'
 import { t } from '../i18n'
 import { formulaHtml } from './formulaHtml'
+import { fitHoverSection } from './hoverLayout'
 
 /** Kept alongside the plain diagnostic, so copying a mark into a table cell
  * preserves the presentation without binding the action to the wrong view. */
@@ -100,6 +101,14 @@ export function DiagnosticCard({ mark, context, apply, select }: Props) {
   const visible = spellFinding && !expanded ? primary.slice(0, FIRST_SUGGESTIONS) : primary
   const tone = spellFinding ? (spellFinding.kind === 'spelling' ? 'spelling' : 'grammar') : mark.severity
 
+  // Keep the row under the pointer even if later suggestions wrap or there
+  // are more than four. Scroll the existing list without resizing the hover.
+  function showMore(button: HTMLButtonElement): void {
+    const list = button.closest<HTMLElement>('.cm-tooltip-lint')
+    if (list) fitHoverSection(list)
+    setExpanded(true)
+  }
+
   return (
     <span className="check-card" data-tone={tone} onMouseDown={(event) => event.preventDefault()}>
       <span className="check-head">
@@ -142,7 +151,7 @@ export function DiagnosticCard({ mark, context, apply, select }: Props) {
               type="button" className="check-more"
               onPointerMove={(event) => select(event.currentTarget)}
               onPointerLeave={(event) => event.currentTarget.removeAttribute('data-current')}
-              onClick={() => setExpanded(true)}
+              onClick={(event) => showMore(event.currentTarget)}
             >
               {t('spell.more')} <ChevronDown size={14} aria-hidden="true" />
             </button>

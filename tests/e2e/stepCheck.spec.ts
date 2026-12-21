@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { chooseFromNextMenu, editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -106,6 +106,27 @@ test('paints inline checks on the typeset math and explains them before editing'
   expect(hint.tint).toBe('rgba(0, 0, 0, 0)')
   expect(error.tint).not.toEqual(hint.tint)
   expect(warning.tint).not.toEqual(hint.tint)
+})
+
+test('keeps the last counterexample reachable when a formula has several incorrect steps', async () => {
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1000, 640))
+  await openNote('\n'.repeat(20) + '$A = t = 2t = 3t = 4t = 5t = 6t$\n\nlast line' + '\n'.repeat(20))
+  await expect(flagged()).toBeVisible()
+  // A formula near the middle leaves less room on either side than the
+  // card's usual maximum height. The list must fit inside the shorter host.
+  await flagged().evaluate((el) => {
+    el.closest('.cm-scroller')!.scrollTop += el.getBoundingClientRect().top - window.innerHeight / 2
+  })
+  await flagged().locator('.katex-html > .katex-base').first().hover()
+  const card = panel().locator('.cm-tooltip-hover')
+  const list = card.locator('.cm-tooltip-lint')
+  await expect(list.locator('.check-example')).toHaveCount(4)
+  // CodeMirror mounts the examples off screen before fitting the card to the viewport.
+  await expect(card).toBeInViewport()
+  const before = await card.boundingBox()
+  await list.evaluate((el) => { el.scrollTop = el.scrollHeight })
+  await expect(list.locator('.check-example').last()).toBeInViewport({ ratio: 1 })
+  expect(await card.boundingBox()).toEqual(before)
 })
 
 test('says why a step is wrong, and leaves it alone when told to', async () => {

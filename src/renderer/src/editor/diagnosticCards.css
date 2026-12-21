@@ -1,5 +1,9 @@
 /* CodeMirror groups everything under the pointer into a single popover. */
 .cm-editor .cm-tooltip:has(.check-card) {
+  /* CodeMirror can shorten the host when neither side fits. Let the
+     scrolling list shrink with it so its last item stays reachable. */
+  display: flex;
+  flex-direction: column;
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border-strong);
@@ -10,6 +14,12 @@
 
 .cm-editor .cm-tooltip-hover:has(.check-pointer).cm-tooltip-above { translate: 0 -6px; }
 .cm-editor .cm-tooltip-hover:has(.check-pointer).cm-tooltip-below { translate: 0 6px; }
+/* Keep the warning next to the mark when documentation joins it. */
+.cm-editor .cm-tooltip-above:has(.check-card) > .cm-lsp-hover-tooltip {
+  order: -1;
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
+}
 .cm-editor .cm-tooltip .check-pointer { left: 9px; }
 .cm-editor .cm-tooltip-above:has(.check-card) .cm-tooltip-arrow::before { border-top-color: var(--border-strong); }
 .cm-editor .cm-tooltip-above:has(.check-card) .cm-tooltip-arrow::after { border-top-color: var(--surface); }
@@ -20,9 +30,11 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: min(55vh, 28rem, var(--check-room, 100vh));
+  max-height: min(55vh, 28rem, var(--hover-room, 100vh));
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-radius: inherit;
 }
 
 .cm-tooltip-lint .cm-diagnostic:has(.check-card) {
@@ -105,6 +117,8 @@
   gap: 15px;
 }
 .cm-editor .check-card button.check-more { justify-content: center; gap: 4px; }
+/* More suggestions occupies the same row as the first additional choice. */
+.cm-editor .check-choices[data-multiple='true'] button:nth-child(4) { min-height: 35px; }
 .cm-editor .check-card button[data-current] { background: color-mix(in srgb, #4095ff 14%, var(--surface)); }
 .cm-editor .check-choices[data-multiple='true'] .check-choice + .check-choice {
   border-top: 1px solid var(--border);
@@ -132,7 +146,6 @@
 .cm-tooltip-hover .cm-chem-masses summary { cursor: pointer; }
 /* Grow away from the formula so the disclosure stays under the pointer. */
 .cm-tooltip-above .cm-chem-masses { display: flex; flex-direction: column-reverse; }
-.cm-tooltip-hover .cm-tooltip-lint:has(.cm-chem-masses) { scrollbar-width: thin; border-radius: inherit; }
 .cm-tooltip-hover .cm-chem-masses .cm-chem-card { padding: 6px 0; color: var(--text); }
 .check-choices[data-multiple='true'] .check-preview { color: var(--text-muted); }
 .check-choices[data-multiple='true'] button:not([data-current], :focus-visible) mark {

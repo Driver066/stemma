@@ -107,6 +107,14 @@ test('previews alternatives in context and replaces just the chosen word by keyb
   await spelling().hover()
   const card = page.locator('.cm-tooltip-lint')
   await expect(card.locator('.check-preview')).toHaveText(['The mode fits.', 'The model fits.', 'The module fits.'])
+  await expect(card).toBeInViewport()
+  const box = await card.boundingBox()
+  for (const choice of await card.locator('.check-choice').all()) {
+    await choice.hover()
+    await expect(choice).toHaveAttribute('data-current', '')
+    expect(await card.boundingBox()).toEqual(box)
+  }
+  await card.locator('.check-head').hover()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await expect(card.locator('[data-current] mark')).toHaveText('model')
@@ -115,17 +123,36 @@ test('previews alternatives in context and replaces just the chosen word by keyb
   await expect(card).toHaveCount(0)
 })
 
-test('expands the remaining alternatives and applies the chosen one', async () => {
-  await fs.writeFile(path.join(workspace, 'essay.md'), 'It is very unique.\n\nlast line')
+test('replaces More suggestions with a choice under the pointer without moving the card', async () => {
+  await fs.writeFile(path.join(workspace, 'essay.md'), '\n'.repeat(24) + 'The modle fits.\nIt is very unique.\n\nlast line' + '\n'.repeat(24))
   await treeItem('essay.md').click()
   await panel().getByText('last line').click()
   await expect(grammar()).toHaveText(['very unique'], { timeout: 20_000 })
+  const card = panel().locator('.cm-tooltip-hover')
   await grammar().hover()
-  const card = page.locator('.cm-tooltip-lint')
   await expect(card.locator('.check-choice')).toHaveCount(3)
-  await card.getByRole('button', { name: 'More suggestions' }).click()
+  await expect(card).toBeInViewport()
+  // Give the original card just enough space above the phrase. A taller
+  // replacement used to flip it below and expose the previous line.
+  const height = (await card.boundingBox())!.height
+  await page.mouse.move(5, 5)
+  await expect(card).toHaveCount(0)
+  await grammar().evaluate((el, height) => {
+    const top = document.querySelector('.title-bar')?.getBoundingClientRect().bottom ?? 0
+    el.closest('.cm-scroller')!.scrollTop += el.getBoundingClientRect().top - top - height - 7
+  }, height)
+  await grammar().hover()
+  await expect(card).toHaveClass(/cm-tooltip-above/)
+  const before = await card.boundingBox()
+  const more = (await card.getByRole('button', { name: 'More suggestions' }).boundingBox())!
+  const x = more.x + more.width / 2, y = more.y + more.height / 2
+  await page.mouse.click(x, y)
   await expect(card.locator('.check-choice')).toHaveCount(4)
-  await card.getByRole('button', { name: 'Replace with “unique”', exact: true }).click()
+  expect(await card.boundingBox()).toEqual(before)
+  await page.mouse.move(x + 1, y)
+  await expect(card.getByRole('button', { name: 'Replace with “unique”', exact: true })).toHaveAttribute('data-current', '')
+  await page.mouse.click(x + 1, y)
+  await expect(panel()).toContainText('The modle fits.')
   await expect(panel()).toContainText('It is unique.')
 })
 
