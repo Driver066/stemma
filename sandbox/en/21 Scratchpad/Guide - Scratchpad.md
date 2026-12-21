@@ -31,6 +31,11 @@ The drafts are the tabs after the thin line in the right sidebar, for what you u
 > 2. Press the save button, left of the bin, to save the draft as a file: code as `.ipynb`, or `.py`, `.cpp` or `.c`; a structure as `.ket`. A file saved in this folder opens in a tab.
 > 3. Click the bin once: it fills red and says "Click again to clear". Only a second click within about a second clears the draft; otherwise the button goes back after a moment and the draft stays.
 
+> [!example] Try notification counts
+> 1. In an empty Calculator draft, type `42`, press Return and double-click the bin. Repeat while “Draft cleared” is still on screen. The card shows ×2 and its timer restarts.
+> 2. Wait for the card to disappear and repeat once. The new card starts at one, with no count shown.
+> 3. Click the bell in the status bar. If no other message came between them, the three clears appear together as ×3. Check the time of the last one, then click × on that row to remove it.
+
 > [!example] Arranging the sidebar tabs
 > 1. The left sidebar holds only the three tabs for finding your way: Files, Outline and Links. Formulas, Constants, Chemistry, Functions and the drafts are in the right sidebar, with a thin line between kinds.
 > 2. Drag the right sidebar's Calculator tab in front of Formulas: a blue line shows where it goes.

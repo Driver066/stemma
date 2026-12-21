@@ -2153,6 +2153,14 @@ body.resizing-sidebar * {
   border-top: 1px solid var(--border);
 }
 
+.notification-history time {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
 .notification-history header button {
   font-size: 12px;
   font-weight: 400;
