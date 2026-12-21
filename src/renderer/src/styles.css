@@ -3389,7 +3389,7 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 }
 
 .output-step {
-  color: var(--text-faint);
+  color: var(--text-muted);
 }
 
 .output-note {
@@ -3570,20 +3570,23 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   color: var(--accent);
 }
 
-.output-input-row input {
+.output-input-row textarea {
   flex: 1;
   min-width: 0;
-  height: 26px;
-  padding: 0 8px;
+  field-sizing: content;
+  resize: none;
+  min-height: 26px;
+  padding: 3px 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--chrome);
   color: var(--text);
   font: inherit;
   font-size: 12.5px;
+  line-height: 18px;
 }
 
-.output-input-row input:focus {
+.output-input-row textarea:focus {
   outline: none;
   border-color: var(--accent);
 }
@@ -4457,6 +4460,33 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   gap: 0.4em;
   color: var(--callout-color);
   font-weight: 600;
+}
+
+.nb-output-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 5px 0 0 2px;
+  padding-left: 6px;
+  border-left: 2px solid var(--icon-orange);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.nb-output-warning button {
+  padding: 2px 4px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.nb-output-warning button:hover {
+  background: var(--hover);
 }
 
 .nb-outputs {

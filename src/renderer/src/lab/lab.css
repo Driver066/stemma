@@ -16,7 +16,7 @@
   padding: 12px 14px;
   --lab-paper: color-mix(in srgb, var(--chrome) 58%, var(--surface));
 }
-.lab-heading, .lab-row, .lab-field, .lab-mixture label {
+.lab-heading, .lab-row, .lab-parameter, .lab-mixture label {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -26,7 +26,7 @@
 .lab-heading > svg { color: var(--accent); }
 .lab-heading strong { font-size: 15px; color: var(--text); font-weight: 600; }
 .lab-spacer { flex: 1; }
-.lab-guide, .lab-muted, .lab-field, .lab-mixture label { color: var(--text-muted); font-size: 12px; }
+.lab-guide, .lab-muted, .lab-parameter, .lab-mixture label { color: var(--text-muted); font-size: 12px; }
 .lab-guide { margin: 4px 0 10px; }
 .lab-guide summary { cursor: pointer; }
 .lab-guide[open] summary { margin-bottom: 5px; color: var(--accent); }
@@ -78,7 +78,7 @@ svg.lab-board { display: block; }
 .lab-arms > div { text-align: center; padding: 0 4px; }
 .lab-arms > div + div { border-left: 1px solid var(--border); }
 .lab-arms .lab-row { justify-content: center; }
-.lab-arms .lab-field input { width: 58px; }
+.lab-arms .lab-parameter input { width: 58px; }
 .lab-readout { margin: 8px 0 2px; }
 .lab-palette { gap: 5px; margin-bottom: 8px; }
 .lab-palette button { flex: 1; gap: 3px; padding-inline: 6px; }
@@ -124,7 +124,7 @@ svg.lab-board { display: block; }
 .lab-pin { fill: var(--surface); stroke: var(--icon-teal); stroke-width: 3px; cursor: move; touch-action: none; }
 .lab-pin:hover { stroke: var(--accent); }
 .lab-board-controls { margin-top: 7px; gap: 5px; }
-.lab-board-controls .lab-field input { width: 60px; }
+.lab-board-controls .lab-parameter input { width: 60px; }
 .lab-board-controls button { padding: 3px 6px; }
 .lab-resize { color: var(--text-muted); cursor: nwse-resize; padding: 3px; touch-action: none; }
 .lab-resize svg { width: 18px; height: 18px; display: block; }

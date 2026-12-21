@@ -62,8 +62,36 @@ export function ketStructure(ket: Record<string, unknown>): KetStructure {
 const MARK_W = 0.0123
 const MARK_H = 0.0317
 
-/** The KET document with the marker in it, at `at`. */
-export function withMarker(ket: Record<string, unknown>, at: Point): Record<string, unknown> {
+interface Marker {
+  at: Point
+  unit: number
+}
+
+/**
+ * Indigo divides all coordinates, including the rectangle's, by the mean
+ * bond length (or mean nearest-neighbour distance for unbonded atoms).
+ * This differs from the median used to match and space the electrons.
+ */
+export function pictureMarker({ atoms, bonds }: KetStructure): Marker {
+  const distance = (a: number, b: number): number =>
+    Math.hypot(atoms[a].at[0] - atoms[b].at[0], atoms[a].at[1] - atoms[b].at[1])
+  let unit = 1
+  if (bonds.length) {
+    unit = bonds.reduce((sum, [a, b]) => sum + distance(a, b), 0) / bonds.length
+  } else if (atoms.length > 1) {
+    let sum = 0
+    for (let a = 0; a < atoms.length; a++) {
+      let nearest = Infinity
+      for (let b = 0; b < atoms.length; b++) if (a !== b) nearest = Math.min(nearest, distance(a, b))
+      sum += nearest
+    }
+    unit = sum / atoms.length
+  }
+  return { at: atoms[0].at, unit: unit > 1e-6 ? unit : 1 }
+}
+
+/** Size the rectangle so its dimensions in Indigo's SVG stay constant. */
+export function withMarker(ket: Record<string, unknown>, { at, unit }: Marker): Record<string, unknown> {
   const root = (ket.root as { nodes?: unknown[] } | undefined) ?? { nodes: [] }
   return {
     ...ket,
@@ -77,7 +105,7 @@ export function withMarker(ket: Record<string, unknown>, at: Point): Record<stri
             mode: 'rectangle',
             pos: [
               { x: at[0], y: at[1], z: 0 },
-              { x: at[0] + MARK_W, y: at[1] + MARK_H, z: 0 }
+              { x: at[0] + MARK_W * unit, y: at[1] + MARK_H * unit, z: 0 }
             ]
           }
         }
@@ -87,7 +115,7 @@ export function withMarker(ket: Record<string, unknown>, at: Point): Record<stri
 }
 
 /** Where on the picture a point of the structure is, from the marker; and the picture without it. */
-export function findMarker(svg: string, at: Point): { svg: string; place(point: Point): Point; scale: number } | null {
+export function findMarker(svg: string, { at, unit }: Marker): { svg: string; place(point: Point): Point; scale: number } | null {
   for (const found of svg.matchAll(/<path\b[^>]*>/g)) {
     const element = found[0]
     const d = /\sd="([^"]*)"/.exec(element)?.[1]
@@ -102,13 +130,13 @@ export function findMarker(svg: string, at: Point): { svg: string; place(point: 
     if (Math.abs(width - MARK_W) > 0.002 || Math.abs(height - MARK_H) > 0.002) continue
     const [a, , , dScale, e, f] = matrix.split(/[\s,]+/).map(Number)
     if (![a, dScale, e, f].every(Number.isFinite) || a <= 0) continue
-    // Indigo's own units: x as given, y turned down, both moved alike.
-    const dx = Math.min(...xs) - at[0]
-    const dy = Math.max(...ys) + at[1]
+    // The marker starts at its lower left, with y turned down in the SVG.
+    const left = Math.min(...xs)
+    const bottom = Math.max(...ys)
     return {
       svg: svg.slice(0, found.index) + svg.slice((found.index ?? 0) + element.length),
-      place: ([x, y]) => [a * (x + dx) + e, dScale * (-y + dy) + f],
-      scale: a
+      place: ([x, y]) => [a * (left + (x - at[0]) / unit) + e, dScale * (bottom - (y - at[1]) / unit) + f],
+      scale: a / unit
     }
   }
   return null
@@ -134,9 +162,9 @@ export function placeAtoms(electrons: Electrons, structure: KetStructure): { ato
 }
 
 /** Indigo's SVG with the electrons drawn on it, made bigger where they reach past its edges. */
-export function drawElectrons(svg: string, marker: Point, atoms: (PlacedAtom | null)[], bond: number, electrons: Electrons): string {
+export function drawElectrons(svg: string, marker: Marker, atoms: (PlacedAtom | null)[], bond: number, electrons: Electrons): string | null {
   const found = findMarker(svg, marker)
-  if (!found) return svg
+  if (!found) return null
   const place = (p: Point): Point => found.place([p[0] * bond, p[1] * bond])
   const scale = found.scale * bond
   const drawn = electronsSvg(atoms, electrons.arrows, { place, scale, color: '#000', style: electrons.style })

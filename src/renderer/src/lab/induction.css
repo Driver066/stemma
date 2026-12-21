@@ -1,0 +1,25 @@
+.induction-board svg { display: block; min-width: 0; width: 100%; }
+.induction-graphs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.induction-trace, .lab .lab-inductor { cursor: ew-resize; touch-action: none; }
+.induction-options { gap: 6px 12px; margin-bottom: 8px; }
+.induction-options label { display: flex; align-items: center; font-size: 12px; }
+.induction-readings {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  color: var(--text-muted);
+  text-align: center;
+  margin: 10px 0;
+  font-size: 12px;
+  gap: 6px;
+}
+.induction-readings b { display: block; color: var(--text); font-size: 14px; }
+@container (max-width: 520px) {
+  .induction-graphs { grid-template-columns: 1fr; }
+  .induction-trace { max-width: 340px; margin: auto; }
+  .induction-readings { grid-template-columns: 1fr 1fr; }
+}

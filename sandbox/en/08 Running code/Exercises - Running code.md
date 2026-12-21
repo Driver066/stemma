@@ -2,20 +2,20 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 ## Running with one key
 
-> [!exercise] Run Python %%did run in greet.py%%
-> Open [[greet.py]] and click Run on the tab bar or press Cmd+Enter. In the output panel, enter your name and then your age as a whole number. Press Enter after each.
+> [!exercise] Read two lines in Python %%event run:with-input greet.py%%
+> Open [[greet.py]] and click Run on the tab bar or press Cmd+Enter. In the output panel, enter your name and then your age as a whole number. Try pasting the two lines together and pressing Enter once. The exercise completes when the program finishes successfully.
 
-> [!exercise] Go to the line of an error %%did run in error_demo.py%%
+> [!exercise] Follow an error to the source %%event run:location error_demo.py%%
 > Run [[error_demo.py]]: the file and line in the error can be clicked, and take you to that line.
 
 > [!exercise] Check without running %%did check in error_demo.py%%
 > In error_demo.py press F6 (or Cmd+Shift+Enter) to only check it.
 
-> [!exercise] Run C %%did run in primes.c%%
+> [!exercise] Run C %%event run:success primes.c%%
 > Run [[primes.c]] (linked with the math library).
 
-> [!exercise] Run C++ and type input %%did run in stats.cpp%%
-> Run [[stats.cpp]] and type a few numbers in the output panel.
+> [!exercise] Send numbers to a C++ program %%event run:with-input stats.cpp%%
+> Run [[stats.cpp]], type `3 1 2 3` and press Enter. If it is still compiling, the input waits for the program to start. The exercise completes on a successful exit. Check that the mean is 2 and the standard deviation is about 0.816497.
 
 > [!exercise] Stop a run %%did stop-run%%
 > Run greet.py again, don't answer, and press Shift+F5 to stop it.
@@ -30,6 +30,9 @@ for k in range(1, 4):
 
 > [!exercise] See which interpreter is used %%event settings:run%%
 > Press Cmd+, for the settings and look at the Pythons and C/C++ compilers listed under Run (no need to change them). The Python menu of the menu bar can switch interpreters too.
+
+> [!exercise] Start a C program %%file hello.c has int main(void)%% %%event run:success hello.c%%
+> Click below the comment in [[hello.c]], choose C > Insert Code > Program and press F5. Look for `Hello, world!` in the output.
 
 > [!exercise] Run a Java assignment %%did run in Main.java%%
 > With a JDK installed, open [[Main.java]], press F5 and enter 21. The helper in a second file returns 42. Run again with a negative number and click the Stats.java line in the exception.

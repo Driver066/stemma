@@ -40,7 +40,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Cmd+/ | 注释或取消注释，用于代码和 LaTeX |
 | Cmd+Opt+F | [专注模式](02-editing.md#专注模式)：开或关，其余文字变暗 |
 | Cmd+Opt+Shift+F | 切换专注范围：行、块、节 |
-| Opt+Shift+F | [格式化代码](11-running-code.md#格式化代码)：Python、Java、C++ 文件，或笔记里光标所在的代码块 |
+| Opt+Shift+F | [格式化](11-running-code.md#格式化代码) Python、Java、C 或 C++ 文件，或笔记里光标所在的代码块 |
 | Opt+拖动 | [选一列](02-editing.md#多光标和列选择)：每行一个光标，改矩阵的一列很方便 |
 | Cmd+Opt+Up / Cmd+Opt+Down | 在上一行 / 下一行加光标 |
 | Ctrl+Cmd+D（Windows 和 Linux：Alt+Shift+D） | [查词典](02-editing.md#查词典和同义词)：macOS 打开系统词典，其他系统显示 WordNet 释义卡片 |
@@ -75,7 +75,9 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | F12 或 Cmd+点击 | 跳到代码里名字的定义 |
 | Cmd+Shift+Space | 显示正在写的调用的参数 |
 
-「运行」菜单里 F5 和 F6 的名字跟着当前文件变：Python 是「运行文件」「检查语法」，Java 是「编译并运行」「仅编译」，C++ 是「编译并运行」「检查错误」，笔记是「运行这个代码块」，LaTeX 是「编译 PDF」。
+「运行」菜单会随当前文件变化。Python 的 F5 和 F6 是「运行文件」和「检查语法」，Java 是「编译并运行」和「仅编译」，C 和 C++ 是「编译并运行」和「检查错误」。在笔记里按 F5 运行当前代码块，在 LaTeX 里按 F5 编译 PDF。
+
+在[输出面板](11-running-code.md#给程序输入数据)里，Shift+Enter 换行，Enter 发送，Ctrl+D 结束输入。
 
 ## LaTeX
 
