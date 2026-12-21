@@ -1,10 +1,26 @@
 import type { NotebookCell } from '../../../shared/notebook'
+import type { KernelMessage } from '../../../shared/kernel'
 
 /** The source submitted to the kernel, even if edited while the cell was queued. */
 export interface CellRun {
   source: string
   /** Zero for saved cells. New runs keep increasing across kernel restarts. */
   sequence: number
+}
+
+/**
+ * Being queued doesn't mean the kernel will ever reach this cell. Its first
+ * execution event replaces the previous result, even if output arrives
+ * before the count. The kernel may report the count again with its reply.
+ */
+export function beginExecution(
+  runs: Map<string, CellRun>,
+  run: CellRun & { cell: string },
+  event: Extract<KernelMessage, { id: string | null }>
+): boolean {
+  if ((event.type === 'done' && event.status === 'aborted') || runs.get(run.cell) === run) return false
+  runs.set(run.cell, run)
+  return true
 }
 
 /** nbformat has execution counts but no record of the source that produced a saved output. */
@@ -43,6 +59,8 @@ export function outputWarnings(cells: readonly NotebookCell[], runs: ReadonlyMap
       // Saved execution counts can come from different kernels. Report only what the file shows.
       else if (run.sequence === 0 && count !== null && count < highestSavedCount) warnings.set(cell.id, 'count')
     }
+    // Empty cells are skipped when running through the notebook.
+    if (!cell.source.trim()) continue
     editedAbove ||= edited
     latestSequence = Math.max(latestSequence, run.sequence)
     if (run.sequence === 0 && count !== null) highestSavedCount = Math.max(highestSavedCount, count)

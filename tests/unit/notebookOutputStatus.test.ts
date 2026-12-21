@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newCell } from '../../src/shared/notebook'
 import type { NotebookCell } from '../../src/shared/notebook'
-import { outputWarnings, savedRuns } from '../../src/renderer/src/notebook/outputStatus'
+import { beginExecution, outputWarnings, savedRuns } from '../../src/renderer/src/notebook/outputStatus'
 
 function code(id: string, count: number | null, output = true): NotebookCell {
   return {
@@ -13,6 +13,28 @@ function code(id: string, count: number | null, output = true): NotebookCell {
 }
 
 describe('notebook output warnings', () => {
+  it('retains the source and warning when the kernel skips a queued cell after an earlier error', () => {
+    const cell = code('a', 1)
+    const runs = savedRuns([cell])
+    const changed = { ...cell, source: 'new code' }
+    const run = { cell: cell.id, source: changed.source, sequence: 1 }
+    expect(beginExecution(runs, run, { id: 'a:1', type: 'done', status: 'aborted' })).toBe(false)
+    expect(outputWarnings([changed], runs).get('a')).toBe('edited')
+  })
+
+  it('replaces a result once per execution, including output before the count and duplicate counts', () => {
+    const cell = code('a', 7)
+    const runs = savedRuns([cell])
+    const run = { cell: cell.id, source: cell.source, sequence: 1 }
+    const count = { id: 'a:1', type: 'count' as const, count: 1 }
+    expect(beginExecution(runs, run, { id: 'a:1', type: 'output', output: cell.outputs[0] })).toBe(true)
+    expect(beginExecution(runs, run, count)).toBe(false)
+    expect(beginExecution(runs, run, { id: 'a:1', type: 'done', status: 'ok' })).toBe(false)
+    const next = { ...run, sequence: 2 }
+    expect(beginExecution(runs, next, { ...count, id: 'a:2' })).toBe(true)
+    expect(beginExecution(runs, next, { ...count, id: 'a:2' })).toBe(false)
+  })
+
   it('compares saved counts across the whole prefix, without guessing the order of unnumbered outputs', () => {
     const cells = [code('a', 9, false), code('b', 2), code('c', null), code('d', 7), code('e', 9), code('f', 11)]
     expect([...outputWarnings(cells, savedRuns(cells))]).toEqual([['b', 'count'], ['d', 'count']])
@@ -25,6 +47,8 @@ describe('notebook output warnings', () => {
     expect([...outputWarnings([cells[0], edited, cells[2]], runs)]).toEqual([['b', 'edited'], ['c', 'above']])
     expect([...outputWarnings(cells, runs)]).toEqual([])
     expect([...outputWarnings([{ ...edited, outputs: [], execution_count: null }], runs)]).toEqual([])
+    // Empty cells are skipped on Run All, but still show any output from before the edit.
+    expect([...outputWarnings([{ ...edited, source: '' }, cells[2]], runs)]).toEqual([['b', 'edited']])
   })
 
   it('ignores unexecuted, deleted, raw and Markdown cells, but notices changes to executed assignments', () => {
