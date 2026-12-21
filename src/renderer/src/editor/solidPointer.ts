@@ -8,6 +8,7 @@ import type { SolidIntersections } from '../../../shared/plot/solidIntersections
 import { plainName } from '../../../shared/plot/svg'
 import { t } from '../i18n'
 import { shortNumber } from './plotPointer'
+import { exactCoordinates } from './solidSolutions'
 
 /** All hit positions are in CSS pixels, including when the backing canvas is scaled for HiDPI. */
 export function solidPointer(
@@ -34,6 +35,7 @@ export function solidPointer(
     }
   }
   const legend = root.querySelectorAll<HTMLElement>('.cm-plot-legend-item')
+  const solutions = root.querySelectorAll<HTMLElement>('.cm-plot-solution')
   const env = environment(spec, values)
   const number = (value: number): string => shortNumber(value, prefs.digits)
   return (x: number, y: number): void => {
@@ -42,6 +44,9 @@ export function solidPointer(
     for (const entry of legend) {
       entry.classList.toggle('cm-plot-active', solid !== undefined && Number(entry.dataset.line) === solid.line)
     }
+    const exact = hit && 'exact' in hit ? hit.exact : undefined
+    const latex = Array.isArray(exact) ? exactCoordinates(exact) : exact
+    for (const row of solutions) row.classList.toggle('cm-plot-active', row.dataset.latex === latex)
     dot.hidden = !hit
     if (!hit) {
       readout.textContent = ''

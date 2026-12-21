@@ -81,6 +81,19 @@ describe('inspecting a 3D plot', () => {
     expect(inspect(source, { overhead: true, clear: true }).spots.some(p => p.kind === 'point')).toBe(true)
   })
 
+  it('returns the original coordinates of a symbolic contact after projection', () => {
+    const spec = readPlot('z = (x-1/3)^2+(y-1/5)^2\nz = 0' + cube, new Map(), { dimension: 3, local: false })
+    const scene = buildSolidScene(spec)
+    const { marks, view } = solidMarks(scene, DEFAULT_CAMERA)
+    const at: [number, number, number] = [1/3, 1/5, 0]
+    const cuts = solidIntersections(scene, [{
+      items: [0, 1], points: [{ at, latex: ['1/3', '1/5', '0'] }], curves: []
+    }])
+    const { near } = solidInspector(scene, view, marks, solidFeatures(scene, []), cuts)
+    const [x, y] = view.project(cuts.points[0])
+    expect(near(x, y, true)).toMatchObject({ kind: 'intersection', at, exact: ['1/3', '1/5', '0'] })
+  })
+
   it('snaps to an intersection curve and an isolated contact in the dedicated view', () => {
     const options = { intersections: true }
     expect(inspect('z = x\nz = -x' + cube, options).near(321, 242, true)?.kind).toBe('crossing')

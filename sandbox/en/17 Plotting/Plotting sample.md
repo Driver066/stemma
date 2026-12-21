@@ -136,6 +136,16 @@ y \in [-2, 2]
 z \in [-1, 4]
 ```
 
+Two surfaces can touch along a line. Choose Intersections to see where this parabolic cylinder touches the horizontal plane. In the exact line found by SymPy, $x = \frac{1}{3}$ and $z = 0$ everywhere. Only $y$ varies.
+
+```plot3d
+z = (x - \frac{1}{3})^2
+z = 0
+x \in [-1.5, 1.5]
+y \in [-2, 2]
+z \in [-1, 4]
+```
+
 A line that gives z, an equation in x, y and z, or a triple draws the block in three dimensions. Drag to turn it; pinch to zoom; the pointer shows x, y and z.
 
 ```plot
