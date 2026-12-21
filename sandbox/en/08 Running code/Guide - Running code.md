@@ -22,6 +22,35 @@ Which Python and which C and C++ compilers are used is chosen under Settings > R
 - Run `stats.cpp` and send `3 1 2 3` while it compiles. Run it again and try `0` to see how it handles an empty sample.
 - F6 checks C and C++ syntax. If F5 reports a missing definition at link time, choose Run with Command… in the language menu and add the other source files after the current file name.
 
+## Check standard output with samples
+
+Open [[stats.cpp]] and click **Samples** next to Run. Enter `3 1 2 3` as standard input and copy these three lines as the expected output. Include the prompt printed by the program.
+
+```text
+How many numbers, then the numbers:
+mean = 2
+standard deviation = 0.816497
+```
+
+Click **Run selected**. Duplicate the sample, change its input to `1 7`, the expected mean to `7` and the standard deviation to `0`. Click **Run all** to check both samples together.
+
+## Check a file with samples
+
+Open [[sum_files.py]] and click **Samples** next to Run. The program should read the integers in `data.in`, add their absolute values and write the total to `sum.txt`. For an empty input file, it should write `0`.
+
+Three samples are ready to use. Click **Run all**, then select each sample to compare the files in the bottom panel.
+
+| Sample | data.in | Expected sum.txt | First run |
+| --- | --- | --- | --- |
+| Positive numbers | `1 2 3` | `6` | Passed |
+| Negative number | `3 -2 1` | `6` | Wrote `2` |
+| Empty file | Empty | `0` | Missing file |
+
+Each sample runs in a fresh temporary folder. The third sample cannot pick up a `sum.txt` from the first two. F5 still runs the program in its source folder, where you would need to supply `data.in` yourself.
+
+> [!hint] Where to start
+> Look at how the sum handles negative numbers. Then check whether the program reaches the line that writes the file when there are no numbers. Rerun the failed samples after your edits, then run all three to make sure the first still passes.
+
 ## Formatting code
 
 Opt/Alt+Shift+F (Edit > Format Code) lays code out in one style: Python with ruff or black, C and C++ with clang-format. Without them you are told how to install them (`pip install ruff`, `brew install clang-format`).

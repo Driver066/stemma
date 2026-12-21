@@ -33,7 +33,7 @@ Every feature in the sandbox has a page of Exercises. Each exercise is checked b
 
 ## Stage 3: code
 
-17. [[Exercises - Running code]]: running with one key, checking, code blocks in notes, formatting, terminals, completion
+17. [[Exercises - Running code]]: running with one key, checking, comparing files with samples, code blocks in notes, formatting, terminals, completion
 18. [[Exercises - Notebooks]]: running cells, edit and command mode, the Jupyter menu, the outline
 19. [[Exercises - Functions and documentation]]: the function index, usage cards, offline documentation
 20. [[Exercises - Running and LaTeX shortcuts]]: running, checking, terminals, going to a definition

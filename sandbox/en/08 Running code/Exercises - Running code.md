@@ -34,6 +34,11 @@ for k in range(1, 4):
 > [!exercise] Start a C program %%file hello.c has int main(void)%% %%event run:success hello.c%%
 > Click below the comment in [[hello.c]], choose C > Insert Code > Program and press F5. Look for `Hello, world!` in the output.
 
+## Assignment samples
+
+> [!exercise] Check an answer written to a file %%event samples:passed sum_files.py%%
+> Open [[sum_files.py]], click **Samples** next to Run and run all three samples. Select **Negative number** and **Empty file** to see why one gives the wrong total and the other leaves no file. Edit the program to write the sum of the absolute values in `data.in` to `sum.txt`. It should write `0` for an empty input file. Keep the supplied samples unchanged and run all three again to make sure they pass.
+
 ## Formatting code
 
 > [!exercise] Format a Python file %%did format-code in messy_format.py%% %%file messy_format.py re /def kinetic_energy\(m, v\):/%%

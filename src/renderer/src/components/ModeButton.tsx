@@ -1,4 +1,4 @@
-import { ArrowRightToLine, BookOpen, Check, CodeXml, LockKeyhole, Play, Square } from 'lucide-react'
+import { ArrowRightToLine, BookOpen, Check, CodeXml, ListChecks, LockKeyhole, Play, Square } from 'lucide-react'
 import type { IDockviewHeaderActionsProps } from 'dockview-react'
 import { useEffect, useState } from 'react'
 import { runLanguageOfFile } from '../../../shared/run'
@@ -7,6 +7,7 @@ import type { EditingMode } from '../../../shared/settings'
 import { fileKind } from '../editor/languages'
 import { setMode, useMode } from '../editor/modes'
 import { t, useLocale } from '../i18n'
+import { pageCommands } from '../pageCommands'
 import { runActive, showPanel } from '../run/runs'
 import { isTexFile } from '../../../shared/latex'
 import { buildFailed, buildOf, buildTex, errorsOf, stopBuild, useBuilds } from '../latex/builds'
@@ -20,13 +21,22 @@ const RUN_KEY = showKeys(keysOf('run', platform)[0], platform)
 const SYNC_KEY = showKeys(mainKeys('tex-sync', platform), platform)
 const CHECK_KEY = showKeys(keysOf('check', platform)[0], platform)
 
-/** The Run and Check buttons for a Python or C++ file in front. */
+/** Actions for the runnable file in front. */
 function RunButtons({ path }: { path: string }) {
   useLocale()
   const run = `${t('run.run')} (${RUN_KEY})`
   const check = `${t('run.checkHint')} (${CHECK_KEY})`
   return (
     <>
+      <button
+        type="button"
+        className="icon-button samples-button"
+        title={t('samples.title')}
+        aria-label={t('samples.title')}
+        onClick={() => pageCommands.publish('show-samples')}
+      >
+        <ListChecks />
+      </button>
       <button
         type="button"
         className="icon-button check-button"

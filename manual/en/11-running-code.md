@@ -19,6 +19,34 @@ Click a file name and line number in an error message to jump to the line.
 - If the program reads until the end of the file (EOF), press Ctrl+D or click **End input**. This sends any remaining text exactly as typed, without adding a newline, then ends the input.
 - You can submit input while the compiler works. Stemma delivers it in order when the program starts. Queued input is discarded if compilation fails or you stop or restart the run.
 
+## Check an assignment with samples
+
+Open a Python, C or C++ source file and click **Samples** beside Run, or open the Samples tab in the right sidebar. F5 still runs the program normally when you want to type input as it runs.
+
+1. Add a sample for each test case in the assignment. Give each one a short name. Duplicate a similar sample to save typing.
+2. Paste the input into standard input and fill in the expected standard output. The program receives the input exactly as written, followed by end of file (EOF). Stemma adds no final newline.
+3. Click **Run selected**, then **Run all**. Select a failed sample to compare the expected and actual results in the bottom panel. Click the line and column number to jump to the first difference. Standard error and compiler messages appear separately from the answer.
+4. After editing the code, click **Rerun failed** to check your changes. Run the whole set again before handing in your work to make sure earlier successes still pass. For C and C++, Stemma compiles the current source file once per batch.
+
+A set can contain up to 50 samples. Before closing the workspace, click **Save samples** to write the set beside the source file. For example, the samples for `main.cpp` go in `main.cpp.samples.json`. Stemma reads the set automatically the next time you open Samples for that file. Send both files to share the exercise.
+
+### File inputs and outputs
+
+Suppose your program reads `3 -2 1` from `data.in` and writes the sum of the absolute values to `sum.txt`. Add an input file named `data.in` containing `3 -2 1` and an expected file named `sum.txt` containing `6`. To try this exercise, open `sum_files.py` in the sandbox under **08 Running code**.
+
+- If the assignment checks only files, turn off **Check standard output**. Leaving it on with an empty expected answer requires completely empty output. Even a newline would fail.
+- Use relative paths such as `out/sum.txt`. Use **Import file** to load an existing file. For expected files choose **Text** or **Binary** to compare the contents, or **Must exist** to check only for the file’s presence. To test changes to an existing file, use the same path for the input and expected file.
+- The bottom panel lists created, modified and deleted files. A missing expected file fails the sample. Extra changes are listed for information by default. Turn on **Fail on unexpected file changes** to reject these changes.
+
+Each sample runs in a fresh temporary folder. Files left by a previous run do not carry over. **Run only code you trust.** A temporary working folder does not restrict the program's access to other files on your computer.
+
+### Comparison rules
+
+- Stemma normalizes line endings and allows one trailing newline for a nonempty answer. Other blank lines and spaces matter.
+- For numeric answers, set **Absolute tolerance** under **Check settings**. With a tolerance of `0.001`, an actual value of `3.1405` passes when the expected value is `3.14`.
+- The time limit applies separately to each sample in the set. It defaults to five seconds and can range from 0.1 to 60 seconds. Stemma reports timeouts, abnormal exits and compilation failures separately.
+- Each input or file can be up to 256 KiB. The entire sample set must fit in 2 MiB.
+
 ## Code blocks in notes
 
 Click **Run block alone** at the top right of a `` ```python ``, `` ```c `` or `` ```cpp `` block, or put the cursor in the block and press Cmd/Ctrl+Enter.

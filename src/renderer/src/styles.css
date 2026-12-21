@@ -1010,7 +1010,7 @@ body.resizing-sidebar * {
   min-height: 26px;
 }
 
-/* Narrower than other icon buttons, and without gaps, so that the right bar's fifteen tabs fit on one line at its usual width. */
+/* Narrower than other icon buttons, and without gaps, so that the right bar's tabs fit on one line at its usual width. */
 .side-tab {
   position: relative;
   width: 19px;

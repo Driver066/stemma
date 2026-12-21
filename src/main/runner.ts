@@ -176,7 +176,7 @@ const CANDIDATES: Record<RunLanguage, string[]> = {
 }
 
 /** The compiler or interpreter that the settings name for a language; empty to find one. */
-function configuredTool(language: RunLanguage, settings: Settings): string {
+export function configuredTool(language: RunLanguage, settings: Settings): string {
   return language === 'python' ? settings.pythonPath : language === 'c' ? settings.cCompiler : settings.cppCompiler
 }
 
@@ -228,7 +228,7 @@ export async function environment(): Promise<NodeJS.ProcessEnv> {
 /** Terminal escape sequences, such as colors, which the output panel does not show. */
 const ESCAPES = /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g
 
-async function findTool(language: RunLanguage, configured: string): Promise<ToolInfo> {
+export async function findTool(language: RunLanguage, configured: string): Promise<ToolInfo> {
   const env = await environment()
   const searchPath = env.PATH ?? ''
   const wanted = configured.trim()

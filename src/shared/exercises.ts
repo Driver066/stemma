@@ -60,7 +60,7 @@ export type CheckKind = ExerciseCheck['kind']
 // Link, preview and file drop exercises name the file as well as the action.
 export const LINK_EVENTS = ['link:here', 'link:tab', 'link:backlink', 'tab:preview', 'links:preview', 'tree:preview', 'tree:tab', 'tree:split'] as const
 /** Like a link, these events identify the file that the exercise names. */
-export const RUN_EVENTS = ['run:success', 'run:with-input', 'run:location'] as const
+export const RUN_EVENTS = ['run:success', 'run:with-input', 'run:location', 'samples:passed'] as const
 
 /** The events the app tells the exercises about, for `event` checks. */
 export const EXERCISE_EVENTS: readonly string[] = [
@@ -130,7 +130,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'palette:tag',
   'palette:line',
   /** A panel of a side bar in front, by its id in `shared/panels.ts`. */
-  ...['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'timer', 'tasks', 'web'].flatMap((panel) => [`panel:${panel}`, `panel-hidden:${panel}`]),
+  ...['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'timer', 'tasks', 'web', 'samples'].flatMap((panel) => [`panel:${panel}`, `panel-hidden:${panel}`]),
   /** In the web panel of a side bar: a page opened from its start page, a page kept at hand. */
   'web:open',
   'web:keep',

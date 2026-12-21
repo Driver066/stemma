@@ -22,6 +22,7 @@ import type { DocsEvent, DocsHit, DocsId, DocsLanguage, DocsSource, PackageDoc }
 import type { ServerLanguage, ServerStatus } from './languageServer'
 import type { KernelEvent, KernelSpecInfo, KernelStart } from './kernel'
 import type { RunEvent, RunLanguage, RunRequest, RunTools, ToolChoice } from './run'
+import type { SampleEvent, SampleRequest, SampleSet, StoredSamples } from './samples'
 import type { TexEvent, TexToolInfo } from './latex'
 import type { BacklinkResult } from './backlinks'
 import type { PdfExportOptions } from './pdfExport'
@@ -279,6 +280,7 @@ export type MenuCommand =
   | 'show-timer'
   | 'show-tasks'
   | 'show-web'
+  | 'show-samples'
   /** Shows or hides the scratchpad, the bar of drafts on the right. */
   | 'toggle-drafts'
   /** Opens the scratchpad on a draft. */
@@ -504,6 +506,15 @@ export interface StemmaApi {
     /** Every installation of the language found on the computer, for the settings to offer. */
     choices(language: RunLanguage): Promise<ToolChoice[]>
     onEvent(listener: (event: RunEvent) => void): () => void
+  }
+  samples: {
+    /** Paths name the source file. Only Save writes its companion .samples.json. */
+    load(path: string): Promise<StoredSamples>
+    save(path: string, set: SampleSet, revision: string | null): Promise<StoredSamples>
+    /** Resolves once the last case finishes or the run stops. */
+    run(request: SampleRequest): Promise<void>
+    stop(token: string): Promise<void>
+    onEvent(listener: (event: SampleEvent) => void): () => void
   }
   kernel: {
     /** Starts the Jupyter kernel of a notebook; how it goes arrives as events for `request.session`. */
@@ -857,6 +868,12 @@ export const IPC = {
   runTools: 'run:tools',
   runChoices: 'run:choices',
   runEvent: 'run:event',
+  samplesLoad: 'samples:load',
+  samplesSave: 'samples:save',
+  samplesRun: 'samples:run',
+  samplesStop: 'samples:stop',
+  samplesEvent: 'samples:event',
+  samplesFinished: 'samples:finished',
   texBuild: 'tex:build',
   texStop: 'tex:stop',
   texTool: 'tex:tool',

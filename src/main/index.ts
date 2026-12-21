@@ -25,6 +25,8 @@ import { DEFAULT_SETTINGS, FOCUS_UNITS, nextFocusUnit } from '../shared/settings
 import type { Settings } from '../shared/settings'
 import { lookColors, themesByLook } from '../shared/colorThemes'
 import { environment, findTools, sendInput, startRun, stopAllRuns, stopRun, stopRunsIn, stopRunsOf } from './runner'
+import { loadSamples, parseSampleRequest, sampleSource, saveSamples } from './sampleStore'
+import { runSamples } from './sampleRunner'
 import { AppStateStore, folderKey, withoutRecent, withRecent } from './appState'
 import {
   executeCell,
@@ -137,6 +139,8 @@ interface WindowState {
   menuContext: MenuContext
   /** The notebooks' kernels its page started, which end when it closes. */
   kernels: Set<string>
+  /** Only this page may stop its own batch of assignment samples. */
+  sampleRun?: { token: string; controller: AbortController }
   /** While the window is closing: keeps it waiting for its page as long as the page asks the user about unsaved changes. */
   holdClose?: () => void
   /**
@@ -327,6 +331,7 @@ function sendToAll(channel: string, ...args: unknown[]): void {
 
 /** Closes the folder a window shows, leaving it on the welcome page. */
 function clearWorkspace(state: WindowState): void {
+  state.sampleRun?.controller.abort()
   state.stopWatching?.()
   state.stopWatching = null
   stopServers(state.page)
@@ -341,6 +346,7 @@ function clearWorkspace(state: WindowState): void {
 function setWorkspace(state: WindowState, root: string): void {
   state.stopWatching?.()
   const changed = root !== state.root
+  if (changed) state.sampleRun?.controller.abort()
   if (changed) stopServers(state.page)
   if (changed) void endRecovery(state)
   const left = state.root
@@ -1182,6 +1188,40 @@ function registerIpc(): void {
     })
   )
 
+  ipcMain.handle(IPC.samplesLoad, (event, source: unknown) => loadSamples(requireWorkspace(event.sender), source))
+  ipcMain.handle(IPC.samplesSave, (event, source: unknown, set: unknown, revision: unknown) =>
+    saveSamples(requireWorkspace(event.sender), source, set, revision)
+  )
+  ipcMain.handle(IPC.samplesRun, async (event, raw: unknown) => {
+    const state = stateOf(event.sender)
+    if (!state?.root) throw new Error('SAMPLES_SOURCE')
+    if (state.sampleRun) throw new Error('SAMPLES_BUSY')
+    const request = parseSampleRequest(raw)
+    const root = state.root
+    const controller = new AbortController()
+    state.sampleRun = { token: request.token, controller }
+    try {
+      const file = await sampleSource(root, request.path)
+      await runSamples(request, {
+        file,
+        settings,
+        signal: controller.signal,
+        notFound: (language, command) => t('run.notFound', { command, language: LANGUAGE_NAMES[language] }),
+        send: (message) => {
+          if (state.root === root) sendTo(state, IPC.samplesEvent, message)
+        }
+      })
+    } finally {
+      delete state.sampleRun
+      // The invoke reply can overtake events. Keep the completion marker in the event stream.
+      sendTo(state, IPC.samplesFinished, request.token)
+    }
+  })
+  ipcMain.handle(IPC.samplesStop, (event, token: unknown) => {
+    const run = stateOf(event.sender)?.sampleRun
+    if (run && run.token === token) run.controller.abort()
+  })
+
   ipcMain.handle(IPC.runStart, (event, request: unknown) => {
     const valid = parseRunRequest(request)
     const root = requireWorkspace(event.sender)
@@ -1594,7 +1634,8 @@ const SIDEBAR_PANELS: [MenuCommand, MessageKey][] = [
   ['show-problems', 'menu.showProblems'],
   ['show-timer', 'menu.showTimer'],
   ['show-tasks', 'menu.showTasks'],
-  ['show-web', 'menu.showWeb']
+  ['show-web', 'menu.showWeb'],
+  ['show-samples', 'samples.title']
 ]
 
 /** Sends a command of the menus to the page of `target`, or of the window in front. */
@@ -2467,8 +2508,11 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
     window.webContents.send(IPC.beforeClose)
   })
 
+  window.webContents.on('render-process-gone', () => state.sampleRun?.controller.abort())
+
   // A reload starts the page afresh, without the terminals it showed.
   window.webContents.on('did-navigate', () => {
+    state.sampleRun?.controller.abort()
     killTerminalsOf(page)
     stopServers(page)
     // What the page before kept is left over, for the new page to offer back.
@@ -2478,6 +2522,7 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
 
   window.on('closed', () => {
     // The page that showed the terminals, runs and notebooks is gone, so they end too.
+    state.sampleRun?.controller.abort()
     killTerminalsOf(page)
     forgetServers(page)
     stopRunsOf(page)
@@ -2679,7 +2724,10 @@ app.on('before-quit', () => {
 app.on('will-quit', () => {
   timers?.dispose()
   globalShortcut.unregisterAll()
-  for (const state of windows.values()) state.stopWatching?.()
+  for (const state of windows.values()) {
+    state.sampleRun?.controller.abort()
+    state.stopWatching?.()
+  }
   stopAllRuns()
   stopAllKernels()
   stopSymbolic()
