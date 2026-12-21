@@ -49,7 +49,7 @@ Press the right keys and the exercise turns green. The keys are a Mac's; on Wind
 > Press Ctrl+Cmd+2 (Ctrl+Shift+2 on Windows and Linux) for the outline, then Ctrl+Cmd+1 for the files again.
 
 > [!exercise] Show or hide the right bar %%key toggle-drafts%%
-> Press Cmd+Opt+\ to show the scratchpad on the right, and again to hide it.
+> Click in this line, then press Cmd+Opt+\ to show the scratchpad on the right. Press it again to hide it. The crosshair you see while holding Opt is a hint for column selection. No dragging is needed here.
 
 > [!exercise] Open a draft %%key draft-tab%%
 > Press Ctrl+Opt+2 (Ctrl+Alt+Shift+2 on Windows and Linux) for the calculator draft; press it again to hide it.

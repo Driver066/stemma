@@ -126,7 +126,7 @@ Typing `(`, `[` or `{` in a note adds the closing bracket. Quotes are different:
 
 ## Several cursors and column selection
 
-- Hold Opt (Alt on Windows and Linux) and drag: this selects a rectangle, a cursor or a selection on each line. It suits editing one column of a matrix or of `align`, or typing at the start of several lines at once. The pointer turns into a cross while Opt is held.
+- Hold Opt (Alt on Windows and Linux) and drag: this selects a rectangle, a cursor or a selection on each line. It suits editing one column of a matrix or of `align`, or typing at the start of several lines at once. The crosshair (+) means you can drag to select a column. Holding Opt alone or with Cmd doesn’t add a cursor.
 - Cmd+Opt+Up / Cmd+Opt+Down (Ctrl+Alt+Up and Down on Windows and Linux) adds a cursor at the same place on the line above or below.
 - Cmd+D selects the next occurrence of the selected text, and again for the one after.
 - With several cursors, the status bar shows how many; Esc goes back to one.

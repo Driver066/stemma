@@ -1,5 +1,5 @@
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { javascript } from '@codemirror/lang-javascript'
 import { bracketMatching, indentOnInput } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
@@ -8,6 +8,7 @@ import { highlightSelectionMatches, searchKeymap } from '@codemirror/search'
 import { drawSelection, EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view'
 import { useEffect, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
+import { editorKeymap } from '../editor/editorKeymap'
 import type { MessageKey } from '../../../shared/i18n'
 import type { ImportedSnippets, SnippetProblem, UserSnippets } from '../../../shared/userSnippets'
 import { describeError } from '../errors'
@@ -80,7 +81,7 @@ function CodeField({
               }
             },
             ...closeBracketsKeymap,
-            ...defaultKeymap,
+            ...editorKeymap,
             ...historyKeymap,
             ...searchKeymap,
             indentWithTab
