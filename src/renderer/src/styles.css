@@ -52,6 +52,7 @@
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 
   --title-bar-height: 38px;
+  --tab-bar-height: 36px;
   /* Set from the text size setting. */
   --editor-font-size: 16px;
   --note-width: 46rem;
@@ -996,6 +997,7 @@ body.resizing-sidebar * {
 }
 
 .drafts > .side-bar-header {
+  min-height: var(--tab-bar-height);
   padding: 4px 6px 4px 8px;
   border-bottom: 1px solid var(--border);
 }
@@ -2382,7 +2384,7 @@ button.link-preview-title:hover { color: var(--accent); }
 .app .dockview-theme-dark {
   --dv-group-view-background-color: var(--surface);
   --dv-tabs-and-actions-container-background-color: var(--surface);
-  --dv-tabs-and-actions-container-height: 36px;
+  --dv-tabs-and-actions-container-height: var(--tab-bar-height);
   --dv-tabs-and-actions-container-font-size: 13px;
   --dv-activegroup-visiblepanel-tab-background-color: var(--surface);
   --dv-activegroup-visiblepanel-tab-color: var(--text);
@@ -8178,7 +8180,7 @@ mark.links-match {
   color: var(--accent);
 }
 
-/* A sheet set into the chrome, as the editing area is, on the right. */
+/* The right sidebar continues the editing surface across the divider. */
 .drafts {
   flex: none;
   display: flex;
@@ -8189,7 +8191,6 @@ mark.links-match {
   background: var(--surface);
   border-top: 1px solid var(--border);
   border-left: 1px solid var(--border);
-  border-top-left-radius: 8px;
 }
 
 .drafts[hidden] {
