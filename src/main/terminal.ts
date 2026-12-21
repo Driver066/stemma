@@ -85,6 +85,38 @@ async function prepareSpawnHelper(): Promise<void> {
   }
 }
 
+// Jupyter starts the kernel in a separate session on Unix. A PTY hangup
+// alone would leave it running. Let its own manager reap it even when
+// closing the tab during startup, or when the console exits unexpectedly.
+const CONSOLE = String.raw`
+import signal
+from jupyter_console.app import ZMQTerminalIPythonApp
+
+app = ZMQTerminalIPythonApp.instance()
+closing = False
+running = False
+
+def close(*args):
+    global closing
+    closing = True
+    if running:
+        raise SystemExit(0)
+
+for sig in (signal.SIGTERM, getattr(signal, 'SIGHUP', None)):
+    if sig is not None:
+        signal.signal(sig, close)
+try:
+    app.initialize()
+    running = True
+    if not closing:
+        app.start()
+finally:
+    running = False
+    manager = app.kernel_manager
+    if manager is not None and manager.has_kernel:
+        manager.shutdown_kernel(now=True)
+`
+
 export interface TerminalOptions {
   console?: { program: string; env: NodeJS.ProcessEnv; kernel: string; label: string }
   jshell?: { jdk: string; classpath: string }
@@ -103,7 +135,7 @@ export async function createTerminal({ cwd, cols, rows, owner, send, jshell, con
   await allowSpawnHelper()
   const { file, args } = prompt ? {
     file: prompt.program,
-    args: ['-m', 'jupyter_console', '--kernel=' + prompt.kernel, '--no-confirm-exit']
+    args: ['-c', CONSOLE, '--kernel=' + prompt.kernel, '--no-confirm-exit']
   } : jshell ? {
     file: path.join(jshell.jdk, 'bin', process.platform === 'win32' ? 'jshell.exe' : 'jshell'),
     args: jshell.classpath ? ['--class-path', jshell.classpath] : []
