@@ -34,6 +34,10 @@ Java 的方法、构造器和嵌套类型直接从源码提取，无需安装语
 
 ## 离线文档
 
+打开文档面板，找到 **Java API（Javadoc）**，点「从 JDK 生成」。Stemma 会用课程 JDK 里的 `lib/src.zip` 和 `javadoc` 在本机生成 Java SE 文档，首次生成需要一些时间和磁盘空间。没有源码时，可用「从 zip 文件…」导入含搜索索引的 Javadoc 11 或更高版本压缩包。不同 JDK 主版本的文档分开保存。
+
+可按包、类或重载签名搜索，如 `java.util`、`ArrayList`、`ArrayList.add(int,E)`。在 Java 文件中右键查找名称时，会尝试从变量声明判断 `list.add` 里的 list 属于哪个类型。不确定时会列出 `add` 的候选项。
+
 Cmd/Ctrl+Shift+D（「视图 > 文档」）打开文档面板：
 
 - 第一次用时下载 Python 官方文档（版本按「设置 > 运行」里的 Python）和 C/C++ 的 cppreference，之后不联网也能搜和看。也可以从下载好的 zip 文件装。

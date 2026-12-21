@@ -350,9 +350,9 @@ function noteContext(menu: Menu, view: EditorView, inDraft: boolean): void {
       menu.item(t('run.checkBlock'), command('check'))
     }
     menu.item(t('ctx.code'), () => sendCode(block.code, lang))
-    const language = lang === 'python' ? 'python' : 'cpp'
+    const language = lang === 'c' ? 'cpp' : lang
     const name = docsNameAt(state, language)
-    if (name && lang !== 'java') menu.item(t('editorMenu.lookUp', { name: shortName(name) }), () => lookUpName(name, lang, block.code))
+    if (name) menu.item(t('editorMenu.lookUp', { name: shortName(name) }), () => lookUpName(name, lang, block.code))
     if (!inDraft && !state.readOnly) menu.item(t('menu.formatCode'), command('format-code'), { accelerator: keys('format-code') })
   }
 
@@ -463,7 +463,7 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   const { view, kind } = target
   const { state } = view
   const language = kind === 'python' ? 'python' : 'cpp'
-  const name = kind === 'java' ? '' : docsNameAt(state, language)
+  const name = docsNameAt(state, kind === 'java' ? 'java' : language)
   if (name) {
     menu.item(t('editorMenu.lookUp', { name: shortName(name) }), command('docs-lookup'))
   }

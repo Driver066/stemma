@@ -60,6 +60,8 @@ What every file gets, whatever the language, is in [Writing and the workspace](w
 
 ## Documentation, offline
 
+- Build the Java API reference from your course JDK or import a Javadoc zip. Search packages, classes, methods and overloads offline.
+
 - **View > Documentation** (Cmd/Ctrl+Shift+D) downloads the Python documentation for your Python's version and cppreference once, then searches and reads them without a connection. With a Chinese interface, the Chinese versions are downloaded where there are any.
 - Libraries installed in Python, as `numpy.linspace`, are read from their own docstrings, with nothing to download.
 - Right-click a name in code and choose **Look Up** to open its page.

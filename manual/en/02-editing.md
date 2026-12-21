@@ -84,7 +84,7 @@ Right-click in the editor and the menu offers what fits the place you clicked: f
 
 At full width there is no space beside the text; the same choices are under View at the bottom of the text's menu.
 
-In Python and C++ files the menu has Look Up (aliases become the real module name, `np` → `numpy`), Run Line in Python or Run Selection in Python, Run File, Toggle Comment and Format File; C++ files also have Switch Header/Source. In LaTeX files it has texdoc, Build PDF, Show Line in PDF, text formatting and Toggle Comment.
+In Python, Java and C++ files the menu has Look Up (aliases become the real module name, `np` → `numpy`), Run Line in Python or Run Selection in Python, Run File, Toggle Comment and Format File; C++ files also have Switch Header/Source. In LaTeX files it has texdoc, Build PDF, Show Line in PDF, text formatting and Toggle Comment.
 
 ## Text color
 

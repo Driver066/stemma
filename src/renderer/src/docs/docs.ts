@@ -58,7 +58,7 @@ export interface DocsRequest {
   /** Searched for when the panel shows. */
   query?: string
   /** The language of the word, so that its set is searched first. */
-  language?: 'python' | 'c' | 'cpp'
+  language?: 'python' | 'c' | 'cpp' | 'java'
 }
 
 /** Asks the documentation panel to show, with what to search for. */

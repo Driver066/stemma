@@ -72,7 +72,7 @@ export function DocsPanel() {
       void window.stemma.docs.search(wanted).then((found) => {
         if (!current) return
         // The set of the language being written in comes first.
-        const preferred: DocsId | undefined = language === 'python' ? 'python' : language ? 'cpp' : undefined
+        const preferred: DocsId | undefined = language === 'java' ? 'java' : language === 'python' ? 'python' : language ? 'cpp' : undefined
         const ordered = preferred ? [...found.filter((hit) => hit.id === preferred), ...found.filter((hit) => hit.id !== preferred)] : found
         setHits(ordered)
         setSelected(0)
@@ -95,8 +95,8 @@ export function DocsPanel() {
 
   const showHit = (hit: DocsHit): void => setShown({ kind: 'page', id: hit.id, path: hit.path })
 
-  const offerPackage = isPythonName(query) && language !== 'c' && language !== 'cpp'
-  const sourceTitle = (id: DocsId): string => (id === 'python' ? t('docs.python') : t('docs.cpp'))
+  const offerPackage = isPythonName(query) && language !== 'java' && language !== 'c' && language !== 'cpp'
+  const sourceTitle = (id: DocsId): string => t(`docs.${id}`)
 
   return (
     <div className="docs-panel">
@@ -142,7 +142,7 @@ export function DocsPanel() {
             >
               <span className="docs-hit-name">{hit.name}</span>
               <span className="docs-hit-kind">
-                {hit.kind} · {hit.id === 'python' ? 'Python' : 'cppreference'}
+                {hit.kind} · {hit.id === 'java' ? 'Java' : hit.id === 'python' ? 'Python' : 'cppreference'}
               </span>
             </li>
           ))}
@@ -213,6 +213,7 @@ function Source({ source, title, onOpen }: { source: DocsSource; title: string; 
   return (
     <div className="docs-source" data-source={id}>
       <div className="docs-source-title">{title}</div>
+      {id === 'java' && !installed && !progress && <div className="docs-hit-kind">{t('docs.jdkHint')}</div>}
       {progress ? (
         <>
           <progress
@@ -223,7 +224,7 @@ function Source({ source, title, onOpen }: { source: DocsSource; title: string; 
           />
           <div className="docs-source-actions">
             <span className="docs-hit-kind">
-              {progress.total
+              {id === 'java' ? t('docs.generating') : progress.total
                 ? t('docs.progress', { received: megabytes(progress.received), total: megabytes(progress.total) })
                 : t('docs.progressUnknown', { received: megabytes(progress.received) })}
             </span>
@@ -256,7 +257,7 @@ function Source({ source, title, onOpen }: { source: DocsSource; title: string; 
           <button type="button" className="settings-button" onClick={() => void window.stemma.docs.remove(id).then(reloadDocs)}>
             {t('docs.remove')}
           </button>
-          {installed.language !== wanted && (
+          {id !== 'java' && installed.language !== wanted && (
             <button
               type="button"
               className="settings-button"
@@ -279,7 +280,7 @@ function Source({ source, title, onOpen }: { source: DocsSource; title: string; 
               void window.stemma.docs.install(id)
             }}
           >
-            {t('docs.download')}
+            {t(id === 'java' ? 'docs.generate' : 'docs.download')}
           </button>
           <button type="button" className="settings-button" onClick={() => void window.stemma.docs.installFromFile(id)}>
             {t('docs.fromFile')}

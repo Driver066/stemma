@@ -4,9 +4,9 @@
  * names for searching and looking up the word at the cursor.
  */
 
-export type DocsId = 'python' | 'cpp'
+export type DocsId = 'python' | 'cpp' | 'java'
 
-export const DOCS_IDS: readonly DocsId[] = ['python', 'cpp']
+export const DOCS_IDS: readonly DocsId[] = ['python', 'cpp', 'java']
 
 /** One name in a documentation set, and the page that describes it. */
 export interface DocsEntry {
@@ -137,6 +137,11 @@ function score(entry: DocsEntry, query: string): number {
   const plain = name.replace(/<.*>/g, '')
   if (name === query || plain === query) return 0
   if (plain.endsWith(`.${query}`) || plain.endsWith(`::${query}`)) return 1
+  if (entry.kind === 'method') {
+    const method = name.slice(0, name.indexOf('('))
+    if (method.endsWith('.' + query)) return 1
+    if (name.replace(/\s/g, '').endsWith('.' + query.replace(/\s/g, ''))) return 1
+  }
   if (plain.startsWith(query)) return 2
   if (/[.:]/.test(plain) && plain.split(/\.|::/).some((part) => part.startsWith(query))) return 3
   if (plain.includes(query)) return 4

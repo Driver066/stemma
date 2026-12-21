@@ -39,6 +39,9 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 ## Offline documentation
 
+> [!exercise] Look up a Java API %%did docs-lookup in Lengths.java%%
+> Build the Java API reference from your JDK or import a Javadoc zip in Documentation. In [[Lengths.java]] put the cursor on `Math.multiplyExact` and look it up from the Java menu. Compare the int and long versions.
+
 > [!exercise] Open the offline documentation %%did docs-open%%
 > Press Cmd+Shift+D (View > Documentation). Find **C and C++ reference (cppreference)** at the bottom left. If needed, click **Download**. Click **Open C++** to read the C++ reference, then **Open C** beside it to switch to the C reference.
 

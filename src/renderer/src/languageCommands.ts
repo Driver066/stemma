@@ -8,6 +8,7 @@ import { EDITING_MODES } from '../../shared/settings'
 import type { EditingMode } from '../../shared/settings'
 import { TABLE_CHANGES } from '../../shared/tableFormat'
 import type { TableChange } from '../../shared/tableFormat'
+import { javaLookup } from '../../shared/javaDocs'
 import { javaSnippet, javaSnippetPath, unwrapJava } from '../../shared/javaSnippet'
 import { javaEntry, javaSteps } from '../../shared/java'
 import { formatEntry } from '../../shared/formatting'
@@ -476,6 +477,7 @@ function openUrl(url: string): void {
 }
 
 const NAME_PATTERNS = {
+  java: /[\p{ID_Start}_$][\p{ID_Continue}$.]*/gu,
   python: /[A-Za-z_][\w.]*/g,
   cpp: /[A-Za-z_][\w:]*/g,
   latex: /[A-Za-z][\w-]*/g
@@ -507,7 +509,7 @@ function nameAtCursor(path: string, language: keyof typeof NAME_PATTERNS): strin
  * Shows the documentation of `name`: offline for Python, C and C++, where
  * `code` is the code it is used in, with its imports; texdoc for LaTeX.
  */
-export function lookUpName(name: string, language: 'python' | 'c' | 'cpp' | 'latex', code = ''): void {
+export function lookUpName(name: string, language: 'python' | 'c' | 'cpp' | 'java' | 'latex', code = ''): void {
   if (!name) {
     notices.publish(t('langMenu.docs.noName'))
     return
@@ -517,7 +519,7 @@ export function lookUpName(name: string, language: 'python' | 'c' | 'cpp' | 'lat
     return
   }
   // The offline documentation, which also asks an installed package about its own names.
-  lookUpOffline(language === 'python' ? resolvePythonName(name, code) : name, language)
+  lookUpOffline(language === 'java' ? javaLookup(name, code) : language === 'python' ? resolvePythonName(name, code) : name, language)
 }
 
 /** A name with the alias of its module spelled out, as `np.linspace` gives `numpy.linspace`. */
@@ -537,6 +539,9 @@ export function resolvePythonName(name: string, code: string): string {
 
 async function lookUpDocs(path: string, language: MenuLanguage): Promise<void> {
   switch (language) {
+    case 'java':
+      lookUpName(nameAtCursor(path, 'java'), 'java', documentText(path) ?? '')
+      return
     case 'python':
       lookUpName(nameAtCursor(path, 'python'), 'python', documentText(path) ?? '')
       return
@@ -569,12 +574,12 @@ async function texdoc(name: string): Promise<void> {
 function openDocs(language: MenuLanguage, path?: string): void {
   // Python, C and C++ have their documentation offline; Markdown and LaTeX on the web.
   if (language === 'python' || language === 'notebook') return openOffline({ language: 'python' })
+  if (language === 'java') return openOffline({ language })
   if (language === 'cpp') return openOffline({ language: path && isC(path) ? 'c' : 'cpp' })
   openUrl(
     {
       python: 'https://docs.python.org/3/',
       cpp: 'https://en.cppreference.com/w/cpp',
-      java: 'https://docs.oracle.com/en/java/javase/25/docs/api/',
       markdown: 'https://help.obsidian.md/Editing+and+formatting/Basic+formatting+syntax',
       latex: 'https://www.overleaf.com/learn',
       notebook: 'https://docs.python.org/3/'
