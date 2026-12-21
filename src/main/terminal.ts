@@ -86,6 +86,7 @@ async function prepareSpawnHelper(): Promise<void> {
 }
 
 export interface TerminalOptions {
+  jshell?: { jdk: string; classpath: string }
   cwd: string | null
   cols: number
   rows: number
@@ -95,11 +96,14 @@ export interface TerminalOptions {
 }
 
 /** Starts a shell. Resolves to its id; what it prints arrives through `send`. */
-export async function createTerminal({ cwd, cols, rows, owner, send }: TerminalOptions): Promise<{ id: number; title: string }> {
+export async function createTerminal({ cwd, cols, rows, owner, send, jshell }: TerminalOptions): Promise<{ id: number; title: string }> {
   // Loaded when first needed, so that the app starts even if the module is missing.
   const pty = await import('node-pty')
   await allowSpawnHelper()
-  const { file, args } = shell()
+  const { file, args } = jshell ? {
+    file: path.join(jshell.jdk, 'bin', process.platform === 'win32' ? 'jshell.exe' : 'jshell'),
+    args: jshell.classpath ? ['--class-path', jshell.classpath] : []
+  } : shell()
   const id = nextId++
   const process_ = pty.spawn(file, args, {
     name: 'xterm-256color',

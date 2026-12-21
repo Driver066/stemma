@@ -122,7 +122,7 @@ const api: StemmaApi = {
     }
   },
   terminal: {
-    create: (cols, rows, cwd) => ipcRenderer.invoke(IPC.terminalCreate, cols, rows, cwd),
+    create: (cols, rows, cwd, mode) => ipcRenderer.invoke(IPC.terminalCreate, cols, rows, cwd, mode),
     write: (id, data) => ipcRenderer.send(IPC.terminalWrite, id, data),
     resize: (id, cols, rows) => ipcRenderer.send(IPC.terminalResize, id, cols, rows),
     kill: (id) => ipcRenderer.send(IPC.terminalKill, id),

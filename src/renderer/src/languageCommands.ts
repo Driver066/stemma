@@ -267,18 +267,51 @@ async function pythonPrompt(root: string, path: string, pythonPath: string): Pro
   return null
 }
 
-/** The selected code, or the line at the cursor, for the Python prompt. */
-function selectedPython(path: string): string {
+/** A dedicated PTY never falls back to a system shell after /exit. */
+const jshells = new Map<string, number>()
+let javaQueue = Promise.resolve()
+function sendToJShell(root: string | null, path: string, code?: string): Promise<void> {
+  if (!root) return Promise.resolve()
+  const settings = getSettings()
+  const key = JSON.stringify([root, parentDir(path), settings.javaHome, settings.javaClasspath])
+  const send = javaQueue.then(async () => {
+    let id = jshells.get(key) ?? null
+    if (!terminalAlive(id)) {
+      id = await newTerminal(parentDir(path), 'jshell')
+      if (id === null) return
+      jshells.set(key, id)
+    } else {
+      selectTerminal(id)
+      showPanel('terminal')
+    }
+    if (!code) return
+    const terminal = id
+    if (!await waitFor(() => /^jshell>\s*$/.test(cursorLine(terminal).trim()), 15000)) {
+      notices.publish(t('java.notReady'))
+      return
+    }
+    // Keep the selection together, including multi-line statements and methods.
+    // JLine's quoted-insert keeps tabs literal instead of requesting completion.
+    typeInto(terminal, code.replace(/\t/g, '\x16\t').replace(/\r?\n/g, '\r') + '\r')
+  })
+  javaQueue = send.catch(() => undefined)
+  return send
+}
+
+/** Sends the selected code, or the line at the cursor, to the language prompt. */
+async function runSelection(root: string | null, path: string): Promise<void> {
   let code = ''
   editDocument(path, (state) => {
     const { from, to } = state.selection.main
     code = from === to ? state.doc.lineAt(from).text : state.sliceDoc(from, to)
     return null
   })
+  if (fileKind(path) === 'java') return code.trim() ? sendToJShell(root, path, code.trimEnd()) : undefined
   // Common indentation is taken away, as Python wants a statement at the start of the line.
   const lines = code.split('\n')
   const indent = Math.min(...lines.filter((line) => line.trim()).map((line) => /^[ \t]*/.exec(line)?.[0].length ?? 0))
-  return lines.map((line) => line.slice(Number.isFinite(indent) ? indent : 0)).join('\n').replace(/\s+$/, '')
+  const selected = lines.map((line) => line.slice(Number.isFinite(indent) ? indent : 0)).join('\n').replace(/\s+$/, '')
+  await openPythonPrompt(root, path, selected)
 }
 
 /** Queue prompt requests in order, keeping the interpreter selected at the time of each command. */
@@ -713,7 +746,10 @@ async function run(command: string, target: CommandTarget): Promise<void> {
       await runInTerminal(target, path, `${python()} -m pytest ${quote(baseName(path))}`)
       return
     case 'run-selection':
-      await openPythonPrompt(target.root, path, selectedPython(path))
+      await runSelection(target.root, path)
+      return
+    case 'jshell':
+      await sendToJShell(target.root, path)
       return
     case 'python-repl':
       await openPythonPrompt(target.root, path)

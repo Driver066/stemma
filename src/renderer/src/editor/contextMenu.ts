@@ -467,6 +467,7 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   if (name) {
     menu.item(t('editorMenu.lookUp', { name: shortName(name) }), command('docs-lookup'))
   }
+  if (kind === 'java') menu.item(t('java.send'), command('lang:run-selection'))
   if (kind === 'java' && !state.readOnly && javaDocStub(state.doc.toString(), state.selection.main.head)) {
     menu.item(t('java.docStub'), edit(view, (now) => {
       const stub = javaDocStub(now.doc.toString(), now.selection.main.head)

@@ -1334,7 +1334,7 @@ function registerIpc(): void {
   ipcMain.handle(IPC.texTool, () => findTexTool(settings))
   ipcMain.handle(IPC.environmentCheck, () => checkEnvironment(settings))
 
-  ipcMain.handle(IPC.terminalCreate, async (event, cols: unknown, rows: unknown, dir: unknown) => {
+  ipcMain.handle(IPC.terminalCreate, async (event, cols: unknown, rows: unknown, dir: unknown, mode: unknown) => {
     // The terminals live in the panel of an open folder.
     const root = rootOf(event.sender)
     if (root === null) throw new Error('No folder is open.')
@@ -1342,7 +1342,10 @@ function registerIpc(): void {
       typeof dir === 'string' && dir !== ''
         ? await localized(() => resolveInside(root, dir)).catch(() => root)
         : root
+    const jdk = mode === 'jshell' ? (await findJdk(settings.javaHome, await environment())).path : null
+    if (mode === 'jshell' && !jdk) throw new Error(t('java.missing'))
     return createTerminal({
+      jshell: jdk ? { jdk, classpath: settings.javaClasspath.trim() } : undefined,
       cwd,
       cols: typeof cols === 'number' ? cols : 80,
       rows: typeof rows === 'number' ? rows : 24,
