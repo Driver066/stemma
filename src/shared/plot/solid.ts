@@ -45,7 +45,7 @@ export interface SolidScene {
   triangles: Float64Array
   /** Of each triangle: the solid it is of, as an index of `colors`. */
   triangleItem: Uint16Array
-  /** Repeated surfaces share a number even when clipped to different regions. */
+  /** Copies of one surface share a number even when clipped. Other items have -1. */
   surfaceGroup: number[]
   /** Of each triangle, its normal, of length 1, in the box's coordinates. */
   normals: Float64Array
@@ -73,7 +73,7 @@ function surfaceGroups(solids: Solid[]): number[] {
       key = 'level:' + [JSON.stringify(s.expr.left), JSON.stringify(s.expr.right)].sort().join('=')
     } else if (s.kind === 'surface' || s.kind === 'level') key = s.kind + ':' + JSON.stringify(s.expr)
     else if (s.kind === 'patch') key = 'patch:' + JSON.stringify([s.variables, s.x, s.y, s.z])
-    else return index
+    else return -1
     if (!groups.has(key)) groups.set(key, index)
     return groups.get(key)!
   })
