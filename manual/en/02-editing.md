@@ -84,7 +84,7 @@ Right-click in the editor and the menu offers what fits the place you clicked: f
 
 At full width there is no space beside the text; the same choices are under View at the bottom of the text's menu.
 
-In Python, C and C++ files, right-click to look up a name, run the file, toggle comments or format the file. Python also has Run Line in Python and Run Selection in Python. Look Up resolves Python aliases such as `np` to the module name `numpy`. C and C++ have Switch Header/Source. In LaTeX files the menu has texdoc, Build PDF, Show Line in PDF, text formatting and Toggle Comment.
+In Python, Java, C and C++ files, right-click to look up a name, run the file, toggle comments or format the file. Python also has Run Line in Python and Run Selection in Python. Look Up resolves Python aliases such as `np` to the module name `numpy`. C and C++ have Switch Header/Source. In LaTeX files the menu has texdoc, Build PDF, Show Line in PDF, text formatting and Toggle Comment.
 
 ## Text color
 

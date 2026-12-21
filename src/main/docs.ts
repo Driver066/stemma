@@ -1,3 +1,5 @@
+import { promisify } from 'node:util'
+import { javaDocEntries } from '../shared/javaDocs'
 import { execFile } from 'node:child_process'
 import { createWriteStream, promises as fs } from 'node:fs'
 import os from 'node:os'
@@ -17,6 +19,7 @@ import type { DocsEntrance, DocsEntry, DocsEvent, DocsHit, DocsId, DocsLanguage,
  */
 
 export interface DocsHost {
+  jdk?: { path: string; version: string }
   /** The folder the sets are kept in. */
   root: string
   /** The language of the interface, which a set is downloaded in when it has a translation. */
@@ -51,12 +54,13 @@ interface Manifest {
   entries: number
 }
 
-const indexes = new Map<DocsId, DocsEntry[]>()
+const indexes = new Map<string, DocsEntry[]>()
 const progress = new Map<DocsId, { received: number; total: number | null }>()
 const errors = new Map<DocsId, string>()
 const running = new Map<DocsId, AbortController>()
 
 function folder(host: DocsHost, id: DocsId): string {
+  if (id === 'java') return path.join(host.root, id, host.jdk?.version.match(/\d+/)?.[0] ?? 'local')
   return path.join(host.root, id)
 }
 
@@ -69,11 +73,11 @@ async function readManifest(host: DocsHost, id: DocsId): Promise<Manifest | null
 }
 
 async function index(host: DocsHost, id: DocsId): Promise<DocsEntry[]> {
-  const known = indexes.get(id)
+  const known = indexes.get(folder(host, id))
   if (known) return known
   try {
     const entries = JSON.parse(await fs.readFile(path.join(folder(host, id), 'index.json'), 'utf8')) as DocsEntry[]
-    indexes.set(id, entries)
+    indexes.set(folder(host, id), entries)
     return entries
   } catch {
     return []
@@ -121,7 +125,7 @@ export async function searchAllDocs(host: DocsHost, query: string, only?: DocsId
 
 export async function removeDocs(host: DocsHost, id: DocsId): Promise<void> {
   running.get(id)?.abort()
-  indexes.delete(id)
+  indexes.delete(folder(host, id))
   errors.delete(id)
   await fs.rm(folder(host, id), { recursive: true, force: true })
 }
@@ -143,25 +147,39 @@ export async function installDocs(host: DocsHost, id: DocsId, zipFile?: string, 
     await fs.mkdir(work, { recursive: true })
     let archive = zipFile
     let version = 'local'
-    if (!archive) {
+    if (!archive && id !== 'java') {
       archive = path.join(work, 'docs.zip')
       version = await downloadIn(host, id, only ? [only] : [...new Set([host.language(), 'en' as const])], archive, controller.signal)
     }
-    host.send({ id, kind: 'extracting' })
-    progress.delete(id)
+    if (id === 'java') {
+      progress.set(id, { received: 0, total: null })
+      host.send({ id, kind: 'progress', received: 0, total: null })
+    } else {
+      host.send({ id, kind: 'extracting' })
+      progress.delete(id)
+    }
     const files = path.join(work, 'files')
-    await unzip(archive, files)
-    const top = await soleFolder(files)
-    const entries = id === 'python' ? await pythonIndex(top) : await cppreferenceIndex(top)
+    if (archive) await unzip(archive, files, controller.signal)
+    else {
+      if (!host.jdk) throw new Error('Choose a JDK with lib/src.zip or open a Javadoc zip file.')
+      await generateJavaDocs(host.jdk.path, work, controller.signal)
+      version = host.jdk.version
+    }
+    controller.signal.throwIfAborted()
+    let top = await soleFolder(files)
+    if (id === 'java' && await firstExisting(top, ['api/index.html'])) top = path.join(top, 'api')
+    const entries = id === 'java' ? await javaIndex(top) : id === 'python' ? await pythonIndex(top) : await cppreferenceIndex(top)
+    if (!entries.length && id === 'java') throw new Error('No Javadoc search indexes found. Choose a Javadoc 11+ archive.')
     if (entries.length === 0) throw new Error(id === 'python' ? 'This is not the Python documentation.' : 'This is not the cppreference book.')
     const language = await languageOf(top, id)
     const start =
-      id === 'python'
+      id === 'python' || id === 'java'
         ? 'index.html'
         : ((await firstExisting(top, cppreferencePaths(language, ['index.html', 'Main_Page.html', 'cpp.html']))) ?? entries[0].path)
     if (zipFile) version = (await versionFrom(top, id)) ?? path.basename(zipFile).replace(/\.zip$/i, '')
     else if (version === '') version = (await versionFrom(top, id)) ?? language
     // The pages move to their place, with the index and what the set is beside them.
+    controller.signal.throwIfAborted()
     const target = folder(host, id)
     await fs.rm(target, { recursive: true, force: true })
     await fs.mkdir(target, { recursive: true })
@@ -169,7 +187,8 @@ export async function installDocs(host: DocsHost, id: DocsId, zipFile?: string, 
     await fs.writeFile(path.join(target, 'index.json'), JSON.stringify(entries))
     const manifest: Manifest = { id, version, language, start, size: await sizeOf(path.join(target, 'files')), entries: entries.length }
     await fs.writeFile(path.join(target, 'manifest.json'), JSON.stringify(manifest, null, 1))
-    indexes.set(id, entries)
+    indexes.set(folder(host, id), entries)
+    progress.delete(id)
     host.send({ id, kind: 'done' })
   } catch (error) {
     const message = controller.signal.aborted ? 'Stopped.' : error instanceof Error ? error.message : String(error)
@@ -275,7 +294,7 @@ async function download(host: DocsHost, id: DocsId, urls: string[], file: string
 }
 
 /** Unpacks a zip file into `target`, refusing entries that would land outside it. */
-export function unzip(archive: string, target: string): Promise<void> {
+export function unzip(archive: string, target: string, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     yauzl.open(archive, { lazyEntries: true, decodeStrings: true }, (error, zip) => {
       if (error || !zip) {
@@ -290,6 +309,7 @@ export function unzip(archive: string, target: string): Promise<void> {
       zip.on('error', fail)
       zip.on('end', () => resolve())
       zip.on('entry', (entry: yauzl.Entry) => {
+        if (signal?.aborted) return fail(new Error('Stopped.'))
         const name = entry.fileName.replace(/\\/g, '/')
         const file = path.resolve(target, name)
         if (!file.startsWith(path.resolve(target) + path.sep) || name.includes('\0')) {
@@ -343,6 +363,30 @@ async function sizeOf(dir: string): Promise<number> {
 }
 
 /** The names of the Python documentation, from its Sphinx inventory. */
+/** Build the public Java SE API from this exact installation. No network or workspace build scripts. */
+async function generateJavaDocs(home: string, work: string, signal: AbortSignal): Promise<void> {
+  const source = path.join(home, 'lib', 'src.zip')
+  const javadoc = path.join(home, 'bin', process.platform === 'win32' ? 'javadoc.exe' : 'javadoc')
+  if (!await fs.stat(source).then((s) => s.isFile(), () => false)) throw new Error('Missing JDK lib/src.zip. Install the JDK sources or import a Javadoc zip file.')
+  await unzip(source, path.join(work, 'src'), signal)
+  await promisify(execFile)(javadoc, [
+    '-J-Xmx1024m', '-J-XX:ActiveProcessorCount=2', '-quiet', '-notimestamp', '-Xdoclint:none',
+    '-encoding', 'UTF-8', '--module-source-path', 'src', '--module', 'java.se', '--expand-requires', 'transitive', '-d', 'files'
+  ], { cwd: work, windowsHide: true, signal, maxBuffer: 4 * 1024 * 1024, timeout: 600000 })
+}
+
+export async function javaIndex(dir: string): Promise<DocsEntry[]> {
+  const read = async (part: string) => {
+    const file = path.join(dir, part + '-search-index.js')
+    const info = await fs.stat(file).catch(() => null)
+    if (!info || !info.isFile() || info.size > 64 * 1024 * 1024) return ''
+    return fs.readFile(file, 'utf8')
+  }
+  if (!await firstExisting(dir, ['index.html'])) return []
+  const [module, pkg, type, member] = await Promise.all(['module', 'package', 'type', 'member'].map(read))
+  return javaDocEntries({ module, package: pkg, type, member })
+}
+
 export async function pythonIndex(dir: string): Promise<DocsEntry[]> {
   let data: Buffer
   try {
@@ -415,6 +459,10 @@ function decodeEntities(text: string): string {
 
 /** The version a set picked from a file says it is. */
 async function versionFrom(dir: string, id: DocsId): Promise<string | null> {
+  if (id === 'java') {
+    const html = await fs.readFile(path.join(dir, 'index.html'), 'utf8').catch(() => '')
+    return /Generated by javadoc \(([\d.]+)/.exec(html)?.[1] ?? null
+  }
   if (id === 'cpp') {
     // The Chinese mirror says which book it was made from, as `中文离线镜像 (2026-05-02)`.
     const readme = await fs.readFile(path.join(dir, 'README.md'), 'utf8').catch(() => '')

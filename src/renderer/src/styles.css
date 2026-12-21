@@ -6318,6 +6318,8 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 
 .docs-sources {
   flex: none;
+  max-height: 65%;
+  overflow-y: auto;
   padding-top: 8px;
   border-top: 1px solid var(--border);
 }

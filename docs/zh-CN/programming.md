@@ -61,6 +61,8 @@
 
 ## 离线文档
 
+- Java API 可以从课程 JDK 自带的源码生成，也能从 Javadoc ZIP 导入。支持离线查找包、类、方法和具体重载。
+
 - **「视图 > 文档」**（Cmd/Ctrl+Shift+D）第一次会下载和你的 Python 版本对应的 Python 文档和 cppreference，之后不联网也能搜索和阅读。中文界面下，有中文版的就下载中文版。
 - 装在 Python 里的库，比如 `numpy.linspace`，直接读它自己的 docstring，不用下载。
 - 在代码里的名字上右键，选**「查文档」**打开对应的页面。

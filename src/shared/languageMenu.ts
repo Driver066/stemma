@@ -335,7 +335,10 @@ function javaMenu({ t, locale, platform }: MenuInput): MenuSpec[] {
     shownItem('format-code', t('java.format'), 'format-code', platform),
     SEPARATOR,
     editorItem('lang:toggle-comment', t('langMenu.toggleComment'), 'toggle-comment', platform),
-    { kind: 'submenu', label: t('langMenu.insertCode'), items: inserts(JAVA_TEMPLATES, locale) }
+    { kind: 'submenu', label: t('langMenu.insertCode'), items: inserts(JAVA_TEMPLATES, locale) },
+    SEPARATOR,
+    item('docs-lookup', t('java.lookup')),
+    item('docs-open', t('docs.java'))
   ]
 }
 

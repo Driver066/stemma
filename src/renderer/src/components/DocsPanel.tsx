@@ -8,7 +8,7 @@ import { getLocale, t, useLocale } from '../i18n'
 import { DocBody } from './DocBody'
 
 /**
- * The documentation panel: the Python documentation and cppreference,
+ * The documentation panel: Python, Java and cppreference documentation,
  * downloaded when first wanted and read without a connection, and what an
  * installed Python package says about its own names.
  */
@@ -24,10 +24,11 @@ function referenceStart(sources: DocsSource[], part: 'c' | 'cpp'): Shown {
   return path ? { kind: 'page', id: 'cpp', path } : { kind: 'none' }
 }
 
-function pageUrl(id: DocsId, page: string): string {
+function pageUrl(id: DocsId, page: string, revision: number): string {
   const [file, anchor] = page.split('#')
   const encoded = file.split('/').map(encodeURIComponent).join('/')
-  return `${FILE_SCHEME}://docs/${id}/${encoded}${anchor ? `#${anchor}` : ''}`
+  const query = id === 'java' ? '?set=' + revision : ''
+  return `${FILE_SCHEME}://docs/${id}/${encoded}${query}${anchor ? `#${anchor}` : ''}`
 }
 
 function megabytes(bytes: number): string {
@@ -52,6 +53,16 @@ export function DocsPanel() {
   const [packageMissing, setPackageMissing] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const installed = sources.filter((source) => source.installed !== null)
+
+  // Two JDKs can provide different versions of the very same page and anchor.
+  const [javaRevision, setJavaRevision] = useState(0)
+  useEffect(() => window.stemma.docs.onEvent((event) => {
+    if (event.id === 'java' && event.kind === 'done') setJavaRevision((version) => version + 1)
+  }), [])
+  const hasJava = installed.some((source) => source.id === 'java')
+  useEffect(() => {
+    if (!hasJava) setView((value) => value.kind === 'page' && value.id === 'java' ? { kind: 'none' } : value)
+  }, [hasJava])
 
   // A request to look something up, made before or after the panel opened.
   useEffect(() => {
@@ -86,8 +97,8 @@ export function DocsPanel() {
         // Prefer the right part of cppreference, keeping the search ranking within each language.
         const rank = (hit: DocsHit): number => {
           if (!language) return 0
-          if (language === 'python') return hit.id === 'python' ? 0 : 1
-          if (hit.id === 'python') return 2
+          if (language === 'python' || language === 'java') return hit.id === language ? 0 : 1
+          if (hit.id !== 'cpp') return 2
           return hit.kind === (language === 'c' ? 'C' : 'C++') ? 0 : 1
         }
         setHits(found.sort((a, b) => rank(a) - rank(b)))
@@ -98,7 +109,7 @@ export function DocsPanel() {
       current = false
       clearTimeout(timer)
     }
-  }, [query, language, installedKey])
+  }, [query, language, installedKey, javaRevision])
 
   const lookUpPackage = async (name: string): Promise<void> => {
     setLooking(true)
@@ -111,8 +122,8 @@ export function DocsPanel() {
 
   const showHit = (hit: DocsHit): void => setView({ kind: 'page', id: hit.id, path: hit.path })
 
-  const offerPackage = isPythonName(query) && language !== 'c' && language !== 'cpp'
-  const sourceTitle = (id: DocsId): string => (id === 'python' ? t('docs.python') : t('docs.cpp'))
+  const offerPackage = isPythonName(query) && language !== 'java' && language !== 'c' && language !== 'cpp'
+  const sourceTitle = (id: DocsId): string => t(`docs.${id}`)
 
   return (
     <div className="docs-panel">
@@ -158,7 +169,7 @@ export function DocsPanel() {
             >
               <span className="docs-hit-name">{hit.name}</span>
               <span className="docs-hit-kind">
-                {hit.kind} · {hit.id === 'python' ? 'Python' : 'cppreference'}
+                {hit.kind} · {hit.id === 'java' ? 'Java' : hit.id === 'python' ? 'Python' : 'cppreference'}
               </span>
             </li>
           ))}
@@ -187,10 +198,10 @@ export function DocsPanel() {
       <div className="docs-view">
         {shown.kind === 'page' && (
           <iframe
-            key={`${shown.id}:${shown.path}`}
+            key={pageUrl(shown.id, shown.path, javaRevision)}
             className="docs-frame"
             title={sourceTitle(shown.id)}
-            src={pageUrl(shown.id, shown.path)}
+            src={pageUrl(shown.id, shown.path, javaRevision)}
             // Pages are read, not run: no scripts, no pop-ups, no leaving the frame.
             sandbox="allow-same-origin"
           />
@@ -229,6 +240,7 @@ function Source({ source, title, onOpen }: { source: DocsSource; title: string; 
   return (
     <div className="docs-source" data-source={id}>
       <div className="docs-source-title">{title}</div>
+      {id === 'java' && !installed && !progress && <div className="docs-hit-kind">{t('docs.jdkHint')}</div>}
       {progress ? (
         <>
           <progress
@@ -239,7 +251,7 @@ function Source({ source, title, onOpen }: { source: DocsSource; title: string; 
           />
           <div className="docs-source-actions">
             <span className="docs-hit-kind">
-              {progress.total
+              {id === 'java' ? t('docs.generating') : progress.total
                 ? t('docs.progress', { received: megabytes(progress.received), total: megabytes(progress.total) })
                 : t('docs.progressUnknown', { received: megabytes(progress.received) })}
             </span>
@@ -272,7 +284,7 @@ function Source({ source, title, onOpen }: { source: DocsSource; title: string; 
           <button type="button" className="settings-button" onClick={() => void window.stemma.docs.remove(id).then(reloadDocs)}>
             {t('docs.remove')}
           </button>
-          {installed.language !== wanted && (
+          {id !== 'java' && installed.language !== wanted && (
             <button
               type="button"
               className="settings-button"
@@ -295,7 +307,7 @@ function Source({ source, title, onOpen }: { source: DocsSource; title: string; 
               void window.stemma.docs.install(id)
             }}
           >
-            {t('docs.download')}
+            {t(id === 'java' ? 'docs.generate' : 'docs.download')}
           </button>
           <button type="button" className="settings-button" onClick={() => void window.stemma.docs.installFromFile(id)}>
             {t('docs.fromFile')}

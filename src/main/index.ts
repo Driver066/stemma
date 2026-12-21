@@ -66,6 +66,7 @@ import {
   resizeTerminal,
   writeTerminal
 } from './terminal'
+import { findJdk } from './jdk'
 import { installJavaServer, setJavaCache } from './javaServer'
 import { findServer, forgetServers, sendToServer, startServer, stopServer, stopServers } from './languageServers'
 import type { ServerStatus } from '../shared/languageServer'
@@ -244,6 +245,9 @@ async function changeSettings(change: unknown): Promise<Settings> {
   // A server reads these when it starts, so it starts again with the new ones.
   if (stored.javaHome !== before.javaHome || stored.javaClasspath !== before.javaClasspath ||
       stored.javaServerPath !== before.javaServerPath || stored.javaRuntimeHome !== before.javaRuntimeHome) stopServer('java')
+  if (stored.javaHome !== before.javaHome) {
+    void selectDocsJdk().then(() => sendToAll(IPC.docsEvent, { id: 'java', kind: 'done' }))
+  }
   if (stored.pythonPath !== before.pythonPath) stopServer('python')
   if (stored.cppFlags !== before.cppFlags || stored.cFlags !== before.cFlags) stopServer('cpp')
   if (stored.autoImport !== before.autoImport) stopServers()
@@ -507,8 +511,17 @@ function followLocale(): void {
 }
 
 /** Where the documentation sets are kept, and how they reach the page. */
+let docsJdk: DocsHost['jdk']
+async function selectDocsJdk(): Promise<void> {
+  const home = settings.javaHome
+  const jdk = await findJdk(home, await environment())
+  if (home !== settings.javaHome) return
+  docsJdk = jdk.path && jdk.version ? { path: jdk.path, version: jdk.version } : undefined
+}
+
 function docsHost(): DocsHost {
   return {
+    jdk: docsJdk,
     root: path.join(app.getPath('userData'), 'docs'),
     language: () => docsLanguageFor(locale),
     python: async () => (await findTools(settings)).python.path,
@@ -1156,7 +1169,10 @@ function registerIpc(): void {
     if (typeof value === 'string' && (DOCS_IDS as readonly string[]).includes(value)) return value as DocsId
     throw new Error('Unknown documentation.')
   }
-  ipcMain.handle(IPC.docsList, () => listDocs(docsHost()))
+  ipcMain.handle(IPC.docsList, async () => {
+    await selectDocsJdk()
+    return listDocs(docsHost())
+  })
   ipcMain.handle(IPC.docsInstall, (_event, id: unknown, language: unknown) => {
     void installDocs(docsHost(), asDocsId(id), undefined, language === 'en' || language === 'zh' ? language : undefined)
   })
