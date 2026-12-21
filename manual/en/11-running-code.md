@@ -28,6 +28,8 @@ For completion, diagnostics, F12, parameter help and formatting, choose **Instal
 
 Open a Java file, type `ArrayLis`, and pick `ArrayList`. Settings > Add imports for suggestions controls whether to add `import java.util.ArrayList;`. Each assignment folder opens separately, so F12 can find its own helper class.
 
+For a quick experiment, use **Java > Run Line or Selection in JShell** on a statement, an expression or a complete method. **Open JShell** returns to the same terminal for that folder, JDK and classpath. Use `/reset` to clear variables and `/exit` to close it. Send complete multi-line definitions together.
+
 ## Code blocks in notes
 
 Use `java` after the opening fence. Each block can have its own `public class Main`, or just statements such as `System.out.println(6 * 7);`. Imports stay outside the generated main method. A later block can use a uniquely named helper class from an earlier block without a main method. Other programs and earlier statements do not run. Click a stack frame to return to the original line, including inside a callout.

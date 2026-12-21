@@ -266,7 +266,36 @@ async function pythonPrompt(path: string): Promise<number | null> {
   return null
 }
 
-/** Sends the selected code, or the line at the cursor, to the Python prompt. */
+/** A dedicated PTY never falls back to a system shell after /exit. */
+const jshells = new Map<string, number>()
+let javaQueue = Promise.resolve()
+function sendToJShell(path: string, code?: string): Promise<void> {
+  const settings = getSettings()
+  const key = JSON.stringify([parentDir(path), settings.javaHome, settings.javaClasspath])
+  const send = javaQueue.then(async () => {
+    let id = jshells.get(key) ?? null
+    if (!terminalAlive(id)) {
+      id = await newTerminal(parentDir(path), 'jshell')
+      if (id === null) return
+      jshells.set(key, id)
+    } else {
+      selectTerminal(id)
+      showPanel('terminal')
+    }
+    if (!code) return
+    const terminal = id
+    if (!await waitFor(() => /^jshell>\s*$/.test(cursorLine(terminal).trim()), 15000)) {
+      notices.publish(t('java.notReady'))
+      return
+    }
+    // Keep the selection together, including multi-line statements and methods.
+    typeInto(terminal, code.replace(/\t/g, '    ').replace(/\r?\n/g, '\r') + '\r')
+  })
+  javaQueue = send.catch(() => undefined)
+  return send
+}
+
+/** Sends the selected code, or the line at the cursor, to the language prompt. */
 async function runSelection(path: string): Promise<void> {
   let code = ''
   editDocument(path, (state) => {
@@ -279,6 +308,7 @@ async function runSelection(path: string): Promise<void> {
   const indent = Math.min(...lines.filter((line) => line.trim()).map((line) => /^[ \t]*/.exec(line)?.[0].length ?? 0))
   code = lines.map((line) => line.slice(Number.isFinite(indent) ? indent : 0)).join('\n').replace(/\s+$/, '')
   if (!code.trim()) return
+  if (fileKind(path) === 'java') return sendToJShell(path, code)
   // Code goes to Python in the order it was sent, also while Python is
   // still starting for the code sent before.
   const send = pythonQueue.then(async () => {
@@ -711,6 +741,9 @@ async function run(command: string, target: CommandTarget): Promise<void> {
       return
     case 'run-selection':
       await runSelection(path)
+      return
+    case 'jshell':
+      await sendToJShell(path)
       return
     case 'python-repl':
       await pythonPrompt(path)

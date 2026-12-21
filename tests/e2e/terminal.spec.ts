@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, launch, page, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, installed, launch, modifier, page, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -34,6 +34,26 @@ async function command(text: string): Promise<void> {
   await page.keyboard.type(text)
   await page.keyboard.press('Enter')
 }
+
+test('sends Java lines to a dedicated JShell and keeps state between selections', async () => {
+  test.skip(!installed('jshell'), 'Requires JShell')
+  test.setTimeout(90000)
+  const name = 'Steps.java'
+  await fs.writeFile(path.join(workspace, name), 'int width = 6;\nSystem.out.println(width * 7);')
+  await treeItem(name).click()
+  const area = editor(name).locator('.cm-content')
+  await area.click()
+  await page.keyboard.press(modifier + '+Home')
+  await menu('lang:run-selection')
+  await expect(terminalTabs()).toHaveText(['jshell'])
+  await expect(screen()).toContainText('width ==> 6', { timeout: 30000 })
+  await area.click()
+  await page.keyboard.press(modifier + '+End')
+  await menu('lang:run-selection')
+  await expect(screen()).toContainText('42', { timeout: 15000 })
+  await expect(terminalTabs()).toHaveCount(1)
+  await command('/exit')
+})
 
 test('opens a shell in the open folder that runs commands and programs', async () => {
   await menu('toggle-terminal')

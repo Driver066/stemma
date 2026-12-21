@@ -143,7 +143,7 @@ function clipboardKeys(terminal: Terminal) {
  * Starts a new terminal in the open folder, or in its folder `cwd`, and
  * shows it. Resolves to its id, or null if it could not start.
  */
-export async function newTerminal(cwd?: string): Promise<number | null> {
+export async function newTerminal(cwd?: string, mode?: 'jshell'): Promise<number | null> {
   showPanel('terminal')
   const style = getComputedStyle(document.documentElement)
   const terminal = new Terminal({
@@ -164,7 +164,7 @@ export async function newTerminal(cwd?: string): Promise<number | null> {
 
   let created: { id: number; title: string }
   try {
-    created = await window.stemma.terminal.create(80, 24, cwd)
+    created = await window.stemma.terminal.create(80, 24, cwd, mode)
   } catch (error) {
     terminal.dispose()
     notices.publish(t('terminal.failed', { message: describeError(error) }))

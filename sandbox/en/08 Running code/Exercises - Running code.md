@@ -78,3 +78,6 @@ print(area( 2 ))
 
 > [!exercise] Point at a name %%key go-to-definition in messy_format.py%%
 > In messy_format.py point at the call to `kinetic_energy` to see its signature, then press F12 (or hold Cmd and click it) to go to its definition.
+
+> [!exercise] Try two lines in JShell %%opened Steps.java%%
+> Open [[Steps.java]]. Send the line defining width to JShell, then send the next line. Look for 42.
