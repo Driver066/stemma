@@ -39,7 +39,7 @@ test('sends Java lines to a dedicated JShell and keeps state between selections'
   test.skip(!installed('jshell'), 'Requires JShell')
   test.setTimeout(90000)
   const name = 'Steps.java'
-  await fs.writeFile(path.join(workspace, name), 'int width = 6;\nSystem.out.println(width * 7);')
+  await fs.writeFile(path.join(workspace, name), 'int width = 6;\nSystem.out.println(width * 7 + ":" + "a\tb".length());')
   await treeItem(name).click()
   const area = editor(name).locator('.cm-content')
   await area.click()
@@ -50,7 +50,7 @@ test('sends Java lines to a dedicated JShell and keeps state between selections'
   await area.click()
   await page.keyboard.press(modifier + '+End')
   await menu('lang:run-selection')
-  await expect(screen()).toContainText('42', { timeout: 15000 })
+  await expect(screen()).toContainText('42:3', { timeout: 15000 })
   await expect(terminalTabs()).toHaveCount(1)
   await command('/exit')
 })
