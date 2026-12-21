@@ -35,3 +35,9 @@ Read [[Guide - Virtual lab]] first. Each exercise has its own setup just below t
 
 ```lab titration
 ```
+
+> [!exercise] Estimate a tangent slope from both sides %%re /^(?:"records":\[)?\{"kind":"secant"(?=.*"curve":"square")(?=.*"a":1[,}])(?=.*"h":1[,}])/m%% %%re /^(?:"records":\[)?\{"kind":"secant"(?=.*"curve":"square")(?=.*"a":1[,}])(?=.*"h":0\.1[,}])/m%%
+> Keep the square function and the base point at 1. Record the initial slopes. Press h ÷ 10 and record again. How much closer is each slope to the derivative?
+
+```lab secant
+```

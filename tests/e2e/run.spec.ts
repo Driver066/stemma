@@ -45,14 +45,19 @@ test('runs the code blocks of a note from their buttons and with the keyboard', 
   await treeItem('sums.md').click()
   const panel = editor('notes/sums.md')
   await expect(panel.locator('.cm-code-actions')).toHaveCount(3)
-
-  await panel.locator('.cm-code-action-run').first().click()
+  // The editor registers its document before focusing it. Let the heading
+  // and toolbar fonts settle before aiming at the first fence's buttons.
+  await expect(panel.locator('.cm-content')).toBeFocused()
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  const runButtons = panel.getByRole('button', { name: 'Run block alone', exact: true })
+  await expect(runButtons).toHaveCount(3)
+  await runButtons.first().click()
   await expect(status()).toHaveAttribute('data-state', 'ok', { timeout: 15000 })
   await expect(outputText()).toContainText('total 10')
   await expect(output().locator('.output-name')).toHaveText('sums.md')
 
   // A block in a callout runs without its quote marks, in the note's folder.
-  await panel.locator('.cm-code-action-run').nth(1).click()
+  await runButtons.nth(1).click()
   await expect(outputText()).toContainText(/^notes$/m, { timeout: 15000 })
   await expect(status()).toHaveAttribute('data-state', 'ok')
 

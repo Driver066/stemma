@@ -12,6 +12,12 @@ In a note choose Markdown > Virtual Lab, or use Insert on the format bar. Choose
 ```lab circuit
 ```
 
+```lab series
+```
+
+```lab secant
+```
+
 ```lab titration
 ```
 
@@ -89,6 +95,20 @@ Both start from rest and follow $\ddot\theta = -(g/L)\sin\theta$ without damping
 6. The selected component's voltage $U$ (V), current $I$ (mA) and power $P$ (mW) appear at the bottom. Voltage is the red terminal potential minus the blue. Current is positive from red to blue. Negative power means delivery. Record saves these readings and the whole circuit, including pinned routes.
 
 Batteries are ideal voltage sources. Lamps have fixed resistance. Connect the ideal zero-resistance ammeter in series and the infinite-resistance voltmeter in parallel. Floating voltages appear as a dash. Resolve shorts, inconsistent sources or indeterminate branch currents before recording. A board holds up to 24 components and 64 wires.
+
+## Sequences and series
+
+Choose a geometric sequence, a p-series, an alternating p-series or the recurrence $a_{n+1}=r a_n+b$. Drag across either graph, use the arrow buttons or set **Index n** from 0 to 200. Both graphs follow the same index. The first point is $a_0$, so $S_n$ adds up $n+1$ terms. Change **Plot range** to inspect a longer stretch.
+
+With $p=1$, compare the harmonic and alternating harmonic series. Both have $a_n\to0$. Only the alternating sum converges. The verdict uses the parameters of the infinite sequence. For a convergent geometric series the lab shows the size of the remainder $R_n$ after $S_n$. For convergent p-series and alternating p-series it gives an upper bound. The symbols $\zeta(p)$ and $\eta(p)$ denote their respective sums. Parameters round to five decimal places. Try the comparisons in sandbox 20.
+
+## Secants and limits
+
+Choose a function and set a base point $a$. Drag either probe or press **h ÷ 10** to approach $a$ from both sides. Both probes use the same positive step $h$ from 0.00001 to 4. Turn off **Zoom with h** to keep the horizontal scale fixed. Compare the slopes $[f(a+h)-f(a)]/h$ and $[f(a-h)-f(a)]/(-h)$ with the dashed tangent when it exists.
+
+- For $(x^2-1)/(x-1)$ at 1 both sides approach 2. The open circle marks a missing function value. Neither secant has a base point. At 0 on $|x|$, both slopes exist but disagree, and the jump example has unequal one-sided function limits.
+- For $s(t)=12t-2t^2$, time is in seconds relative to a reference instant and position in meters. The two slopes are average velocities. Compare them at $a=3$ with the instantaneous velocity.
+- **Custom expression** takes a single arithmetic expression in $x$, such as `x^3-x` or `\sin(x)/x`. Press Enter to apply. Custom readings are numerical samples subject to rounding. A dash marks an unavailable reading. The lab leaves limits and derivatives unanalysed for these expressions.
 
 ## Acid–base titration
 

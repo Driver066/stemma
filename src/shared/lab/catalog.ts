@@ -16,6 +16,8 @@ export const labTitles = {
   slits: ['Interference and Diffraction Lab', '干涉与衍射实验'],
   photoelectric: ['Photoelectric Effect Lab', '光电效应实验'],
   piston: ['Gas Piston Lab', '气体活塞与 p-V 图实验'],
+  series: ['Sequences and Series Lab', '数列与级数实验', 'math'],
+  secant: ['Secants and Limits Lab', '割线与极限实验', 'math'],
   titration: ['Acid–Base Titration Lab', '酸碱滴定实验']
 } as const
 

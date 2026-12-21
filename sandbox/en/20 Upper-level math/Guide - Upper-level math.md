@@ -84,3 +84,9 @@ These need SymPy.
 28. Put the cursor in the congruences and choose Solve: $x \equiv 23 \pmod{105}$, by the Chinese remainder theorem.
 29. At the end of $x^4 + 1 \in \mathbb{F}_3[x]$, choose Factor: it is factored over $\mathbb{F}_3$.
 30. At the end of $\alpha$, choose Minimal Polynomial; at the end of $f$ and of $g$, choose Galois Group: $D_8$ of order 8, and $S_5$.
+
+## Sequences and series
+
+Open [[Exercises - Upper-level math]] and scroll to **Sequences and series**. Both labs run locally without SymPy. Drag across either graph. Each sample pairs a term $a_n$ with the sum $S_n$ up to and including that term.
+
+At $p=1$ the harmonic series diverges. Alternating the signs gives a series converging to $\ln 2$. Its error after 20 terms is bounded by the magnitude of the 21st term, $1/21$. For the recurrence $a_{n+1}=a_n/2+1$, solve $L=L/2+1$. The terms approach 2, so the sum grows without bound.

@@ -23,6 +23,9 @@ import { RollingLab } from './RollingLab'
 import { FieldLab } from './FieldLab'
 import { InductionLab } from './InductionLab'
 import { StandingLab } from './StandingLab'
+import { Sigma, Tangent } from 'lucide-react'
+import { SeriesLab } from './SeriesLab'
+import { SecantLab } from './SecantLab'
 import { PhotoelectricLab } from './PhotoelectricLab'
 import './lab.css'
 
@@ -31,6 +34,7 @@ const icons = {
   projectile: MoveUpRight, rolling: CircleDot, field: Atom, induction: Magnet, standing: Waves, photoelectric: Sun,
   phasor: Orbit,
   pendulum: Play, spring: Play, incline: Play, collision: Play, circuit: Unplug, rc: Unplug, slits: Waves,
+  series: Sigma, secant: Tangent,
   titration: FlaskConical, piston: Gauge
 }
 
@@ -100,6 +104,8 @@ function Apparatus(props: Bench<Setup>) {
     case 'field': return <FieldLab {...props} setup={setup} />
     case 'induction': return <InductionLab {...props} setup={setup} />
     case 'standing': return <StandingLab {...props} setup={setup} />
+    case 'series': return <SeriesLab {...props} setup={setup} />
+    case 'secant': return <SecantLab {...props} setup={setup} />
     case 'photoelectric': return <PhotoelectricLab {...props} setup={setup} />
   }
 }

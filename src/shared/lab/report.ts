@@ -11,6 +11,8 @@ import { measureRolling } from './rolling'
 import { measureField } from './field'
 import { measureInduction } from './induction'
 import { measureStanding } from './standing'
+import { measureSeries } from './series'
+import { measureSecant } from './secant'
 import { measurePhotoelectric } from './photoelectric'
 import type { Translate } from '../i18n'
 import { solve, symbols } from './circuit'
@@ -37,6 +39,8 @@ export function measurements(s: Setup, t: Translate) {
     case 'field': return measureField(s, t)
     case 'induction': return measureInduction(s, t)
     case 'standing': return measureStanding(s, t)
+    case 'series': return measureSeries(s, t)
+    case 'secant': return measureSecant(s, t)
     case 'photoelectric': return measurePhotoelectric(s, t)
     case 'pendulum': {
       const seconds = (a: number, l: number) => period(a, l, s.gravity)?.toFixed(4) ?? '—'

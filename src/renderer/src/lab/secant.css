@@ -1,0 +1,22 @@
+.lab-secant .secant-tools { gap: 6px 10px; margin-bottom: 10px; }
+.lab-secant .secant-tools input[type="number"] { width: 84px; }
+.lab-secant .secant-tools input[type="text"] {
+  width: 180px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--surface);
+}
+.lab-secant .secant-tools input[aria-invalid="true"] { border-color: var(--danger); }
+.secant-chart { touch-action: none; cursor: ew-resize; }
+.secant-key { color: var(--text-muted); margin: 7px 0; font-size: 12px; }
+.secant-key > span { border-left: 3px solid; padding-left: 5px; }
+.secant-key label { display: flex; align-items: center; }
+.secant-results { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.secant-results .lab-meter { overflow-wrap: anywhere; font-size: 13px; min-width: 0; text-align: center; }
+.secant-results .lab-meter strong { font-size: 15px; white-space: normal; }
+@container (max-width: 465px) {
+  .secant-results { grid-template-columns: minmax(0, 1fr); }
+  .secant-results .lab-meter { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px; }
+}
