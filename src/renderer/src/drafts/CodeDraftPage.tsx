@@ -557,11 +557,13 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
                     keys={keysFor(cell.id)}
                     autoFocus={focusNew === cell.id}
                     language={notebookLanguage}
+                    kernelName={state.nativeSpec?.name}
                     code={() => ({
                       language: notebookLanguage,
+                      kernelName: stateRef.current.nativeSpec?.name,
                       path: DRAFT_CELLS,
                       cellId: cell.id,
-                      cells: stateRef.current.cells.map(({ id, source }, index) => ({ id, source, index }))
+                      cells: stateRef.current.cells.map((cell, index) => ({ id: cell.id, source: cell.source, index, identity: cell }))
                     })}
                     onView={(view) => {
                       if (view) views.set(cell.id, view)

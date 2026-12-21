@@ -34,6 +34,7 @@ export interface MenuContext {
   /** The editing mode of a note in front. */
   mode: EditingMode | null
   javaNotebook?: boolean
+  nativeNotebook?: 'cpp' | 'c'
 }
 
 /** A Python found on this computer. */
@@ -643,13 +644,15 @@ function notebookMenu({ t, platform, context }: MenuInput): MenuSpec[] {
     item(nb('clear-cell'), label('clear-cell')),
     item(nb('clear-all'), label('clear-all')),
     SEPARATOR,
-    item(nb('export-python'), label('export-python')),
-    SEPARATOR,
+    ...(context.nativeNotebook ? [] : [item(nb('export-python'), label('export-python')), SEPARATOR]),
     {
       kind: 'submenu',
       label: t('langMenu.docs'),
       items: [
-        ...(context.javaNotebook ? [
+        ...(context.nativeNotebook ? [
+          item('docs-lookup', t('langMenu.cpp.docsLookup')),
+          item('docs-open', t(context.nativeNotebook === 'c' ? 'langMenu.c.docsOpen' : 'langMenu.cpp.docsOpen'))
+        ] : context.javaNotebook ? [
           item('docs-lookup', t('java.lookup')),
           item('docs-open', t('docs.java'))
         ] : [

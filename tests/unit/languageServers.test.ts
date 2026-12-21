@@ -30,7 +30,7 @@ vi.mock('node:child_process', async (original) => ({
   }
 }))
 
-const { cCommand, fallbackFlags, sendToServer, startServer, stopServer, stopServers } = await import('../../src/main/languageServers')
+const { cCommand, notebookCommand, fallbackFlags, sendToServer, startServer, stopServer, stopServers } = await import('../../src/main/languageServers')
 
 type FakeChild = EventEmitter & { stdin: PassThrough; kill: ReturnType<typeof vi.fn> }
 
@@ -188,4 +188,12 @@ describe('startServer', () => {
     expect(which.exited).toHaveBeenCalledWith('cpp', true)
     expect(which.exited).toHaveBeenCalledTimes(1)
   })
+})
+
+it('scopes language standards to the virtual notebook and ignores arbitrary names', () => {
+  expect(notebookCommand('a.ipynb.stemma.xcpp20.cpp')?.compilationCommand).toContain('-std=c++20')
+  expect(notebookCommand('a.ipynb.stemma.xc11.c')?.compilationCommand).toContain('-std=c11')
+  expect(notebookCommand('a.ipynb.stemma.xc23-omp.c')?.compilationCommand).toContain('-fopenmp')
+  expect(notebookCommand('a.ipynb.stemma.xcpp17.c')).toBeNull()
+  expect(notebookCommand('a.ipynb.stemma.custom.cpp')).toBeNull()
 })

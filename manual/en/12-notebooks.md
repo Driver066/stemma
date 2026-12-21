@@ -110,3 +110,7 @@ Markdown cells typeset math and callouts as notes do. Headings use the same font
 ### Missing or stopped kernels
 
 If the named kernel is missing, choose another installed kernel explicitly. Stemma keeps the old outputs. A C or C++ kernel runs one cell at a time. A compilation error cancels the cells still waiting. If an interrupt stops the kernel, restart it to get a fresh session. Only run all cells again if it is safe to repeat their effects.
+
+### C and C++ editing
+
+With clangd installed, complete a name, hover over it, or go to its definition across cells. Stemma sends clangd a private analysis copy in document order, using the standard of a recognized kernel. The real kernel receives only the cells you run, in execution order. A changed or skipped declaration can therefore look valid in the editor before the kernel knows it. Use **Jupyter → Documentation** for the C or C++ offline reference.

@@ -5,6 +5,7 @@ import type { EditorState, Text } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { LSPClient } from '@codemirror/lsp-client'
 import { documentationHtml } from './codeDocumentation'
+import { nativeNotebookLayout } from '../../../shared/nativeNotebook'
 import type { ServerLanguage } from '../../../shared/languageServer'
 import type { RunLanguage } from '../../../shared/run'
 import { javaNotebook } from '../../../shared/javaNotebook'
@@ -206,10 +207,11 @@ export function wholeEmbedded(state: EditorState, path: string, language: RunLan
 /** A notebook's code cells, as the notebook has them. */
 export interface NotebookCode {
   language?: RunLanguage
+  kernelName?: string
   /** The notebook's path in the open folder. */
   path: string
   /** Its code cells in order, by id, with their text and their place among all its cells, counted from 0. */
-  cells: { id: string; source: string; index: number }[]
+  cells: { id: string; source: string; index: number; identity?: object }[]
   /** The cell that the editor is. */
   cellId: string
 }
@@ -273,6 +275,45 @@ export function magicLines(lines: readonly string[]): Set<number> {
   return found
 }
 
+function nativeEmbedded(state: EditorState, code: NotebookCode, languageId: 'c' | 'cpp'): Embedded {
+  const { doc } = state
+  const cells = code.cells.slice()
+  let active = cells.findIndex((cell) => cell.id === code.cellId)
+  if (active < 0) active = cells.push({ id: code.cellId, index: (cells.at(-1)?.index ?? -1) + 1, source: '' }) - 1
+  const index = cells[active].index
+  cells[active] = { ...cells[active], source: doc.toString(), identity: doc }
+  const { text, origins } = nativeNotebookLayout(cells)
+  const name = code.kernelName?.toLowerCase() ?? ''
+  const spec = /^x(?:cpp|c)\d{2}(?:-omp)?$/.test(name) ? name : 'notebook'
+  const own = new Map<number, number[]>()
+  origins.forEach((origin, i) => {
+    if (origin?.cell !== index) return
+    const lines = own.get(origin.line) ?? []
+    lines.push(i)
+    own.set(origin.line, lines)
+  })
+  return {
+    top: 0, language: 'cpp', languageId, text, owner: code.path,
+    path: hiddenPath(code.path, spec + '.' + languageId),
+    toServer(at) {
+      const line = doc.lineAt(at)
+      const column = at - line.from
+      const pos = own.get(line.number)?.findLast((i) => origins[i]!.column <= column)
+      return pos === undefined ? null : { line: pos, character: column - origins[pos]!.column }
+    },
+    fromServer(line, character) {
+      const origin = origins[line]
+      if (!origin || origin.cell !== index || character > origin.length) return null
+      return doc.line(origin.line).from + origin.column + character
+    },
+    locate(line) {
+      const origin = origins[line]
+      return origin ? { line: origin.line, cell: origin.cell } : null
+    },
+    prefixAt: () => ''
+  }
+}
+
 function javaNotebookEmbedded(state: EditorState, code: NotebookCode): Embedded {
   const { doc } = state
   const cells = code.cells.slice()
@@ -311,6 +352,7 @@ function javaNotebookEmbedded(state: EditorState, code: NotebookCode): Embedded 
  * are left empty.
  */
 export function notebookEmbedded(state: EditorState, code: NotebookCode): Embedded {
+  if (code.language === 'cpp' || code.language === 'c') return nativeEmbedded(state, code, code.language)
   if (code.language === 'java') return javaNotebookEmbedded(state, code)
   const lines: string[] = []
   /** Where each cell starts in the file, by line counted from 0, and how many lines it has. */
