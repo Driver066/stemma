@@ -19,7 +19,7 @@ import { RollingLab } from './RollingLab'
 import { FieldLab } from './FieldLab'
 import { InductionLab } from './InductionLab'
 import { StandingLab } from './StandingLab'
-import { ChartSpline, Sigma } from 'lucide-react'
+import { Sigma, Tangent } from 'lucide-react'
 import { SeriesLab } from './SeriesLab'
 import { SecantLab } from './SecantLab'
 import { PhotoelectricLab } from './PhotoelectricLab'
@@ -28,7 +28,7 @@ import './lab.css'
 const icons = {
   projectile: MoveUpRight, rolling: CircleDot, field: Atom, induction: Magnet, standing: Waves, photoelectric: Sun,
   pendulum: Play, spring: Play, incline: Play, collision: Play, circuit: Unplug, rc: Unplug, slits: Waves,
-  series: Sigma, secant: ChartSpline,
+  series: Sigma, secant: Tangent,
   titration: FlaskConical, piston: Gauge
 }
 
