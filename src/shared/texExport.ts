@@ -67,6 +67,7 @@ function measurementText(text: string): string {
     .replaceAll('θ₀', '$\\theta_0$')
     .replaceAll('μₛ', '$\\mu_s$').replaceAll('μₖ', '$\\mu_k$').replace(/[μµ]/g, '$\\mu$')
     .replaceAll('ω', '$\\omega$').replaceAll('ₜ', '$_t$').replaceAll('ᵣ', '$_r$')
+    .replaceAll('φ', '$\\varphi$')
     .replaceAll('Kₘₐₓ', '$K_{\\max}$').replaceAll('Ṅ', '$\\dot N$').replaceAll('⁻¹', '$^{-1}$')
     .replaceAll('θ', '$\\theta$').replaceAll('λ', '$\\lambda$').replaceAll('ℓ', '$\\ell$')
     .replaceAll('Uᴄ', '$U_C$').replaceAll('₀', '$_0$').replaceAll('·', '$\\cdot$')

@@ -13,6 +13,7 @@ import { incline, validIncline } from './incline'
 import { rc, validRc } from './rc'
 import { spring, validSpring } from './spring'
 import { slits, validSlits } from './slits'
+import { phasor, validPhasor } from './phasor'
 import { piston, validPiston } from './piston'
 import { projectile, validProjectile } from './projectile'
 import { rolling, validRolling } from './rolling'
@@ -29,6 +30,7 @@ const experiments = {
   rc: flatExperiment(rc, validRc),
   spring: flatExperiment(spring, validSpring),
   slits: flatExperiment(slits, validSlits),
+  phasor: flatExperiment(phasor, validPhasor),
   piston: flatExperiment(piston, validPiston),
   projectile: flatExperiment(projectile, validProjectile),
   rolling: flatExperiment(rolling, validRolling),

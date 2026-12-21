@@ -39,6 +39,9 @@ In a note choose Markdown > Virtual Lab, or use Insert on the format bar. Choose
 ```lab rolling
 ```
 
+```lab phasor
+```
+
 ```lab field
 ```
 
@@ -146,6 +149,16 @@ Launch horizontally at 8 m/s from 4.905 m while dropping the second ball. Both l
 Drag any body to set a common starting distance of 1–3 m. Move the dot in the magnified view to trace a point on each rim. A thin hoop, solid disk and solid sphere start from rest on one uniform 5–45° ramp. Each has radius 0.10 m and mass 0.1–5 kg. Set 0 ≤ μₖ ≤ μₛ ≤ 1. The simulation ignores air drag and rolling resistance. Scrub or show the finishes. Each row freezes as that body arrives. Select a body to record its elapsed time, center speed v, rim speed ωR relative to the center, translational and rotational kinetic energies, and heat from friction.
 
 **Try it.** At 30° over 2 m, with 1 kg each, μₛ = 0.40 and μₖ = 0.12, the sphere, disk and hoop arrive at 1.0685, 1.1060 and 1.2771 s. The hoop splits 9.81 J equally between translation and rotation. Lower μₛ to 0.20. Only the hoop slips from release, reaching the line at 1.0146 s with v = 3.942 m/s and ωR = 1.034 m/s. Its energies are 7.771 J and 0.535 J. Where did 1.504 J go?
+
+## Unit circle and phasors
+
+Drag on the unit circle to change the initial phase $\varphi$ at the current time. Drag the time graph to follow the same rotation through time. Switch between degrees and radians to see why a quarter turn is $\pi/2$ radians. It spans an arc of length $\pi/2$ on the unit circle. Angular velocity $\omega$ always uses rad/s. Negative values turn clockwise. In radian fields you can type multiples of π such as `pi`, `2π` or `-π/2`.
+
+At angle $\theta=\omega t+\varphi$ the point on the unit circle is $(\cos\theta,\sin\theta)$. Multiply both coordinates by the amplitude $A$ to get the real and imaginary parts of $z=Ae^{i\theta}$. The vertical projection gives the wave $A\sin(\omega t+\varphi)$.
+
+**Try it.** Reset the setup, set $A=2$ and $\varphi=0^\circ$, and record at $t=0$. Turn on **Complex multiplication** and choose $i$. The product starts at $2i$. Advance a quarter period. At 0.5 s, $z$ reaches $2i$ and $iz$ reaches $-2$. Try $1+i$ to rotate by 45° and scale by $\sqrt{2}$.
+
+To graph the derivative, set $\omega=2$ rad/s, modulus $r=2$ and rotation $\alpha=90^\circ$. With $t$ in seconds, $dz/dt=i\omega z=2iz$. The multiplier $w=re^{i\alpha}=2i$ gives exactly this curve. Drag the time graph. Where the original sine wave peaks, what is the imaginary part of $wz$?
 
 ## Point charges & electric field
 

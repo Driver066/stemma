@@ -4,6 +4,7 @@ import { measureIncline } from './incline'
 import { measureRc } from './rc'
 import { measureSpring } from './spring'
 import { measureSlits } from './slits'
+import { measurePhasor } from './phasor'
 import { measurePiston } from './piston'
 import { measureProjectile } from './projectile'
 import { measureRolling } from './rolling'
@@ -29,6 +30,7 @@ export function measurements(s: Setup, t: Translate) {
     case 'rc': return measureRc(s, t)
     case 'spring': return measureSpring(s, t)
     case 'slits': return measureSlits(s, t)
+    case 'phasor': return measurePhasor(s)
     case 'piston': return measurePiston(s, t)
     case 'projectile': return measureProjectile(s, t)
     case 'rolling': return measureRolling(s, t)

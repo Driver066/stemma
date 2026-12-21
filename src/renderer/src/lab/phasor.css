@@ -1,0 +1,49 @@
+.lab-phasor .phasor-setup { margin-bottom: 10px; gap: 7px 12px; }
+.lab-phasor input[type="text"] {
+  width: 75px;
+  max-width: 100%;
+  min-height: 27px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  padding: 3px 4px;
+  cursor: text;
+}
+.lab-phasor .lab-parameter input[type="number"] { width: 72px; }
+.lab-phasor .lab-parameter input[aria-invalid="true"] { border-color: var(--danger); }
+.lab-phasor .lab-parameter .lab-error { flex-basis: 100%; }
+.phasor-units, .phasor-presets { display: flex; gap: 4px; flex-wrap: wrap; }
+.phasor-units button, .phasor-presets button { min-width: 29px; }
+.lab-phasor button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.phasor-board { display: grid; grid-template-columns: 248fr 410fr; align-items: center; }
+.phasor-board svg { display: block; width: 100%; }
+.lab-phasor .phasor-wave { cursor: ew-resize; }
+.lab-phasor .phasor-legend {
+  grid-column: 1 / -1;
+  justify-content: center;
+  gap: 4px 18px;
+  font-size: 12px;
+  padding: 2px 8px 10px;
+}
+.phasor-legend b::before {
+  content: '';
+  display: inline-block;
+  width: 18px;
+  margin-right: 5px;
+  vertical-align: middle;
+  border-top: 2px solid;
+}
+.phasor-legend b:first-child::before { border-top-style: dashed; }
+.lab-phasor .phasor-readout { gap: 4px 20px; user-select: text; overflow-wrap: anywhere; }
+@container (max-width: 540px) {
+  .phasor-board { grid-template-columns: 1fr; justify-items: center; }
+  .phasor-circle { max-width: 225px; }
+  .phasor-wave { max-width: 385px; }
+  .phasor-link { display: none; }
+}
