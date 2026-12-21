@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { javaCompletions, javaFolder } from '../../src/main/javaServer'
+import { javaCompletions, javaEnvironment, javaFolder } from '../../src/main/javaServer'
 
 describe('JDT LS', () => {
+  it('uses the Eclipse execution environment of the course compiler', () => {
+    expect(javaEnvironment('JDK 1.8.0_442')).toBe('JavaSE-1.8')
+    expect(javaEnvironment('JDK 8')).toBe('JavaSE-1.8')
+    expect(javaEnvironment('JDK 21.0.9')).toBe('JavaSE-21')
+    expect(javaEnvironment(null)).toBeNull()
+  })
   it('separates assignments, recognizes packages and rejects external folders', () => {
     const root = path.resolve('course')
     const uri = (file: string) => pathToFileURL(path.join(root, file)).href

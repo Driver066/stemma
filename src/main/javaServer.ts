@@ -116,6 +116,13 @@ export interface JavaSession {
   dispose(): void
 }
 
+/** Eclipse still names the Java 8 execution environment JavaSE-1.8. */
+export function javaEnvironment(version: string | null): string | null {
+  const release = version?.match(/(?:1\.)?\d+/)?.[0]
+  if (!release) return null
+  return 'JavaSE-' + (/^[6-8]$/.test(release) ? '1.' : '') + release
+}
+
 export async function javaServer(settings: Settings, env: NodeJS.ProcessEnv, start: boolean) {
   const folder = settings.javaServerPath.trim() || env.JDTLS_HOME || path.join(cache, version)
   const jar = await launcher(folder)
@@ -125,7 +132,7 @@ export async function javaServer(settings: Settings, env: NodeJS.ProcessEnv, sta
   const file = executable(home)
   if (!start) return { file, args: [jar], env }
   const course = await findJdk(settings.javaHome, env)
-  const major = course.version?.match(/\d+/)?.[0]
+  const environment = javaEnvironment(course.version)
   await fs.mkdir(cache, { recursive: true })
   const work = await fs.mkdtemp(path.join(cache, 'session-'))
   const dispose = () => { void fs.rm(work, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined) }
@@ -140,7 +147,7 @@ export async function javaServer(settings: Settings, env: NodeJS.ProcessEnv, sta
         project: { sourcePaths: ['.'], referencedLibraries: settings.javaClasspath.split(path.delimiter).filter(Boolean) },
         configuration: {
           updateBuildConfiguration: 'disabled',
-          runtimes: major && course.path ? [{ name: 'JavaSE-' + major, path: course.path, default: true }] : []
+          runtimes: environment && course.path ? [{ name: environment, path: course.path, default: true }] : []
         },
         import: { maven: { enabled: false }, gradle: { enabled: false } },
         autobuild: { enabled: false }, signatureHelp: { enabled: true }, format: { enabled: true }
