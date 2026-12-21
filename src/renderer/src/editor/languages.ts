@@ -13,6 +13,7 @@ const KIND_BY_EXTENSION: Record<string, FileKind> = {
   cls: 'latex',
   bib: 'latex',
   java: 'java',
+  jsh: 'java',
   py: 'python',
   pyi: 'python',
   c: 'cpp',

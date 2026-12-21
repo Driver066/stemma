@@ -37,6 +37,7 @@ export interface CellKeys {
 
 interface Props {
   type: CellType
+  language?: 'java' | 'python'
   initial: string
   placeholderText: string
   onChange(text: string): void
@@ -46,22 +47,22 @@ interface Props {
   onView(view: EditorView | null): void
   /** Takes the keyboard as soon as it is made, so that no key typed just after a new cell is lost. */
   autoFocus: boolean
-  /** The notebook's code cells, for pyright to read this one with the ones around it. */
+  /** The notebook's code cells, for the server to read this one with the ones around it. */
   code?: () => NotebookCode | null
   /** Hears where the cursor is, counted from 1, and how many characters are selected, while the editor has the focus. */
   onCursor?(line: number, column: number, selected: number): void
 }
 
-/** The extensions for a kind of cell: Python for code, Markdown with math snippets for text. */
-async function kindExtensions(type: CellType, code: () => NotebookCode | null): Promise<Extension> {
+/** The extensions for a kind of cell: Java or Python for code, Markdown with math snippets for text. */
+async function kindExtensions(type: CellType, language: 'java' | 'python', code: () => NotebookCode | null): Promise<Extension> {
   const settings = getSettings()
   if (type === 'code') {
     return [
-      await languageSupport('python'),
+      await languageSupport(language),
       rightClickPlacesCursor,
-      settings.mathSnippets ? mathSnippets(() => getActiveSnippets().compiled, getSettings, 'python') : [],
-      settings.codeCompletion ? [completion('python'), notebookCodeIntelligence(code)] : [],
-      spellCheck('python'),
+      language === 'python' && settings.mathSnippets ? mathSnippets(() => getActiveSnippets().compiled, getSettings, 'python') : [],
+      settings.codeCompletion ? [completion(language), notebookCodeIntelligence(code)] : [],
+      spellCheck(language),
       editorTheme(false)
     ]
   }
@@ -86,7 +87,7 @@ async function kindExtensions(type: CellType, code: () => NotebookCode | null): 
  * The editor of one cell. It is made once for the cell and keeps its text
  * and undo history; the notebook reads the text through `onChange`.
  */
-export function CellEditor({ type, initial, placeholderText, onChange, onFocus, keys, onView, autoFocus, code, onCursor }: Props) {
+export function CellEditor({ type, language = 'python', initial, placeholderText, onChange, onFocus, keys, onView, autoFocus, code, onCursor }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const kind = useRef(new Compartment()).current
@@ -177,13 +178,13 @@ export function CellEditor({ type, initial, placeholderText, onChange, onFocus, 
   // The language and the keys follow the kind of cell and the settings.
   useEffect(() => {
     let current = true
-    void kindExtensions(type, () => handlers.current.code?.() ?? null).then((extensions) => {
+    void kindExtensions(type, language, () => handlers.current.code?.() ?? null).then((extensions) => {
       if (current && viewRef.current) viewRef.current.dispatch({ effects: kind.reconfigure(extensions) })
     })
     return () => {
       current = false
     }
-  }, [type, codeCompletion, snippetsOn])
+  }, [type, language, codeCompletion, snippetsOn])
 
   return <div className="nb-editor" ref={host} />
 }

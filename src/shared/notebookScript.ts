@@ -10,8 +10,18 @@ import type { NotebookCell } from './notebook'
 /** The first line of a script that the Jupyter menu wrote, so that exporting again may replace it. */
 export const SCRIPT_MARK = '# Exported from a Jupyter notebook by Stemma'
 
+const JSHELL_MARK = '// Exported from a Jupyter notebook by Stemma'
+
+export function notebookToJShell(cells: readonly NotebookCell[], file: string): string {
+  const sections = cells.map((cell) => {
+    const code = cell.source.trimEnd()
+    return cell.cell_type === 'code' ? '// %%\n' + code : '// %% [' + cell.cell_type + ']\n' + code.replace(/^/gm, '// ')
+  })
+  return JSHELL_MARK + ' ' + file.replace(/[\r\n]/g, ' ') + '\n\n' + sections.join('\n\n') + '\n'
+}
+
 export function isExportedScript(text: string): boolean {
-  return text.startsWith(SCRIPT_MARK)
+  return text.startsWith(SCRIPT_MARK) || text.startsWith(JSHELL_MARK)
 }
 
 /**

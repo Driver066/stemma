@@ -5,7 +5,7 @@ import { Compartment, EditorState, Prec } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { KernelEvent, KernelInfo, KernelState } from '../../../shared/kernel'
-import { appendOutput, newCell } from '../../../shared/notebook'
+import { appendOutput, JSHELL_SPEC, newCell } from '../../../shared/notebook'
 import type { NotebookCell, NotebookOutput } from '../../../shared/notebook'
 import { javaSnippet, javaSnippetPath, unwrapJava } from '../../../shared/javaSnippet'
 import { notices } from '../fileOps'
@@ -32,7 +32,7 @@ import type { DraftPageHandle, DraftPageProps } from './types'
 const DRAFT_CELLS = 'Scratchpad cells'
 
 /**
- * The code draft: Python cells that share one Jupyter kernel, started in
+ * The code draft: Java or Python cells that share a kernel, started in
  * the open folder, or one piece of Python, C or C++ run as a program, with
  * its output in the output panel. Its kernel lives as long as the page,
  * and starts over when the draft is cleared.
@@ -311,7 +311,7 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
     kernel.ready = false
     setFailure(null)
     setKernelState('starting')
-    void window.stemma.kernel.start({ session: sessionRef.current, path: '', inFolder: true, kernelName: 'python3' }).catch((error: unknown) => {
+    void window.stemma.kernel.start({ session: sessionRef.current, path: '', inFolder: true, kernelName: stateRef.current.notebookLanguage === 'java' ? JSHELL_SPEC.name : 'python3' }).catch((error: unknown) => {
       kernel.started = false
       setKernelState('off')
       setFailure(describeError(error))
@@ -423,7 +423,8 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
   const setMode = (mode: CodeDraftMode): void => change((value) => ({ ...value, mode }))
   const setLanguage = (language: RunLanguage): void => change((value) => ({ ...value, language }))
 
-  const kernelLabel = kernelInfo?.display ?? 'Python'
+  const notebookLanguage = state.notebookLanguage ?? 'python'
+  const kernelLabel = kernelInfo?.display ?? (notebookLanguage === 'java' ? JSHELL_SPEC.display : 'Python')
 
   return (
     <div className="draft-code" data-mode={state.mode}>
@@ -438,6 +439,15 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
         <span className="nb-toolbar-fill" />
         {state.mode === 'notebook' ? (
           <>
+            <select className="draft-language" aria-label={t('notebook.kernel.choose')} value={notebookLanguage}
+              onChange={(event) => {
+                const next = event.target.value === 'java' ? 'java' : 'python'
+                stopKernel()
+                change((value) => ({ ...value, notebookLanguage: next }))
+              }}>
+              <option value="python">Python</option>
+              <option value="java">{JSHELL_SPEC.display}</option>
+            </select>
             <span className="draft-kernel" title={[kernelLabel, kernelInfo?.python, t(`notebook.kernel.${kernelState}`)].filter(Boolean).join('\n')}>
               <span className="nb-kernel-dot" data-state={kernelState} />
               <span>{t(`notebook.kernel.${kernelState === 'off' ? 'off' : kernelState}`)}</span>
@@ -501,7 +511,9 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
                     onFocus={() => undefined}
                     keys={keysFor(cell.id)}
                     autoFocus={focusNew === cell.id}
+                    language={notebookLanguage}
                     code={() => ({
+                      language: notebookLanguage,
                       path: DRAFT_CELLS,
                       cellId: cell.id,
                       cells: stateRef.current.cells.map(({ id, source }, index) => ({ id, source, index }))

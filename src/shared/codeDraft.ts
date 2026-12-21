@@ -1,11 +1,11 @@
 import { javaSnippet } from './javaSnippet'
-import { emptyNotebook, newCell, serializeNotebook } from './notebook'
+import { emptyNotebook, JSHELL_SPEC, newCell, serializeNotebook, withKernel } from './notebook'
 import type { NotebookCell } from './notebook'
 import type { RunLanguage } from './run'
 
 /**
- * The scratchpad's code draft: Python cells run in a Jupyter kernel, as in
- * a notebook, or one piece of Python, C or C++ run as a program. Both are
+ * The scratchpad's code draft: Python or Java cells share a kernel, as in
+ * a notebook, or one piece of Python, Java, C or C++ run as a program. Both are
  * kept; the one showing is what is saved as a file.
  */
 
@@ -13,6 +13,7 @@ export type CodeDraftMode = 'notebook' | 'code'
 
 export interface CodeDraftState {
   mode: CodeDraftMode
+  notebookLanguage?: 'java' | 'python'
   /** The language of the piece of code. */
   language: RunLanguage
   code: string
@@ -33,6 +34,7 @@ export function codeDraftIsEmpty(state: CodeDraftState): boolean {
 export function parseCodeDraft(text: string): CodeDraftState {
   const raw = JSON.parse(text) as Partial<CodeDraftState>
   const state = emptyCodeDraft(raw.mode === 'code' ? 'code' : 'notebook', raw.language === 'java' || raw.language === 'cpp' || raw.language === 'c' ? raw.language : 'python')
+  if (raw.notebookLanguage === 'java') state.notebookLanguage = 'java'
   if (typeof raw.code === 'string') state.code = raw.code
   if (Array.isArray(raw.cells)) {
     const cells = raw.cells.filter(
@@ -49,7 +51,7 @@ export function codeDraftFile(state: CodeDraftState, names: { notebook: string; 
   // The side showing, unless only the other has something.
   const notebook = state.mode === 'notebook' ? !cellsEmpty || state.code.trim() === '' : cellsEmpty === false && state.code.trim() === ''
   if (notebook) {
-    return { name: `${names.notebook}.ipynb`, content: serializeNotebook({ ...emptyNotebook(), cells: state.cells }) }
+    return { name: `${names.notebook}.ipynb`, content: serializeNotebook({ ...(state.notebookLanguage === 'java' ? withKernel(emptyNotebook(), JSHELL_SPEC) : emptyNotebook()), cells: state.cells }) }
   }
   if (state.language === 'java') {
     const unit = javaSnippet(state.code.trimEnd(), 1, [], true)
