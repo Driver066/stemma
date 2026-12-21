@@ -4,7 +4,7 @@ The scratchpad is the drafts: tabs of the right sidebar for what you use once an
 
 ## Opening it
 
-- Click the right sidebar button at the top right, left of the settings button, press Cmd+Opt+\\, or choose View > Toggle Right Sidebar, then click a draft's tab (the ones after the thin line). Draft tabs can be dragged to the left sidebar too; see [Arranging the sidebar tabs](01-getting-started.md#arranging-the-sidebar-tabs).
+- Click the right sidebar button at the top right, left of the settings button, press Cmd+Opt+\\, or choose View > Toggle Right Sidebar. By default, drafts follow the thin line. Click **…** at the end of the row to find any that did not fit. You can also drag draft tabs to the left sidebar as described in [Arranging the sidebar tabs](01-getting-started.md#arranging-the-sidebar-tabs).
 - Each tab has its own key: Ctrl+Opt+1 plot, 2 calculator, 3 structure, 4 code, 5 Markdown, 6 drawing board (Windows and Linux: Ctrl+Alt+Shift+1–6). Pressing the key of the tab in front hides its sidebar.
 - Drag the right sidebar's left edge to make it wider; double-click the edge for the usual width. Each tab keeps its own width.
 

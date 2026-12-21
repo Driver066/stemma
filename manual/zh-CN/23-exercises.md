@@ -116,3 +116,4 @@ $y = a\sqrt{x^2} = ax$
 - `link-preview:note`、`link-preview:footnote`、`link-preview:footnote-reference`、`link-preview:drawing` 分别核对笔记、脚注内容、脚注引用处、画板的预览。`link:web` 核对点击笔记里的网页链接，`browser-address` 核对在地址栏提交网址或搜索词。
 - `outline:pdf-bookmark` 核对点击 PDF 大纲书签，`tab:show-in-tree` 核对从标签页定位文件。
 - `settings:run`、`settings:latex` 核对进入对应设置页，`panel-hidden:functions` 核对从页签菜单隐藏函数，`panels:reset` 和 `format-bar:reset` 核对恢复侧栏布局和笔记格式栏按钮。
+- `panels:overflow` 核对从任一侧栏的 **…** 列表中选中页签。只展开列表或用快捷键切换页签都不计入。

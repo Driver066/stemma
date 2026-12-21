@@ -1,6 +1,6 @@
-import { Fragment, Suspense, useEffect, useRef, useState } from 'react'
-import type { DragEvent, ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { Fragment, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import type { DragEvent, KeyboardEvent, ReactNode } from 'react'
+import { Check, Ellipsis, X } from 'lucide-react'
 import { recordEvent } from '../exercises/facts'
 import { ALL_PANELS, DEFAULT_PANEL_LAYOUT, draftOf, isHidden, panelKind, sideOf } from '../../../shared/panels'
 import type { PanelId, Side, ViewPanelId } from '../../../shared/panels'
@@ -11,6 +11,7 @@ import { DRAFT_TABS } from '../drafts/tabs'
 import type { DraftPageHandle, DraftTab } from '../drafts/types'
 import { barPanels, hasPanel, panelInfo } from './panels'
 import type { Panels } from './panels'
+import { DIVIDER_WIDTH, TAB_WIDTH, tabsThatFit } from './tabLayout'
 
 /** The type of the data a dragged tab carries. */
 const PANEL_DRAG_TYPE = 'application/x-stemma-panel'
@@ -32,6 +33,7 @@ function DraftDot({ tab, children }: { tab: DraftTab; children(filled: boolean):
 interface TabProps {
   panel: PanelId
   selected: boolean
+  inMenu?: boolean
   /** The tab is the place a dragged tab would go before. */
   dropBefore: boolean
   activePath: string | null
@@ -39,7 +41,7 @@ interface TabProps {
   onMenu(): void
 }
 
-function Tab({ panel, selected, dropBefore, activePath, onSelect, onMenu }: TabProps) {
+function Tab({ panel, selected, inMenu, dropBefore, activePath, onSelect, onMenu }: TabProps) {
   const info = panelInfo(panel)
   const tab = draftTab(panel)
   if (!info) return null
@@ -47,14 +49,17 @@ function Tab({ panel, selected, dropBefore, activePath, onSelect, onMenu }: TabP
   const button = (filled: boolean) => (
     <button
       type="button"
-      role="tab"
-      className={draft === null ? 'icon-button side-tab' : 'icon-button side-tab draft-tab'}
+      role={inMenu ? 'menuitemradio' : 'tab'}
+      tabIndex={inMenu ? -1 : undefined}
+      className={inMenu ? 'icon-button side-tab-item' : 'icon-button side-tab'}
+      style={inMenu ? undefined : { width: TAB_WIDTH }}
       data-panel={panel}
       data-view={draft === null ? panel : undefined}
       data-draft={draft ?? undefined}
       data-filled={filled || undefined}
       data-drop-before={dropBefore || undefined}
-      aria-selected={selected}
+      aria-selected={inMenu ? undefined : selected}
+      aria-checked={inMenu ? selected : undefined}
       title={t(info.label)}
       aria-label={t(info.label)}
       draggable
@@ -73,11 +78,43 @@ function Tab({ panel, selected, dropBefore, activePath, onSelect, onMenu }: TabP
         onMenu()
       }}
     >
-      <info.Icon size={16} />
-      {info.Badge && <info.Badge activePath={activePath} />}
+      <span className="side-tab-icon">
+        <info.Icon size={16} />
+        {info.Badge && <info.Badge activePath={activePath} />}
+      </span>
+      {inMenu && <span className="side-tab-name">{t(info.label)}</span>}
+      {inMenu && selected && <Check size={14} />}
     </button>
   )
   return tab ? <DraftDot tab={tab}>{button}</DraftDot> : button(false)
+}
+
+function navigateMenu(event: KeyboardEvent<HTMLDivElement>): void {
+  const items = [...event.currentTarget.querySelectorAll('button')]
+  const index = items.indexOf(document.activeElement as HTMLButtonElement)
+  const last = items.length - 1
+  let next: number
+  switch (event.key) {
+    case 'ArrowDown':
+      next = index === last ? 0 : index + 1
+      break
+    case 'ArrowUp':
+      next = index <= 0 ? last : index - 1
+      break
+    case 'Home':
+      next = 0
+      break
+    case 'End':
+      next = last
+      break
+    case 'Tab':
+      event.currentTarget.hidePopover()
+      return
+    default:
+      return
+  }
+  event.preventDefault()
+  items[next]?.focus()
 }
 
 interface SideBarProps {
@@ -109,9 +146,30 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
   /** Where a dragged tab would go: before a panel, or at the end (null). Undefined while nothing is dragged over. */
   const [drop, setDrop] = useState<PanelId | null | undefined>(undefined)
   const tabsRef = useRef<HTMLDivElement>(null)
+  const overflowRef = useRef<HTMLDivElement>(null)
+  const overflowId = useId()
+  const [tabSpace, setTabSpace] = useState(width)
+  const count = tabsThatFit(shown, tabSpace)
+  const overflow = shown.slice(count)
+  const folded = current !== null && overflow.includes(current)
+  const moreLabel = folded ? t('panels.moreActive', { name: t(panelInfo(current)!.label) }) : t('panels.more')
 
-  // An exercise may ask for a panel to be shown.
+  // Measure the row itself: only the right bar reserves room for a close button.
+  useLayoutEffect(() => {
+    const row = tabsRef.current!
+    const measure = (): void => {
+      const space = row.getBoundingClientRect().width
+      if (space > 0) setTabSpace(space)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [])
+
+  // A shortcut can also change the panel while the list is open.
   useEffect(() => {
+    overflowRef.current?.hidePopover()
     if (current && !hidden) recordEvent(`panel:${current}`)
   }, [current, hidden])
 
@@ -121,7 +179,10 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
 
   // A drag that ends anywhere, or is called off, leaves no mark of where it would have gone.
   useEffect(() => {
-    const clear = (): void => setDrop(undefined)
+    const clear = (): void => {
+      setDrop(undefined)
+      overflowRef.current?.hidePopover()
+    }
     window.addEventListener('dragend', clear)
     window.addEventListener('drop', clear)
     return () => {
@@ -148,12 +209,14 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
     const tabs = [...(tabsRef.current?.querySelectorAll<HTMLElement>('[data-panel]') ?? [])]
     for (const tab of tabs) {
       const box = tab.getBoundingClientRect()
-      // The row wraps: a tab on a lower line, or to the right on the pointer's line.
-      if (event.clientY < box.top || (event.clientY <= box.bottom && event.clientX < box.left + box.width / 2)) {
+      if (event.clientX < box.left + box.width / 2) {
         return tab.dataset.panel as PanelId
       }
     }
-    return null
+    // Just past the last icon inserts before the folded tabs. Drop on the
+    // ellipsis itself to send a tab to the very end, even in a narrow bar.
+    const more = tabsRef.current?.querySelector('.side-tab-more')
+    return more && event.clientX < more.getBoundingClientRect().left ? overflow[0] : null
   }
 
   const other: Side = side === 'left' ? 'right' : 'left'
@@ -203,6 +266,27 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
   const label = side === 'left' ? t('panels.leftBar') : t('panels.rightBar')
   const closeLabel = t('titleBar.hideDrafts')
   const views = shown.filter((panel) => draftOf(panel) === null) as ViewPanelId[]
+  const renderTab = (panel: PanelId, inMenu = false): ReactNode => (
+    <Tab
+      key={panel}
+      panel={panel}
+      inMenu={inMenu}
+      selected={panel === current}
+      dropBefore={!inMenu && drop === panel}
+      activePath={activePath}
+      onSelect={() => {
+        if (inMenu) {
+          overflowRef.current?.hidePopover()
+          recordEvent('panels:overflow')
+        }
+        panels.show(panel)
+      }}
+      onMenu={() => {
+        overflowRef.current?.hidePopover()
+        void menu(panel)
+      }}
+    />
+  )
 
   return (
     <aside
@@ -241,19 +325,29 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
             void menu(null)
           }}
         >
-          {shown.map((panel, index) => (
+          {shown.slice(0, count).map((panel, index) => (
             <Fragment key={panel}>
-              {index > 0 && panelKind(shown[index - 1]) !== panelKind(panel) && <span className="side-tab-divider" aria-hidden="true" />}
-              <Tab
-                panel={panel}
-                selected={panel === current}
-                dropBefore={drop === panel}
-                activePath={activePath}
-                onSelect={() => panels.show(panel)}
-                onMenu={() => void menu(panel)}
-              />
+              {index > 0 && panelKind(shown[index - 1]) !== panelKind(panel) && (
+                <span className="side-tab-divider" style={{ width: DIVIDER_WIDTH }} aria-hidden="true" />
+              )}
+              {renderTab(panel)}
             </Fragment>
           ))}
+          {overflow.length > 0 && (
+            <button
+              type="button"
+              className="icon-button side-tab side-tab-more"
+              style={{ width: TAB_WIDTH }}
+              data-drop-before={drop === overflow[0] || undefined}
+              data-active={folded || undefined}
+              title={moreLabel}
+              aria-label={moreLabel}
+              aria-haspopup="menu"
+              popoverTarget={overflowId}
+            >
+              <Ellipsis size={16} />
+            </button>
+          )}
           {shown.length === 0 && <span className="side-bar-empty">{t('panels.dropHere')}</span>}
         </div>
         {side === 'right' && (
@@ -262,6 +356,26 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
           </button>
         )}
       </div>
+      {!hidden && overflow.length > 0 && (
+        <div
+          ref={overflowRef}
+          id={overflowId}
+          className="side-tab-menu"
+          role="menu"
+          aria-label={t('panels.more')}
+          popover="auto"
+          onToggle={(event) => {
+            if (event.newState === 'open') {
+              const list = event.currentTarget
+              const item = list.querySelector<HTMLButtonElement>('[aria-checked="true"]') ?? list.querySelector('button')
+              item?.focus()
+            }
+          }}
+          onKeyDown={navigateMenu}
+        >
+          {overflow.map((panel) => renderTab(panel, true))}
+        </div>
+      )}
       {currentDraft && (
         <div className="drafts-header">
           <span className="drafts-name">{t(currentDraft.label)}</span>

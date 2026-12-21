@@ -77,7 +77,9 @@ When you cannot remember which menu has a command or what its keys are, press Cm
 
 Each icon at the top of a sidebar is a tab. In View, Ctrl+Cmd+1–9 (Ctrl+Shift+1–9 on Windows and Linux) open Files, Outline, Links, Formulas, Constants, Chemistry, Functions, Variables and Assumptions, and Problems on whichever side they are on. Open Timer, To-Do, Web Page and Samples from the View menu.
 
-- **Reorder:** drag a tab's icon along its row; a blue line shows where it will go.
+Both sidebars keep their icons on one line. When space runs out, click **…** at the end of the row to see the remaining tabs in order. Choosing one keeps the order. If it is still in the list, **…** lights up and hovering over it shows the tab's name. Widen the sidebar to bring more icons back. Tabs you hide stay out of this list.
+
+- **Reorder** by dragging a tab along its row. A blue line shows where it will go. Drop a tab on **…** to send it to the end. You can also drag a tab straight from the list onto either row, or right-click it in the list.
 - **Move to the other side:** drag the tab onto the other sidebar's row of icons, or right-click it and choose Move to Right Sidebar or Move to Left Sidebar.
 - **Hide:** right-click the tab and choose Hide This Tab. Right-click any tab, or the empty part of a row, for the Tabs submenu: it lists every tab, checked when it shows; click one to show or hide it. Opening a hidden tab with its keys shows it again.
 - **Start over:** Restore Default Layout in the same menu, or Settings > Appearance > Sidebar tabs, where you can also choose each tab's side and whether it shows.

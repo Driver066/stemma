@@ -116,3 +116,4 @@ These events distinguish actions that can otherwise look alike.
 - `link-preview:note` and `link-preview:drawing` check for a note or drawing preview. `link-preview:footnote` checks for a preview of the footnote text and `link-preview:footnote-reference` for the line that cites it. `link:web` checks a web link clicked in a note and `browser-address` an address or search submitted in the browser.
 - `outline:pdf-bookmark` checks a bookmark chosen in a PDF outline and `tab:show-in-tree` a file shown in the tree from its tab.
 - `settings:run` and `settings:latex` check which settings page was opened. `panel-hidden:functions` checks hiding Functions from its tab menu. `panels:reset` and `format-bar:reset` check restoring the default sidebar layout and the default buttons for notes.
+- `panels:overflow` checks that you chose a tab from **…** in either sidebar. Opening the list or switching tabs with a shortcut does not count.
