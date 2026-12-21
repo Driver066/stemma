@@ -187,15 +187,21 @@ const line = (c: string, angle: string): string => `linear-gradient(${angle}, ${
 
 /** Graduation marks in the unused margins of a note, clear of its text and plots. */
 function draftingPaper(ink: string): Vars {
-  const horizontal = line(ink, '180deg')
-  const vertical = line(ink, '90deg')
+  // Each tile starts with one full-length tick. Keep the four short ones
+  // between long ticks, even in the half-size theme samples.
+  const stops = [20, 40, 60, 80].map((p) => {
+    const end = `calc(${p}% + 1px)`
+    return `transparent ${p}%, ${ink} ${p}% ${end}, transparent ${end}`
+  }).join(', ')
+  const short = (angle: string): string => `linear-gradient(${angle}, ${stops})`
+  const side = [line(ink, '180deg'), short('180deg')]
   const left = 'left 5px top 12px'
   const right = 'right 5px top 12px'
   return {
-    'note-pattern': [horizontal, horizontal, horizontal, horizontal, vertical, vertical, vertical].join(', '),
-    'note-pattern-size': '5px 20px, 5px 20px, 12px 100px, 12px 100px, 20px 5px, 100px 12px, 1px 12px',
-    'note-pattern-position': [left, right, left, right, '12px 5px', '12px 5px', 'right 12px top 5px'].join(', '),
-    'note-pattern-repeat': 'repeat-y, repeat-y, repeat-y, repeat-y, repeat-x, repeat-x, no-repeat'
+    'note-pattern': [...side, ...side, line(ink, '90deg'), short('90deg')].join(', '),
+    'note-pattern-size': '12px 100px, 5px 100px, 12px 100px, 5px 100px, 100px 12px, 100px 5px',
+    'note-pattern-position': [left, left, right, right, '12px 5px', '12px 5px'].join(', '),
+    'note-pattern-repeat': 'repeat-y, repeat-y, repeat-y, repeat-y, repeat-x, repeat-x'
   }
 }
 
