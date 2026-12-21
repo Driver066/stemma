@@ -6,6 +6,7 @@
  * changed. Anything this does not know about is kept as it was.
  */
 
+import { nativeLanguage } from './nativeKernel'
 import { ansiPlain } from './ansi'
 
 export type CellType = 'code' | 'markdown' | 'raw'
@@ -214,6 +215,14 @@ export function serializeNotebook(notebook: Notebook): string {
 }
 
 export const JSHELL_SPEC = { name: 'stemma-jshell', display: 'Java (JShell)', language: 'java' }
+
+export function nativeNotebook(notebook: Notebook | null) {
+  const spec = notebook?.metadata.kernelspec
+  const info = notebook?.metadata.language_info
+  const language = isObject(spec) ? spec.language : undefined
+  return nativeLanguage(language, isObject(spec) ? spec.name : undefined) ??
+    (!language && isObject(info) ? nativeLanguage(info.name) : null)
+}
 
 export function notebookLanguage(notebook: Notebook | null): 'java' | 'python' {
   const spec = notebook?.metadata.kernelspec

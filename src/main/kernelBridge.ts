@@ -16,8 +16,8 @@
  *      {"type": "done", "id": "...", "status": "ok" | "error" | "aborted"}
  *      {"type": "fail", "message": "...", "missing": true?}
  *
- * The kernel named by the notebook is used when it is installed, as Jupyter
- * does; otherwise the IPython kernel of this same Python. With "own" as the
+ * A missing named kernel must never silently execute code in IPython.
+ * Only an unnamed notebook defaults to Python. With "own" as the
  * third argument, the IPython kernel of this Python is used whatever kernel
  * specs are installed: a "python3" spec of another Python would otherwise
  * win, and its Python may not have the user's packages.
@@ -40,7 +40,7 @@ def send(message):
 
 try:
     from jupyter_client import KernelManager
-    from jupyter_client.kernelspec import KernelSpecManager, NoSuchKernel
+    from jupyter_client.kernelspec import KernelSpecManager
 except Exception as error:
     send({"type": "fail", "missing": True, "message": str(error)})
     sys.exit(1)
@@ -67,10 +67,9 @@ elif wanted:
     try:
         specs.get_kernel_spec(wanted)
         name = wanted
-    except NoSuchKernel:
-        pass
-    except Exception:
-        pass
+    except Exception as error:
+        send({"type": "fail", "unavailable": True, "message": str(error)})
+        sys.exit(1)
 
 try:
     manager = KernelManager(kernel_name=name, kernel_spec_manager=specs)

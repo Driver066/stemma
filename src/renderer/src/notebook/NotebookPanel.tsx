@@ -12,6 +12,7 @@ import {
   attachmentsFor,
   JSHELL_SPEC,
   kernelNameOf,
+  nativeNotebook,
   notebookLanguage,
   withKernel,
   mergedAttachments,
@@ -500,7 +501,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         session,
         path: currentPath(),
         kernelName: notebookRef.current ? kernelNameOf(notebookRef.current) : '',
-        python: notebookLanguage(notebookRef.current) === 'java' ? undefined : chosenPython(currentPath()) ?? undefined
+        native: nativeNotebook(notebookRef.current) ?? undefined,
+        python: nativeNotebook(notebookRef.current) || notebookLanguage(notebookRef.current) === 'java' ? undefined : chosenPython(currentPath()) ?? undefined
       })
       .catch((error) => {
         if (session !== sessionRef.current) return
@@ -552,6 +554,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       startKernel()
       return
     }
+    if (nativeNotebook(notebookRef.current)) return switchKernel()
     // The old kernel ends with its runs unfinished and says nothing more about them.
     discardRequests()
     void window.stemma.kernel.restart(sessionRef.current)
@@ -575,7 +578,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       window.stemma.kernel.specs().catch(() => []),
       window.stemma.run.choices('python').catch(() => [])
     ]).finally(() => setLookingForKernels(false))
-    const python = notebookLanguage(notebookRef.current) === 'java' ? null : chosenPython(currentPath())
+    const python = nativeNotebook(notebookRef.current) || notebookLanguage(notebookRef.current) === 'java' ? null : chosenPython(currentPath())
     const specName = notebookRef.current ? kernelNameOf(notebookRef.current) : ''
     const items: ContextMenuItem[] = [{ id: 'title:specs', label: t('notebook.kernel.specs'), enabled: false }]
     const specs = [{ ...JSHELL_SPEC, program: 'JDK 17+' }, ...installed]
@@ -592,7 +595,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     if (!picked) return
     if (picked.startsWith('python:')) {
       choosePython(currentPath(), picked.slice('python:'.length))
-      if (notebookRef.current && notebookLanguage(notebookRef.current) === 'java') {
+      if (notebookRef.current && (nativeNotebook(notebookRef.current) || notebookLanguage(notebookRef.current) === 'java')) {
         notebookRef.current = withKernel(notebookRef.current, { name: 'python3', display: 'Python 3 (ipykernel)', language: 'python' })
         saverRef.current?.markChanged()
       }
