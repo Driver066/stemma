@@ -1,6 +1,6 @@
 # Virtual lab
 
-In a note choose Markdown > Virtual Lab, or use Insert on the format bar. Choose one of the nine experiments. You can also put any of these blocks on lines of their own outside lists and quotes. Both live preview modes work. Expand the tip above a setup for an experiment to try.
+In a note choose Markdown > Virtual Lab, or use Insert on the format bar. Choose one of the 15 experiments. You can also put any of these blocks on lines of their own outside lists and quotes. Both live preview modes work. Expand the tip above a setup for an experiment to try.
 
 ````markdown
 ```lab pendulum
@@ -29,6 +29,24 @@ In a note choose Markdown > Virtual Lab, or use Insert on the format bar. Choose
 
 ```lab piston
 ```
+
+```lab projectile
+```
+
+```lab rolling
+```
+
+```lab field
+```
+
+```lab induction
+```
+
+```lab standing
+```
+
+```lab photoelectric
+```
 ````
 
 ## Record and restore
@@ -37,7 +55,7 @@ In a note choose Markdown > Virtual Lab, or use Insert on the format bar. Choose
 - Restore setup on a row brings back the settings and equipment positions for that run. Reset setup in the header returns to the initial experiment. Both keep the records. Use the bin to remove a row. The usual Undo command works.
 - Insert Markdown table adds a static copy below the block labeled Simulated data. Select a column to [analyze the readings](02-editing.md). Editing this table leaves the lab unchanged. PDF and LaTeX exports include the recorded readings, or calculated values for the current setup if you have yet to record any.
 - Edit source in the upper right reveals the block. Move the cursor outside to hide the source. If the data or version is invalid, try Undo or File History. Emptying the block between the fences also removes the records.
-- Try the exercises under 31 Virtual lab and 32 Physics labs in File > Open Sandbox. Copy any notes you want to keep to your own folder before leaving.
+- Try the exercises under 31 Virtual lab, 32 Physics labs and 33 Motion, fields and waves in File > Open Sandbox. Copy any notes you want to keep to your own folder before leaving.
 
 ## Simple pendulums
 
@@ -103,3 +121,43 @@ Set the starting volume (0.5–4 L), pressure (20–500 kPa) and temperature (15
 Choose isobaric, isochoric, isothermal or adiabatic before adding a stage. **Add stage** starts the next process at the current endpoint. **Previous stage** returns to the preceding stage for editing. A path holds up to 12 stages. Each measurement saves the full path and reports the final state and cumulative energy transfers.
 
 All processes are quasistatic, with $\gamma=5/3$, $\Delta U=\frac32\Delta(pV)=Q+W$ and $W=-\int p\,dV$. The gas gains heat for positive $Q$. Compression gives positive work on the gas. Try expanding from 1 L to 3 L at 100 kPa. You should see $W=-200$ J and $Q=500$ J. **Example cycle** encloses 100 J clockwise, with $W=-100$ J, $Q=100$ J and $\Delta U=0$ over the cycle.
+
+## Projectile motion
+
+Drag the launcher to set the height (0–5 m) and the arrow tip to set the speed (1–10 m/s) and angle (0–90°). Move the basket center along the ground (0–15 m). Turn off Prediction before aiming, then fire and record the landing. A point ball lands in the basket when its signed offset Δx = R − basket position lies between −0.50 and +0.50 m. The model ignores air resistance and uses g = 9.81 m/s².
+
+Launch horizontally at 8 m/s from 4.905 m while dropping the second ball. Both land at 1.000 s and the first travels 8.000 m. Slow down or scrub through the x(t) and y(t) graphs, then change only the speed. Which graph changes? Choose Equal heights and compare 30° with its complement 60°. At 8 m/s both ranges are 5.650 m, with flight times of 0.815 s and 1.412 s.
+
+## Rolling race and slipping
+
+Drag any body to set a common starting distance of 1–3 m. Move the dot in the magnified view to trace a point on each rim. A thin hoop, solid disk and solid sphere start from rest on one uniform 5–45° ramp. Each has radius 0.10 m and mass 0.1–5 kg. Set 0 ≤ μₖ ≤ μₛ ≤ 1. The simulation ignores air drag and rolling resistance. Scrub or show the finishes. Each row freezes as that body arrives. Select a body to record its elapsed time, center speed v, rim speed ωR relative to the center, translational and rotational kinetic energies, and heat from friction.
+
+**Try it.** At 30° over 2 m, with 1 kg each, μₛ = 0.40 and μₖ = 0.12, the sphere, disk and hoop arrive at 1.0685, 1.1060 and 1.2771 s. The hoop splits 9.81 J equally between translation and rotation. Lower μₛ to 0.20. Only the hoop slips from release, reaching the line at 1.0146 s with v = 3.942 m/s and ωR = 1.034 m/s. Its energies are 7.771 J and 0.535 J. Where did 1.504 J go?
+
+## Point charges & electric field
+
+Drag sources A and B or probe P, use the arrow keys for 0.01 m steps, or enter coordinates (x ±3 m, y ±1.5 m) and charges (±10 nC). A zero source charge turns it off. The fixed point charges are in vacuum with k = 8.99 × 10⁹ N·m²/C² and V = 0 at infinity. The probe samples the field without changing it. Arrows show direction, with positive angles counterclockwise from +x. A probe on an active source cannot record a reading.
+
+Compare the midpoint of the default dipole (E = 17.98 N/C, V = 0) with Like charges (E = 0, V = 17.98 V). Turn on equipotentials to locate the dipole’s zero-potential line. Select Single charge and change Probe x from 1 to 2 m. E drops from 8.99 to 2.2475 N/C and V from 8.99 to 4.495 V. Set Probe charge to −1 nC. Its 2.2475 nN force now points along −x while the field still points along +x.
+
+## Induction and magnetic braking
+
+Drag the magnet through a coil or pull the frame out of the shaded field. You can also scrub either graph. The position ($-20$ to $20$ cm) is measured from the coil centre or field edge. Set the physical speed (0–40 cm/s) separately from playback speed. Pausing shows an instant of the pass. Set the speed to zero for a stationary object. Reverse motion or flip the field and predict the sign before checking the current. Positive current is counterclockwise viewed from the right end of the coil or from the front of the frame.
+
+The magnet is an axial point dipole. The coil has a 5 cm radius and 1–100 turns. The field setting (0.01–1 T) is the peak mean field through the coil, or the uniform field on the left of the single-turn 10 cm square frame. The ideal edge model uses zero slope at exact contact. Resistance (0.1–100 Ω) is for the whole circuit. The model ignores self-inductance. The slotted plate option represents interrupted eddy currents qualitatively by quadrupling effective resistance.
+
+**Try this.** Centre the frame at $x=0$ with 0.5 T pointing out of the page, 10 cm/s to the right and 1 Ω. Expect 5 mV, 5 mA, a force of $-0.25$ mN and 0.025 mW of heating. Opening the circuit leaves the emf unchanged but stops the current and braking. At fixed speed, compare $-Fv$ with $I^2R$.
+
+## Standing waves
+
+Drag the right support to set the length (1 to 3 m). The left end is fixed. Choose a fixed or free right end and set the wave speed (15 to 30 m/s). Sweep the frequency (0.5 to 45 Hz) along the scale. The control snaps near allowed modes. The three numbered buttons tune to the first three. At 2 m and 20 m/s, try 5, 10 and 15 Hz with both ends fixed. Free the right end and compare 2.5, 7.5 and 12.5 Hz.
+
+This is a normal-mode test for an ideal uniform string. The trial shape is $\sin(kx)$ with $k=2\pi f/v$. The fixed end needs zero displacement and the free end needs zero slope. An unmatched trial appears as a dashed curve with the mismatch as a percentage of peak displacement or slope. Playback waits for a match. The model omits forced motion and damping.
+
+With a match, slide the probe on the ruler to a node (circle) or antinode (diamond). Compare local amplitude to peak amplitude, $A(x)/A$. At 10 Hz with both ends fixed in the example, the ratios at 0.5 m and 1 m are 1 and 0. Scrub or advance a quarter period. Playback shows four cycles at half a cycle per second. Recorded time uses physical seconds.
+
+## Photoelectric effect and stopping voltage
+
+Choose a metal cathode and drag f (300–1800 THz) and the reverse bias magnitude Uᵣ (0–6 V). Set incident power from 0 to 100 µW. Switch between Kₘₐₓ–f and I–Uᵣ. The dashed extrapolation has intercept −Φ, where Φ is the work function. Below threshold or in darkness, there is no stopping measurement. The model uses monochromatic light, illustrative clean-surface work functions, 1% quantum yield above threshold and a uniform distribution of normal kinetic energies from 0 to Kₘₐₓ. This last assumption makes the current fall linearly with reverse voltage. Particle motion is slowed and counts are illustrative.
+
+With sodium at 800 THz, 10 µW and zero bias, expect about 1.8865 × 10¹³ photons/s, 30.225 nA and 1.029 V stopping voltage. Double the power to 20 µW. The current rises to 60.450 nA while the stopping voltage stays fixed. Try 1.03 V reverse bias, then reset it to zero and lower the frequency to 500 THz. Both give zero current for different reasons. Compare the electron motion.

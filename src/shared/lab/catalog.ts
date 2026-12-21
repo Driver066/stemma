@@ -1,12 +1,18 @@
 /** Keep menus, snippets and the Markdown fence parser in agreement. */
 export const labTitles = {
+  projectile: ['Projectile Motion Lab', '抛体与落点预测实验'],
   pendulum: ['Pendulum Lab', '单摆实验'],
   spring: ['Spring Oscillator Lab', '弹簧振子实验'],
   incline: ['Inclined Plane Lab', '斜面摩擦实验'],
+  rolling: ['Rolling and Slipping Lab', '滚动竞速与打滑实验'],
   collision: ['Air Track Collision Lab', '气垫导轨碰撞实验'],
+  field: ['Electric Field Lab', '点电荷与电场探针实验'],
   circuit: ['DC Circuit Lab', '直流电路实验'],
   rc: ['RC Charging and Discharging Lab', 'RC 充放电实验'],
+  induction: ['Electromagnetic Induction Lab', '电磁感应与制动实验'],
+  standing: ['Standing Waves Lab', '驻波与边界条件实验'],
   slits: ['Interference and Diffraction Lab', '干涉与衍射实验'],
+  photoelectric: ['Photoelectric Effect Lab', '光电效应实验'],
   piston: ['Gas Piston Lab', '气体活塞与 p-V 图实验'],
   titration: ['Acid–Base Titration Lab', '酸碱滴定实验']
 } as const

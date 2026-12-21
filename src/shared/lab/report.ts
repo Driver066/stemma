@@ -4,6 +4,12 @@ import { measureRc } from './rc'
 import { measureSpring } from './spring'
 import { measureSlits } from './slits'
 import { measurePiston } from './piston'
+import { measureProjectile } from './projectile'
+import { measureRolling } from './rolling'
+import { measureField } from './field'
+import { measureInduction } from './induction'
+import { measureStanding } from './standing'
+import { measurePhotoelectric } from './photoelectric'
 import type { Translate } from '../i18n'
 import { solve, symbols } from './circuit'
 import { period } from './pendulum'
@@ -22,6 +28,12 @@ export function measurements(s: Setup, t: Translate) {
     case 'spring': return measureSpring(s, t)
     case 'slits': return measureSlits(s, t)
     case 'piston': return measurePiston(s, t)
+    case 'projectile': return measureProjectile(s, t)
+    case 'rolling': return measureRolling(s, t)
+    case 'field': return measureField(s, t)
+    case 'induction': return measureInduction(s, t)
+    case 'standing': return measureStanding(s, t)
+    case 'photoelectric': return measurePhotoelectric(s, t)
     case 'pendulum': {
       const seconds = (a: number, l: number) => period(a, l, s.gravity)?.toFixed(4) ?? '—'
       return {

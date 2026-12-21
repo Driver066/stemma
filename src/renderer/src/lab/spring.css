@@ -1,5 +1,5 @@
 .spring-settings { gap: 6px 13px; margin: 0 0 9px; }
-.spring-settings .lab-field input { width: 63px; }
+.spring-settings .lab-parameter input { width: 63px; }
 .spring-stage { display: grid; grid-template-columns: minmax(0, 42fr) minmax(0, 58fr); align-items: center; }
 .spring-rig, .spring-graph { display: block; width: 100%; }
 .spring-rig > g:last-child text { paint-order: stroke; stroke: var(--lab-paper); stroke-width: 4px; }

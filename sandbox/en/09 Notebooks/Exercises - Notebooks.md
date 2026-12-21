@@ -34,7 +34,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 ## The Jupyter menu
 
 > [!exercise] Run up to this cell %%did lang:nb:run-to-here in Jupyter menu practice.ipynb%%
-> Open [[Jupyter menu practice.ipynb]], select the "Step 3" cell and choose **Jupyter > Run Up to This Cell**: only the three cells above run.
+> Open [[Jupyter menu practice.ipynb]], select the "Step 3" cell and choose **Jupyter > Run Up to This Cell**. Steps 1 through 3 run in order, including the selected cell.
 
 > [!exercise] Run all above %%did lang:nb:run-above in Jupyter menu practice.ipynb%%
 > Select "Step 4" and choose **Jupyter > Run All Above**.

@@ -18,7 +18,7 @@ The first step of an SN2 reaction: the hydroxide's lone pairs and the bromine's 
 
 ![[SN2.ket]]
 
-The same step drawn in ChemDraw, with its own lone-pair symbols and curved arrows: Stemma shows them as if drawn here, and writes them back for ChemDraw when it saves.
+This ChemDraw example uses methoxide as the nucleophile. Oxygen has three lone pairs. One arrow runs from the upper pair to the carbon in methyl bromide and the other from the C–Br bond to bromine. Click Edit to compare the two views. Stemma saves the pairs and arrows in ChemDraw’s own format.
 
 ![[SN2 (ChemDraw).cdxml]]
 

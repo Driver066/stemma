@@ -1,0 +1,12 @@
+.photoelectric-board { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
+.photoelectric-board svg { display: block; width: 100%; min-width: 0; }
+.lab-photoelectric .lab-readout { display: grid; grid-template-columns: 1.3fr repeat(3, 1fr); gap: 6px; }
+.lab-photoelectric .lab-meter { padding-inline: 8px; }
+.lab-photoelectric .lab-meter strong { font-size: 15px; }
+.lab-photoelectric .lab-tools input { width: 63px; }
+.lab-photoelectric .lab-bottom input { flex: 1 1 80px; min-width: 60px; accent-color: var(--accent); }
+@container (max-width: 580px) {
+  .photoelectric-board { grid-template-columns: 1fr; justify-items: center; }
+  .photoelectric-board svg { max-width: 365px; }
+  .lab-photoelectric .lab-readout { grid-template-columns: 1fr 1fr; }
+}

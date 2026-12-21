@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 import { texDirectives } from '../../../shared/latex'
 import type { TexEngine } from '../../../shared/latex'
 import { baseName } from '../../../shared/paths'
+import { MENU_TITLES } from '../../../shared/languageMenu'
 import { countedTextWithout, countWords, goalOf, goalState, hasTarget } from '../../../shared/wordCount'
 import type { Count, Goal, Skip } from '../../../shared/wordCount'
 import { isReading, stopReading, subscribeReading } from '../editor/readAloud'
@@ -381,6 +382,7 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, 
   const exercises = useExercises(activePath)
   const tex = useTexDirectives(activePath)
   const viewer = activePath === null ? null : viewerFor(activePath)
+  const language = menuLanguageOf(activePath)
   const isNotebook = viewer === 'notebook'
   // Files shown in a viewer say what they are even before, or without, more to tell.
   const shown = activePath !== null && (status !== undefined || (viewer !== null && viewer !== 'notebook'))
@@ -508,7 +510,7 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, 
                         {ENGINE_NAMES[tex.program ?? texEngine]}
                       </span>
                     ))}
-                  {menuLanguageOf(activePath) ? (
+                  {language ? (
                     // Offers the same menu as the one the menu bar shows for this language.
                     <button
                       type="button"
@@ -516,7 +518,7 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, 
                       title={t('langMenu.statusHint')}
                       onClick={() => window.stemma.menu.popupLanguage()}
                     >
-                      {t(`kind.${fileKind(activePath)}`)}
+                      {MENU_TITLES[language]}
                     </button>
                   ) : (
                     <span>{t(`kind.${fileKind(activePath)}`)}</span>

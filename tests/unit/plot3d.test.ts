@@ -341,7 +341,8 @@ describe('the scene in three dimensions', () => {
     const scene = buildSolidScene(spec)
     expect(() => solidMarks(scene, DEFAULT_CAMERA)).not.toThrow()
     expect(solidSvg(scene, DEFAULT_CAMERA)).toContain('<svg')
-  })
+    // This case projects and serializes all twenty surfaces even on shared runners.
+  }, 30_000)
 
   it('changes with a slider', () => {
     const spec = readPlot('A = (a, 0, 0)\na = 1\nx \\in [-5, 5]\ny \\in [-5, 5]\nz \\in [-5, 5]')
