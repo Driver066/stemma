@@ -1,0 +1,9 @@
+.rc-board { display: grid; grid-template-columns: 48fr 52fr; align-items: center; }
+.rc-board svg { width: 100%; min-width: 0; display: block; }
+.rc-traces { cursor: ew-resize; touch-action: none; }
+.rc-switch { cursor: pointer; }
+.rc-switch:hover line { stroke: var(--accent); }
+@container (max-width: 520px) {
+  .rc-board { grid-template-columns: 1fr; justify-items: center; }
+  .rc-board svg { max-width: 350px; }
+}

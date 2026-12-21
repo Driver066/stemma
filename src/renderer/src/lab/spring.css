@@ -1,0 +1,18 @@
+.spring-settings { gap: 6px 13px; margin: 0 0 9px; }
+.spring-settings .lab-field input { width: 63px; }
+.spring-stage { display: grid; grid-template-columns: minmax(0, 42fr) minmax(0, 58fr); align-items: center; }
+.spring-rig, .spring-graph { display: block; width: 100%; }
+.spring-rig > g:last-child text { paint-order: stroke; stroke: var(--lab-paper); stroke-width: 4px; }
+.spring-display { padding: 14px 14px 14px 6px; }
+.spring-pair { display: flex; justify-content: space-between; align-items: center; gap: 5px; flex-wrap: wrap; }
+.spring-graph { cursor: ew-resize; touch-action: none; margin: 6px 0; }
+.spring-energy { height: 7px; border-radius: 4px; margin-top: 6px; overflow: hidden; }
+.spring-energy > div { height: 100%; }
+.spring-stats { margin-top: 9px; justify-content: space-evenly; font-size: 12px; color: var(--text-muted); }
+.spring-stats b { color: var(--text); font-size: 13px; }
+.spring-time { flex: 1 1 90px; min-width: 65px; margin: 0; accent-color: var(--accent); cursor: ew-resize; }
+@container (max-width: 530px) {
+  .spring-stage { grid-template-columns: minmax(0, 1fr); }
+  .spring-rig { max-width: 255px; margin: auto; }
+  .spring-display { padding: 10px; }
+}

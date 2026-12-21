@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { createTranslator } from '../../src/shared/i18n'
+import { labKinds } from '../../src/shared/lab/catalog'
+import { labMarkdown } from '../../src/shared/lab/report'
+import { initial } from '../../src/shared/lab/session'
 import { escapeTex, isExported, noteToTex, plotPictureName, plotSources, texFileName } from '../../src/shared/texExport'
 import { valueTex } from '../../src/shared/plot/svg'
 import { tickTex } from '../../src/shared/plot/tikz'
@@ -27,11 +31,31 @@ const convert = (text: string, profile: Partial<TexProfile> = {}): string =>
 
 describe('noteToTex', () => {
   it('exports simulated data in place of the lab setup', () => {
+    for (const kind of labKinds) {
+      const table = convert('```lab ' + kind + '\n```\n')
+      expect(table).toContain('Simulated data')
+      expect(table).not.toMatch(/verbatim|undefined|NaN|Infinity/)
+    }
     const tex = convert('```lab pendulum\n```\n')
     expect(tex).toContain('Simulated data')
     expect(tex).toContain('\\theta_0')
     expect(tex).toContain('2.1529')
     expect(tex).not.toContain('verbatim')
+  })
+
+  it('translates measurement symbols in static lab tables without touching formulas or code', () => {
+    const t = createTranslator('en')
+    for (const kind of labKinds) {
+      const s = initial(kind)
+      if (s.kind === 'circuit') s.probe = 4 // the resistance cell contains Ω
+      const tex = convert(labMarkdown([s], t))
+      expect(tex).toContain('\\begin{tabular}')
+      expect(tex).not.toMatch(/[θμλℓᴄ₀ΩΔₐₑₛₖ]/)
+      if (kind === 'rc') expect(tex).toContain('R (k$\\Omega$) & C ($\\mu$F) & U$_0$')
+      if (kind === 'circuit') expect(tex).toContain('100 $\\Omega$')
+    }
+    const mixed = convert('| θ₀ | $λ$ | `μ` |\n|---|---|---|\n| 1 | 2 | 3 |')
+    expect(mixed).toContain('$\\theta_0$ & $λ$ & \\texttt{μ}')
   })
 
   it('writes a whole document by the profile, from the note and its name', () => {

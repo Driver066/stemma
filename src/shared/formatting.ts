@@ -9,6 +9,7 @@
  */
 
 import { createTranslator } from './i18n'
+import { labKinds, labTitles } from './lab/catalog'
 import type { MessageKey } from './i18n'
 import { BUILT_IN_CALLOUTS, isCalloutId } from './calloutTypes'
 import { TEXT_COLORS } from './textColors'
@@ -584,10 +585,12 @@ export function calloutEntries(custom: readonly { id: string }[]): string[] {
 }
 
 export const MORE_STYLES = ['md.strike', 'md.sup', 'md.sub', 'md.small', 'md.kbd', null, 'md.comment', 'md.clear']
-export const LAB_ENTRIES = ['md.lab.pendulum', 'md.lab.circuit', 'md.lab.titration']
-add('md.lab.pendulum', 'Pendulum Lab', '单摆实验', { kind: 'block', template: '```lab pendulum\n```\n$0' }, '```lab pendulum')
-add('md.lab.circuit', 'DC Circuit Lab', '直流电路实验', { kind: 'block', template: '```lab circuit\n```\n$0' }, '```lab circuit')
-add('md.lab.titration', 'Acid–Base Titration Lab', '酸碱滴定实验', { kind: 'block', template: '```lab titration\n```\n$0' }, '```lab titration')
+export const LAB_ENTRIES = labKinds.map(kind => {
+  const id = 'md.lab.' + kind, fence = '```lab ' + kind
+  const [en, zh] = labTitles[kind]
+  add(id, en, zh, { kind: 'block', template: fence + '\n```\n$0' }, fence)
+  return id
+})
 const NOTE_INSERTS = [
   'md.table', 'md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp', null,
   ...LAB_ENTRIES, null,

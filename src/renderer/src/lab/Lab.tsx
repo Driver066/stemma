@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { CodeXml, FlaskConical, Play, RotateCcw, Table2, Trash2, Unplug } from 'lucide-react'
+import { CodeXml, FlaskConical, Gauge, Play, RotateCcw, Table2, Trash2, Unplug, Waves } from 'lucide-react'
+import type { Bench } from './controls'
 import { initial, maxRecords } from '../../../shared/lab/session'
 import type { Session, Setup } from '../../../shared/lab/session'
 import { labMarkdown, measurements } from '../../../shared/lab/report'
@@ -7,6 +8,12 @@ import { t, useLocale } from '../i18n'
 import { CircuitLab } from './CircuitLab'
 import { PendulumLab } from './PendulumLab'
 import { TitrationLab } from './TitrationLab'
+import { CollisionLab } from './CollisionLab'
+import { InclineLab } from './InclineLab'
+import { RcLab } from './RcLab'
+import { SpringLab } from './SpringLab'
+import { SlitsLab } from './SlitsLab'
+import { PistonLab } from './PistonLab'
 import './lab.css'
 
 interface Props {
@@ -28,7 +35,8 @@ export function Lab({ data: { setup, records }, save, edit, insert, locked }: Pr
     if (!full) save({ setup: next, records: [...records, next] })
   }
   const props = { change, record, full }
-  const Icon = kind === 'circuit' ? Unplug : kind === 'titration' ? FlaskConical : Play
+  const Icon = kind === 'circuit' || kind === 'rc' ? Unplug : kind === 'titration' ? FlaskConical :
+    kind === 'slits' ? Waves : kind === 'piston' ? Gauge : Play
   return <section className={`lab lab-${kind}`} aria-label={t(`lab.${kind}`)} inert={locked}>
     <div className="lab-heading">
       <Icon size={17} /><strong>{t(`lab.${kind}`)}</strong><span>{t('lab.simulation')}</span>
@@ -37,9 +45,7 @@ export function Lab({ data: { setup, records }, save, edit, insert, locked }: Pr
       {edit && <button title={t('lab.source')} aria-label={t('lab.source')} onClick={edit}><CodeXml /></button>}
     </div>
     <details className="lab-guide"><summary title={t('lab.help')}>{t(`lab.${kind}Hint`)}</summary>{t(`lab.${kind}Guide`)}</details>
-    {setup.kind === 'pendulum' ? <PendulumLab key={revision} {...props} setup={setup} /> :
-      setup.kind === 'circuit' ? <CircuitLab key={revision} {...props} setup={setup} /> :
-        <TitrationLab key={revision} {...props} setup={setup} />}
+    <Apparatus key={revision} {...props} setup={setup} />
     {full && <div className="lab-error">{t('lab.full')}</div>}
     {records.length > 0 && <div className="lab-log">
       <div className="lab-row"><b>{t('lab.records')} · {records.length}</b><div className="lab-spacer" />
@@ -56,4 +62,19 @@ export function Lab({ data: { setup, records }, save, edit, insert, locked }: Pr
       </table></div>
     </div>}
   </section>
+}
+
+function Apparatus(props: Bench<Setup>) {
+  const { setup } = props
+  switch (setup.kind) {
+    case 'pendulum': return <PendulumLab {...props} setup={setup} />
+    case 'circuit': return <CircuitLab {...props} setup={setup} />
+    case 'titration': return <TitrationLab {...props} setup={setup} />
+    case 'collision': return <CollisionLab {...props} setup={setup} />
+    case 'incline': return <InclineLab {...props} setup={setup} />
+    case 'rc': return <RcLab {...props} setup={setup} />
+    case 'spring': return <SpringLab {...props} setup={setup} />
+    case 'slits': return <SlitsLab {...props} setup={setup} />
+    case 'piston': return <PistonLab {...props} setup={setup} />
+  }
 }

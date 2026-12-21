@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { labKinds } from '../../src/shared/lab/catalog'
 import { renderNote } from '../../src/renderer/src/print/renderNote'
 import type { RenderContext } from '../../src/renderer/src/print/renderNote'
 
@@ -13,6 +14,12 @@ const render = (text: string): string => renderNote(text, context)
 
 describe('rendering a note for print', () => {
   it('prints lab values as a labeled table and keeps unrecognized content readable', () => {
+    for (const kind of labKinds) {
+      const table = render('```lab ' + kind + '\n```\n')
+      expect(table).toContain('<table>')
+      expect(table).toContain('Simulated data')
+      expect(table).not.toMatch(/NaN|undefined|Infinity/)
+    }
     const html = render('```lab pendulum\n```\n')
     expect(html).toContain('Simulated data')
     expect(html).toContain('<table>')

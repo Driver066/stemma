@@ -1,0 +1,16 @@
+.lab-piston-start, .lab-piston-steps { margin: 0 0 10px; column-gap: 12px; }
+.lab .lab-cylinder { display: grid; grid-template-columns: 25fr 41fr; align-items: center; }
+.lab-cylinder svg { display: block; width: 100%; }
+.lab-cylinder .lab-piston-head { cursor: ns-resize; }
+.lab-cylinder .lab-heater { cursor: ew-resize; }
+.lab-piston-readings { gap: 5px 20px; justify-content: center; padding: 8px 0; }
+.lab-piston-energy { width: 100%; table-layout: fixed; text-align: right; border-collapse: collapse; }
+.lab-piston-energy :is(td,th) { padding: 5px 6px; line-height: 1.3; overflow-wrap: anywhere; }
+.lab-piston-energy :is(td,th):first-child { text-align: left; width: 19%; }
+.lab-piston-energy th { color: var(--text-muted); background: var(--lab-paper); font-size: 12px; font-weight: 500; }
+.lab-piston-energy tr:last-child td { font-weight: 600; }
+@container (max-width: 510px) {
+  .lab .lab-cylinder { grid-template-columns: 1fr; }
+  .lab-cylinder svg:first-child { max-width: 200px; margin: auto; }
+  .lab-piston-energy :is(td,th) { padding: 4px 2px; }
+}

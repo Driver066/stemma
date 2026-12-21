@@ -51,6 +51,7 @@ Outside the sandbox, Manual at the left of the status bar (or F1) explains every
 - [[Guide - Writing tools|29 Writing tools]]: the dictionary (the system one on a Mac) and synonyms, reading aloud to proofread, word or page goals in the front matter with progress in the status bar
 - [[Guide - To-Do|30 To-Do]]: the to-do list of the sidebar, in groups by course, with days due, and quick capture from any app
 - [[Guide - Virtual lab|31 Virtual lab]] lets you swing pendulums, wire circuits, titrate an acid or a base and restore recorded setups.
+- [[Guide - Physics labs|32 Physics labs]] covers collisions, friction, springs, RC circuits, optical interference and gas pistons.
 
 ## Shortcuts that work everywhere
 

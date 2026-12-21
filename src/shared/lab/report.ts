@@ -1,3 +1,9 @@
+import { measureCollision } from './collision'
+import { measureIncline } from './incline'
+import { measureRc } from './rc'
+import { measureSpring } from './spring'
+import { measureSlits } from './slits'
+import { measurePiston } from './piston'
 import type { Translate } from '../i18n'
 import { solve, symbols } from './circuit'
 import { period } from './pendulum'
@@ -10,6 +16,12 @@ export function numberText(value: number | null): string {
 
 export function measurements(s: Setup, t: Translate) {
   switch (s.kind) {
+    case 'collision': return measureCollision(s, t)
+    case 'incline': return measureIncline(s, t)
+    case 'rc': return measureRc(s, t)
+    case 'spring': return measureSpring(s, t)
+    case 'slits': return measureSlits(s, t)
+    case 'piston': return measurePiston(s, t)
     case 'pendulum': {
       const seconds = (a: number, l: number) => period(a, l, s.gravity)?.toFixed(4) ?? '—'
       return {

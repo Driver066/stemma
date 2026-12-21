@@ -5,17 +5,30 @@ import type { Pendulum } from './pendulum'
 import { acids, bases, indicators, titration } from './titration'
 import type { Titration } from './titration'
 
-export type Setup = Pendulum | Circuit | Titration
-export type Kind = Setup['kind']
+import { labKinds } from './catalog'
+import type { Kind } from './catalog'
+import { collision, validCollision } from './collision'
+import { incline, validIncline } from './incline'
+import { rc, validRc } from './rc'
+import { spring, validSpring } from './spring'
+import { slits, validSlits } from './slits'
+import { piston, validPiston } from './piston'
+
+export type { Kind }
+const experiments = { collision, incline, rc, spring, slits, piston }
+export type Setup = Pendulum | Circuit | Titration | (typeof experiments)[keyof typeof experiments]
 export interface Session { setup: Setup; records: Setup[] }
 export const maxRecords = 100
 
 export function labFence(info: string): Kind | null {
-  const match = /^lab\s+(pendulum|circuit|titration)$/i.exec(info.trim())
-  return match ? match[1].toLowerCase() as Kind : null
+  const name = /^lab\s+(\w+)$/i.exec(info.trim())?.[1].toLowerCase()
+  return labKinds.find(k => k === name) ?? null
 }
 export function initial(kind: Kind): Setup {
-  return kind === 'pendulum' ? pendulum : kind === 'circuit' ? preset('simple') : titration
+  if (kind === 'pendulum') return pendulum
+  if (kind === 'circuit') return preset('simple')
+  if (kind === 'titration') return titration
+  return experiments[kind]
 }
 
 function between(value: unknown, min: number, max: number): value is number {
@@ -25,6 +38,15 @@ function object(value: unknown, keys: string): value is Record<string, unknown> 
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const expected = keys.split(' ')
   return Object.keys(value).length === expected.length && expected.every(key => Object.hasOwn(value, key))
+}
+
+/** Check stored primitives before passing the setup to the model for
+ * domain checks such as non-overlapping carts or attainable piston states. */
+function validFlat<T extends { kind: Kind }>(s: unknown, defaults: T, validate: (v: T) => boolean) {
+  const entries = Object.entries(defaults)
+  return object(s, Object.keys(defaults).join(' ')) && s.kind === defaults.kind &&
+    entries.every(([key, value]) => typeof s[key] === typeof value &&
+      (typeof value !== 'number' || Number.isFinite(s[key]))) && validate(s as T)
 }
 
 const fields = {
@@ -64,7 +86,15 @@ function valid(s: unknown, kind: Kind): s is Setup {
   if (kind === 'titration' && object(s, 'kind acid molarity volume base indicator added flask burette blind')) {
     Object.assign(s, { baseType: 'NaOH', acidInBurette: false })
   }
-  if (kind === 'circuit') return validCircuit(s)
+  switch (kind) {
+    case 'circuit': return validCircuit(s)
+    case 'collision': return validFlat(s, collision, validCollision)
+    case 'incline': return validFlat(s, incline, validIncline)
+    case 'rc': return validFlat(s, rc, validRc)
+    case 'spring': return validFlat(s, spring, validSpring)
+    case 'slits': return validFlat(s, slits, validSlits)
+    case 'piston': return validFlat(s, piston, validPiston)
+  }
   if (!object(s, fields[kind]) || s.kind !== kind) return false
   switch (kind) {
     case 'pendulum':
