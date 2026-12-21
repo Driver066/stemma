@@ -224,7 +224,9 @@ export function nativeNotebook(notebook: Notebook | null) {
     (!language && isObject(info) ? nativeLanguage(info.name) : null)
 }
 
-export function notebookLanguage(notebook: Notebook | null): 'java' | 'python' {
+export function notebookLanguage(notebook: Notebook | null): import('./run').RunLanguage {
+  const native = nativeNotebook(notebook)
+  if (native) return native
   const spec = notebook?.metadata.kernelspec
   const info = notebook?.metadata.language_info
   const language = (isObject(spec) && spec.language) || (isObject(info) && info.name)

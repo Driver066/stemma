@@ -1080,7 +1080,7 @@ function ServerStatus() {
   )
 }
 
-type ToolKey = 'javaHome' | 'pythonPath' | 'cppCompiler' | 'cCompiler'
+type ToolKey = 'nativeKernelPython' | 'javaHome' | 'pythonPath' | 'cppCompiler' | 'cCompiler'
 
 const CUSTOM = '\u0000custom'
 
@@ -1272,6 +1272,9 @@ function RunSettings() {
         <JavaServerSettings />
       </Group>
       <Group title="C++">
+        <Setting label={t('settings.nativeKernel')} hint={t('settings.nativeKernel.hint')} stacked>
+          <ToolPicker language="python" settingKey="nativeKernelPython" label={t('settings.nativeKernel')} placeholder={settings.pythonPath || 'python3'} tool={undefined} />
+        </Setting>
         <Setting label={t('settings.cppCompiler')} hint={t('settings.cppCompiler.hint')} stacked>
           <ToolPicker language="cpp" settingKey="cppCompiler" label={t('settings.cppCompiler')} placeholder={darwin ? 'clang++' : 'g++'} tool={tools?.cpp} />
         </Setting>

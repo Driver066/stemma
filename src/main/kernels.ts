@@ -10,7 +10,7 @@ import { javaCommand, javaEvents, javaKernelSource } from './javaKernel'
 import { KernelQueue } from './kernelQueue'
 import { nativeLanguage } from '../shared/nativeKernel'
 import { KERNEL_BRIDGE } from './kernelBridge'
-import { environment, findTools, killTree } from './runner'
+import { environment, findTools, killTree, locate } from './runner'
 import { isInsideFolder } from './workspace'
 
 /**
@@ -94,6 +94,17 @@ export async function startKernel(request: KernelStart, context: KernelContext):
       javaSource = await javaKernelSource()
       if (cancelled()) return javaSource.cleanup()
       program = path.join(jdk.path, 'bin', process.platform === 'win32' ? 'java.exe' : 'java')
+    } else if (native) {
+      const runtime = await nativeRuntime(context.settings, env)
+      if (cancelled()) return
+      if (!runtime) {
+        starting.delete(id)
+        unavailable()
+        emit({ type: 'exit' })
+        return
+      }
+      program = runtime.program
+      env = runtime.env
     } else if (request.python) {
       program = request.python
     } else {
@@ -159,7 +170,7 @@ export async function startKernel(request: KernelStart, context: KernelContext):
         if (language) session.queue = new KernelQueue((command) => write(session, command), emit)
       }
       if (message.type === 'fail') {
-        if (message.unavailable) {
+        if (message.unavailable || (native && message.missing)) {
           unavailable()
           continue
         }
@@ -265,26 +276,57 @@ export function stopAllKernels(): void {
 }
 
 const LIST_SPECS = String.raw`
-import json
+import json, sys, pathlib
 from jupyter_client.kernelspec import KernelSpecManager
 found = []
 for name, entry in sorted(KernelSpecManager().get_all_specs().items()):
     spec = entry.get("spec", {})
     argv = spec.get("argv") or [""]
-    found.append({"name": name, "display": spec.get("display_name") or name, "language": spec.get("language") or "", "program": argv[0]})
+    provider = ""
+    if pathlib.Path(argv[0]).stem == "xcpp":
+        meta = pathlib.Path(sys.prefix) / "conda-meta"
+        for package in ("xeus-cpp", "xeus-cling"):
+            if any(meta.glob(package + "-*.json")) and pathlib.Path(sys.prefix) in pathlib.Path(argv[0]).parents:
+                provider = package
+                break
+    found.append({"provider": provider, "name": name, "display": spec.get("display_name") or name, "language": spec.get("language") or "", "program": argv[0]})
 print(json.dumps(found))
 `
 
-/**
- * The Jupyter kernel specs installed, as the Python of the settings sees
- * them; none when it has no jupyter_client.
- */
+export async function nativeRuntime(settings: Settings, base: NodeJS.ProcessEnv) {
+  const command = settings.nativeKernelPython.trim()
+  const program = command ? await locate(command, base.PATH ?? '') : (await findTools(settings)).python.path
+  if (!program) return null
+  const dir = path.dirname(program)
+  const env = { ...base }
+  const dirs = [dir]
+  if (process.platform === 'win32') {
+    const library = path.join(dir, 'Library')
+    dirs.push(path.join(library, 'bin'), path.join(dir, 'Scripts'))
+    env.JUPYTER_PATH = [path.join(library, 'share', 'jupyter'), base.JUPYTER_PATH].filter(Boolean).join(path.delimiter)
+  }
+  env.PATH = [...dirs, base.PATH].filter(Boolean).join(path.delimiter)
+  return { program, env }
+}
+
 export async function kernelSpecs(settings: Settings): Promise<KernelSpecInfo[]> {
-  const { python } = await findTools(settings)
-  if (!python.path) return []
   const env = await environment()
+  const { python } = await findTools(settings)
+  const runtime = await nativeRuntime(settings, env)
+  if (runtime && runtime.program === python.path) return listSpecs(runtime.program, runtime.env)
+  const [regular, native] = await Promise.all([
+    python.path ? listSpecs(python.path, env) : [],
+    runtime ? listSpecs(runtime.program, runtime.env) : []
+  ])
+  return [
+    ...regular.filter((spec) => !nativeLanguage(spec.language, spec.name)),
+    ...native.filter((spec) => nativeLanguage(spec.language, spec.name))
+  ]
+}
+
+export async function listSpecs(program: string, env: NodeJS.ProcessEnv): Promise<KernelSpecInfo[]> {
   return new Promise((resolve) => {
-    execFile(python.path as string, ['-c', LIST_SPECS], { env, timeout: 20_000, encoding: 'utf8', windowsHide: true }, (error, stdout) => {
+    execFile(program, ['-c', LIST_SPECS], { env, timeout: 20_000, encoding: 'utf8', windowsHide: true }, (error, stdout) => {
       if (error) return resolve([])
       try {
         const found = JSON.parse(stdout.trim().split('\n').pop() ?? '[]') as KernelSpecInfo[]

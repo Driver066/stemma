@@ -4,6 +4,7 @@ import { bracketMatching, indentOnInput, indentUnit } from '@codemirror/language
 import { Compartment, EditorState, Prec } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { nativeLanguage } from '../../../shared/nativeKernel'
 import { editorKeymap } from '../editor/editorKeymap'
 import type { KernelEvent, KernelInfo, KernelState } from '../../../shared/kernel'
 import { appendOutput, JSHELL_SPEC, newCell } from '../../../shared/notebook'
@@ -23,7 +24,7 @@ import { CellEditor } from '../notebook/CellEditor'
 import type { CellKeys } from '../notebook/CellEditor'
 import { Outputs } from '../notebook/outputs'
 import { bindDraftCode, startRun, stopRun, useOutput } from '../run/runs'
-import { getSettings } from '../settings'
+import { getSettings, useSettings } from '../settings'
 import { revealCodeDraft } from '../pageCommands'
 import { codeDraft } from './codeDraft'
 import type { CodeDraftMode, CodeDraftState } from './codeDraft'
@@ -115,6 +116,18 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
   /** The draft as it is now: typing changes it without drawing the page again, so `state` can be behind. */
   const stateRef = useRef(state)
   const [generation, setGeneration] = useState(0)
+  const [specs, setSpecs] = useState<(typeof JSHELL_SPEC)[]>([])
+  const { nativeKernelPython, pythonPath } = useSettings()
+  useEffect(() => {
+    if (state.mode !== 'notebook') return
+    let live = true
+    const timer = setTimeout(() => {
+      void window.stemma.kernel.specs().then((found) => {
+        if (live) setSpecs(found.filter((spec) => nativeLanguage(spec.language, spec.name)))
+      }).catch(() => { if (live) setSpecs([]) })
+    }, 250)
+    return () => { live = false; clearTimeout(timer) }
+  }, [state.mode, nativeKernelPython, pythonPath])
   const [running, setRunning] = useState<Readonly<Record<string, RunState>>>({})
   const [kernelState, setKernelState] = useState<KernelState | 'off'>('off')
   const [kernelInfo, setKernelInfo] = useState<KernelInfo | null>(null)
@@ -124,6 +137,7 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
   const codeView = useRef<EditorView | null>(null)
   const sessionRef = useRef(newSession())
   const kernel = useRef({ started: false, ready: false, pending: [] as { exec: string; code: string }[] }).current
+  const begun = useRef(new Set<string>()).current
   const execs = useRef(new Map<string, string>()).current
   const latestExec = useRef(new Map<string, string>()).current
   const clearOnNext = useRef(new Set<string>()).current
@@ -159,6 +173,7 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
     kernel.ready = false
     kernel.pending.length = 0
     execs.clear()
+    begun.clear()
     latestExec.clear()
     clearOnNext.clear()
     setRunning({})
@@ -228,6 +243,13 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
   useEffect(() => {
     const onEvent = (event: KernelEvent): void => {
       if (event.session !== sessionRef.current) return
+      if ('id' in event && event.id && !(event.type === 'done' && event.status === 'aborted')) {
+        const cell = execs.get(event.id)
+        if (cell && latestExec.get(cell) === event.id && !begun.has(event.id)) {
+          begun.add(event.id)
+          changeCell(cell, (value) => ({ ...value, outputs: [], execution_count: null }))
+        }
+      }
       switch (event.type) {
         case 'started':
           kernel.ready = true
@@ -292,6 +314,8 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
           kernel.ready = false
           kernel.pending.length = 0
           execs.clear()
+          latestExec.clear()
+          begun.clear()
           clearOnNext.clear()
           setRunning({})
           setInputRequest(null)
@@ -312,8 +336,15 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
     kernel.ready = false
     setFailure(null)
     setKernelState('starting')
-    void window.stemma.kernel.start({ session: sessionRef.current, path: '', inFolder: true, kernelName: stateRef.current.notebookLanguage === 'java' ? JSHELL_SPEC.name : 'python3' }).catch((error: unknown) => {
-      kernel.started = false
+    const { notebookLanguage, nativeSpec } = stateRef.current
+    const session = sessionRef.current
+    void window.stemma.kernel.start({
+      session, path: '', inFolder: true,
+      kernelName: nativeSpec?.name ?? (notebookLanguage === 'java' ? JSHELL_SPEC.name : 'python3'),
+      native: notebookLanguage === 'c' || notebookLanguage === 'cpp' ? notebookLanguage : undefined
+    }).catch((error: unknown) => {
+      if (session !== sessionRef.current) return
+      stopKernel()
       setKernelState('off')
       setFailure(describeError(error))
     })
@@ -324,12 +355,14 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
     for (const id of ids) {
       const cell = codeDraft.get().cells.find((value) => value.id === id)
       if (!cell) continue
-      changeCell(id, (value) => ({ ...value, outputs: [], execution_count: null }))
       if (!cell.source.trim()) continue
       execCounter.current += 1
       const exec = `${id}:${execCounter.current}`
       const previous = latestExec.get(id)
-      if (previous) execs.delete(previous)
+      if (previous) {
+        execs.delete(previous)
+        begun.delete(previous)
+      }
       execs.set(exec, id)
       latestExec.set(id, exec)
       toRun.push({ exec, code: cell.source, cell: id })
@@ -344,6 +377,10 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
   }
 
   const restart = (): void => {
+    if (stateRef.current.nativeSpec) {
+      stopKernel()
+      return startKernel()
+    }
     if (!kernel.started) return
     kernel.pending.length = 0
     setRunning({})
@@ -425,7 +462,7 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
   const setLanguage = (language: RunLanguage): void => change((value) => ({ ...value, language }))
 
   const notebookLanguage = state.notebookLanguage ?? 'python'
-  const kernelLabel = kernelInfo?.display ?? (notebookLanguage === 'java' ? JSHELL_SPEC.display : 'Python')
+  const kernelLabel = kernelInfo?.display ?? state.nativeSpec?.display ?? (notebookLanguage === 'java' ? JSHELL_SPEC.display : 'Python')
 
   return (
     <div className="draft-code" data-mode={state.mode}>
@@ -440,14 +477,21 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
         <span className="nb-toolbar-fill" />
         {state.mode === 'notebook' ? (
           <>
-            <select className="draft-language" aria-label={t('notebook.kernel.choose')} value={notebookLanguage}
+            <select className="draft-language" aria-label={t('notebook.kernel.choose')} value={state.nativeSpec ? 'native:' + state.nativeSpec.name : notebookLanguage}
               onChange={(event) => {
-                const next = event.target.value === 'java' ? 'java' : 'python'
+                const selected = event.target.value
+                const spec = specs.find((item) => 'native:' + item.name === selected)
+                const next = spec ? nativeLanguage(spec.language, spec.name) : selected === 'java' ? 'java' : 'python'
+                if (!next) return
                 stopKernel()
-                change((value) => ({ ...value, notebookLanguage: next }))
+                const nativeSpec = spec && { name: spec.name, language: spec.language, display: spec.display }
+                change((value) => ({ ...value, notebookLanguage: next, nativeSpec }))
               }}>
               <option value="python">Python</option>
               <option value="java">{JSHELL_SPEC.display}</option>
+              {state.nativeSpec && !specs.some((spec) => spec.name === state.nativeSpec?.name) &&
+                <option disabled value={'native:' + state.nativeSpec.name}>{state.nativeSpec.display}</option>}
+              {specs.map((spec) => <option key={spec.name} value={'native:' + spec.name}>{spec.display}</option>)}
             </select>
             <span className="draft-kernel" title={[kernelLabel, kernelInfo?.python, t(`notebook.kernel.${kernelState}`)].filter(Boolean).join('\n')}>
               <span className="nb-kernel-dot" data-state={kernelState} />
@@ -459,7 +503,7 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
             <button type="button" className="icon-button" title={t('notebook.interrupt')} aria-label={t('notebook.interrupt')} disabled={!kernel.started} onClick={() => void window.stemma.kernel.interrupt(sessionRef.current)}>
               ■
             </button>
-            <button type="button" className="icon-button" title={t('notebook.restart')} aria-label={t('notebook.restart')} disabled={!kernel.started} onClick={restart}>
+            <button type="button" className="icon-button" title={t('notebook.restart')} aria-label={t('notebook.restart')} disabled={!kernel.started && !state.nativeSpec} onClick={restart}>
               ↻
             </button>
           </>

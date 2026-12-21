@@ -5,6 +5,12 @@
 > [!warning] Python 笔记本需要 ipykernel
 > 内核默认用「设置 > 运行」里选的 Python，它需要装 `ipykernel`（`python3 -m pip install ipykernel`；Linux 不让这样装时，用虚拟环境或 `sudo apt install python3-ipykernel`）。画图需要 `matplotlib`，表格需要 `pandas`。装没装可以用「帮助 > 检查运行环境…」看，那里有安装命令。
 
+## C 和 C++ 笔记本
+
+在「帮助 → 检查运行环境」里查看安装 xeus-cpp 的 conda 命令。在「设置 → 运行 → C/C++ 内核环境的 Python」选择该环境中的 Python，原先的 Python 环境可以继续用。新建或打开笔记本，点击内核名称，选择已安装的标准，例如 C11、C17、C23、C++17、C++20、C++23。文件只记录内核规格。源文件的编译标准独立设置。
+
+在一格里分两行写 `#include <stdio.h>` 和 `int n = 6;`，在下一格运行 `printf("%d\n", n * 7);`。xeus-cpp 需要显式打印结果。重复定义前请重启内核，也可以直接给已有变量赋新值。需要用 scanf 读终端输入时请运行完整的 C 文件。单独安装 xeus-cling 环境后，可以省略 C++ 末尾表达式的分号来显示结果。
+
 ## Java 笔记本
 
 新建或打开一个 `.ipynb` 文件，点击工具栏里的内核名称，选择 **Java (JShell)**。在「设置 > 运行」里选 JDK 17 或更高版本。内置内核使用这套 JDK 和已设置的 Java 类路径，无需另装 Python 或 Jupyter。

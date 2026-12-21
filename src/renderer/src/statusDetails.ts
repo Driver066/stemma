@@ -10,7 +10,7 @@ import type { CellType } from '../../shared/notebook'
 
 export interface NotebookDetail {
   kind: 'notebook'
-  language: 'python' | 'java'
+  language: import('../../shared/run').RunLanguage
   /** Typing in a cell, or moving between cells with single keys, as in Jupyter. */
   mode: 'edit' | 'command'
   /** The selected cell, counted from 1, and how many there are; 0 when there are none. */

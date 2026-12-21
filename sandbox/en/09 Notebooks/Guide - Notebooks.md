@@ -31,3 +31,7 @@ In [[Jupyter menu practice.ipynb]], run through step 3. Change `t = 2.0` to `t =
 Open [[Steps.ipynb]]. Choose a JDK 17 or newer in Settings > Run. Run the method definition and the last two cells. Restart the kernel and try running just the last cell again.
 
 Add a code cell with `System.out.println(twice(value));`. Place the cursor on `println` and look it up in **Jupyter > Documentation**. Which argument types does it accept?
+
+## C and C++ kernels
+
+Use Help → Check Environment to find the available standards. Try a new notebook with **C++20**, then open the scratchpad and select **C17** there. Each keeps its own variables. Change the C++ standard by choosing another kernel. Running a source file continues to use its compiler settings.

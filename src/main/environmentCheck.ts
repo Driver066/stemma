@@ -2,6 +2,8 @@ import { execFile } from 'node:child_process'
 import { ENVIRONMENT_ITEMS, PYTHON_PACKAGES } from '../shared/environment'
 import type { EnvironmentItem, EnvironmentReport, EnvironmentStatus } from '../shared/environment'
 import type { Settings } from '../shared/settings'
+import { nativeLanguage } from '../shared/nativeKernel'
+import { nativeRuntime, listSpecs } from './kernels'
 import { findServer } from './languageServers'
 import { findTexEngine, findTexTool } from './latex'
 import { environment, findTools } from './runner'
@@ -55,6 +57,8 @@ export async function checkEnvironment(settings: Settings): Promise<EnvironmentR
     environment()
   ])
   const python = tools.python.path
+  const runtime = await nativeRuntime(settings, env)
+  const specs = runtime ? await listSpecs(runtime.program, runtime.env) : []
   const wanted = Object.values(PYTHON_PACKAGES).flat()
   const versions = python ? await packageVersions(python, wanted, env) : Object.fromEntries(wanted.map((name) => [name, null]))
 
@@ -71,6 +75,12 @@ export async function checkEnvironment(settings: Settings): Promise<EnvironmentR
         return status(id, jdt, null)
       case 'java':
         return status(id, tools.java.path, tools.java.version)
+      case 'cNotebook':
+      case 'cppNotebook': {
+        const language = id === 'cNotebook' ? 'c' : 'cpp'
+        const installed = specs.filter((spec) => nativeLanguage(spec.language, spec.name) === language)
+        return status(id, installed.length ? runtime?.program ?? null : null, installed.map((s) => s.display).join(', '))
+      }
       case 'cpp':
         return status(id, tools.cpp.path, tools.cpp.version)
       case 'c':

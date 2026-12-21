@@ -5,6 +5,12 @@
 > [!warning] Python notebooks need ipykernel
 > The kernel runs, unless you choose another, in the Python chosen under Settings > Run, which needs `ipykernel` (`python3 -m pip install ipykernel`; where Linux refuses that, use a virtual environment or `sudo apt install python3-ipykernel`). Plots need `matplotlib`, and tables `pandas`. Help > Check Environment… shows what is installed, with the commands to install the rest.
 
+## C and C++ notebooks
+
+Open **Help → Check Environment** for the conda command to install xeus-cpp. In Settings → Run, set **Python for C/C++ kernels** to the Python in that environment. This leaves your regular Python environment alone. Click the kernel name in a new or existing notebook and choose an installed standard, for example C11, C17, C23, C++17, C++20 or C++23. Only the selected kernel spec goes into the file. The compiler settings for source files are independent.
+
+Run `#include <stdio.h>` and `int n = 6;` in one cell, then `printf("%d\n", n * 7);` in another. With xeus-cpp print values explicitly. Restart before repeating definitions, or assign new values to existing variables. To use scanf with a real terminal, run a complete C file. A separate xeus-cling environment can display the value of a final C++ expression without a semicolon.
+
 ## Java notebooks
 
 Open or create an `.ipynb`, click the kernel name and choose **Java (JShell)**. Choose JDK 17 or newer in Settings > Run. The built-in kernel uses this JDK and your Java classpath. It works without Python or a Jupyter installation.

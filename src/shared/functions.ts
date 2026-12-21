@@ -99,10 +99,14 @@ export function notebookFunctions(text: string): FunctionEntry[] {
     return []
   }
   const found: FunctionEntry[] = []
-  const java = notebookLanguage(notebook) === 'java'
+  const language = notebookLanguage(notebook)
   notebook.cells.forEach((cell, index) => {
     if (cell.cell_type !== 'code') return
-    if (java) {
+    if (language === 'c' || language === 'cpp') {
+      for (const entry of cFunctions(cell.source, language)) found.push({ ...entry, cell: index })
+      return
+    }
+    if (language === 'java') {
       for (const entry of javaFunctions('class StemmaNotebook {\n' + cell.source + '\n}')) {
         found.push({ ...entry, cell: index, qualifiedName: entry.qualifiedName.replace(/^StemmaNotebook\./, ''),
           line: entry.line - 1, span: { first: entry.span.first - 1, last: entry.span.last - 1 } })
