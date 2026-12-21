@@ -124,3 +124,39 @@ it('maps JShell imports, members and expressions back to their original cells', 
   expect(unit.locate(method)).toEqual({ cell: 1, line: 3 })
   expect(unit.fromServer(method, 2)).toBeNull()
 })
+
+describe('C and C++ notebook analysis', () => {
+  it('keeps globals visible, separates statements on one line and maps back through synthetic lines', () => {
+    const source = 'int x = 2; values.push_back(x);\nvalues.size() // final value'
+    const state = EditorState.create({ doc: source })
+    const code = { language: 'cpp' as const, kernelName: 'xcpp20', path: 'lab.ipynb', cellId: 'b', cells: [
+      { id: 'a', index: 0, source: '#include <vector>\nstd::vector<int> values;' },
+      { id: 'b', index: 2, source: 'stale' }
+    ] }
+    const layout = notebookEmbedded(state, code)
+    expect(layout.path).toBe('.lab.ipynb.stemma.xcpp20.cpp')
+    expect(layout.text).toContain('std::vector<int> values;')
+    expect(layout.text).toContain('(void)(\nvalues.size() // final value\n);')
+    expect(layout.locate(1)).toEqual({ cell: 0, line: 2 })
+    expect(layout.fromServer(1, 0)).toBeNull()
+    const wrapper = layout.text.split('\n').findIndex((line) => line.startsWith('void stemma_cell_'))
+    expect(wrapper).toBeGreaterThan(2)
+    expect(layout.locate(wrapper)).toBeNull()
+    for (let i = 0; i <= source.length; i++) {
+      const pos = layout.toServer(i)!
+      expect(layout.fromServer(pos.line, pos.character)).toBe(i)
+      expect(layout.locate(pos.line)).toEqual({ cell: 2, line: state.doc.lineAt(i).number })
+    }
+  })
+
+  it('preserves C directives and full functions while wrapping executable statements', () => {
+    const source = '#define SIZE 10\nint square(int x) { return x*x; }\nint *p;\np = malloc(SIZE * sizeof *p);\n'
+    const layout = notebookEmbedded(EditorState.create({ doc: source }), {
+      language: 'c', kernelName: 'xc23', path: 'lab.ipynb', cellId: 'a', cells: []
+    })
+    expect(layout.languageId).toBe('c')
+    expect(layout.path).toMatch(/\.xc23\.c$/)
+    expect(layout.text).toMatch(/^#define SIZE 10\nint square.*\nint \*p;\nvoid stemma_cell_/)
+    expect(layout.toServer(source.length)?.character).toBe(0)
+  })
+})

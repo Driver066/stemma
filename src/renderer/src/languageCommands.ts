@@ -32,7 +32,7 @@ import { notices, openPath, toasts } from './fileOps'
 import { t } from './i18n'
 import { buildOf, stopBuild } from './latex/builds'
 import { exportScript } from './notebook/export'
-import { isJavaNotebook } from './statusDetails'
+import { activeNotebookLanguage } from './statusDetails'
 import { notebookCommand } from './notebook/commands'
 import { showInPdf } from './latex/sync'
 import { javaFile, saveForRun, showPanel } from './run/runs'
@@ -660,10 +660,10 @@ async function lookUpDocs(path: string, language: MenuLanguage): Promise<void> {
       openDocs('markdown')
       return
     case 'notebook': {
-      if (!isJavaNotebook(path)) return openDocs('python')
+      const current = activeNotebookLanguage(path)
       const state = editorViewAt(path)?.state
-      if (!state) return openDocs('java')
-      lookUpName(docsNameAt(state, 'java'), 'java', state.doc.toString())
+      if (!state || current === 'python') return openDocs(current)
+      lookUpName(docsNameAt(state, current === 'c' ? 'cpp' : current), current, state.doc.toString())
       return
     }
   }
@@ -854,7 +854,7 @@ async function run(command: string, target: CommandTarget): Promise<void> {
       await lookUpDocs(path, language)
       return
     case 'docs-open':
-      openDocs(language === 'notebook' && isJavaNotebook(path) ? 'java' : language)
+      openDocs(language === 'notebook' ? activeNotebookLanguage(path) : language)
       return
   }
 }

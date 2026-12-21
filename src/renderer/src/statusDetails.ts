@@ -91,9 +91,9 @@ export function detailOf(path: string | null): StatusDetail | undefined {
   return latest?.detail
 }
 
-export function isJavaNotebook(path: string | null): boolean {
+export function activeNotebookLanguage(path: string | null): NotebookDetail['language'] {
   const detail = detailOf(path)
-  return detail?.kind === 'notebook' && detail.language === 'java'
+  return detail?.kind === 'notebook' ? detail.language : 'python'
 }
 
 export function subscribeDetails(listener: () => void): () => void {

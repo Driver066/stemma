@@ -291,13 +291,14 @@ export function sendToServer(owner: number, language: ServerLanguage, body: stri
   }
   if (language === 'cpp' && host && message.method === 'textDocument/didOpen') {
     const uri = message.params?.textDocument?.uri
-    const path = typeof uri === 'string' ? cFileOf(uri) : null
-    if (path && !hasBuildSetup(path)) {
+    const path = typeof uri === 'string' ? clangFileOf(uri) : null
+    const notebook = path ? notebookCommand(path) : null
+    if (path && (notebook || (/\.c$/i.test(path) && !hasBuildSetup(path)))) {
       // The fallback flags are C++ ones, which clangd refuses for a C file: it is read with the C settings instead.
       write(server, {
         jsonrpc: '2.0',
         method: 'workspace/didChangeConfiguration',
-        params: { settings: { compilationDatabaseChanges: { [path]: cCommand(path, host.settings.cFlags) } } }
+        params: { settings: { compilationDatabaseChanges: { [path]: notebook ?? cCommand(path, host.settings.cFlags) } } }
       })
     }
   }
@@ -317,9 +318,23 @@ export function sendToServer(owner: number, language: ServerLanguage, body: stri
   } else write(server, body)
 }
 
-/** The path of a C source file, from its address; null for anything else. */
-function cFileOf(uri: string): string | null {
-  if (!uri.startsWith('file:') || !/\.c$/i.test(uri)) return null
+// The extension is generated locally for a hidden notebook file. Never pass
+// arbitrary kernel names or notebook metadata as compiler flags.
+export function notebookCommand(path: string) {
+  const match = /\.stemma\.x(cpp|c)(11|14|17|20|23)(-omp)?\.(cpp|c)$/.exec(path)
+  if (!match || match[1] !== match[4]) return null
+  const cpp = match[1] === 'cpp'
+  if (!cpp && !['11', '17', '23'].includes(match[2])) return null
+  const language = cpp ? 'c++' : 'c'
+  return {
+    workingDirectory: dirname(path),
+    compilationCommand: [cpp ? 'clang++' : 'clang', '-x' + language, '-std=' + language + match[2], ...(match[3] ? ['-fopenmp'] : []), path]
+  }
+}
+
+/** The path of a C or C++ source file, from its address; null for anything else. */
+function clangFileOf(uri: string): string | null {
+  if (!uri.startsWith('file:') || !/\.(c|cpp)$/i.test(uri)) return null
   try {
     return fileURLToPath(uri)
   } catch {

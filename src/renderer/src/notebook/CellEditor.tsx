@@ -12,6 +12,7 @@ import { rightClickPlacesCursor } from '../editor/contextMenu'
 import { completion } from '../editor/completion'
 import { notebookCodeIntelligence } from '../editor/codeIntelligence'
 import type { NotebookCode } from '../editor/embeddedCode'
+import { notePath } from '../editor/notePath'
 import { languageSupport } from '../editor/languages'
 import { mathHighlight } from '../editor/mathHighlight'
 import { mathPreview } from '../editor/mathPreview'
@@ -39,6 +40,7 @@ export interface CellKeys {
 interface Props {
   type: CellType
   language?: RunLanguage
+  kernelName?: string
   initial: string
   placeholderText: string
   onChange(text: string): void
@@ -63,7 +65,8 @@ async function kindExtensions(type: CellType, language: RunLanguage, code: () =>
       await languageSupport(mode),
       rightClickPlacesCursor,
       language === 'python' && settings.mathSnippets ? mathSnippets(() => getActiveSnippets().compiled, getSettings, 'python') : [],
-      settings.codeCompletion ? [completion(mode), mode === 'cpp' ? [] : notebookCodeIntelligence(code)] : [],
+      settings.codeCompletion ? [completion(mode), notebookCodeIntelligence(code)] : [],
+      language === 'c' ? notePath.of(() => 'cell.c') : [],
       spellCheck(mode),
       editorTheme(false)
     ]
@@ -89,7 +92,7 @@ async function kindExtensions(type: CellType, language: RunLanguage, code: () =>
  * The editor of one cell. It is made once for the cell and keeps its text
  * and undo history; the notebook reads the text through `onChange`.
  */
-export function CellEditor({ type, language = 'python', initial, placeholderText, onChange, onFocus, keys, onView, autoFocus, code, onCursor }: Props) {
+export function CellEditor({ type, language = 'python', kernelName, initial, placeholderText, onChange, onFocus, keys, onView, autoFocus, code, onCursor }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const kind = useRef(new Compartment()).current
@@ -186,7 +189,7 @@ export function CellEditor({ type, language = 'python', initial, placeholderText
     return () => {
       current = false
     }
-  }, [type, language, codeCompletion, snippetsOn])
+  }, [type, language, kernelName, codeCompletion, snippetsOn])
 
   return <div className="nb-editor" ref={host} />
 }

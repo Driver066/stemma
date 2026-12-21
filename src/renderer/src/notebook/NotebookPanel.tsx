@@ -1285,12 +1285,14 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                       keys={keysFor(cell.id)}
                       autoFocus={editing === cell.id}
                       language={language}
+                      kernelName={notebookRef.current ? kernelNameOf(notebookRef.current) : ''}
                       code={() => ({
                         language,
+                        kernelName: notebookRef.current ? kernelNameOf(notebookRef.current) : '',
                         path: currentPath(),
                         cellId: cell.id,
                         cells: cellsRef.current
-                          .map(({ id, source, cell_type }, index) => ({ id, source, index, code: cell_type === 'code' }))
+                          .map((cell, index) => ({ id: cell.id, source: cell.source, index, code: cell.cell_type === 'code', identity: cell }))
                           .filter((value) => value.code)
                       })}
                       onView={(view) => {
