@@ -1,4 +1,4 @@
-Each exercise says "To do" beside its title; once you have done what it asks, that turns into "✓ Done". Notebooks need `ipykernel` in the Python chosen under Settings > Run (Help > Check Environment…); without it, pressing the right keys and choosing the right menu items still counts. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt.
+Each exercise says "To do" beside its title; once you have done what it asks, that turns into "✓ Done". Python notebooks need `ipykernel` in the Python chosen under Settings > Run (Help > Check Environment…); without it, pressing the right keys and choosing the right menu items still counts. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt.
 
 ## Running
 
@@ -52,7 +52,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > Choose **Jupyter > Restart Kernel and Run All**: the counting cell is back to 1.
 
 > [!exercise] Export as a Python script %%file Jupyter menu practice.py%%
-> Choose **Jupyter > Export as Python Script (.py)**: a `.py` of the same name appears beside it, with a line that marks the start of each cell.
+> Choose **Jupyter > Export Script (.py or .jsh)**: a `.py` of the same name appears beside it, with a line that marks the start of each cell.
 
 ## The outline
 
@@ -66,3 +66,6 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 > [!exercise] Read a formula across cells %%key go-to-definition in energy.ipynb%%
 > Open [[energy.ipynb]]. Point at `kinetic_energy` in the last cell to read the equation. Click the name and press F12 to jump to the definition.
+
+> [!exercise] Reuse a method across Java cells %%did lang:nb:run-all in Steps.ipynb%%
+> Open [[Steps.ipynb]] with Java (JShell). Choose **Jupyter > Run All Cells**. Check that the last cell returns 42.

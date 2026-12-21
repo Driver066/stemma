@@ -94,7 +94,7 @@ Stemma 以文件夹为单位工作。还没打开文件夹时，欢迎页上有[
 - 「在右侧再开一个视图」在右边新开一栏，再显示一次这个文件，见下面的[同一文件并排看](#同一文件并排看)。
 - 文件的标签还有：「重命名…」（直接在标签上改名，回车确定，Esc 取消；指向它的链接一样会跟着改）、「在文件侧栏中显示」（打开侧栏，展开上面的文件夹，选中这个文件）、「在访达中显示」、「复制路径」「复制相对路径」和「移到废纸篓」。
 - 右键文件标签或文件树里的单个文件，可以查看[文件历史](16-organizing.md#文件历史)、复制双链（图片、画板、结构式和 PDF 可复制嵌入链接）或「创建已保存文件的副本」。副本放在原文件旁边，重名会自动编号。要带上还没保存的修改，先选「保存」。
-- 笔记的「导出」里可以选 PDF、LaTeX、LaTeX 并编译 PDF、Mathematica 笔记本。代码文件可以运行、检查或在终端中运行，LaTeX 可以编译和看日志，Jupyter 笔记本可以导出为 Python 脚本。
+- 笔记的「导出」里可以选 PDF、LaTeX、LaTeX 并编译 PDF、Mathematica 笔记本。代码文件可以运行、检查或在终端中运行，LaTeX 可以编译和看日志，Jupyter 笔记本可以导出为 Python 或 JShell 脚本。
 - PDF 和支持的图片可以直接在 PDF 工具箱中打开。本地图片还能「识别图片中的公式」。
 - 右键网页标签可以刷新、静音、剪藏成笔记或复制网址。
 
@@ -122,10 +122,10 @@ Stemma 以文件夹为单位工作。还没打开文件夹时，欢迎页上有[
 | 项目 | 用于 |
 | --- | --- |
 | Python | 运行 Python 文件和代码块；下面三项都装在这个 Python 里 |
-| Jupyter 内核（ipykernel） | Notebook |
+| Jupyter 内核（ipykernel） | Python Notebook |
 | SymPy | [符号计算](09-symbolic.md)，以及「算出结果」里数值算不了的部分 |
 | Matplotlib 和 NumPy | Notebook 和 Python 代码里画图（可选） |
-| JDK | 编译、运行 Java 课程作业 |
+| JDK | 编译、运行 Java 课程作业，使用 JShell 和 Java Notebook（JDK 17 及以上版本） |
 | C++ 编译器、C 编译器 | 运行 C++ 和 C（Mac 上是 clang，Windows、Linux 上是 gcc） |
 | LaTeX | 把 `.tex` 编译成 PDF（看「设置 > LaTeX」选的是 latexmk 还是 Tectonic） |
 | clangd | 写 C 和 C++ 时的补全和错误提示（可选） |

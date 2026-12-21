@@ -20,7 +20,7 @@
 
 - 按 **Cmd/Ctrl+Enter**（或 F5）运行 Python、Java、C、C++ 文件。按 **Cmd/Ctrl+Shift+Enter**（或 F6）只检查语法或编译。C 和 C++ 默认运行单个源文件，多文件作业可用[「以命令运行…」](../../manual/zh-CN/11-running-code.md#c-和-c-的编译与链接)指定要一起编译的文件。
 - 在输出面板里粘贴多行输入，按 Enter 一起发送。编译时提交的输入会排队，等程序启动后再送出。报错里的文件名和行号可以点，跳到那一行。
-- 在 Java 菜单切换 JDK，插入主程序模板。编译器会根据包名找到同一作业的其他类，点击异常堆栈中的行号可跳到源码。
+- 在 Java 菜单切换 JDK，插入主程序模板。编译器会根据包名找到同一作业的其他类，点击异常堆栈中的行号可跳到源码。把当前行或选区发到 **JShell**，就能在当前作业目录试运行表达式或方法。
 - 在「设置 > 运行」里**选择 Python**，包括 conda、pyenv 环境和文件夹自己的 `.venv`。切换后，选中的代码会发到新环境，原来的交互终端仍然保留。C 和 C++ 的编译器和参数也在这里选。
 - 同一个面板里有**终端**（Ctrl+\`），想开几个开几个，在当前文件夹里，程序和颜色和系统终端一样。
 - 「帮助 > 检查运行环境…」列出这台电脑有哪些编译器、Python 包和语言服务器，缺的给出安装命令。
@@ -40,9 +40,10 @@
 
 ![深色主题下的 Jupyter notebook，里面有一张 Matplotlib 图](../images/zh-CN/notebook.png)
 
-- `.ipynb` 文件按单元格打开，在你自己的 Python 的内核里运行，保存格式和 Jupyter 一致，在 Jupyter 和 VS Code 里打开还是原样。
+- `.ipynb` 按 Jupyter 格式保存单元格和输出。点击工具栏的内核名，可以选择 Python 环境、已安装的 Jupyter 内核或 **Java (JShell)**。
+- Java 笔记本使用课程 JDK 17 或更高版本和已设置的类路径。在第一格运行 `int width = 6;`，下一格运行 `width * 7` 就能得到 42。通过 Jupyter 菜单可以查找当前单元格中光标处的 Java API。在其他软件里运行这份笔记本时，请在对应软件里选择 Java 内核。
 - **和 Jupyter 一样的快捷键**：Shift+Enter，Esc 后按 A、B、M、Y、DD、Z、II、00，Ctrl+Shift+- 拆分单元格。
-- **Jupyter 菜单**：运行上方所有、运行到这里、运行这个及下方、重启内核并全部运行、拆分合并单元格，以及**导出为 Python 脚本**（写成 `# %%` 分隔的脚本，VS Code、PyCharm 和 Spyder 都按单元格读）。
+- **Jupyter 菜单**：运行上方所有、运行到这里、运行这个及下方、重启内核并全部运行、拆分合并单元格，以及**导出脚本**。Java 导出为可在 JShell 中打开的 `.jsh` 文件。Python 导出为用 `# %%` 分隔单元格的 `.py` 文件，VS Code、PyCharm 和 Spyder 都能识别。
 - 丰富的输出：图片、表格、HTML、Markdown，以及程序打印的终端颜色，进度条原地刷新。**Matplotlib 图里的中文**不用另外设置就能显示。
 - 修改代码或打乱运行顺序时，旧输出旁会有提示。点「运行到当前单元格」可以从头按顺序重跑到这里。
 - Markdown 单元格和笔记一样排版公式和 callout。代码单元格能补全其他单元格定义的名字。
@@ -56,7 +57,7 @@
 ![函数侧栏显示 projectile_range 的用法卡片，包括参数、返回值、公式和示例](../images/zh-CN/functions.png)
 
 - **「函数」**视图列出文件夹里所有的函数，Python 文件、Java 方法与构造器、notebook、C 和 C++ 都算，可以按名字、签名或文档里的字词搜索。
-- Google、NumPy、reStructuredText 风格的 docstring，以及 C 和 C++ 里 Doxygen、Javadoc 风格的注释，会变成**用法卡片**：参数、返回值、异常和示例分开列，`$…$` 公式会排版。
+- Google、NumPy、reStructuredText 风格的 docstring，C 和 C++ 的 Doxygen 注释，以及 Java 的 Javadoc 注释，会变成**用法卡片**：参数、返回值、异常和示例分开列，`$…$` 公式会排版。
 - 点一下跳到定义（notebook 里跳到所在单元格）。在笔记里用 `[[projectile.py#projectile_range]]` 链接到它，按住 Cmd（Ctrl）悬停在链接上可以预览代码。
 
 ## 离线文档
@@ -77,6 +78,6 @@
 ## 笔记里的代码
 
 - 在 `` ```python ``、`` ```java ``、`` ```c ``、`` ```cpp `` 代码块里按 Cmd/Ctrl+Enter，或点「单独运行」。补全可以看到前面代码块的定义。请把需要的导入和定义写在同一块里。Java 还可以引用前面块中名字唯一的辅助类，前面的语句不会跟着执行。
-- 草稿栏里有**代码草稿**：在内核里跑的 Python 单元格，或者一小段 Python、Java、C、C++ 程序，不清空就一直留着。
+- 草稿栏里有**代码草稿**：在内核里跑的 Python 或 Java 单元格，或者一小段 Python、Java、C、C++ 程序，不清空就一直留着。
 
 更多内容见使用手册的[运行代码](../../manual/zh-CN/11-running-code.md)、[Notebook](../../manual/zh-CN/12-notebooks.md)和[函数和文档](../../manual/zh-CN/13-functions-and-docs.md)几章。

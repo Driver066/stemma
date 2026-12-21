@@ -10,7 +10,10 @@ import type { KernelEvent, KernelInfo, KernelState } from '../../../shared/kerne
 import {
   appendOutput,
   attachmentsFor,
+  JSHELL_SPEC,
   kernelNameOf,
+  notebookLanguage,
+  withKernel,
   mergedAttachments,
   newCell,
   NotebookFormatError,
@@ -19,7 +22,7 @@ import {
 } from '../../../shared/notebook'
 import type { CellType, Notebook, NotebookCell, NotebookOutput } from '../../../shared/notebook'
 import type { NotebookAction } from '../../../shared/languageMenu'
-import { exportPython } from './export'
+import { exportScript } from './export'
 import { showCellMenu } from '../editor/contextMenu'
 import { baseName } from '../../../shared/paths'
 import { registerDocument, updateStatus } from '../editor/registry'
@@ -497,7 +500,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         session,
         path: currentPath(),
         kernelName: notebookRef.current ? kernelNameOf(notebookRef.current) : '',
-        python: chosenPython(currentPath()) ?? undefined
+        python: notebookLanguage(notebookRef.current) === 'java' ? undefined : chosenPython(currentPath()) ?? undefined
       })
       .catch((error) => {
         if (session !== sessionRef.current) return
@@ -568,17 +571,17 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const chooseKernel = async (): Promise<void> => {
     if (lookingForKernels) return
     setLookingForKernels(true)
-    const [specs, pythons] = await Promise.all([
+    const [installed, pythons] = await Promise.all([
       window.stemma.kernel.specs().catch(() => []),
       window.stemma.run.choices('python').catch(() => [])
     ]).finally(() => setLookingForKernels(false))
-    const python = chosenPython(currentPath())
+    const python = notebookLanguage(notebookRef.current) === 'java' ? null : chosenPython(currentPath())
     const specName = notebookRef.current ? kernelNameOf(notebookRef.current) : ''
     const items: ContextMenuItem[] = [{ id: 'title:specs', label: t('notebook.kernel.specs'), enabled: false }]
+    const specs = [{ ...JSHELL_SPEC, program: 'JDK 17+' }, ...installed]
     for (const spec of specs) {
       items.push({ id: `spec:${spec.name}`, label: `${spec.display} — ${spec.program}`, checked: python === null && (kernelInfo?.name ?? specName) === spec.name })
     }
-    if (specs.length === 0) items.push({ id: 'none:specs', label: t('notebook.kernel.noSpecs'), enabled: false })
     items.push({ type: 'separator' }, { id: 'title:pythons', label: t('notebook.kernel.pythons'), enabled: false })
     for (const choice of pythons) {
       const name = [choice.label, choice.version].filter(Boolean).join(' · ')
@@ -589,16 +592,17 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     if (!picked) return
     if (picked.startsWith('python:')) {
       choosePython(currentPath(), picked.slice('python:'.length))
+      if (notebookRef.current && notebookLanguage(notebookRef.current) === 'java') {
+        notebookRef.current = withKernel(notebookRef.current, { name: 'python3', display: 'Python 3 (ipykernel)', language: 'python' })
+        saverRef.current?.markChanged()
+      }
     } else if (picked.startsWith('spec:')) {
       const spec = specs.find((candidate) => `spec:${candidate.name}` === picked)
       if (!spec) return
       choosePython(currentPath(), null)
       // Kept in the notebook, as Jupyter does, so that it opens with this kernel next time.
       if (notebookRef.current && specName !== spec.name) {
-        notebookRef.current = {
-          ...notebookRef.current,
-          metadata: { ...notebookRef.current.metadata, kernelspec: { name: spec.name, display_name: spec.display, language: spec.language } }
-        }
+        notebookRef.current = withKernel(notebookRef.current, spec)
         saverRef.current?.markChanged()
       }
     } else return
@@ -944,7 +948,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       case 'clear-all':
         return clearOutputs()
       case 'export-python':
-        return void exportPython(currentPath(), cellsRef.current)
+        return void exportScript(currentPath(), current())
     }
   }
   const menuActionRef = useRef(menuAction)
@@ -1053,11 +1057,12 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     // The path only matters for pictures, which follow the next change of a cell.
   }, [cells, unrendered])
 
+  const language = notebookLanguage(notebookRef.current)
   const kernelLabel =
     kernelInfo?.display ??
-    (chosenPython(currentPath()) !== null ? 'Python' : undefined) ??
+    (language === 'python' && chosenPython(currentPath()) !== null ? 'Python' : undefined) ??
     (notebookRef.current?.metadata.kernelspec as { display_name?: string } | undefined)?.display_name ??
-    'Python'
+    (language === 'java' ? JSHELL_SPEC.display : 'Python')
 
   // The status bar shows which cell is selected, how it is being worked on and what the kernel does.
   const statusOwner = useRef({}).current
@@ -1073,6 +1078,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     const typing = editing !== null && editing === selected && cursorRef.current?.cell === editing ? cursorRef.current : null
     publishDetail(statusOwner, path, {
       kind: 'notebook',
+      language,
       mode: editing !== null ? 'edit' : 'command',
       cell: index + 1,
       cells: list.length,
@@ -1092,7 +1098,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       chooseKernel: () => void chooseKernel()
     })
   }
-  useEffect(() => statusRef.current(), [load.kind, cells, selected, editing, running, kernelState, kernelLabel, path])
+  useEffect(() => statusRef.current(), [load.kind, cells, selected, editing, running, kernelState, kernelLabel, language, path])
   useEffect(() => {
     // Of two tabs of one notebook, the status bar follows the one in front.
     const subscription = api.onDidActiveChange(({ isActive }) => {
@@ -1275,7 +1281,9 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                       }}
                       keys={keysFor(cell.id)}
                       autoFocus={editing === cell.id}
+                      language={language}
                       code={() => ({
+                        language,
                         path: currentPath(),
                         cellId: cell.id,
                         cells: cellsRef.current

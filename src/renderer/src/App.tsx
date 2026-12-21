@@ -1,6 +1,7 @@
 import { alerts, resetNotifications } from './notifications'
 import { mathFeedback } from './formulas/feedback'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { isJavaNotebook, subscribeDetails } from './statusDetails'
 import type { ReactNode } from 'react'
 import type { MenuCommand, PdfExportResult, WorkspaceInfo } from '../../shared/api'
 import { pageCommands, fileCommands, showDraft } from './pageCommands'
@@ -221,9 +222,10 @@ async function exportPdf(path: string, options: PdfExportOptions): Promise<PdfEx
 function useLanguageMenu(path: string | null, tabId: string | null): void {
   const mode = useMode(tabId ?? '')
   const language = menuLanguageOf(path)
+  const javaNotebook = useSyncExternalStore(subscribeDetails, () => language === 'notebook' && isJavaNotebook(path))
   useEffect(() => {
-    window.stemma.menu.setContext({ language, mode: language === 'markdown' ? mode : null })
-  }, [language, mode])
+    window.stemma.menu.setContext({ language, mode: language === 'markdown' ? mode : null, javaNotebook })
+  }, [language, mode, javaNotebook])
 }
 
 /**

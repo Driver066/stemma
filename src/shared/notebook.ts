@@ -213,10 +213,28 @@ export function serializeNotebook(notebook: Notebook): string {
   return JSON.stringify(sorted(raw), null, 1) + '\n'
 }
 
+export const JSHELL_SPEC = { name: 'stemma-jshell', display: 'Java (JShell)', language: 'java' }
+
+export function notebookLanguage(notebook: Notebook | null): 'java' | 'python' {
+  const spec = notebook?.metadata.kernelspec
+  const info = notebook?.metadata.language_info
+  const language = (isObject(spec) && spec.language) || (isObject(info) && info.name)
+  return String(language).toLowerCase() === 'java' || (isObject(spec) && [JSHELL_SPEC.name, 'java'].includes(String(spec.name))) ? 'java' : 'python'
+}
+
+export function withKernel(notebook: Notebook, spec: typeof JSHELL_SPEC): Notebook {
+  const info = notebook.metadata.language_info
+  return { ...notebook, metadata: {
+    ...notebook.metadata,
+    kernelspec: { name: spec.name, display_name: spec.display, language: spec.language },
+    language_info: isObject(info) && info.name === spec.language ? info : { name: spec.language }
+  } }
+}
+
 /** The kernel spec a notebook asks for, or '' if it names none. */
 export function kernelNameOf(notebook: Notebook): string {
   const spec = notebook.metadata.kernelspec
-  return isObject(spec) && typeof spec.name === 'string' ? spec.name : ''
+  return isObject(spec) && typeof spec.name === 'string' && spec.name ? spec.name : notebookLanguage(notebook) === 'java' ? JSHELL_SPEC.name : ''
 }
 
 /** Terminal escape sequences, such as the colors of a traceback. */

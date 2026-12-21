@@ -28,7 +28,7 @@
 
 Stemma is a free desktop app for STEM coursework. You write notes and problem sets in Markdown with LaTeX math, the way you would in Obsidian, draw molecules and plots in the same notes, and run Python, Java and C++ beside them. On top of that, Stemma treats what you have already written as something to reuse and check: formulas you can search and fill in, steps it checks for you, equations it balances, functions you can find again weeks later.
 
-Everything stays in plain files on your computer (`.md`, `.tex`, `.ipynb`, `.py`, `.cpp`, `.mol`, `.cdxml`), so you can open the same folder in Obsidian, VS Code, Jupyter or ChemDraw at any time. There is no account and nothing is uploaded.
+Everything stays in plain files on your computer (`.md`, `.tex`, `.ipynb`, `.py`, `.java`, `.cpp`, `.mol`, `.cdxml`), so you can open the same folder in Obsidian, VS Code, Jupyter or ChemDraw at any time. There is no account and nothing is uploaded.
 
 ## Highlights
 
@@ -136,7 +136,8 @@ Writing notes, math, formulas, plots and PDF export need nothing else. Some feat
 | --- | --- |
 | Run Python, and get completion for it | Python 3. Choose which one in Settings > Run, conda and virtual environments included. |
 | Use symbolic math and exact step checks | [SymPy](https://www.sympy.org): `python -m pip install sympy` |
-| Run Jupyter notebooks | `python -m pip install ipykernel` |
+| Run Java notebooks and JShell | JDK 17+ and the built-in Java (JShell) kernel |
+| Run Python notebooks | `python -m pip install ipykernel` |
 | Run Java | A JDK with `javac` and `java`. Select your course version in Settings > Run. |
 | Run C and C++, and complete their names | A compiler and clangd. On a Mac: `xcode-select --install`. On Windows: [LLVM](https://llvm.org) or MinGW. On Debian or Ubuntu: `sudo apt install build-essential clangd`. |
 | Build LaTeX | [Tectonic](https://tectonic-typesetting.github.io) or a TeX distribution with latexmk, such as MacTeX, MiKTeX or TeX Live (on Debian or Ubuntu: `sudo apt install texlive-latex-extra texlive-xetex texlive-lang-chinese latexmk`) |

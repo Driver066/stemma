@@ -8,7 +8,8 @@ import { macrosVersion } from '../../../shared/mathMacros'
 import 'katex/dist/katex.min.css'
 import { t, translate } from '../i18n'
 import type { CardDiagnostic } from './diagnosticCards'
-import { formulaCards, sameMarks, tooltipSpace } from './diagnosticTooltips'
+import { formulaCards, sameMarks } from './diagnosticTooltips'
+import { preferAbove } from './hoverLayout'
 import { frameAt } from './callouts'
 import { equationField, equationReferences, formulaSource, numberedTex } from './equationNumbers'
 import { formulaHtml as render } from './formulaHtml'
@@ -403,12 +404,7 @@ const formulaHover = hoverTooltip((view, pos) => {
   // the formula itself, close enough to reach its buttons.
   const formula = view.contentDOM.querySelector('.cm-math-flagged:hover')
   // Give an expandable mass table the roomier side from the start.
-  let above = true
-  if (formula && marks.some((mark) => mark.reaction)) {
-    const rect = formula.getBoundingClientRect()
-    const space = tooltipSpace(view)
-    above = rect.top - space.top >= space.bottom - rect.bottom
-  }
+  const above = !formula || !marks.some((mark) => mark.reaction) || preferAbove(view, formula.getBoundingClientRect())
   return {
     pos, end, above,
     create: () => ({
