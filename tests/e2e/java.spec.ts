@@ -148,7 +148,10 @@ test('runs a packaged assignment with input and jumps to the other source file',
   await input.fill('21')
   await input.press('Enter')
   await expect(status()).toHaveAttribute('data-state', 'failed')
-  await expect(output().locator('.output-body')).toContainText(/^42$/m)
+  // Windows may deliver the exception prefix on stderr before the final stdout line.
+  const stream = (name: 'stdout' | 'stderr') => output().locator('[data-stream="' + name + '"]').allTextContents()
+  expect((await stream('stdout')).join('')).toMatch(/^42$/m)
+  expect((await stream('stderr')).join('')).toContain('java.lang.RuntimeException: done')
   await output().locator('.output-link').filter({ hasText: 'Helper.java:5' }).click()
   await expect(editor('code/课程 1/math/Helper.java').locator('.cm-content')).toContainText('twice')
   await expect(page.locator('.status-bar')).toContainText('Ln 5')
