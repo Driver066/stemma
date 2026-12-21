@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { findJdk } from './jdk'
-import { javaEntry, javaSource, javaRoot, javaSteps } from '../shared/java'
+import { javacArguments, javaEntry, javaSource, javaRoot, javaSteps } from '../shared/java'
 import { BLOCK_FILE, DRAFT_FILE, runSteps, showCommand } from '../shared/run'
 import type { RunEvent, RunLanguage, RunRequest, RunTools, Step, ToolInfo } from '../shared/run'
 import type { Settings } from '../shared/settings'
@@ -489,7 +489,13 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
         send({ kind: 'note', id, text: messages.compiling, tone: 'info' })
       }
       send({ kind: 'step', id, command: rewrite(showCommand(displayStep(step, tool))) })
-      code = await spawnStep(run, step, { cwd, env, rewrite, interactive: last && action === 'run' }, context)
+      let actual = step
+      if (language === 'java' && index === 0) {
+        const args = path.join(temp, 'javac.args')
+        await fs.writeFile(args, javacArguments(step.args), 'utf8')
+        actual = { command: step.command, args: ['-J-Dfile.encoding=UTF-8', '-J-Dstderr.encoding=UTF-8', '@' + args] }
+      }
+      code = await spawnStep(run, actual, { cwd, env, rewrite, interactive: last && action === 'run' }, context)
       if (code !== 0) break
     }
     if (action === 'check' && code === 0 && !run.stopped) {

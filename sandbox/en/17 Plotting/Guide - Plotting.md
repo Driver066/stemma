@@ -64,7 +64,9 @@ Write the rates, as `\dot x = v` and `\dot v = -x`, or one line as `\ddot\theta 
 
 ## Three dimensions
 
-Move near a grey dot to snap to a high or low point, an intercept or a marked point. You can also follow the curve where a surface meets $z = 0$. With two or more surfaces, choose **Intersections** to fade the surfaces. Follow a highlighted intersection with the pointer to read its coordinates. Press again to return. These estimates use the surface meshes in the displayed box and may miss small features or tangencies.
+Move near a grey dot to snap to a high or low point, an intercept or a marked point. You can also follow the curve where a surface meets $z = 0$. With two or more surfaces, choose **Intersections** to fade the surfaces. Follow a highlighted intersection with the pointer to read its coordinates. Press again to return.
+
+Once the parameters settle, Stemma uses SymPy in the Python selected under Settings > Run to find intersections of planes, quadrics and other supported surfaces. Where it succeeds, exact point coordinates or parametric equations of curves appear below the plot. While you drag or play a slider, the plot uses a mesh estimate. It also uses the mesh if SymPy is unavailable, the equations are unsupported or the calculation times out. The mesh can miss tangencies and small curves.
 
 A line that gives z, as `z = \sin x \cos y`, an equation in x, y and z, as `x^2 + y^2 + z^2 = 4`, or a point or curve with three coordinates, as `(\cos t, \sin t, t)`, draws the block in three dimensions. `(u, v, u^2 - v^2)` is a surface by two parameters, and `z = r^2` one in cylindrical coordinates. `x \in`, `y \in` and `z \in` set the box. Sliders, families and colors work as in the plane.
 

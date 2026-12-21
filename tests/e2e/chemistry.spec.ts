@@ -73,6 +73,47 @@ test('previews and applies the changed counts from typeset chemistry without rep
   await expect.poll(() => readFile('chem.md')).toBe('$\\ce{2H2 + O2 -> 2H2O}$\n\nlast line\n')
 })
 
+test('keeps the mass disclosure under the pointer between adjacent reactions', async () => {
+  const first = '$\\ce{C3H8 + O2 -> CO2 + H2O}$'
+  const second = '$\\ce{KClO3 ->[\\Delta] KCl + O2 ^}$'
+  await openNote('\n'.repeat(32) + first + '\n' + second + '\n\nlast line' + '\n'.repeat(30))
+  const formula = panel().locator('.cm-math-flagged').nth(1)
+  const tip = panel().locator('.cm-tooltip-hover')
+  const summary = tip.locator('summary')
+  await expect(formula).toBeVisible()
+
+  for (const side of ['below', 'above']) {
+    // The shorter side can fit the collapsed warning but not the table.
+    await formula.evaluate((el, side) => {
+      const top = document.querySelector('.title-bar')?.getBoundingClientRect().bottom ?? 0
+      const target = side === 'below' ? top + 210 : window.innerHeight - 240
+      el.closest('.cm-scroller')!.scrollTop += el.getBoundingClientRect().top - target
+    }, side)
+    await formula.locator('.katex-html > .katex-base').first().hover()
+    await expect(summary).toBeInViewport()
+    await expect(tip).toHaveClass(new RegExp('cm-tooltip-' + side))
+    const point = await summary.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      return { x: box.left + 35, y: box.top + box.height / 2 }
+    })
+    await page.mouse.click(point.x, point.y)
+    await expect(tip.locator('.cm-chem-card')).toContainText('122.545 g/mol')
+    await expect(tip.locator('.cm-chem-composition tr').last()).toBeInViewport()
+    // A real mouse move would otherwise dismiss this hover and switch formulas.
+    await page.mouse.move(point.x + 1, point.y)
+    await expect(tip).toHaveClass(new RegExp('cm-tooltip-' + side))
+    expect(await summary.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), point)).toBe(true)
+    if (side === 'below') {
+      await page.mouse.click(point.x, point.y)
+      await expect(tip.locator('.cm-chem-masses')).not.toHaveAttribute('open')
+      await page.mouse.move(5, 5)
+      await expect(tip).toHaveCount(0)
+    }
+  }
+  await tip.getByRole('button', { name: 'Balance', exact: true }).click()
+  await expect.poll(() => readFile('chem.md')).toContain(first + '\n$\\ce{2KClO3 ->[\\Delta] 2KCl + 3O2 ^}$')
+})
+
 test('keeps an unmarked first species with a later balance warning in the same formula', async () => {
   await openNote('$\\ce{NaCl}\\quad\\ce{H2 + O2 -> H2O}$\n\nlast line\n')
   await panel().locator('.cm-math-flagged .katex-html > .katex-base').first().hover()

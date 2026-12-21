@@ -53,6 +53,11 @@ export function javaEntry(source: JavaSource, file: string): string {
   return source.entries[0] ?? source.publicType ?? source.types[0] ?? file.split('/').pop()!.replace(/\.java$/i, '')
 }
 
+/** javac expands @files in its VM. A UTF-8 @file avoids the Windows launcher's ANSI conversion. */
+export function javacArguments(args: readonly string[]): string {
+  return args.map((arg) => '"' + arg.replace(/["\\]/g, '\\$&') + '"').join('\n') + '\n'
+}
+
 /** Build into a fresh directory even for Check. Never load annotation processors implicitly. */
 export function javaSteps(options: {
   home: string
@@ -71,6 +76,6 @@ export function javaSteps(options: {
     command: executable('javac'),
     args: ['-encoding', 'UTF-8', '-proc:none', '-d', out, '-classpath', cp, '-sourcepath', sourcePath, file]
   }]
-  if (action === 'run') steps.push({ command: executable('java'), args: ['-Dfile.encoding=UTF-8', '-cp', cp, main] })
+  if (action === 'run') steps.push({ command: executable('java'), args: ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-cp', cp, main] })
   return steps
 }
