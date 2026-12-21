@@ -4,12 +4,12 @@ import type { Mark, View3 } from './solidDraw'
 import type { SolidIntersections } from './solidIntersections'
 
 type Vec3 = [number, number, number]
-type Feature = { at: Vec3; kind: 'max' | 'min' | 'intercept' | 'zero' | 'point' | 'intersection' | 'crossing'; item?: number }
-type Spot = Feature & { pixel: Vec3 }
+type Feature = { at: Vec3; kind: 'max' | 'min' | 'intercept' | 'zero' | 'point' | 'intersection' | 'crossing'; item?: number; exact?: string | [string, string, string] }
+type Spot = Feature & { pixel: Vec3; world?: Vec3 }
 const mix = (a: Vec3, b: Vec3, s: number): Vec3 => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, a[2] + (b[2] - a[2]) * s]
 
 /** Inverse of worldOf: plot coordinates to the box's own. */
-function boxOf({ box: b, scale }: SolidScene, [x, y, z]: Vec3): Vec3 {
+export function boxOf({ box: b, scale }: SolidScene, [x, y, z]: Vec3): Vec3 {
   return [
     scale[0] * (2 * (x - b.x0) / (b.x1 - b.x0) - 1),
     scale[1] * (2 * (y - b.y0) / (b.y1 - b.y0) - 1),
@@ -99,10 +99,14 @@ export function solidInspector(
     return !front || view.project(boxOf(scene, front.at))[2] <= depth + 0.01
   }
   const spots = cuts
-    ? cuts.points.map((at) => project({ at, kind: 'intersection' }))
+    ? cuts.points.map((at, i) => {
+      // Preserve the solver's coordinates through normalization and projection.
+      const point = cuts.exactPoints?.get(i)
+      return { ...project({ at, kind: 'intersection', exact: point?.latex }), world: point?.at }
+    })
     : features.points.map(project).filter((p) => visible(p.pixel))
   const segments: [Vec3, Vec3, number?][] = cuts?.segments ?? features.zeros
-  const lines = segments.map(([a, b, item]) => ({ a, b, item, from: view.project(a), to: view.project(b) }))
+  const lines = segments.map(([a, b, item], i) => ({ a, b, item, exact: cuts?.exactCurves?.get(i), from: view.project(a), to: view.project(b) }))
   function near(x: number, y: number, snap: boolean) {
     let selected: Spot | null = null
     let limit = snap ? 11 : cuts ? 4.5 : 0
@@ -115,17 +119,17 @@ export function solidInspector(
     }
     if (!selected && (snap || cuts)) {
       limit = snap ? 8 : 2
-      for (const { a, b, item, from, to } of lines) {
+      for (const { a, b, item, exact, from, to } of lines) {
         const dx = to[0] - from[0], dy = to[1] - from[1]
         const s = Math.max(0, Math.min(1, ((x - from[0]) * dx + (y - from[1]) * dy) / (dx * dx + dy * dy || 1)))
         const pixel = mix(from, to, s)
         const distance = Math.hypot(x - pixel[0], y - pixel[1])
         if (distance >= limit || (!cuts && !visible(pixel))) continue
-        selected = { at: mix(a, b, s), pixel, kind: cuts ? 'crossing' : 'zero', item }
+        selected = { at: mix(a, b, s), pixel, kind: cuts ? 'crossing' : 'zero', item, exact }
         limit = distance
       }
     }
-    if (selected) return { ...selected, at: worldOf(scene, selected.at) }
+    if (selected) return { ...selected, at: selected.world ?? worldOf(scene, selected.at) }
     const found = solidAt(scene, marks, x, y)
     if (!found) return null
     return { ...found, pixel: view.project(boxOf(scene, found.at)), kind: null }

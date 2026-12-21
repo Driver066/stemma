@@ -34,7 +34,7 @@ An equation in `\ce{}` is checked for the number of each atom and the total char
 
 ## Molar mass
 
-Rest the mouse on a formula in `\ce{}` to see its molar mass and each element's share of the mass. Over the rest of an equation, it lists the molar mass of every species and says whether the equation is balanced. On a balance check card, expand **Molar masses** to see the list.
+Rest the mouse on a formula in `\ce{}` to see its molar mass and each element's share of the mass. Over the rest of an equation, it lists the molar mass of every species and says whether the equation is balanced. On a balance check card, click **Molar masses** to expand or collapse the list. If the list doesn't fit, scroll inside the card.
 
 The table uses IUPAC standard atomic weights, which have no units. For elements without a standard atomic weight, brackets show an isotope's mass number, such as `[98]` for technetium. Molar masses estimated from these numbers are marked ≈ and given in g/mol.
 

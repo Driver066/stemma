@@ -10,10 +10,9 @@ import { environment, findTools } from './runner'
 import { SYMBOLIC_BRIDGE } from './symbolicBridge'
 
 /**
- * Symbolic math with SymPy, in the Python of the settings. One program
- * (symbolicBridge.ts) is started on the first request and kept running for
- * the next ones; one that takes too long is stopped, and the next request
- * starts it again.
+ * Symbolic math with SymPy in the configured Python. Formulas and plot
+ * intersections each start the same program on demand. Each process is
+ * reused until it times out, exits or the interpreter changes.
  */
 
 /** How long a request may take before the program is stopped. */
@@ -27,9 +26,14 @@ interface Bridge {
   pending: Map<number, (answer: SymbolicAnswer) => void>
 }
 
-let bridge: Bridge | null = null
-/** A bridge being started, which requests that come meanwhile share. */
-let starting: Promise<Bridge> | null = null
+// Plot inspection runs in the background. Its time limit must never stop a
+// calculation the user started, even on Windows where SIGALRM is unavailable.
+interface Session {
+  current?: Bridge
+  generation: number
+}
+const formulas: Session = { generation: 0 }
+const intersections: Session = { generation: 0 }
 let nextId = 1
 
 let programFile: string | null = null
@@ -47,7 +51,7 @@ function program(): string {
   return file
 }
 
-function start(python: string, env: NodeJS.ProcessEnv): Bridge {
+function start(session: Session, python: string, env: NodeJS.ProcessEnv): Bridge {
   const child = spawn(python, ['-u', program()], {
     env: { ...env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' },
     windowsHide: true,
@@ -57,6 +61,11 @@ function start(python: string, env: NodeJS.ProcessEnv): Bridge {
   let settle: (failure: SymbolicAnswer | null) => void = () => {}
   const ready = new Promise<SymbolicAnswer | null>((resolve) => (settle = resolve))
   const made: Bridge = { child, python, ready, pending }
+  const startup = setTimeout(() => {
+    settle({ ok: false, timeout: true })
+    if (session.current === made) stop(session)
+  }, TIME_LIMIT_MS)
+  void ready.then(() => clearTimeout(startup))
   const decoder = new StringDecoder('utf8')
   let buffer = ''
   let stderr = ''
@@ -86,46 +95,42 @@ function start(python: string, env: NodeJS.ProcessEnv): Bridge {
     stderr = (stderr + chunk.toString('utf8')).slice(-2000)
   })
   const ended = (error?: string): void => {
-    if (bridge === made) bridge = null
+    if (session.current === made) session.current = undefined
     const failure: SymbolicAnswer = { ok: false, python, error: error ?? (stderr.trim().split('\n').pop() || 'stopped') }
     settle(failure)
     for (const answer of pending.values()) answer(failure)
     pending.clear()
   }
   child.on('error', (error) => ended(error.message))
+  child.stdin?.on('error', (error) => ended(error.message))
   child.on('close', () => ended())
   return made
 }
 
 /** Works out `request` with SymPy. */
 export async function symbolic(request: SymbolicRequest, settings: Settings): Promise<SymbolicAnswer> {
+  const session = request.op === 'plotIntersections' ? intersections : formulas
+  const generation = session.generation
   const { python } = await findTools(settings)
   if (!python.path) return { ok: false, noPython: python.command }
-  if (bridge && bridge.python !== python.path) stopSymbolic()
-  if (!bridge) {
-    const path = python.path
-    starting ??= environment().then((env) => {
-      starting = null
-      bridge = start(path, env)
-      return bridge
-    })
-    await starting
-  }
-  const current = bridge as Bridge | null
-  if (!current) return { ok: false, error: 'stopped' }
+  const env = await environment()
+  if (generation !== session.generation) return { ok: false, error: 'stopped' }
+  if (session.current && session.current.python !== python.path) stop(session)
+  const current = session.current ??= start(session, python.path, env)
   const failure = await current.ready
   if (failure) {
     // Tried afresh next time: SymPy may have been installed meanwhile.
-    if (bridge === current) stopSymbolic()
+    if (session.current === current) stop(session)
     return failure
   }
+  if (session.current !== current) return { ok: false, error: 'stopped' }
   const id = nextId++
   return new Promise<SymbolicAnswer>((resolve) => {
     const timer = setTimeout(() => {
       current.pending.delete(id)
-      if (bridge === current) stopSymbolic()
+      if (session.current === current) stop(session)
       resolve({ ok: false, timeout: true })
-    }, TIME_LIMIT_MS)
+    }, session === intersections ? 6000 : TIME_LIMIT_MS)
     current.pending.set(id, (answer) => {
       clearTimeout(timer)
       resolve(answer)
@@ -134,11 +139,17 @@ export async function symbolic(request: SymbolicRequest, settings: Settings): Pr
   })
 }
 
-/** Stops the SymPy program, if it runs. */
-export function stopSymbolic(): void {
-  const stopping = bridge
-  bridge = null
+function stop(session: Session): void {
+  const stopping = session.current
+  session.current = undefined
+  session.generation++
   if (!stopping) return
   stopping.child.stdin?.end()
   stopping.child.kill('SIGKILL')
+}
+
+/** Stops both SymPy programs, if running. */
+export function stopSymbolic(): void {
+  stop(formulas)
+  stop(intersections)
 }
