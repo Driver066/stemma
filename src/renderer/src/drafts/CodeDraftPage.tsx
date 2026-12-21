@@ -21,6 +21,7 @@ import { editorTheme } from '../editor/theme'
 import { describeError } from '../errors'
 import { t, useLocale } from '../i18n'
 import { CellEditor } from '../notebook/CellEditor'
+import { PrintExpression } from '../notebook/PrintExpression'
 import type { CellKeys } from '../notebook/CellEditor'
 import { Outputs } from '../notebook/outputs'
 import { bindDraftCode, startRun, stopRun, useOutput } from '../run/runs'
@@ -34,7 +35,7 @@ import type { DraftPageHandle, DraftPageProps } from './types'
 const DRAFT_CELLS = 'Scratchpad cells'
 
 /**
- * The code draft: Java or Python cells that share a kernel, started in
+ * The code draft uses cells that share a kernel, started in
  * the open folder, or one piece of Python, C or C++ run as a program, with
  * its output in the output panel. Its kernel lives as long as the page,
  * and starts over when the draft is cleared.
@@ -589,6 +590,7 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
                   )}
                 </div>
                 <div className="nb-cell-tools">
+                  {notebookLanguage === 'cpp' && <PrintExpression editor={() => views.get(cell.id)} />}
                   <button type="button" title={t('notebook.deleteCell')} aria-label={t('notebook.deleteCell')} onClick={() => deleteCell(cell.id)}>
                     ✕
                   </button>

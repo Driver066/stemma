@@ -69,3 +69,11 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 > [!exercise] Reuse a method across Java cells %%did lang:nb:run-all in Steps.ipynb%%
 > Open [[Steps.ipynb]] with Java (JShell). Choose **Jupyter > Run All Cells**. Check that the last cell returns 42.
+
+## C and C++ labs (matching kernels required)
+
+> [!exercise] Search a vector in C++20 %%did lang:nb:run-all in BinarySearch.ipynb%%
+> Open [[BinarySearch.ipynb]]. Choose **Jupyter > Run All Cells** and check for index 2 and length 6. Replace the last cell with `a.size()`, click **≪** and run the cell. Will the length change if you run it again?
+
+> [!exercise] Share and release memory in C11 %%did lang:nb:run-all in Memory.ipynb%%
+> Open [[Memory.ipynb]]. Choose **Jupyter > Run All Cells** and check for 42 and 7. Run the read cell again after the release and check the null guard.

@@ -95,9 +95,51 @@ test('clangd completes members of a vector from an earlier notebook cell', async
 
 test('uses C documentation from the current notebook cell', async () => {
   await open('xc11', 'c', ['printf("hello");'])
+  await expect(page.getByRole('button', { name: 'Print the final expression with cout', includeHidden: true })).toHaveCount(0)
   await page.locator('.nb-cell .cm-content').click()
   await page.keyboard.press('Home')
   await page.keyboard.press('ArrowRight')
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', 'docs-lookup'))
   await expect(page.locator('.docs-panel').getByRole('searchbox')).toHaveValue('printf')
+})
+
+for (const [name, expected] of [
+  ['xc11', '201112'], ['xc17', '201710'], ['xc23', '202311'],
+  ['xcpp17', '201703'], ['xcpp20', '202002'], ['xcpp23', '202302']
+]) {
+  test(name + ' reports its standard from the running compiler', async () => {
+    test.skip(!process.env.STEMMA_XEUS_PYTHON, 'Set STEMMA_XEUS_PYTHON to a Python with xeus-cpp')
+    await page.evaluate((nativeKernelPython) => window.stemma.settings.update({ nativeKernelPython }), process.env.STEMMA_XEUS_PYTHON!)
+    const cpp = name.startsWith('xcpp')
+    const macro = cpp ? '__cplusplus' : '__STDC_VERSION__'
+    await open(name, cpp ? 'cpp' : 'c', ['#include <stdio.h>\nprintf("%ld\\n", (long)' + macro + ');'])
+    await page.locator('.nb-run').click()
+    await expect(page.locator('.nb-stream').first()).toHaveText(expected, { timeout: 30000 })
+  })
+}
+
+test('the cout action is an undoable source edit, limited to C++', async () => {
+  await open('xcpp20', 'cpp', ['++n'])
+  const editor = page.locator('.nb-cell .cm-content')
+  await editor.click()
+  await page.getByRole('button', { name: 'Print the final expression with cout' }).click()
+  await expect(editor).toContainText("std::cout << (++n) << '\\n';")
+  await expect(page.locator('.nb-count')).toHaveText('[ ]')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(editor).toHaveText('++n')
+})
+
+test('the cout action prints the search index and length of the same vector', async () => {
+  test.skip(!process.env.STEMMA_XEUS_PYTHON, 'Set STEMMA_XEUS_PYTHON to a Python with xeus-cpp')
+  await page.evaluate((nativeKernelPython) => window.stemma.settings.update({ nativeKernelPython }), process.env.STEMMA_XEUS_PYTHON!)
+  await open('xcpp20', 'cpp', [
+    '#include <vector>\n#include <algorithm>\nusing namespace std;\nvector<int> a = {1,3,5,7,9};',
+    'lower_bound(a.begin(), a.end(), 5) - a.begin()', 'a.push_back(11);\na.size()'
+  ])
+  for (const cell of [1, 2]) {
+    await page.locator('.nb-cell').nth(cell).hover()
+    await page.locator('.nb-cell').nth(cell).getByRole('button', { name: 'Print the final expression with cout' }).click()
+  }
+  await page.locator('.nb-toolbar').getByRole('button', { name: 'Run all' }).click()
+  await expect(page.locator('.nb-stream')).toHaveText(['2', '6'], { timeout: 30000 })
 })
