@@ -181,7 +181,7 @@ function handle(group: Group, language: ServerLanguage, server: Server, body: st
       return
     }
   }
-  group.host?.send(language, server.session ? javaCompletions(body, server.session.autoImport) : body)
+  group.host?.send(language, server.session ? javaCompletions(server.session.documents.restore(body), server.session.autoImport) : body)
 }
 
 function answerRequest(
@@ -258,8 +258,10 @@ export function sendToServer(owner: number, language: ServerLanguage, body: stri
       message.params.workspaceFolders = [{ uri: message.params.rootUri, name: 'workspace' }]
     }
     if (server.session && host) {
-      const uri = javaFolder(host.root, message.params.rootUri)
-      if (!uri) return
+      const root = javaFolder(host.root, message.params.rootUri)
+      if (!root) return
+      const uri = server.session.documents.folder(root)
+      message.params.rootUri = uri
       server.session.folders.add(uri)
       capabilities.workspace = { workspaceFolders: true }
       // Request complete edits for both real files and the lightweight embedded editor.
@@ -277,8 +279,10 @@ export function sendToServer(owner: number, language: ServerLanguage, body: stri
   }
   if (server.session && host && message.method === 'textDocument/didOpen') {
     const doc = message.params?.textDocument
-    const uri = javaFolder(host.root, doc?.uri, doc?.text)
-    if (!uri) return
+    const root = javaFolder(host.root, doc?.uri, doc?.text)
+    if (!root || typeof doc?.uri !== 'string' || typeof doc.text !== 'string') return
+    const uri = server.session.documents.folder(root)
+    server.session.documents.open(root, doc.uri, doc.text)
     if (!server.session.folders.has(uri)) {
       server.session.folders.add(uri)
       const name = 'assignment-' + server.session.folders.size
@@ -297,7 +301,11 @@ export function sendToServer(owner: number, language: ServerLanguage, body: stri
       })
     }
   }
-  write(server, body)
+  const doc = message.params?.textDocument
+  if (server.session && typeof doc?.uri === 'string') {
+    doc.uri = server.session.documents.translate(doc.uri)
+    write(server, message)
+  } else write(server, body)
 }
 
 /** The path of a C source file, from its address; null for anything else. */

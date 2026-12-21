@@ -371,6 +371,7 @@ function noteCodeCompletion(context: CompletionContext): CompletionResult | null
   if (!block || block.codeLine > context.state.doc.lines) return null
   if (context.pos < context.state.doc.line(block.codeLine).from) return null
   if (block.language === 'cpp' || block.language === 'c') return noteCpp(context)
+  if (block.language === 'java') return noteJava(context)
   if (block.language === 'python') return notePython(context)
   return null
 }
@@ -536,6 +537,7 @@ async function codeServerSuggestions(context: CompletionContext): Promise<Comple
 }
 
 /** The code blocks of a note, through the servers when they run. */
+const noteJava = preferServer(javaLocal, undefined, undefined, embeddedSuggestions)
 const notePython = preferServer(pythonLocal, undefined, undefined, embeddedSuggestions)
 const noteCpp = preferServer(cppLocal, inDirective, C_AND_CPP_COMMON, embeddedSuggestions)
 

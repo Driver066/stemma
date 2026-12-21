@@ -2,7 +2,8 @@ import { X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { joinPath, parentDir } from '../../../shared/paths'
-import { BLOCK_FILE, findLocations } from '../../../shared/run'
+import { revealCodeDraft, showDraft } from '../pageCommands'
+import { BLOCK_FILE, DRAFT_FILE, findLocations } from '../../../shared/run'
 import type { RunRequest } from '../../../shared/run'
 import type { RevealTarget } from '../editor/registry'
 import { t, useLocale } from '../i18n'
@@ -55,10 +56,10 @@ function targetsOf(
   const { source } = request
   const target: RevealTarget = { line, ...(column ? { column: column - 1 } : {}) }
   // The draft's code has no file to go to.
-  if (source.kind === 'draft') return []
+  if (source.kind === 'draft') return file === DRAFT_FILE[request.language] ? [{ path: '', target }] : []
   if (source.kind === 'block') {
     if (file !== BLOCK_FILE[request.language]) return []
-    return [{ path: source.note, target: { ...target, line: source.line + line - 1 } }]
+    return [{ path: source.note, target: { ...target, line: request.language === 'java' ? line : source.line + line - 1 } }]
   }
   const clean = file.replace(/^\.\//, '')
   const candidates = [joinPath(parentDir(source.path), clean), clean]
@@ -88,6 +89,11 @@ function Linked({
     if (location.from < at) continue
     parts.push(text.slice(at, location.from))
     const open = async (): Promise<void> => {
+      if (request.source.kind === 'draft') {
+        showDraft.publish('code')
+        requestAnimationFrame(() => revealCodeDraft.publish(location.line))
+        return
+      }
       for (const { path, target } of targetsOf(request, location.file, location.line, location.column, location.javaPackage)) {
         const exists = await window.stemma.fs.mtime(path).catch(() => null)
         if (exists !== null) {

@@ -74,6 +74,6 @@
 ## 笔记里的代码
 
 - 笔记里的 `` ```python ``、`` ```c ``、`` ```cpp `` 代码块右上角有运行按钮，Cmd/Ctrl+Enter 运行光标所在的代码块。补全和报错照样有，代码块能认出前面代码块里定义的东西。
-- 草稿栏里有**代码草稿**：在内核里跑的 Python 单元格，或者一小段 Python、C、C++ 程序，不清空就一直留着。
+- 草稿栏里有**代码草稿**：在内核里跑的 Python 单元格，或者一小段 Python、Java、C、C++ 程序，不清空就一直留着。
 
 更多内容见使用手册的[运行代码](../../manual/zh-CN/11-running-code.md)、[Notebook](../../manual/zh-CN/12-notebooks.md)和[函数和文档](../../manual/zh-CN/13-functions-and-docs.md)几章。

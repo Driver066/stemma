@@ -8,6 +8,7 @@ import { EDITING_MODES } from '../../shared/settings'
 import type { EditingMode } from '../../shared/settings'
 import { TABLE_CHANGES } from '../../shared/tableFormat'
 import type { TableChange } from '../../shared/tableFormat'
+import { javaSnippet, javaSnippetPath, unwrapJava } from '../../shared/javaSnippet'
 import { javaEntry, javaSteps } from '../../shared/java'
 import { formatEntry } from '../../shared/formatting'
 import { applyFormat, applyFormatById } from './editor/formatting'
@@ -374,16 +375,17 @@ async function formatBlock(path: string): Promise<void> {
     toasts.publish(t('format.noBlock'))
     return
   }
-  const language = found.language === 'python' ? 'python' : 'cpp'
-  if (found.language === 'java') return
-  const extension = { python: 'py', cpp: 'cpp', c: 'c' }[found.language]
+  const language = found.language === 'c' ? 'cpp' : found.language
+  const extension = { python: 'py', cpp: 'cpp', c: 'c', java: 'java' }[found.language]
   const dir = parentDir(path)
   // A name beside the note, so that the formatter finds the settings of its folder.
   const place = `${dir === '' ? '' : `${dir}/`}stemma-code-block.${extension}`
   const before = documentText(path)
-  const result = await formatWith(language, found.code, place, false)
+  const unit = language === 'java' ? javaSnippet(found.code.trimEnd()) : null
+  const result = await formatWith(language, unit?.text ?? found.code, unit ? javaSnippetPath(path + '.format', found.codeLine, unit.file) : place, false)
   if (result === null || documentText(path) !== before) return
-  const code = result.text.replace(/\n+$/, '')
+  const code = unit?.wrapped ? unwrapJava(result.text) : result.text.replace(/\n+$/, '')
+  if (code === null) return
   if (`${code}\n` === found.code) {
     toasts.publish(t('langMenu.format.done', { tool: result.tool }))
     return

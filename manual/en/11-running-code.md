@@ -30,6 +30,8 @@ Open a Java file, type `ArrayLis`, and pick `ArrayList`. Settings > Add imports 
 
 ## Code blocks in notes
 
+Use `java` after the opening fence. Each block can have its own `public class Main`, or just statements such as `System.out.println(6 * 7);`. Imports stay outside the generated main method. A later block can use a uniquely named helper class from an earlier block without a main method. Other programs and earlier statements do not run. Click a stack frame to return to the original line, including inside a callout.
+
 ` ```python `, ` ```c ` and ` ```cpp ` code blocks in notes have a run button at their top right, and Cmd/Ctrl+Enter runs the block the cursor is in. The output shows in the output panel.
 
 ## Choosing Python and the compilers
@@ -45,7 +47,7 @@ Opt+Shift+F (Windows and Linux: Alt+Shift+F), Edit > Format Code, or Format File
 - Java is formatted by Eclipse JDT LS.
 - Python is formatted with ruff, or black if ruff is not installed; C++ and C with clang-format. Without them you are told what to install (such as `pip install ruff` or `brew install clang-format`). Python formatter under Settings > Run > Python can pick only ruff or only black.
 - The tools follow the settings of the file's folder: `pyproject.toml`, `ruff.toml`, `.clang-format`.
-- In a note, with the cursor in a ` ```python `, ` ```cpp ` or ` ```c ` block, that block is formatted; in a callout or a list, its `>` marks and indentation stay.
+- In a note, with the cursor in a ` ```python `, ` ```cpp `, ` ```java ` or ` ```c ` block, that block is formatted; in a callout or a list, its `>` marks and indentation stay.
 - Formatting is an edit like any other: Cmd/Ctrl+Z takes it back.
 - To format each time you save, turn on Format code when pressing Save in Settings > General > Saving. Only pressing Cmd/Ctrl+S does it, not the saving that follows typing.
 

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, editor, installed, page, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, installed, modifier, page, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 test('JDT LS imports a completion, formats it and resolves assignment-local classes', async () => {
@@ -44,6 +44,70 @@ test('JDT LS imports a completion, formats it and resolves assignment-local clas
     await expect(editor('second/Helper.java').locator('.cm-content')).toContainText('return 2', { timeout: 2500 })
   }).toPass({ timeout: 25000 })
   expect(await fs.readdir(path.join(workspace, 'first'))).toEqual(['Helper.java', 'Main.java'])
+})
+
+test('runs independent Java fences and maps errors through an implicit main in a callout', async () => {
+  test.skip(!installed('javac'), 'Requires a JDK')
+  test.setTimeout(90000)
+  const main = 'public class Main { public static void main(String[] args) { System.out.println("first"); } }'
+  const note = ['```java', main, '```', '', '```java', main.replace('first', 'second'), '```', '',
+    '```java', 'public class Stats { static int twice(int x) { return 2 * x; } }', '```', '',
+    '> [!example]', '> ```java', '> System.out.println(Stats.twice(21));', '> throw new RuntimeException("oops");', '> ```'].join('\n')
+  await fs.writeFile(path.join(workspace, 'programs.md'), note)
+  await treeItem('programs.md').click()
+  const buttons = editor('programs.md').locator('.cm-code-action-run')
+  await expect(buttons).toHaveCount(4)
+  await buttons.nth(1).click()
+  await expect(status()).toHaveAttribute('data-state', 'ok', { timeout: 30000 })
+  await expect(output()).toContainText('second')
+  await expect(output()).not.toContainText('first')
+  await buttons.last().click()
+  await expect(status()).toHaveAttribute('data-state', 'failed', { timeout: 30000 })
+  await expect(output().locator('.output-body')).toContainText(/^42$/m)
+  await output().locator('.output-link').filter({ hasText: 'StemmaBlock.java:16' }).click()
+  await expect(page.locator('.status-bar')).toContainText('Ln 16')
+})
+
+test('runs a Java statement in the program draft without an explicit class', async () => {
+  test.skip(!installed('javac'), 'Requires a JDK')
+  await page.getByRole('button', { name: 'Show right sidebar' }).click()
+  await page.getByRole('tab', { name: 'Code Draft' }).click()
+  await page.getByRole('radio', { name: 'Program' }).click()
+  await page.locator('.draft-language').selectOption('java')
+  await page.locator('.draft-code-editor .cm-content').click()
+  await page.keyboard.insertText('System.out.println(6 * 7);')
+  await page.keyboard.press(modifier + '+Enter')
+  await expect(output().locator('.output-body')).toContainText(/^42$/m, { timeout: 30000 })
+})
+
+test('JDT LS keeps imports and formatting inside a quoted Java block', async () => {
+  test.skip(!process.env.JDTLS_HOME, 'Requires JDT LS')
+  test.setTimeout(100000)
+  await page.evaluate(() => window.stemma.settings.update({ autoImport: true }))
+  const name = 'programs.md'
+  const file = path.join(workspace, name)
+  const before = 'Before\n\n> [!example]\n> ```java\n'
+  const after = '\n> ```\n\nAfter'
+  await fs.writeFile(file, before + '> ArrayLis' + after)
+  await treeItem(name).click()
+  const panel = editor(name)
+  await panel.locator('.cm-line').filter({ hasText: 'ArrayLis' }).click()
+  await page.keyboard.press('End')
+  const list = panel.getByRole('option').filter({ hasText: /ArrayList.*java.util/ }).first()
+  await expect(async () => {
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Control+Space')
+    await expect(list).toBeVisible({ timeout: 2500 })
+  }).toPass({ timeout: 40000 })
+  await page.waitForTimeout(180)
+  await list.click()
+  await page.keyboard.insertText('<String> names=new ArrayList<>();')
+  await expect.poll(() => fs.readFile(file, 'utf8')).toContain(before + '> import java.util.ArrayList;')
+  const unformatted = await fs.readFile(file, 'utf8')
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'format-code'))
+  await expect.poll(() => fs.readFile(file, 'utf8'), { timeout: 15000 }).toContain('> ArrayList<String> names = new ArrayList<>();' + after)
+  await page.keyboard.press(modifier + '+z')
+  await expect.poll(() => fs.readFile(file, 'utf8')).toBe(unformatted)
 })
 
 const output = () => page.locator('.output-panel')

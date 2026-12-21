@@ -29,7 +29,8 @@ import type { EditingMode } from '../../../shared/settings'
 import { baseName, joinPath, isValidName, parentDir, splitExtension } from '../../../shared/paths'
 import { runLanguageOfFile } from '../../../shared/run'
 import type { RunAction, RunRequest } from '../../../shared/run'
-import { codeBlockAt, codeBlockStartingAt, codeRun } from '../editor/codeRun'
+import { javaHelpers } from '../../../shared/javaSnippet'
+import { codeBlockAt, codeBlockStartingAt, codeBlocksIn, codeRun } from '../editor/codeRun'
 import { completion } from '../editor/completion'
 import { rightClickPlacesCursor, showEditorMenu } from '../editor/contextMenu'
 import { attachments, cellAttachments } from '../editor/attachments'
@@ -351,7 +352,12 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
       ? {
           language: block.language,
           action,
-          source: { kind: 'block', note: currentPath(), line: block.codeLine, code: block.code }
+          source: {
+            kind: 'block', note: currentPath(), line: block.codeLine, code: block.code,
+            helpers: block.language === 'java' && viewRef.current ? javaHelpers(block.code, codeBlocksIn(viewRef.current.state, 0, block.from)
+              .filter((other) => other.language === 'java' && other.from < block.from)
+              .map((other) => ({ line: other.codeLine, code: other.code }))) : undefined
+          }
         }
       : null
 

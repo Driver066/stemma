@@ -30,7 +30,9 @@
 
 ## 笔记里的代码块
 
-笔记里 ` ```python `、` ```c `、` ```cpp ` 代码块的右上角有运行按钮，光标在代码块里时 Cmd/Ctrl+Enter 也能运行。运行结果显示在输出面板。
+标上 `java` 后，每个代码块都能有自己的 `public class Main`，也可只写 `System.out.println(6 * 7);` 这样的语句。导入会留在自动生成的入口外面。可以引用前面代码块中名字唯一且没有 main 的辅助类。其他程序和先前的语句不会跟着执行。在引用块中也可以点击异常行号跳回原文。
+
+笔记里 ` ```python `、` ```java `、` ```c `、` ```cpp ` 代码块的右上角有运行按钮，光标在代码块里时 Cmd/Ctrl+Enter 也能运行。运行结果显示在输出面板。
 
 ## 选择解释器和编译器
 
@@ -45,7 +47,7 @@ Opt+Shift+F（Windows 和 Linux：Alt+Shift+F），或「编辑 > 格式化代�
 - Java 使用 Eclipse JDT LS 格式化。
 - Python 用 ruff，没装就用 black；C++ 和 C 用 clang-format。都没装时会提示安装（比如 `pip install ruff`、`brew install clang-format`）。「设置 > 运行 > Python」的「Python 格式化工具」可以指定只用 ruff 或只用 black。
 - 工具会读文件所在文件夹的设置：`pyproject.toml`、`ruff.toml`、`.clang-format`。
-- 笔记里光标在 ` ```python `、` ```cpp `、` ```c ` 代码块中时，格式化的是这个代码块；callout 或列表里的代码块，`>` 和缩进会保留。
+- 笔记里光标在 ` ```python `、` ```java `、` ```cpp `、` ```c ` 代码块中时，格式化的是这个代码块；callout 或列表里的代码块，`>` 和缩进会保留。
 - 格式化是一次普通的编辑，Cmd/Ctrl+Z 撤销。
 - 想按保存时自动格式化，在「设置 > 通用 > 保存」里打开「按保存时格式化代码」。只有按 Cmd/Ctrl+S 时才格式化，打字后的自动保存不会。
 

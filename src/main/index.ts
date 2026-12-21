@@ -1560,7 +1560,7 @@ function parseRunRequest(value: unknown): RunRequest {
   const language =
     input.language === 'java' || input.language === 'cpp' || input.language === 'c' || input.language === 'python' ? input.language : null
   const action = input.action === 'check' ? 'check' : input.action === 'run' ? 'run' : null
-  if (!language || !action || (language === 'java' && source.kind !== 'file')) throw new TypeError('Unknown language or action')
+  if (!language || !action) throw new TypeError('Unknown language or action')
   if (source.kind === 'file') {
     const javaRoot = language === 'java' && typeof input.javaRoot === 'string' ? input.javaRoot : undefined
     return { language, action, source: { kind: 'file', path: asString(source.path) }, javaRoot }
@@ -1573,7 +1573,9 @@ function parseRunRequest(value: unknown): RunRequest {
         kind: 'block',
         note: asString(source.note),
         line: source.line,
-        code: asString(source.code)
+        code: asString(source.code),
+        ...(language === 'java' && Array.isArray(source.helpers)
+          ? { helpers: source.helpers.map((item) => ({ code: asString(item.code), line: asNumber(item.line) })) } : {})
       }
     }
   }

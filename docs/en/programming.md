@@ -74,6 +74,6 @@ What every file gets, whatever the language, is in [Writing and the workspace](w
 ## Code in notes
 
 - `` ```python ``, `` ```c `` and `` ```cpp `` blocks in a note have a run button, and Cmd/Ctrl+Enter runs the block the cursor is in. Completion and errors work there too, and a block knows what earlier blocks define.
-- The scratchpad has a **code draft**: Python cells in a kernel, or a short Python, C or C++ program, kept until you clear it.
+- The scratchpad has a **code draft**: Python cells in a kernel, or a short Python, Java, C or C++ program, kept until you clear it.
 
 More: the manual's chapters on [running code](../../manual/en/11-running-code.md), [notebooks](../../manual/en/12-notebooks.md) and [functions and documentation](../../manual/en/13-functions-and-docs.md).
