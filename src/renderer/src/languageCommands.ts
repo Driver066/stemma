@@ -22,6 +22,7 @@ import { inTableRow, tableEdit } from './editor/tableCommands'
 import {
   documentText,
   editDocument,
+  editorViewAt,
   statusOf
 } from './editor/registry'
 import { lookUpDocs as lookUpOffline, openDocs as openOffline } from './docs/docs'
@@ -30,6 +31,7 @@ import { notices, openPath, toasts } from './fileOps'
 import { t } from './i18n'
 import { buildOf, stopBuild } from './latex/builds'
 import { exportScript } from './notebook/export'
+import { isJavaNotebook } from './statusDetails'
 import { notebookCommand } from './notebook/commands'
 import { showInPdf } from './latex/sync'
 import { javaFile, saveForRun, showPanel } from './run/runs'
@@ -598,8 +600,13 @@ async function lookUpDocs(path: string, language: MenuLanguage): Promise<void> {
     case 'markdown':
       openDocs('markdown')
       return
-    case 'notebook':
-      openDocs('python')
+    case 'notebook': {
+      if (!isJavaNotebook(path)) return openDocs('python')
+      const state = editorViewAt(path)?.state
+      if (!state) return openDocs('java')
+      lookUpName(docsNameAt(state, 'java'), 'java', state.doc.toString())
+      return
+    }
   }
 }
 
@@ -783,7 +790,7 @@ async function run(command: string, target: CommandTarget): Promise<void> {
       await lookUpDocs(path, language)
       return
     case 'docs-open':
-      openDocs(language)
+      openDocs(language === 'notebook' && isJavaNotebook(path) ? 'java' : language)
       return
   }
 }

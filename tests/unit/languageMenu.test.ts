@@ -156,6 +156,13 @@ describe('language menus', () => {
     expect(createTranslator('zh-CN')(runLabels('notebook').run)).toBe('运行单元格')
   })
 
+  it('keeps Jupyter commands but switches documentation with the notebook kernel', () => {
+    const menu = languageMenu(input({ context: { language: 'notebook', mode: null, javaNotebook: true } }))
+    const commands = items(menu?.items ?? []).map((entry) => entry.command)
+    expect(commands).toEqual(expect.arrayContaining(['lang:nb:run-all', 'docs-lookup', 'docs-open']))
+    expect(commands.join(' ')).not.toMatch(/docs\.python|numpy\.org/)
+  })
+
   it('only shows keys that the editor answers itself', () => {
     const menu = languageMenu(input())
     const run = items(menu?.items ?? []).find((item) => item.command === 'run')

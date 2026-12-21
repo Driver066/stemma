@@ -41,7 +41,7 @@
 ![深色主题下的 Jupyter notebook，里面有一张 Matplotlib 图](../images/zh-CN/notebook.png)
 
 - `.ipynb` 按 Jupyter 格式保存单元格和输出。点击工具栏的内核名，可以选择 Python 环境、已安装的 Jupyter 内核或 **Java (JShell)**。
-- Java 笔记本使用课程 JDK 17 或更高版本和已设置的类路径。在第一格运行 `int width = 6;`，下一格运行 `width * 7` 就能得到 42。在其他软件里运行这份笔记本时，请在对应软件里选择 Java 内核。
+- Java 笔记本使用课程 JDK 17 或更高版本和已设置的类路径。在第一格运行 `int width = 6;`，下一格运行 `width * 7` 就能得到 42。通过 Jupyter 菜单可以查找当前单元格中光标处的 Java API。在其他软件里运行这份笔记本时，请在对应软件里选择 Java 内核。
 - **和 Jupyter 一样的快捷键**：Shift+Enter，Esc 后按 A、B、M、Y、DD、Z、II、00，Ctrl+Shift+- 拆分单元格。
 - **Jupyter 菜单**：运行上方所有、运行到这里、运行这个及下方、重启内核并全部运行、拆分合并单元格，以及**导出脚本**。Java 导出为可在 JShell 中打开的 `.jsh` 文件。Python 导出为用 `# %%` 分隔单元格的 `.py` 文件，VS Code、PyCharm 和 Spyder 都能识别。
 - 丰富的输出：图片、表格、HTML、Markdown，以及程序打印的终端颜色，进度条原地刷新。**Matplotlib 图里的中文**不用另外设置就能显示。
@@ -78,6 +78,6 @@
 ## 笔记里的代码
 
 - 在 `` ```python ``、`` ```java ``、`` ```c ``、`` ```cpp `` 代码块里按 Cmd/Ctrl+Enter，或点「单独运行」。补全可以看到前面代码块的定义。请把需要的导入和定义写在同一块里。Java 还可以引用前面块中名字唯一的辅助类，前面的语句不会跟着执行。
-- 草稿栏里有**代码草稿**：在内核里跑的 Python 单元格，或者一小段 Python、Java、C、C++ 程序，不清空就一直留着。
+- 草稿栏里有**代码草稿**：在内核里跑的 Python 或 Java 单元格，或者一小段 Python、Java、C、C++ 程序，不清空就一直留着。
 
 更多内容见使用手册的[运行代码](../../manual/zh-CN/11-running-code.md)、[Notebook](../../manual/zh-CN/12-notebooks.md)和[函数和文档](../../manual/zh-CN/13-functions-and-docs.md)几章。

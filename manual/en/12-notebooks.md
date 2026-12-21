@@ -13,6 +13,8 @@ Run `int width = 6;` in one cell and `width * 7` in the next. The second cell di
 
 Use JShell snippets in code cells. If you define a class with a main method, call it explicitly. JShell terminal commands such as `/open` belong in the terminal. With Java language tools installed, completion uses a combined view of the cells in file order. Execution uses the order in which you run them.
 
+Place the cursor on `System.out.println` in a code cell and choose **Jupyter > Documentation > Look Up Name in Java API**. See [Functions and documentation](13-functions-and-docs.md) to install the offline reference.
+
 The file stores your cells, outputs and kernel choice. For use outside Stemma, choose an installed Java kernel in that application. The **Export Script** command writes `.jsh` for Java, with Markdown as comments. In JShell, use `/open Steps.jsh` to load the exported script.
 
 ## Running

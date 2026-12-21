@@ -1443,7 +1443,7 @@ function registerIpc(): void {
     if (!state) return
     const next = asMenuContext(context)
     const before = state.menuContext
-    if (next.language === before.language && next.mode === before.mode) return
+    if (next.language === before.language && next.mode === before.mode && next.javaNotebook === before.javaNotebook) return
     state.menuContext = next
     if (next.language === 'python' && !pythonsFound.has(pythonKey(state.root))) lookForPythons(state.root)
     // The menu bar follows the window in front.
@@ -1657,7 +1657,8 @@ function asMenuContext(value: unknown): MenuContext {
   const input = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
   return {
     language: MENU_LANGUAGES.find((language) => language === input.language) ?? null,
-    mode: EDITING_MODES.find((mode) => mode === input.mode) ?? null
+    mode: EDITING_MODES.find((mode) => mode === input.mode) ?? null,
+    javaNotebook: input.language === 'notebook' && input.javaNotebook === true
   }
 }
 

@@ -41,7 +41,7 @@ What every file gets, whatever the language, is in [Writing and the workspace](w
 ![A Jupyter notebook with a Matplotlib plot, in the dark theme](../images/en/notebook.png)
 
 - `.ipynb` files keep their cells and outputs in Jupyter format. Click the kernel name and choose a Python environment, an installed Jupyter kernel, or **Java (JShell)**.
-- Java notebooks use your course JDK 17 or later, including its classpath. Run `int width = 6;` in one cell and `width * 7` in the next. To run the notebook outside Stemma, select a Java kernel there.
+- Java notebooks use your course JDK 17 or later, including its classpath. Run `int width = 6;` in one cell and `width * 7` in the next. Use Jupyter > Documentation to look up a Java name in the selected cell. To run the notebook outside Stemma, select a Java kernel there.
 - **Jupyter's keys**: Shift+Enter, Esc then A, B, M, Y, DD, Z, II, 00, and Ctrl+Shift+- to split a cell.
 - A **Jupyter menu** with Run All Above, Run Up to This Cell, Run This Cell and Below, Restart Kernel and Run All, split and merge cells, and **Export Script**. Java exports a `.jsh` file you can open in JShell. Python exports a `.py` with `# %%` cell markers for VS Code, PyCharm and Spyder.
 - Rich outputs: pictures, tables, HTML, Markdown, and the terminal colors programs print, with progress bars that update in place. **Chinese labels in Matplotlib plots** work without setup.
@@ -78,6 +78,6 @@ What every file gets, whatever the language, is in [Writing and the workspace](w
 ## Code in notes
 
 - Press Cmd/Ctrl+Enter in a `` ```python ``, `` ```java ``, `` ```c `` or `` ```cpp `` block, or click **Run block alone**. Completion can find names in earlier blocks. Include the imports and definitions you need in each block. Java can also use uniquely named helper classes from earlier blocks without running earlier statements.
-- The scratchpad has a **code draft**: Python cells in a kernel, or a short Python, Java, C or C++ program, kept until you clear it.
+- The scratchpad has a **code draft**: Python or Java cells in a kernel, or a short Python, Java, C or C++ program, kept until you clear it.
 
 More: the manual's chapters on [running code](../../manual/en/11-running-code.md), [notebooks](../../manual/en/12-notebooks.md) and [functions and documentation](../../manual/en/13-functions-and-docs.md).

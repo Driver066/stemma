@@ -29,3 +29,5 @@ In [[Jupyter menu practice.ipynb]], run through step 3. Change `t = 2.0` to `t =
 ## Java (JShell)
 
 Open [[Steps.ipynb]]. Choose a JDK 17 or newer in Settings > Run. Run the method definition and the last two cells. Restart the kernel and try running just the last cell again.
+
+Add a code cell with `System.out.println(twice(value));`. Place the cursor on `println` and look it up in **Jupyter > Documentation**. Which argument types does it accept?

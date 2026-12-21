@@ -29,3 +29,5 @@
 ## Java (JShell)
 
 打开 [[Steps.ipynb]]。只需在「设置 > 运行」选择 JDK 17 或以上版本。先运行定义方法的单元格，再运行后两格，观察返回值。重启内核后单独运行最后一格，看看有什么变化。
+
+再插入一个代码格，输入 `System.out.println(twice(value));`。把光标放到 `println` 上，用「Jupyter > 文档」查 Java API，看看这个方法能接受哪些参数。

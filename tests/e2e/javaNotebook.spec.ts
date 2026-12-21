@@ -39,6 +39,15 @@ test('chooses the built-in Java kernel, keeps state and input, saves results and
   await expect.poll(async () => fs.readFile(path.join(workspace, 'Steps.jsh'), 'utf8').catch(() => '')).toContain('twice(n)')
 })
 
+test('looks up Java API names from the selected notebook cell', async () => {
+  await open(true, 'System.out.println(42);')
+  await cell(0).locator('.cm-content').click()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('ArrowRight')
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', 'docs-lookup'))
+  await expect(page.locator('.docs-panel').getByRole('searchbox')).toHaveValue('PrintStream.println')
+})
+
 test('Java notebook reports errors, interrupts a busy cell and restarts with fresh state', async () => {
   test.skip(!installed('jshell'), 'JDK required')
   test.setTimeout(120_000)

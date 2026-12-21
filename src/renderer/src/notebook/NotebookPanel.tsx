@@ -1078,6 +1078,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     const typing = editing !== null && editing === selected && cursorRef.current?.cell === editing ? cursorRef.current : null
     publishDetail(statusOwner, path, {
       kind: 'notebook',
+      language,
       mode: editing !== null ? 'edit' : 'command',
       cell: index + 1,
       cells: list.length,
@@ -1097,7 +1098,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       chooseKernel: () => void chooseKernel()
     })
   }
-  useEffect(() => statusRef.current(), [load.kind, cells, selected, editing, running, kernelState, kernelLabel, path])
+  useEffect(() => statusRef.current(), [load.kind, cells, selected, editing, running, kernelState, kernelLabel, language, path])
   useEffect(() => {
     // Of two tabs of one notebook, the status bar follows the one in front.
     const subscription = api.onDidActiveChange(({ isActive }) => {
