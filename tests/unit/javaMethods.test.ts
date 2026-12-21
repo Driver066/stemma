@@ -20,6 +20,11 @@ const code = [
   '}'
 ].join('\n')
 
+test('shows Javadoc examples as literal Java without Markdown fences', () => {
+  const [entry] = functionsOf('Demo.java', 'class Demo {\n/** Example.\n * <pre>{@code twice(21);}</pre>\n */\nint twice(int x) { return x*2; }\n}')
+  expect(parseDoc(entry.doc).examples).toEqual(['twice(21);'])
+})
+
 test('links Java overloads by type and keeps nested classes and compact constructors', () => {
   const entries = functionsOf('Stats.java', code)
   expect(entries.map((entry) => entry.qualifiedName)).toEqual(['Stats.twice', 'Stats.twice', 'Stats.Pair.Pair', 'Stats.Pair.Pair', 'Stats.Nested.pick'])

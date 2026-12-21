@@ -113,14 +113,15 @@ export function installJavaServer(settings: Settings, env: NodeJS.ProcessEnv, fe
 export class JavaDocuments {
   private roots = new Map<string, string>()
   private originals = new Map<string, string>()
-  private documents = new Map<string, string>()
+  private documents = new Map<string, { real: string; folder: string }>()
+  private nextRoot = 0
   constructor(private readonly work: string) {}
 
   folder(uri: string): string {
     if (!/\.stemma-java-\d+$/.test(uri)) return uri
     let dir = this.roots.get(uri)
     if (!dir) {
-      dir = path.join(this.work, 'sources', String(this.roots.size))
+      dir = path.join(this.work, 'sources', String(this.nextRoot++))
       mkdirSync(dir, { recursive: true })
       this.roots.set(uri, dir)
     }
@@ -137,12 +138,27 @@ export class JavaDocuments {
     mkdirSync(path.dirname(file), { recursive: true })
     writeFileSync(file, '', { flag: 'a' })
     const real = pathToFileURL(file).href
-    this.documents.set(uri, real)
+    this.documents.set(uri, { real, folder })
     this.originals.set(file, uri)
   }
 
   translate(uri: string): string {
-    return this.documents.get(uri) ?? uri
+    return this.documents.get(uri)?.real ?? uri
+  }
+
+  /** Release only a synthetic root, and only once its last open file has closed. */
+  close(uri: string): string | null {
+    const item = this.documents.get(uri)
+    if (!item) return null
+    this.documents.delete(uri)
+    this.originals.delete(fileURLToPath(item.real))
+    for (const other of this.documents.values()) if (other.folder === item.folder) return null
+    const dir = this.roots.get(item.folder)
+    if (!dir) return null
+    this.roots.delete(item.folder)
+    // IDs are monotonic so the next didOpen cannot reuse a directory being removed.
+    void fs.rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined)
+    return pathToFileURL(dir).href
   }
 
   restore(body: string): string {
@@ -158,10 +174,18 @@ export class JavaDocuments {
 
 export interface JavaSession {
   documents: JavaDocuments
-  folders: Set<string>
+  folders: Map<string, string>
+  nextFolder: number
   settings: object
   autoImport: boolean
   dispose(): void
+}
+
+/** Eclipse still names the Java 8 execution environment JavaSE-1.8. */
+export function javaEnvironment(version: string | null): string | null {
+  const release = version?.match(/(?:1\.)?\d+/)?.[0]
+  if (!release) return null
+  return 'JavaSE-' + (/^[6-8]$/.test(release) ? '1.' : '') + release
 }
 
 export async function javaServer(settings: Settings, env: NodeJS.ProcessEnv, start: boolean) {
@@ -173,7 +197,7 @@ export async function javaServer(settings: Settings, env: NodeJS.ProcessEnv, sta
   const file = executable(home)
   if (!start) return { file, args: [jar], env }
   const course = await findJdk(settings.javaHome, env)
-  const major = course.version?.match(/\d+/)?.[0]
+  const environment = javaEnvironment(course.version)
   await fs.mkdir(cache, { recursive: true })
   const work = await fs.mkdtemp(path.join(cache, 'session-'))
   const dispose = () => { void fs.rm(work, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined) }
@@ -183,12 +207,12 @@ export async function javaServer(settings: Settings, env: NodeJS.ProcessEnv, sta
     await fs.mkdir(configuration)
     await fs.copyFile(path.join(folder, config, 'config.ini'), path.join(configuration, 'config.ini'))
     const session: JavaSession = {
-      documents: new JavaDocuments(work), folders: new Set(), autoImport: settings.autoImport, dispose,
+      documents: new JavaDocuments(work), folders: new Map(), nextFolder: 1, autoImport: settings.autoImport, dispose,
       settings: { java: {
         project: { sourcePaths: ['.'], referencedLibraries: settings.javaClasspath.split(path.delimiter).filter(Boolean) },
         configuration: {
           updateBuildConfiguration: 'disabled',
-          runtimes: major && course.path ? [{ name: 'JavaSE-' + major, path: course.path, default: true }] : []
+          runtimes: environment && course.path ? [{ name: environment, path: course.path, default: true }] : []
         },
         import: { maven: { enabled: false }, gradle: { enabled: false } },
         autobuild: { enabled: false }, signatureHelp: { enabled: true }, format: { enabled: true }
