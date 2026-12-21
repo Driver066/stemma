@@ -34,6 +34,16 @@ C[C@H](N)C(=O)O L-alanine
 CC(=O)O.OCC>>CC(=O)OCC.O esterification
 ```
 
+### Compare two views
+
+Click 3D on ethanol, then try the four-membered ring below with a double bond on each side. Rotate each model and read the note at the bottom. Which one shows only how the atoms connect?
+
+```smiles
+C1=C=C=C=1
+```
+
+### Check the notation
+
 A line that is not SMILES says so:
 
 ```smiles

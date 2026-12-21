@@ -27,17 +27,30 @@ function openChemLib(): Promise<typeof import('openchemlib')> {
   return chemistry
 }
 
-/**
- * A molfile with three-dimensional coordinates for a molecule given as
- * SMILES or as a structure in any format Indigo reads.
- */
-export async function conformer(source: { smiles: string } | { data: string }): Promise<{ molfile: string; atoms: number }> {
+/** Keep a diagram distinct from a calculated conformer, even in the same viewer. */
+export async function conformer(source: { smiles: string } | { data: string }): Promise<{ molfile: string; atoms: number; diagram: boolean }> {
   const lib = await openChemLib()
   const molecule = 'smiles' in source ? lib.Molecule.fromSmiles(source.smiles) : lib.Molecule.fromMolfile(await toMolfile(source.data))
   if (molecule.getAllAtoms() === 0) throw new Error(t('structure.nothing3d'))
   molecule.addImplicitHydrogens()
-  const shaped = new lib.ConformerGenerator(42).getOneConformerAsMolecule(molecule)
-  if (!shaped) throw new Error(t('structure.no3d'))
+  // The generator modifies its input and can throw instead of returning null
+  // for small rings with consecutive double bonds (e.g. C1=C=C=C=1).
+  let shaped = null
+  try {
+    shaped = new lib.ConformerGenerator(42).getOneConformerAsMolecule(molecule.getCompactCopy())
+  } catch {
+    // Use the untouched connectivity below.
+  }
+  if (!shaped) {
+    try {
+      molecule.inventCoordinates({ keepHydrogens: true })
+      // The layout uses unit bonds. Leave room for the viewer's fixed-size spheres.
+      molecule.scaleCoords(1.5)
+      return { molfile: molecule.toMolfile(), atoms: molecule.getAllAtoms(), diagram: true }
+    } catch {
+      throw new Error(t('structure.no3d'))
+    }
+  }
   // The force field settles what the conformer generator left rough.
   try {
     const field = new lib.ForceFieldMMFF94(shaped, lib.ForceFieldMMFF94.MMFF94SPLUS, {})
@@ -45,7 +58,7 @@ export async function conformer(source: { smiles: string } | { data: string }): 
   } catch {
     // Some atoms, such as those of metals, have no MMFF94 types: the shape stays as it was made.
   }
-  return { molfile: shaped.toMolfile(), atoms: shaped.getAllAtoms() }
+  return { molfile: shaped.toMolfile(), atoms: shaped.getAllAtoms(), diagram: false }
 }
 
 let open: HTMLElement | null = null
@@ -82,7 +95,7 @@ export function show3d(source: { smiles: string } | { data: string }, title: str
   stage.append(status)
   const hint = document.createElement('p')
   hint.className = 'viewer3d-hint'
-  hint.textContent = t('structure.hint3d')
+  hint.setAttribute('role', 'status')
   box.append(bar, stage, hint)
   dialog.append(box)
   document.body.append(dialog)
@@ -114,12 +127,19 @@ export function show3d(source: { smiles: string } | { data: string }, title: str
       const [shape, $3Dmol] = await Promise.all([conformer(source), import('3dmol')])
       if (!dialog.isConnected) return
       dialog.dataset.atoms = String(shape.atoms)
+      hint.textContent = t(shape.diagram ? 'structure.diagram3d' : 'structure.hint3d')
       status.remove()
       // The paper of the color theme, as the dialog around it.
       const dark = document.documentElement.dataset.theme === 'dark'
       const surface = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()
       const paper = /^#[0-9a-f]{6}$/i.test(surface) ? surface : dark ? '#1e1e1e' : 'white'
-      const created = $3Dmol.createViewer(stage, { backgroundColor: paper, antialias: true })
+      let created
+      try {
+        created = $3Dmol.createViewer(stage, { backgroundColor: paper, antialias: true })
+      } catch {
+        // 3Dmol may throw during initialization when there is no WebGL context.
+        throw new Error(t('structure.noWebGl'))
+      }
       if (!created) throw new Error(t('structure.noWebGl'))
       viewer = created
       created.addModel(shape.molfile, 'sdf')
@@ -144,6 +164,9 @@ export function show3d(source: { smiles: string } | { data: string }, title: str
       created.render()
     } catch (error) {
       if (!dialog.isConnected) return
+      hint.textContent = ''
+      styles.replaceChildren()
+      stage.replaceChildren(status)
       status.textContent = t('structure.cannot3d', { error: describeError(error) })
       status.setAttribute('role', 'alert')
     }
