@@ -227,6 +227,7 @@ export function interruptKernel(session: string): void {
 
 export function restartKernel(session: string): void {
   const running = sessions.get(session)
+  running?.queue?.reset()
   if (running) write(running, { op: 'restart' })
 }
 

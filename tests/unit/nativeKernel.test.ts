@@ -28,3 +28,16 @@ it('sends cells once in order and cancels unsent cells after a failure', () => {
   queue.execute({ id: 'd', op: 'execute', code: 'd' })
   expect(send.mock.calls.map(([command]) => command.id)).toEqual(['a', 'b', 'd'])
 })
+
+it('forgets an unfinished request on restart even when only the running kernel identified itself as C++', () => {
+  const send = vi.fn()
+  const events = vi.fn()
+  const queue = new KernelQueue(send, events)
+  queue.execute({ op: 'execute', id: 'old', code: 'sleep(5);' })
+  queue.execute({ op: 'execute', id: 'waiting', code: 'x++;' })
+  queue.reset()
+  queue.execute({ op: 'execute', id: 'new', code: 'int x = 1;' })
+  queue.finish('old', 'error')
+  expect(send.mock.calls.map(([command]) => command.id)).toEqual(['old', 'new'])
+  expect(events).toHaveBeenCalledWith({ id: 'waiting', type: 'done', status: 'aborted' })
+})

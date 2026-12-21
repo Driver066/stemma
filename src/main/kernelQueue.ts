@@ -29,6 +29,11 @@ export class KernelQueue {
     if (next) this.execute(next)
   }
 
+  reset(): void {
+    this.active = null
+    this.cancel()
+  }
+
   cancel(): void {
     for (const { id } of this.waiting.splice(0)) this.emit({ type: 'done', id, status: 'aborted' })
   }
