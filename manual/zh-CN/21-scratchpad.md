@@ -28,7 +28,7 @@
 | 画图 | 带 `plot` 块的笔记（`.md`） |
 | 计算器 | 每条算式一个公式块的笔记（`.md`） |
 | 结构式 | Ketcher 文件（`.ket`），孤对电子和箭头也在里面 |
-| 代码 | Notebook 时存成 `.ipynb`；程序时按语言存成 `.py`、`.cpp` 或 `.c` |
+| 代码 | Notebook 时存成 `.ipynb`；程序时按语言存成 `.py`、`.java`、`.cpp` 或 `.c` |
 | Markdown | 笔记（`.md`） |
 | 画板 | 画板文件（`.excalidraw`） |
 
@@ -48,7 +48,7 @@
 
 ## 代码
 
-- **Notebook**：Python 单元格，共用一个 Jupyter 内核，用法和[Notebook](12-notebooks.md)一样，Shift+Enter 运行并到下一格。内核在打开的文件夹里启动，可以直接读那里的文件。清空草稿时内核也会重启。
+- **Notebook**：可选 Python 或 Java (JShell)，各单元格共用一个内核，用法和[Notebook](12-notebooks.md)一样，Shift+Enter 运行并到下一格。内核在打开的文件夹里启动，可以直接读那里的文件。清空草稿时内核也会重启。
 - Java 程序可以只写 `System.out.println(42);`。另存为文档时会在 `StemmaDraft.java` 里补上主程序，草稿原文保持不变。写了公开类时，建议的文件名跟随类名。
 - **程序**：一段 Python、Java、C 或 C++，按「运行」或 Cmd/Ctrl+Enter 运行，输出在下方的输出面板，有输入时也在那里输入。同样在打开的文件夹里运行。
 

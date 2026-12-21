@@ -33,6 +33,7 @@ export interface MenuContext {
   language: MenuLanguage | null
   /** The editing mode of a note in front. */
   mode: EditingMode | null
+  javaNotebook?: boolean
 }
 
 /** A Python found on this computer. */
@@ -592,7 +593,7 @@ function commandModeItem(command: string, label: string, keys: string, platform:
   return item(command, `${label}  (${showKeys(mainKeys(keys, platform), platform)})`)
 }
 
-function notebookMenu({ t, platform }: MenuInput): MenuSpec[] {
+function notebookMenu({ t, platform, context }: MenuInput): MenuSpec[] {
   const nb = (action: NotebookAction): string => `lang:nb:${action}`
   const label = (action: NotebookAction): string => t(`langMenu.nb.${action}` as MessageKey)
   return [
@@ -644,9 +645,14 @@ function notebookMenu({ t, platform }: MenuInput): MenuSpec[] {
       kind: 'submenu',
       label: t('langMenu.docs'),
       items: [
-        item('docs-open', t('langMenu.python.docsOpen')),
-        item('lang:open-url:https://docs.python.org/3/library/index.html', t('langMenu.python.docsLibrary')),
-        item('lang:open-url:https://numpy.org/doc/stable/reference/index.html', t('langMenu.python.docsNumpy')),
+        ...(context.javaNotebook ? [
+          item('docs-lookup', t('java.lookup')),
+          item('docs-open', t('docs.java'))
+        ] : [
+          item('docs-open', t('langMenu.python.docsOpen')),
+          item('lang:open-url:https://docs.python.org/3/library/index.html', t('langMenu.python.docsLibrary')),
+          item('lang:open-url:https://numpy.org/doc/stable/reference/index.html', t('langMenu.python.docsNumpy'))
+        ]),
         item('lang:open-url:https://jupyterlab.readthedocs.io/en/stable/user/notebook.html', t('langMenu.nb.docsJupyter'))
       ]
     }

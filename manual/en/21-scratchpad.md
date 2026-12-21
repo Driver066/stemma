@@ -28,7 +28,7 @@ The save button, left of the bin, saves the draft as a file of its own, in the o
 | Plot | A note with a `plot` block (`.md`) |
 | Calculator | A note with a display formula for each calculation (`.md`) |
 | Structure | A Ketcher file (`.ket`), with its lone pairs and arrows |
-| Code | A notebook (`.ipynb`), or for a program a `.py`, `.cpp` or `.c` file |
+| Code | A notebook (`.ipynb`), or for a program a `.py`, `.java`, `.cpp` or `.c` file |
 | Markdown | A note (`.md`) |
 | Drawing board | A drawing (`.excalidraw`) |
 
@@ -48,7 +48,7 @@ It is the Ketcher editor, as for a structure file, with ChemDraw's keys and the 
 
 ## Code
 
-- **Notebook**: Python cells sharing one Jupyter kernel, used as in [Notebooks](12-notebooks.md); Shift+Enter runs a cell and moves on. The kernel starts in the open folder, so it can read the files there. Clearing the draft restarts the kernel too.
+- **Notebook**: Choose Python or Java (JShell) in the language selector. The cells share one kernel, used as in [Notebooks](12-notebooks.md); Shift+Enter runs a cell and moves on. The kernel starts in the open folder, so it can read the files there. Clearing the draft restarts the kernel too.
 - In a Java program, try `System.out.println(42);`. Saving as a document adds a main method in `StemmaDraft.java`, leaving the draft untouched. If you wrote a public class, the suggested file name matches it.
 - **Program**: a piece of Python, Java, C or C++. Run or Cmd/Ctrl+Enter runs it, and what it prints, and asks for, is in the output panel below. It also runs in the open folder.
 

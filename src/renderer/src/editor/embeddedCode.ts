@@ -7,6 +7,7 @@ import type { LSPClient } from '@codemirror/lsp-client'
 import { documentationHtml } from './codeDocumentation'
 import type { ServerLanguage } from '../../../shared/languageServer'
 import type { RunLanguage } from '../../../shared/run'
+import { javaNotebook } from '../../../shared/javaNotebook'
 import { javaHelpers, javaSnippet, javaSnippetPath } from '../../../shared/javaSnippet'
 import type { CodeBlock } from './codeRun'
 import { codeBlocksIn, stripper } from './codeRun'
@@ -204,6 +205,7 @@ export function wholeEmbedded(state: EditorState, path: string, language: RunLan
 
 /** A notebook's code cells, as the notebook has them. */
 export interface NotebookCode {
+  language?: 'java' | 'python'
   /** The notebook's path in the open folder. */
   path: string
   /** Its code cells in order, by id, with their text and their place among all its cells, counted from 0. */
@@ -271,12 +273,45 @@ export function magicLines(lines: readonly string[]): Set<number> {
   return found
 }
 
+function javaNotebookEmbedded(state: EditorState, code: NotebookCode): Embedded {
+  const { doc } = state
+  const cells = code.cells.slice()
+  let active = cells.findIndex((cell) => cell.id === code.cellId)
+  if (active < 0) active = cells.push({ id: code.cellId, index: (cells.at(-1)?.index ?? -1) + 1, source: '' }) - 1
+  const index = cells[active].index
+  cells[active] = { ...cells[active], source: doc.toString() }
+  const { text, origins } = javaNotebook(cells)
+  const own = new Map<number, number>()
+  origins.forEach((item, i) => { if (item?.cell === index) own.set(item.line, i) })
+  return {
+    top: 0, language: 'java', languageId: 'java', text, owner: code.path,
+    path: javaSnippetPath(code.path, 1, 'StemmaNotebook.java'),
+    toServer: (at) => {
+      const line = doc.lineAt(at)
+      const target = own.get(line.number)
+      return target === undefined ? null : { line: target, character: at - line.from + origins[target]!.prefix }
+    },
+    fromServer: (line, character) => {
+      const origin = origins[line]
+      if (!origin || origin.cell !== index || character < origin.prefix) return null
+      const here = doc.line(origin.line)
+      return Math.min(here.to, here.from + character - origin.prefix)
+    },
+    locate: (line) => {
+      const origin = origins[line]
+      return origin ? { line: origin.line, cell: origin.cell } : null
+    },
+    prefixAt: () => ''
+  }
+}
+
 /**
  * A notebook's code cells as one file, one after another with an empty
  * line between, the editor's own cell as it is now. IPython's own lines
  * are left empty.
  */
 export function notebookEmbedded(state: EditorState, code: NotebookCode): Embedded {
+  if (code.language === 'java') return javaNotebookEmbedded(state, code)
   const lines: string[] = []
   /** Where each cell starts in the file, by line counted from 0, and how many lines it has. */
   const spans: { index: number; start: number; lines: number }[] = []

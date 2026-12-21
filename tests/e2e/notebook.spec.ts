@@ -406,8 +406,12 @@ test('switches the kernel to a Python picked from the kernel name, keeping the c
   test.setTimeout(150_000)
   await openNotebook()
   // A kernel already runs, and the new one replaces it.
-  await page.locator('.nb-toolbar').getByRole('button', { name: 'Run all' }).click()
-  await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6', { timeout: 60000 })
+  const toolbar = page.locator('.nb-toolbar')
+  const runAll = toolbar.getByRole('button', { name: 'Run all' })
+  const output = cell('calc').locator('.nb-stream')
+  await runAll.click()
+  await expect(output).toHaveText('falls 19.6', { timeout: 60000 })
+  await expect(cell('calc').locator('.nb-count')).toHaveText('[2]')
   const choice = await page.evaluate(async (wanted) => {
     const choices = await window.stemma.run.choices('python')
     const found = choices.find((candidate) => candidate.path === wanted || candidate.aliases.includes(wanted)) ?? choices[0]
@@ -419,13 +423,18 @@ test('switches the kernel to a Python picked from the kernel name, keeping the c
   // The IPython kernel of that Python, whatever kernel specs are installed.
   await expect(page.locator('.nb-kernel-name')).toHaveText(/^Python \d+\.\d+\.\d+$/, { timeout: 60000 })
   await expect(page.locator('.notebook-panel')).toHaveAttribute('data-kernel', 'idle', { timeout: 60000 })
-  await page.locator('.nb-toolbar').getByRole('button', { name: 'Run all' }).click()
-  await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6', { timeout: 60000 })
+  // Both kernels print the same text. The previous output can still be visible while queued.
+  await toolbar.getByRole('button', { name: 'Clear outputs' }).click()
+  await expect(output).toHaveCount(0)
+  await runAll.click()
+  await expect(output).toHaveText('falls 19.6', { timeout: 60000 })
+  await expect(cell('calc').locator('.nb-count')).toHaveText('[2]')
   await expect(page.locator('.notebook-panel')).toHaveAttribute('data-kernel', 'idle')
   // Kept for this folder's notebook, not for every notebook of that name.
   const picked = JSON.parse((await page.evaluate(() => localStorage.getItem('stemma.notebookPythons'))) ?? '{}') as Record<string, string>
   expect(Object.keys(picked)).toEqual([expect.stringMatching(/.\u0000falling\.ipynb$/)])
-  await expect.poll(async () => (await stored()).metadata.kernelspec.name).toBe('python3')
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-save-state', 'saved', { timeout: 10_000 })
+  expect((await stored()).metadata.kernelspec.name).toBe('python3')
 })
 
 /** Chooses an item of the menu bar, by the command it sends. */

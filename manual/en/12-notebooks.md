@@ -1,9 +1,21 @@
 # Notebooks
 
-`.ipynb` files open as cells, run in a Jupyter kernel, and are saved in the format Jupyter writes.
+`.ipynb` files open as cells, run in a Jupyter kernel or JShell, and are saved in the format Jupyter writes.
 
-> [!warning] Needs ipykernel
+> [!warning] Python notebooks need ipykernel
 > The kernel runs, unless you choose another, in the Python chosen under Settings > Run, which needs `ipykernel` (`python3 -m pip install ipykernel`; where Linux refuses that, use a virtual environment or `sudo apt install python3-ipykernel`). Plots need `matplotlib`, and tables `pandas`. Help > Check Environment… shows what is installed, with the commands to install the rest.
+
+## Java notebooks
+
+Open or create an `.ipynb`, click the kernel name and choose **Java (JShell)**. Choose JDK 17 or newer in Settings > Run. The built-in kernel uses this JDK and your Java classpath. It works without Python or a Jupyter installation.
+
+Run `int width = 6;` in one cell and `width * 7` in the next. The second cell displays 42. Methods, imports and variables last until you restart or switch kernels. A read from `System.in` opens an input box. Use Interrupt to stop a long calculation.
+
+Use JShell snippets in code cells. If you define a class with a main method, call it explicitly. JShell terminal commands such as `/open` belong in the terminal. With Java language tools installed, completion uses a combined view of the cells in file order. Execution uses the order in which you run them.
+
+Place the cursor on `System.out.println` in a code cell and choose **Jupyter > Documentation > Look Up Name in Java API**. See [Functions and documentation](13-functions-and-docs.md) to install the offline reference.
+
+The file stores your cells, outputs and kernel choice. For use outside Stemma, choose an installed Java kernel in that application. The **Export Script** command writes `.jsh` for Java, with Markdown as comments. In JShell, use `/open Steps.jsh` to load the exported script.
 
 ## Running
 
@@ -45,7 +57,7 @@ With a notebook in front, the menu bar has a **Jupyter** menu (clicking "Jupyter
 - **The kernel**: Interrupt (`II`, or Shift+F5), Restart (`00`), **Restart Kernel and Clear Outputs**, **Restart Kernel and Run All**, Choose Kernel.
 - The **Cell** submenu: insert a code or Markdown cell above or below; change it to code, Markdown or raw; **Split Cell at Cursor** (Ctrl+Shift+-, Ctrl on a Mac too; a selection splits it in three); **Merge with Cell Below / Above** (`Shift+M` merges with the one below; the merged cell keeps the upper cell's kind and loses its output); move up or down; delete, and undo a deletion (`Z`).
 - **Clear This Cell's Output** and **Clear All Outputs**.
-- **Export as Python Script (.py)**: writes a `.py` of the same name beside the notebook, each cell starting with `# %%` (as VS Code, PyCharm and Spyder read cells), Markdown cells as comments, and lines that only IPython understands, such as `%matplotlib` and `!pip`, commented out. Exporting again replaces the file it wrote before; a file of that name that it did not write is left alone.
+- **Export Script (.py or .jsh)** for Python writes a `.py` of the same name beside the notebook, each cell starting with `# %%` (as VS Code, PyCharm and Spyder read cells), Markdown cells as comments, and lines that only IPython understands, such as `%matplotlib` and `!pip`, commented out. Exporting again replaces the file it wrote before; a file of that name that it did not write is left alone.
 - **Documentation**: Python's offline documentation, the standard library, NumPy and the Jupyter notebook guide.
 
 ## Chinese in plots
@@ -56,7 +68,7 @@ Matplotlib's own font has no Chinese, Japanese or Korean characters and draws bo
 
 Point at a function call to see equations in its documentation before running any cells. For a definition in another cell, click the cell and line number in the card to jump there.
 
-Code cells are read by pyright as one file, so a cell completes names that other cells define, along with libraries, and shows documentation, parameters, errors and definitions as a Python file does ([Running code](11-running-code.md)). Lines such as `%matplotlib inline` and `!pip install` are left out.
+Python code cells are read by pyright as one file, so a cell completes names that other cells define, along with libraries, and shows documentation, parameters, errors and definitions as a Python file does ([Running code](11-running-code.md)). Lines such as `%matplotlib inline` and `!pip install` are left out.
 
 The [English spelling check](08-checking.md#english-spelling-and-grammar) covers comments too. Type `# The avergae speed` in a code cell or in a Python code block inside a text cell. Both mark `avergae`. Click the entry in the Problems panel to go to that cell.
 

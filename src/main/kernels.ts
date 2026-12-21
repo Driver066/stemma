@@ -4,14 +4,16 @@ import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import type { KernelEvent, KernelMessage, KernelSpecInfo, KernelStart, KernelState } from '../shared/kernel'
 import type { Settings } from '../shared/settings'
+import { JSHELL_SPEC } from '../shared/notebook'
+import { findJdk } from './jdk'
+import { javaCommand, javaEvents, javaKernelSource } from './javaKernel'
 import { KERNEL_BRIDGE } from './kernelBridge'
 import { environment, findTools, killTree } from './runner'
 import { isInsideFolder } from './workspace'
 
 /**
- * The Jupyter kernels of open notebooks. Each runs behind a small Python
- * program (kernelBridge.ts) in the Python of the settings, started when the
- * notebook first runs a cell and stopped when it closes.
+ * Open notebooks use a Jupyter bridge or their own JShell. Each session
+ * starts on the first run and stops when its notebook closes.
  */
 
 export interface KernelContext {
@@ -20,6 +22,7 @@ export interface KernelContext {
   settings: Settings
   messages: {
     notFound(command: string): string
+    javaMissing?: string
     missing(python: string): string
     failedToStart(message: string): string
   }
@@ -28,6 +31,7 @@ export interface KernelContext {
 
 interface Session {
   child: ChildProcess
+  jshell: boolean
   /** The notebook it runs. */
   file: string
   send: (event: KernelEvent) => void
@@ -38,9 +42,9 @@ const sessions = new Map<string, Session>()
 /** Starts still looking for the notebook and Python; stopping a session cancels its start. */
 const starting = new Map<string, symbol>()
 
-function write(session: Session, command: object): void {
+function write(session: Session, command: Parameters<typeof javaCommand>[0]): void {
   const input = session.child.stdin
-  if (input && !input.destroyed && input.writable) input.write(JSON.stringify(command) + '\n')
+  if (input && !input.destroyed && input.writable) input.write((session.jshell ? javaCommand(command) : JSON.stringify(command)) + '\n')
 }
 
 /** Starts the kernel of a notebook. Resolves once its bridge runs; the kernel's own start comes as an event. */
@@ -54,13 +58,29 @@ export async function startKernel(request: KernelStart, context: KernelContext):
   const cancelled = (): boolean => starting.get(id) !== token
 
   let file: string
-  let pythonPath: string
+  const jshell = request.kernelName === JSHELL_SPEC.name && !request.python
+  let javaSource: Awaited<ReturnType<typeof javaKernelSource>> | undefined
+  let program: string
   let env: NodeJS.ProcessEnv
   try {
     file = await context.resolve(request.path)
     if (cancelled()) return
-    if (request.python) {
-      pythonPath = request.python
+    env = await environment()
+    if (cancelled()) return
+    if (jshell) {
+      const jdk = await findJdk(context.settings.javaHome, env)
+      if (cancelled()) return
+      if (!jdk.path || Number(jdk.version?.match(/\d+/)?.[0] ?? 0) < 17) {
+        starting.delete(id)
+        emit({ type: 'fail', message: context.messages.javaMissing ?? context.messages.notFound('JDK 17+') })
+        emit({ type: 'exit' })
+        return
+      }
+      javaSource = await javaKernelSource()
+      if (cancelled()) return javaSource.cleanup()
+      program = path.join(jdk.path, 'bin', process.platform === 'win32' ? 'java.exe' : 'java')
+    } else if (request.python) {
+      program = request.python
     } else {
       const { python } = await findTools(context.settings)
       if (cancelled()) return
@@ -70,26 +90,30 @@ export async function startKernel(request: KernelStart, context: KernelContext):
         emit({ type: 'exit' })
         return
       }
-      pythonPath = python.path
+      program = python.path
     }
-    env = await environment()
-    if (cancelled()) return
   } catch (error) {
     if (!cancelled()) starting.delete(id)
     throw error
   }
   starting.delete(id)
   const folder = request.inFolder ? file : path.dirname(file)
-  const args = ['-u', '-c', KERNEL_BRIDGE, request.kernelName, folder, ...(request.python ? ['own'] : [])]
-  const child = spawn(pythonPath, args, {
+  const args = javaSource
+    ? ['-Dfile.encoding=UTF-8', '--add-modules', 'jdk.jshell', javaSource.file]
+    : ['-u', '-c', KERNEL_BRIDGE, request.kernelName, folder, ...(request.python ? ['own'] : [])]
+  const child = spawn(program, args, {
     cwd: folder,
-    env: { ...env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' },
+    env: jshell ? { ...env, STEMMA_JAVA_CLASSPATH: context.settings.javaClasspath.trim() } : { ...env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' },
     // Its own process group, so that stopping it reaches the kernel too.
     detached: process.platform !== 'win32',
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'pipe']
   })
-  const session: Session = { child, file, send: context.send, state: 'starting' }
+  if (javaSource) child.once('close', javaSource.cleanup)
+  // A closing bridge can exit between checking writable and flushing the pipe.
+  child.stdin?.on('error', () => undefined)
+  const decode = jshell ? javaEvents() : JSON.parse
+  const session: Session = { jshell, child, file, send: context.send, state: 'starting' }
   sessions.set(id, session)
   emit({ type: 'status', state: 'starting' })
 
@@ -104,7 +128,8 @@ export async function startKernel(request: KernelStart, context: KernelContext):
       pending = pending.slice(newline + 1)
       let message: { type?: string; [key: string]: unknown }
       try {
-        message = JSON.parse(line)
+        message = decode(line)
+        if (!message) continue
       } catch {
         continue
       }
@@ -113,7 +138,7 @@ export async function startKernel(request: KernelStart, context: KernelContext):
         const text = String(message.message ?? '')
         emit({
           type: 'fail',
-          message: message.missing ? context.messages.missing(pythonPath) : context.messages.failedToStart(text)
+          message: message.missing ? context.messages.missing(program) : context.messages.failedToStart(text)
         })
         continue
       }

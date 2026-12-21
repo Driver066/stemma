@@ -10,6 +10,7 @@ import type { CellType } from '../../shared/notebook'
 
 export interface NotebookDetail {
   kind: 'notebook'
+  language: 'python' | 'java'
   /** Typing in a cell, or moving between cells with single keys, as in Jupyter. */
   mode: 'edit' | 'command'
   /** The selected cell, counted from 1, and how many there are; 0 when there are none. */
@@ -88,6 +89,11 @@ export function detailOf(path: string | null): StatusDetail | undefined {
     if (entry.path === path && (!latest || entry.at > latest.at)) latest = entry
   }
   return latest?.detail
+}
+
+export function isJavaNotebook(path: string | null): boolean {
+  const detail = detailOf(path)
+  return detail?.kind === 'notebook' && detail.language === 'java'
 }
 
 export function subscribeDetails(listener: () => void): () => void {

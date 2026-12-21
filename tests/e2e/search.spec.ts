@@ -86,8 +86,11 @@ test('opens from the menu command, follows new files, and closes without choosin
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', 'quick-open')
   )
+  // Wait for the initial folder listing before starting the debounced text search.
+  await expect(option(/README\.md/)).toBeVisible({ timeout: 15_000 })
   await searchBox().fill('lecture')
-  await expect(page.locator('.quick-open-empty')).toHaveText('Nothing found')
+  await expect(searchBox()).toHaveValue('lecture')
+  await expect(page.locator('.quick-open-empty')).toHaveText('Nothing found', { timeout: 15_000 })
 
   // A file made by another program shows up while the box is open.
   await fs.writeFile(path.join(workspace, 'lecture-5.md'), 'Angular momentum\n')

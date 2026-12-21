@@ -1,6 +1,6 @@
-`.ipynb` files open as cells that run in a Jupyter kernel, and are saved as Jupyter writes them.
+`.ipynb` files open as cells that run in a Jupyter kernel or JShell, and are saved as Jupyter writes them.
 
-> [!warning] Needs ipykernel
+> [!warning] Python notebooks need ipykernel
 > The kernel runs in the Python chosen under Settings > Run, which needs `ipykernel` (`pip install ipykernel`). The first cell of the sample checks which common libraries you have; the plotting cell needs `matplotlib`, and the table cell `pandas`. Skip the cells whose library is missing.
 
 > [!example] Try it
@@ -17,7 +17,7 @@
 > 11. Select the "Step 3" cell and choose **Jupyter > Run Up to This Cell**. Steps 1 through 3 run in order, including the selected cell. Then try Run All Above and Run This Cell and Below, and see which cells run.
 > 12. Put the cursor where a cell should be split and press Ctrl+Shift+- (Ctrl on a Mac too); press Esc and then `Shift+M` to merge with the cell below; `Z` undoes a deletion and `R` makes a raw cell. All of them are in the **Jupyter > Cell** submenu too.
 > 13. Choose **Jupyter > Restart Kernel and Run All**: the counting cell goes back to 1. Restart Kernel and Clear Outputs clears every output. F5 runs the selected cell and Shift+F5 interrupts the kernel.
-> 14. Choose **Jupyter > Export as Python Script (.py)**: a `.py` of the same name appears beside it, its cells marked with `# %%`.
+> 14. Choose **Jupyter > Export Script (.py or .jsh)**: a `.py` of the same name appears beside it, its cells marked with `# %%`.
 > 15. Back in `sample.ipynb`, show View > Outline: it lists the notebook's headings, with its code cells under them. Click "An error" to go to that cell, and click a cell in the notebook to see its entry highlighted. The code icon in the outline's title hides the code cells. Hold Cmd/Ctrl with the mouse on a heading to preview the cells under it, or on a code cell to preview that cell with its output.
 > 16. Look at the status bar at the bottom of the window: Command or Edit is the mode (click into a cell to edit, press Esc for command mode), "Cell 3 of 12" is the selected cell and how many there are, then the cell's kind and, for a code cell that has run, the number it ran as, such as `[5]`. While you type in a cell it also shows the cursor's line and column; while cells run, "1 running" and "2 waiting".
 > 17. Click "Cell …" in the status bar, type `1` and press Return: the first cell is selected. Clicking the kernel's name in the status bar switches the kernel, as the toolbar does.
@@ -25,3 +25,9 @@
 Open [[energy.ipynb]]. Point at `kinetic_energy` in the last cell to see the equation and the definition location. No need to run the code first. Click the definition location to return to the cell containing the function.
 
 In [[Jupyter menu practice.ipynb]], run through step 3. Change `t = 2.0` to `t = 3.0` in step 2 and rerun just that cell. Look for the notice by the previous result in step 3. Run through step 3 again and check that the distance changes from 19.6 m to 44.1 m.
+
+## Java (JShell)
+
+Open [[Steps.ipynb]]. Choose a JDK 17 or newer in Settings > Run. Run the method definition and the last two cells. Restart the kernel and try running just the last cell again.
+
+Add a code cell with `System.out.println(twice(value));`. Place the cursor on `println` and look it up in **Jupyter > Documentation**. Which argument types does it accept?

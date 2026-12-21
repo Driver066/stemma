@@ -12370,7 +12370,8 @@ html[data-view='quick-capture'][data-platform='darwin'] body {
   gap: 5px 14px;
   box-sizing: border-box;
   max-width: min(480px, 95vw);
-  max-height: min(360px, 50vh);
+  max-height: min(360px, 50vh, var(--hover-room, 100vh));
+  scrollbar-width: thin;
   overflow: auto;
   overflow-wrap: anywhere;
   padding: 8px 12px;
@@ -12401,6 +12402,12 @@ html[data-view='quick-capture'][data-platform='darwin'] body {
 .cm-hover-toggle:hover { text-decoration: underline; }
 .cm-hover-toggle::after { content: ' ▾'; }
 .cm-hover-toggle[aria-expanded=true]::after { content: ' ▴'; }
+/* The longer Collapse label can wrap the definition link beside it. */
+.cm-tooltip-above .cm-hover-toggle { align-self: end; }
+/* Put the extra lines on the far side of the toggle. A truncated
+   summary is replaced by the full text in the same place. */
+.cm-tooltip-above .cm-hover-details { order: 0; }
+.cm-tooltip-below .cm-hover-truncated { order: 2; }
 .cm-hover-details { order: 2; border-top: 1px solid var(--border); padding-top: 6px; }
 .cm-hover-truncated { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .cm-hover-expanded .cm-hover-truncated { display: none; }

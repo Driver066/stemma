@@ -28,7 +28,7 @@
 
 Stemma 是一款免费的桌面应用，专为理工科作业而做。你像在 Obsidian 里一样用 Markdown 加 LaTeX 公式写笔记和作业，在同一份笔记里画分子和函数图，旁边就能运行 Python、Java 和 C++。在此之上，Stemma 把你写过的东西变成可以复用、可以核对的东西：公式能搜索、能代入，推导的每一步能帮你核对，方程式能帮你配平，几周前写的函数也能马上找回来。
 
-所有内容都是你电脑上的普通文件（`.md`、`.tex`、`.ipynb`、`.py`、`.cpp`、`.mol`、`.cdxml`），同一个文件夹随时可以用 Obsidian、VS Code、Jupyter 或 ChemDraw 打开。不用注册账号，也不上传任何东西。
+所有内容都是你电脑上的普通文件（`.md`、`.tex`、`.ipynb`、`.py`、`.java`、`.cpp`、`.mol`、`.cdxml`），同一个文件夹随时可以用 Obsidian、VS Code、Jupyter 或 ChemDraw 打开。不用注册账号，也不上传任何东西。
 
 ## 亮点
 
@@ -136,7 +136,8 @@ Linux 版需要 glibc 2.35 或更新：Ubuntu 22.04、Debian 12、Fedora 36 及�
 | --- | --- |
 | 运行 Python 并有补全 | Python 3。在「设置 > 运行」里选用哪一个，conda 和虚拟环境都可以。 |
 | 符号计算和精确的逐步核对 | [SymPy](https://www.sympy.org)：`python -m pip install sympy` |
-| 运行 Jupyter notebook | `python -m pip install ipykernel` |
+| 运行 Java notebook 和 JShell | JDK 17 及以上版本，使用内置 Java (JShell) 内核 |
+| 运行 Python notebook | `python -m pip install ipykernel` |
 | 运行 Java | 安装包含 `javac` 和 `java` 的 JDK，在「设置 > 运行」中选择课程版本。 |
 | 运行 C 和 C++ 并补全 | 编译器和 clangd。Mac 上运行 `xcode-select --install`；Windows 上装 [LLVM](https://llvm.org) 或 MinGW；Debian 或 Ubuntu 上运行 `sudo apt install build-essential clangd`。 |
 | 编译 LaTeX | [Tectonic](https://tectonic-typesetting.github.io)，或者带 latexmk 的 TeX 发行版，比如 MacTeX、MiKTeX、TeX Live（Debian 或 Ubuntu 上：`sudo apt install texlive-latex-extra texlive-xetex texlive-lang-chinese latexmk`） |

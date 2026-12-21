@@ -2,10 +2,10 @@ import { createRoot } from 'react-dom/client'
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist'
 import type { PdfTarget } from '../../../shared/filePreview'
 import { workspaceFileUrl } from '../../../shared/api'
-import { parseNotebook } from '../../../shared/notebook'
+import { notebookLanguage, parseNotebook } from '../../../shared/notebook'
 import type { Notebook } from '../../../shared/notebook'
 import { describeError } from '../errors'
-import { highlightPython } from '../editor/staticHighlight'
+import { highlightJava, highlightPython } from '../editor/staticHighlight'
 import { t } from '../i18n'
 import { drawStructures, renderMarkdown } from '../notebook/markdown'
 import { Outputs } from '../notebook/outputs'
@@ -178,7 +178,7 @@ function NotebookPreview({ notebook, cells, path, more }: { notebook: Notebook; 
           <div key={cell.id || index} className="link-preview-cell">
             {cell.source.trim() !== '' && (
               <pre className="link-preview-code">
-                <code dangerouslySetInnerHTML={{ __html: highlightPython(cell.source) }} />
+                <code dangerouslySetInnerHTML={{ __html: notebookLanguage(notebook) === 'java' ? highlightJava(cell.source) : highlightPython(cell.source) }} />
               </pre>
             )}
             <Outputs outputs={cell.outputs} />

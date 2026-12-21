@@ -104,3 +104,23 @@ describe("IPython's own lines", () => {
     expect([...magicLines(['', '%%time', 'x = 1', '%who'])]).toEqual([1, 3])
   })
 })
+
+it('maps JShell imports, members and expressions back to their original cells', () => {
+  const code = { path: 'lab/Steps.ipynb', language: 'java' as const, cellId: 'b', cells: [
+    { id: 'a', source: 'import java.time.Instant;\nint w = 6;\nint times(int n) { return n * w; }', index: 1 },
+    { id: 'b', source: '', index: 3 }
+  ] }
+  const state = EditorState.create({ doc: 'w * 7' })
+  const unit = notebookEmbedded(state, code)
+  expect(unit.language).toBe('java')
+  expect(unit.path).toBe('lab/.Steps.ipynb.stemma-java-1/StemmaNotebook.java')
+  expect(unit.text).toContain('import java.time.Instant;')
+  expect(unit.text).toContain('int times(int n) { return n * w; }')
+  expect(unit.text).toContain('= w * 7;')
+  const point = unit.toServer(3)!
+  expect(unit.fromServer(point.line, point.character)).toBe(3)
+  expect(unit.locate(point.line)).toEqual({ cell: 3, line: 1 })
+  const method = unit.text.split('\n').findIndex((line) => line.includes('int times'))
+  expect(unit.locate(method)).toEqual({ cell: 1, line: 3 })
+  expect(unit.fromServer(method, 2)).toBeNull()
+})
