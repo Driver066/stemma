@@ -28,7 +28,8 @@ import type { PlotPrefs } from './plotOptions'
 import type { Pins } from './plotPointer'
 import { buildSolidScene } from '../../../shared/plot/solid'
 import type { SolidPeak, SolidScene } from '../../../shared/plot/solid'
-import { solidIntersections } from '../../../shared/plot/solidIntersections'
+import type { SolidIntersections } from '../../../shared/plot/solidIntersections'
+import { solidSolutions } from './solidSolutions'
 import { solidFeatures } from '../../../shared/plot/solidInspect'
 import { solidPointer } from './solidPointer'
 import { DEFAULT_CAMERA, SOLID_HEIGHT, SOLID_WIDTH } from '../../../shared/plot/solidDraw'
@@ -536,10 +537,8 @@ class PlotWidget extends WidgetType {
     showClear()
     const overlay = document.createElement('div')
     overlay.className = 'cm-plot-overlay'
-    const status = document.createElement('div')
-    status.className = 'cm-plot-hint cm-plot-intersection-status'
-    status.setAttribute('role', 'status')
-    status.hidden = true
+    const solutions = solidSolutions(spec, () => paint())
+    let preview = false
     figure.append(canvas, overlay, readout)
     const details = plotDetails(spec, prefs)
     const notes = this.liveNotes(view, spec, prefs)
@@ -548,7 +547,7 @@ class PlotWidget extends WidgetType {
     details.update(scene, values)
     notes.update(scene)
     let painted: ReturnType<typeof paintSolid> | undefined
-    let cuts: ReturnType<typeof solidIntersections> | undefined
+    let cuts: SolidIntersections | undefined
     let features: ReturnType<typeof solidFeatures> | undefined
     let move: ReturnType<typeof solidPointer> | undefined
     let pointer: { x: number; y: number } | undefined
@@ -588,16 +587,13 @@ class PlotWidget extends WidgetType {
         const [width, height] = size()
         canvas.style.height = `${height}px`
         // Geometry depends on parameters, never on rotation or zoom.
-        if (prefs.intersections) cuts ??= solidIntersections(scene)
-        const active = prefs.intersections ? cuts : undefined
-        const hint = active?.limited ? t('plot.intersectionLimit') : active && !active.segments.length && !active.points.length ? t('plot.noIntersections') : ''
-        status.hidden = !hint
-        if (status.textContent !== hint) status.textContent = hint
-        painted = paintSolid(canvas, scene, { ...camera, clear: clears.has(key) || !!active }, width, height, paintOf(root), active)
+        cuts = prefs.intersections ? solutions.get(scene, values, preview) : undefined
+        painted = paintSolid(canvas, scene, { ...camera, clear: clears.has(key) || !!cuts }, width, height, paintOf(root), cuts)
         inspect()
       })
     }
     const rebuild = (draft: boolean): void => {
+      preview = draft
       peaks.length = 0
       cuts = undefined
       features = undefined
@@ -639,6 +635,7 @@ class PlotWidget extends WidgetType {
     cleanups.set(root, () => {
       unsubscribe()
       resized.disconnect()
+      solutions.reset()
       cancelAnimationFrame(frame)
       clearTimeout(settle)
     })
@@ -688,6 +685,7 @@ class PlotWidget extends WidgetType {
       paint()
     })
     see.addEventListener('click', () => {
+      solutions.reset()
       prefs.intersections = false
       if (clears.has(key)) clears.delete(key)
       else clears.add(key)
@@ -696,6 +694,7 @@ class PlotWidget extends WidgetType {
     })
     intersect.addEventListener('click', () => {
       clears.delete(key)
+      if (prefs.intersections) solutions.reset()
       prefs.intersections = !prefs.intersections
       showClear()
       paint()
@@ -704,11 +703,12 @@ class PlotWidget extends WidgetType {
       if ((event.target as HTMLElement).closest('button')) return
       editAt(view, this.block)
     })
-    root.append(figure, tools, reset, status)
+    root.append(figure, tools, reset)
     paint()
 
     if (spec.params.length > 0) root.append(this.sliders(view, spec, values, changed, prefs).box)
-    root.append(notes.element, details.element, this.actions(view, spec))
+    // Results can grow from a hint to several rows. Keep the controls still.
+    root.append(solutions.element, notes.element, details.element, this.actions(view, spec))
     plotOptions(root, prefs, refreshOptions)
   }
 
@@ -1020,6 +1020,14 @@ export const plotPreview: Extension = [
     '.cm-plot-legend-item[data-dash=dotted]::before': { borderTopStyle: 'dotted' },
     '.cm-plot-problem': { color: 'var(--danger)' },
     '.cm-plot-hint': { color: 'var(--text-muted)' },
+    '.cm-plot-intersection-results': { margin: '4px 2px 0', fontSize: '12px' },
+    '.cm-plot-solutions': { maxHeight: '12em', overflow: 'auto' },
+    '.cm-plot-solution': {
+      display: 'flex', alignItems: 'center', gap: '10px', padding: '3px 6px',
+      borderLeft: '2px solid #bb255c', margin: '3px 0', width: 'max-content', minWidth: '100%'
+    },
+    '.cm-plot-solution > span:first-child': { color: 'var(--text-muted)', flexShrink: '0' },
+    '.cm-plot-solution.cm-plot-active': { backgroundColor: 'var(--hover)' },
     '.cm-plot-from-note': { color: 'var(--text-muted)' },
     '.cm-plot-add': {
       border: '1px solid var(--border)',

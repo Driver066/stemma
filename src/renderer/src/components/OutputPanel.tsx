@@ -61,7 +61,7 @@ function targetsOf(
     if (file !== BLOCK_FILE[request.language]) return []
     return [{ path: source.note, target: { ...target, line: request.language === 'java' ? line : source.line + line - 1 } }]
   }
-  const clean = file.replace(/^\.\//, '')
+  const clean = file.replace(/\\/g, '/').replace(/^\.\//, '')
   const candidates = [joinPath(parentDir(source.path), clean), clean]
   if (javaPackage !== undefined && request.javaRoot !== undefined) {
     candidates.unshift([request.javaRoot, javaPackage, clean].filter(Boolean).join('/'))

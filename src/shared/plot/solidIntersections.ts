@@ -1,13 +1,21 @@
+import type { SymbolicCut } from '../symbolic'
 import type { SolidScene } from './solid'
+import { boxOf } from './solidInspect'
 
 type Vec3 = [number, number, number]
 type Segment = [Vec3, Vec3]
+type ExactPoint = SymbolicCut['points'][number]
 
-/** Intersections of the plotted meshes, in the same box coordinates as their vertices. */
+/** Intersections in the same box coordinates as the plotted meshes. */
 export interface SolidIntersections {
   segments: Segment[]
   /** Isolated contacts, branch points and crossings with a third surface. */
   points: Vec3[]
+  /** Exact coordinates and curve equations, indexed by point and segment respectively. */
+  exactPoints?: Map<number, ExactPoint>
+  exactCurves?: Map<number, string>
+  /** At least one pair or triple still needed the mesh after symbolic evaluation. */
+  numerical?: boolean
   /** A large family or tangled mesh exhausted the work allowed for a frame. */
   limited?: boolean
 }
@@ -116,20 +124,151 @@ function crossing(face: Face, a: Vec3, b: Vec3): Vec3 | null {
   return p
 }
 
-export function solidIntersections(scene: SolidScene): SolidIntersections {
-  const { triangles, triangleItem } = scene
-  const segments: Segment[] = []
-  const points = new Map<string, Vec3>()
+/** Trim a sampled interval to the visible box without connecting separate paths. */
+function clip(a: Vec3, b: Vec3, scale: Vec3): Segment | null {
+  if (!a.every(Number.isFinite) || !b.every(Number.isFinite)) return null
+  let from = 0
+  let to = 1
+  for (let k = 0; k < 3; k++) {
+    const delta = b[k] - a[k]
+    if (!delta) {
+      if (Math.abs(a[k]) > scale[k] * (1 + EPS)) return null
+      continue
+    }
+    const low = (-scale[k] - a[k]) / delta
+    const high = (scale[k] - a[k]) / delta
+    from = Math.max(from, Math.min(low, high))
+    to = Math.min(to, Math.max(low, high))
+    if (from >= to) return null
+  }
+  return [from === 0 ? a : mix(a, b, from), to === 1 ? b : mix(a, b, to)]
+}
+
+const cutKey = (...items: number[]): string => items.sort((a, b) => a - b).join(':')
+const edgeKey = (a: string, b: string): string => a < b ? a + '/' + b : b + '/' + a
+const LIMIT = 12_000
+
+type ExactPair = [number, number, Segment[]]
+
+/** Start with exact contacts and sampled exact curves. The mesh can add
+ * geometry to this collection, but cannot replace an exact mark or label. */
+function collectSolutions(scene: SolidScene, answers: SymbolicCut[]) {
+  const result: SolidIntersections = { segments: [], points: [] }
+  const { segments, points } = result
+  const marked = new Set<string>()
   const drawn = new Set<string>()
+  // Mesh keys round to EPS to join nearby triangle edges. Keep the exact
+  // labels of distinct roots and tiny sections even within that tolerance.
+  const exactVertices = new Set<string>()
+  const exactEdges = new Set<string>()
   const group = (item: number): number => scene.surfaceGroup[item] ?? item
-  if (triangleItem.every((item) => group(item) === group(triangleItem[0]))) return { segments, points: [] }
-  // Bound both memory for the spatial index and the number of surface pairs.
-  if (triangleItem.length > 100_000 || new Set(triangleItem).size > 128) return { segments, points: [], limited: true }
+  const mark = (id: string, at: Vec3, point?: ExactPoint): void => {
+    if (!point && marked.has(id)) return
+    marked.add(id)
+    if (point) (result.exactPoints ??= new Map()).set(points.length, point)
+    points.push(at)
+  }
+
+  // A solved group replaces its mesh result, even when it has no real solutions.
+  // Process it before examining the meshes: an isolated contact can be invisible
+  // to both meshes. Restricted copies are subsets of their unrestricted group.
+  const solved = new Map<string, Segment[]>()
+  const exactPairs: ExactPair[] = []
+  const state = { result, group, mark, drawn, solved, exactPairs }
+  for (const answer of answers) {
+    const ids = answer.items.map(group)
+    if (new Set(ids).size !== ids.length) continue
+    const paths: Segment[] = []
+    solved.set(cutKey(...ids), paths)
+    if (ids.length === 2) exactPairs.push([ids[0], ids[1], paths])
+    for (const point of answer.points) {
+      const vertex = point.at.join(',')
+      if (exactVertices.has(vertex)) continue
+      exactVertices.add(vertex)
+      const p = boxOf(scene, point.at)
+      if (p.every((v, k) => Math.abs(v) <= scene.scale[k] * (1 + EPS))) mark(key(p), p, point)
+      if (points.length + segments.length >= LIMIT) return state
+    }
+    for (const curve of answer.curves) {
+      for (const path of curve.paths) {
+        let previous: Vec3 | undefined
+        for (const at of path) {
+          const p = boxOf(scene, at)
+          const interval = previous && clip(previous, p, scene.scale)
+          previous = p
+          if (!interval) continue
+          const [a, b] = interval.map(p => p.join(','))
+          if (a === b) continue
+          paths.push(interval)
+          const id = edgeKey(a, b)
+          if (exactEdges.has(id)) continue
+          exactEdges.add(id)
+          drawn.add(edgeKey(key(interval[0]), key(interval[1])))
+          result.exactCurves ??= new Map()
+          result.exactCurves.set(segments.length, curve.latex)
+          segments.push(interval)
+          if (points.length + segments.length >= LIMIT) return state
+        }
+      }
+    }
+  }
+
+  return state
+}
+
+/** Only unresolved pairs and third surfaces to cross with a solved curve
+ * need a mesh. Reserve each such triple here to cut it once, even when
+ * two or three of its pairs already have exact curves. */
+function planMeshes(available: number[], solved: Map<string, Segment[]>, exactPairs: ExactPair[]) {
+  const needed = new Set<number>()
+  for (const [i, a] of available.entries()) {
+    for (let j = i + 1; j < available.length; j++) {
+      const b = available[j]
+      if (!solved.has(cutKey(a, b))) needed.add(a).add(b)
+    }
+  }
+  const crossers = new Map<number, Segment[][]>()
+  for (const [a, b, paths] of exactPairs) {
+    for (const c of available) {
+      if (c === a || c === b) continue
+      const id = cutKey(a, b, c)
+      if (solved.has(id)) continue
+      // A disjoint pair rules out the triple. If a pair meets only at
+      // isolated contacts they have already been marked.
+      solved.set(id, [])
+      if (!paths.length || solved.get(cutKey(a, c))?.length === 0 || solved.get(cutKey(b, c))?.length === 0) continue
+      if (!crossers.has(c)) crossers.set(c, [])
+      crossers.get(c)!.push(paths)
+      needed.add(c)
+    }
+  }
+  return { needed, crossers }
+}
+
+export function solidIntersections(scene: SolidScene, exact?: SymbolicCut[]): SolidIntersections {
+  const { triangles, triangleItem } = scene
+  const { result, group, mark, drawn, solved, exactPairs } = collectSolutions(scene, exact ?? [])
+  const { segments, points } = result
+  if (exact) {
+    // A small or restricted surface may produce no triangles at all. It still
+    // needs the approximation warning unless its pairs have all been solved.
+    const count = new Set(scene.surfaceGroup.filter(i => i >= 0)).size
+    if (exactPairs.length < count * (count - 1) / 2) result.numerical = true
+  }
+  const items = new Set(triangleItem)
+  if (items.size > 128 || points.length + segments.length >= LIMIT) return { ...result, limited: true }
+  const available = [...new Set(Array.from(items, group))]
+  const { needed, crossers } = planMeshes(available, solved, exactPairs)
+  if (!needed.size) return result
+  if (exact) result.numerical = true
+  // Bound memory for the spatial indices.
+  if (triangleItem.length > 100_000) return { ...result, limited: true }
 
   const meshes = new Map<number, Face[]>()
   const vertex = (i: number): Vec3 => [triangles[i], triangles[i + 1], triangles[i + 2]]
   for (let i = 0; i < triangleItem.length; i++) {
     const item = triangleItem[i]
+    if (!needed.has(group(item))) continue
     if (!meshes.has(item)) meshes.set(item, [])
     const [a, b, c] = [vertex(i * 9), vertex(i * 9 + 3), vertex(i * 9 + 6)]
     // The scene's normals are smoothed for lighting. Here each plane needs its own.
@@ -151,7 +290,6 @@ export function solidIntersections(scene: SolidScene): SolidIntersections {
       groups.push(group(item))
     }
   }
-  if (distinct.length < 2) return { segments, points: [] }
   const trees = distinct.map((mesh) => tree(mesh))
   // Also bound work on overlapping folded patches, where even tiny boxes can contain many triangles.
   let budget = 3_000_000
@@ -167,11 +305,28 @@ export function solidIntersections(scene: SolidScene): SolidIntersections {
       }
     }
   }
+  const crossWith = (index: number, a: Vec3, b: Vec3): void => {
+    visit(trees[index], bounds(a, b), (third) => {
+      const point = crossing(third, a, b)
+      if (point) mark(key(point), point)
+    })
+  }
   for (let i = 0; i < trees.length; i++) {
+    for (const path of crossers.get(groups[i]) ?? []) {
+      for (const [a, b] of path) {
+        crossWith(i, a, b)
+        if (budget <= 0 || segments.length + points.length > LIMIT) return { ...result, limited: true }
+      }
+    }
     for (let j = i + 1; j < trees.length; j++) {
       // A clipped copy can still meet other surfaces outside the original's
       // domain. Keep it for those pairs, but do not cut a copy with itself.
-      if (groups[i] === groups[j] || !overlaps(trees[i], trees[j])) continue
+      if (groups[i] === groups[j] || solved.has(cutKey(groups[i], groups[j])) || !overlaps(trees[i], trees[j])) continue
+      const third: number[] = []
+      for (let k = j + 1; k < trees.length; k++) {
+        if (groups[k] === groups[i] || groups[k] === groups[j]) continue
+        if (!solved.size || !solved.has(cutKey(groups[i], groups[j], groups[k]))) third.push(k)
+      }
       // Count branches for this pair only. Another plane may trace the same
       // line with differently spaced vertices.
       const seen = new Set<string>()
@@ -182,7 +337,7 @@ export function solidIntersections(scene: SolidScene): SolidIntersections {
       const record = (id: string, p: Vec3): void => {
         const n = (degree.get(id) ?? 0) + 1
         degree.set(id, n)
-        if (n === 3) points.set(id, p)
+        if (n === 3) mark(id, p)
       }
       for (const face of distinct[i]) {
         visit(trees[j], face, (other) => {
@@ -195,7 +350,7 @@ export function solidIntersections(scene: SolidScene): SolidIntersections {
             return
           }
           const kb = key(b)
-          const id = ka < kb ? ka + '/' + kb : kb + '/' + ka
+          const id = edgeKey(ka, kb)
           if (seen.has(id)) return
           seen.add(id)
           record(ka, a)
@@ -203,21 +358,15 @@ export function solidIntersections(scene: SolidScene): SolidIntersections {
           if (!drawn.has(id)) segments.push(found)
           drawn.add(id)
           // A triple crossing can lie strictly inside a segment, away from any vertex.
-          for (let k = j + 1; k < trees.length; k++) {
-            if (groups[k] === groups[i] || groups[k] === groups[j]) continue
-            visit(trees[k], bounds(a, b), (third) => {
-              const point = crossing(third, a, b)
-              if (point) points.set(key(point), point)
-            })
-          }
+          for (const k of third) crossWith(k, a, b)
         })
-        if (budget <= 0 || segments.length + points.size + touches.size > 12_000) {
-          return { segments, points: [...points.values()], limited: true }
+        if (budget <= 0 || segments.length + points.length + touches.size > LIMIT) {
+          return { ...result, limited: true }
         }
       }
       // A shared vertex along a curve is not an isolated contact.
-      for (const [id, p] of touches) if (!degree.has(id)) points.set(id, p)
+      for (const [id, p] of touches) if (!degree.has(id)) mark(id, p)
     }
   }
-  return { segments, points: [...points.values()] }
+  return result
 }

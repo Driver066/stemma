@@ -1,6 +1,5 @@
 import { syntaxTree } from '@codemirror/language'
 import { forceLinting, forEachDiagnostic, setDiagnosticsEffect } from '@codemirror/lint'
-import type { Diagnostic } from '@codemirror/lint'
 import { StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range, Text } from '@codemirror/state'
 import { Decoration, EditorView, hoverTooltip, showTooltip, ViewPlugin, WidgetType } from '@codemirror/view'
@@ -8,7 +7,8 @@ import type { DecorationSet, Tooltip } from '@codemirror/view'
 import { macrosVersion } from '../../../shared/mathMacros'
 import 'katex/dist/katex.min.css'
 import { t, translate } from '../i18n'
-import { formulaCards, sameMarks } from './diagnosticTooltips'
+import type { CardDiagnostic } from './diagnosticCards'
+import { formulaCards, sameMarks, tooltipSpace } from './diagnosticTooltips'
 import { frameAt } from './callouts'
 import { equationField, equationReferences, formulaSource, numberedTex } from './equationNumbers'
 import { formulaHtml as render } from './formulaHtml'
@@ -394,7 +394,7 @@ const formulaHover = hoverTooltip((view, pos) => {
     if (from === pos && deco.spec.widget instanceof MathWidget && deco.spec.widget.flag) end = to
   })
   if (end === pos) return null
-  const marks: Diagnostic[] = []
+  const marks: CardDiagnostic[] = []
   forEachDiagnostic(view.state, (mark, from, to) => {
     if (from >= pos && to <= end && (mark.markClass === STEP_MARK || mark.markClass === BRANCH_MARK)) marks.push(mark)
   })
@@ -402,8 +402,15 @@ const formulaHover = hoverTooltip((view, pos) => {
   // A display formula takes up the whole line. Place the card over
   // the formula itself, close enough to reach its buttons.
   const formula = view.contentDOM.querySelector('.cm-math-flagged:hover')
+  // Give an expandable mass table the roomier side from the start.
+  let above = true
+  if (formula && marks.some((mark) => mark.reaction)) {
+    const rect = formula.getBoundingClientRect()
+    const space = tooltipSpace(view)
+    above = rect.top - space.top >= space.bottom - rect.bottom
+  }
   return {
-    pos, end, above: true,
+    pos, end, above,
     create: () => ({
       dom: formulaCards(view, pos, marks),
       getCoords: formula ? () => {

@@ -88,6 +88,21 @@ z \in [-2.5, 2.5]
 x^2 + y^2 + z^2 = 4
 ```
 
+> [!exercise] From a circle to a point %%re /^```plot3d\nz *= *[^`\n]*x[^`\n]*y[^`\n]*\nz *= *h *\nh *= *0(?:\.0+)? *\n[^`]*\n```/m%%
+> Choose Intersections and lower h slowly to shrink the circle. Click the slider value, type 0 and press Enter. With SymPy installed, check the exact coordinates below the plot once the slider stops. Without SymPy the mesh may miss the point.
+> > [!tip]- Hint
+> > Both squares must vanish where the paraboloid touches the plane. The point is $\left(\frac{1}{3}, \frac{1}{5}, 0\right)$.
+
+```plot3d
+z = (x - \frac{1}{3})^2 + (y - \frac{1}{5})^2
+z = h
+h = 1
+-0.5 \le h \le 1.5
+x \in [-1.5, 1.5]
+y \in [-1.5, 1.5]
+z \in [-1, 2]
+```
+
 ## Plotting from math
 
 > [!exercise] Plot from math %%did plot-math in Exercises - Plotting.md%% %%re /^```plot\nx\(t\) = \\cos\(\\omega t\)\n\\omega = -?[\d.]+[^`]*\n```/m%%
