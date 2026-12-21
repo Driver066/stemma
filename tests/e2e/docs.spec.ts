@@ -45,7 +45,13 @@ test('opens an offline Java member by its overload and blocks documentation scri
   await expect(docs().getByRole('option').first()).toContainText('java.util.ArrayList.add(int, E)')
   await search().press('Enter')
   await expect(page.frameLocator('.docs-frame').locator('h1')).toHaveText('add at index')
-  await expect(page.locator('.docs-frame')).toHaveAttribute('src', /ArrayList\.html#add\(int,E\)$/)
+  await expect(page.locator('.docs-frame')).toHaveAttribute('src', /ArrayList\.html\?set=\d+#add\(int,E\)$/)
+  // A course JDK with no installed reference must not leave the old one on screen.
+  await page.evaluate((javaHome) => window.stemma.settings.update({ javaHome }), path.join(base, 'missing-jdk'))
+  await expect(java.getByRole('button', { name: 'From a zip file…' })).toBeVisible()
+  await expect(page.locator('.docs-frame')).toHaveCount(0)
+  await page.evaluate(() => window.stemma.settings.update({ javaHome: '' }))
+  await expect(java).toContainText('Version 21')
 })
 
 test('builds and searches the local JDK documentation', async () => {

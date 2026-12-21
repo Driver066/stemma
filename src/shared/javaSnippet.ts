@@ -44,8 +44,6 @@ export function javaHelpers(code: string, previous: JavaBlock[]): JavaBlock[] {
 /** Files retain ordinary Java rules. Notes and drafts may instead contain a method body. */
 export function javaSnippet(code: string, first = 1, helpers: JavaBlock[] = [], draft = false): JavaUnit {
   const info = javaSource(code)
-  const compact = /^\s*(?:(?:public|static|final)\s+)*void\s+main\s*\(/m.test(code)
-  const wrapped = !info.types.length && !compact
   const name = info.publicType ?? info.entries[0] ?? info.types[0] ?? (draft ? 'StemmaDraft' : 'StemmaBlock')
   const lines: string[] = []
   const origins: JavaUnit['origins'] = []
@@ -61,6 +59,8 @@ export function javaSnippet(code: string, first = 1, helpers: JavaBlock[] = [], 
     if (node.name === 'ImportDeclaration' || node.name === 'PackageDeclaration') split = node.to
     else if (!node.name.endsWith('Comment')) break
   }
+  // Parse an implicit class after the imports. Text blocks and comments cannot declare a method.
+  const wrapped = !info.types.length && !javaSource('class StemmaImplicit {\n' + code.slice(split) + '\n}').entries.length
   if (split && (wrapped || helpers.length)) {
     const newline = /^[ \t]*\n/.exec(code.slice(split))
     if (newline) split += newline[0].length

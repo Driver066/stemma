@@ -3,6 +3,11 @@ import { javaHelpers, javaSnippet, unwrapJava } from '../../src/shared/javaSnipp
 import { codeDraftFile, parseCodeDraft } from '../../src/shared/codeDraft'
 
 describe('Java snippets', () => {
+  it('only a real compact main disables wrapping', () => {
+    expect(javaSnippet('/*\nvoid main() {}\n*/\nSystem.out.println(42);').wrapped).toBe(true)
+    expect(javaSnippet('String s = """\nvoid main() {}\n""";\nSystem.out.println(s);').wrapped).toBe(true)
+    expect(javaSnippet('import java.util.*;\nvoid main() { System.out.println(42); }').wrapped).toBe(false)
+  })
   it('maps the header, statements and same-line imports', () => {
     const unit = javaSnippet('import java.util.*;\nint x = 42;\nSystem.out.println(x);', 10)
     expect(unit.origins.map((p) => p?.line ?? null)).toEqual([10, null, null, 11, 12, null, null])
