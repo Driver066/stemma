@@ -1,4 +1,4 @@
-import type { ExerciseFacts, LINK_EVENTS } from '../../../shared/exercises'
+import type { ExerciseFacts, LINK_EVENTS, RUN_EVENTS } from '../../../shared/exercises'
 import { exerciseBaseName } from '../../../shared/exercises'
 import { createChannel } from '../events'
 
@@ -60,6 +60,10 @@ export function recordEvent(name: string): void {
 
 export function recordLink(action: (typeof LINK_EVENTS)[number], target: string): void {
   recordEvent(`${action} ${exerciseBaseName(target)}`)
+}
+
+export function recordRun(action: (typeof RUN_EVENTS)[number], path: string): void {
+  recordEvent(`${action} ${exerciseBaseName(path)}`)
 }
 
 /** The file in front changed; opening a file counts as such. */

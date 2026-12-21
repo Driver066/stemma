@@ -84,7 +84,7 @@ Right-click in the editor and the menu offers what fits the place you clicked: f
 
 At full width there is no space beside the text; the same choices are under View at the bottom of the text's menu.
 
-In Python and C++ files the menu has Look Up (aliases become the real module name, `np` → `numpy`), Run Line in Python or Run Selection in Python, Run File, Toggle Comment and Format File; C++ files also have Switch Header/Source. In LaTeX files it has texdoc, Build PDF, Show Line in PDF, text formatting and Toggle Comment.
+In Python, C and C++ files, right-click to look up a name, run the file, toggle comments or format the file. Python also has Run Line in Python and Run Selection in Python. Look Up resolves Python aliases such as `np` to the module name `numpy`. C and C++ have Switch Header/Source. In LaTeX files the menu has texdoc, Build PDF, Show Line in PDF, text formatting and Toggle Comment.
 
 ## Text color
 
@@ -201,7 +201,7 @@ For long writing, focus mode leaves the part you are writing as it is and dims t
   - **Block** (the default): a paragraph, a heading, a block of math (`$$ … $$`), a code block, a table, a whole callout or quote; in a list, the item at the cursor with the items indented under it.
   - **Section**: everything under the cursor's heading, with the smaller headings below it; the text before the first heading is a section of its own.
 - In a LaTeX file a block is a paragraph (between blank lines), grown to hold the whole of any environment it starts or ends, such as `\begin{equation}`; sections follow `\section`, `\subsection` and the like.
-- In a Python, Java or C++ file a block is the function or class the cursor is in (the innermost, with its decorators or `template` line), and a section the outermost class or function. Outside any, a block is the lines without a blank line between them, and a section the code between the definitions before and after it.
+- In a Python, Java, C or C++ file a block is the function or class the cursor is in (the innermost, with its decorators or `template` line), and a section the outermost class or function. Outside any, a block is the lines without a blank line between them, and a section the code between the definitions before and after it.
 - **Typewriter scrolling**: turned on in View > Typewriter Scrolling or in the settings, it keeps the line you are typing on in the middle of the editor in focus mode. Clicking somewhere does not make the text jump.
 - All three are in Settings > Editor > Focus mode, and every window and tab shares them. Notebooks, link previews and the scratchpad are not dimmed.
 

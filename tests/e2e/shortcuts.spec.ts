@@ -70,6 +70,10 @@ test('the View menu lists every panel of the sidebar with keys of its own', asyn
   await expect(page.locator('.sidebar-tabs [data-view="constants"]')).toHaveAttribute('aria-selected', 'true')
   await choose('View', 'Chemistry')
   await expect(page.locator('.sidebar-tabs [data-view="chemistry"]')).toHaveAttribute('aria-selected', 'true')
+  const mac = process.platform === 'darwin'
+  expect(panels[5].accelerator).toBe(mac ? 'Ctrl+CmdOrCtrl+6' : 'Ctrl+Shift+6')
+  await expect(page.locator('.chemistry-panel kbd')).toHaveText(mac ? '⌃⌘6' : 'Ctrl+Shift+6')
+  await expect(page.locator('.chemistry-panel .chem-search')).toBeFocused()
   await choose('View', 'Functions')
   await expect(page.locator('.sidebar-tabs [data-view="functions"]')).toHaveAttribute('aria-selected', 'true')
   await choose('View', 'Files')

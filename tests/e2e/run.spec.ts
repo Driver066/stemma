@@ -160,6 +160,66 @@ test('runs a file, sends it input, and links an error to its line', async () => 
   await expect(page.locator('.status-bar')).toContainText('Ln 3')
 })
 
+test('preserves pasted lines, blank lines and an unterminated last line in program input', async () => {
+  test.setTimeout(60_000)
+  await write('code/read.py', 'import sys\nprint(repr(sys.stdin.read()))\n')
+  await treeItem('code').click()
+  await treeItem('read.py').click()
+  await expect(editor('code/read.py').locator('.cm-content')).toContainText('stdin')
+  await page.locator('.run-button').click()
+  const input = output().getByRole('textbox')
+  await input.click()
+  await app.evaluate(({ clipboard }) => clipboard.writeText('Ada\n\n18\n'))
+  await input.press(`${modifier}+v`)
+  await expect(input).toHaveValue('Ada\n\n18\n')
+  await input.press('Enter')
+  await expect(input).toHaveValue('')
+  await input.fill('one')
+  await input.press('Shift+Enter')
+  await page.keyboard.type('two')
+  await expect(input).toHaveValue('one\ntwo')
+  await output().getByRole('button', { name: 'Send', exact: true }).click()
+  await input.fill('last')
+  await input.press('Control+d')
+  await expect(status()).toHaveAttribute('data-state', 'ok', { timeout: 15000 })
+  await expect(outputText()).toContainText("'Ada\\n\\n18\\none\\ntwo\\nlast'")
+
+  // Stopping a run with unsent text must not pre-fill the next run.
+  await output().getByRole('button', { name: 'Run again' }).click()
+  await expect(input).toHaveValue('')
+  await input.fill('private draft')
+  await output().getByRole('button', { name: 'Stop' }).click()
+  await expect(status()).toHaveText(/Stopped/, { timeout: 15000 })
+  await output().getByRole('button', { name: 'Run again' }).click()
+  await expect(input).toHaveValue('')
+  await output().getByRole('button', { name: 'End input' }).click()
+  await expect(outputText()).toContainText("''", { timeout: 15000 })
+})
+
+test('forwards early input and EOF to the compiled program, echoing it only after the program starts', async () => {
+  test.setTimeout(90_000)
+  await write('code/early.cpp', [
+    '#include <iostream>',
+    'int main() {',
+    '  int total = 0, n;',
+    '  while (std::cin >> n) total += n;',
+    '  std::cout << "sum = " << total << std::endl;',
+    '}'
+  ].join('\n'))
+  await treeItem('code').click()
+  await treeItem('early.cpp').click()
+  await expect(editor('code/early.cpp').locator('.cm-content')).toContainText('total')
+  await page.locator('.run-button').click()
+  const input = output().getByRole('textbox')
+  await input.fill('20\n22')
+  await input.press('Enter')
+  await input.press('Control+d')
+  await expect(outputText()).toContainText('sum = 42', { timeout: 60000 })
+  await expect(status()).toHaveAttribute('data-state', 'ok', { timeout: 30000 })
+  await expect(output().locator('.output-input')).toHaveCount(1)
+  await expect(output().locator('.output-step ~ .output-step ~ .output-input')).toHaveText('20\n22')
+})
+
 test('compiles and runs C++, and shows compiler errors at their line', async () => {
   await write('code/sum.cpp', '#include <cstdio>\nint main() {\n  std::printf("%d\\n", 6 * 7);\n}\n')
   await treeItem('code').click()

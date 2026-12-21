@@ -66,6 +66,13 @@ test('runs independent Java fences and maps errors through an implicit main in a
   await expect(output().locator('.output-body')).toContainText(/^42$/m)
   await output().locator('.output-link').filter({ hasText: 'StemmaBlock.java:16' }).click()
   await expect(page.locator('.status-bar')).toContainText('Ln 16')
+
+  await editor('programs.md').locator('.cm-line').filter({ hasText: 'public class Stats' }).click()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Shift+End')
+  await page.keyboard.insertText('public class Stats { static int twice(int x) { return 3 * x; } }')
+  await output().getByRole('button', { name: 'Run again' }).click()
+  await expect(output().locator('.output-body')).toContainText(/^63$/m, { timeout: 30000 })
 })
 
 test('runs a Java statement in the program draft without an explicit class', async () => {

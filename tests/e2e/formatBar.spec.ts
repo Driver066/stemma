@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import {
   app,
+  base,
   chooseFromNextMenu,
   editor,
   installed,
@@ -164,6 +166,42 @@ test('sends the line at the cursor to a Python prompt', async () => {
   })
   await expect(page.locator('.output-panel .xterm-rows')).toContainText('NameError')
   await expect(page.locator('.output-panel .xterm-rows')).not.toContainText('command not found')
+})
+
+test('sends selections to the chosen Python and keeps the previous prompt for switching back', async () => {
+  test.setTimeout(60000)
+  const windows = process.platform === 'win32'
+  const folder = path.join(base, 'course env')
+  execFileSync(windows ? 'python' : 'python3', ['-m', 'venv', '--without-pip', folder], { timeout: 20000 })
+  const python = path.join(folder, windows ? 'Scripts/python.exe' : 'bin/python')
+  await open('session.py', [
+    'answer = 42; print("first", answer)',
+    'import sys, os; print("using", os.path.basename(sys.prefix))',
+    'print("resumed", answer)'
+  ].join('\n'))
+  const lines = editor('session.py').locator('.cm-line')
+  const rows = page.locator('.output-panel .xterm-rows')
+  const prompts = page.locator('.terminal-tab').getByRole('tab')
+  await lines.nth(0).click()
+  await menu('lang:run-selection')
+  await expect(rows).toContainText('first 42', { timeout: 15000 })
+
+  await menu(`lang:python:${python}`)
+  await expect.poll(async () => (await storedSettings()).pythonPath).toBe(python)
+  await lines.nth(1).click()
+  await menu('lang:run-selection')
+  await expect(rows).toContainText('using course env', { timeout: 15000 })
+  await expect(prompts).toHaveCount(2)
+  await expect(prompts.last()).toHaveAttribute('title', python)
+
+  // Switching back through Settings should restore the original variables.
+  await page.evaluate(() => window.stemma.settings.update({ pythonPath: '' }))
+  await menu('lang:python-repl')
+  await expect(prompts.first()).toHaveAttribute('aria-selected', 'true')
+  await lines.nth(2).click()
+  await menu('lang:run-selection')
+  await expect(rows).toContainText('resumed 42', { timeout: 15000 })
+  await expect(prompts).toHaveCount(2)
 })
 
 test('formats Python with the formatter that is installed, and Undo takes it back', async () => {
