@@ -1,4 +1,4 @@
-每道题标题旁边写着「待做」，照着做完会变成「✓ 完成」。Notebook 要在「设置 > 运行」里选的 Python 里装好 `ipykernel`（「帮助 > 检查运行环境…」）；没装好时按对键、点对菜单也算完成。快捷键按 Mac 写；Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt。
+每道题标题旁边写着「待做」，照着做完会变成「✓ 完成」。Python Notebook 要在「设置 > 运行」里选的 Python 里装好 `ipykernel`（「帮助 > 检查运行环境…」）；没装好时按对键、点对菜单也算完成。快捷键按 Mac 写；Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt。
 
 ## 运行
 
@@ -52,7 +52,7 @@
 > 选 **Jupyter > 重启内核并运行全部**：计数那一格回到 1。
 
 > [!exercise] 导出为 Python 脚本 %%file Jupyter 菜单练习.py%%
-> 选 **Jupyter > 导出为 Python 脚本（.py）**：旁边多出一个同名的 `.py`，每一格前面有一行分格标记。
+> 选 **Jupyter > 导出脚本（.py 或 .jsh）**：旁边多出一个同名的 `.py`，每一格前面有一行分格标记。
 
 ## 大纲
 
@@ -66,3 +66,6 @@
 
 > [!exercise] 跨单元格查看公式 %%key go-to-definition in 动能.ipynb%%
 > 打开 [[动能.ipynb]]，把鼠标停在最后一格的 `kinetic_energy` 上看动能公式。点一下函数名，按 F12 跳到定义。
+
+> [!exercise] 在 Java 单元格间复用方法 %%did lang:nb:run-all in Steps.ipynb%%
+> 打开 [[Steps.ipynb]]，确认内核为 Java (JShell)。用 Jupyter 菜单运行全部单元格，最后一格应得到 42。

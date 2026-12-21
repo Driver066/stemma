@@ -3,7 +3,8 @@ import type { Extension } from '@codemirror/state'
 import { EditorView, tooltips } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import type { EditingStyle } from '../../../shared/settings'
-import { diagnosticTooltips, tooltipSpace } from './diagnosticTooltips'
+import { diagnosticTooltips } from './diagnosticTooltips'
+import { tooltipSpace } from './hoverLayout'
 import { callouts } from './callouts'
 import { codeBlocks } from './codeBlocks'
 import { pythonHighlight } from './pythonHighlight'
@@ -164,6 +165,18 @@ const baseRules = EditorView.theme({
 const belowTitleBar = tooltips({
   tooltipSpace: (view) => {
     const space = tooltipSpace(view)
+    // Diagnostic cards move 6px away from the mark to make room for their arrow.
+    if (view.dom.querySelector('.cm-tooltip-hover .check-pointer')) {
+      space.top += 6
+      space.bottom -= 6
+      // A plain lint range can get a second section when code documentation
+      // arrives. Choose its side before that reply, even for a short warning.
+      const mark = view.contentDOM.querySelector('.cm-lintRange:hover:not(.cm-spell-mark, .cm-grammar-mark, .cm-step-mark, .cm-step-branch)')
+      if (mark) {
+        const rect = mark.getBoundingClientRect()
+        if (rect.top - space.top < space.bottom - rect.bottom) space.top = Math.max(space.top, rect.top)
+      }
+    }
     // A code hover shares its tooltip host with diagnostics. Keep that host in
     // the editor column, even when the pointer is right beside a divider.
     if (view.dom.querySelector('.cm-lsp-hover-tooltip')) {

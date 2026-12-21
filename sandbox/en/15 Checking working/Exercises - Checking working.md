@@ -85,6 +85,11 @@ This experment shows how the pendulum swings.
 
 The modle fits.
 
+> [!exercise] See more suggestions %%has It is unique.%%
+> Hover over “very unique” below and click **More suggestions**. Click the row that appears in its place to keep “unique” and remove “very”.
+
+It is very unique.
+
 > [!exercise] Add to the dictionary %%setting-has spellWords decsent%%
 > In [[Spelling and grammar sample]], right-click "decsent" > Add "decsent" to Dictionary. You can find it under Settings > Spelling and grammar > My dictionary. Delete that line to remove the word.
 

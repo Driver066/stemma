@@ -10,6 +10,7 @@ import type { ServerLanguage } from '../../../shared/languageServer'
 import type { RunLanguage } from '../../../shared/run'
 import { t } from '../i18n'
 import { renderCodeHover } from './codeHoverCard'
+import { preferAbove } from './hoverLayout'
 import {
   connectAll,
   connectEmbedded,
@@ -261,14 +262,15 @@ async function hoverSource(view: EditorView, pos: number): Promise<Tooltip | nul
     if (!html.trim()) return null
     const start = hover.range ? place.toPos(hover.range.start) : null
     const end = hover.range ? place.toPos(hover.range.end) : null
+    const rect = view.coordsAtPos(start ?? pos)
     return {
       pos: start ?? pos,
       end: end ?? pos,
-      above: true,
+      above: !rect || preferAbove(view, rect),
       create: () => {
         const dom = document.createElement('div')
         dom.className = 'cm-lsp-hover-tooltip cm-lsp-documentation'
-        renderCodeHover(dom, html)
+        renderCodeHover(view, dom, html)
         // Where it is defined, as a link, unless that is right here.
         dom.tabIndex = -1
         let disposed = false
@@ -612,7 +614,7 @@ export function noteCodeIntelligence(path: (state: EditorState) => string): Exte
   })
 }
 
-/** A notebook's code cell, read by pyright with the cells around it. */
+/** A notebook's code cell, read by its language server with the cells around it. */
 export function notebookCodeIntelligence(code: () => NotebookCode | null): Extension {
   return embeddedIntelligence((state) => {
     const cells = code()
