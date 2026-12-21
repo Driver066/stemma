@@ -1,4 +1,4 @@
-Each exercise says "To do" beside its title; once you have done what it asks, that turns into "✓ Done". To really run code you need Python and a C/C++ compiler (Help > Check Environment…); formatting needs ruff or black, and clang-format. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt.
+Each exercise says "To do" beside its title; once you have done what it asks, that turns into "✓ Done". Install Python, a C/C++ compiler or a JDK as needed for the exercise. See Help > Check Environment… to check what is installed. Formatting needs ruff or black for Python, clang-format for C/C++ and Eclipse JDT LS for Java. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt.
 
 ## Running with one key
 
@@ -39,6 +39,11 @@ for k in range(1, 4):
 
 > [!exercise] Compile a helper class %%did check in Stats.java%%
 > Open [[Stats.java]] and press F6 to check a class without a main method.
+
+## Assignment samples
+
+> [!exercise] Check an answer written to a file %%event samples:passed sum_files.py%%
+> Open [[sum_files.py]], click **Samples** next to Run and run all three samples. Select **Negative number** and **Empty file** to see why one gives the wrong total and the other leaves no file. Edit the program to write the sum of the absolute values in `data.in` to `sum.txt`. It should write `0` for an empty input file. Keep the supplied samples unchanged and run all three again to make sure they pass.
 
 ## Formatting code
 

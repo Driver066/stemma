@@ -14,6 +14,8 @@ import { ChemistryProvider } from './chemistry/tableContext'
 import { ChemistryPanel } from './components/ChemistryPanel'
 import { FormulaPanel } from './components/FormulaPanel'
 import { ConstantPanel } from './components/ConstantPanel'
+import { SamplesPanel } from './samples/SamplesPanel'
+import { confirmSamples, resetSamples, stopSamples } from './samples/store'
 import { FunctionPanel } from './components/FunctionPanel'
 import { VariablesPanel } from './components/VariablesPanel'
 import { resetFunctions } from './functions'
@@ -172,7 +174,7 @@ const RIGHT_WIDTH_KEY = 'stemma.draftsWidth.'
 const DEFAULT_DRAFT_WIDTH: Record<DraftId, number> = { plot: 420, calculator: 340, chemistry: 640, code: 420, markdown: 420, drawing: 640 }
 const DEFAULT_VIEW_WIDTH = 340
 /** Views that want more room than the others: a web page. */
-const VIEW_WIDTH: Partial<Record<ViewPanelId, number>> = { web: 400 }
+const VIEW_WIDTH: Partial<Record<ViewPanelId, number>> = { web: 400, samples: 358 }
 
 /** The key of a right-hand panel's width (a draft's is its id, as when the bar held only drafts) and its usual width. */
 function rightWidthOf(panel: PanelId | null): [string, number] {
@@ -457,7 +459,7 @@ export function App() {
       // A replacement across the folder's files finishes there first.
       await replacementsSettled()
       const leaving = await settleBeforeLeaving()
-      if (leaving === null) return
+      if (leaving === null || !(await confirmSamples())) return
       if (leaving.unsaved.length > 0) {
         alerts.publish(t('app.unsavedNotice', { files: leaving.unsaved.map(baseName).join(', ') }))
         return
@@ -472,7 +474,11 @@ export function App() {
       if (info === undefined) return
       // Left for good: the edits the user chose not to save go, rather than being saved as their tabs close.
       // Picking the folder open already leaves its tabs open, with the edits still to be saved.
-      if ((info?.root ?? null) !== rootRef.current) giveUp(leaving.discarded)
+      if ((info?.root ?? null) !== rootRef.current) {
+        giveUp(leaving.discarded)
+        resetSamples()
+        setActivePath(null)
+      }
       folderChanged()
       resetOutput()
       resetBuilds()
@@ -481,7 +487,6 @@ export function App() {
       resetFacts()
       leaveFolderForRecognizer()
       resetNotifications.publish()
-      setActivePath(null)
       openRecentList(info?.root ?? null)
       // The dialogs' notes belong to the folder that was open.
       setExporting(null)
@@ -613,6 +618,7 @@ export function App() {
         case 'show-problems':
         case 'show-timer':
         case 'show-tasks':
+        case 'show-samples':
         case 'show-web':
           showPanel(command.slice('show-'.length) as ViewPanelId)
           break
@@ -712,7 +718,7 @@ export function App() {
         case 'stop-run': {
           const path = workspaceRef.current?.activeFile() ?? null
           if (menuLanguageOf(path) === 'notebook') notebookCommand('interrupt', activeTabRef.current, path)
-          stopRun()
+          if (getOutput().view !== 'samples' || !stopSamples()) stopRun()
           break
         }
         case 'toggle-output':
@@ -893,7 +899,7 @@ export function App() {
     return () => stops.forEach((stop) => stop())
   }, [openFolder, openManual, openSettingsAt, showPanel, setBarVisible])
 
-  useEffect(() => window.stemma.onBeforeClose(settleBeforeClosing), [])
+  useEffect(() => window.stemma.onBeforeClose(async () => (await confirmSamples()) ? settleBeforeClosing() : null), [])
 
   // What the exercises of the sandbox check: the shortcuts pressed, the files, the settings.
   useEffect(() => watchExercises(), [])
@@ -992,6 +998,8 @@ export function App() {
         return <TimerPanel active={active} />
       case 'tasks':
         return <TasksPanel active={active} />
+      case 'samples':
+        return <SamplesPanel active={active} path={activePath} />
       case 'web':
         return <WebPanelSlot active={active} />
     }

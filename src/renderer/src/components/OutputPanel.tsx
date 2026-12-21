@@ -21,6 +21,9 @@ import type { OutputItem, RunView } from '../run/runs'
 import { showTerminal as showTerminalView } from '../terminal/terminals'
 import { TerminalTabs, TerminalView } from './TerminalView'
 import { LatexHeader, LatexView } from './LatexView'
+import { useSamples, useSource, stale, runCases, stopSamples } from '../samples/store'
+import { SampleResults } from '../samples/SampleResults'
+import { pageCommands } from '../pageCommands'
 import { useBuilds } from '../latex/builds'
 
 const HEIGHT_KEY = 'stemma.outputHeight'
@@ -150,6 +153,12 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
   useLocale()
   const { open, view, run } = useOutput()
   const { latest: latestBuild } = useBuilds()
+  const { books, inspected, batch } = useSamples()
+  const samples = inspected ? books.get(inspected) : undefined
+  const sample = samples?.set.cases.find((c) => c.id === samples.selected)
+  const pending = batch?.path === inspected && sample && batch?.pending.has(sample.id)
+  const outcome = !pending && sample ? samples?.results.get(sample.id) : undefined
+  const source = useSource(view === 'samples' ? inspected : undefined)
   const [height, setHeight] = useState(storedHeight)
   const [input, setInput] = useState('')
   const body = useRef<HTMLPreElement>(null)
@@ -190,7 +199,7 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
   }
 
   const waitingForInput = view === 'output' && run?.running === true && run.request.action === 'run' && !run.inputEnded
-  const viewTab = (name: 'output' | 'terminal' | 'latex', label: string): ReactNode => (
+  const viewTab = (name: 'output' | 'terminal' | 'latex' | 'samples', label: string): ReactNode => (
     <button
       type="button"
       role="tab"
@@ -209,6 +218,7 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
         <div className="panel-tabs" role="tablist">
           {viewTab('output', t('output.title'))}
           {viewTab('terminal', t('terminal.title'))}
+          {(samples || view === 'samples') && viewTab('samples', t('samples.title'))}
           {(latestBuild !== null || view === 'latex') && viewTab('latex', t('tex.title'))}
         </div>
         {view === 'output' && run && <span className="output-name">{run.title}</span>}
@@ -224,6 +234,9 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
           </span>
         )}
         {view === 'terminal' && <TerminalTabs />}
+        {view === 'samples' && batch && batch.path === inspected && (
+          <button type="button" className="output-button" onClick={stopSamples} disabled={batch.stage === 'stopping'}>{t('samples.stop')}</button>
+        )}
         {view === 'latex' ? <LatexHeader /> : <span className="output-spacer" />}
         {view === 'output' && (run?.running ? (
           <button type="button" className="output-button" onClick={stopRun}>
@@ -251,6 +264,25 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
           <X size={14} />
         </button>
       </header>
+      {view === 'samples' && (
+        samples && sample ? (
+          <SampleResults
+            key={sample.id}
+            name={sample.name}
+            path={samples.path}
+            result={outcome?.result ?? null}
+            log={outcome?.log ?? ''}
+            running={!!pending}
+            disabled={!!batch || !!samples.busy || !source}
+            stale={stale(samples, sample, source)}
+            onRerun={() => void runCases(samples, 'one')}
+            onEdit={() => {
+              onOpenFile(samples.path, { line: 1 })
+              pageCommands.publish('show-samples')
+            }}
+          />
+        ) : <p className="sample-empty">{t('samples.empty')}</p>
+      )}
       {view === 'terminal' && <TerminalView />}
       {view === 'latex' && <LatexView onOpenFile={onOpenFile} />}
       <pre

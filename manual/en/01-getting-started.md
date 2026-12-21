@@ -32,8 +32,8 @@ Stemma works on a folder. Until one is open, the welcome page has a [getting-sta
 | Title bar | The folder's name, the search box in the middle (Cmd/Ctrl+P), the left sidebar switch, the right sidebar switch and the settings button |
 | Left sidebar | The tabs for finding your way: Files, Outline and Links. Cmd/Ctrl+\\ shows or hides it; drag its right edge to widen it |
 | Tabs | Notes, code, PDFs, pictures, web pages and the settings open in tabs. Drag a tab to one side to see two side by side |
-| Right sidebar | Knowledge and calculation: Formulas, Constants, Chemistry, Functions, Variables and Assumptions, [Problems](08-checking.md#the-problems-panel), which gathers what the checks find, the [Timer](24-timer.md) (stopwatch, countdown, pomodoro), the [To-Do](25-tasks.md) list, and a [Web Page](17-browser.md#the-web-panel-of-the-side-bars) for music; then the drafts used once and thrown away (a plot, the calculator, a structure, code, Markdown), which stay after a restart (see [Scratchpad](21-scratchpad.md)). Cmd/Ctrl+Opt/Alt+\\ shows or hides it; drag its left edge to widen it |
-| Output panel | Program output, terminals and LaTeX messages. Cmd/Ctrl+J shows or hides it |
+| Right sidebar | Formulas, Constants, Chemistry, Functions, Variables and Assumptions, [Problems](08-checking.md#the-problems-panel), [Timer](24-timer.md) (stopwatch, countdown, pomodoro), [To-Do](25-tasks.md), [Web Page](17-browser.md#the-web-panel-of-the-side-bars) and [Samples](11-running-code.md#check-an-assignment-with-samples) for checking programs. The [scratchpad](21-scratchpad.md) tabs after them keep plots, calculations, structures, code and Markdown across restarts. Cmd/Ctrl+Opt/Alt+\\ shows or hides the sidebar. Drag its left edge to widen it |
+| Output panel | Program output, sample comparisons, terminals and LaTeX messages. Cmd/Ctrl+J shows or hides it |
 | Status bar | On the left, Manual and whether the file is saved; on the right, what there is to know about the file in front: errors and warnings, the word count, the cursor's place, the kind of file and more, depending on the kind of file (see [The status bar](#the-status-bar) below) |
 
 Click the kind of file at the right of the status bar (such as Python or Markdown) for that language's menu, the same as the one in the menu bar.
@@ -75,7 +75,7 @@ When you cannot remember which menu has a command or what its keys are, press Cm
 
 ## Arranging the sidebar tabs
 
-Each icon at the top of a sidebar is a tab. In View, Ctrl+Cmd+1–9 (Ctrl+Shift+1–9 on Windows and Linux) open Files, Outline, Links, Formulas, Constants, Chemistry, Functions, Variables and Assumptions, and Problems on whichever side they are on. Open Timer, To-Do and Web Page from the View menu.
+Each icon at the top of a sidebar is a tab. In View, Ctrl+Cmd+1–9 (Ctrl+Shift+1–9 on Windows and Linux) open Files, Outline, Links, Formulas, Constants, Chemistry, Functions, Variables and Assumptions, and Problems on whichever side they are on. Open Timer, To-Do, Web Page and Samples from the View menu.
 
 - **Reorder:** drag a tab's icon along its row; a blue line shows where it will go.
 - **Move to the other side:** drag the tab onto the other sidebar's row of icons, or right-click it and choose Move to Right Sidebar or Move to Left Sidebar.

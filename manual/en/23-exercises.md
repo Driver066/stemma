@@ -104,6 +104,7 @@ These events distinguish actions that can otherwise look alike.
 
 - `event run:success primes.c` checks that the file ran in the output panel and exited with code 0. `event run:with-input stats.cpp` also requires input containing a non-whitespace character in that run. Neither check compares the program's output.
 - `event run:location error_demo.py` checks that you clicked a location in the output panel and jumped to the named file.
+- `event samples:passed sum_files.py` checks that **Run all** passed every [assignment sample](11-running-code.md#check-an-assignment-with-samples) for the named file.
 - `pdf-title-header` checks that a PDF was saved with `{title}` in its header. Changing the settings or putting the file name only in the footer does not count.
 - `web-clip` checks that a whole page was saved in the chosen clipping location. `formula-ocr-screenshot` checks that recognition returned content from a screenshot.
 - Undoing or redoing a cell insertion counts in both notebook edit mode and command mode.

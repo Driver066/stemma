@@ -5,7 +5,7 @@ Open a Python, Java, C or C++ file and press the run button on the tab bar, or C
 | Key | What it does |
 | --- | --- |
 | Cmd/Ctrl+Enter or F5 | Run |
-| F6 | Check for mistakes without running |
+| F6 | Check Python, C or C++ syntax or compile Java without running the program |
 | Shift+F5 | Stop |
 | Cmd/Ctrl+J | Show or hide the output panel |
 
@@ -22,11 +22,42 @@ Which Python and which C and C++ compilers are used is chosen under Settings > R
 - Run `stats.cpp` and send `3 1 2 3` while it compiles. Run it again and try `0` to see how it handles an empty sample.
 - F6 checks C and C++ syntax. If F5 reports a missing definition at link time, choose Run with Command… in the language menu and add the other source files after the current file name.
 
-Try [[Main.java]] and [[Stats.java]]. Select your course JDK in Settings > Run. Press F5 in Main.java and enter 21. You can also check the helper on its own with F6.
+## Java coursework
+
+Try [[Main.java]] and [[Stats.java]]. Select your course JDK in Settings > Run. Press F5 in Main.java and enter 21. Switch to Stats.java and press F6 to compile the helper on its own.
+
+## Check standard output with samples
+
+Samples work with Python, C and C++ source files. Open [[stats.cpp]] and click **Samples** next to Run. Enter `3 1 2 3` as standard input and copy these three lines as the expected output. Include the prompt printed by the program.
+
+```text
+How many numbers, then the numbers:
+mean = 2
+standard deviation = 0.816497
+```
+
+Click **Run selected**. Duplicate the sample, change its input to `1 7`, the expected mean to `7` and the standard deviation to `0`. Click **Run all** to check both samples together.
+
+## Check a file with samples
+
+Open [[sum_files.py]] and click **Samples** next to Run. The program should read the integers in `data.in`, add their absolute values and write the total to `sum.txt`. For an empty input file, it should write `0`.
+
+Three samples are ready to use. Click **Run all**, then select each sample to compare the files in the bottom panel.
+
+| Sample | data.in | Expected sum.txt | First run |
+| --- | --- | --- | --- |
+| Positive numbers | `1 2 3` | `6` | Passed |
+| Negative number | `3 -2 1` | `6` | Wrote `2` |
+| Empty file | Empty | `0` | Missing file |
+
+Each sample runs in a fresh temporary folder. The third sample cannot pick up a `sum.txt` from the first two. F5 still runs the program in its source folder, where you would need to supply `data.in` yourself.
+
+> [!hint] Where to start
+> Look at how the sum handles negative numbers. Then check whether the program reaches the line that writes the file when there are no numbers. Rerun the failed samples after your edits, then run all three to make sure the first still passes.
 
 ## Formatting code
 
-Opt/Alt+Shift+F (Edit > Format Code) lays code out in one style: Python with ruff or black, C and C++ with clang-format. Without them you are told how to install them (`pip install ruff`, `brew install clang-format`).
+Opt/Alt+Shift+F (Edit > Format Code) lays code out in one style: Python with ruff or black, C and C++ with clang-format, and Java with Eclipse JDT LS. Without them you are told how to install them (`pip install ruff`, `brew install clang-format`).
 
 > [!example] Try it
 > 1. Open `messy_format.py` and press Opt/Alt+Shift+F: indentation, spaces and brackets are tidied up. Press Cmd/Ctrl+Z to take it back, then do it again.

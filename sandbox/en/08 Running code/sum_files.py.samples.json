@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "positive",
+      "name": "Positive numbers",
+      "stdin": "",
+      "stdout": null,
+      "inputs": [
+        {
+          "path": "data.in",
+          "content": "1 2 3\n"
+        }
+      ],
+      "outputs": [
+        {
+          "path": "sum.txt",
+          "content": "6"
+        }
+      ]
+    },
+    {
+      "id": "negative",
+      "name": "Negative number",
+      "stdin": "",
+      "stdout": null,
+      "inputs": [
+        {
+          "path": "data.in",
+          "content": "3 -2 1\n"
+        }
+      ],
+      "outputs": [
+        {
+          "path": "sum.txt",
+          "content": "6"
+        }
+      ]
+    },
+    {
+      "id": "empty",
+      "name": "Empty file",
+      "stdin": "",
+      "stdout": null,
+      "inputs": [
+        {
+          "path": "data.in",
+          "content": ""
+        }
+      ],
+      "outputs": [
+        {
+          "path": "sum.txt",
+          "content": "0"
+        }
+      ]
+    }
+  ],
+  "timeoutMs": 5000
+}

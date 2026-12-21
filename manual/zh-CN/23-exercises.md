@@ -104,6 +104,7 @@ $y = a\sqrt{x^2} = ax$
 
 - `event run:success primes.c` 核对在输出面板运行文件并以退出码 0 结束。`event run:with-input stats.cpp` 还要求同一次运行送出过非空白输入。这两项都不核对输出的内容。
 - `event run:location error_demo.py` 核对点击输出面板里的报错位置，跳到指定文件。
+- `event samples:passed sum_files.py` 核对指定文件的[作业样例](11-running-code.md#用样例核对作业)在一次「运行全部」中全部通过。
 - `pdf-title-header` 核对成功导出的 PDF 页眉里是否用了 `{title}`。只改设置或把文件名放在页脚都不算。
 - `web-clip` 核对是否成功剪藏整篇网页，笔记可以保存在任意剪藏位置。`formula-ocr-screenshot` 核对截屏是否识别出了内容。
 - 在 Notebook 里撤销或重做插入单元格时，编辑模式和命令模式都算。

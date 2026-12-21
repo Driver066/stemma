@@ -39,7 +39,7 @@ export interface RunView {
 }
 
 /** What the panel below the editors shows. */
-export type PanelView = 'output' | 'terminal' | 'latex'
+export type PanelView = 'output' | 'terminal' | 'latex' | 'samples'
 
 export interface OutputState {
   open: boolean
@@ -311,7 +311,7 @@ export function showPanel(view: PanelView): void {
 export function resetOutput(): void {
   stopRun()
   lastBlock = null
-  set({ ...state, open: state.open && state.view === 'terminal', run: null })
+  set({ ...state, open: state.open && state.view === 'terminal', view: state.view === 'samples' ? 'output' : state.view, run: null })
 }
 
 export function toggleOutput(): void {

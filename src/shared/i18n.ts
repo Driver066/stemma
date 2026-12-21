@@ -2,7 +2,12 @@
  * Interface text. English is the reference: every other language must
  * provide exactly the same keys, which the compiler checks.
  */
+import { samplesEn, samplesZh } from './sampleMessages'
+import { resultEn, resultZh } from './sampleResultMessages'
+
 const en = {
+  ...samplesEn,
+  ...resultEn,
   'ctx.copyLink': 'Copy Link',
   'ctx.pictureFailed': 'Could not copy this image.',
   'ctx.mass': 'Molar Mass',
@@ -3209,6 +3214,8 @@ const en = {
 export type MessageKey = keyof typeof en
 
 const zhCN: Record<MessageKey, string> = {
+  ...samplesZh,
+  ...resultZh,
   'ctx.copyLink': '复制链接',
   'ctx.pictureFailed': '无法复制这张图片。',
   'ctx.mass': '摩尔质量',

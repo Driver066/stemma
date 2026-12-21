@@ -7,6 +7,7 @@ import type { Exercise, ExerciseFacts } from '../../src/shared/exercises'
 import { blocksOf, lineOfSubpath } from '../../src/shared/links'
 import { plotSourceFromMath } from '../../src/shared/plot/fromMath'
 import { readPlot } from '../../src/shared/plot/read'
+import { parseSampleSet } from '../../src/shared/samples'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 import { SHORTCUTS } from '../../src/shared/shortcuts'
 import { isNotebookAction } from '../../src/shared/languageMenu'
@@ -95,6 +96,27 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(check(3, { events: ['run:success primes.c'] })).toBe(true)
     expect(check(4, { events: ['run:success stats.cpp', 'run:with-input greet.py'] })).toBe(false)
     expect(check(4, { events: ['run:with-input stats.cpp'] })).toBe(true)
+  })
+
+  it('ships three file-based samples and credits a passing set for the named program', async () => {
+    const { check, note, exercises } = await practice('08')
+    const index = exercises.findIndex((exercise) => exercise.checks.some((rule) =>
+      rule.kind === 'event' && rule.name === 'samples:passed sum_files.py'
+    ))
+    expect(index).toBeGreaterThanOrEqual(0)
+    expect(check(index, { events: ['run:success sum_files.py', 'samples:passed greet.py'] })).toBe(false)
+    expect(check(index, { events: ['samples:passed sum_files.py'] })).toBe(true)
+
+    const file = path.join(root, path.dirname(note), 'sum_files.py.samples.json')
+    const { cases } = parseSampleSet(JSON.parse(await fs.readFile(file, 'utf8')))
+    expect(cases).toHaveLength(3)
+    for (const [i, [data, answer]] of [['1 2 3\n', '6'], ['3 -2 1\n', '6'], ['', '0']].entries()) {
+      expect(cases[i]).toMatchObject({
+        stdout: null,
+        inputs: [{ path: 'data.in', content: data }],
+        outputs: [{ path: 'sum.txt', content: answer }]
+      })
+    }
   })
 
   it('recognizes actual lab records and the exported readings', async () => {

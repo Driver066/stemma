@@ -6,6 +6,7 @@ import type { MenuCommand, StemmaApi } from '../shared/api'
 import type { KernelEvent } from '../shared/kernel'
 import type { DocsEvent } from '../shared/docs'
 import type { RunEvent } from '../shared/run'
+import type { SampleEvent } from '../shared/samples'
 import type { TexEvent } from '../shared/latex'
 import type { Settings } from '../shared/settings'
 import type { ServerLanguage } from '../shared/languageServer'
@@ -144,6 +145,31 @@ const api: StemmaApi = {
         listener(runEvent)
       ipcRenderer.on(IPC.runEvent, handler)
       return () => ipcRenderer.removeListener(IPC.runEvent, handler)
+    }
+  },
+  samples: {
+    load: (path) => ipcRenderer.invoke(IPC.samplesLoad, path),
+    save: (path, set, revision) => ipcRenderer.invoke(IPC.samplesSave, path, set, revision),
+    async run(request) {
+      // Keep the result listener alive through the last event, even for a very short program.
+      let finish: () => void
+      const delivered = new Promise<void>((resolve) => { finish = resolve })
+      const done = (_event: Electron.IpcRendererEvent, token: string): void => {
+        if (token === request.token) finish()
+      }
+      ipcRenderer.on(IPC.samplesFinished, done)
+      try {
+        await ipcRenderer.invoke(IPC.samplesRun, request)
+        await delivered
+      } finally {
+        ipcRenderer.removeListener(IPC.samplesFinished, done)
+      }
+    },
+    stop: (token) => ipcRenderer.invoke(IPC.samplesStop, token),
+    onEvent(listener) {
+      const handler = (_event: Electron.IpcRendererEvent, message: SampleEvent): void => listener(message)
+      ipcRenderer.on(IPC.samplesEvent, handler)
+      return () => ipcRenderer.removeListener(IPC.samplesEvent, handler)
     }
   },
   tex: {

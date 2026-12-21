@@ -5,6 +5,7 @@
 Run Python, Java, C and C++ next to your notes and edit Jupyter notebooks cell by cell. Language servers provide completions and diagnostics. You can look up documentation offline and find a function you wrote weeks ago along with its usage card.
 
 - [Run code next to your notes](#run-code-next-to-your-notes)
+- [Check assignment samples](#check-assignment-samples)
 - [Completion, errors and definitions](#completion-errors-and-definitions)
 - [Jupyter notebooks](#jupyter-notebooks)
 - [Find the functions you wrote](#find-the-functions-you-wrote)
@@ -24,6 +25,14 @@ What every file gets, whatever the language, is in [Writing and the workspace](w
 - **Choose Python** under Settings > Run, including conda and pyenv environments and the folder's own `.venv`. After a switch, selected code goes to the new environment and the previous prompt stays open. Choose the C and C++ compilers and flags here too.
 - **Terminals** sit in the same panel (Ctrl+\`), as many as you like, in the open folder, with colors and programs working as in the system's terminal.
 - Help > Check Environment… shows which compilers, Python packages and language servers this computer has, with the commands to install the rest.
+
+## Check assignment samples
+
+Click **Samples** beside Run in a Python, C or C++ file. Paste each test case from the assignment, click **Run all** and select a failed sample to compare the expected and actual results. After fixing the code, click **Rerun failed**.
+
+If the answer belongs in a file, supply an input file such as `data.in` and check the contents of `sum.txt` or just its existence. Each sample gets a fresh working folder. The bottom panel also lists other files the program created, changed or deleted.
+
+Try `sum_files.py` in the sandbox under **08 Running code**. See [Check an assignment with samples](../../manual/en/11-running-code.md#check-an-assignment-with-samples) to save a set beside the source file and adjust comparison rules.
 
 ## Completion, errors and definitions
 
