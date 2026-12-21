@@ -18,6 +18,8 @@ import { rolling, validRolling } from './rolling'
 import { field, validField } from './field'
 import { induction, validInduction } from './induction'
 import { standing, validStanding } from './standing'
+import { series, validSeries } from './series'
+import { secant, validSecant } from './secant'
 import { photoelectric, validPhotoelectric } from './photoelectric'
 
 export type { Kind }
@@ -33,6 +35,8 @@ const experiments = {
   field: flatExperiment(field, validField),
   induction: flatExperiment(induction, validInduction),
   standing: flatExperiment(standing, validStanding),
+  series: flatExperiment(series, validSeries),
+  secant: flatExperiment(secant, validSecant),
   photoelectric: flatExperiment(photoelectric, validPhotoelectric)
 }
 export type Setup = Pendulum | Circuit | Titration | (typeof experiments)[keyof typeof experiments]['setup']
