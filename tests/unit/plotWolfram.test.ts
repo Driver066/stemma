@@ -223,13 +223,19 @@ describe('what review found', () => {
     expect(wl('y = x^2')).toMatch(/Plot\[Evaluate\[x\^2\], \{x, /)
   })
 
-  it('keeps real roots in real graphs of a block with complex plots, and i apart in functions', () => {
+  it('keeps real roots in real graphs of a block with complex plots', () => {
     const mixed = wl('y = x^{1/3}\nw = z^2')
     expect(mixed).toContain('Plot[Evaluate[Surd[x, 3]]')
     expect(mixed).toContain('ComplexPlot[Evaluate[z^2]')
+  })
+
+  it('keeps a function parameter named i distinct from the imaginary unit', () => {
     const own = wl('f(i) = i^2\nw = f(z)')
     expect(own).not.toContain(':=')
     expect(own).toContain('(i$arg^2 /. i$arg -> z)')
+  })
+
+  it('preserves complex powers and the imaginary unit when inlining a function', () => {
     expect(wl('f(z) = z^{1/3} + i\nw = f(z)')).toContain('(z$arg^(1/3) + I /. z$arg -> z)')
   })
 
