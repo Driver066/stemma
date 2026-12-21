@@ -10,6 +10,7 @@ describe('coursework Java', () => {
     expect(src).toEqual({ packageName: 'org.lab', types: ['例', 'App', 'Demo'], publicType: '例', entries: ['App', 'Demo'] })
     expect(javaEntry(src, '例.java')).toBe('App')
     expect(javaEntry(javaSource('void main() {}'), 'Demo.java')).toBe('Demo')
+    expect(javaEntry(javaSource('void main() {}'), 'C:\\Temp\\StemmaDraft.java')).toBe('StemmaDraft')
     expect(javaRoot('课程 1/src/org/lab/例.java', src.packageName)).toBe('课程 1/src')
     expect(javaRoot('hw2/例.java', src.packageName)).toBe('hw2')
     expect(javaRoot('hw1/Main.java', '')).toBe('hw1')

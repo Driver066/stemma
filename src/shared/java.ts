@@ -65,7 +65,7 @@ export function javaRoot(file: string, packageName: string): string {
 }
 
 export function javaEntry(source: JavaSource, file: string): string {
-  return source.entries[0] ?? source.publicType ?? source.types[0] ?? file.split('/').pop()!.replace(/\.java$/i, '')
+  return source.entries[0] ?? source.publicType ?? source.types[0] ?? file.split(/[\\/]/).pop()!.replace(/\.java$/i, '')
 }
 
 /** javac expands @files in its VM. A UTF-8 @file avoids the Windows launcher's ANSI conversion. */

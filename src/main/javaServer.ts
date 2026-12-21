@@ -113,14 +113,15 @@ export function installJavaServer(settings: Settings, env: NodeJS.ProcessEnv, fe
 export class JavaDocuments {
   private roots = new Map<string, string>()
   private originals = new Map<string, string>()
-  private documents = new Map<string, string>()
+  private documents = new Map<string, { real: string; folder: string }>()
+  private nextRoot = 0
   constructor(private readonly work: string) {}
 
   folder(uri: string): string {
     if (!/\.stemma-java-\d+$/.test(uri)) return uri
     let dir = this.roots.get(uri)
     if (!dir) {
-      dir = path.join(this.work, 'sources', String(this.roots.size))
+      dir = path.join(this.work, 'sources', String(this.nextRoot++))
       mkdirSync(dir, { recursive: true })
       this.roots.set(uri, dir)
     }
@@ -137,12 +138,27 @@ export class JavaDocuments {
     mkdirSync(path.dirname(file), { recursive: true })
     writeFileSync(file, '', { flag: 'a' })
     const real = pathToFileURL(file).href
-    this.documents.set(uri, real)
+    this.documents.set(uri, { real, folder })
     this.originals.set(file, uri)
   }
 
   translate(uri: string): string {
-    return this.documents.get(uri) ?? uri
+    return this.documents.get(uri)?.real ?? uri
+  }
+
+  /** Release only a synthetic root, and only once its last open file has closed. */
+  close(uri: string): string | null {
+    const item = this.documents.get(uri)
+    if (!item) return null
+    this.documents.delete(uri)
+    this.originals.delete(fileURLToPath(item.real))
+    for (const other of this.documents.values()) if (other.folder === item.folder) return null
+    const dir = this.roots.get(item.folder)
+    if (!dir) return null
+    this.roots.delete(item.folder)
+    // IDs are monotonic so the next didOpen cannot reuse a directory being removed.
+    void fs.rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined)
+    return pathToFileURL(dir).href
   }
 
   restore(body: string): string {
@@ -158,7 +174,8 @@ export class JavaDocuments {
 
 export interface JavaSession {
   documents: JavaDocuments
-  folders: Set<string>
+  folders: Map<string, string>
+  nextFolder: number
   settings: object
   autoImport: boolean
   dispose(): void
@@ -190,7 +207,7 @@ export async function javaServer(settings: Settings, env: NodeJS.ProcessEnv, sta
     await fs.mkdir(configuration)
     await fs.copyFile(path.join(folder, config, 'config.ini'), path.join(configuration, 'config.ini'))
     const session: JavaSession = {
-      documents: new JavaDocuments(work), folders: new Set(), autoImport: settings.autoImport, dispose,
+      documents: new JavaDocuments(work), folders: new Map(), nextFolder: 1, autoImport: settings.autoImport, dispose,
       settings: { java: {
         project: { sourcePaths: ['.'], referencedLibraries: settings.javaClasspath.split(path.delimiter).filter(Boolean) },
         configuration: {
