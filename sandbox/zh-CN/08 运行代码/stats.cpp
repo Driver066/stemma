@@ -6,9 +6,19 @@
 int main() {
     std::cout << "先输入个数，再输入这些数：" << std::endl;
     int n = 0;
-    std::cin >> n;
-    std::vector<double> xs(n);
-    for (auto& x : xs) std::cin >> x;
+    if (!(std::cin >> n) || n <= 0) {
+        std::cerr << "请输入正整数作为样本个数。" << std::endl;
+        return 1;
+    }
+    std::vector<double> xs;
+    for (int i = 0; i < n; ++i) {
+        double x;
+        if (!(std::cin >> x)) {
+            std::cerr << "请按指定个数输入数字。" << std::endl;
+            return 1;
+        }
+        xs.push_back(x);
+    }
 
     double mean = 0;
     for (double x : xs) mean += x;

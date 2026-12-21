@@ -21,10 +21,9 @@ export interface OpenDocument {
   place?(): EditorPlace
   /**
    * What running the document would run: the whole file, or in a note the
-   * code block that holds the cursor, or with `codeLine` the block whose
-   * code starts on that line. Null if there is nothing to run.
+   * code block that holds the cursor. Null if there is nothing to run.
    */
-  runRequest(action: RunAction, codeLine?: number): RunRequest | null
+  runRequest(action: RunAction): RunRequest | null
   /**
    * Makes the change worked out from the editor's state and focuses the
    * editor. Nothing happens if the change is null.
@@ -289,12 +288,8 @@ export function revealInPanel(panelId: string, target: RevealTarget): void {
 }
 
 /** What running the document at `path` would run; see `OpenDocument.runRequest`. */
-export function runRequestOf(
-  path: string,
-  action: RunAction,
-  codeLine?: number
-): RunRequest | null {
-  return find(path)?.runRequest(action, codeLine) ?? null
+export function runRequestOf(path: string, action: RunAction): RunRequest | null {
+  return find(path)?.runRequest(action) ?? null
 }
 
 /**

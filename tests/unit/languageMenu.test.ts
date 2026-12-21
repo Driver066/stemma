@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { formatEntry } from '../../src/shared/formatting'
 import { createTranslator } from '../../src/shared/i18n'
-import { cppStandard, isNotebookAction, languageMenu, MENU_LANGUAGES, runLabels, withCppStandard } from '../../src/shared/languageMenu'
+import { compilerStandard, isNotebookAction, languageMenu, MENU_LANGUAGES, runLabels, withCompilerStandard } from '../../src/shared/languageMenu'
 import type { MenuInput, MenuSpec } from '../../src/shared/languageMenu'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 
@@ -29,7 +29,7 @@ describe('language menus', () => {
   it('is named after the language, and every item that inserts names an aid', () => {
     for (const language of MENU_LANGUAGES) {
       const menu = languageMenu(input({ context: { language, mode: 'live' } }))
-      expect(menu?.label).toBe({ python: 'Python', cpp: 'C++', markdown: 'Markdown', latex: 'LaTeX', notebook: 'Jupyter' }[language])
+      expect(menu?.label).toBe({ python: 'Python', c: 'C', cpp: 'C++', markdown: 'Markdown', latex: 'LaTeX', notebook: 'Jupyter' }[language])
       for (const item of items(menu?.items ?? [])) {
         if (item.command.startsWith('lang:insert:')) {
           expect(formatEntry(item.command.slice('lang:insert:'.length)), item.command).toBeDefined()
@@ -60,6 +60,33 @@ describe('language menus', () => {
     expect(items(note?.items ?? []).find((item) => item.command === 'lang:mode:source')?.checked).toBe(true)
     const cpp = languageMenu(input({ context: { language: 'cpp', mode: null } }))
     expect(items(cpp?.items ?? []).find((item) => item.command === 'lang:std:c++17')?.checked).toBe(true)
+  })
+
+  it('keeps C standards, snippets and documentation separate from C++', () => {
+    const settings = { ...DEFAULT_SETTINGS, cFlags: '-Wall -std=c11', cppFlags: '-std=c++20' }
+    const c = items(languageMenu(input({ context: { language: 'c', mode: null }, settings }))!.items)
+    const cpp = items(languageMenu(input({ context: { language: 'cpp', mode: null }, settings }))!.items)
+    expect(c.filter((entry) => entry.type === 'radio').map((entry) => entry.label)).toEqual(['C99', 'C11', 'C17', 'C23'])
+    expect(c.find((entry) => entry.checked)?.command).toBe('lang:std:c11')
+    expect(cpp.find((entry) => entry.checked)?.command).toBe('lang:std:c++20')
+    expect(c.find((entry) => entry.command === 'docs-open')?.label).toBe('C 参考')
+    expect(cpp.find((entry) => entry.command === 'docs-open')?.label).toBe('C++ 参考')
+    const commands = c.map((entry) => entry.command)
+    expect(commands).toEqual(expect.arrayContaining([
+      'lang:insert:c.program', 'lang:insert:c.readInt', 'lang:insert:c.printInt', 'lang:insert:c.arrayPointer',
+      'lang:open-url:https://en.cppreference.com/w/c/header', 'lang:open-url:https://en.cppreference.com/w/c/io'
+    ]))
+    expect(c.some((entry) => entry.command.includes('/w/cpp/') || entry.label.includes('C++'))).toBe(false)
+    expect(cpp.some((entry) => entry.command.startsWith('lang:insert:c.'))).toBe(false)
+    expect(runLabels('c')).toEqual(runLabels('cpp'))
+  })
+
+  it.each(['c', 'cpp'] as const)('offers a debug build rather than sanitizers on Windows for %s', (language) => {
+    const choices = (platform: string) => items(languageMenu(input({ context: { language, mode: null }, platform }))!.items)
+    const windows = choices('win32')
+    expect(windows.find((entry) => entry.command === 'lang:run-debug')?.label).toContain('-g -O0')
+    expect(windows.some((entry) => entry.command === 'lang:run-sanitize' || entry.label.includes('Sanitizer'))).toBe(false)
+    expect(choices('linux').find((entry) => entry.command === 'lang:run-sanitize')?.label).toContain('Sanitizer')
   })
 
   it('offers mode changes and exports without editing commands while reading', () => {
@@ -136,11 +163,13 @@ describe('language menus', () => {
   })
 })
 
-describe('C++ standards', () => {
+describe('C and C++ standards', () => {
   it('reads and replaces the standard in the options', () => {
-    expect(cppStandard('-std=c++17 -O2 -Wall')).toBe('c++17')
-    expect(withCppStandard('-std=c++17 -O2 -Wall', 'c++20')).toBe('-std=c++20 -O2 -Wall')
-    expect(withCppStandard('-O2', 'c++23')).toBe('-std=c++23 -O2')
-    expect(cppStandard('-O2')).toBeNull()
+    expect(compilerStandard('-std=c++17 -O2 -Wall')).toBe('c++17')
+    expect(withCompilerStandard('-std=c++17 -O2 -Wall', 'c++20')).toBe('-std=c++20 -O2 -Wall')
+    expect(withCompilerStandard('-O2', 'c++23')).toBe('-std=c++23 -O2')
+    expect(compilerStandard('-O2')).toBeNull()
+    expect(compilerStandard('-std=c99 -std=c17')).toBe('c17')
+    expect(withCompilerStandard('-I"my headers" -std=gnu11 -Wall', 'c17')).toBe('-I"my headers" -std=c17 -Wall')
   })
 })

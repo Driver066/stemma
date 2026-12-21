@@ -1,7 +1,7 @@
 import { toggleComment } from '@codemirror/commands'
 import type { EditorState, Transaction, TransactionSpec } from '@codemirror/state'
 import { useSyncExternalStore } from 'react'
-import { cppStandard, isNotebookAction, withCppStandard } from '../../shared/languageMenu'
+import { COMPILER_STANDARDS, compilerStandard, isNotebookAction, withCompilerStandard } from '../../shared/languageMenu'
 import type { MenuLanguage } from '../../shared/languageMenu'
 import { baseName, parentDir, splitExtension } from '../../shared/paths'
 import { EDITING_MODES } from '../../shared/settings'
@@ -34,6 +34,7 @@ import { showPanel } from './run/runs'
 import { getSettings, updateSettings } from './settings'
 import {
   cursorLine,
+  getTerminals,
   newTerminal,
   selectTerminal,
   terminalAlive,
@@ -57,6 +58,8 @@ export interface CommandTarget {
 export function menuLanguageOf(path: string | null): MenuLanguage | null {
   if (path === null) return null
   if (/\.ipynb$/i.test(path)) return 'notebook'
+  // C and C++ share syntax support, but have separate standards, snippets and references.
+  if (isC(path)) return 'c'
   const kind = fileKind(path)
   return kind === 'text' ? null : kind
 }
@@ -76,8 +79,8 @@ export function program(word: string): string {
   return isWindows && quoted !== word ? `& ${quoted}` : quoted
 }
 
-function python(): string {
-  return program(getSettings().pythonPath.trim() || (isWindows ? 'python' : 'python3'))
+function python(pythonPath = getSettings().pythonPath.trim()): string {
+  return program(pythonPath || (isWindows ? 'python' : 'python3'))
 }
 
 const isC = (path: string): boolean => /\.c$/i.test(path)
@@ -173,8 +176,6 @@ const COMMAND_KEY = 'stemma.runCommand:'
 
 /** The terminal that runs files, kept for the next run. */
 let runTerminal: number | null = null
-/** The terminal with the Python prompt that selections are sent to. */
-let replTerminal: number | null = null
 
 function absoluteDir(root: string, path: string): string {
   const dir = parentDir(path)
@@ -219,28 +220,28 @@ const atPythonPrompt = (id: number): boolean => /^(>>>|\.\.\.)/.test(cursorLine(
  * Shows the terminal with a Python prompt, starting Python if needed.
  * Resolves to its id, or null if no Python prompt came up.
  */
-async function pythonPrompt(path: string): Promise<number | null> {
-  let id: number | null
-  if (terminalAlive(replTerminal)) {
-    id = replTerminal
+async function pythonPrompt(root: string, path: string, pythonPath: string): Promise<number | null> {
+  // Keep other interpreters' prompts open, with their variables, for switching back.
+  const tab = getTerminals().tabs.find(
+    (tab) => tab.exitCode === null && tab.repl?.root === root && tab.repl.pythonPath === pythonPath
+  )
+  const id = tab ? tab.id : await newTerminal(parentDir(path), { root, pythonPath })
+  if (id === null) return null
+  if (tab) {
     selectTerminal(id)
     showPanel('terminal')
     // Python may have been left with exit(), which leaves the shell.
     if (atPythonPrompt(id)) return id
-  } else {
-    id = replTerminal = await newTerminal(parentDir(path))
-    if (id === null) return null
   }
-  const terminal = id
-  typeInto(terminal, `${python()}\r`)
+  typeInto(id, `${python(pythonPath)}\r`)
   // Code sent anywhere else than to Python would go to the shell.
-  if (await waitFor(() => atPythonPrompt(terminal), 8000)) return terminal
+  if (await waitFor(() => atPythonPrompt(id), 8000)) return id
   notices.publish(t('langMenu.python.noPrompt'))
   return null
 }
 
-/** Sends the selected code, or the line at the cursor, to the Python prompt. */
-async function runSelection(path: string): Promise<void> {
+/** The selected code, or the line at the cursor, for the Python prompt. */
+function selectedPython(path: string): string {
   let code = ''
   editDocument(path, (state) => {
     const { from, to } = state.selection.main
@@ -250,13 +251,16 @@ async function runSelection(path: string): Promise<void> {
   // Common indentation is taken away, as Python wants a statement at the start of the line.
   const lines = code.split('\n')
   const indent = Math.min(...lines.filter((line) => line.trim()).map((line) => /^[ \t]*/.exec(line)?.[0].length ?? 0))
-  code = lines.map((line) => line.slice(Number.isFinite(indent) ? indent : 0)).join('\n').replace(/\s+$/, '')
-  if (!code.trim()) return
-  // Code goes to Python in the order it was sent, also while Python is
-  // still starting for the code sent before.
+  return lines.map((line) => line.slice(Number.isFinite(indent) ? indent : 0)).join('\n').replace(/\s+$/, '')
+}
+
+/** Queue prompt requests in order, keeping the interpreter selected at the time of each command. */
+async function openPythonPrompt(root: string | null, path: string, code?: string): Promise<void> {
+  if (!root || code === '') return
+  const pythonPath = getSettings().pythonPath.trim()
   const send = pythonQueue.then(async () => {
-    const id = await pythonPrompt(path)
-    if (id !== null) sendToPython(id, code)
+    const id = await pythonPrompt(root, path, pythonPath)
+    if (id !== null && code !== undefined) sendToPython(id, code)
   })
   pythonQueue = send.catch(() => undefined)
   await send
@@ -507,8 +511,9 @@ async function lookUpDocs(path: string, language: MenuLanguage): Promise<void> {
     case 'python':
       lookUpName(nameAtCursor(path, 'python'), 'python', documentText(path) ?? '')
       return
+    case 'c':
     case 'cpp':
-      lookUpOffline(nameAtCursor(path, 'cpp'), isC(path) ? 'c' : 'cpp')
+      lookUpOffline(nameAtCursor(path, 'cpp'), language)
       return
     case 'latex': {
       const name = nameAtCursor(path, 'latex')
@@ -533,17 +538,14 @@ async function texdoc(name: string): Promise<void> {
   if (!opened) openUrl(`https://texdoc.org/serve/${encodeURIComponent(name)}/0`)
 }
 
-function openDocs(language: MenuLanguage, path?: string): void {
+function openDocs(language: MenuLanguage): void {
   // Python, C and C++ have their documentation offline; Markdown and LaTeX on the web.
   if (language === 'python' || language === 'notebook') return openOffline({ language: 'python' })
-  if (language === 'cpp') return openOffline({ language: path && isC(path) ? 'c' : 'cpp' })
+  if (language === 'cpp' || language === 'c') return openOffline({ language })
   openUrl(
     {
-      python: 'https://docs.python.org/3/',
-      cpp: 'https://en.cppreference.com/w/cpp',
       markdown: 'https://help.obsidian.md/Editing+and+formatting/Basic+formatting+syntax',
-      latex: 'https://www.overleaf.com/learn',
-      notebook: 'https://docs.python.org/3/'
+      latex: 'https://www.overleaf.com/learn'
     }[language]
   )
 }
@@ -573,8 +575,10 @@ async function run(command: string, target: CommandTarget): Promise<void> {
       toasts.publish(argument ? t('langMenu.python.chosen', { python: argument }) : t('langMenu.python.autoChosen'))
       return
     case 'std': {
-      const flags = getSettings().cppFlags
-      if (cppStandard(flags) !== argument) await updateSettings({ cppFlags: withCppStandard(flags, argument) })
+      if ((language !== 'c' && language !== 'cpp') || !COMPILER_STANDARDS[language].includes(argument)) return
+      const key = language === 'c' ? 'cFlags' : 'cppFlags'
+      const flags = getSettings()[key]
+      if (compilerStandard(flags) !== argument) await updateSettings({ [key]: withCompilerStandard(flags, argument) })
       return
     }
     case 'toggle-format-bar':
@@ -627,7 +631,7 @@ async function run(command: string, target: CommandTarget): Promise<void> {
       return
     }
     case 'format':
-      if (language === 'python' || language === 'cpp') await formatFile(path, language)
+      if (language === 'python' || language === 'cpp' || language === 'c') await formatFile(path, language === 'c' ? 'cpp' : language)
       return
     case 'run-terminal': {
       const commandLine = defaultCommand(path)
@@ -655,10 +659,10 @@ async function run(command: string, target: CommandTarget): Promise<void> {
       await runInTerminal(target, path, `${python()} -m pytest ${quote(baseName(path))}`)
       return
     case 'run-selection':
-      await runSelection(path)
+      await openPythonPrompt(target.root, path, selectedPython(path))
       return
     case 'python-repl':
-      await pythonPrompt(path)
+      await openPythonPrompt(target.root, path)
       return
     case 'pip-install':
       setPrompt({
@@ -668,12 +672,11 @@ async function run(command: string, target: CommandTarget): Promise<void> {
         submit: (line) => void runInTerminal(target, path, line)
       })
       return
+    case 'run-debug':
+      await runInTerminal(target, path, compileAndRun(path, '-g -O0'))
+      return
     case 'run-sanitize':
-      await runInTerminal(
-        target,
-        path,
-        compileAndRun(path, isWindows ? '-g -O0' : '-g -O0 -fsanitize=address,undefined -fno-omit-frame-pointer')
-      )
+      await runInTerminal(target, path, compileAndRun(path, '-g -O0 -fsanitize=address,undefined -fno-omit-frame-pointer'))
       return
     case 'switch-header':
       await switchHeader(path)
@@ -690,7 +693,7 @@ async function run(command: string, target: CommandTarget): Promise<void> {
       await lookUpDocs(path, language)
       return
     case 'docs-open':
-      openDocs(language, path)
+      openDocs(language)
       return
   }
 }

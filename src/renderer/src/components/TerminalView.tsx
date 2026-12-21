@@ -2,6 +2,20 @@ import { Plus, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { t, useLocale } from '../i18n'
 import { attachTerminal, closeTerminal, fitTerminal, newTerminal, selectTerminal, useTerminals } from '../terminal/terminals'
+import type { TerminalTab } from '../terminal/terminals'
+
+/** Keep long interpreter paths in the tooltip. For a virtual environment show its folder. */
+function tabName(tab: TerminalTab): string {
+  if (!tab.repl) return tab.title
+  const path = tab.repl.pythonPath
+  if (!path) return 'Python'
+  const parts = path.split(/[\\/]/)
+  const folder = parts.at(-3)
+  const name = folder && /^(bin|Scripts)$/i.test(parts.at(-2) ?? '') && !/^(usr|local)$/i.test(folder)
+    ? folder
+    : parts.at(-1)
+  return `Python · ${name}`
+}
 
 /** The terminals as tabs in the panel's header, with a button for a new one. */
 export function TerminalTabs() {
@@ -11,8 +25,14 @@ export function TerminalTabs() {
     <div className="terminal-tabs" role="tablist" aria-label={t('terminal.title')}>
       {tabs.map((tab, index) => (
         <span key={tab.id} className="terminal-tab" data-active={tab.id === active} data-exited={tab.exitCode !== null}>
-          <button type="button" role="tab" aria-selected={tab.id === active} onClick={() => selectTerminal(tab.id)}>
-            {tabs.length > 1 ? `${tab.title} ${index + 1}` : tab.title}
+          <button
+            type="button"
+            role="tab"
+            title={tab.repl ? tab.repl.pythonPath || t('langMenu.python.auto') : undefined}
+            aria-selected={tab.id === active}
+            onClick={() => selectTerminal(tab.id)}
+          >
+            {tabName(tab)}{tabs.length > 1 ? ` ${index + 1}` : ''}
           </button>
           <button
             type="button"

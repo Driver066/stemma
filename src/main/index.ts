@@ -1195,7 +1195,11 @@ function registerIpc(): void {
         notFound: (language, command) =>
           t('run.notFound', { command, language: LANGUAGE_NAMES[language] }),
         compiling: t('run.compiling'),
-        checkPassed: t('run.checkPassed'),
+        checkPassed: t(valid.language === 'c' || valid.language === 'cpp' ? 'run.syntaxPassed' : 'run.checkPassed'),
+        missingDefinition: t('run.missingDefinition', {
+          language: LANGUAGE_NAMES[valid.language],
+          command: t('langMenu.runWithCommand')
+        }),
         tooMuchOutput: t('run.tooMuchOutput'),
         failedToStart: (message) => t('run.failedToStart', { message })
       },
