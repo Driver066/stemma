@@ -1,3 +1,4 @@
+import { measureTransform } from './transform'
 import { measureCollision } from './collision'
 import { measureIncline } from './incline'
 import { measureRc } from './rc'
@@ -22,6 +23,7 @@ export function numberText(value: number | null): string {
 
 export function measurements(s: Setup, t: Translate) {
   switch (s.kind) {
+    case 'transform': return measureTransform(s, t)
     case 'collision': return measureCollision(s, t)
     case 'incline': return measureIncline(s, t)
     case 'rc': return measureRc(s, t)

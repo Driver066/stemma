@@ -134,6 +134,7 @@ describe('values put into math for SymPy', () => {
 describe('working out with SymPy what numbers cannot', () => {
   afterAll(() => stopSymbolic())
   const settings = { ...DEFAULT_SETTINGS, pythonPath: sympyPython() }
+  // The first request includes starting Python and importing SymPy.
   it('checks known symbolic values from a calculator without solving for a variable', async () => {
     for (const input of ['\\gcd\\left(12,18\\right) = 6', '\\binom{5}{2} = 10', '17 \\bmod 5 = 2']) {
       const check = planEquality(input)
@@ -144,7 +145,7 @@ describe('working out with SymPy what numbers cannot', () => {
     expect(planEquality('\\binom{5}{2} = x')).toBeNull()
     expect(planEquality('\\binom{5}{2} = 10\\,\\mathrm{kg}')).toBeNull()
     expect(planEquality('\\binom{5}{2} > 10')).toBeNull()
-  })
+  }, 60_000)
 
   it('does not return complex infinity or NaN for an undefined arithmetic operation', async () => {
     for (const input of ['1/0', '0/0', '\\frac{1}{2-2}', '\\ln(0)']) {

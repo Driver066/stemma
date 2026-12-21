@@ -2033,6 +2033,7 @@ function buildMenu(): Menu {
             { label: t('menu.symbolic.definite'), click: () => sendMenuCommand('symbolic-definite') },
             { label: t('menu.symbolic.series'), click: () => sendMenuCommand('symbolic-series') },
             { label: t('menu.symbolic.solve'), click: () => sendMenuCommand('symbolic-solve') },
+            { label: t('menu.symbolic.analyze'), click: () => sendMenuCommand('symbolic-analyze') },
             { type: 'separator' },
             {
               label: t('menu.symbolic.matrix'),
