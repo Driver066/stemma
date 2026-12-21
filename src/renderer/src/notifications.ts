@@ -15,17 +15,59 @@ export interface Message {
   text: string
   kind: Kind
   count: number
-  visible: boolean
+  time: number
 }
 
-export function addMessage(previous: Message[], id: number, kind: Kind, text: string): Message[] {
-  const same = previous.find((item) => item.kind === kind && item.text === text && (item.visible || item === previous[0]))
-  const latest = { id: same?.id ?? id, text, kind, count: (same?.count ?? 0) + 1, visible: kind !== 'inline' }
-  const items = [latest, ...previous.filter((item) => item !== same)]
-  // Never bump an unresolved failure out of the stack for a transient message.
-  const visible = items.filter((item) => item.visible)
-  const keep = [...visible.filter((item) => item.kind === 'alert'), ...visible.filter((item) => item.kind !== 'alert')].slice(0, 3)
-  const history = items.filter((item) => !keep.includes(item)).slice(0, 30 - keep.length)
-  return items.filter((item) => history.includes(item) || keep.includes(item))
-    .map((item) => item.visible && !keep.includes(item) ? { ...item, visible: false } : item)
+export interface NotificationState {
+  cards: Message[]
+  history: Message[]
+}
+
+export const emptyNotifications: NotificationState = { cards: [], history: [] }
+
+function same(a: Message, b: Message): boolean {
+  return a.kind === b.kind && a.text === b.text
+}
+
+/** Newest first. Keep the newest timestamp and id when two rows become neighbors. */
+function adjacentRows(items: Message[]): Message[] {
+  const rows: Message[] = []
+  for (const item of items) {
+    const last = rows.at(-1)
+    if (last && same(last, item)) rows[rows.length - 1] = { ...last, count: last.count + item.count }
+    else rows.push(item)
+  }
+  return rows
+}
+
+/** Each delivery contributes exactly one to history, independently of its card's lifetime. */
+export function addMessage(state: NotificationState, event: Omit<Message, 'count'>, reading: boolean): NotificationState {
+  const next = { ...event, count: 1 }
+  let cards = state.cards
+  if (event.kind === 'alert' || (!reading && event.kind !== 'inline')) {
+    const match = cards.find((card) => same(card, next))
+    const card = match ? { ...next, count: match.count + 1 } : next
+    cards = [card, ...cards.filter((item) => item !== match)]
+    // Preserve pending alerts before transient cards, in arrival order.
+    const overflow = cards.findLast((item) => item.kind !== 'alert') ?? cards.at(-1)
+    if (cards.length > 3) cards = cards.filter((item) => item !== overflow)
+  }
+  const history = adjacentRows([next, ...state.history])
+  if (history.length > 30) {
+    const index = history.findLastIndex((row) => !cards.some((card) => card.id === row.id))
+    history.splice(index, 1)
+  }
+  return { cards, history }
+}
+
+export function removeMessage(state: NotificationState, id: number): NotificationState {
+  return {
+    cards: state.cards.filter((item) => item.id !== id),
+    history: adjacentRows(state.history.filter((item) => item.id !== id))
+  }
+}
+
+export function clearHistory(state: NotificationState): NotificationState {
+  const cards = state.cards.filter((card) => card.kind === 'alert')
+  return { cards, history: state.history.filter((row) => cards.some((card) => card.id === row.id)) }
 }

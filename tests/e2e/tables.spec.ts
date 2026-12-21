@@ -768,7 +768,10 @@ test('pairs quotes in a cell as in the rest of the note', async () => {
   await page.keyboard.type(' $f$')
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.type("''")
-  await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| 时间 | 3 "s "" $f\'\'$ |')
+  await expect(active().locator('.cm-content')).toHaveText(`3 "s "" $f''$`)
+  // On Windows, opening the old file repeatedly can overlap autosave's replacement.
+  await expect(panel()).toHaveAttribute('data-save-state', 'saved', { timeout: 15_000 })
+  expect(await readFile('note.md')).toContain(`| 时间 | 3 "s "" $f''$ |`)
   await page.evaluate(() => window.stemma.settings.update({ pairQuotes: false }))
   await page.keyboard.press('Escape')
 })

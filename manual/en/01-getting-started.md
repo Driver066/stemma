@@ -54,7 +54,9 @@ The strip at the bottom of the window. On the left, Manual, the [timers](24-time
 
 Click the bell at the right end of the status bar to review the last 30 notifications in this window, including hints beside formulas. A dot marks new messages. The list lasts until you switch folders or close the window.
 
-- Confirmations at the bottom right stay for three seconds and reminders for five. Rest the pointer on one to read it. Moving away starts the full time again. Repeats show a count such as ×2.
+- Confirmations at the bottom right stay for three seconds and reminders for five. Rest the pointer on one to read it. Moving away starts the full time again. A repeat while the card is visible adds one to its count and restarts the timer. Once the card disappears, the next one starts at one with no count shown.
+- Only adjacent matching entries combine in the list. If “Draft cleared” appears twice, then five more times after the card disappears, the list shows ×7 unless another message came between them. Each row shows the latest occurrence in local time, with the date for earlier days.
+- Click × on a row to remove that entry alone. Clear history keeps alerts that still need attention.
 - Press Esc while writing to dismiss a message. A completion list or dialog gets Esc first. A hint beside a formula also disappears when you type or move the cursor.
 - If saving fails or the file changes on disk, the message stays in its editor. After dismissing it with ×, click the red save status to bring the actions back. Dismissing it preserves your edits.
 

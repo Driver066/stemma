@@ -1,14 +1,30 @@
 import { Bell, CheckCircle2, CircleAlert, Info, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { t } from '../i18n'
-import { addMessage, alerts, computing, inlineMessages, notices, resetNotifications, toasts } from '../notifications'
+import { getLocale, t } from '../i18n'
+import {
+  addMessage, alerts, clearHistory, computing, emptyNotifications, inlineMessages,
+  notices, removeMessage, resetNotifications, toasts
+} from '../notifications'
 import type { Kind, Message } from '../notifications'
 
-function MessageText({ item }: { item: Message }) {
+function MessageTime({ time }: { time: number }) {
+  const date = new Date(time)
+  const today = date.toDateString() === new Date().toDateString()
+  const locale = getLocale()
+  const label = date.toLocaleString(locale, {
+    dateStyle: today ? undefined : 'short', timeStyle: 'medium', hourCycle: 'h23'
+  })
+  return <time dateTime={date.toISOString()} title={date.toLocaleString(locale)}>{label}</time>
+}
+
+function MessageText({ item, showTime }: { item: Message; showTime?: boolean }) {
   const Icon = item.kind === 'toast' ? CheckCircle2 : item.kind === 'alert' ? CircleAlert : Info
   return <>
     <Icon size={16} aria-hidden="true" />
-    <span>{item.text}{item.count > 1 && <strong> (×{item.count})</strong>}</span>
+    <span>
+      {item.text}{item.count > 1 && <strong> (×{item.count})</strong>}
+      {showTime && <MessageTime time={item.time} />}
+    </span>
   </>
 }
 
@@ -41,7 +57,7 @@ function Card({ item, dismiss }: { item: Message; dismiss: (id: number) => void 
 }
 
 export function Notifications() {
-  const [items, setItems] = useState<Message[]>([])
+  const [{ cards, history: rows }, setItems] = useState(emptyNotifications)
   const [open, setOpen] = useState(false)
   const [unread, setUnread] = useState(false)
   const [jobs, setJobs] = useState(0)
@@ -49,17 +65,13 @@ export function Notifications() {
   const history = useRef<HTMLDivElement>(null)
   const sequence = useRef(0)
   const dismiss = useCallback((id: number) => {
-    setItems((list) => list.map((item) => item.id === id ? { ...item, visible: false } : item))
+    setItems((state) => ({ ...state, cards: state.cards.filter((item) => item.id !== id) }))
   }, [])
   useEffect(() => {
     const receive = (kind: Kind) => (text: string): void => {
-      const id = ++sequence.current
+      const event = { id: ++sequence.current, kind, text, time: Date.now() }
       const reading = !!history.current
-      setItems((list) => {
-        const messages = addMessage(list, id, kind, text)
-        if (reading && kind !== 'alert') messages[0].visible = false
-        return messages
-      })
+      setItems((state) => addMessage(state, event, reading))
       setUnread(!reading)
     }
     const stops = [
@@ -67,14 +79,14 @@ export function Notifications() {
       alerts.subscribe(receive('alert')), inlineMessages.subscribe(receive('inline')),
       computing.subscribe((delta) => setJobs((count) => count + delta)),
       resetNotifications.subscribe(() => {
-        setItems([])
+        setItems(emptyNotifications)
         setUnread(false)
         setOpen(false)
       })
     ]
     return () => stops.forEach((stop) => stop())
   }, [])
-  const latest = items.find((item) => item.visible)
+  const latest = cards[0]
   useEffect(() => {
     if (!latest && !open) return
     const escape = (event: KeyboardEvent): void => {
@@ -101,13 +113,13 @@ export function Notifications() {
       document.removeEventListener('focusin', outside)
     }
   }, [open])
-  const warning = items.some((item) => item.kind === 'alert' && item.visible)
+  const warning = cards.some((item) => item.kind === 'alert')
   return <>
     {jobs > 0 && <span className="status-computing" role="status">{t('symbolic.working')}</span>}
     <button type="button" className="status-bell" ref={bell} data-unread={unread} data-warning={warning}
       title={t('notifications.title')} aria-label={t('notifications.title')} aria-expanded={open}
       onClick={() => {
-        if (!open) setItems((list) => list.map((item) => item.kind === 'alert' ? item : { ...item, visible: false }))
+        if (!open) setItems((state) => ({ ...state, cards: state.cards.filter((card) => card.kind === 'alert') }))
         setOpen(!open)
         setUnread(false)
       }}>
@@ -116,21 +128,20 @@ export function Notifications() {
     {open ? (
       <div className="notification-history" role="region" aria-label={t('notifications.title')} ref={history}>
         <header>{t('notifications.title')}
-          <button type="button" disabled={!items.some((item) => item.kind !== 'alert' || !item.visible)}
-            onClick={() => setItems((list) => list.filter((item) => item.kind === 'alert' && item.visible))}>
+          <button type="button" disabled={rows.length === cards.length} onClick={() => setItems(clearHistory)}>
             {t('notifications.clear')}
           </button>
         </header>
-        {!items.length && <p>{t('notifications.empty')}</p>}
-        {items.map((item) => <div key={item.id} data-kind={item.kind}>
-          <MessageText item={item} />
-          {item.visible && item.kind === 'alert' && <button type="button" aria-label={t('app.dismiss')}
-            onClick={() => dismiss(item.id)}><X size={15} /></button>}
+        {!rows.length && <p>{t('notifications.empty')}</p>}
+        {rows.map((item) => <div key={item.id} data-kind={item.kind}>
+          <MessageText item={item} showTime />
+          <button type="button" aria-label={t('notifications.remove', { message: item.text })}
+            onClick={() => setItems((state) => removeMessage(state, item.id))}><X size={15} /></button>
         </div>)}
       </div>
     ) : (
       <div className="notification-stack">
-        {items.filter((item) => item.visible).map((item) => <Card key={item.id} item={item} dismiss={dismiss} />)}
+        {cards.map((item) => <Card key={item.kind + ':' + item.text} item={item} dismiss={dismiss} />)}
       </div>
     )}
   </>
