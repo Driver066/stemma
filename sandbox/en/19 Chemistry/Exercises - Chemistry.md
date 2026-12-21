@@ -43,7 +43,7 @@ $\ce{Fe^3+ -> Fe^2+}$
 ## Structures
 
 > [!exercise] Structures in a note %%opened Structures.md%%
-> Open [[Structures]]: aspirin, caffeine and a reaction are drawn in the note, and each line of a SMILES code block has a picture.
+> Open [[Structures]] and find the SN2 example drawn in ChemDraw. Count the lone pairs on oxygen and trace both arrows. Click Edit to check your answer against the drawing in the editor.
 
 > [!exercise] Open a ChemDraw file %%opened Caffeine.cdxml%%
 > Click [[Caffeine.cdxml]]: ChemDraw files open in the structure editor too, and are saved as ChemDraw files.
