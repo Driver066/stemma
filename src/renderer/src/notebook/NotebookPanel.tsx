@@ -39,6 +39,8 @@ import { bindNotebook } from './commands'
 import type { CellKeys } from './CellEditor'
 import { drawStructures, renderMarkdown } from './markdown'
 import { Outputs } from './outputs'
+import { beginExecution, outputWarnings, savedRuns } from './outputStatus'
+import type { CellRun } from './outputStatus'
 import { reportProblems } from '../problems/store'
 import { getSettings, subscribeSettings } from '../settings'
 import { notebookSpelling } from '../spell/notebook'
@@ -164,8 +166,10 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const sessionRef = useRef(newSession())
   const kernel = useRef({ started: false, ready: false, pending: [] as { exec: string; code: string }[] }).current
   // Which cell each execution belongs to, and the executions whose outputs are cleared at the next output.
-  const execs = useRef(new Map<string, string>()).current
+  const execs = useRef(new Map<string, CellRun & { cell: string }>()).current
   const latestExec = useRef(new Map<string, string>()).current
+  // Execution history belongs to this tab. Never add it to the saved notebook.
+  const lastRuns = useRef(new Map<string, CellRun>())
   const clearOnNext = useRef(new Set<string>()).current
   const deleted = useRef<{ cell: NotebookCell; index: number }[]>([])
   // Keep only consecutive insertions. Other structural edits invalidate their positions.
@@ -232,6 +236,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   /** Shows a notebook read from disk. */
   const show = (notebook: Notebook): void => {
     resetInsertions()
+    deleted.current = []
+    lastRuns.current = savedRuns(notebook.cells)
     notebookRef.current = notebook
     cellsRef.current = notebook.cells
     setCells(notebook.cells)
@@ -354,9 +360,48 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     setInputRequest((request) => (request?.cell === cell ? null : request))
   }, [])
 
+  /** A stopped or failed kernel won't send a completion for its remaining requests. */
+  const discardRequests = (): void => {
+    kernel.pending.length = 0
+    execs.clear()
+    latestExec.clear()
+    clearOnNext.clear()
+    setRunning({})
+    setInputRequest(null)
+  }
+
+  const execute = async (exec: string, code: string): Promise<void> => {
+    try {
+      if (await window.stemma.kernel.execute(sessionRef.current, exec, code)) return
+    } catch (error) {
+      if (execs.has(exec)) setFailure(describeError(error))
+    }
+    const run = execs.get(exec)
+    if (run && latestExec.get(run.cell) === exec) {
+      execs.delete(exec)
+      latestExec.delete(run.cell)
+      finishRun(run.cell)
+    }
+  }
+
   useEffect(() => {
     const onEvent = (event: KernelEvent): void => {
       if (event.session !== sessionRef.current) return
+      if ('id' in event && event.id) {
+        const run = execs.get(event.id)
+        if (!run || latestExec.get(run.cell) !== event.id) return
+        const first = beginExecution(lastRuns.current, run, event)
+        if (first) {
+          changeCell(run.cell, (value) => ({
+            ...value,
+            outputs: [],
+            execution_count: event.type === 'count' ? event.count : null
+          }))
+          setRunning((state) => ({ ...state, [run.cell]: 'running' }))
+        } else if (event.type === 'count') {
+          changeCell(run.cell, (value) => ({ ...value, execution_count: event.count }))
+        }
+      }
       switch (event.type) {
         case 'started':
           kernel.ready = true
@@ -364,22 +409,15 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           setFailure(null)
           // The kernel says nothing about its state until it runs something.
           setKernelState((state) => (state === 'starting' ? 'idle' : state))
-          for (const { exec, code } of kernel.pending.splice(0)) void window.stemma.kernel.execute(sessionRef.current, exec, code)
+          for (const { exec, code } of kernel.pending.splice(0)) void execute(exec, code)
           break
         case 'status':
           setKernelState(event.state)
           break
-        case 'count': {
-          const cell = execs.get(event.id)
-          if (!cell || latestExec.get(cell) !== event.id) break
-          changeCell(cell, (value) => ({ ...value, execution_count: event.count }))
-          setRunning((state) => ({ ...state, [cell]: 'running' }))
-          break
-        }
         case 'output':
         case 'update':
         case 'clear': {
-          const cell = execs.get(event.id)
+          const cell = execs.get(event.id)?.cell
           if (event.type === 'update') {
             const displayId = event.output.display_id
             changeCells((list) =>
@@ -410,18 +448,22 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           break
         }
         case 'input': {
-          const cell = (event.id && execs.get(event.id)) || Object.keys(runningRef.current)[0]
+          const cell = (event.id && execs.get(event.id)?.cell) || Object.keys(runningRef.current)[0]
           if (cell) setInputRequest({ cell, prompt: event.prompt, password: event.password })
           break
         }
         case 'done': {
-          const cell = execs.get(event.id)
+          const cell = execs.get(event.id)?.cell
           clearOnNext.delete(event.id)
           // A thread the cell started can still print after it is done, so
           // the cell's latest run keeps its output until the cell runs again.
           if (cell && latestExec.get(cell) === event.id) {
             finishRun(cell)
             if (event.status === 'ok') markRanWell(cell)
+            if (event.status === 'aborted') {
+              execs.delete(event.id)
+              latestExec.delete(cell)
+            }
           } else execs.delete(event.id)
           break
         }
@@ -431,11 +473,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         case 'exit':
           kernel.started = false
           kernel.ready = false
-          kernel.pending.length = 0
-          execs.clear()
-          clearOnNext.clear()
-          setRunning({})
-          setInputRequest(null)
+          discardRequests()
           setKernelState((state) => (state === 'starting' ? 'off' : 'dead'))
           break
       }
@@ -456,15 +494,18 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     kernel.ready = false
     setFailure(null)
     setKernelState('starting')
+    const session = sessionRef.current
     void window.stemma.kernel
       .start({
-        session: sessionRef.current,
+        session,
         path: currentPath(),
         kernelName: notebookRef.current ? kernelNameOf(notebookRef.current) : '',
         python: notebookLanguage(notebookRef.current) === 'java' ? undefined : chosenPython(currentPath()) ?? undefined
       })
       .catch((error) => {
+        if (session !== sessionRef.current) return
         kernel.started = false
+        discardRequests()
         setKernelState('off')
         setFailure(describeError(error))
       })
@@ -485,15 +526,14 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         })
         continue
       }
-      if (cell.cell_type !== 'code') continue
-      changeCell(id, (value) => ({ ...value, outputs: [], execution_count: null }))
-      if (!cell.source.trim()) continue
+      // Empty cells have no kernel request. Keep any old output until explicitly cleared.
+      if (cell.cell_type !== 'code' || !cell.source.trim()) continue
       execCounter.current += 1
       const exec = `${id}:${execCounter.current}`
       // An earlier run of the cell gives up the output it might still print.
       const previous = latestExec.get(id)
       if (previous) execs.delete(previous)
-      execs.set(exec, id)
+      execs.set(exec, { cell: id, source: cell.source, sequence: execCounter.current })
       latestExec.set(id, exec)
       toRun.push({ exec, code: cell.source, cell: id })
     }
@@ -501,7 +541,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     setRunning((state) => ({ ...state, ...Object.fromEntries(toRun.map(({ cell }) => [cell, 'queued' as const])) }))
     startKernel()
     for (const { exec, code } of toRun) {
-      if (kernel.ready) void window.stemma.kernel.execute(sessionRef.current, exec, code)
+      if (kernel.ready) void execute(exec, code)
       else kernel.pending.push({ exec, code })
     }
   }
@@ -513,22 +553,14 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       return
     }
     // The old kernel ends with its runs unfinished and says nothing more about them.
-    execs.clear()
-    clearOnNext.clear()
-    kernel.pending.length = 0
-    setRunning({})
-    setInputRequest(null)
+    discardRequests()
     void window.stemma.kernel.restart(sessionRef.current)
   }
   /** Ends the kernel, if one runs, and starts the one chosen now. */
   const switchKernel = (): void => {
     void window.stemma.kernel.stop(sessionRef.current)
     sessionRef.current = newSession()
-    execs.clear()
-    clearOnNext.clear()
-    kernel.pending.length = 0
-    setRunning({})
-    setInputRequest(null)
+    discardRequests()
     setKernelInfo(null)
     kernel.started = false
     startKernel()
@@ -755,6 +787,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     const cell = cellsRef.current.find((value) => value.id === id)
     if (!cell || cell.cell_type === type) return
     resetInsertions()
+    lastRuns.current.delete(id)
     changeCell(id, (value) => ({
       ...value,
       cell_type: type,
@@ -1013,6 +1046,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     if (/^https?:\/\//i.test(href)) window.open(href)
   }
 
+  const warnings = useMemo(() => outputWarnings(cells, lastRuns.current), [cells])
   const markdownHtml = useMemo(() => {
     const html = new Map<string, string>()
     // From the cells as they are now: typing in a cell does not draw the notebook again.
@@ -1163,6 +1197,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         <div className="nb-cells" ref={container} tabIndex={-1} onKeyDown={onKeyDown} onClick={onClick}>
           {cells.map((cell, index) => {
             const state = running[cell.id]
+            const warning = state !== 'running' && warnings.get(cell.id)
+            const warningAction = warning && !cell.source.trim() ? 'clear-cell' : warning === 'edited' ? 'run' : 'run-to-here'
             const rendered = cell.cell_type === 'markdown' && !unrendered.has(cell.id)
             return (
               <div
@@ -1205,7 +1241,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                       <span className="nb-count">
                         [{state === 'queued' || state === 'running' ? '*' : (cell.execution_count ?? ' ')}]
                       </span>
-                      {state === undefined && ranWell.has(cell.id) && (
+                      {state === undefined && !warning && ranWell.has(cell.id) && (
                         <svg className="nb-ran-tick motion-tick" viewBox="0 0 14 14" width="12" height="12" aria-hidden="true">
                           <path d="M2.5 7.5l3 3L11.5 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
@@ -1228,7 +1264,11 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                       placeholderText={t(cell.cell_type === 'markdown' ? 'notebook.markdownPlaceholder' : 'notebook.codePlaceholder')}
                       onChange={(text) => {
                         undone.current = []
-                        changeCell(cell.id, (value) => ({ ...value, source: text }), false)
+                        // Redraw when a warning or its action changes, including undo.
+                        const run = lastRuns.current.get(cell.id)
+                        const changed = run !== undefined &&
+                          ((cell.source === run.source) !== (text === run.source) || Boolean(cell.source.trim()) !== Boolean(text.trim()))
+                        changeCell(cell.id, (value) => ({ ...value, source: text }), changed)
                       }}
                       onFocus={() => {
                         setSelected(cell.id)
@@ -1254,6 +1294,21 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                         else views.delete(cell.id)
                       }}
                     />
+                  )}
+                  {warning && (
+                    <div className="nb-output-warning">
+                      <span>{t(`notebook.output.${warning}`)}</span>
+                      <button
+                        type="button"
+                        disabled={state === 'queued'}
+                        onClick={() => {
+                          recordCommand('lang:nb:' + warningAction, currentPath())
+                          menuAction(warningAction, cell.id)
+                        }}
+                      >
+                        {t(`langMenu.nb.${warningAction}`)}
+                      </button>
+                    </div>
                   )}
                   <Outputs outputs={cell.outputs} />
                   {inputRequest?.cell === cell.id && (

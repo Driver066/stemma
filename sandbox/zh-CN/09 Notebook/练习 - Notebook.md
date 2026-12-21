@@ -34,7 +34,7 @@
 ## Jupyter 菜单
 
 > [!exercise] 运行到当前单元格 %%did lang:nb:run-to-here in Jupyter 菜单练习.ipynb%%
-> 打开 [[Jupyter 菜单练习.ipynb]]，选中「第 3 步」那一格，选 **Jupyter > 运行到当前单元格**：只运行上面三格。
+> 打开 [[Jupyter 菜单练习.ipynb]]，选中「第 3 步」那一格，选 **Jupyter > 运行到当前单元格**。第 1 至 3 步会依次运行，包含当前格。
 
 > [!exercise] 运行上方全部 %%did lang:nb:run-above in Jupyter 菜单练习.ipynb%%
 > 选中「第 4 步」，选 **Jupyter > 运行上方全部单元格**。

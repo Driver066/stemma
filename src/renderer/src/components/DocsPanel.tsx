@@ -8,7 +8,7 @@ import { getLocale, t, useLocale } from '../i18n'
 import { DocBody } from './DocBody'
 
 /**
- * The documentation panel: the Python documentation and cppreference,
+ * The documentation panel: Python, Java and cppreference documentation,
  * downloaded when first wanted and read without a connection, and what an
  * installed Python package says about its own names.
  */
@@ -16,6 +16,13 @@ import { DocBody } from './DocBody'
 const CPPREFERENCE_ARCHIVES = 'https://en.cppreference.com/w/Cppreference:Archives'
 
 type Shown = { kind: 'page'; id: DocsId; path: string } | { kind: 'package'; doc: PackageDoc } | { kind: 'none' }
+
+/** A reference can be requested before its installed pages have been read. */
+function referenceStart(sources: DocsSource[], part: 'c' | 'cpp'): Shown {
+  const book = sources.find((source) => source.id === 'cpp')?.installed
+  const path = book?.entrances.find((entry) => entry.part === part)?.path
+  return path ? { kind: 'page', id: 'cpp', path } : { kind: 'none' }
+}
 
 function pageUrl(id: DocsId, page: string, revision: number): string {
   const [file, anchor] = page.split('#')
@@ -39,7 +46,8 @@ export function DocsPanel() {
   const [query, setQuery] = useState('')
   const [language, setLanguage] = useState<DocsRequest['language']>()
   const [hits, setHits] = useState<DocsHit[]>([])
-  const [shown, setShown] = useState<Shown>({ kind: 'none' })
+  const [view, setView] = useState<Shown | { kind: 'reference'; part: 'c' | 'cpp' }>({ kind: 'none' })
+  const shown = view.kind === 'reference' ? referenceStart(sources, view.part) : view
   const [selected, setSelected] = useState(0)
   const [looking, setLooking] = useState(false)
   const [packageMissing, setPackageMissing] = useState<string | null>(null)
@@ -53,7 +61,7 @@ export function DocsPanel() {
   }), [])
   const hasJava = installed.some((source) => source.id === 'java')
   useEffect(() => {
-    if (!hasJava) setShown((value) => value.kind === 'page' && value.id === 'java' ? { kind: 'none' } : value)
+    if (!hasJava) setView((value) => value.kind === 'page' && value.id === 'java' ? { kind: 'none' } : value)
   }, [hasJava])
 
   // A request to look something up, made before or after the panel opened.
@@ -63,6 +71,10 @@ export function DocsPanel() {
       if (!request) return
       setLanguage(request.language)
       if (request.query !== undefined) setQuery(request.query)
+      else if (request.language === 'c' || request.language === 'cpp') {
+        setQuery('')
+        setView({ kind: 'reference', part: request.language })
+      }
       searchRef.current?.focus()
       searchRef.current?.select()
     }
@@ -82,10 +94,14 @@ export function DocsPanel() {
     const timer = setTimeout(() => {
       void window.stemma.docs.search(wanted).then((found) => {
         if (!current) return
-        // The set of the language being written in comes first.
-        const preferred: DocsId | undefined = language === 'java' ? 'java' : language === 'python' ? 'python' : language ? 'cpp' : undefined
-        const ordered = preferred ? [...found.filter((hit) => hit.id === preferred), ...found.filter((hit) => hit.id !== preferred)] : found
-        setHits(ordered)
+        // Prefer the right part of cppreference, keeping the search ranking within each language.
+        const rank = (hit: DocsHit): number => {
+          if (!language) return 0
+          if (language === 'python' || language === 'java') return hit.id === language ? 0 : 1
+          if (hit.id !== 'cpp') return 2
+          return hit.kind === (language === 'c' ? 'C' : 'C++') ? 0 : 1
+        }
+        setHits(found.sort((a, b) => rank(a) - rank(b)))
         setSelected(0)
       })
     }, 120)
@@ -100,11 +116,11 @@ export function DocsPanel() {
     setPackageMissing(null)
     const doc = await window.stemma.docs.inspect(name).catch(() => null)
     setLooking(false)
-    if (doc) setShown({ kind: 'package', doc })
+    if (doc) setView({ kind: 'package', doc })
     else setPackageMissing(name)
   }
 
-  const showHit = (hit: DocsHit): void => setShown({ kind: 'page', id: hit.id, path: hit.path })
+  const showHit = (hit: DocsHit): void => setView({ kind: 'page', id: hit.id, path: hit.path })
 
   const offerPackage = isPythonName(query) && language !== 'java' && language !== 'c' && language !== 'cpp'
   const sourceTitle = (id: DocsId): string => t(`docs.${id}`)
@@ -174,7 +190,7 @@ export function DocsPanel() {
               key={source.id}
               source={source}
               title={sourceTitle(source.id)}
-              onOpen={(page) => setShown({ kind: 'page', id: source.id, path: page })}
+              onOpen={(page) => setView({ kind: 'page', id: source.id, path: page })}
             />
           ))}
         </section>

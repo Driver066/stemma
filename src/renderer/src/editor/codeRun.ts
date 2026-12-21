@@ -2,7 +2,7 @@ import { syntaxTree } from '@codemirror/language'
 import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, keymap, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
-import { Prec } from '@codemirror/state'
+import { MapMode, Prec, StateEffect, StateField } from '@codemirror/state'
 import { runLanguageOfFence } from '../../../shared/run'
 import type { RunAction, RunLanguage } from '../../../shared/run'
 import type { MessageKey } from '../../../shared/i18n'
@@ -17,6 +17,8 @@ import { translate } from '../i18n'
 export interface CodeBlock {
   from: number
   to: number
+  /** Start of the closing fence, or null for a block open to the end of the note. */
+  close: number | null
   /** The line number of the opening fence. */
   fenceLine: number
   /** The line number of the first line of code, which is the line after the fence. */
@@ -86,6 +88,7 @@ function blockOf(state: EditorState, node: { from: number; to: number; node: imp
   return {
     from: node.from,
     to: node.to,
+    close: marks[1]?.from ?? null,
     fenceLine: first.number,
     codeLine: first.number + 1,
     info,
@@ -122,6 +125,37 @@ export function codeBlockStartingAt(state: EditorState, codeLine: number): CodeB
   return codeBlocksIn(state, fence.from, fence.to).find((block) => block.fenceLine === codeLine - 1) ?? null
 }
 
+/** Follow the actual fences through edits, even when another block takes the old line. */
+interface BlockMark {
+  key: symbol
+  from: number
+  close: number | null
+}
+
+export const markRunBlock = StateEffect.define<BlockMark>()
+
+export const runBlockMark = StateField.define<BlockMark | null>({
+  create: () => null,
+  update(mark, transaction) {
+    for (const effect of transaction.effects) if (effect.is(markRunBlock)) return effect.value
+    if (!mark || !transaction.docChanged) return mark
+    // TrackAfter drops a mark when its first backtick or tilde is deleted.
+    const { changes } = transaction
+    const from = changes.mapPos(mark.from, 1, MapMode.TrackAfter)
+    const close = mark.close === null ? null : changes.mapPos(mark.close, 1, MapMode.TrackAfter)
+    if (from === null || (mark.close !== null && close === null)) return null
+    return { key: mark.key, from, close }
+  }
+})
+
+/** Reject a split or merged block, even when the opening fence survives. */
+export function markedRunBlock(state: EditorState, key: symbol): CodeBlock | null {
+  const mark = state.field(runBlockMark, false)
+  if (mark?.key !== key) return null
+  const block = codeBlockAt(state, mark.from)
+  return block?.from === mark.from && block.close === mark.close ? block : null
+}
+
 export interface CodeRunHandlers {
   run(block: CodeBlock, action: RunAction): void
 }
@@ -136,7 +170,7 @@ function button(kind: keyof typeof ICONS, label: MessageKey, title: MessageKey):
   const node = document.createElement('button')
   node.type = 'button'
   node.className = `cm-code-action cm-code-action-${kind}`
-  translate(node, { title, 'aria-label': title })
+  translate(node, { title, 'aria-label': label })
   node.innerHTML =
     `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" stroke="currentColor" ` +
     `stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${ICONS[kind]}</svg>`
@@ -183,7 +217,7 @@ class ActionsWidget extends WidgetType {
       return codeBlockAt(view.state, line.to)
     }
     if (this.language) {
-      const run = button('run', 'run.run', 'run.run')
+      const run = button('run', 'run.blockAlone', this.language === 'python' ? 'run.pythonBlockHint' : 'run.blockHint')
       run.addEventListener('click', () => {
         const block = current()
         if (block) this.handlers.run(block, 'run')

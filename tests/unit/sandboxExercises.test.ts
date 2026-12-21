@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { calculate, equationLatex } from '../../src/shared/calculator'
-import { EXERCISE_EVENTS, LINK_EVENTS, exerciseDone, findExercises } from '../../src/shared/exercises'
+import { EXERCISE_EVENTS, LINK_EVENTS, RUN_EVENTS, exerciseDone, findExercises } from '../../src/shared/exercises'
 import type { Exercise, ExerciseFacts } from '../../src/shared/exercises'
 import { blocksOf, lineOfSubpath } from '../../src/shared/links'
 import { plotSourceFromMath } from '../../src/shared/plot/fromMath'
@@ -85,6 +85,17 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     }
     return { note, text, exercises, check }
   }
+
+  it('waits for the requested program, input or error location in running-code exercises', async () => {
+    const { check } = await practice('08')
+    const commands = ['greet.py', 'error_demo.py', 'primes.c', 'stats.cpp'].map((file) => ({ id: 'run', file }))
+    for (const index of [0, 1, 3, 4]) expect(check(index, { commands })).toBe(false)
+    expect(check(0, { events: ['run:with-input greet.py'] })).toBe(true)
+    expect(check(1, { events: ['run:location error_demo.py'] })).toBe(true)
+    expect(check(3, { events: ['run:success primes.c'] })).toBe(true)
+    expect(check(4, { events: ['run:success stats.cpp', 'run:with-input greet.py'] })).toBe(false)
+    expect(check(4, { events: ['run:with-input stats.cpp'] })).toBe(true)
+  })
 
   it('recognizes actual lab records and the exported readings', async () => {
     const { check } = await practice('31')
@@ -452,8 +463,8 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
             expect(known, `${where}: ${check.command}`).toBe(true)
           }
           if (check.kind === 'event') {
-            const link = LINK_EVENTS.find((name) => check.name.startsWith(`${name} `))
-            if (link) expect(files, where).toContain(check.name.slice(link.length + 1))
+            const target = [...LINK_EVENTS, ...RUN_EVENTS].find((name) => check.name.startsWith(`${name} `))
+            if (target) expect(files, where).toContain(check.name.slice(target.length + 1))
             else expect(EXERCISE_EVENTS, where).toContain(check.name)
           }
           if (check.kind === 'setting' || check.kind === 'setting-has') expect(settings.has(check.key), `${where}: ${check.key}`).toBe(true)

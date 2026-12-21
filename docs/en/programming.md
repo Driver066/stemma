@@ -2,7 +2,7 @@
 
 [简体中文](../zh-CN/programming.md) · [Back to the README](../../README.md)
 
-If you study computer science, or write Python, Java and C++ for your science courses, this is what Stemma does for you: run code beside your notes with one key, Jupyter notebooks that open as cells, completion and errors from real language servers, documentation that works offline, and every function you have written listed with a usage card, so you can find it again weeks later.
+Run Python, Java, C and C++ next to your notes and edit Jupyter notebooks cell by cell. Language servers provide completions and diagnostics. You can look up documentation offline and find a function you wrote weeks ago along with its usage card.
 
 - [Run code next to your notes](#run-code-next-to-your-notes)
 - [Completion, errors and definitions](#completion-errors-and-definitions)
@@ -18,10 +18,10 @@ What every file gets, whatever the language, is in [Writing and the workspace](w
 
 ![A Python file run from the editor, with its output in the panel below](../images/en/code.png)
 
-- Run Python, Java, C and C++ files with **Cmd/Ctrl+Enter** (or F5); Cmd/Ctrl+Shift+Enter only checks the syntax or compiles. What the program prints shows in the output panel below.
-- The output panel takes input when a program reads from the keyboard, and file names and line numbers in errors are links to that line.
+- Press **Cmd/Ctrl+Enter** or F5 to run a Python, Java, C or C++ file. **Cmd/Ctrl+Shift+Enter** or F6 checks syntax or compiles without running. C and C++ build one source file by default. For assignments with several source files, include them in [Run with Command…](../../manual/en/11-running-code.md#compiling-and-linking-c-and-c).
+- Paste several lines into the output panel and press Enter to send them together. Input submitted during compilation waits until the program starts. Click a file name and line number in an error to jump to that line.
 - The Java menu switches JDKs and inserts a main program. Stemma uses package names to find related sources and links exception stack frames to the right files. Send a line or selection to **JShell** to try a short expression or method in the current assignment folder.
-- **Choose the Python** under Settings > Run: conda and pyenv environments and the folder's own `.venv` are listed. Choose the C and C++ compilers and their flags there too, or the C++ standard from the C++ menu.
+- **Choose Python** under Settings > Run, including conda and pyenv environments and the folder's own `.venv`. After a switch, selected code goes to the new environment and the previous prompt stays open. Choose the C and C++ compilers and flags here too.
 - **Terminals** sit in the same panel (Ctrl+\`), as many as you like, in the open folder, with colors and programs working as in the system's terminal.
 - Help > Check Environment… shows which compilers, Python packages and language servers this computer has, with the commands to install the rest.
 
@@ -45,6 +45,7 @@ What every file gets, whatever the language, is in [Writing and the workspace](w
 - **Jupyter's keys**: Shift+Enter, Esc then A, B, M, Y, DD, Z, II, 00, and Ctrl+Shift+- to split a cell.
 - A **Jupyter menu** with Run All Above, Run Up to This Cell, Run This Cell and Below, Restart Kernel and Run All, split and merge cells, and **Export Script**. Java exports a `.jsh` file you can open in JShell. Python exports a `.py` with `# %%` cell markers for VS Code, PyCharm and Spyder.
 - Rich outputs: pictures, tables, HTML, Markdown, and the terminal colors programs print, with progress bars that update in place. **Chinese labels in Matplotlib plots** work without setup.
+- A notice beside old output flags edits and out-of-order runs. Choose **Run Up to This Cell** to run from the top in order.
 - Markdown cells typeset math and callouts as notes do. Code cells complete names that other cells define.
 
 ![A notebook beside its outline in the left sidebar, which lists its headings and each code cell with its first line and run count](../images/en/notebook-outline.png)
@@ -72,11 +73,11 @@ What every file gets, whatever the language, is in [Writing and the workspace](w
 - **Format Code** (⇧⌥F, or Shift+Alt+F) lays out Python with ruff or black and C and C++ with clang-format, following your `pyproject.toml`, `ruff.toml` or `.clang-format`. It can run each time you press Save.
 - **Focus mode** dims everything but the function or class you are in.
 - **Replace in files** with regular expressions, a preview of every change and one Undo for all of it.
-- The Python and C++ menus insert common code and change the interpreter or standard.
+- Click the language in the status bar to insert common code. C and C++ have separate templates and standard settings. Try **C > Insert Code > Program** in a blank `.c` file.
 
 ## Code in notes
 
-- `` ```python ``, `` ```c `` and `` ```cpp `` blocks in a note have a run button, and Cmd/Ctrl+Enter runs the block the cursor is in. Completion and errors work there too, and a block knows what earlier blocks define.
+- Press Cmd/Ctrl+Enter in a `` ```python ``, `` ```java ``, `` ```c `` or `` ```cpp `` block, or click **Run block alone**. Completion can find names in earlier blocks. Include the imports and definitions you need in each block. Java can also use uniquely named helper classes from earlier blocks without running earlier statements.
 - The scratchpad has a **code draft**: Python cells in a kernel, or a short Python, Java, C or C++ program, kept until you clear it.
 
 More: the manual's chapters on [running code](../../manual/en/11-running-code.md), [notebooks](../../manual/en/12-notebooks.md) and [functions and documentation](../../manual/en/13-functions-and-docs.md).

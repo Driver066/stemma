@@ -48,6 +48,7 @@ Cmd/Ctrl+Shift+D (View > Documentation) opens the documentation panel:
 Right-click a name in code and choose Look Up. You can also look up the name at the cursor from the language menu.
 
 - **Python > Documentation > Show Help for Name at Cursor (pydoc)**
+- **C > Documentation > Look Up Name at Cursor (cppreference)**. Choose **C > Documentation > C Reference** to browse the full C reference.
 - **C++ > Documentation > Look Up Name at Cursor (cppreference)**
 
 ## This manual
