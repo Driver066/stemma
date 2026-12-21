@@ -1,5 +1,5 @@
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { bracketMatching, indentOnInput, indentUnit } from '@codemirror/language'
 import { highlightSelectionMatches } from '@codemirror/search'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
@@ -7,6 +7,7 @@ import type { Extension } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, placeholder } from '@codemirror/view'
 import { useEffect, useRef } from 'react'
 import type { RunLanguage } from '../../../shared/run'
+import { editorKeymap } from '../editor/editorKeymap'
 import type { CellType } from '../../../shared/notebook'
 import { rightClickPlacesCursor } from '../editor/contextMenu'
 import { completion } from '../editor/completion'
@@ -145,7 +146,7 @@ export function CellEditor({ type, language = 'python', initial, placeholderText
           EditorState.tabSize.of(4),
           indentUnit.of('    '),
           placeholder(placeholderText),
-          keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+          keymap.of([...closeBracketsKeymap, ...editorKeymap, ...historyKeymap, indentWithTab]),
           // Only fall through to the notebook when historyKeymap has no text edit to apply.
           keymap.of([
             { key: 'Mod-z', run: () => handlers.current.keys.undoInsert?.() ?? false },

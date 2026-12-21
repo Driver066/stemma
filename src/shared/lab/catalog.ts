@@ -7,6 +7,7 @@ export const labTitles = {
   incline: ['Inclined Plane Lab', '斜面摩擦实验'],
   rolling: ['Rolling and Slipping Lab', '滚动竞速与打滑实验'],
   collision: ['Air Track Collision Lab', '气垫导轨碰撞实验'],
+  phasor: ['Unit Circle & Phasors Lab', '单位圆与旋转相量实验', 'math'],
   field: ['Electric Field Lab', '点电荷与电场探针实验'],
   circuit: ['DC Circuit Lab', '直流电路实验'],
   rc: ['RC Charging and Discharging Lab', 'RC 充放电实验'],
@@ -15,6 +16,8 @@ export const labTitles = {
   slits: ['Interference and Diffraction Lab', '干涉与衍射实验'],
   photoelectric: ['Photoelectric Effect Lab', '光电效应实验'],
   piston: ['Gas Piston Lab', '气体活塞与 p-V 图实验'],
+  series: ['Sequences and Series Lab', '数列与级数实验', 'math'],
+  secant: ['Secants and Limits Lab', '割线与极限实验', 'math'],
   titration: ['Acid–Base Titration Lab', '酸碱滴定实验']
 } as const
 

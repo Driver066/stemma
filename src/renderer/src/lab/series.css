@@ -1,0 +1,32 @@
+.series-setup { gap: 7px 12px; margin-bottom: 10px; }
+.series-rule { margin-inline-start: auto; font-size: 14px; }
+.series-graphs { display: grid; gap: 9px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.series-term { --series-color: var(--icon-teal); }
+.series-sum { --series-color: var(--icon-orange); }
+.series-graphs .lab-row { padding: 10px 12px 2px; justify-content: space-between; }
+.series-graphs .lab-row span { display: inline-flex; align-items: center; gap: 5px; }
+.series-graphs .lab-row span::before {
+  content: "";
+  display: block;
+  width: 8px;
+  height: 8px;
+  background: var(--series-color);
+  border-radius: 50%;
+}
+.series-chart {
+  width: 100%;
+  max-width: 420px;
+  display: block;
+  margin: 0 auto;
+  color: var(--series-color);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.series-index button { padding: 4px; }
+.series-limits .lab-row { gap: 4px 20px; margin-bottom: 4px; }
+.series-limits span { color: var(--text); white-space: nowrap; }
+@container (max-width: 575px) {
+  .series-graphs { grid-template-columns: minmax(0, 1fr); }
+  .series-rule { margin-inline-start: 0; }
+  .series-limits span { white-space: normal; }
+}

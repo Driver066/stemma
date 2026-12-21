@@ -69,3 +69,17 @@ $\sigma = (1\,2\,3)$
 $$
 \sigma^2 = (1\,2\,3)^2 = (1\,2\,3)
 $$
+
+## Sequences and series
+
+> [!exercise] Will the sum settle? %%re /^(?:"records":\[)?\{"kind":"series"(?=.*"model":"power"[,}])(?=.*"n":19[,}])(?=.*"p":1[,}])/m%% %%re /^(?:"records":\[)?\{"kind":"series"(?=.*"model":"alternating"[,}])(?=.*"n":19[,}])(?=.*"p":1[,}])/m%%
+> Select **p-series** with $p=1$. Enter $n=19$ and record. Keeping 20 terms, choose **Alternating p-series** and record again. Both sequences approach zero. Which series converges, and how far can its partial sum be from the limit?
+
+```lab series
+```
+
+> [!exercise] A steady state in a recurrence %%re /^(?:"records":\[)?\{"kind":"series"(?=.*"model":"geometric"[,}])(?=.*"n":10[,}])(?=.*"a":1[,}])(?=.*"r":0\.5[,}])/m%% %%re /^(?:"records":\[)?\{"kind":"series"(?=.*"model":"affine"[,}])(?=.*"n":10[,}])(?=.*"a":1[,}])(?=.*"r":0\.5[,}])(?=.*"b":1[,}])/m%%
+> Start with $a_0=1$, $r=0.5$ and $n=10$. Record the geometric sequence, then select **Affine recurrence** with $b=1$ and record again. Each step now adds one unit after halving the previous amount. Predict the fixed point. What does that imply about the sum?
+
+```lab series
+```

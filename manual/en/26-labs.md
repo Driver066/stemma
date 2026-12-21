@@ -12,6 +12,12 @@ In a note choose Markdown > Virtual Lab, or use Insert on the format bar. Choose
 ```lab circuit
 ```
 
+```lab series
+```
+
+```lab secant
+```
+
 ```lab titration
 ```
 
@@ -37,6 +43,9 @@ In a note choose Markdown > Virtual Lab, or use Insert on the format bar. Choose
 ```
 
 ```lab rolling
+```
+
+```lab phasor
 ```
 
 ```lab field
@@ -86,6 +95,20 @@ Both start from rest and follow $\ddot\theta = -(g/L)\sin\theta$ without damping
 6. The selected component's voltage $U$ (V), current $I$ (mA) and power $P$ (mW) appear at the bottom. Voltage is the red terminal potential minus the blue. Current is positive from red to blue. Negative power means delivery. Record saves these readings and the whole circuit, including pinned routes.
 
 Batteries are ideal voltage sources. Lamps have fixed resistance. Connect the ideal zero-resistance ammeter in series and the infinite-resistance voltmeter in parallel. Floating voltages appear as a dash. Resolve shorts, inconsistent sources or indeterminate branch currents before recording. A board holds up to 24 components and 64 wires.
+
+## Sequences and series
+
+Choose a geometric sequence, a p-series, an alternating p-series or the recurrence $a_{n+1}=r a_n+b$. Drag across either graph, use the arrow buttons or set **Index n** from 0 to 200. Both graphs follow the same index. The first point is $a_0$, so $S_n$ adds up $n+1$ terms. Change **Plot range** to inspect a longer stretch.
+
+With $p=1$, compare the harmonic and alternating harmonic series. Both have $a_n\to0$. Only the alternating sum converges. The verdict uses the parameters of the infinite sequence. For a convergent geometric series the lab shows the size of the remainder $R_n$ after $S_n$. For convergent p-series and alternating p-series it gives an upper bound. The symbols $\zeta(p)$ and $\eta(p)$ denote their respective sums. Parameters round to five decimal places. Try the comparisons in sandbox 20.
+
+## Secants and limits
+
+Choose a function and set a base point $a$. Drag either probe or press **h ÷ 10** to approach $a$ from both sides. Both probes use the same positive step $h$ from 0.00001 to 4. Turn off **Zoom with h** to keep the horizontal scale fixed. Compare the slopes $[f(a+h)-f(a)]/h$ and $[f(a-h)-f(a)]/(-h)$ with the dashed tangent when it exists.
+
+- For $(x^2-1)/(x-1)$ at 1 both sides approach 2. The open circle marks a missing function value. Neither secant has a base point. At 0 on $|x|$, both slopes exist but disagree, and the jump example has unequal one-sided function limits.
+- For $s(t)=12t-2t^2$, time is in seconds relative to a reference instant and position in meters. The two slopes are average velocities. Compare them at $a=3$ with the instantaneous velocity.
+- **Custom expression** takes a single arithmetic expression in $x$, such as `x^3-x` or `\sin(x)/x`. Press Enter to apply. Custom readings are numerical samples subject to rounding. A dash marks an unavailable reading. The lab leaves limits and derivatives unanalysed for these expressions.
 
 ## Acid–base titration
 
@@ -146,6 +169,16 @@ Launch horizontally at 8 m/s from 4.905 m while dropping the second ball. Both l
 Drag any body to set a common starting distance of 1–3 m. Move the dot in the magnified view to trace a point on each rim. A thin hoop, solid disk and solid sphere start from rest on one uniform 5–45° ramp. Each has radius 0.10 m and mass 0.1–5 kg. Set 0 ≤ μₖ ≤ μₛ ≤ 1. The simulation ignores air drag and rolling resistance. Scrub or show the finishes. Each row freezes as that body arrives. Select a body to record its elapsed time, center speed v, rim speed ωR relative to the center, translational and rotational kinetic energies, and heat from friction.
 
 **Try it.** At 30° over 2 m, with 1 kg each, μₛ = 0.40 and μₖ = 0.12, the sphere, disk and hoop arrive at 1.0685, 1.1060 and 1.2771 s. The hoop splits 9.81 J equally between translation and rotation. Lower μₛ to 0.20. Only the hoop slips from release, reaching the line at 1.0146 s with v = 3.942 m/s and ωR = 1.034 m/s. Its energies are 7.771 J and 0.535 J. Where did 1.504 J go?
+
+## Unit circle and phasors
+
+Drag on the unit circle to change the initial phase $\varphi$ at the current time. Drag the time graph to follow the same rotation through time. Switch between degrees and radians to see why a quarter turn is $\pi/2$ radians. It spans an arc of length $\pi/2$ on the unit circle. Angular velocity $\omega$ always uses rad/s. Negative values turn clockwise. In radian fields you can type multiples of π such as `pi`, `2π` or `-π/2`.
+
+At angle $\theta=\omega t+\varphi$ the point on the unit circle is $(\cos\theta,\sin\theta)$. Multiply both coordinates by the amplitude $A$ to get the real and imaginary parts of $z=Ae^{i\theta}$. The vertical projection gives the wave $A\sin(\omega t+\varphi)$.
+
+**Try it.** Reset the setup, set $A=2$ and $\varphi=0^\circ$, and record at $t=0$. Turn on **Complex multiplication** and choose $i$. The product starts at $2i$. Advance a quarter period. At 0.5 s, $z$ reaches $2i$ and $iz$ reaches $-2$. Try $1+i$ to rotate by 45° and scale by $\sqrt{2}$.
+
+To graph the derivative, set $\omega=2$ rad/s, modulus $r=2$ and rotation $\alpha=90^\circ$. With $t$ in seconds, $dz/dt=i\omega z=2iz$. The multiplier $w=re^{i\alpha}=2i$ gives exactly this curve. Drag the time graph. Where the original sine wave peaks, what is the imaginary part of $wz$?
 
 ## Point charges & electric field
 

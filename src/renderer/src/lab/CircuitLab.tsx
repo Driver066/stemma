@@ -257,7 +257,8 @@ export function CircuitLab({ setup, change, record, full }: Bench<Circuit>) {
           height: Math.max(height, template.parts.length ? defaultBoard.height : 0) })
       }}>
         <option value="" disabled>{t('lab.layout')}</option>
-        {(['simple','series','parallel','empty'] as const).map(key => <option key={key} value={key}>{t(`lab.${key}`)}</option>)}
+        {(['simple','series','parallel','empty'] as const).map(key =>
+          <option key={key} value={key}>{t(key === 'series' ? 'lab.circuit.series' : `lab.${key}`)}</option>)}
       </select>
       {probe && <>
         <b>{symbols[probe.type]}{probe.id}</b>

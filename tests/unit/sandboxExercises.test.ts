@@ -12,6 +12,7 @@ import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 import { SHORTCUTS } from '../../src/shared/shortcuts'
 import { isNotebookAction } from '../../src/shared/languageMenu'
 import { preset } from '../../src/shared/lab/circuit'
+import { secant } from '../../src/shared/lab/secant'
 import { pendulum } from '../../src/shared/lab/pendulum'
 import { titration } from '../../src/shared/lab/titration'
 import { initial, writeLab } from '../../src/shared/lab/session'
@@ -19,10 +20,12 @@ import type { Setup } from '../../src/shared/lab/session'
 import { labMarkdown } from '../../src/shared/lab/report'
 import { rolling, rollingRace } from '../../src/shared/lab/rolling'
 import { projectile, projectileFlight } from '../../src/shared/lab/projectile'
+import { phasor } from '../../src/shared/lab/phasor'
 import { field } from '../../src/shared/lab/field'
 import { induction } from '../../src/shared/lab/induction'
 import { standing } from '../../src/shared/lab/standing'
 import { photoelectric } from '../../src/shared/lab/photoelectric'
+import { series } from '../../src/shared/lab/series'
 import { createTranslator } from '../../src/shared/i18n'
 
 /**
@@ -130,6 +133,14 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(check(3, {}, labMarkdown([pendulum], createTranslator(language)))).toBe(true)
   })
 
+  it('requires both secant spacings recorded at the same base point', async () => {
+    const { check } = await practice('31')
+    const near = { ...secant, h: 0.1 }
+    expect(check(6, {}, writeLab({ setup: near, records: [secant, { ...near, a: 2 }] }))).toBe(false)
+    expect(check(6, {}, writeLab({ setup: secant, records: [near, { ...secant, curve: 'hole' }] }))).toBe(false)
+    expect(check(6, {}, writeLab({ setup: near, records: [near, secant] }))).toBe(true)
+  })
+
   it('requires a resized board and a pinned route in the same recorded setup', async () => {
     const { check } = await practice('31')
     const wide = { ...preset('simple'), width: 880 }
@@ -169,13 +180,15 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
       return { ...run, time: rollingRace(run).duration }
     }
     const frame = { ...induction, scene: 'frame' as const, x: 0 }
+    const wave = { ...phasor, amplitude: 2, phase: 0 }
     const pairs: [Setup, Setup][] = [
       [launch(30), launch(60)],
       [race(0.4), race(0.2)],
       [field, { ...field, qb: 1 }],
       [frame, { ...frame, open: true }],
       [{ ...standing, frequency: 5 }, { ...standing, free: true, frequency: 2.5 }],
-      [photoelectric, { ...photoelectric, power: 20 }]
+      [photoelectric, { ...photoelectric, power: 20 }],
+      [wave, { ...wave, multiply: true }]
     ]
     expect(exercises).toHaveLength(pairs.length)
     for (const [i, [a, b]] of pairs.entries()) {
@@ -413,6 +426,21 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(fix('3 + 4i')).toBe(true)
     expect(fix('4i + 3')).toBe(true)
     expect(fix('4i + 3.1')).toBe(false)
+  })
+
+  it('pairs two recorded series at the prescribed common index', async () => {
+    const { check, exercises } = await practice('20')
+    const trials = [
+      { ...series, model: 'power', n: 19 }, { ...series, model: 'alternating', n: 19 },
+      { ...series, n: 10 }, { ...series, model: 'affine', n: 10 }
+    ] as const
+    for (const i of [0, 2]) {
+      const index = exercises.length - 2 + i / 2
+      const setup = trials[i], other = trials[i + 1]
+      expect(check(index, {}, writeLab({ setup, records: [other] }))).toBe(false)
+      expect(check(index, {}, writeLab({ setup, records: [setup, { ...other, n: 0 }] }))).toBe(false)
+      expect(check(index, {}, writeLab({ setup, records: [series, other, setup] }))).toBe(true)
+    }
   })
 
   it('checks the exact sum and the bound in the last two checking exercises', async () => {

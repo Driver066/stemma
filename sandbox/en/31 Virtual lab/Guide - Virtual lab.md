@@ -24,3 +24,10 @@ Choose HCl and NH₃. Use Swap acid and base to deliver hydrochloric acid into a
 
 ```lab titration
 ```
+
+## Two ways to approach a point
+
+For $f(x)=x^2$ and $a=1$, simplify the left and right secant slopes to $2-h$ and $2+h$. Record readings at $h=1$ and $h=0.1$. Compare both with the tangent slope. Turn off **Zoom with h** to watch the points move together. Switch to $(x^2-1)/(x-1)$ and explain why simplifying the expression still leaves a hole.
+
+```lab secant
+```

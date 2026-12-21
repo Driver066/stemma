@@ -1,5 +1,5 @@
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
-import { defaultKeymap, isolateHistory, redo, undo } from '@codemirror/commands'
+import { isolateHistory, redo, undo } from '@codemirror/commands'
 import { Language, language, syntaxTree } from '@codemirror/language'
 import type { MarkdownParser } from '@lezer/markdown'
 import { searchKeymap } from '@codemirror/search'
@@ -9,6 +9,7 @@ import { forEachDiagnostic, setDiagnostics } from '@codemirror/lint'
 import type { Diagnostic } from '@codemirror/lint'
 import { drawSelection, EditorView, keymap } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
+import { editorKeymap } from './editorKeymap'
 import { fromNote, notePath, noteCell, noteChanged } from './notePath'
 import { gridRange } from './tableRanges'
 import { equationField } from './equationNumbers'
@@ -345,7 +346,7 @@ export class CellHost {
       closeBrackets(),
       // Quotes as in the rest of the note: never in math, in text as the setting says.
       mathBrackets,
-      keymap.of([...closeBracketsKeymap, ...defaultKeymap]),
+      keymap.of([...closeBracketsKeymap, ...editorKeymap]),
       EditorView.inputHandler.of((view, from, to, text) => {
         if (view.composing) return false
         const doc = view.state.doc.toString()

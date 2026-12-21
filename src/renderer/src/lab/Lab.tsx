@@ -15,19 +15,26 @@ import { InclineLab } from './InclineLab'
 import { RcLab } from './RcLab'
 import { SpringLab } from './SpringLab'
 import { SlitsLab } from './SlitsLab'
+import { Orbit } from 'lucide-react'
+import { PhasorLab } from './PhasorLab'
 import { PistonLab } from './PistonLab'
 import { ProjectileLab } from './ProjectileLab'
 import { RollingLab } from './RollingLab'
 import { FieldLab } from './FieldLab'
 import { InductionLab } from './InductionLab'
 import { StandingLab } from './StandingLab'
+import { Sigma, Tangent } from 'lucide-react'
+import { SeriesLab } from './SeriesLab'
+import { SecantLab } from './SecantLab'
 import { PhotoelectricLab } from './PhotoelectricLab'
 import './lab.css'
 
 const icons = {
   transform: ChartSpline,
   projectile: MoveUpRight, rolling: CircleDot, field: Atom, induction: Magnet, standing: Waves, photoelectric: Sun,
+  phasor: Orbit,
   pendulum: Play, spring: Play, incline: Play, collision: Play, circuit: Unplug, rc: Unplug, slits: Waves,
+  series: Sigma, secant: Tangent,
   titration: FlaskConical, piston: Gauge
 }
 
@@ -90,12 +97,15 @@ function Apparatus(props: Bench<Setup>) {
     case 'rc': return <RcLab {...props} setup={setup} />
     case 'spring': return <SpringLab {...props} setup={setup} />
     case 'slits': return <SlitsLab {...props} setup={setup} />
+    case 'phasor': return <PhasorLab {...props} setup={setup} />
     case 'piston': return <PistonLab {...props} setup={setup} />
     case 'projectile': return <ProjectileLab {...props} setup={setup} />
     case 'rolling': return <RollingLab {...props} setup={setup} />
     case 'field': return <FieldLab {...props} setup={setup} />
     case 'induction': return <InductionLab {...props} setup={setup} />
     case 'standing': return <StandingLab {...props} setup={setup} />
+    case 'series': return <SeriesLab {...props} setup={setup} />
+    case 'secant': return <SecantLab {...props} setup={setup} />
     case 'photoelectric': return <PhotoelectricLab {...props} setup={setup} />
   }
 }

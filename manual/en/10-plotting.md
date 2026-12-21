@@ -92,6 +92,8 @@ The cases may go over several lines of the block, and may be inside `\left\{ …
 
 ## Complex functions
 
+To follow one point as you multiply it by $i$ or $1+i$, try the [unit circle and phasors](26-labs.md#unit-circle-and-phasors) experiment. Compare the rotation with the grid for `w = i z, \quad \text{grid}`.
+
 While you pan or zoom, a quick preview appears. The color boundaries sharpen when you stop. Outlines keep the axes and tick labels legible over bright colors.
 
 `w = f(z)`, or `f(z) = …` with $i$ in it or after a line `z \in \mathbb{C}`, is a complex function:
