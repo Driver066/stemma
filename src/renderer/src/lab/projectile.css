@@ -1,0 +1,14 @@
+.lab-projectile-board { display: grid; grid-template-columns: 2fr 1fr; align-items: center; padding: 6px; }
+.lab-projectile-board svg { display: block; width: 100%; }
+.lab-projectile-board svg + svg { border-left: 1px solid var(--border); }
+.lab-projectile-options { margin-bottom: 8px; }
+.lab-projectile-options label { display: flex; align-items: center; font-size: 12px; }
+.lab-projectile .lab-tools { justify-content: space-between; }
+.lab-projectile .lab-parameter input { width: 64px; }
+.lab-projectile .lab-readout { gap: 6px 14px; }
+.lab-projectile .lab-bottom input { flex: 1; min-width: 76px; accent-color: var(--accent); }
+@container (max-width: 540px) {
+  .lab-projectile-board { grid-template-columns: 1fr; justify-items: center; }
+  .lab-projectile-board svg + svg { max-width: 220px; border-left: none; }
+  .lab-projectile-options .lab-spacer, .lab-projectile .lab-readout .lab-spacer { display: none; }
+}

@@ -50,7 +50,12 @@ describe('noteToTex', () => {
       if (s.kind === 'circuit') s.probe = 4 // the resistance cell contains Ω
       const tex = convert(labMarkdown([s], t))
       expect(tex).toContain('\\begin{tabular}')
-      expect(tex).not.toMatch(/[θμλℓᴄ₀ΩΔₐₑₛₖ]/)
+      expect(tex).not.toMatch(/[θμµλℓᴄ₀ΩΔₐₑₛₖωₜᵣₘₓ⁻¹\u0307]/)
+      if (kind === 'rolling') expect(tex).toContain('$\\omega$R (m/s)')
+      if (kind === 'photoelectric') {
+        expect(tex).toContain('$\\dot N$ (s$^{-1}$)')
+        expect(tex).toContain('$K_{\\max}$ (eV)')
+      }
       if (kind === 'rc') expect(tex).toContain('R (k$\\Omega$) & C ($\\mu$F) & U$_0$')
       if (kind === 'circuit') expect(tex).toContain('100 $\\Omega$')
     }
