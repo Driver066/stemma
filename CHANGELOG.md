@@ -2,7 +2,29 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0, 0.14.1, 0.14.2 and 0.14.3 were published as releases. 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0, 0.14.1, 0.14.2, 0.14.3 and 0.15.0 were published as releases. 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.15.0 — Java, C and C++ notebooks, and 16 new virtual labs
+
+### Programming assignments and notebooks
+
+- Choose your course JDK in **Settings > Run**. Press F5 to compile and run a Java assignment or F6 to compile it. Click a line in a stack trace to return to the source. Install the Java language tools for completion, diagnostics and navigation. You can also search offline Java documentation and look up your own methods by signature.
+- Send a selection to JShell or open `Steps.ipynb` in **09 Notebooks** in the sandbox. The built-in Java kernel uses JDK 17 or later. Define a method in one cell, call it in another and export the cells as a `.jsh` script.
+- Choose an installed C or C++ kernel in a notebook or the scratchpad. Try `BinarySearch.ipynb` with C++20 or `Memory.ipynb` with C11. With clangd, you can jump to a definition in an earlier cell. In a C++ cell, click **≪** to print the last expression with `std::cout`. You can also send selected source lines to a Jupyter Console.
+- Open **Samples** beside Run in a Python, C or C++ file. Compare standard output and files with the expected answers, jump to the first difference and rerun just the failed samples. Try `sum_files.py` in section 08 of the sandbox.
+
+### Experiments and math
+
+- Twelve new physics labs cover collisions, friction, RC circuits, springs, diffraction and interference, gas expansion, projectiles, rolling, electric fields, induction, standing waves and the photoelectric effect. In sandbox sections 32 and 33, record two trials and restore either setup from the measurements. You can also titrate in either direction and reroute wires in a DC circuit.
+- Four new math labs let you trace a point through a transformation, compare a sequence with its partial sums, approach a limit from both sides and watch multiplication by `i` rotate a phasor by a quarter turn.
+- Analyze a rational function to find its domain, range, zeros, holes and asymptotes. For example, simplifying `(x² − 1)/(x − 1)` gives `x + 1` with `x ≠ 1`. When solving equations, state the interval first to restrict the solutions.
+- Inspect intersections of surfaces in a 3D plot. With SymPy, Stemma can find exact points of contact even between grid samples.
+
+### Reading and navigation
+
+- Choose **Reading View** to select text without exposing Markdown markers and try plot sliders without saving the changes. Two read-only source modes show the raw text with or without highlighting.
+- Drag sidebar tabs in and out of the **…** menu. Notification history shows when each message last appeared. You can adjust the weight of bold Chinese characters in LXGW WenKai under **Settings > Appearance**.
+- Chemistry keeps the equation card in place as you expand molar masses. The 3D viewer stays usable when it cannot calculate a ring's shape.
 
 ## 0.14.3 — Virtual labs, the periodic table and calculator history
 
