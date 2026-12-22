@@ -68,7 +68,7 @@ With a notebook in front, the menu bar has a **Jupyter** menu (clicking "Jupyter
 - The **Cell** submenu: insert a code or Markdown cell above or below; change it to code, Markdown or raw; **Split Cell at Cursor** (Ctrl+Shift+-, Ctrl on a Mac too; a selection splits it in three); **Merge with Cell Below / Above** (`Shift+M` merges with the one below; the merged cell keeps the upper cell's kind and loses its output); move up or down; delete, and undo a deletion (`Z`).
 - **Clear This Cell's Output** and **Clear All Outputs**.
 - **Export Script (.py or .jsh)** for Python writes a `.py` of the same name beside the notebook, each cell starting with `# %%` (as VS Code, PyCharm and Spyder read cells), Markdown cells as comments, and lines that only IPython understands, such as `%matplotlib` and `!pip`, commented out. Exporting again replaces the file it wrote before; a file of that name that it did not write is left alone.
-- **Documentation**: Python's offline documentation, the standard library, NumPy and the Jupyter notebook guide.
+- **Documentation** follows the selected kernel. Look up a Java name in the Java API, open the C or C++ reference, or browse Python's standard library, NumPy and the Jupyter notebook guide.
 
 ## Chinese in plots
 

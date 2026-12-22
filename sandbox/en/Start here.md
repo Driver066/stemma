@@ -28,7 +28,7 @@ Outside the sandbox, Manual at the left of the status bar (or F1) explains every
 - [[Guide - Tables|06 Tables]]: tables in live preview, lining up with Tab, adding rows and columns, math in tables
 - [[Guide - Formula library and calculation|07 Formula library and calculation]]: searching and inserting formulas, your own formulas, working out and checking math with units, the scientific calculator, the variables and assumptions at the cursor
 - [[Guide - Running code|08 Running code]]: running Python, Java, C and C++ with one key, input, comparing files with Python and C/C++ samples, errors linked to their line, code blocks in notes, terminals, completion
-- [[Guide - Notebooks|09 Notebooks]]: `.ipynb` notebooks, kernels, rich output
+- [[Guide - Notebooks|09 Notebooks]] covers Python output, Java methods in JShell, binary search in C++20 and memory management in C11.
 - [[Guide - Functions and documentation|10 Functions and documentation]]: the function index, usage cards, offline documentation
 - [[Guide - LaTeX|11 LaTeX]]: building `.tex` files, errors on their lines, SyncTeX both ways, exporting a note to LaTeX
 - [[Guide - PDF|12 PDF]]: reading, searching and marking PDFs, exporting a note to PDF
