@@ -51,6 +51,9 @@
 > [!exercise] 重启并运行全部 %%did lang:nb:restart-run-all in Jupyter 菜单练习.ipynb%%
 > 选 **Jupyter > 重启内核并运行全部**：计数那一格回到 1。
 
+> [!exercise] 比较整本和单格耗时 %%did lang:nb:run-all in Jupyter 菜单练习.ipynb%% %%key cell-run in Jupyter 菜单练习.ipynb%%
+> 在 [[Jupyter 菜单练习.ipynb]] 里选 **Jupyter > 运行全部单元格**。把鼠标停在底部「上次完整运行」上看三项统计。在计数格里按 Cmd+Enter 再运行一次。哪一项保持不变，哪一项把两次都算进去了？
+
 > [!exercise] 导出为 Python 脚本 %%file Jupyter 菜单练习.py%%
 > 选 **Jupyter > 导出脚本（.py 或 .jsh）**：旁边多出一个同名的 `.py`，每一格前面有一行分格标记。
 

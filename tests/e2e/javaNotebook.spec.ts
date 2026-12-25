@@ -32,6 +32,8 @@ test('chooses the built-in Java kernel, keeps state and input, saves results and
   await input.press('Enter')
   await expect(cell(2).locator('.nb-stream')).toHaveText('答案')
   await expect(cell(2).locator('[data-type="execute_result"]')).toHaveText('42')
+  await expect(cell(2).locator('.nb-duration')).toHaveAttribute('data-state', 'ok')
+  await expect(page.locator('.status-nb-time')).toContainText('Last full run')
   await expect.poll(async () => (await saved()).cells[2].outputs.length).toBe(2)
   expect((await saved()).metadata.kernelspec).toMatchObject({ language: 'java', name: JSHELL_SPEC.name })
   expect((await saved()).metadata.language_info).toMatchObject({ name: 'java' })

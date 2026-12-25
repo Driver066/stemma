@@ -1,3 +1,4 @@
+import type { CellTiming } from './timing'
 import type { NotebookCell } from '../../../shared/notebook'
 import type { KernelMessage } from '../../../shared/kernel'
 
@@ -6,6 +7,7 @@ export interface CellRun {
   source: string
   /** Zero for saved cells. New runs keep increasing across kernel restarts. */
   sequence: number
+  timing?: CellTiming
 }
 
 /**

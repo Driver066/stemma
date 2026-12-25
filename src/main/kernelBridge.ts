@@ -13,7 +13,7 @@
  *      {"type": "output", "id": "...", "output": {...nbformat output...}}
  *      {"type": "clear", "id": "...", "wait": false}
  *      {"type": "input", "id": "...", "prompt": "...", "password": false}
- *      {"type": "done", "id": "...", "status": "ok" | "error" | "aborted"}
+ *      {"type": "done", "id": "...", "status": "ok" | "error" | "aborted", "durationMs": 123.4?}
  *      {"type": "fail", "message": "...", "missing": true?}
  *
  * A missing named kernel must never silently execute code in IPython.
@@ -250,8 +250,8 @@ def watch_iopub():
                     send({"type": "status", "state": state})
                 continue
             send({"type": "status", "state": state})
-            if state == "idle":
-                end(run, idle=True)
+            if state in ("busy", "idle"):
+                record(run, state=state)
             continue
         if run is None:
             continue
@@ -271,17 +271,26 @@ def watch_iopub():
 # on different channels in either order.
 ending = {}
 
-def end(run, idle=False, status=None):
+def record(run, state=None, status=None):
     with runs_lock:
         seen = ending.setdefault(run, {"idle": False, "status": None})
-        if idle:
+        # Measure on IOPub, where busy and idle bracket just this request.
+        # The shell reply may arrive either side of idle.
+        if state == "busy":
+            seen.setdefault("start", time.monotonic())
+        if state == "idle":
             seen["idle"] = True
+            if "start" in seen:
+                seen["durationMs"] = (time.monotonic() - seen["start"]) * 1000
         if status is not None:
             seen["status"] = status
         if not seen["idle"] or seen["status"] is None:
             return
         del ending[run]
-    send({"type": "done", "id": run, "status": seen["status"]})
+    result = {"type": "done", "id": run, "status": seen["status"]}
+    if "durationMs" in seen and seen["status"] != "aborted":
+        result["durationMs"] = seen["durationMs"]
+    send(result)
 
 # Set once a restarted kernel answers. The watchers read every channel, so
 # the restart cannot wait for the answer itself as wait_for_ready() would:
@@ -314,7 +323,7 @@ def watch_shell():
         content = message.get("content", {})
         if content.get("execution_count") is not None and content.get("status") != "aborted":
             send({"type": "count", "id": run, "count": content.get("execution_count")})
-        end(run, status=content.get("status", "ok"))
+        record(run, status=content.get("status", "ok"))
 
 def watch_stdin():
     while not stopping.is_set():
@@ -378,6 +387,9 @@ for line in sys.stdin:
             break
     except Exception as error:
         send({"type": "fail", "message": "".join(traceback.format_exception_only(type(error), error)).strip()})
+        if op == "execute":
+            # A submission that never reached the kernel will have no reply.
+            send({"type": "done", "id": command.get("id"), "status": "aborted"})
 
 stopping.set()
 try:

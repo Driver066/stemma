@@ -163,6 +163,7 @@ public class StemmaKernel {
             return;
         }
         id = cell;
+        long started = System.nanoTime();
         send("status", "busy");
         send("count", id, Integer.toString(++count));
         boolean success = false;
@@ -177,7 +178,7 @@ public class StemmaKernel {
             if (epoch != generation.get()) send("error", id, "InterruptedException", "");
             // A failed cell cancels pending work from Run All, not the next manual run.
             if (!success) generation.compareAndSet(epoch, epoch + 1);
-            send("done", id);
+            send("done", id, Double.toString((System.nanoTime() - started) / 1_000_000.0));
             id = "";
             send("status", "idle");
         }

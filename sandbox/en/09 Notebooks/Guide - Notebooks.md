@@ -26,6 +26,12 @@ Open [[energy.ipynb]]. Point at `kinetic_energy` in the last cell to see the equ
 
 In [[Jupyter menu practice.ipynb]], run through step 3. Change `t = 2.0` to `t = 3.0` in step 2 and rerun just that cell. Look for the notice by the previous result in step 3. Run through step 3 again and check that the distance changes from 19.6 m to 44.1 m.
 
+## Compare run times
+
+Open [[Jupyter menu practice.ipynb]]. At the start of the last counting cell, add `import time` and then `time.sleep(1)` on the next line. Click **Run all**. Check the time under the code, then hover over **Last full run** in the status bar and note the three figures.
+
+Change `time.sleep(1)` to `time.sleep(0.2)` and rerun just the counting cell. The full run time stays the same, the sum of latest cell times drops and the session total grows. Close and reopen the tab. Which results remain?
+
 ## Java (JShell)
 
 Open [[Steps.ipynb]]. Choose a JDK 17 or newer in Settings > Run. Run the method definition and the last two cells. Restart the kernel and try running just the last cell again.

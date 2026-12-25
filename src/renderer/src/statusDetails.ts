@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { KernelState } from '../../shared/kernel'
+import type { TimingSummary } from './notebook/timing'
 import type { CellType } from '../../shared/notebook'
 
 /**
@@ -27,6 +28,7 @@ export interface NotebookDetail {
   /** Cells running now, and waiting to run. */
   running: number
   queued: number
+  timing?: TimingSummary
   kernel: KernelState | 'off'
   kernelName: string
   /** Selects the cell at `index`, counted from 0, and shows it. */

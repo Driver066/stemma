@@ -51,6 +51,9 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > [!exercise] Restart and run all %%did lang:nb:restart-run-all in Jupyter menu practice.ipynb%%
 > Choose **Jupyter > Restart Kernel and Run All**: the counting cell is back to 1.
 
+> [!exercise] Compare full and single-cell times %%did lang:nb:run-all in Jupyter menu practice.ipynb%% %%key cell-run in Jupyter menu practice.ipynb%%
+> In [[Jupyter menu practice.ipynb]], choose **Jupyter > Run All Cells**. Hover over **Last full run** at the bottom to see three figures. Press Cmd+Enter in the counting cell to run it again. Which figure stays the same, and which counts both runs?
+
 > [!exercise] Export as a Python script %%file Jupyter menu practice.py%%
 > Choose **Jupyter > Export Script (.py or .jsh)**: a `.py` of the same name appears beside it, with a line that marks the start of each cell.
 

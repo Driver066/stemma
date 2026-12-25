@@ -16,6 +16,13 @@ it('decodes split UTF-8 bytes independently for each cell and stream', () => {
   expect(read('stdout\tYQ==\t' + tail)).toMatchObject({ id: 'a', output: { name: 'stdout', text: '你' } })
 })
 
+it('reads the cell duration measured by JShell and leaves skipped cells untimed', () => {
+  const read = javaEvents()
+  expect(read('done\tYQ==\t' + Buffer.from('12.34').toString('base64')))
+    .toEqual({ type: 'done', id: 'a', status: 'ok', durationMs: 12.34 })
+  expect(read('aborted\tYg==')).toEqual({ type: 'done', id: 'b', status: 'aborted' })
+})
+
 it('uses the requested Java kernel and keeps external kernel names when provided', () => {
   const other = withKernel(emptyNotebook(), { name: 'ijava', display: 'IJava', language: 'java' })
   expect(kernelNameOf(other)).toBe('ijava')

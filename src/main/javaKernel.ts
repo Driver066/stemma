@@ -67,7 +67,7 @@ export function javaEvents(): (line: string) => KernelMessage | null {
       case 'done':
         streams.delete('stdout:' + id)
         streams.delete('stderr:' + id)
-        return { type: 'done', id, status: failed.delete(id) ? 'error' : 'ok' }
+        return { type: 'done', id, status: failed.delete(id) ? 'error' : 'ok', durationMs: Number(value) }
       default: return null
     }
   }
