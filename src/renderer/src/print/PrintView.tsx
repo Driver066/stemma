@@ -7,6 +7,7 @@ import { loadCalloutKinds } from '../editor/calloutSources'
 import { describeError } from '../errors'
 import { getSettings } from '../settings'
 import './print.css'
+import { paginateFootnotes } from './pageFootnotes'
 import { layoutDiagrams } from '../diagramLayout'
 import { fillStructures } from '../chemistry/structurePictures'
 import { takeFileList } from '../links/fileIndex'
@@ -90,6 +91,7 @@ export function PrintView({ path, options }: { path: string; options: string | n
         const giveUp = new Promise<void>((resolve) => setTimeout(resolve, 15000))
         await Promise.race([Promise.all(pictures.map((picture) => picture.decode().catch(() => undefined))), giveUp])
         await document.fonts.ready
+        if (note && !choices.endnotes) paginateFootnotes(note, choices)
         // Arrows of diagrams go where the math they join was laid out.
         if (note) layoutDiagrams(note)
         window.stemma.pdf.ready(undefined, problems)

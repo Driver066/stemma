@@ -229,3 +229,66 @@ test('says that only notes can be exported', async () => {
   await menuCommand('export-pdf')
   await expect(page.locator('.app-notice')).toContainText('Only notes can be exported')
 })
+
+test('puts footnotes on the citing page and can collect them at the end', async () => {
+  await fs.writeFile(path.join(workspace, 'cited.md'),
+    'First citation[^a] and again[^a].\n\n\\newpage\n\nSecond citation^[Second source].\n\n[^a]: First source\n')
+  await treeItem('cited.md').click()
+  await menuCommand('export-pdf')
+  const dialog = page.getByRole('dialog', { name: 'Export to PDF' })
+  await expect(dialog.locator('.pdf-export-preview-status')).toHaveText('2 pages', { timeout: 30000 })
+  await dialog.getByRole('tab', { name: 'Text', exact: true }).click()
+  await expect(dialog.locator('input[name=endnotes]')).not.toBeChecked()
+  await saveNextAs(path.join(workspace, 'pages.pdf'))
+  await dialog.getByRole('button', { name: 'Export…' }).click()
+  await treeItem('pages.pdf').waitFor()
+  await treeItem('pages.pdf').click()
+  const text = page.locator('.pdf-panel[data-path="pages.pdf"] .textLayer').first()
+  await expect(text).toContainText('First source', { timeout: 15000 })
+  await expect(text).not.toContainText('Second source')
+  expect(await text.evaluate((layer) => {
+    const source = [...layer.querySelectorAll('span')].find((span) => span.getBoundingClientRect().height > 0 && span.textContent?.includes('First source'))!
+    return (source.getBoundingClientRect().top - layer.getBoundingClientRect().top) / layer.getBoundingClientRect().height
+  })).toBeGreaterThan(0.75)
+  await treeItem('cited.md').click()
+  await menuCommand('export-pdf')
+  await dialog.getByRole('tab', { name: 'Text', exact: true }).click()
+  await dialog.locator('input[name=endnotes]').check()
+  await saveNextAs(path.join(workspace, 'endnotes.pdf'))
+  await dialog.getByRole('button', { name: 'Export…' }).click()
+  await treeItem('endnotes.pdf').click()
+  const first = page.locator('.pdf-panel[data-path="endnotes.pdf"] .textLayer').first()
+  await expect(first).toContainText('First citation', { timeout: 15000 })
+  await expect(first).not.toContainText('First source')
+})
+
+test('flows a long paragraph across pages without losing its citation or opening a blank page', async () => {
+  const source = 'First paragraph[^a]. ' + 'This is a long sentence in the same paragraph. '.repeat(145) + 'Closing remark.'
+  await fs.writeFile(path.join(workspace, 'flow.md'), source + '\n\n[^a]: Early source\n')
+  await treeItem('flow.md').click()
+  await menuCommand('export-pdf')
+  const dialog = page.getByRole('dialog', { name: 'Export to PDF' })
+  await expect(dialog.locator('.pdf-export-preview-status')).toHaveText(/[2-6] pages/, { timeout: 30000 })
+  await saveNextAs(path.join(workspace, 'flow.pdf'))
+  await dialog.getByRole('button', { name: 'Export…' }).click()
+  await treeItem('flow.pdf').click()
+  const text = page.locator('.pdf-panel[data-path="flow.pdf"] .textLayer').first()
+  await expect(text).toContainText('Early source', { timeout: 15000 })
+  await expect(text).toContainText('This is a long sentence')
+  await expect(text).not.toContainText('Closing remark')
+})
+
+test('keeps a citation before a page break nested in a blockquote with its footnote', async () => {
+  await fs.writeFile(path.join(workspace, 'quote.md'),
+    '> Interview^[First source].\n>\n> \\newpage\n>\n> Transcript^[Second source].\n')
+  await treeItem('quote.md').click()
+  await menuCommand('export-pdf')
+  const dialog = page.getByRole('dialog', { name: 'Export to PDF' })
+  await expect(dialog.locator('.pdf-export-preview-status')).toHaveText('2 pages', { timeout: 30000 })
+  await saveNextAs(path.join(workspace, 'quote.pdf'))
+  await dialog.getByRole('button', { name: 'Export…' }).click()
+  await treeItem('quote.pdf').click()
+  const first = page.locator('.pdf-panel[data-path="quote.pdf"] .textLayer').first()
+  await expect(first).toContainText('First source', { timeout: 15000 })
+  await expect(first).not.toContainText('Transcript')
+})

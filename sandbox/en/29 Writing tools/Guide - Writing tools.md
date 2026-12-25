@@ -35,3 +35,5 @@ Leave out of the word count under Settings > Editor ticks off math, code, block 
 > [!example] Try it
 > 1. Open [[Essay sample]] and look at the status bar: `… / 250 words at most`.
 > 2. Under Settings > Editor, tick the references section, and the count goes down a little.
+
+Try selecting each version and looking at the word count. Both 从1949年到今天 and 从 1949 年到今天 count as six words. Letters and digits next to Chinese characters count the same with or without spaces.

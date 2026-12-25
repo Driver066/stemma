@@ -250,7 +250,7 @@ Press Ctrl+Cmd+R (Windows and Linux: Alt+Shift+R), or choose Edit > Read Aloud, 
 
 ## Word count
 
-The right of the status bar shows how many words the note has (Chinese is counted by character). Hover over it for the number of characters; with text selected it counts the selection. It can be turned off under Settings > Editor.
+The right of the status bar shows how many words the note has (Chinese is counted by character). Hover over it for the number of characters; with text selected it counts the selection. It can be turned off under Settings > Editor. Both 从1949年到今天 and 从 1949 年到今天 count as six words. Letters and digits next to Chinese characters count the same with or without spaces.
 
 With the word count on, Leave out of the word count appears below it: math, code, block quotes and the references section (a section headed References, Works Cited, Bibliography or 参考文献). What you tick is not counted. Essays often have to give their length without the references.
 

@@ -6,7 +6,8 @@
  */
 
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
-const TOKEN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[\p{L}\p{N}][\p{L}\p{N}\p{M}'’_-]*/gu
+// A run beginning in Latin letters or digits must stop before the next CJK character.
+const TOKEN = new RegExp(CJK.source + String.raw`|[\p{L}\p{N}](?:(?!${CJK.source})[\p{L}\p{N}\p{M}'’_-])*`, 'gu')
 
 export interface Count {
   words: number

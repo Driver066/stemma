@@ -354,6 +354,9 @@ export function PdfExportDialog({ path, onCancel, onExport, onShowProblems }: Pd
                   <Switch name="properties" checked={choices.properties} onChange={(properties) => change({ properties })}>
                     {t('pdfDialog.showProperties')}
                   </Switch>
+                  <Switch name="endnotes" checked={choices.endnotes} onChange={(endnotes) => change({ endnotes })}>
+                    {t('pdfDialog.endnotes')}
+                  </Switch>
                   <Switch name="outline" checked={choices.outline} onChange={(outline) => change({ outline })}>
                     {t('pdfDialog.outline')}
                   </Switch>
