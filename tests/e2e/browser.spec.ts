@@ -88,6 +88,18 @@ async function go(address: string): Promise<void> {
   await bar.press('Enter')
 }
 
+test('the Edit menu copies the selection of the focused browser page', async () => {
+  test.skip(process.platform === 'darwin')
+  await newBrowserTab()
+  await inPage(origin, `document.body.innerHTML = '<input value="Selected in browser">'`)
+  await page.locator('.browser-panel webview').click({ position: { x: 22, y: 16 } })
+  await inPage(origin, 'document.querySelector("input").select()')
+  await expect.poll(() => inPage(origin, 'document.hasFocus()')).toBe(true)
+  await page.getByRole('menubar').getByRole('menuitem', { name: 'Edit', exact: true }).click()
+  await page.getByRole('menu').getByText('Copy', { exact: true }).click()
+  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('Selected in browser')
+})
+
 test('dropping a file on a web page splits its pane and gives the page the pointer back', async () => {
   await newBrowserTab()
   const content = page.locator('.browser-page')

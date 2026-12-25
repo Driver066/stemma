@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, protocol, screen, shell } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, protocol, screen, shell, webContents } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import { chemDrawOnClipboard } from './chemdraw'
 import { randomUUID } from 'node:crypto'
@@ -1751,7 +1751,11 @@ function lookForPythons(root: string | null): void {
 /** A click from the title bar or palette, with the original window as the target. */
 function chooseMenuItem(item: Electron.MenuItem, window: BrowserWindow): void {
   if (item.role && runRole(item.role, window, window.webContents)) return
-  item.click({ triggeredByAccelerator: false }, window, window.webContents)
+  // A browser tab or sidebar web page owns its selection in a separate renderer.
+  // Editing roles follow that page only when this window hosts it.
+  const focused = item.role ? webContents.getFocusedWebContents() : null
+  const target = focused?.hostWebContents === window.webContents ? focused : window.webContents
+  item.click({ triggeredByAccelerator: false }, window, target)
 }
 
 /**
