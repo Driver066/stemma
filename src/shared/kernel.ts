@@ -22,7 +22,8 @@ export type KernelMessage =
   | { type: 'update'; id: string; output: NotebookOutput }
   | { type: 'clear'; id: string; wait: boolean }
   | { type: 'input'; id: string | null; prompt: string; password: boolean }
-  | { type: 'done'; id: string; status: 'ok' | 'error' | 'aborted' }
+  /** Monotonic execution time at the kernel bridge, before UI delivery or rendering. */
+  | { type: 'done'; id: string; status: 'ok' | 'error' | 'aborted'; durationMs?: number }
   /** The kernel could not start or a request failed; `message` says why, in the interface language. */
   | { type: 'fail'; message: string }
   /** The kernel and its bridge are gone. */

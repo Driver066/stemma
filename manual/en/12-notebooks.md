@@ -35,6 +35,18 @@ The file stores your cells, outputs and kernel choice. For use outside Stemma, c
 - Output can be text, pictures, tables, HTML and Markdown.
 - Text keeps the terminal colors a program prints, as IPython's errors, pytest, rich or colorama write them, in shades that suit the light or dark theme. A carriage return goes back to the start of the line, so progress bars update in place. For example, in `print("\033[1;32mpassed\033[0m")` the editor highlights each sequence, `\033[1;32m` and `\033[0m`, as a unit. Run the cell to see “passed” in bold green.
 
+## Run times
+
+The clock under each code cell starts when the kernel begins executing it. Time in the queue is excluded. Waiting for your answer to `input()` counts. Even a cell with no output shows its time. Hover over it for the start and finish times and the duration in milliseconds. Failed and interrupted cells show how long they ran. Skipped cells keep their previous times.
+
+When you choose **Run All Cells** or **Restart Kernel and Run All**, the status bar measures the wait from the command to the end of the run, including kernel startup and gaps between cells. Hover over the time to see three figures.
+
+- **Last full run** shows the most recent successful run of the whole notebook. A dash means none has finished yet. Running individual cells or a range, interrupting a run or hitting an error leaves this figure unchanged.
+- **Sum of latest cell times** adds the most recent finished execution of each code cell in the notebook. Rerunning a cell replaces its previous time.
+- **Session execution time** adds every execution since you opened this tab, including reruns. Restarting the kernel keeps this total.
+
+Commands such as **Run Up to This Cell** show the time for that range while it runs. Edited cells label the old time **Previous run**. Clearing a cell's output removes its time too. Closing the tab discards these records. Stemma keeps them out of the `.ipynb` file.
+
 ## Checking output
 
 When you edit a cell, its old output stays visible. Click **Run Cell** beside the notice to update it. If you change code above a cell or run an earlier cell out of order, the output below may also be out of date. Click **Run Up to This Cell** to run from the top through that cell in order.
@@ -51,6 +63,7 @@ With a notebook in front, the status bar at the bottom of the window shows, from
 
 - The errors and warnings (those the spelling check finds, only when there are any).
 - While cells run: "1 running" and "2 waiting".
+- [Run times](#run-times). Hover to see the three figures.
 - **Edit / Command**: in edit mode what you type goes into the cell; Esc switches to command mode, where single keys such as A, B, M, Y and D D act on cells, and Return goes back to editing.
 - **Cell 3 of 12**, then the cell's kind (Code, Markdown or Raw) and, for a code cell that has run, the number it ran as, such as `[5]`. **Click it to type the number of a cell to go to.**
 - In edit mode, the line and column of the cursor in the cell (and how many characters are selected, if any).

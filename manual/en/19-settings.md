@@ -59,7 +59,7 @@ Stemma moves a little when something is done, without moving the text you are wr
 
 - A result written by Shift+Cmd/Ctrl+E (or worked out by SymPy) lights up for a moment, with a small tick after it.
 - A step that [checking](08-checking.md) marked as wrong lights up the same way once you put it right and the mark goes.
-- Code run in the output panel, or a notebook cell, that ends well shows a tick for a moment.
+- When code finishes successfully in the output panel, a tick appears briefly.
 - With Save automatically off, the tab's close button turns into a tick for a moment after Cmd/Ctrl+S.
 - When a pomodoro focus session ends, the timer in the status bar shows "Focus done" with a leaf for a few seconds.
 

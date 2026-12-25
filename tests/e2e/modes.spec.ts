@@ -328,7 +328,9 @@ test('a reading tab follows edits in another view without losing its own mode', 
   await page.keyboard.type('!')
   await expect(line(0)).toHaveText('Forces!')
   await expect(panel().first()).toHaveAttribute('data-mode', 'read')
-  await expect.poll(() => fs.readFile(path.join(workspace, 'modes.md'), 'utf8')).toBe(NOTE.replace('Forces', 'Forces!'))
+  // Let autosave replace the file before opening it for reading on Windows.
+  await expect(panel().first()).toHaveAttribute('data-save-state', 'saved', { timeout: 15_000 })
+  expect(await fs.readFile(path.join(workspace, 'modes.md'), 'utf8')).toBe(NOTE.replace('Forces', 'Forces!'))
 })
 
 test('marks the current mode in the menu and leaves it alone when the menu is dismissed', async () => {

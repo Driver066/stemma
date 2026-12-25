@@ -2870,6 +2870,90 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   color: var(--icon-orange);
 }
 
+.status-bar:has(.status-nb-time) {
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.status-items:has(.status-nb-time) {
+  flex-basis: 100%;
+  container: notebook-status / inline-size;
+  gap: 10px;
+}
+
+@container notebook-status (width < 780px) {
+  .status-items .status-kernel {
+    font-size: 0;
+    gap: 0;
+    height: 20px;
+  }
+
+  .status-nb-time {
+    order: 1;
+  }
+}
+
+@container notebook-status (width < 560px) {
+  .nb-time-label,
+  .status-nb-type,
+  .status-selected {
+    display: none;
+  }
+}
+
+.status-nb-time {
+  anchor-name: --nb-time;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  cursor: help;
+}
+
+.status-nb-time:is(:hover, :focus) {
+  color: var(--accent);
+}
+
+/* Keep the breakdown above the strip, outside the clipped status items. */
+.nb-time-details {
+  display: none;
+  position: fixed;
+  position-anchor: --nb-time;
+  bottom: anchor(top);
+  left: clamp(8px, anchor(center) - 132px, 100vw - 272px);
+  z-index: 100;
+  width: 264px;
+  padding: 12px 14px;
+  gap: 7px 12px;
+  grid-template-columns: 1fr auto;
+  white-space: normal;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  cursor: default;
+}
+
+.status-nb-time:is(:hover, :focus) .nb-time-details {
+  display: grid;
+}
+
+.nb-time-details b {
+  white-space: nowrap;
+  text-align: right;
+  font-weight: 600;
+}
+
+.nb-time-details > :nth-child(-n+2) {
+  color: var(--accent);
+}
+
+.nb-time-failure {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+}
+
 .status-kernel {
   display: inline-flex;
   align-items: center;
@@ -4646,6 +4730,30 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   gap: 0.4em;
   color: var(--callout-color);
   font-weight: 600;
+}
+
+.nb-duration {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0 0 9px;
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.nb-duration[data-state='ok'] svg {
+  color: var(--icon-green);
+}
+
+.nb-duration[data-state='running'],
+.nb-duration[data-state='interrupted'] {
+  color: var(--icon-orange);
+}
+
+.nb-duration[data-state='error'] {
+  color: var(--danger);
 }
 
 .nb-output-warning {
@@ -10798,7 +10906,7 @@ mark.links-match {
 
 /* ---- Marks of something done (motion.ts): none with data-motion='off', colour only with 'reduced' ---- */
 
-/* A tick that pops in where something went well: a save, a run, a cell. */
+/* A tick that pops in after a save or a run. */
 :root[data-motion='full'] .motion-tick {
   animation: motion-pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both;
   transform-box: fill-box;
@@ -10852,17 +10960,6 @@ mark.links-match {
 :root[data-motion='off'] .motion-tick,
 :root[data-motion='off'] .output-tick {
   display: none;
-}
-
-.nb-gutter {
-  position: relative;
-}
-
-.nb-ran-tick {
-  position: absolute;
-  top: 11px;
-  right: 32px;
-  color: var(--icon-green);
 }
 
 /* A result written, or a step put right (editor/flash.ts): a light that sweeps along it once, and a tick after it. */

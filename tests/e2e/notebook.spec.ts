@@ -138,6 +138,71 @@ test('runs cells in a kernel and saves their outputs as Jupyter does', async () 
   expect(text.startsWith('{\n "cells": [\n  {\n   "cell_type": "markdown",')).toBe(true)
 })
 
+test('times execution separately from waiting, keeps the full run on a rerun and forgets times on close', async () => {
+  test.skip(!python, 'no Python with Jupyter is installed')
+  test.setTimeout(120_000)
+  await openNotebook()
+  const first = cell('old')
+  const second = cell('calc')
+  const timer = page.locator('.status-nb-time')
+  const details = timer.getByRole('tooltip')
+  await expect(page.locator('.nb-duration')).toHaveCount(0)
+  await expect(timer).toHaveCount(0)
+
+  // Hold the first cell open long enough to check the two live clocks without assuming kernel startup speed.
+  await first.locator('.cm-content').click()
+  await page.keyboard.press(`${modifier}+a`)
+  await page.keyboard.insertText('g = float(input("g? "))')
+  await page.locator('.nb-toolbar').getByRole('button', { name: 'Run all' }).click()
+  const input = first.locator('.nb-input input')
+  await expect(input).toBeVisible({ timeout: 60_000 })
+  const time = first.locator('.nb-duration')
+  await expect(time).toContainText('Running')
+  await expect(second.locator('.nb-duration')).toHaveText('Queued')
+  await expect(timer).toContainText('Run all')
+  await expect(time).not.toHaveText(await time.innerText())
+  await input.fill('9.8')
+  await input.press('Enter')
+  await expect(second.locator('.nb-count')).toHaveText('[2]')
+  await expect(first.locator('.nb-output')).toHaveCount(0)
+  await expect(time).toHaveAttribute('data-state', 'ok')
+  await expect(time).toHaveAttribute('title', /Started at .*\nFinished at .*\nDuration \d+ ms/)
+  await expect(second.locator('.nb-duration')).toHaveAttribute('data-state', 'ok')
+  await expect(cell('intro').locator('.nb-duration')).toHaveCount(0)
+  await timer.hover()
+  await expect(details).toBeVisible()
+  await expect(details.locator('b')).toHaveCount(3)
+  const [full, latest, session] = await details.locator('b').allTextContents()
+  expect(full).toMatch(/\d+ (ms|s)$/)
+  expect(latest).toBe(session)
+
+  await second.locator('.nb-run').click()
+  await expect(second.locator('.nb-count')).toHaveText('[3]')
+  await timer.focus()
+  await expect(details).toBeVisible()
+  await expect(details.locator('b').first()).toHaveText(full)
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-save-state', 'saved', { timeout: 10_000 })
+  const saved = await stored()
+  expect(saved.metadata).toEqual(NOTEBOOK.metadata)
+  expect(saved.cells.map((c) => c.metadata)).toEqual([{}, {}, {}])
+  expect(Object.keys(saved.cells[1]).sort()).toEqual(Object.keys(NOTEBOOK.cells[1]).sort())
+
+  await first.locator('.cm-content').click()
+  await page.keyboard.press('End')
+  await page.keyboard.insertText(' # changed')
+  await expect(time).toContainText('Previous run')
+  await menu('lang:nb:clear-cell')
+  await expect(time).toHaveCount(0)
+  await expect(second.locator('.nb-duration')).toHaveCount(1)
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-save-state', 'saved', { timeout: 10_000 })
+  await page.locator('.dv-tab', { hasText: 'falling.ipynb' }).locator('.editor-tab-close').click()
+  await expect(page.locator('.notebook-panel')).toHaveCount(0)
+  await treeItem('falling.ipynb').click()
+  await expect(second.locator('.nb-count')).toHaveText('[3]')
+  await expect(page.locator('.nb-duration')).toHaveCount(0)
+  await expect(timer).toHaveCount(0)
+})
+
 test('undoes a new cell above or below without losing the original selection or text', async () => {
   await openNotebook()
   await cell('old').locator('.cm-content').click()
@@ -280,6 +345,7 @@ test('answers input() and interrupts a cell that runs too long', async () => {
   await expect(page.locator('.nb-kernel-state')).toHaveText('Busy')
   await page.locator('.nb-toolbar').getByRole('button', { name: 'Interrupt' }).click()
   await expect(cell('calc').locator('.nb-error')).toContainText('KeyboardInterrupt', { timeout: 20_000 })
+  await expect(cell('calc').locator('.nb-duration')).toContainText('Interrupted')
   await expect(page.locator('.nb-kernel-state')).toHaveText('Idle')
 })
 
@@ -326,6 +392,9 @@ test('stops running the rest of the notebook at an error', async () => {
   await expect(page.locator('.nb-kernel-state')).toHaveText('Idle')
   await expect(cell('calc').locator('.nb-count')).toHaveText('[ ]')
   await expect(cell('calc').locator('.nb-output')).toHaveCount(0)
+  await expect(cell('old').locator('.nb-duration')).toContainText('Failed')
+  await expect(cell('calc').locator('.nb-duration')).toHaveCount(0)
+  await expect(page.locator('.status-nb-time')).toContainText('Run all · Failed')
 })
 
 test('keeps old output and its warning when Run Up to This Cell stops at an earlier error', async () => {
@@ -337,6 +406,7 @@ test('keeps old output and its warning when Run Up to This Cell stops at an earl
   await expect(result.locator('.nb-count')).toHaveText('[2]', { timeout: 60_000 })
   await expect(page.locator('.notebook-panel')).toHaveAttribute('data-save-state', 'saved', { timeout: 10_000 })
   const saved = (await stored()).cells[2]
+  const previousTime = await result.locator('.nb-duration').innerText()
   await cell('old').locator('.cm-content').click()
   await page.keyboard.press(`${modifier}+a`)
   await page.keyboard.insertText('1 / 0')
@@ -348,6 +418,7 @@ test('keeps old output and its warning when Run Up to This Cell stops at an earl
   await expect(result.locator('.nb-stream')).toHaveText('falls 19.6')
   await expect(page.locator('.notebook-panel')).toHaveAttribute('data-save-state', 'saved', { timeout: 10_000 })
   expect((await stored()).cells[2]).toEqual(saved)
+  await expect(result.locator('.nb-duration')).toHaveText(previousTime)
 })
 
 test('shows the colors a program prints, and errors in the colors of IPython', async () => {
@@ -521,15 +592,22 @@ test('the Jupyter menu runs up to the selected cell, and restarts and runs every
   await expect(cell('calc').locator('.nb-count')).toHaveText('[2]')
   await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6')
 
-  // Restart and clear: no outputs are left.
+  const full = page.locator('.nb-time-details b').first()
+  await expect(full).toHaveText(/\d+ (ms|s)$/)
+  const [elapsed] = await full.allTextContents()
+
+  // Restart and clear: no outputs or cell times are left.
   await menu('lang:nb:restart-clear')
   await expect(page.locator('.nb-output, .nb-stream')).toHaveCount(0)
   await expect(cell('calc').locator('.nb-count')).toHaveText('[ ]')
+  await expect(page.locator('.nb-duration')).toHaveCount(0)
 
-  // F5 runs the selected cell.
+  // F5 can queue the selected cell while the kernel is still restarting.
   await cell('old').click()
   await menu('run')
   await expect(cell('old').locator('.nb-count')).toHaveText('[1]', { timeout: 60_000 })
+  await expect(cell('old').locator('.nb-duration')).toHaveAttribute('data-state', 'ok')
+  await expect(full).toHaveText(elapsed)
 })
 
 test('keeps the heading font and previews math while editing a Markdown cell', async () => {

@@ -1,6 +1,7 @@
 import { showSaveIssue } from '../notifications'
 import { Notifications } from './Notifications'
 import { Check } from 'lucide-react'
+import { NotebookDuration } from '../notebook/TimingDisplay'
 import { TimerStatus } from './TimerStatus'
 import type { TimerKind } from '../../../shared/timer'
 import { useEffect, useState } from 'react'
@@ -302,6 +303,7 @@ function NotebookItems({ detail }: { detail: NotebookDetail }) {
     <>
       {detail.running > 0 && <span className="status-nb-running">{t('status.nb.running', { count: number(detail.running) })}</span>}
       {detail.queued > 0 && <span className="status-nb-queued">{t('status.nb.queued', { count: number(detail.queued) })}</span>}
+      {detail.timing && <NotebookDuration timing={detail.timing} />}
       <span className="status-nb-mode" data-mode={detail.mode} title={t(detail.mode === 'edit' ? 'status.nb.editHint' : 'status.nb.commandHint')}>
         {t(detail.mode === 'edit' ? 'status.nb.edit' : 'status.nb.command')}
       </span>
