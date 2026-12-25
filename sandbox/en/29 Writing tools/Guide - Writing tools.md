@@ -1,5 +1,9 @@
 Three things for writing essays and papers in English: the dictionary and synonyms, reading aloud to proofread, and word goals. The examples are in [[Essay sample]], a short essay with math, a quote and references.
 
+## Try another order
+
+Open [[Essay sample]]. In Outline, choose Paragraph summaries. Rename one summary “Explain why” and click it to jump to the text. Open Reorder paragraphs, select two nonadjacent paragraphs and drag them together. Apply the order, undo once and check the sequence and summary.
+
 ## Dictionary and synonyms
 
 Put the cursor on an English word and press Ctrl+Cmd+D (Windows and Linux: Alt+Shift+D) to look it up: on a Mac the system dictionary opens; on Windows and Linux a card with its WordNet meanings. Ctrl+Cmd+T (Windows and Linux: Alt+Shift+T) opens the card on every system, with each sense, its definition, an example and its synonyms.

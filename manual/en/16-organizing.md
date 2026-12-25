@@ -29,6 +29,10 @@ To find in the file in front, use Cmd/Ctrl+F, see [Editing notes](02-editing.md#
 
 ## Outline
 
+For a long Markdown note, choose Paragraph summaries at the top of Outline. Each row shows the first sentence. Click it to jump to the paragraph or use the pencil to write a summary. Clear it or choose Use first sentence to reset it. Custom summaries stay on this device under the workspace and file path. They are left out of Markdown and exports.
+
+Choose Reorder paragraphs to try a different order. Click multiple rows or Shift-click a range. Drag the selection together, or use Move up and Move down. Headings, lists, tables, quotations and code blocks move as whole blocks. Apply order commits the sequence in one undoable edit. For a small move, the handle beside the text still works.
+
 The Outline view of the left sidebar (View > Outline) lists the headings of the note or LaTeX file in front; click one to go there. It also lists the headings and code cells of a notebook, and the bookmarks of a PDF (see below). The section the cursor is in is highlighted, and the small triangle before a heading hides the headings under it.
 
 - Math in a heading is typeset, and bold, italic, struck-through, highlighted text and inline code show as such; links show their text. So do LaTeX's `\textbf`, `\emph` and the like.
