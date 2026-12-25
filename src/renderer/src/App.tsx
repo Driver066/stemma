@@ -50,6 +50,7 @@ import { LinksPanel } from './components/LinksPanel'
 import { OutlinePanel } from './components/OutlinePanel'
 import { ProblemsPanel, showCurrentFileProblems } from './components/ProblemsPanel'
 import { HistoryDialog } from './components/HistoryDialog'
+import { WordDialog } from './components/WordDialog'
 import { PdfExportDialog } from './components/PdfExportDialog'
 import { ProblemPagesDialog } from './components/ProblemPagesTable'
 import { isToolFile } from './pdfTools/images'
@@ -187,9 +188,9 @@ function rightWidthOf(panel: PanelId | null): [string, number] {
  * Saves the note at `path` so that it can be exported to PDF. Says why not
  * and returns false if it cannot be.
  */
-async function prepareExport(path: string | null): Promise<boolean> {
+async function prepareExport(path: string | null, word = false): Promise<boolean> {
   if (path === null || !isTextNote(path)) {
-    notices.publish(t('export.onlyNotes'))
+    notices.publish(t(word ? 'word.onlyNotes' : 'export.onlyNotes'))
     return false
   }
   await flushDocument(path)
@@ -309,6 +310,7 @@ export function App() {
   /** The search box, if open: by name and text, or only the text of the files. */
   const [searching, setSearching] = useState<'all' | 'contents' | 'replace' | { folder: string } | null>(null)
   // The note the PDF export dialog is open for.
+  const [wordPath, setWordPath] = useState<string | null>(null)
   const [exporting, setExporting] = useState<string | null>(null)
   /** The note a template is being picked for. */
   const [templating, setTemplating] = useState<string | null>(null)
@@ -492,6 +494,7 @@ export function App() {
       openRecentList(info?.root ?? null)
       // The dialogs' notes belong to the folder that was open.
       setExporting(null)
+      setWordPath(null)
       setTemplating(null)
       setHistoryOf(undefined)
       setProgressScope(info)
@@ -574,6 +577,12 @@ export function App() {
         case 'open-sandbox':
           void openSandbox()
           break
+        case 'export-word': {
+          const path = target()
+          if (path && isTextNote(path)) setWordPath(path)
+          else notices.publish(t('word.onlyNotes'))
+          break
+        }
         case 'export-pdf': {
           const path = target()
           void prepareExport(path).then((ready) => {
@@ -1071,6 +1080,21 @@ export function App() {
           onClose={() => setHistoryOf(undefined)}
           onOpenFile={(path) => workspaceRef.current?.openFile(path)}
         />
+      )}
+      {workspace && wordPath && (
+        <WordDialog onClose={() => setWordPath(null)} onExport={async (options) => {
+          if (!(await prepareExport(wordPath, true))) return
+          try {
+            const result = await window.stemma.word.exportNote(wordPath, options)
+            if (!result) return
+            const file = baseName(result.path.replace(/\\/g, '/'))
+            setWordPath(null)
+            if (result.warnings) notices.publish(t('word.warnings', { file, count: String(result.warnings) }))
+            else toasts.publish(t('export.done', { file }))
+          } catch (error) {
+            notices.publish(t('export.failed', { file: baseName(wordPath), reason: describeError(error) }))
+          }
+        }} />
       )}
       {workspace && exporting && (
         <PdfExportDialog

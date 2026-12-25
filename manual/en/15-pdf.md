@@ -23,6 +23,12 @@ Pick a tool in the toolbar. Press Esc or click the active tool again to return t
 
 Stemma saves your changes in the PDF so other PDF readers can show them.
 
+## Exporting a Word document
+
+Open a Markdown note and choose File > Export Word document (.docx)…. Paper, orientation, margins, font, size and line spacing start with the last PDF settings. Adjust them for this manuscript, then choose Export… and a destination.
+
+The document includes headings, paragraphs, lists, quotations, tables, web links, code, bold, italics, underline, strikethrough, supported local images and native Word footnotes. Common fractions, roots and scripts stay editable as equations. When a formula needs more complex notation, its LaTeX source is kept. Remote or unreadable images leave their description in the text. A notice reports these substitutions so you can check them. Front matter and hidden comments stay out of the manuscript.
+
 ## Exporting a note to PDF
 
 Open a note and choose File > Export to PDF…. The options are in sections listed down the left of the dialog, each with what it is set to under its name; the preview on the right shows the pages as you change them:

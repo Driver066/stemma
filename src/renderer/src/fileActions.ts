@@ -68,7 +68,7 @@ export function fileActions(path: string, tab: boolean) {
   if (canKeepHistory(path)) entries.push(cmd('menu.fileHistory', 'file-history'))
   if (note) {
     entries.push({ label: t('ctx.export'), children: [
-      cmd('menu.exportPdf', 'export-pdf'), cmd('menu.exportTex', 'export-tex'),
+      cmd('menu.exportPdf', 'export-pdf'), cmd('menu.exportWord', 'export-word'), cmd('menu.exportTex', 'export-tex'),
       cmd('menu.exportTexBuild', 'export-tex-build'), cmd('menu.exportNotebook', 'export-notebook')
     ] })
   } else if (code) {

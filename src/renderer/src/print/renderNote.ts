@@ -1,6 +1,6 @@
 import katex from '../katex'
 import { parse } from 'yaml'
-import type { StateBlock, StateCore, Token } from 'markdown-it'
+import type { StateCore, Token } from 'markdown-it'
 import { workspaceFileUrl } from '../../../shared/api'
 import { QED_KINDS, endsWithQed } from '../../../shared/calloutTypes'
 import { createTranslator } from '../../../shared/i18n'
@@ -14,7 +14,7 @@ import { chemBlockHtml, chemBlockKind } from '../chemistry/chemBlocks'
 import { labFence, readLab } from '../../../shared/lab/session'
 import { labMarkdown } from '../../../shared/lab/report'
 import type { WikiLink } from '../../../shared/links'
-import { formatOf, noteParser, withoutHidden } from '../../../shared/noteMarkdown'
+import { formatOf, noteParser, pageBreak, withoutHidden } from '../../../shared/noteMarkdown'
 import type { FormatTag } from '../../../shared/noteMarkdown'
 import { diagramHtml, isDiagramFence, readDiagram } from '../../../shared/diagram'
 import { AUTO_FENCE, isPlotFence, plotFence } from '../../../shared/plot/messages'
@@ -24,7 +24,6 @@ import { buildScene, themedPlotColor } from '../../../shared/plot/scene'
 import { sceneSvg, valueTex } from '../../../shared/plot/svg'
 import { buildSolidScene } from '../../../shared/plot/solid'
 import { solidSvg } from '../../../shared/plot/solidDraw'
-import { isPageBreak } from '../../../shared/pdfExport'
 import { symbolLatex } from '../../../shared/symbolic'
 
 /**
@@ -180,18 +179,6 @@ function taskLists(state: StateCore): void {
   }
 }
 
-function pageBreak(state: StateBlock, startLine: number, _endLine: number, silent: boolean): boolean {
-  if (state.sCount[startLine] - state.blkIndent >= 4) return false
-  const text = state.src.slice(state.bMarks[startLine] + state.tShift[startLine], state.eMarks[startLine])
-  if (!isPageBreak(text)) return false
-  if (silent) return true
-  const token = state.push('html_block', '', 0)
-  token.content = '<div class="page-break"></div>\n'
-  token.map = [startLine, startLine + 1]
-  state.line = startLine + 1
-  return true
-}
-
 // ------------------------------------------------- Tags, HTML, footnotes
 
 function obsidianRules(md: ReturnType<typeof noteParser>): void {
@@ -256,6 +243,7 @@ export function renderNote(text: string, context: RenderContext): string {
   md.core.ruler.push('callouts', callouts(context))
   md.core.ruler.push('task_lists', taskLists)
   md.block.ruler.before('paragraph', 'page_break', pageBreak, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
+  md.renderer.rules.page_break = () => '<div class="page-break"></div>\n'
 
   const defaultFence = md.renderer.rules.fence!
   md.renderer.rules.fence = (tokens, index, options, env, self) =>

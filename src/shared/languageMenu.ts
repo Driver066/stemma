@@ -501,6 +501,7 @@ function markdownMenu(input: MenuInput): MenuSpec[] {
     ...(reading ? [] : [item('lang:toggle-format-bar', t('langMenu.formatBar'), { type: 'checkbox', checked: settings.formatBar })]),
     SEPARATOR,
     item('export-pdf', t('menu.exportPdf')),
+    item('export-word', t('menu.exportWord')),
     item('export-tex', t('menu.exportTex')),
     item('export-tex-build', t('menu.exportTexBuild')),
     item('export-notebook', t('menu.exportNotebook')),

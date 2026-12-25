@@ -222,6 +222,7 @@ export type MenuCommand =
   | 'toggle-terminal'
   | 'formulas'
   | 'export-pdf'
+  | 'export-word'
   | 'open-pdf-tools'
   | 'export-tex'
   /** Exports the note to LaTeX, then builds the PDF. */
@@ -725,6 +726,9 @@ export interface StemmaApi {
     /** Calls `listener` when a task was jotted down with the quick capture. */
     onCaptured(listener: () => void): () => void
   }
+  word: {
+    exportNote(path: string, options: PdfExportOptions): Promise<{ path: string; warnings: number } | null>
+  }
   pdf: {
     /**
      * Asks where to save and exports the note at `path` as a PDF, laid out
@@ -837,6 +841,7 @@ export const IPC = {
   dictionaryShowDefinition: 'dictionary:show-definition',
   beforeClose: 'app:before-close',
   readyToClose: 'app:ready-to-close',
+  wordExport: 'word:export',
   pdfExport: 'pdf:export',
   draftsRead: 'drafts:read',
   draftsWrite: 'drafts:write',
