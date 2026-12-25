@@ -2012,6 +2012,15 @@ body.resizing-sidebar * {
   background-attachment: local;
 }
 
+/* The longest side ticks reach 17px into the page. Reserve space outside
+ * both the line numbers and the text. Flex items keep percentage widths
+ * relative to the whole page and leave an already wide margin alone. */
+:root[data-color-theme='blueprint'] .editor-panel[data-mode] .editor-host > .cm-editor > .cm-scroller::before,
+:root[data-color-theme='blueprint'] .editor-panel[data-mode] .editor-host > .cm-editor > .cm-scroller::after {
+  content: '';
+  flex: 0 0 20px;
+}
+
 /* Save failures belong to their own editor, even in a split workspace. */
 .editor-banner {
   position: absolute;

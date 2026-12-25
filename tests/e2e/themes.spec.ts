@@ -250,6 +250,39 @@ test('only bold Han characters get the extra stroke in a mixed note and its tabl
   await expect(cell).toHaveCSS('-webkit-text-stroke-width', '0px')
 })
 
+test('keeps the side ticks of Tracing Paper and Blueprint clear of callouts in a narrow note', async () => {
+  const file = 'ticks.md'
+  await fs.writeFile(path.join(workspace, file), '# Notes\n\n> [!tip] Input\n> Enter your name and age.\n')
+  await treeItem(file).click()
+  const note = editor(file)
+  await note.evaluate((el) => { el.style.width = '480px' })
+  const paper = note.locator('.cm-scroller')
+  await expect(note.locator('.cm-callout-last')).toBeVisible()
+
+  for (const settings of [
+    { theme: 'light', noteWidth: 'readable', noteLineNumbers: false },
+    { theme: 'dark', noteWidth: 100, noteLineNumbers: true }
+  ] as const) {
+    await page.evaluate((options) => window.stemma.settings.update({ colorTheme: 'blueprint', ...options }), settings)
+    await expect(paper).toHaveCSS('background-repeat', /repeat-y.*repeat-x/)
+    await expect(note.locator('.cm-lineNumbers')).toHaveCount(settings.noteLineNumbers ? 1 : 0)
+    const margins = await paper.evaluate((el) => {
+      const left = el.getBoundingClientRect().left
+      const box = el.querySelector('.cm-callout-last')!.getBoundingClientRect()
+      const gutter = el.querySelector('.cm-gutters')?.getBoundingClientRect()
+      return {
+        left: (gutter ?? box).left - left,
+        right: left + el.clientWidth - box.right,
+        overflow: el.scrollWidth - el.clientWidth
+      }
+    })
+    // Long ticks start 5px in from either edge and run for 12px.
+    expect(margins.right).toBeGreaterThan(17)
+    expect(margins.left).toBeGreaterThan(17)
+    expect(margins.overflow).toBe(0)
+  }
+})
+
 test('graph paper rules the paper of notes, not of code', async () => {
   await page.evaluate(() => window.stemma.settings.update({ theme: 'light', colorTheme: 'graph' }))
   await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'graph')
