@@ -1,5 +1,5 @@
 import { recordEvent } from '../exercises/facts'
-import { ChevronDown, ChevronRight, Pencil, Pin, SquareCode } from 'lucide-react'
+import { ChevronDown, ChevronRight, ListOrdered, Pencil, Pin, SquareCode } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import { currentItem, headingParts, outlineOf, plainHeading } from '../../../shared/outline'
@@ -16,6 +16,7 @@ import { t, useLocale } from '../i18n'
 import { getSettings } from '../settings'
 import { outlineSourceAt, subscribeOutlineSources } from '../outlineSources'
 import type { BookmarkEditing, OutlineSource } from '../outlineSources'
+import { ParagraphOutline } from './ParagraphOutline'
 import { BookmarkEditor } from './BookmarkEditor'
 import { Tex } from './Tex'
 
@@ -264,6 +265,7 @@ function PinIcon({ pinned }: { pinned: boolean }) {
 export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: OutlinePanelProps) {
   useLocale()
   const [pinned, setPinned] = usePin()
+  const [paragraphs, setParagraphs] = useState(false)
   // While a PDF's bookmarks are edited, the outline stays on that PDF.
   const [editing, setEditing] = useState<{ path: string; bookmarks: BookmarkEditing } | null>(null)
   const path = editing?.path ?? pinned ?? activePath
@@ -283,6 +285,7 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
   const editBookmarks = (): void => {
     if (path !== null && bookmarkEditing) setEditing({ path, bookmarks: bookmarkEditing })
   }
+  const markdown = path !== null && /\.(?:md|markdown)$/i.test(path)
   const headings = useLiveOutline(given ? null : path, active)
   const status = useDocumentStatus(active && !given ? path : null)
   const [codeCells, setCodeCells] = useCodeCells()
@@ -428,6 +431,12 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
           {t('outline.title')}
           {pinnedName !== null && <span className="outline-pinned-name"> · {pinnedName}</span>}
         </span>
+        {markdown && (
+          <button type="button" className="outline-pin" aria-pressed={paragraphs} aria-label={t('paragraphs.view')}
+            title={t('paragraphs.view')} onClick={() => setParagraphs(!paragraphs)}>
+            <ListOrdered size={14} />
+          </button>
+        )}
         {pdf && bookmarkEditing && editing === null && (
           <button
             type="button"
@@ -464,7 +473,9 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
           <PinIcon pinned={pinned !== null} />
         </button>
       </div>
-      {editing !== null ? (
+      {markdown && paragraphs && path ? (
+        <ParagraphOutline key={path} path={path} active={active} jump={(line) => onOpenFile(path, { line })} />
+      ) : editing !== null ? (
         <BookmarkEditor key={editing.path} editing={editing.bookmarks} onDone={() => setEditing(null)} />
       ) : (
         <>
