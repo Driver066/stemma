@@ -147,11 +147,12 @@
   background-position: 0 0.22em;
   background-size: 1em;
 }
+/* Keep ornaments inside the measured line. A syntax highlight can arrive
+   after the split editor has cached the heights used by Home and End. */
 :root[data-focus-mode='false'] .editor-host .cm-line:not(.cm-callout, .cm-quote-line):has(.cm-note-heading-1) {
   background:
     var(--art-symbol) 2px center / 19px auto no-repeat,
-    var(--art-ribbon) 24px bottom / min(55%, 156px) auto no-repeat;
-  padding-bottom: 14px;
+    linear-gradient(var(--motif-line), var(--motif-line)) 24px bottom / min(55%, 156px) 1px no-repeat;
 }
 
 /* The chapter drawing has its own column. A long title wraps rather than
