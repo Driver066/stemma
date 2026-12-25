@@ -44,6 +44,10 @@ const SKIPS: readonly Skip[] = ['math', 'code', 'quotes', 'references']
 /** Headings of the list of sources an essay ends with, which a word limit does not count. */
 const REFERENCES = /^(?:references?|works cited|bibliography|sources|citations|参考文献|引用文献|参考资料)\s*$/i
 
+export function isReferencesHeading(text: string): boolean {
+  return REFERENCES.test(text.replace(/[*_]/g, '').trim())
+}
+
 /**
  * Text with its code blocks left out: indented ones, and fenced ones with
  * their fences. A fenced block closes
@@ -198,7 +202,7 @@ export function countedTextWithout(text: string, skip: readonly Skip[]): string 
     for (let i = 0; i < lines.length; i++) {
       const heading = code[i] ? null : headingAt(lines, i)
       if (heading && level !== null && heading.level <= level) level = null
-      if (heading && level === null && REFERENCES.test(heading.text.replace(/[*_]/g, ''))) level = heading.level
+      if (heading && level === null && isReferencesHeading(heading.text)) level = heading.level
       if (level !== null) lines[i] = ''
     }
   }

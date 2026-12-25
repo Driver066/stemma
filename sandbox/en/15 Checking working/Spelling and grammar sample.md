@@ -6,7 +6,7 @@ This paragraph has a few mistakes on purpose. The experment shows that the accel
 
 ## English among Chinese
 
-在中文段落里只查英文单词的拼写，不查语法：我们用 gradient decsent 求最小值。The Chinese is never marked, and neither are names such as Sylow and Noether in the middle of a sentence.
+我们用 gradient decsent 求最小值。The Chinese is never marked, and neither are names such as Sylow and Noether in the middle of a sentence.
 
 ## What is not checked
 

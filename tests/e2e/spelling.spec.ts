@@ -51,6 +51,17 @@ test('marks misspelled English words and grammar, never Chinese, math, code or l
   await expect(items().nth(2).locator('.problem-message')).toHaveText('“decsent” may be misspelled.')
 })
 
+test('checks English sentences beside Chinese but protects quotations and bibliographies', async () => {
+  const doc = '作者补充。We has two apples. 原话是“We has two apples.”\n\n## References\n\nBohren. On colour.'
+  await fs.writeFile(path.join(workspace, 'essay.md'), doc)
+  await treeItem('essay.md').click()
+  await expect(grammar()).toHaveText(['has'], { timeout: 20_000 })
+  await expect(spelling()).toHaveCount(0)
+  await grammar().hover()
+  await page.locator('.cm-tooltip-lint').getByRole('button', { name: /have/ }).click()
+  await expect(panel()).toContainText('作者补充。We have two apples. 原话是“We has two apples.”')
+})
+
 test('shows the same localized explanation on a mark and in Problems after switching languages', async () => {
   await openNote()
   await showPanel('problems')

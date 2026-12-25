@@ -57,7 +57,7 @@ The **Problems** tab of the right sidebar (a circle with an exclamation mark; Ct
 
 ## English spelling and grammar
 
-Stemma also checks English spelling and grammar, on your computer with Harper and without going online: misspelled words get a red wavy line, grammar mistakes a blue one, and both are listed in the problems panel. Chinese is never checked, nor math, inline code or links. In a paragraph with Chinese in it, only the spelling of the English words is checked.
+Stemma also checks English spelling and grammar, on your computer with Harper and without going online: misspelled words get a red wavy line, grammar mistakes a blue one, and both are listed in the problems panel. Chinese is never checked, nor math, inline code or links. In mixed paragraphs, short English phrases get spelling checks. Complete English sentences starting with a capital and ending in punctuation also get grammar checks. Paired quotations, block quotes and entries under headings such as References and Works Cited are skipped.
 
 12. Open [[Spelling and grammar sample]]: under the first heading, "experment" is red, and "has" and "a" are blue. In the paragraph with Chinese, only "decsent" is marked; the Chinese, Sylow and Noether are not. Nothing under "What is not checked" is marked, though its math, code and link hold misspellings. Under "Words of science", adjoint, Lipschitz, Sturm, indicial, monic, equalities, Thm, iff, RREF, det and the rest are not marked; only the slip "adjiont" is.
 13. Point at the red wavy line under "experment". In the red Spelling card, compare the suggestions in context. Click the row with "experiment".

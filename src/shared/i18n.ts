@@ -3243,7 +3243,7 @@ const en = {
     'Harper checks English on your computer, even offline. It skips Chinese, math, inline code, links and front matter. Findings are underlined and listed in the Problems panel.',
   'settings.spellCheck': 'Check spelling',
   'settings.spellCheck.hint':
-    'Marks English words that look misspelled in notes and in the text cells of notebooks. A paragraph with Chinese in it is checked for spelling alone, and a capitalized word inside a sentence is taken for a name.',
+    'Marks English words that look misspelled in notes and in the text cells of notebooks. In mixed paragraphs, short English phrases get spelling checks and complete English sentences also get grammar checks. Quotations and bibliographies are skipped.',
   'settings.grammarCheck': 'Check grammar',
   'settings.grammarCheck.hint': 'Marks likely grammar mistakes in English sentences, such as “we has” or “a apple”, with a fix where there is one.',
   'settings.spellCheckCode': 'Check comments in code',
@@ -6592,7 +6592,7 @@ const zhCN: Record<MessageKey, string> = {
     '用 Harper 在本机检查英文，不联网。跳过中文、公式、行内代码、链接和 front matter。查出的问题标下划线，并列在问题面板里。',
   'settings.spellCheck': '检查拼写',
   'settings.spellCheck.hint':
-    '标出笔记和 Notebook 文字单元格里可能拼错的英文单词。有中文的段落只查拼写；句子中间大写开头的词当作人名等专有名词，不标。',
+    '标出笔记和 Notebook 文字单元格里可能拼错的英文单词。中英混排时，英文短语只查拼写，完整英文句子也查语法。跳过直接引语和参考文献。',
   'settings.grammarCheck': '检查语法',
   'settings.grammarCheck.hint': '标出英文句子里可能的语法错误，比如 “we has”“a apple”，能改的给出改法。',
   'settings.spellCheckCode': '检查代码注释',

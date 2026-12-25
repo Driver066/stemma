@@ -450,10 +450,11 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     }
   })
 
-  it('checks the exact sum and the bound in the last two checking exercises', async () => {
+  it('checks the sum, the bound and the verb in mixed text', async () => {
     const { check, exercises } = await practice('15')
-    expect(check(exercises.length - 2, {}, '$a = 0.1 + 0.2 = 0.3$')).toBe(true)
-    expect(check(exercises.length - 1, {}, '$y = \\sqrt{t^2} = t$')).toBe(true)
+    expect(check(exercises.length - 3, {}, '$a = 0.1 + 0.2 = 0.3$')).toBe(true)
+    expect(check(exercises.length - 1, {}, 'We have two names for the same place.')).toBe(true)
+    expect(check(exercises.length - 2, {}, '$y = \\sqrt{t^2} = t$')).toBe(true)
   })
 
   it('checks numerical results rather than accepting an arbitrary number', async () => {

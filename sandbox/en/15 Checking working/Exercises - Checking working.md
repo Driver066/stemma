@@ -121,3 +121,8 @@ $a = 0.1 + 0.2 = 0.4$
 > > $t > 0$
 
 $y = \sqrt{t^2} = -t$
+
+> [!exercise] Check a mixed paragraph %%has We have two names for the same place.%%
+> Follow the blue underline to fix the verb in the English sentence. Keep the quotation as spoken.
+
+作者补充。We has two names for the same place. 受访者说“We has two names.”

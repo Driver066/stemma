@@ -9,9 +9,8 @@ import { STEM_WORDS } from './words'
  *
  * Only English is checked. Chinese, Japanese and Korean, and any letters
  * that are not Latin, are blanked out before Harper sees the text, and a
- * piece that held any is checked for spelling alone: the English in a
- * Chinese sentence is words, not sentences, so grammar would only be
- * wrong about it. Math, code, links and names that look like code are
+ * mixed paragraph is split at complete English sentences. Shorter
+ * fragments are checked for spelling alone. Math, code and links are
  * blanked out too, math and code with a stand-in word so that the
  * sentence around them still reads as one.
  */
@@ -224,6 +223,77 @@ export function makePiece(text: string, from: number, masks: readonly Mask[], mo
     else seams.push([at, at + 1])
   }
   return { from, text: shown, mode: cjk ? 'words' : mode, cjk, standIns: standIns.sort((a, b) => a[0] - b[0]), seams }
+}
+
+/**
+ * Inside mixed prose, give complete English sentences their own grammar pass.
+ * Keep the other words in spelling mode. Offset every part back to the original
+ * Markdown, including after astral characters and inline formatting.
+ */
+export function noteProse(text: string, from: number, masks: Mask[], mode: PieceMode): ProsePiece[] {
+  const piece = makePiece(text, from, masks, mode)
+  if (!piece.cjk || mode === 'words') return [piece]
+  const visible = text.split('')
+  for (const mask of masks) visible.fill(' ', mask.from, mask.to)
+  const spans: [number, number][] = []
+  let start = 0
+  const scan = (end: number): void => {
+    if (end <= start) return
+    const shown = piece.text.slice(start, end)
+    let previous = 0
+    const consider = (to: number): void => {
+      const part = shown.slice(previous, to)
+      const english = part.trim()
+      if (/^[A-Z]/.test(english) && ((english.match(/[A-Za-z]+/g)?.length ?? 0) >= 3 ||
+          /^(I|We|They|You|It|He|She)\s+\w+/.test(english))) {
+        const at = start + previous + part.length - part.trimStart().length
+        spans.push([at, at + english.length])
+      }
+      previous = to
+    }
+    for (const stop of shown.matchAll(/[.!?]+(?=\s|$)/g)) {
+      const to = stop.index + stop[0].length
+      if (/\b(?:Dr|Prof|Mr|Ms|Mrs|e\.g|i\.e|[A-Z])\.$/.test(shown.slice(Math.max(0, to - 8), to))) continue
+      consider(to)
+    }
+    if (/[。！？]/.test(text[end] ?? '')) consider(shown.length)
+  }
+  for (const match of visible.join('').matchAll(CJK_ALL)) {
+    scan(match.index)
+    start = match.index + match[0].length
+  }
+  scan(text.length)
+  if (!spans.length) return [piece]
+
+  const parts: ProsePiece[] = []
+  let cursor = 0
+  const clipper = (ranges: [number, number][]) => {
+    let first = 0
+    return (to: number): [number, number][] => {
+      const result: [number, number][] = []
+      while (first < ranges.length && ranges[first][1] <= cursor) first++
+      for (let i = first; i < ranges.length && ranges[i][0] < to; i++) {
+        result.push([Math.max(0, ranges[i][0] - cursor), Math.min(to, ranges[i][1]) - cursor])
+      }
+      return result
+    }
+  }
+  const seams = clipper(piece.seams)
+  const standIns = clipper(piece.standIns)
+  const append = (to: number, mode: PieceMode): void => {
+    if (to <= cursor) return
+    parts.push({
+      from: from + cursor, text: piece.text.slice(cursor, to), mode, cjk: mode === 'words',
+      seams: seams(to), standIns: standIns(to)
+    })
+    cursor = to
+  }
+  for (const [a, b] of spans) {
+    append(a, 'words')
+    append(b, 'prose')
+  }
+  append(text.length, 'words')
+  return parts
 }
 
 /** Whether a piece has any words left to check, apart from stand-ins. */
