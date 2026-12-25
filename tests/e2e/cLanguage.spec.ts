@@ -19,13 +19,17 @@ async function choose(language: 'C' | 'C++', submenu: string, item: string): Pro
 }
 
 test('runs the C program template with its own standard and keeps C++ settings separate', async () => {
+  // As in run.spec.ts, the first compiler launch on Windows CI can use
+  // the entire default test budget before the C++ checks even start.
+  const windows = process.platform === 'win32'
+  if (windows) test.setTimeout(90_000)
   await open('example.c', 'C')
   await choose('C', 'C Standard', 'C11')
   await expect.poll(storedSettings).toMatchObject({ cFlags: '-std=c11 -O2 -Wall', cppFlags: '-std=c++17 -O2 -Wall' })
   await choose('C', 'Insert Code', 'Program    int main(void) { … }')
   await expect(editor('example.c').locator('.cm-content')).toContainText('#include <stdio.h>')
   await page.locator('.run-button').click()
-  await expect(page.locator('.output-status')).toHaveAttribute('data-state', 'ok', { timeout: 30_000 })
+  await expect(page.locator('.output-status')).toHaveAttribute('data-state', 'ok', { timeout: windows ? 60_000 : 30_000 })
   await expect(page.locator('.output-body')).toContainText('-std=c11')
   await expect(page.locator('.output-body')).toContainText('Hello, world!')
 

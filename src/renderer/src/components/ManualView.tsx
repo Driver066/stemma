@@ -245,7 +245,13 @@ export function ManualView({ onClose }: { onClose?(): void }) {
       </aside>
       <article ref={articleRef} className="manual-view" onClick={onContentClick}>
         <div className="manual-page">
-          <h1 className="manual-title">{chapter.title}</h1>
+          <div className="manual-masthead">
+            <div className="manual-heading">
+              <span className="manual-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+              <h1 className="manual-title">{chapter.title}</h1>
+            </div>
+            <span className="manual-landscape" aria-hidden="true" />
+          </div>
           <div ref={contentRef} className="manual-content nb-markdown" />
           <nav className="manual-pager" aria-label={t('manual.pager')}>
             {index > 0 ? (

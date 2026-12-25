@@ -162,6 +162,10 @@ export interface Settings {
   language: LanguageChoice
   /** Light or dark look; `system` follows the system's appearance. */
   theme: ThemeChoice
+  /** Optional workspace illustrations. None affect file contents. */
+  sidebarIllustration: boolean
+  noteFooter: boolean
+  codeNavigator: boolean
   /**
    * The colors of the app: in both looks, or only in the light look when
    * `darkColorTheme` picks another for the dark look.
@@ -403,6 +407,9 @@ export const DEFAULT_SETTINGS: Settings = {
   editingMode: 'live',
   language: 'system',
   theme: 'system',
+  sidebarIllustration: true,
+  noteFooter: true,
+  codeNavigator: true,
   colorTheme: 'stemma',
   darkColorTheme: null,
   styleColors: NO_STYLE_COLORS,
@@ -562,6 +569,9 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     editingMode: oneOf(EDITING_MODES, input.editingMode, base.editingMode),
     language: oneOf(LANGUAGE_CHOICES, input.language, base.language),
     theme: oneOf(THEME_CHOICES, input.theme, base.theme),
+    sidebarIllustration: typeof input.sidebarIllustration === 'boolean' ? input.sidebarIllustration : base.sidebarIllustration,
+    noteFooter: typeof input.noteFooter === 'boolean' ? input.noteFooter : base.noteFooter,
+    codeNavigator: typeof input.codeNavigator === 'boolean' ? input.codeNavigator : base.codeNavigator,
     colorTheme: oneOf(COLOR_THEMES, input.colorTheme, base.colorTheme),
     // Settings from before themes could differ by look have none: the same theme in both.
     darkColorTheme:

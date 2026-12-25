@@ -67,7 +67,7 @@ describe('color themes', () => {
         for (const [key, color] of Object.entries(colors)) {
           expect(contrast(color, surface), [theme.id, look, key].join(' ')).toBeGreaterThanOrEqual(4.5)
         }
-        if (['blueprint', 'porcelain', 'orchard'].includes(theme.id)) {
+        if (['blueprint', 'porcelain', 'orchard', 'christmas', 'new-year-2027'].includes(theme.id)) {
           const palette = theme[look]
           for (const [key, ink] of Object.entries(palette)) {
             if (/^(text$|text-muted$|math-color$|h[1-6]-color$|plot-|syntax-|color-|ansi-)/.test(key)) {

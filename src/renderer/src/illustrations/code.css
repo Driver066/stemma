@@ -1,0 +1,283 @@
+/* An optional navigation margin beside the scroller, never above source
+   text. The units of the blueprint ruler follow the editor's mono font. */
+.editor-panel:is([data-kind='python'], [data-kind='cpp'], [data-kind='java']) .editor-body {
+  container-type: inline-size;
+}
+.code-context,
+.code-trail {
+  font: 12px var(--font-mono);
+  color: var(--text-muted);
+  user-select: none;
+}
+.code-context {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px 0 36px;
+  border-bottom: var(--motif-edge) var(--motif-line);
+  background: var(--art-symbol) 9px center/20px auto no-repeat;
+}
+.code-filename,
+.code-scope {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.code-filename {
+  max-width: 43%;
+}
+.code-scope {
+  font-weight: 550;
+  color: var(--accent);
+  padding: 2px 7px;
+  border-radius: var(--motif-radius);
+  background: var(--motif-wash);
+}
+.code-trail,
+.code-navigation-toggle {
+  display: none;
+}
+.code-context ~ .cm-scroller > .cm-gutters {
+  color: var(--text-muted);
+  background-color: var(--chrome);
+  border-right: var(--motif-edge) var(--motif-line);
+}
+.code-context ~ .cm-scroller .cm-activeLineGutter {
+  background: var(--active);
+  color: var(--accent);
+  font-weight: 650;
+}
+.code-context ~ .cm-scroller .cm-activeLine {
+  background-color: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.code-context ~ .cm-scroller .cm-foldGutter span {
+  color: var(--accent);
+  cursor: pointer;
+}
+.code-context ~ .cm-scroller .cm-line.code-definition {
+  font-weight: 580;
+  background-image: var(--art-symbol);
+  background-size: 16px auto;
+  background-position: 4px 0.27em;
+  background-repeat: no-repeat;
+}
+.code-context ~ .cm-scroller .code-in-scope {
+  box-shadow: inset 2px 0 var(--motif-line);
+}
+.code-context ~ .cm-scroller .code-in-scope:not(.code-definition) {
+  background-image: linear-gradient(var(--motif-line), var(--motif-line));
+  background-size: 1px 100%;
+  background-repeat: no-repeat;
+  background-position: 12px top;
+}
+.code-context ~ .cm-scroller .cm-line.code-section > span:first-child {
+  color: var(--accent);
+  font-style: normal;
+  font-weight: 550;
+  text-decoration: underline dashed var(--motif-line);
+  text-underline-offset: 3px;
+}
+@container (min-width:565px) {
+  .code-navigation-toggle {
+    display: block;
+    flex: none;
+    width: 25px;
+    height: 25px;
+    border: none;
+    margin-left: auto;
+    border-radius: var(--motif-radius);
+    background:
+      radial-gradient(circle, var(--accent) 0 2px, transparent 2.5px) center 4px / 7px 7px no-repeat,
+      radial-gradient(circle, var(--accent) 0 2px, transparent 2.5px) center bottom 4px / 7px 7px no-repeat,
+      linear-gradient(var(--accent), var(--accent)) center / 1px 10px no-repeat;
+    cursor: pointer;
+  }
+  .code-navigation-toggle[aria-pressed='true'],
+  .code-navigation-toggle:hover {
+    background-color: var(--active);
+    outline: 1px solid var(--motif-line);
+  }
+  .code-trail:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: absolute;
+    top: 36px;
+    right: 0;
+    bottom: 0;
+    width: 72px;
+    background: color-mix(in srgb, var(--chrome) 55%, var(--surface));
+    border-left: 1px solid var(--border);
+    padding-block: 12px;
+    overflow: hidden auto;
+    justify-content: safe center;
+  }
+  .cm-editor:has(> .code-trail:not([hidden])) > :is(.cm-scroller, .cm-panels) {
+    margin-inline-end: 72px;
+  }
+  .code-trail button {
+    font: inherit;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    width: min(61px, 100%);
+    min-height: 28px;
+    display: flex;
+    align-items: center;
+    padding: 2px 5px;
+    justify-content: space-between;
+    border: 1px solid transparent;
+    border-radius: var(--motif-radius);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+  .code-trail button::after {
+    content: '';
+    display: block;
+    width: 7px;
+    height: 7px;
+    border-radius: var(--motif-node);
+    border: 1px solid var(--accent);
+    margin-right: 7px;
+  }
+  .code-trail button:hover {
+    background-color: var(--active);
+  }
+  .code-trail button[aria-current] {
+    color: var(--accent);
+    font-weight: 700;
+    border-color: var(--motif-line);
+    background: var(--art-symbol) right 4px center/23px auto no-repeat var(--motif-wash);
+  }
+  .code-trail button[aria-current]::after {
+    display: none;
+  }
+  .code-trail button[data-long] {
+    padding-inline: 2px;
+    justify-content: center;
+    background-image: none;
+  }
+  .code-trail button[data-long]::after {
+    display: none;
+  }
+  .code-trail i {
+    width: 44px;
+    min-height: 0;
+    flex: 1 1 74px;
+    max-height: 90px;
+    background: var(--art-trail) center center / contain no-repeat;
+    margin-left: 23px;
+  }
+}
+:root[data-color-theme='blueprint'] {
+  & .code-context ~ .cm-scroller .cm-content {
+    position: relative;
+    background-image: linear-gradient(
+      to right,
+      transparent calc(48ch + 23px),
+      var(--border) calc(48ch + 23px) calc(48ch + 24px),
+      transparent 0
+    );
+  }
+  & .code-context ~ .cm-scroller .cm-content::before {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 24px;
+    right: 0;
+    height: 11px;
+    background:
+      repeating-linear-gradient(to right, var(--motif-line) 0 1px, transparent 1px 1ch) bottom/100% 5px no-repeat,
+      repeating-linear-gradient(to right, var(--accent) 0 1px, transparent 1px 8ch);
+    pointer-events: none;
+  }
+  & .code-context ~ .cm-scroller .cm-activeLine {
+    box-shadow:
+      inset 0 1px var(--motif-line),
+      inset 0 -1px var(--motif-line);
+  }
+  & .code-context ~ .cm-scroller .code-section > span:first-child {
+    outline: 1px solid var(--motif-line);
+    background-color: var(--motif-wash);
+    text-decoration: none;
+  }
+}
+:root[data-color-theme='paper'] .code-context ~ .cm-scroller .code-section > span:first-child {
+  font-family: var(--font-prose);
+  text-decoration: none;
+}
+:root[data-color-theme='catppuccin'] .code-context ~ .cm-scroller .cm-activeLine {
+  border-radius: 0 14px 14px 0;
+}
+:root[data-color-theme='catppuccin'] .code-context ~ .cm-scroller .code-in-scope:not(.code-definition) {
+  background-image: radial-gradient(circle at right top, transparent 9px, var(--motif-line) 9px 11px, transparent 11px);
+  background-size: 11px 11px;
+  background-position: 16px center;
+}
+:root[data-color-theme='glacier'] .code-context ~ .cm-scroller .code-definition {
+  background-color: var(--motif-wash);
+}
+:root[data-color-theme='rose-pine'] .code-context ~ .cm-scroller .code-section > span:first-child {
+  font-style: italic;
+  color: var(--icon-pink);
+}
+:root[data-color-theme='graph'] .code-context ~ .cm-scroller .cm-activeLine {
+  text-decoration: underline dashed var(--motif-line);
+  text-underline-offset: 4px;
+}
+:root:is([data-color-theme='graph'], [data-color-theme='new-year-2027']) .code-context ~ .cm-scroller .cm-gutters {
+  background-image: repeating-linear-gradient(to bottom, var(--motif-line) 0 1px, transparent 1px 6px);
+  background-position: left;
+  background-size: 5px 100%;
+  background-repeat: no-repeat;
+}
+:root[data-color-theme='porcelain'] .code-context ~ .cm-scroller .code-in-scope {
+  box-shadow: inset 3px 0 var(--motif-line);
+}
+:root:is([data-color-theme='catppuccin'], [data-color-theme='porcelain'], [data-color-theme='orchard'])
+  .code-context
+  ~ .cm-scroller
+  .code-section
+  > span:first-child {
+  border-radius: var(--motif-radius);
+  outline: 2px solid var(--motif-wash);
+  background-color: var(--motif-wash);
+  text-decoration: none;
+}
+:root[data-color-theme='christmas'] .code-context ~ .cm-scroller .cm-line.code-definition {
+  background-image: repeating-linear-gradient(-45deg, var(--surface) 0 3px, var(--accent) 3px 6px);
+  background-size: 6px 17px;
+  background-position: 7px center;
+}
+
+/* The first 24 pixels of a line belong to the editor's existing padding.
+   Keep location marks there, clear of the fold button and the first glyph. */
+:root[data-color-theme='stemma'] .code-context ~ .cm-scroller .code-in-scope:not(.code-definition) {
+  background-image: repeating-linear-gradient(var(--motif-line) 0 4px, transparent 4px 7px);
+}
+:root[data-color-theme='orchard'] .code-context ~ .cm-scroller .code-in-scope:not(.code-definition) {
+  background-image: var(--art-symbol), linear-gradient(var(--motif-line), var(--motif-line));
+  background-position:
+    10px center,
+    9px top;
+  background-size:
+    9px auto,
+    1px 100%;
+}
+:root[data-color-theme='porcelain'] .code-context ~ .cm-scroller .code-in-scope:not(.code-definition) {
+  background-image: repeating-linear-gradient(var(--motif-line) 0 1px, transparent 1px 7px);
+  background-position: 3px top;
+  background-size: 5px 100%;
+}
+:root:is([data-color-theme='new-year-2027'], [data-color-theme='christmas'], [data-color-theme='glacier'])
+  .code-context
+  ~ .cm-scroller
+  .cm-line.cm-activeLine:not(.code-definition) {
+  background-image: var(--art-symbol);
+  background-size: 14px auto;
+  background-position: 5px center;
+  background-repeat: no-repeat;
+}
