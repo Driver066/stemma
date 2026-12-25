@@ -61,7 +61,7 @@ With a notebook in front, the status bar at the bottom of the window shows, from
 
 Right-click a cell or its gutter to run through that cell, run the cells above it or run from it to the end. You can also insert, move, merge, change type, clear output or delete. To split a cell, right-click where you want the split in its editor. The menu acts on the cell you clicked.
 
-With a notebook in front, the menu bar has a **Jupyter** menu (clicking "Jupyter Notebook" in the status bar at the bottom right opens the same menu, which is the way on Windows). "This cell" is the selected one, with the colored bar at its left.
+With a notebook in front, the menu bar has a **Jupyter** menu (clicking "Jupyter Notebook" in the status bar at the bottom right opens the same menu). "This cell" is the selected one, with the colored bar at its left.
 
 - **Running**: Run Cell (F5), Run Cell and Select Next (Shift+Enter), Run Cell and Insert Below (Opt/Alt+Enter); Run All Cells, **Run All Above** (without this cell), **Run Up to This Cell** (with it), **Run This Cell and Below**.
 - **The kernel**: Interrupt (`II`, or Shift+F5), Restart (`00`), **Restart Kernel and Clear Outputs**, **Restart Kernel and Run All**, Choose Kernel.

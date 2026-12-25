@@ -5,6 +5,8 @@ Stemma is an editor for math, physics and programming homework: notes are Markdo
 > [!tip] This manual
 > Manual at the left end of the status bar opens this manual at any time, and so do Help > Stemma Manual and F1. The search box on the left searches every chapter. To try things out, use File > Open Sandbox: it has samples you can change and run for every feature.
 
+On Windows and Linux, **File**, **Edit** and **View** are at the top left of the window. If a menu is missing, look under **…** at the end of the row. Press F10 to open the first menu, use the arrow keys to move, Enter to choose and Esc to return to your work. On macOS, use the menu bar at the top of the screen.
+
 ## Opening a folder
 
 Stemma works on a folder. Until one is open, the welcome page has a [getting-started guide](23-exercises.md#the-welcome-guide) that helps you choose the language and look, check what is installed and start the sandbox. Choose a folder with File > Open Folder… (Cmd/Ctrl+O), and the file tree on the left lists its files. The next start opens the last folder again, and its tabs and splits are kept for each folder.

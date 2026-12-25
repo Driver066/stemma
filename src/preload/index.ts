@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer, webFrame } from 'electron'
 import { IPC } from '../shared/api'
 import { BROWSER_IPC, BROWSER_PARTITION, EXTENSION_ACTION_IPC } from '../shared/browser'
 import type { AdBlockStatus, BrowserAction, BrowserExtension, BrowserKey } from '../shared/browser'
-import type { MenuCommand, StemmaApi } from '../shared/api'
+import type { MenuCommand, StemmaApi, TitleMenuItem } from '../shared/api'
 import type { KernelEvent } from '../shared/kernel'
 import type { DocsEvent } from '../shared/docs'
 import type { RunEvent } from '../shared/run'
@@ -239,6 +239,13 @@ const api: StemmaApi = {
   menu: {
     setContext: (context) => ipcRenderer.send(IPC.menuContext, context),
     popupLanguage: () => ipcRenderer.send(IPC.menuPopupLanguage),
+    onBar(listener) {
+      const handler = (_event: Electron.IpcRendererEvent, items: TitleMenuItem[]): void => listener(items)
+      ipcRenderer.on(IPC.menuBar, handler)
+      ipcRenderer.send(IPC.menuBar)
+      return () => ipcRenderer.removeListener(IPC.menuBar, handler)
+    },
+    choose: (id) => ipcRenderer.send(IPC.menuChoose, id),
     entries: () => ipcRenderer.invoke(IPC.menuEntries),
     run: (id) => ipcRenderer.send(IPC.menuRun, id)
   },

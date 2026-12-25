@@ -1,4 +1,5 @@
-import type { MenuEntry } from '../shared/api'
+import type { MenuItem } from 'electron'
+import type { MenuEntry, TitleMenuItem } from '../shared/api'
 import { showKeys } from '../shared/shortcuts'
 import type { Key } from '../shared/shortcuts'
 
@@ -104,4 +105,28 @@ export function menuEntries(items: readonly MenuItemLike[], platform: string): {
   }
   walk(items, [], '')
   return { entries, items: found }
+}
+
+/** Keep the hierarchy, editing roles, separators and disabled items the palette omits. */
+export function titleMenu(items: readonly MenuItem[]): TitleMenuItem[] {
+  return items.filter((item) => item.visible).map((item) => ({
+    id: item.commandId,
+    label: readLabel(item.label).label,
+    type: item.type,
+    enabled: item.enabled,
+    checked: item.type === 'checkbox' || item.type === 'radio' ? item.checked : undefined,
+    shortcut: item.accelerator ? showKeys(acceleratorKeys(item.accelerator), process.platform) : undefined,
+    items: item.submenu ? titleMenu(item.submenu.items) : undefined
+  }))
+}
+
+/** Electron gives each item a new commandId on rebuild. Ignore stale clicks and disabled branches. */
+export function titleCommand(items: readonly MenuItem[], id: number): MenuItem | undefined {
+  for (const item of items) {
+    if (!item.visible || !item.enabled || item.type === 'separator') continue
+    if (item.submenu) {
+      const found = titleCommand(item.submenu.items, id)
+      if (found) return found
+    } else if (item.commandId === id) return item
+  }
 }

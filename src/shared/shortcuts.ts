@@ -12,6 +12,9 @@ import type { MessageKey } from './i18n'
 
 export type Key = string
 
+/** Keyboard navigation of the Windows and Linux title bar. macOS owns its system menu. */
+export const TITLE_MENU_KEY = 'F10'
+
 export type ShortcutGroup = 'files' | 'editing' | 'math' | 'running' | 'latex' | 'notebooks' | 'browser'
 
 export const SHORTCUT_GROUPS: { group: ShortcutGroup; label: MessageKey }[] = [

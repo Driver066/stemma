@@ -6,6 +6,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 
 | Keys | Do |
 | --- | --- |
+| F10 (Windows and Linux) | Open the menu bar. Use the arrows to move, Enter to choose and Esc to close. |
 | Cmd+N | New file |
 | Shift+click or Shift+↑/↓ in the file tree | Select a range of visible files and folders. Esc keeps only the focused row. |
 | Cmd+Shift+N | New window |

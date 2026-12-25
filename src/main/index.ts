@@ -10,7 +10,7 @@ import type { ContextMenuItem, MenuCommand, RecentFolder, RecoveredFile, Unsaved
 import { isRecoveredFile, RecoveryStore } from './recovery'
 import { languageMenu, MATRIX_MENU, MENU_LANGUAGES, runLabels, symbolicEntry } from '../shared/languageMenu'
 import { accelerator, shortcutOfAccelerator } from '../shared/shortcuts'
-import { menuEntries } from './menuEntries'
+import { menuEntries, titleCommand, titleMenu } from './menuEntries'
 import type { MenuItemLike } from './menuEntries'
 import type { MenuContext, MenuSpec, PythonChoice } from '../shared/languageMenu'
 import { EDITING_MODES } from '../shared/settings'
@@ -1507,13 +1507,22 @@ function registerIpc(): void {
     if (next.language === before.language && next.mode === before.mode && next.javaNotebook === before.javaNotebook && next.nativeNotebook === before.nativeNotebook) return
     state.menuContext = next
     if (next.language === 'python' && !pythonsFound.has(pythonKey(state.root))) lookForPythons(state.root)
-    // The menu bar follows the window in front.
-    if (state === frontWindow()) refreshMenu()
+    refreshWindowMenu(state)
   })
   ipcMain.on(IPC.menuPopupLanguage, (event) => {
     const state = stateOf(event.sender)
     const menu = state ? currentLanguageMenu(state) : null
     if (state && menu) Menu.buildFromTemplate(menuTemplate(menu.items, state)).popup({ window: state.window })
+  })
+  ipcMain.on(IPC.menuBar, (event) => {
+    const state = stateOf(event.sender)
+    if (!isMac && state) refreshWindowMenu(state)
+  })
+  ipcMain.on(IPC.menuChoose, (event, id: unknown) => {
+    const state = stateOf(event.sender)
+    if (isMac || !state || state !== frontWindow() || typeof id !== 'number') return
+    const item = titleCommand(Menu.getApplicationMenu()?.items ?? [], id)
+    if (item) chooseMenuItem(item, state.window)
   })
   ipcMain.handle(IPC.menuEntries, (event) => {
     const menu = Menu.getApplicationMenu()
@@ -1525,10 +1534,7 @@ function registerIpc(): void {
   ipcMain.on(IPC.menuRun, (event, id: unknown) => {
     const item = paletteItems.get(event.sender.id)?.get(asString(id)) as Electron.MenuItem | undefined
     const window = BrowserWindow.fromWebContents(event.sender)
-    if (!item || !window) return
-    // Electron leaves the roles that macOS carries out itself to the menu, so the palette does them here.
-    if (item.role && runRole(item.role, window, event.sender)) return
-    item.click({ triggeredByAccelerator: false }, window, event.sender)
+    if (item && window) chooseMenuItem(item, window)
   })
   ipcMain.handle(IPC.codeFormat, async (event, language: unknown, text: unknown, file: unknown) => {
     if (language !== 'python' && language !== 'cpp') throw new TypeError('Unknown language')
@@ -1742,6 +1748,12 @@ function lookForPythons(root: string | null): void {
   })
 }
 
+/** A click from the title bar or palette, with the original window as the target. */
+function chooseMenuItem(item: Electron.MenuItem, window: BrowserWindow): void {
+  if (item.role && runRole(item.role, window, window.webContents)) return
+  item.click({ triggeredByAccelerator: false }, window, window.webContents)
+}
+
 /**
  * Carries out a role of the menus that the command palette lists, on a
  * window: what a click on the item in the menu bar does. False for a role
@@ -1769,6 +1781,10 @@ function runRole(role: string, window: BrowserWindow, contents: Electron.WebCont
       return true
     case 'minimize':
       window.minimize()
+      return true
+    case 'zoom':
+      if (window.isMaximized()) window.unmaximize()
+      else window.maximize()
       return true
     case 'togglefullscreen':
       window.setFullScreen(!window.isFullScreen())
@@ -1798,11 +1814,20 @@ const paletteItems = new Map<number, Map<string, MenuItemLike>>()
 
 let menuRefresh: NodeJS.Immediate | null = null
 
+/** A restored background window needs its own headings even before it first gets focus. */
+function refreshWindowMenu(state: WindowState): void {
+  if (state === frontWindow()) refreshMenu()
+  else if (!isMac) sendTo(state, IPC.menuBar, titleMenu(buildMenu(state).items))
+}
+
 /** Builds the menu bar again, once for a burst of changes. */
 function refreshMenu(): void {
   menuRefresh ??= setImmediate(() => {
     menuRefresh = null
-    Menu.setApplicationMenu(buildMenu())
+    const menu = buildMenu()
+    Menu.setApplicationMenu(menu)
+    const front = frontWindow()
+    if (!isMac && front) sendTo(front, IPC.menuBar, titleMenu(menu.items))
   })
 }
 
@@ -1878,8 +1903,7 @@ function shortPath(folder: string): string {
   return folder === home || folder.startsWith(home + path.sep) ? `~${folder.slice(home.length)}` : folder
 }
 
-function buildMenu(): Menu {
-  const front = frontWindow()
+function buildMenu(front = frontWindow()): Menu {
   const settingsItem: MenuItemConstructorOptions = {
     label: t('menu.settings'),
     accelerator: keys('settings'),
