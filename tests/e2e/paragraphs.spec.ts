@@ -77,3 +77,26 @@ test('refuses to overwrite a newer version of the note', async () => {
   await expect(apply).toBeDisabled()
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('The note changed')
 })
+
+test('keeps a summary with the moved paragraph after its text changes', async () => {
+  await open()
+  const rows = page.locator('.paragraph-row')
+  await rows.nth(2).getByRole('button', { name: 'Edit summary' }).click()
+  await rows.nth(2).getByRole('textbox').fill('Arrival')
+  await rows.nth(2).getByRole('textbox').press('Enter')
+  await page.getByRole('button', { name: 'Reorder paragraphs' }).click()
+  await page.locator('.paragraph-stack button').nth(2).click()
+  await page.getByRole('button', { name: 'Move down' }).click()
+  await page.getByRole('button', { name: 'Apply order' }).click()
+  await expect(rows.nth(3)).toContainText('Arrival')
+  await editor('essay.md').getByText('Dr. Lee arrived. He sat.').click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' Later.')
+  await expect(rows.nth(3).locator('.paragraph-label')).toHaveAttribute('title', 'Dr. Lee arrived.')
+  await expect.poll(() => page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith('stemma.paragraphs.'))!
+    return JSON.parse(localStorage.getItem(key)!)[0].index
+  })).toBe(3)
+  await expect(rows.nth(3)).toContainText('Arrival')
+  await expect(rows.nth(2)).toContainText('第三段。')
+})

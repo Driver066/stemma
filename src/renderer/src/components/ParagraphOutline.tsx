@@ -62,7 +62,8 @@ export function ParagraphOutline({ path, active, jump }: { path: string; active:
           custom.set(entry.index, entry.text)
         }
       }
-      if (custom.size === entries.length && entries.some((entry) => !keys.has(entry.key))) save(rows, custom)
+      const moved = entries.some((entry) => keys.get(entry.key) !== entry.index || rows.length !== entry.size)
+      if (moved && custom.size === entries.length) save(rows, custom)
       setOutline({ source, rows, custom })
       setEditing(null)
     }
