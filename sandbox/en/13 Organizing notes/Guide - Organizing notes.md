@@ -67,6 +67,7 @@ Stemma takes snapshots of changes on save, normally one every 5 minutes. It keep
 > [!example] Try it
 > 1. Open [[Long note]], delete a large part and save.
 > 2. Choose File > File History…, pick an older version, compare it with the note as it is now, and put it back.
-> 3. Deleted files can be found again in the file history too.
+> 3. In notes and other plain text files, choose **Restore this change** beside a group of changed lines to bring back just that part. The file opens in the editor. Undo with Cmd/Ctrl+Z. **Put this version back** still restores the whole file.
+> 4. Deleted files can be found again in the file history too.
 
 The sandbox's file history is deleted with it when you leave.

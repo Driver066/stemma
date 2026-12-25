@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diffCounts, lineDiff } from '../../src/shared/lineDiff'
+import { diffCounts, lineDiff, restoreChange } from '../../src/shared/lineDiff'
 
 describe('lineDiff', () => {
   it('marks the lines added and removed', () => {
@@ -21,5 +21,23 @@ describe('lineDiff', () => {
   it('handles text added at the end and an empty side', () => {
     expect(lineDiff('', 'x').map((line) => line.kind)).toEqual(['removed', 'added'])
     expect(lineDiff('a', 'a\nb').map((line) => line.kind)).toEqual(['same', 'added'])
+  })
+})
+
+describe('restoreChange', () => {
+  it.each([
+    ['a\nb\nc', 'A\nb\nC', 0, 'A\nb\nc'],
+    ['a\nb\nc', 'A\nb\nC', 3, 'a\nb\nC'],
+    ['a\nb', 'a', 1, 'a'],
+    ['a', 'a\nb', 1, 'a\nb'],
+    ['a\n', 'a', 1, 'a'],
+    ['a', 'a\n', 1, 'a\n'],
+    ['', 'x', 0, 'x'],
+    ['x', '', 0, ''],
+    ['甲\n乙\n丙', '甲\n丙', 1, '甲\n丙'],
+    ['甲\n丙', '甲\n乙\n丙', 1, '甲\n乙\n丙']
+  ] as const)('edits one group in %j towards %j', (before, after, index, expected) => {
+    const { from, to, insert } = restoreChange(lineDiff(before, after), index)
+    expect(before.slice(0, from) + insert + before.slice(to)).toBe(expected)
   })
 })

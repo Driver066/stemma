@@ -79,6 +79,7 @@ If snapshots are off, you can enable them here for this type of file. Turning th
 Stemma takes snapshots of changes on save, normally one every 5 minutes. It keeps up to 100 snapshots per file for up to 14 days. Text longer than 2,097,152 UTF-16 code units is skipped.
 
 - File > File History… shows an earlier version beside the current one, line by line, and can bring it back. Brought back into an open file, it is an edit that Cmd/Ctrl+Z takes back.
+- In notes and other plain text files, choose **Restore this change** beside a group of changed lines to bring back just that part. The file opens in the editor. Undo with Cmd/Ctrl+Z. **Put this version back** still restores the whole file.
 - Deleted files can be brought back from the file history too.
 - Only notes (Markdown) have a history unless you pick more under Settings > General > Saving > Keep history of: LaTeX, code, notebooks, drawings, structures (.ket, .mol, .cdxml and so on) and other text files. Files that are not text, such as PDFs, pictures and .cdx files, have none.
 - File history can be turned off there too.

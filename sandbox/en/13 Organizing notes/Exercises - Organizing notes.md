@@ -45,3 +45,4 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 > [!exercise] File history %%did file-history in Long note.md%%
 > In Long note delete a paragraph and save, then right-click its tab and choose File History… (also in the File menu). Pick an older version, compare it with the text now, and restore it.
+> Change two paragraphs in Long note, leaving unchanged lines between them. Save and compare with the earlier snapshot. Choose **Restore this change** beside the second edit, check that the first survives, then undo.
