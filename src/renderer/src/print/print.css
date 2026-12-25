@@ -383,3 +383,28 @@ html.print-page #root {
   max-width: 12cm;
   color: #333;
 }
+
+/* Explicit sheets only for notes with page footnotes. Keep measured overflow
+   visible, even when a single picture or note is taller than the paper. */
+.print-sheet { display: flex; flex-direction: column; }
+.print-sheet + .print-sheet { break-before: page; }
+.print-body { display: flow-root; }
+.print-body > :first-child { margin-top: 0; }
+.print-note .print-body > * {
+  break-before: auto !important;
+  break-after: auto !important;
+}
+.print-sheet > .footnotes {
+  margin-top: auto;
+  padding-top: 0.6em;
+  font-size: 0.85em;
+  line-height: 1.35;
+}
+.print-sheet > .footnotes::before {
+  content: '';
+  display: block;
+  width: 30%;
+  border-top: 1px solid currentColor;
+}
+.print-sheet .footnotes-list { margin: 0; padding-inline-start: 1.7em; }
+.print-sheet .footnote-item p { margin: 0.35em 0 0; }

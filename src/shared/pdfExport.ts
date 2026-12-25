@@ -103,6 +103,7 @@ export interface PdfExportOptions {
   ruleBreaks: boolean
   /** Whether the PDF has bookmarks made from the headings. */
   outline: boolean
+  endnotes: boolean
   /**
    * Whether the titles the app writes, such as a callout's that gives none
    * ("Problem", "Solution"), are in English rather than the interface's language.
@@ -141,6 +142,7 @@ export const DEFAULT_PDF_EXPORT: PdfExportOptions = {
   pageBreak: 'none',
   ruleBreaks: false,
   outline: true,
+  endnotes: false,
   englishLabels: false,
   css: '',
   openAfter: false,
@@ -192,6 +194,7 @@ export function normalizePdfExport(raw: unknown, base: PdfExportOptions = DEFAUL
     pageBreak: oneOf(PAGE_BREAKS, input.pageBreak, base.pageBreak),
     ruleBreaks: flag('ruleBreaks', base.ruleBreaks),
     outline: flag('outline', base.outline),
+    endnotes: flag('endnotes', base.endnotes),
     englishLabels: flag('englishLabels', base.englishLabels),
     css: typeof input.css === 'string' && input.css.length <= PDF_LIMITS.css ? input.css : base.css,
     openAfter: flag('openAfter', base.openAfter),

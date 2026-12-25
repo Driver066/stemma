@@ -172,3 +172,9 @@ describe('word goals', () => {
     expect(countWords(countedTextWithout('Before.\n~~~~\ncode\n~~~\nstill code\n~~~~\nAfter.', ['code'])).words).toBe(2)
   })
 })
+
+it('counts CJK adjoining numerals or Latin words the same with and without spaces', () => {
+  for (const text of ['从1949年到今天', '从 1949 年到今天']) expect(countWords(text).words).toBe(6)
+  expect(countWords('用Python算3次').words).toBe(5)
+  expect(countWords("读O’Neill的post-war研究").words).toBe(6)
+})

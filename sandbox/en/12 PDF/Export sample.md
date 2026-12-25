@@ -2,7 +2,7 @@ A short note for trying File > Export to PDF….
 
 ## Problem 1
 
-Find the extrema of $f(x) = x^3 - 3x$.
+Find the extrema of $f(x) = x^3 - 3x$[^extrema].
 
 > [!solution]
 > $f'(x) = 3x^2 - 3 = 0$ gives $x = \pm 1$.
@@ -23,3 +23,5 @@ Work out $\displaystyle\int_0^{\pi} \sin x \, dx$.
 > $$
 
 ![[projectile.png|360]]
+
+[^extrema]: Find the stationary points, then classify each one.

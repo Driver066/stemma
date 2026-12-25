@@ -64,3 +64,5 @@ Tick A --- line starts a new page, and a `---` rule on a line of its own breaks 
 A `\newpage` in a code block, or with other text on its line, is not a mark. [[Export sample]] has a `\newpage` before Problem 2, so Problem 2 starts on a new page.
 
 Try it on [[Export sample]], or on [[Export practice]] in folder 11.
+
+Footnotes appear at the bottom of the page that cites them, once per page. To use endnotes, turn on Collect footnotes at the end of the document under Text. Switch it on and off in Export sample and compare the previews.
