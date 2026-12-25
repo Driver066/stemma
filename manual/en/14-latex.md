@@ -11,6 +11,7 @@ Preview and change the colors under Settings > Appearance > LaTeX syntax highlig
 Open a `.tex` file and press Cmd/Ctrl+Enter or the build button in its tab bar. The PDF opens in a split to the right; after that every save builds it again, and the PDF stays where it was.
 
 - LaTeX must be installed: latexmk (which comes with MacTeX and TeX Live; on Debian or Ubuntu, `sudo apt install texlive-latex-extra texlive-xetex texlive-lang-chinese latexmk`) or Tectonic (`brew install tectonic`). The Chinese example needs `ctexart.cls`, provided by `texlive-lang-chinese` above. Tectonic usually needs an internet connection to download its bundle on the first build. Choose which under Settings > LaTeX. Help > Check Environment… tells you whether it is installed, and how to install it on this computer if not.
+- If you see “Could not read the latexmk version”, Stemma located the program but could not verify its version. Select “Show version check output” to see why. If MiKTeX says it cannot find `perl`, follow the Perl step under How to install, restart Stemma and press Check Again.
 - `% !TeX program = xelatex` at the top of a file chooses the engine, and `% !TeX root = main.tex` the main file.
 - Errors and warnings are marked on their lines, and the LaTeX view of the panel below lists them all.
 - The LaTeX menu in the menu bar has engines, common environments, document templates and documentation.

@@ -48,7 +48,7 @@ import { WORD_COUNT_SKIPS } from '../../../shared/settings'
 import { FontSettingsGroup, LatexColorSettings, StyleColorSettings, ThemePicker, splitColorThemes, themeDescription } from './ThemeSettings'
 import { updateSettings, useSettings } from '../settings'
 import { BrowserSettings } from './BrowserSettings'
-import { EnvironmentCheck } from './EnvironmentCheck'
+import { EnvironmentCheck, VersionDetails } from './EnvironmentCheck'
 import { FormulaOcrSettings } from './FormulaOcrSettings'
 import { SETTINGS_CATEGORY_KEY, settingsPageRequests } from '../browser/tabs'
 
@@ -1046,7 +1046,7 @@ function ToolStatus({ tool }: { tool: ToolInfo | undefined }) {
   }
   return (
     <span className="settings-tool" data-found="true" title={tool.path}>
-      {t('settings.tool.found', { path: tool.path, version: tool.version ?? '' })}
+      {tool.version ? t('settings.tool.found', { path: tool.path, version: tool.version }) : tool.path}
     </span>
   )
 }
@@ -1360,7 +1360,16 @@ function LatexSettings() {
           spellCheck={false}
           onChange={(event) => void updateSettings({ texCommand: event.target.value })}
         />
-        <ToolStatus tool={tool ?? undefined} />
+        {tool?.versionError !== undefined ? (
+          <>
+            <span className="settings-tool" data-found="false" title={tool.path ?? undefined}>
+              {t('settings.tool.versionFailed', { tool: t(`settings.texTool.${tool.tool}`) })}
+            </span>
+            <VersionDetails output={tool.versionError} />
+          </>
+        ) : (
+          <ToolStatus tool={tool ?? undefined} />
+        )}
       </Setting>
       {settings.texTool === 'latexmk' && (
         <Setting label={t('settings.texEngine')} hint={t('settings.texEngine.hint')}>

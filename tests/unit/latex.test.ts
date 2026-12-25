@@ -1,6 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { dedupeProblems, isTexFile, parseTexLog, texBuildStep, texDirectives } from '../../src/shared/latex'
+import { dedupeProblems, isTexFile, parseTexLog, texBuildStep, texDirectives, texVersion } from '../../src/shared/latex'
 import { normalizeSettings } from '../../src/shared/settings'
+
+describe('texVersion', () => {
+  it('finds the version even with the Windows console messages around it', () => {
+    const output = 'Initial Win CP for console in/out: 936\r\nLatexmk, John Collins, 27 Dec. 2024. Version 4.86a\r\nReverting Windows console CPs'
+    expect(texVersion('latexmk', output)).toBe('latexmk 4.86a')
+    expect(texVersion('latexmk', 'Latexmk 4.85')).toBe('latexmk 4.85')
+    expect(texVersion('tectonic', 'Tectonic 0.17.0')).toBe('Tectonic 0.17.0')
+  })
+
+  it('rejects an error, an empty reply or a different program even if the command exited successfully', () => {
+    expect(texVersion('latexmk', 'Sorry, but latexmk did not succeed for the following reason:\nMissing Perl')).toBeNull()
+    expect(texVersion('tectonic', '')).toBeNull()
+    expect(texVersion('tectonic', 'latexmk 4.85')).toBeNull()
+  })
+})
 
 /** Part of a real pdflatex log of a document with mistakes in it and in a file it inputs. */
 const LOG = `LaTeX Font Info:    External font \`cmex10' loaded for size

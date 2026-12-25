@@ -185,14 +185,20 @@ export function configuredTool(language: RunLanguage, settings: Settings): strin
   return language === 'python' ? settings.pythonPath : language === 'c' ? settings.cCompiler : settings.cppCompiler
 }
 
-export function versionOf(file: string, env: NodeJS.ProcessEnv, timeoutMs = 5000): Promise<string | null> {
+/** Keep diagnostics separate from the exit status, even if the program printed a banner before it failed. */
+export function probeVersion(file: string, env: NodeJS.ProcessEnv, timeoutMs = 5000): Promise<{ ok: boolean; output: string }> {
   return new Promise((resolve) => {
-    execFile(file, ['--version'], { timeout: timeoutMs, env, encoding: 'utf8' }, (error, stdout, stderr) => {
+    execFile(file, ['--version'], { timeout: timeoutMs, env, encoding: 'utf8', windowsHide: true }, (error, stdout, stderr) => {
       // Older Pythons print their version on stderr.
-      const text = `${stdout ?? ''}\n${stderr ?? ''}`.trim()
-      resolve(error && !text ? null : (text.split('\n')[0]?.trim() ?? null))
+      const output = `${stdout ?? ''}\n${stderr ?? ''}`.trim()
+      resolve({ ok: !error, output: output || error?.message || '' })
     })
   })
+}
+
+export async function versionOf(file: string, env: NodeJS.ProcessEnv, timeoutMs?: number): Promise<string | null> {
+  const { ok, output } = await probeVersion(file, env, timeoutMs)
+  return ok && output ? output.split('\n', 1)[0].trim() : null
 }
 
 const targets = new Map<string, Promise<string>>()

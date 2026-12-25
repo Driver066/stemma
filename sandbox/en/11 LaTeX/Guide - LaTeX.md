@@ -7,6 +7,7 @@ Open [[example.tex]] at Projectile motion. Compare `\theta` in the paragraph and
 Open `example.tex` and press Cmd/Ctrl+Enter to build it. The PDF opens in a split on the right, and each save builds it again, with the PDF kept where it was.
 
 - It builds with latexmk or Tectonic, chosen under Settings > LaTeX. One of them must be installed first (such as MacTeX, TeX Live, or `brew install tectonic`).
+- Before building, choose Help > Check Environment… and look for LaTeX. If Stemma cannot read the version, select “Show version check output” to see why. After fixing the problem, press Check Again.
 - `% !TeX program = xelatex` at the top of a file chooses the engine, and `% !TeX root = main.tex` the main file.
 - The LaTeX menu in the menu bar has the engines, common environments, document templates and documentation.
 

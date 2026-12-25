@@ -9491,6 +9491,11 @@ mark.links-match {
   color: var(--text-muted);
 }
 
+.env-check-row .settings-tool[data-found='false'] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .env-check-guide {
   margin-top: 6px;
 }
@@ -9499,6 +9504,20 @@ mark.links-match {
   cursor: pointer;
   color: var(--accent);
   width: fit-content;
+}
+
+.version-details {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.version-details pre {
+  max-height: 12em;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 12px/1.5 var(--font-mono);
+  user-select: text;
 }
 
 .env-check-guide ol {
