@@ -73,3 +73,25 @@ export function diffCounts(lines: DiffLine[]): { added: number; removed: number 
   }
   return { added, removed }
 }
+
+/** Minimal line range that applies one displayed group, in the current document's coordinates. */
+export function restoreChange(lines: DiffLine[], start: number): { from: number; to: number; insert: string } {
+  let from = 0
+  for (let i = 0; i < start; i++) if (lines[i].kind !== 'added') from += lines[i].text.length + 1
+  let to = from
+  const restored: string[] = []
+  let end = start
+  while (end < lines.length && lines[end].kind !== 'same') {
+    const line = lines[end++]
+    if (line.kind === 'added') restored.push(line.text)
+    else to += line.text.length + 1
+  }
+  // Include a following newline, or the preceding one at EOF (including
+  // the case where the only change is the final newline).
+  if (end < lines.length) return { from, to, insert: restored.map((s) => s + '\n').join('') }
+  return {
+    from: Math.max(0, from - 1),
+    to: Math.max(0, to - 1),
+    insert: (from && restored.length ? '\n' : '') + restored.join('\n')
+  }
+}

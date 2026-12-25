@@ -242,7 +242,7 @@ test('keeps snapshots as a file is saved and puts one back', async () => {
 })
 
 test('restores a deleted file from its snapshots', async () => {
-  await openNote('notes/lab.md', 'Measured g = 9.79\n')
+  await openNote('notes/lab.md', 'Measured g = 9.79\r\n')
   await editor('notes/lab.md').locator('.cm-content').click()
   await page.keyboard.press(`${modifier}+End`)
   await page.keyboard.type('Second try: 9.81')
@@ -257,7 +257,7 @@ test('restores a deleted file from its snapshots', async () => {
   await dialog.locator('.history-snapshot', { hasText: 'notes/lab.md' }).click()
   await expect(dialog.locator('.history-text')).toContainText('Second try: 9.81')
   await dialog.getByRole('button', { name: 'Restore file' }).click()
-  await expect.poll(() => readFile('notes/lab.md')).toBe('Measured g = 9.79\nSecond try: 9.81')
+  await expect.poll(() => readFile('notes/lab.md')).toBe('Measured g = 9.79\r\nSecond try: 9.81')
 })
 
 test('lines up a table on Tab and changes it from the Markdown menu', async () => {
@@ -350,4 +350,27 @@ test('uses the source note’s equation numbers and labels in expanded link cont
   const outgoing = links.locator('.links-note', { hasText: 'hw1' }).locator('.links-context')
   await expect(outgoing.locator('.equation-ref')).toHaveText(['(2)', 'K', '(??)'])
   await expect(outgoing.locator('.katex-display .katex-tag')).toHaveText('(3)')
+})
+
+test('restores only the chosen group as one undoable edit', async () => {
+  await openNote('draft.md', 'Original\n\nUnchanged\n\nFirst ending\n')
+  const body = editor('draft.md').locator('.cm-content')
+  await body.click()
+  await page.keyboard.press(modifier + '+a')
+  await page.keyboard.insertText('Revised\n\nUnchanged\n\nNew ending\n')
+  await menuCommand('save')
+  await expect.poll(() => readFile('draft.md')).toContain('New ending')
+  await menuCommand('file-history')
+  const dialog = page.locator('.history-dialog')
+  await dialog.locator('.history-snapshot').last().click()
+  const buttons = dialog.getByRole('button', { name: 'Restore this change' })
+  await expect(buttons).toHaveCount(2)
+  await buttons.last().click()
+  await expect(dialog).toBeHidden()
+  await expect(body).toContainText('Revised')
+  await expect(body).toContainText('First ending')
+  await body.click()
+  await page.keyboard.press(modifier + '+z')
+  await expect(body).toContainText('New ending')
+  await expect(body).toContainText('Revised')
 })

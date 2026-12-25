@@ -6519,6 +6519,23 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   word-break: break-word;
 }
 
+.history-part {
+  display: block;
+  margin: 6px 12px 3px auto;
+  padding: 2px 8px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font: 12px/1.5 var(--font-ui);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.history-part:hover {
+  color: var(--accent);
+  border-color: currentColor;
+}
+
 .history-line {
   padding: 0 14px 0 6px;
 }

@@ -1,11 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { isolateHistory } from '@codemirror/commands'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { historyKindOf } from '../../../shared/historyKinds'
 import { canKeepHistory } from '../fileActions'
 import { updateSettings, useSettings } from '../settings'
 import type { HistoryFile, Snapshot } from '../../../shared/api'
-import { diffCounts, lineDiff } from '../../../shared/lineDiff'
+import { diffCounts, lineDiff, restoreChange } from '../../../shared/lineDiff'
 import { baseName } from '../../../shared/paths'
-import { documentText, editDocumentInPlace, isTextEditor, setDocumentText } from '../editor/registry'
+import { documentText, editDocumentInPlace, isTextEditor, setDocumentText, subscribeStatus } from '../editor/registry'
 import { describeError } from '../errors'
 import { toasts } from '../fileOps'
 import { getLocale, t, useLocale } from '../i18n'
@@ -97,7 +98,7 @@ export function HistoryDialog({ path, onClose, onOpenFile }: HistoryDialogProps)
     if (open !== null) setCurrent(open)
     else
       void window.stemma.fs.read(filePath).then(
-        (file) => live && setCurrent(file.content),
+        (file) => live && setCurrent(file.content.replace(/\r\n?/g, '\n')),
         () => live && setCurrent(null)
       )
     return () => {
@@ -119,8 +120,48 @@ export function HistoryDialog({ path, onClose, onOpenFile }: HistoryDialogProps)
   }, [filePath, selected])
 
   const isDeleted = filePath !== null && deleted?.some((file) => file.path === filePath) === true
-  const diff = useMemo(() => (text === null || current === null || isDeleted ? null : lineDiff(current, text)), [text, current, isDeleted])
+  const diff = useMemo(() => (text === null || current === null || isDeleted ? null : lineDiff(current, text.replace(/\r\n?/g, '\n'))), [text, current, isDeleted])
   const counts = diff ? diffCounts(diff) : null
+
+  const [part, setPart] = useState<number | null>(null)
+  const canRestorePart = kind !== null && ['markdown', 'latex', 'code', 'text'].includes(kind) && filePath === path
+
+  // Open a closed file first so partial restores always have an editor undo step.
+  useEffect(() => {
+    if (part === null || !filePath || !diff || !canRestorePart || !diff[part] || diff[part].kind === 'same') return
+    let done = false
+    const apply = (): void => {
+      if (done || !isTextEditor(filePath)) return
+      done = true
+      let applied = false
+      editDocumentInPlace(filePath, (state) => {
+        if (state.doc.toString() !== current) return null
+        applied = true
+        return { changes: restoreChange(diff, part), annotations: isolateHistory.of('full'), userEvent: 'input.restore' }
+      })
+      if (applied) {
+        toasts.publish(t('history.partRestored'))
+        onClose()
+      } else {
+        setError(t('history.changed'))
+        setPart(null)
+      }
+    }
+    const stop = subscribeStatus(() => queueMicrotask(apply))
+    const timeout = window.setTimeout(() => {
+      if (!done) {
+        done = true
+        setError(t('history.changed'))
+        setPart(null)
+      }
+    }, 10000)
+    apply()
+    return () => {
+      done = true
+      stop()
+      window.clearTimeout(timeout)
+    }
+  }, [part, canRestorePart, current, filePath, diff, onClose])
 
   const restore = async (): Promise<void> => {
     if (filePath === null || text === null || selected === null) return
@@ -152,7 +193,7 @@ export function HistoryDialog({ path, onClose, onOpenFile }: HistoryDialogProps)
           <h2>{t('history.title')}</h2>
           <span className="muted history-path" title={filePath ?? undefined}>{filePath ?? t('history.deleted')}</span>
         </header>
-        <div className="pdf-export-body">
+        <div className="pdf-export-body" inert={part !== null}>
           <nav className="history-list" aria-label={t('history.snapshots')}>
             {path && (
               <button
@@ -228,10 +269,24 @@ export function HistoryDialog({ path, onClose, onOpenFile }: HistoryDialogProps)
             <pre className="history-text">
               {diff
                 ? diff.map((line, index) => (
-                    <div key={index} className="history-line" data-kind={line.kind}>
-                      <span className="history-mark">{line.kind === 'added' ? '+' : line.kind === 'removed' ? '−' : ' '}</span>
-                      {line.text || ' '}
-                    </div>
+                    <Fragment key={index}>
+                      {canRestorePart && line.kind !== 'same' && (!index || diff[index - 1].kind === 'same') && (
+                        <button
+                          type="button"
+                          className="history-part"
+                          onClick={() => {
+                            setPart(index)
+                            if (filePath) onOpenFile(filePath)
+                          }}
+                        >
+                          {t('history.part')}
+                        </button>
+                      )}
+                      <div className="history-line" data-kind={line.kind}>
+                        <span className="history-mark">{line.kind === 'added' ? '+' : line.kind === 'removed' ? '−' : ' '}</span>
+                        {line.text || ' '}
+                      </div>
+                    </Fragment>
                   ))
                 : text}
             </pre>
@@ -255,7 +310,7 @@ export function HistoryDialog({ path, onClose, onOpenFile }: HistoryDialogProps)
             type="button"
             className="dialog-button"
             data-primary="true"
-            disabled={text === null || (counts !== null && counts.added === 0 && counts.removed === 0)}
+            disabled={part !== null || text === null || (counts !== null && counts.added === 0 && counts.removed === 0)}
             onClick={() => void restore()}
           >
             {isDeleted ? t('history.restoreFile') : t('history.restore')}
