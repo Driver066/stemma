@@ -6598,6 +6598,33 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   font-size: 12px;
 }
 
+.word-dialog {
+  width: min(380px, 92vw);
+  margin: auto;
+  padding: 22px;
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+.word-dialog::backdrop { background: #0004; }
+.word-dialog strong { display: block; font-size: 16px; margin-bottom: 18px; }
+.word-dialog :is(label, footer) { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; }
+.word-dialog :is(select, input[type=number]) {
+  width: 140px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 5px;
+  padding: 5px;
+}
+.word-dialog footer { justify-content: flex-end; margin-top: 14px; gap: 8px; }
+.word-dialog button { padding: 6px 12px; border-radius: 6px; }
+.word-dialog button:hover { background: var(--hover); }
+.word-dialog button[type=submit] { color: var(--on-accent); background: var(--accent); }
+
 .outline-list {
   margin: 0;
   padding: 0;

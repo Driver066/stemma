@@ -94,7 +94,7 @@ describe('language menus', () => {
       const menu = languageMenu(input({ context: { language: 'markdown', mode } }))
       const choices = items(menu?.items ?? [])
       expect(choices.find((item) => item.checked)?.command).toBe(`lang:mode:${mode}`)
-      expect(choices.map((item) => item.command)).toEqual(expect.arrayContaining(['lang:mode:live', 'export-pdf']))
+      expect(choices.map((item) => item.command)).toEqual(expect.arrayContaining(['lang:mode:live', 'export-pdf', 'export-word']))
       expect(choices.some((item) => item.command.startsWith('lang:insert:'))).toBe(false)
     }
   })
