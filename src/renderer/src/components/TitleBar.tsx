@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { t, useLocale } from '../i18n'
 import { GearIcon } from './EditorTab'
+import { TitleMenu } from './TitleMenu'
 
 interface TitleBarProps {
   /** The name of the open folder, or null while none is open. */
@@ -45,6 +46,7 @@ export function TitleBar({
       data-full-screen={fullScreen || undefined}
       style={{ '--frame-zoom': zoom } as CSSProperties}
     >
+      {window.stemma.platform !== 'darwin' && <TitleMenu />}
       <button
         type="button"
         className="icon-button"

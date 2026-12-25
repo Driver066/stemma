@@ -1,7 +1,7 @@
 import katex from '../katex'
 import 'katex/dist/katex.min.css'
 import { useMemo, useState } from 'react'
-import { keysOf, SHORTCUT_GROUPS, SHORTCUTS, showKeys } from '../../../shared/shortcuts'
+import { keysOf, SHORTCUT_GROUPS, SHORTCUTS, showKeys, TITLE_MENU_KEY } from '../../../shared/shortcuts'
 import type { MessageKey } from '../../../shared/i18n'
 import type { Key } from '../../../shared/shortcuts'
 import { cheatSheet } from '../editor/snippets/cheatSheet'
@@ -25,6 +25,12 @@ export function ShortcutList() {
         <div key={group} className="cheat-group">
           <h3>{t(label)}</h3>
           <dl>
+            {group === 'files' && platform !== 'darwin' && (
+              <div className="cheat-row">
+                <dt>{t('titleBar.menu')}</dt>
+                <dd><kbd>{TITLE_MENU_KEY}</kbd></dd>
+              </div>
+            )}
             {SHORTCUTS.filter((item) => item.group === group).map((item) => (
               <div key={item.id} className="cheat-row">
                 <dt>{t(item.label)}</dt>

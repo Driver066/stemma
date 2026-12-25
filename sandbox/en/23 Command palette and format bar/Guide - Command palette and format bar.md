@@ -2,6 +2,8 @@ When you cannot remember which menu has a command or what its keys are, find it 
 
 ## The command palette
 
+On Windows and Linux, look for View in the title bar. If it does not fit, open **…**. On macOS, look at the top of the screen.
+
 Press Cmd/Ctrl+Shift+P (or View > Command Palette…). It finds every command of the menu bar that can be chosen now, the pages of the settings and every section of the manual; each row shows the menus it is under and its keys. Arrow keys choose, Return runs, Esc closes.
 
 Try it:

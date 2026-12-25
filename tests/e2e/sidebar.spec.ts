@@ -79,12 +79,23 @@ test('the title bar keeps room for the window controls when zoomed, and gives it
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomLevel(0))
   await expect.poll(() => room(side)).toBeCloseTo(atActualSize, 0)
 
-  // In full screen there are no controls to make room for: the sidebar button goes to the edge.
+  // In full screen there are no controls to make room for: the first control goes to the edge.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('frame:full-screen-changed', true))
   await expect(bar).toHaveAttribute('data-full-screen', 'true')
   expect(await room(side)).toBe(10)
   const toggle = bar.getByRole('button', { name: 'Hide left sidebar' })
-  expect((await toggle.boundingBox())!.x).toBeLessThan(20)
+  if (process.platform === 'darwin') {
+    expect((await toggle.boundingBox())!.x).toBeLessThan(20)
+  } else {
+    const menus = bar.getByRole('menubar')
+    const file = menus.getByRole('menuitem', { name: 'File', exact: true })
+    await expect(file).toBeVisible()
+    expect((await file.boundingBox())!.x).toBeLessThan(20)
+    const row = (await menus.boundingBox())!
+    expect((await toggle.boundingBox())!.x).toBeGreaterThanOrEqual(row.x + row.width)
+    const settings = (await bar.getByRole('button', { name: 'Settings' }).boundingBox())!
+    expect((await bar.boundingBox())!.width - settings.x - settings.width).toBeCloseTo(10, 0)
+  }
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('frame:full-screen-changed', false))
   await expect(bar).not.toHaveAttribute('data-full-screen')
   expect(await room(side)).toBeCloseTo(atActualSize, 0)

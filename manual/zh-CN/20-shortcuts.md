@@ -6,6 +6,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 
 | 快捷键 | 作用 |
 | --- | --- |
+| F10（Windows 和 Linux） | 打开菜单栏。方向键移动，回车选择，Esc 关闭 |
 | Cmd+N | 新建文件 |
 | 文件树中 Shift+单击或 Shift+↑/↓ | 连选可见的文件和文件夹。按 Esc 只保留焦点所在行。 |
 | Cmd+Shift+N | 新建窗口 |

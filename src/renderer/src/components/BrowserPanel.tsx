@@ -1,4 +1,4 @@
-import { browserCommands } from '../pageCommands'
+import { browserCommands, browserMenu } from '../pageCommands'
 import { recordEvent, recordKey } from '../exercises/facts'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Contrast, Ellipsis, RotateCw, Scissors, Shield, X } from 'lucide-react'
 import type { IDockviewPanelProps } from 'dockview-react'
@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { ContextMenuItem } from '../../../shared/api'
 import { BROWSER_PARTITION, googleSignInRejected, homePage, toAddress } from '../../../shared/browser'
-import type { AdBlockStatus, BrowserAction, BrowserKey } from '../../../shared/browser'
+import type { AdBlockStatus, BrowserAction, BrowserEdit, BrowserKey } from '../../../shared/browser'
 import { t, useLocale } from '../i18n'
 import { useSettings } from '../settings'
 import { hostOf } from '../../../shared/webPanel'
@@ -73,7 +73,7 @@ export interface BrowserViewProps {
 }
 
 /** The parts of Electron's `<webview>` element that the tab uses. */
-interface WebviewElement extends HTMLElement {
+interface WebviewElement extends HTMLElement, Record<BrowserEdit, () => void> {
   src: string
   getURL(): string
   getTitle(): string
@@ -396,6 +396,20 @@ export function BrowserView(props: BrowserViewProps) {
       const view = webviewRef.current
       if (!view) return
       switch (key) {
+        case 'title-menu':
+          browserMenu.publish(view)
+          break
+        case 'undo':
+        case 'redo':
+        case 'cut':
+        case 'copy':
+        case 'paste':
+        case 'selectAll':
+          // A click in the host can blur the guest frame even while its
+          // WebContents still reports focus. Restore it before editing.
+          view.focus()
+          view[key]()
+          break
         case 'location':
           addressRef.current?.focus()
           addressRef.current?.select()

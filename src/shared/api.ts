@@ -160,6 +160,17 @@ export interface TagSummary {
   places: TextMatch[]
 }
 
+/** A visible item of the current Electron application menu, for the non-Mac title bar. */
+export interface TitleMenuItem {
+  id: number
+  label: string
+  type: string
+  enabled: boolean
+  checked?: boolean
+  shortcut?: string
+  items?: TitleMenuItem[]
+}
+
 /** An item of the menu bar, as the command palette lists it. */
 export interface MenuEntry {
   /** Valid until the entries are asked for again. */
@@ -610,6 +621,8 @@ export interface StemmaApi {
     setContext(context: MenuContext): void
     /** Shows the menu for the language in front under the pointer. */
     popupLanguage(): void
+    onBar(listener: (items: TitleMenuItem[]) => void): () => void
+    choose(id: number): void
     /** The items of the menu bar that can be chosen now, for the command palette. */
     entries(): Promise<MenuEntry[]>
     /** Chooses an item that `entries` gave, as a click on it would. */
@@ -814,6 +827,8 @@ export const IPC = {
   menuShortcut: 'menu:shortcut',
   menuContext: 'menu:context',
   menuPopupLanguage: 'menu:popup-language',
+  menuBar: 'menu:bar',
+  menuChoose: 'menu:choose',
   menuEntries: 'menu:entries',
   menuRun: 'menu:run',
   codeFormat: 'code:format',

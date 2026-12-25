@@ -1,0 +1,72 @@
+import { expect, test } from '@playwright/test'
+import { app, editor, page, storedSettings, treeItem, useWorkspace } from './harness'
+
+useWorkspace()
+
+const bar = () => page.getByRole('menubar', { name: 'Application menu' })
+const heading = (name: string) => bar().getByRole('menuitem', { name, exact: true })
+const menu = () => bar().getByRole('menu')
+
+test('keeps macOS native and follows the active file in the Windows and Linux title bar', async () => {
+  if (process.platform === 'darwin') {
+    await expect(page.locator('.title-bar')).toBeVisible()
+    await expect(page.getByRole('menubar')).toHaveCount(0)
+    return
+  }
+  await treeItem('README.md').click()
+  await expect(heading('Markdown')).toBeVisible()
+  await heading('File').click()
+  await expect(menu().getByText('Open Sandbox')).toBeVisible()
+  await heading('View').hover()
+  await menu().getByText('Command Palette…').click()
+  const palette = page.getByRole('dialog', { name: 'Command Palette' })
+  await expect(palette).toBeVisible()
+  await page.keyboard.press('Escape')
+  await treeItem('code').click()
+  await treeItem('util.py').click()
+  await expect(heading('Python')).toBeVisible()
+  await expect(heading('Markdown')).toHaveCount(0)
+})
+
+test('keeps the trailing menus reachable at minimum width and in another locale', async () => {
+  test.skip(process.platform === 'darwin')
+  await treeItem('README.md').click()
+  await expect(heading('Markdown')).toBeVisible()
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(720, 560))
+  await expect(heading('File')).toBeVisible()
+  await heading('More menus').click()
+  await menu().getByText('Help', { exact: true }).click()
+  await expect(menu().getByText('Stemma Manual')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu()).toHaveCount(0)
+  await page.evaluate(() => window.stemma.settings.update({ language: 'zh-CN' }))
+  await expect(page.getByRole('menuitem', { name: '文件', exact: true })).toBeVisible()
+  await expect(page.locator('.search-button')).toBeVisible()
+})
+
+test('navigates submenus, returns focus and runs an editing role on the selection', async () => {
+  test.skip(process.platform === 'darwin')
+  await treeItem('README.md').click()
+  const content = editor('README.md').locator('.cm-content')
+  await content.click()
+  await expect(heading('Markdown')).toBeVisible()
+  await page.keyboard.press('F10')
+  await expect(menu().getByText('New File').locator('..')).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(menu().getByText('Undo').locator('..')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(content).toBeFocused()
+  await heading('View').click()
+  await menu().getByText('Focus On', { exact: true }).click()
+  await menu().getByRole('menuitemradio', { name: 'Line' }).click()
+  await expect.poll(async () => (await storedSettings()).focusUnit).toBe('line')
+  await heading('View').click()
+  await expect(menu().getByRole('menuitemcheckbox', { name: /Focus Mode/ })).toHaveAttribute('aria-checked', 'true')
+  await page.keyboard.press('Escape')
+  await content.click()
+  await page.keyboard.press('Control+Home')
+  await page.keyboard.press('Shift+End')
+  await heading('Edit').click()
+  await menu().getByText('Copy', { exact: true }).click()
+  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('Coursework')
+})

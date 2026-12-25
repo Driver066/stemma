@@ -13,3 +13,6 @@ export const fileCommands = createChannel<{ command: MenuCommand; path: string }
 export const revealCodeDraft = createChannel<number>()
 export const showDraft = createChannel<DraftId>()
 export const browserCommands = createChannel<{ tabId: string; action: 'reload' | 'mute' | 'clip' }>()
+
+/** The browser page that received F10 and should regain focus on closing the menu. */
+export const browserMenu = createChannel<HTMLElement>()
