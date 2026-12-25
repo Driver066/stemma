@@ -43,6 +43,46 @@ function newPage(note: HTMLElement, height: number) {
   return { sheet, body, footer, list }
 }
 
+interface PrintBlock {
+  node: HTMLElement
+  before: boolean
+  after: boolean
+}
+
+/** Surface page boundaries inside a list or quotation before measuring sheets.
+ * Range extraction preserves the enclosing markup on both sides of the break. */
+function blocksOf(node: HTMLElement): PrintBlock[] {
+  const style = getComputedStyle(node)
+  let before = style.breakBefore === 'page'
+  const after = style.breakAfter === 'page'
+  const result: PrintBlock[] = []
+  const breaks = [...node.querySelectorAll('.page-break, .homework-break, hr, h1, h2')].map((child) => {
+    const css = getComputedStyle(child)
+    return { child, before: css.breakBefore === 'page', after: css.breakAfter === 'page' }
+  })
+  for (const boundary of breaks) {
+    const child = boundary.child
+    if (!(boundary.before || boundary.after) || !node.contains(child)) continue
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    if (boundary.before) range.setEndBefore(child)
+    else range.setEndAfter(child)
+    const head = node.cloneNode(false) as HTMLElement
+    head.append(range.extractContents())
+    head.querySelector('.page-break')?.remove()
+    if (head.textContent?.trim() || head.querySelector('img, svg, table, hr')) {
+      result.push({ node: head, before, after: true })
+      node.removeAttribute('id')
+      if (node instanceof HTMLOListElement) node.start += Math.max(0, head.children.length - 1)
+    } else result.push({ node: document.createElement('div'), before, after: true })
+    before = false
+  }
+  if (result.length === 0 || node.textContent?.trim() || node.querySelector('img, svg, table, hr')) {
+    result.push({ node, before, after })
+  }
+  return result
+}
+
 /**
  * Chromium prints Markdown footnotes as endnotes. In page mode, measure the
  * rendered blocks and the notes they cite together, after fonts and images
@@ -60,10 +100,7 @@ export function paginateFootnotes(note: HTMLElement, choices: PdfExportOptions):
   note.style.width = width + 'px'
   section.remove()
   note.querySelector(':scope > .footnotes-sep')?.remove()
-  const blocks = [...note.children].map((node) => {
-    const style = getComputedStyle(node)
-    return { node: node as HTMLElement, before: style.breakBefore === 'page', after: style.breakAfter === 'page' }
-  })
+  const blocks = [...note.children].flatMap((node) => blocksOf(node as HTMLElement))
   note.replaceChildren()
   let page = newPage(note, height)
   const next = (): void => {
@@ -112,12 +149,22 @@ export function paginateFootnotes(note: HTMLElement, choices: PdfExportOptions):
         if (measure()) low = mid + 1
         else high = mid
       }
+      const keep: Element[] = []
       if (low) {
         head.replaceChildren(choices[low - 1].extractContents())
         if (node instanceof HTMLOListElement) node.start += head.children.length
         node.removeAttribute('id')
       } else {
         head.remove()
+        // Carry dangling headings to the following page unless they already
+        // begin this sheet (in which case moving them would never make progress).
+        let tail = page.body.lastElementChild
+        while (tail?.matches('h1, h2, h3, h4')) {
+          keep.unshift(tail)
+          tail = tail.previousElementSibling
+        }
+        if (tail) keep.forEach((heading) => heading.remove())
+        else keep.length = 0
         if (!page.body.childElementCount) {
           // Let the browser flow an indivisible oversized block across sheets.
           page.body.append(node)
@@ -127,7 +174,7 @@ export function paginateFootnotes(note: HTMLElement, choices: PdfExportOptions):
       }
       measure()
       finish()
-      page.body.append(node)
+      page.body.append(...keep, node)
     }
   }
 }

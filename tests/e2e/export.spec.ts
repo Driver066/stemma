@@ -277,3 +277,18 @@ test('flows a long paragraph across pages without losing its citation or opening
   await expect(text).toContainText('This is a long sentence')
   await expect(text).not.toContainText('Closing remark')
 })
+
+test('keeps a citation before a page break nested in a blockquote with its footnote', async () => {
+  await fs.writeFile(path.join(workspace, 'quote.md'),
+    '> Interview^[First source].\n>\n> \\newpage\n>\n> Transcript^[Second source].\n')
+  await treeItem('quote.md').click()
+  await menuCommand('export-pdf')
+  const dialog = page.getByRole('dialog', { name: 'Export to PDF' })
+  await expect(dialog.locator('.pdf-export-preview-status')).toHaveText('2 pages', { timeout: 30000 })
+  await saveNextAs(path.join(workspace, 'quote.pdf'))
+  await dialog.getByRole('button', { name: 'Export…' }).click()
+  await treeItem('quote.pdf').click()
+  const first = page.locator('.pdf-panel[data-path="quote.pdf"] .textLayer').first()
+  await expect(first).toContainText('First source', { timeout: 15000 })
+  await expect(first).not.toContainText('Transcript')
+})

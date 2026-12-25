@@ -390,6 +390,7 @@ html.print-page #root {
 .print-sheet + .print-sheet { break-before: page; }
 .print-body { display: flow-root; }
 .print-body > :first-child { margin-top: 0; }
+.print-note .print-body :is(.page-break, .homework-break, hr, h1, h2),
 .print-note .print-body > * {
   break-before: auto !important;
   break-after: auto !important;
