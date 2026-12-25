@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, promises as fs } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { BROWSER_IPC } from '../shared/browser'
 import { FILE_SCHEME, IPC } from '../shared/api'
 import type { ContextMenuItem, MenuCommand, RecentFolder, RecoveredFile, UnsavedChoice, WorkspaceInfo } from '../shared/api'
 import { isRecoveredFile, RecoveryStore } from './recovery'
@@ -1753,9 +1754,15 @@ function chooseMenuItem(item: Electron.MenuItem, window: BrowserWindow): void {
   if (item.role && runRole(item.role, window, window.webContents)) return
   // A browser tab or sidebar web page owns its selection in a separate renderer.
   // Editing roles follow that page only when this window hosts it.
-  const focused = item.role ? webContents.getFocusedWebContents() : null
-  const target = focused?.hostWebContents === window.webContents ? focused : window.webContents
-  item.click({ triggeredByAccelerator: false }, window, target)
+  const role = item.role?.toLowerCase()
+  if (role === 'cut' || role === 'copy' || role === 'paste' || role === 'undo' || role === 'redo' || role === 'selectall') {
+    const focused = webContents.getFocusedWebContents()
+    if (focused?.hostWebContents === window.webContents) {
+      window.webContents.send(BROWSER_IPC.key, focused.id, role === 'selectall' ? 'selectAll' : role)
+      return
+    }
+  }
+  item.click({ triggeredByAccelerator: false }, window, window.webContents)
 }
 
 /**

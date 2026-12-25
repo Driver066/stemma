@@ -2,6 +2,7 @@ import { Check, ChevronLeft, ChevronRight, Ellipsis } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { TitleMenuItem } from '../../../shared/api'
 import { TITLE_MENU_KEY } from '../../../shared/shortcuts'
+import { browserMenu } from '../pageCommands'
 import { t, useLocale } from '../i18n'
 
 interface OpenMenu {
@@ -21,8 +22,9 @@ export function TitleMenu() {
 
   function close(): void {
     setOpen(null)
-    previousFocus.current?.focus({ preventScroll: true })
+    const target = previousFocus.current
     previousFocus.current = null
+    target?.focus({ preventScroll: true })
   }
 
   useEffect(() => window.stemma.menu.onBar((items) => {
@@ -102,14 +104,17 @@ export function TitleMenu() {
     function outside(event: PointerEvent): void {
       if (!bar.current?.contains(event.target as Node)) close()
     }
+    function toggle(target: Element | null = document.activeElement): void {
+      if (!total || document.querySelector('[aria-modal="true"], dialog[open]')) return
+      if (open) return close()
+      if (target instanceof HTMLElement) previousFocus.current = target
+      show(0)
+    }
+    // A focused webview receives its own keyboard events outside this document.
+    const stop = browserMenu.subscribe(toggle)
     function key(event: KeyboardEvent): void {
       if (event.key === TITLE_MENU_KEY && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
-        if (!total || document.querySelector('[aria-modal="true"], dialog[open]')) return
-        if (open) close()
-        else {
-          if (document.activeElement instanceof HTMLElement) previousFocus.current = document.activeElement
-          show(0)
-        }
+        if (!event.repeat) toggle()
       } else if (!open && event.target instanceof HTMLButtonElement && event.target.parentElement === bar.current && event.key === 'ArrowDown') {
         previousFocus.current = event.target
         show(0)
@@ -140,6 +145,7 @@ export function TitleMenu() {
       window.addEventListener('resize', close)
     }
     return () => {
+      stop()
       window.removeEventListener('keydown', key, true)
       window.removeEventListener('pointerdown', outside, true)
       window.removeEventListener('blur', close)

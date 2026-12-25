@@ -234,8 +234,9 @@ export interface FetchedResource {
   data: Uint8Array
 }
 
-/** Keys pressed in a page that the tab acts on, as a browser does. */
-export type BrowserKey = 'location' | 'reload' | 'back' | 'forward' | 'find' | 'zoom-in' | 'zoom-out' | 'zoom-reset'
+/** Navigation keys and editing commands sent to the tab that owns a browser page. */
+export type BrowserEdit = 'cut' | 'copy' | 'paste' | 'undo' | 'redo' | 'selectAll'
+export type BrowserKey = BrowserEdit | 'title-menu' | 'location' | 'reload' | 'back' | 'forward' | 'find' | 'zoom-in' | 'zoom-out' | 'zoom-reset'
 
 /**
  * The channel and the names by which electron-chrome-extensions answers

@@ -88,12 +88,21 @@ async function go(address: string): Promise<void> {
   await bar.press('Enter')
 }
 
-test('the Edit menu copies the selection of the focused browser page', async () => {
+test('F10 returns to the browser page and Edit copies its selection', async () => {
   test.skip(process.platform === 'darwin')
   await newBrowserTab()
   await inPage(origin, `document.body.innerHTML = '<input value="Selected in browser">'`)
   await page.locator('.browser-panel webview').click({ position: { x: 22, y: 16 } })
   await inPage(origin, 'document.querySelector("input").select()')
+  await expect.poll(() => inPage(origin, 'document.hasFocus()')).toBe(true)
+  await app.evaluate(({ webContents }) => {
+    const guest = webContents.getFocusedWebContents()!
+    guest.sendInputEvent({ type: 'keyDown', keyCode: 'F10' })
+    guest.sendInputEvent({ type: 'keyUp', keyCode: 'F10' })
+  })
+  await expect(page.getByRole('menu', { name: 'File' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toBeHidden()
   await expect.poll(() => inPage(origin, 'document.hasFocus()')).toBe(true)
   await page.getByRole('menubar').getByRole('menuitem', { name: 'Edit', exact: true }).click()
   await page.getByRole('menu').getByText('Copy', { exact: true }).click()

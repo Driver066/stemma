@@ -1,5 +1,6 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, session, shell, webContents } from 'electron'
 import type { MenuItemConstructorOptions, Session, WebContents } from 'electron'
+import { TITLE_MENU_KEY } from '../shared/shortcuts'
 import { randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
@@ -258,6 +259,9 @@ export function browserKey(input: Pick<Electron.Input, 'type' | 'key' | 'control
   if (input.type !== 'keyDown') return null
   const mod = process.platform === 'darwin' ? input.meta && !input.control : input.control && !input.meta
   const key = input.key.toLowerCase()
+  if (process.platform !== 'darwin' && input.key === TITLE_MENU_KEY && !input.control && !input.meta && !input.alt && !input.shift) {
+    return 'title-menu'
+  }
   if (input.key === 'F5' && !mod) return 'reload'
   if (process.platform !== 'darwin' && input.alt && !input.control && !input.meta) {
     if (input.key === 'ArrowLeft') return 'back'
@@ -288,6 +292,7 @@ function watchPage(contents: WebContents): void {
     const key = browserKey(input)
     if (!key) return
     event.preventDefault()
+    if (key === 'title-menu' && input.isAutoRepeat) return
     sendFor(contents, BROWSER_IPC.key, contents.id, key)
   })
   // A new page starts with no ads blocked.
