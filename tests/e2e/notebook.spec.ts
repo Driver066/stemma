@@ -592,15 +592,22 @@ test('the Jupyter menu runs up to the selected cell, and restarts and runs every
   await expect(cell('calc').locator('.nb-count')).toHaveText('[2]')
   await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6')
 
-  // Restart and clear: no outputs are left.
+  const full = page.locator('.nb-time-details b').first()
+  await expect(full).toHaveText(/\d+ (ms|s)$/)
+  const [elapsed] = await full.allTextContents()
+
+  // Restart and clear: no outputs or cell times are left.
   await menu('lang:nb:restart-clear')
   await expect(page.locator('.nb-output, .nb-stream')).toHaveCount(0)
   await expect(cell('calc').locator('.nb-count')).toHaveText('[ ]')
+  await expect(page.locator('.nb-duration')).toHaveCount(0)
 
-  // F5 runs the selected cell.
+  // F5 can queue the selected cell while the kernel is still restarting.
   await cell('old').click()
   await menu('run')
   await expect(cell('old').locator('.nb-count')).toHaveText('[1]', { timeout: 60_000 })
+  await expect(cell('old').locator('.nb-duration')).toHaveAttribute('data-state', 'ok')
+  await expect(full).toHaveText(elapsed)
 })
 
 test('keeps the heading font and previews math while editing a Markdown cell', async () => {

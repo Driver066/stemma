@@ -199,6 +199,7 @@ send({"type": "started", "kernel": {"name": name, "display": display, "language"
 runs = {}
 runs_lock = threading.Lock()
 stopping = threading.Event()
+restart_lock = threading.Lock()
 
 def run_of(message):
     parent = message.get("parent_header", {}).get("msg_id")
@@ -225,7 +226,11 @@ def watch_iopub():
         try:
             message = client.get_iopub_msg(timeout=0.2)
         except queue.Empty:
-            if not manager.is_alive():
+            # The gap between the old and new processes is normal. Reporting
+            # it as a crash would drop requests queued for the new kernel.
+            with restart_lock:
+                alive = manager.is_alive()
+            if not alive:
                 send({"type": "status", "state": "dead"})
                 stopping.wait(1)
             continue
@@ -363,7 +368,8 @@ for line in sys.stdin:
         elif op == "restart":
             send({"type": "status", "state": "restarting"})
             restarted.clear()
-            manager.restart_kernel(now=True)
+            with restart_lock:
+                manager.restart_kernel(now=True)
             # Asked until the new kernel answers, which it does once it is ready.
             deadline = time.time() + 120
             client.kernel_info()
