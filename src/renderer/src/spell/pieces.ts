@@ -98,7 +98,7 @@ export function inlineMasks(block: SyntaxNode, from: number): Mask[] {
 /** A callout's `[!note]` and the `>` of quoted lines after the first, which belong to the quote, not the text. */
 export function lineMasks(text: string): Mask[] {
   const masks: Mask[] = []
-  const callout = /^\s*\[![\w-]+\][+-]?/.exec(text)
+  const callout = /^\s*\[![^\]|]+(?:\|[^\]]*)?\][+-]?/.exec(text)
   if (callout) masks.push({ from: 0, to: callout[0].length })
   let offset = 0
   for (const line of text.split('\n')) {
@@ -115,8 +115,9 @@ export function lineMasks(text: string): Mask[] {
 function quotedBlock(doc: Text, block: SyntaxNode): boolean {
   for (let parent = block.parent; parent; parent = parent.parent) {
     if (parent.name !== 'Blockquote') continue
-    const start = doc.sliceString(parent.from, Math.min(parent.to, parent.from + 100))
-    if (!/^>\s*\[!(?!(?:quote|cite)\])[\w-]+\]/i.test(start)) return true
+    const start = doc.sliceString(parent.from, doc.lineAt(parent.from).to)
+    const callout = /^>\s*\[!([^\]|]+)(?:\|[^\]]*)?\]/.exec(start)
+    if (!callout || /^(quote|cite)$/i.test(callout[1])) return true
   }
   return false
 }

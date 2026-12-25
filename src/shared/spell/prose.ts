@@ -240,13 +240,23 @@ export function noteProse(text: string, from: number, masks: Mask[], mode: Piece
   const scan = (end: number): void => {
     if (end <= start) return
     const shown = piece.text.slice(start, end)
-    const sentence = /(?:^|[.!?]\s+)\s*(?=[A-Z])/.exec(shown)
-    if (!sentence) return
-    const at = sentence.index + sentence[0].length
-    const english = shown.slice(at).trimEnd()
-    if (!/[.!?]$/.test(english) && !/[。！？]/.test(text[end] ?? '')) return
-    if ((english.match(/[A-Za-z]+/g)?.length ?? 0) < 3 && !/^(I|We|They|You|It|He|She)\s+\w+/.test(english)) return
-    spans.push([start + at, start + at + english.length])
+    let previous = 0
+    const consider = (to: number): void => {
+      const part = shown.slice(previous, to)
+      const english = part.trim()
+      if (/^[A-Z]/.test(english) && ((english.match(/[A-Za-z]+/g)?.length ?? 0) >= 3 ||
+          /^(I|We|They|You|It|He|She)\s+\w+/.test(english))) {
+        const at = start + previous + part.length - part.trimStart().length
+        spans.push([at, at + english.length])
+      }
+      previous = to
+    }
+    for (const stop of shown.matchAll(/[.!?]+(?=\s|$)/g)) {
+      const to = stop.index + stop[0].length
+      if (/\b(?:Dr|Prof|Mr|Ms|Mrs|e\.g|i\.e|[A-Z])\.$/.test(shown.slice(Math.max(0, to - 8), to))) continue
+      consider(to)
+    }
+    if (/[。！？]/.test(text[end] ?? '')) consider(shown.length)
   }
   for (const match of visible.join('').matchAll(CJK_ALL)) {
     scan(match.index)
@@ -257,14 +267,24 @@ export function noteProse(text: string, from: number, masks: Mask[], mode: Piece
 
   const parts: ProsePiece[] = []
   let cursor = 0
+  const clipper = (ranges: [number, number][]) => {
+    let first = 0
+    return (to: number): [number, number][] => {
+      const result: [number, number][] = []
+      while (first < ranges.length && ranges[first][1] <= cursor) first++
+      for (let i = first; i < ranges.length && ranges[i][0] < to; i++) {
+        result.push([Math.max(0, ranges[i][0] - cursor), Math.min(to, ranges[i][1]) - cursor])
+      }
+      return result
+    }
+  }
+  const seams = clipper(piece.seams)
+  const standIns = clipper(piece.standIns)
   const append = (to: number, mode: PieceMode): void => {
     if (to <= cursor) return
-    const clip = (ranges: [number, number][]): [number, number][] => ranges
-      .filter(([a, b]) => a < to && b > cursor)
-      .map(([a, b]) => [Math.max(0, a - cursor), Math.min(to, b) - cursor])
     parts.push({
       from: from + cursor, text: piece.text.slice(cursor, to), mode, cjk: mode === 'words',
-      seams: clip(piece.seams), standIns: clip(piece.standIns)
+      seams: seams(to), standIns: standIns(to)
     })
     cursor = to
   }

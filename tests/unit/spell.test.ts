@@ -231,6 +231,12 @@ describe('the check with Harper', () => {
     ])
   })
 
+  it('handles trailing phrases and callouts with metadata', async () => {
+    const doc = '说明。We has two apples. gradient decsent 方法。We has two apples. “原话”\n\n' +
+      '> [!note|custom] Advice\n> We has two apples.\n\n> [!quote|blue] We has two apples.'
+    expect((await checkNote(doc)).map((f) => f.text)).toEqual(['has', 'decsent', 'has', 'has'])
+  })
+
   it('leaves direct quotations and bibliography entries alone, resuming at a peer heading', async () => {
     const doc = [
       '原文说“We has two apples.” 「exmaple」 "exmaple" ‘exmaple’',
