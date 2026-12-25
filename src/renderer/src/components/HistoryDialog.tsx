@@ -111,7 +111,7 @@ export function HistoryDialog({ path, onClose, onOpenFile }: HistoryDialogProps)
     if (filePath === null || selected === null) return
     let live = true
     void window.stemma.history.read(filePath, selected).then(
-      (content) => live && setText(content.replace(/\r\n?/g, '\n')),
+      (content) => live && setText(content),
       (reason: unknown) => live && setError(describeError(reason))
     )
     return () => {
@@ -120,7 +120,7 @@ export function HistoryDialog({ path, onClose, onOpenFile }: HistoryDialogProps)
   }, [filePath, selected])
 
   const isDeleted = filePath !== null && deleted?.some((file) => file.path === filePath) === true
-  const diff = useMemo(() => (text === null || current === null || isDeleted ? null : lineDiff(current, text)), [text, current, isDeleted])
+  const diff = useMemo(() => (text === null || current === null || isDeleted ? null : lineDiff(current, text.replace(/\r\n?/g, '\n'))), [text, current, isDeleted])
   const counts = diff ? diffCounts(diff) : null
 
   const [part, setPart] = useState<number | null>(null)

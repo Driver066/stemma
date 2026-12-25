@@ -242,7 +242,7 @@ test('keeps snapshots as a file is saved and puts one back', async () => {
 })
 
 test('restores a deleted file from its snapshots', async () => {
-  await openNote('notes/lab.md', 'Measured g = 9.79\n')
+  await openNote('notes/lab.md', 'Measured g = 9.79\r\n')
   await editor('notes/lab.md').locator('.cm-content').click()
   await page.keyboard.press(`${modifier}+End`)
   await page.keyboard.type('Second try: 9.81')
@@ -257,7 +257,7 @@ test('restores a deleted file from its snapshots', async () => {
   await dialog.locator('.history-snapshot', { hasText: 'notes/lab.md' }).click()
   await expect(dialog.locator('.history-text')).toContainText('Second try: 9.81')
   await dialog.getByRole('button', { name: 'Restore file' }).click()
-  await expect.poll(() => readFile('notes/lab.md')).toBe('Measured g = 9.79\nSecond try: 9.81')
+  await expect.poll(() => readFile('notes/lab.md')).toBe('Measured g = 9.79\r\nSecond try: 9.81')
 })
 
 test('lines up a table on Tab and changes it from the Markdown menu', async () => {
