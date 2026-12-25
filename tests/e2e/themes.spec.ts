@@ -438,3 +438,22 @@ test('code navigation follows edits, skips strings and gives space back in a nar
   await expect(code.locator('.code-context')).toHaveCount(0)
   await expect(nav).toHaveCount(0)
 })
+
+test('each theme keeps the answer below a one-line exercise on the clicked line', async () => {
+  test.setTimeout(90_000)
+  const source = '> [!exercise] First %%has one%%\n\none\n\n> [!exercise] Second %%has two%%\n\ntwo\n\nLast line'
+  await Promise.all(COLOR_THEMES.map((id) => fs.writeFile(path.join(workspace, id + '.md'), source)))
+  for (const colorTheme of COLOR_THEMES) {
+    await page.evaluate((colorTheme) => window.stemma.settings.update({ colorTheme }), colorTheme)
+    await expect(page.locator('html')).toHaveAttribute('data-color-theme', colorTheme)
+    const file = colorTheme + '.md'
+    await treeItem(file).click()
+    const note = editor(file)
+    await expect(note.locator('.cm-exercise-badge')).toHaveText(['✓ Done', '✓ Done'])
+    await note.getByText('two', { exact: true }).click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Backspace')
+    await expect(note.locator('.cm-exercise-badge'), colorTheme).toHaveText(['✓ Done', '✓ Done before'])
+    await expect(note.getByText('tw', { exact: true })).toBeVisible()
+  }
+})

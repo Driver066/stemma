@@ -5,16 +5,19 @@
   --motif-wash: color-mix(in srgb, var(--accent) 8%, var(--surface));
   --motif-radius: 6px;
   --motif-edge: 1px dashed;
+  --callout-edge-width: 1px;
   --motif-tab: 6px 6px 0 0;
   --motif-node: 50%;
 }
 :root[data-color-theme='glacier'] {
+  --callout-edge-width: 0px;
   --motif-radius: 2px 13px;
   --motif-node: 1px;
   --motif-edge: 1px solid;
   --motif-tab: 12px 2px 0 0;
 }
 :root[data-color-theme='paper'] {
+  --callout-edge-width: 3px;
   --motif-radius: 0;
   --motif-node: 0;
   --motif-edge: 3px double;
@@ -43,11 +46,13 @@
   --motif-tab: 0;
 }
 :root[data-color-theme='porcelain'] {
+  --callout-edge-width: 3px;
   --motif-radius: 8px 8px 16px 16px;
   --motif-edge: 3px double;
   --motif-tab: 9px;
 }
 :root[data-color-theme='orchard'] {
+  --callout-edge-width: 0px;
   --motif-radius: 2px 12px 12px 2px;
   --motif-node: 100% 0;
   --motif-edge: 1px solid;
@@ -58,6 +63,7 @@
   --motif-tab: 6px;
 }
 :root[data-color-theme='new-year-2027'] {
+  --callout-edge-width: 3px;
   --motif-radius: 2px;
   --motif-edge: 3px double;
   --motif-tab: 2px;
@@ -497,7 +503,9 @@
 }
 
 /* CodeMirror draws one piece of a live callout per line (or block
-   widget). Preserve nested gradients, proof squares and custom ink. */
+   widget). Fit the frame into the existing 4px above and below the box.
+   Adding height to a line decoration can shift hit testing past the answer
+   below a one-line exercise before CodeMirror next measures the text. */
 :root:not(.print-page) :is(.cm-line.cm-callout, .cm-callout-frame, .nb-markdown .callout, .link-preview-body .callout) {
   --frame-color: color-mix(in srgb, var(--callout-color) 45%, var(--surface));
   --frame-tint: color-mix(in srgb, var(--callout-color) 8%, var(--surface));
@@ -511,11 +519,14 @@
 }
 :root:not(.print-page) .cm-line.cm-callout-title {
   border-radius: var(--frame-top);
-  padding-top: 7px;
+  padding-top: calc(4px - var(--callout-edge-width));
 }
 :root:not(.print-page) :is(.cm-line.cm-callout-last, .cm-callout-frame.cm-callout-last) {
   border-radius: var(--frame-bottom);
-  padding-bottom: 7px;
+  padding-bottom: calc(4px - var(--callout-edge-width));
+}
+:root:not(.print-page) .cm-line.cm-callout-last.cm-callout-inner-close {
+  padding-bottom: calc(6px - var(--callout-edge-width));
 }
 :root:not(.print-page) :is(.cm-line.cm-callout-title.cm-callout-last, .nb-markdown .callout, .link-preview-body .callout) {
   border-radius: var(--motif-radius);
@@ -647,20 +658,23 @@
 }
 :root[data-color-theme='blueprint'] :is(.cm-line.cm-callout-title, .nb-markdown .callout-title) {
   background-color: var(--frame-tint);
-  border-bottom: 1px solid var(--frame-color);
-  padding-bottom: 4px;
   background-image:
-    linear-gradient(var(--callout-color), var(--callout-color)), linear-gradient(var(--callout-color), var(--callout-color));
+    linear-gradient(var(--callout-color), var(--callout-color)),
+    linear-gradient(var(--callout-color), var(--callout-color)),
+    linear-gradient(var(--frame-color), var(--frame-color));
   background-repeat: no-repeat;
   background-position:
     7px 12px,
-    12px 7px;
+    12px 7px,
+    left bottom;
   background-size:
     11px 1px,
-    1px 11px;
+    1px 11px,
+    100% 1px;
 }
 :root[data-color-theme='blueprint'] .nb-markdown .callout-title {
   padding-inline-start: 23px;
+  padding-bottom: 4px;
 }
 :root[data-color-theme='porcelain'] :is(.cm-line.cm-callout, .cm-callout-frame) {
   --frame-top: 9px 9px 0 0;
