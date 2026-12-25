@@ -113,7 +113,7 @@ What is checked:
 
 What is not:
 
-- Chinese is never checked, and never taken for misspelled English. In a paragraph with Chinese in it, only the spelling of the English words is checked, not grammar, since English among Chinese is words rather than whole sentences.
+- Chinese is never checked, and never taken for misspelled English. In mixed paragraphs, short English phrases get spelling checks. Complete English sentences starting with a capital and ending in punctuation also get grammar checks. Paired quotations, block quotes and entries under headings such as References and Works Cited are skipped.
 - Ordinary strings, commented-out code such as `#np.mean(x)`, inline code and blocks with an unknown or missing language. Stemma also skips math, link addresses, wiki links, tags, front matter, HTML, words that look like code (`n_samples`, `fooBar`, `np.array`), acronyms in capitals (ODE), words with digits, web and e-mail addresses and file paths.
 - A capitalized word Harper does not know in the middle of a sentence is taken for a name, as Sylow or Noether, and so is one among Chinese, unless Harper knows it with accents: Schrodinger is corrected to Schrödinger.
 - About 1,700 words of math, physics, chemistry and programming come with the app: terms (adjoint, indicial, monic, enthalpy, enolate, nullptr, kwargs), the names theorems carry (Lipschitz, Sturm, Liouville, Frobenius), even at the start of a sentence, and short forms of notes (Thm, iff, WLOG, RREF). None of Harper's rules marks them, nor a word of My dictionary: "adjoint" is not split into "ad joint", "equalities" is not taken for a mass noun, and "det" is not taken for a slip. A slip in one of them, as "adjiont", is still marked.

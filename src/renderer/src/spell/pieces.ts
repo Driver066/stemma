@@ -5,7 +5,8 @@ import type { SyntaxNode, Tree } from '@lezer/common'
 import { parser as javaParser } from '@lezer/java'
 import { parser as cppParser } from '@lezer/cpp'
 import { parser as pythonParser } from '@lezer/python'
-import { commentMasks, hasWords, makePiece } from '../../../shared/spell/prose'
+import { isReferencesHeading } from '../../../shared/wordCount'
+import { commentMasks, noteProse, hasWords, makePiece } from '../../../shared/spell/prose'
 import type { Mask, PieceMode, ProsePiece } from '../../../shared/spell/prose'
 import { isDocLiteral } from '../editor/docstring'
 import { codeLanguage } from '../editor/languages'
@@ -110,12 +111,41 @@ export function lineMasks(text: string): Mask[] {
   return masks
 }
 
+/** Leave attributed words as written. Ordinary callouts still hold the author's own text. */
+function quotedBlock(doc: Text, block: SyntaxNode): boolean {
+  for (let parent = block.parent; parent; parent = parent.parent) {
+    if (parent.name !== 'Blockquote') continue
+    const start = doc.sliceString(parent.from, Math.min(parent.to, parent.from + 100))
+    if (!/^>\s*\[!(?!(?:quote|cite)\])[\w-]+\]/i.test(start)) return true
+  }
+  return false
+}
+
+function quotations(text: string, masks: Mask[]): void {
+  // Only pair visible delimiters. An apostrophe in a contraction isn't a closing quote.
+  const chars = text.split('')
+  for (const mask of masks) chars.fill(' ', mask.from, mask.to)
+  const quotes = /“[^“”]+”|「[^「」]+」|『[^『』]+』|‘(?:[^‘’]|’(?=\p{L}))+’(?!\p{L})|"[^"]+"|(?<!\p{L})'(?:[^']|'(?=\p{L}))+'(?!\p{L})/gu
+  for (const match of chars.join('').matchAll(quotes)) {
+    masks.push({ from: match.index, to: match.index + match[0].length, standIn: true })
+  }
+}
+
 /** The pieces of a note to check. */
 export function notePieces(state: EditorState, checkComments = true): ProsePiece[] {
   const pieces: ProsePiece[] = []
   const doc = state.doc
+  let references = 0
   treeOf(state).iterate({
     enter(node) {
+      const heading = /^(?:ATX|Setext)Heading(\d)$/.exec(node.name)
+      if (heading && node.node.parent?.name === 'Document') {
+        const level = Number(heading[1])
+        if (level <= references) references = 0
+        const title = doc.sliceString(node.from, node.to).replace(/^#+\s+|\s+#+$|\n[=-]+\s*$/g, '')
+        if (!references && isReferencesHeading(title)) references = level
+      }
+      if (references) return false
       if (node.name === 'FencedCode') {
         if (checkComments) fencedComments(doc, node.node, pieces)
         return false
@@ -126,10 +156,12 @@ export function notePieces(state: EditorState, checkComments = true): ProsePiece
       // A table's header row holds cells; the cells are the pieces.
       if (node.name === 'TableHeader') return true
       const text = doc.sliceString(node.from, node.to)
-      if (!/[A-Za-z]/.test(text)) return false
+      if (!/[A-Za-z]/.test(text) || quotedBlock(doc, node.node)) return false
       const masks = [...lineMasks(text), ...inlineMasks(node.node, node.from)]
-      const piece = makePiece(text, node.from, masks, mode)
-      if (hasWords(piece)) pieces.push(piece)
+      quotations(text, masks)
+      for (const piece of noteProse(text, node.from, masks, mode)) {
+        if (hasWords(piece)) pieces.push(piece)
+      }
       return false
     }
   })

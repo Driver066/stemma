@@ -113,7 +113,7 @@ Stemma 用 Harper 在本机检查英文的拼写和语法，不联网。拼错�
 
 不查哪些：
 
-- 中文一律不查，也不会被当成英文标错。有中文的段落里只查英文单词的拼写，不查语法，因为夹在中文里的英文不是完整的句子。
+- 中文一律不查，也不会被当成英文标错。混排段落里的英文短语只查拼写。独立的英文句子以大写字母开头、有句末标点时，也会检查语法。跳过成对引号内的原文、引用块和「参考文献」或 References 等标题下的条目。
 - 跳过普通字符串、注释掉的代码（如 `#np.mean(x)`）、行内代码、未标明语言或不支持的代码块。公式、链接地址、双链、标签、front matter、HTML 和像代码的词（`n_samples`、`fooBar`、`np.array`）、全大写的缩写（ODE）、带数字的词、网址、邮箱、文件路径也跳过。
 - 句子中间大写开头的生词当作人名等专有名词，不标（比如 Sylow、Noether）；中文里的英文大写词也是。Harper 认得带重音的写法时例外，比如 Schrodinger 会提示改成 Schrödinger。
 - 内置约 1700 个数学、物理、化学和编程词：术语（adjoint、indicial、monic、enthalpy、enolate、nullptr、kwargs）、定理里的人名（Lipschitz、Sturm、Liouville、Frobenius，句首也不标）、笔记常用缩写（Thm、iff、WLOG、RREF）。Harper 的任何规则都不会标这些词，「我的词典」里的词也一样：adjoint 不会被要求拆成 ad joint，equalities 不会被当成不可数名词，det 也不会被当成笔误。这些词真拼错了（比如 adjiont）照样会标。

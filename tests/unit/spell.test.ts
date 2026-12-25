@@ -223,6 +223,25 @@ describe('the check with Harper', () => {
     for (const finding of findings) expect(cjkRuns(doc.slice(finding.from, finding.to))).toEqual([])
   })
 
+  it('checks complete sentences inside mixed text and keeps Markdown offsets', async () => {
+    const doc = '𠮷。我们用 gradient decsent 求解。We has two names for the same place. 结论：It was a important result。'
+    const findings = await checkNote(doc)
+    expect(findings.map((f) => [f.kind, doc.slice(f.from, f.to)])).toEqual([
+      ['spelling', 'decsent'], ['grammar', 'has'], ['grammar', 'a']
+    ])
+  })
+
+  it('leaves direct quotations and bibliography entries alone, resuming at a peer heading', async () => {
+    const doc = [
+      '原文说“We has two apples.” 「exmaple」 "exmaple" ‘exmaple’',
+      '> We has two apples.', '## 参考文献', 'Bohren, colour, exmaple.', '### Books', 'exmaple',
+      '## Discussion', 'We has two apples.', 'References\n----------', 'exmaple'
+    ].join('\n\n')
+    expect((await checkNote(doc)).map((f) => f.text)).toEqual(['has'])
+    const essay = readFileSync('sandbox/en/29 Writing tools/Essay sample.md', 'utf8')
+    expect((await checkNote(essay)).map((f) => f.text)).toEqual(['the the'])
+  })
+
   it('does not read words around Chinese, math or links as one sentence', async () => {
     expect(await checkNote('用 the 方法 the 结果。')).toEqual([])
     expect(await checkNote('See the [drawing](22-drawing.md)\'s tab.')).toEqual([])
