@@ -190,6 +190,14 @@ const belowTitleBar = tooltips({
 
 const baseTheme: Extension = [baseRules, belowTitleBar, diagnosticTooltips]
 
+// Semantic markers alongside the user's font and color choices. The line
+// decoration in CSS applies once even for a heading containing math or links.
+const headingLevels = syntaxHighlighting(HighlightStyle.define([
+  { tag: t.heading1, class: 'cm-note-heading-1' },
+  { tag: t.heading2, class: 'cm-note-heading-2' },
+  { tag: t.heading3, class: 'cm-note-heading-3' }
+]))
+
 /** Prose files read like a page: a proportional font and a comfortable measure. */
 const proseTheme = EditorView.theme({
   // The text column sits in the middle, with the line numbers, if they are
@@ -300,6 +308,7 @@ export function markdownTheme(mode: EditingStyle, readOnly: boolean): Extension 
     case 'live':
       return [
         proseTheme,
+        headingLevels,
         boldHan,
         baseTheme,
         syntaxHighlighting(highlightStyle),
@@ -323,6 +332,7 @@ export function markdownTheme(mode: EditingStyle, readOnly: boolean): Extension 
     case 'live-marks':
       return [
         proseTheme,
+        headingLevels,
         boldHan,
         baseTheme,
         syntaxHighlighting(highlightStyle),

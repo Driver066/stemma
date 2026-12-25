@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest'
+import { COLOR_THEMES } from '../../src/shared/colorThemes'
+import { normalizeSettings } from '../../src/shared/settings'
+import { illustrationCss } from '../../src/renderer/src/illustrations/theme'
+
+describe('workspace illustrations', () => {
+  it('draws independent, self-contained scenes for each theme and look', () => {
+    const chapters = new Set<string>()
+    const landscapes = new Set<string>()
+    for (const theme of COLOR_THEMES) {
+      for (const look of ['light', 'dark'] as const) {
+        const css = illustrationCss(theme, look)
+        expect(css).toContain(':root:not(.print-page)')
+        const drawings = Object.fromEntries(
+          [...css.matchAll(/--art-(\w+): url\("data:image\/svg\+xml,([^"]+)"\)/g)].map(([, name, svg]) => [
+            name,
+            decodeURIComponent(svg)
+          ])
+        )
+        expect(Object.keys(drawings)).toEqual(['landscape', 'chapter', 'endpiece', 'symbol', 'ribbon', 'trail'])
+        for (const [name, svg] of Object.entries(drawings)) {
+          expect(svg, `${theme} ${look} ${name}`).toMatch(/^<svg .+<\/svg>$/s)
+          expect(svg, `${theme} ${look} ${name}`).not.toMatch(/undefined|NaN|var\(|href=|<script|<image/)
+        }
+        expect(drawings.chapter).toContain('viewBox="0 0 440 132"')
+        expect(drawings.chapter).not.toContain(drawings.landscape)
+        chapters.add(drawings.chapter)
+        landscapes.add(drawings.landscape)
+      }
+    }
+    expect(chapters.size).toBe(COLOR_THEMES.length * 2)
+    expect(landscapes.size).toBe(COLOR_THEMES.length * 2)
+  })
+
+  it('keeps the two holiday looks and independent switches when reopening settings', () => {
+    const choices = {
+      colorTheme: 'christmas',
+      darkColorTheme: 'new-year-2027',
+      sidebarIllustration: false,
+      noteFooter: true,
+      codeNavigator: false
+    }
+    expect(normalizeSettings(choices)).toMatchObject(choices)
+    expect(normalizeSettings({ noteFooter: 'off' })).toMatchObject({
+      sidebarIllustration: true,
+      noteFooter: true,
+      codeNavigator: true
+    })
+  })
+})

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { highlightCode, tagHighlighter } from '@lezer/highlight'
 import { latexLanguage, latexStyles } from '../editor/latexSyntax'
@@ -8,6 +8,7 @@ import type { Label } from '../../../shared/formatting'
 import { CJK_FONTS, CODE_FONTS, HEADING_FONTS, LATIN_FONTS } from '../../../shared/fonts'
 import type { FontChoice, FontSettings } from '../../../shared/fonts'
 import { WENKAI_BOLD_STROKE } from '../../../shared/settings'
+import { sampleIcon } from '../illustrations/theme'
 import { recordEvent } from '../exercises/facts'
 import { getLocale, t } from '../i18n'
 import { getSettings, updateSettings, useSettings } from '../settings'
@@ -33,6 +34,7 @@ const halfSize = (value?: string): string | undefined => value?.replace(/(\d+)px
 function ThemeSample({ theme, look }: { theme: ColorThemeInfo; look: Look }) {
   const color = (name: string, fallback: Record<Look, string>): string => themeColor(theme, look, name, fallback)
   const textColor = color('text', TEXT)
+  const icon = useMemo(() => sampleIcon(theme.id, look), [theme.id, look])
   return (
     <span className="theme-sample" style={{ background: color('chrome', CHROME) }} aria-hidden="true">
       <span
@@ -48,7 +50,10 @@ function ThemeSample({ theme, look }: { theme: ColorThemeInfo; look: Look }) {
           color: textColor
         }}
       >
-        <span className="theme-sample-heading" style={{ color: color('h2-color', { light: textColor, dark: textColor }) }}>
+        <span
+          className="theme-sample-heading"
+          style={{ backgroundImage: icon, color: color('h2-color', { light: textColor, dark: textColor }) }}
+        >
           Aa 标题
         </span>
         <span className="theme-sample-line">

@@ -182,7 +182,7 @@ function texSection(doc: Text, line: number): FocusRange {
 // ---- Code -----------------------------------------------------------------
 
 /** The nodes that are a function or class, in Python and C++. */
-const DEFINITIONS = new Set([
+export const DEFINITIONS: ReadonlySet<string> = new Set([
   'MethodDeclaration', 'ConstructorDeclaration', 'CompactConstructorDeclaration',
   'ClassDeclaration', 'InterfaceDeclaration', 'RecordDeclaration', 'EnumDeclaration',
   'FunctionDefinition',

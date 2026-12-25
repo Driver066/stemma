@@ -18,7 +18,7 @@ import type { Label } from './formatting'
  * of each layer follow the corresponding CSS background properties.
  */
 
-export const COLOR_THEMES = ['stemma', 'glacier', 'paper', 'catppuccin', 'rose-pine', 'graph', 'blueprint', 'porcelain', 'orchard'] as const
+export const COLOR_THEMES = ['stemma', 'glacier', 'paper', 'catppuccin', 'rose-pine', 'graph', 'blueprint', 'porcelain', 'orchard', 'christmas', 'new-year-2027'] as const
 export type ColorTheme = (typeof COLOR_THEMES)[number]
 
 export type Look = 'light' | 'dark'
@@ -120,6 +120,14 @@ const LATEX_PALETTES: Record<ColorTheme, Record<Look, Record<LatexColor, string>
     light: latexPalette('#00695e', '#23627b', '#445e27', '#114a58', '#9a4919', '#8f4261', '#576c69'),
     dark: latexPalette('#81dec4', '#95cae6', '#c4da90', '#ffe0a6', '#ffb885', '#f4aac4', '#b8aa9f')
   },
+  christmas: {
+    light: latexPalette('#a3304c', '#19654c', '#1d7056', '#195b49', '#275890', '#944b17', '#586b61'),
+    dark: latexPalette('#ffa69c', '#9cdebd', '#99d9b1', '#f6d797', '#92cbe8', '#ffd27c', '#b0c8b9')
+  },
+  'new-year-2027': {
+    light: latexPalette('#7e3b86', '#444f95', '#156565', '#6a438a', '#3458a8', '#945016', '#5a6482'),
+    dark: latexPalette('#f6a9c0', '#bac4ff', '#9cdacc', '#ffe1a4', '#b1bdff', '#ffd081', '#b1bdd7')
+  },
   orchard: {
     light: latexPalette('#924020', '#24635a', '#684287', '#415929', '#86531c', '#903952', '#666453'),
     dark: latexPalette('#c2da91', '#94ded5', '#dbb7ec', '#ffd285', '#ffac86', '#ffabc3', '#bda7a6')
@@ -215,7 +223,7 @@ function grid(color: string, minor: number): Vars {
 }
 
 // The same inks are used for the named colors of plot lines, file icons,
-// terminal output, code and colored spans in these three themes.
+// terminal output, code and colored spans in the themes below.
 function studyInks(ink: {
   text: string
   gray: string
@@ -754,6 +762,76 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
       'math-color': '#ffd285',
       'bold-color': '#ffac86',
       'font-prose': BOOK
+    }
+  },
+  {
+    id: 'christmas',
+    label: { en: 'Christmas', zh: '圣诞' },
+    looks: { light: { en: 'First Snow', zh: '初雪' }, dark: { en: 'Pine Night', zh: '松夜' } },
+    description: {
+      en: 'Holly, stitched edges and strings of lights on cream paper or deep pine.',
+      zh: '冬青、缝线和串灯，浅色是初雪里的暖白纸，深色是灯下的松林。'
+    },
+    light: {
+      chrome: '#f2f1e6', surface: '#fffdf6', border: '#dedfd0', 'border-strong': '#b4c2b7',
+      'text-faint': '#7a857c', accent: '#aa3042', hover: 'rgba(40, 60, 53, 0.06)',
+      active: 'rgba(170, 48, 66, 0.10)', selection: 'rgba(20, 117, 90, 0.22)',
+      highlight: 'rgba(244, 186, 68, 0.38)', banner: '#fae4ad',
+      ...studyInks({
+        text: '#283c35', gray: '#586b61', blue: '#275890', teal: '#19654c', green: '#1d7056',
+        red: '#b22f48', yellow: '#835809', orange: '#944b17', purple: '#85426f', pink: '#aa3042'
+      }),
+      ...headings('#12513e', '#12513e', '#aa3042', '#19654c', '#586b61', '#586b61'),
+      ...plot(['#14755a', '#b22f48', '#275890', '#944b17', '#85426f', '#835809']),
+      'title-color': '#12513e', 'math-color': '#195b49', 'syntax-keyword': '#a3304c', 'font-prose': BOOK
+    },
+    dark: {
+      chrome: '#102924', surface: '#17342d', border: '#2d4c43', 'border-strong': '#4f7366',
+      'text-faint': '#86a79e', accent: '#ff9e98', 'on-accent': '#102924', hover: 'rgba(237, 242, 229, 0.07)',
+      active: 'rgba(255, 158, 152, 0.13)', selection: 'rgba(156, 222, 189, 0.22)',
+      highlight: 'rgba(255, 210, 110, 0.25)', banner: '#484029',
+      ...studyInks({
+        text: '#edf2e5', gray: '#b0c8b9', blue: '#92cbe8', teal: '#9cdebd', green: '#99d9b1',
+        red: '#ff9893', yellow: '#f6d797', orange: '#ffd27c', purple: '#d7b6fc', pink: '#ffa69c'
+      }),
+      ...headings('#c6ead0', '#c6ead0', '#ff9e98', '#9cdebd', '#b0c8b9', '#b0c8b9'),
+      ...plot(['#83d9b7', '#ff9893', '#92cbe8', '#ffd27c', '#d7b6fc', '#f6d797']),
+      'title-color': '#c6ead0', 'math-color': '#f6d797', 'syntax-keyword': '#ffa69c', 'font-prose': BOOK
+    }
+  },
+  {
+    id: 'new-year-2027',
+    label: { en: 'New Year 2027', zh: '新年 2027' },
+    looks: { light: { en: 'Daybreak', zh: '晨光' }, dark: { en: 'Midnight', zh: '零点' } },
+    description: {
+      en: 'Clock faces and fireworks in violet morning light or gold on midnight blue.',
+      zh: '浅紫晨光或午夜蓝，金色星芒、时钟刻度和跨年烟花。'
+    },
+    light: {
+      chrome: '#eceefa', surface: '#fcfbff', border: '#dadced', 'border-strong': '#b9bfd8',
+      'text-faint': '#7f859d', accent: '#945016', hover: 'rgba(32, 40, 75, 0.06)',
+      active: 'rgba(148, 80, 22, 0.10)', selection: 'rgba(92, 88, 181, 0.23)',
+      highlight: 'rgba(255, 185, 93, 0.35)', banner: '#ffe5bc',
+      ...studyInks({
+        text: '#20284b', gray: '#5a6482', blue: '#3458a8', teal: '#444f95', green: '#156565',
+        red: '#b23651', yellow: '#855300', orange: '#9c4f13', purple: '#7e3b86', pink: '#984573'
+      }),
+      ...headings('#3b4787', '#3b4787', '#945016', '#444f95', '#5a6482', '#5a6482'),
+      ...plot(['#5358b3', '#af531a', '#156565', '#b23651', '#7e3b86', '#855300']),
+      'title-color': '#3b4787', 'math-color': '#6a438a', 'font-prose': BOOK
+    },
+    dark: {
+      chrome: '#111a32', surface: '#182442', border: '#303e5e', 'border-strong': '#53607e',
+      'text-faint': '#8794b5', accent: '#ffd081', 'on-accent': '#111a32', hover: 'rgba(236, 239, 250, 0.07)',
+      active: 'rgba(255, 208, 129, 0.12)', selection: 'rgba(164, 175, 255, 0.26)',
+      highlight: 'rgba(255, 205, 119, 0.26)', banner: '#47372d',
+      ...studyInks({
+        text: '#eceffa', gray: '#b1bdd7', blue: '#b1bdff', teal: '#bac4ff', green: '#9cdacc',
+        red: '#ff9991', yellow: '#ffcb77', orange: '#ffcb88', purple: '#d2b6ff', pink: '#f6a9c0'
+      }),
+      ...headings('#ffdc98', '#ffdc98', '#b1bdff', '#bac4ff', '#b1bdd7', '#b1bdd7'),
+      ...plot(['#ffcb77', '#a4afff', '#9cdacc', '#ff9991', '#d2b6ff', '#f6a9c0']),
+      'title-color': '#ffdc98', 'math-color': '#ffe1a4', 'syntax-keyword': '#f6a9c0', 'font-prose': BOOK
     }
   }
 ]

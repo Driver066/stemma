@@ -1,0 +1,724 @@
+/* Decorations live outside the document. Never put a node or generated
+   text in a CodeMirror line, a list of tree items, or an exported page. */
+:root:not(.print-page) {
+  --motif-line: color-mix(in srgb, var(--accent) 40%, var(--surface));
+  --motif-wash: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  --motif-radius: 6px;
+  --motif-edge: 1px dashed;
+  --motif-tab: 6px 6px 0 0;
+  --motif-node: 50%;
+}
+:root[data-color-theme='glacier'] {
+  --motif-radius: 2px 13px;
+  --motif-node: 1px;
+  --motif-edge: 1px solid;
+  --motif-tab: 12px 2px 0 0;
+}
+:root[data-color-theme='paper'] {
+  --motif-radius: 0;
+  --motif-node: 0;
+  --motif-edge: 3px double;
+  --motif-tab: 0;
+}
+:root[data-color-theme='catppuccin'] {
+  --motif-radius: 15px 15px 15px 4px;
+  --motif-edge: 1px solid;
+  --motif-tab: 18px;
+}
+:root[data-color-theme='rose-pine'] {
+  --motif-radius: 17px 3px;
+  --motif-node: 95% 0;
+  --motif-edge: 1px solid;
+  --motif-tab: 17px 3px 0 0;
+}
+:root[data-color-theme='graph'] {
+  --motif-radius: 1px 6px 2px 5px;
+  --motif-node: 1px;
+  --motif-tab: 2px 7px 0 0;
+}
+:root[data-color-theme='blueprint'] {
+  --motif-radius: 0;
+  --motif-node: 0;
+  --motif-edge: 1px solid;
+  --motif-tab: 0;
+}
+:root[data-color-theme='porcelain'] {
+  --motif-radius: 8px 8px 16px 16px;
+  --motif-edge: 3px double;
+  --motif-tab: 9px;
+}
+:root[data-color-theme='orchard'] {
+  --motif-radius: 2px 12px 12px 2px;
+  --motif-node: 100% 0;
+  --motif-edge: 1px solid;
+  --motif-tab: 3px 17px 0 0;
+}
+:root[data-color-theme='christmas'] {
+  --motif-radius: 8px;
+  --motif-tab: 6px;
+}
+:root[data-color-theme='new-year-2027'] {
+  --motif-radius: 2px;
+  --motif-edge: 3px double;
+  --motif-tab: 2px;
+}
+
+/* A zero basis leaves the entire panel available to the list. When there
+   isn't space for even a small picture it vanishes without adding a scroll. */
+
+:root[data-sidebar-illustration='true'] .sidebar-view > :is(.file-tree, .outline-panel) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+:root[data-sidebar-illustration='true'] .sidebar-view > :is(.file-tree, .outline-panel)::after {
+  content: '';
+  flex: 1 0 0;
+  min-height: 0;
+  margin-inline: -8px;
+  background: var(--art-landscape) center bottom / contain no-repeat;
+  mask-image: linear-gradient(transparent, black min(40px, 40%));
+  pointer-events: none;
+}
+:root[data-sidebar-illustration='true'] :is(.tree-root, .outline-list) {
+  padding-bottom: 14px;
+}
+:root[data-sidebar-illustration='true'] .file-tree > * {
+  flex: none;
+}
+
+/* The last line keeps its normal 40vh of writing room. Paint into that
+   padding, without changing the document height or CodeMirror's hit testing. */
+:root[data-note-footer='true'] .editor-panel[data-mode] .editor-host > .cm-editor > .cm-scroller > .cm-content,
+:root[data-note-footer='true'] .draft-markdown-editor .cm-content {
+  background: var(--art-endpiece) center bottom max(0px, calc(40vh - 69px)) / min(55%, 205px) auto no-repeat;
+}
+:root[data-focus-mode='false'] .editor-panel[data-mode] .cm-inline-title-block {
+  position: relative;
+  padding-bottom: 1.4em;
+  background: var(--art-ribbon) left 24px bottom 0.3em / min(65%, 184px) auto no-repeat;
+}
+:root[data-focus-mode='false'] .cm-inline-title {
+  padding-inline-start: 1.32em;
+  background: var(--art-symbol) left 0.05em top 0.08em / 1.04em 1.04em no-repeat;
+}
+:root[data-color-theme='stemma'] .cm-inline-title {
+  padding-inline-start: 0;
+  background: none;
+}
+:root[data-color-theme='paper'] .cm-inline-title {
+  letter-spacing: 0.065em;
+  background-size: 0.85em;
+  background-position: 0 0.2em;
+}
+:root[data-color-theme='catppuccin'] .cm-inline-title {
+  color: var(--title-color, var(--icon-purple));
+  letter-spacing: 0.015em;
+}
+:root[data-color-theme='blueprint'] .cm-inline-title-block {
+  background-size: min(75%, 236px) auto;
+  letter-spacing: 0.05em;
+}
+:root[data-color-theme='blueprint'] .cm-inline-title {
+  letter-spacing: 0.05em;
+}
+:root[data-color-theme='new-year-2027'][data-focus-mode='false'] .cm-inline-title-block {
+  background-size: clamp(0px, 100% - 115px, 184px) auto;
+}
+:root[data-color-theme='new-year-2027'][data-focus-mode='false'] .cm-inline-title-block::after {
+  content: '2027';
+  position: absolute;
+  right: 24px;
+  bottom: 0.3em;
+  color: var(--accent);
+  letter-spacing: 0.18em;
+  font: 600 11px var(--font-mono);
+  pointer-events: none;
+}
+/* Avoid intruding on the drag handle or typed heading marks. */
+:root[data-focus-mode='false']
+  .editor-host
+  .cm-line:not(.cm-callout, .cm-quote-line):has(.cm-note-heading-1, .cm-note-heading-2, .cm-note-heading-3),
+:root:not(.print-page) .nb-markdown :is(h1, h2, h3) {
+  background: var(--art-symbol) 3px center / 17px 17px no-repeat;
+}
+:root:not(.print-page) .nb-markdown :is(h1, h2, h3) {
+  padding-inline-start: 1.42em;
+  background-position: 0 0.22em;
+  background-size: 1em;
+}
+:root[data-focus-mode='false'] .editor-host .cm-line:not(.cm-callout, .cm-quote-line):has(.cm-note-heading-1) {
+  background:
+    var(--art-symbol) 2px center / 19px auto no-repeat,
+    var(--art-ribbon) 24px bottom / min(55%, 156px) auto no-repeat;
+  padding-bottom: 14px;
+}
+
+/* The chapter drawing has its own column. A long title wraps rather than
+   disappearing under the illustration. Stack them in a narrow split. */
+.manual-panel {
+  container-type: inline-size;
+}
+.manual-view {
+  container-type: inline-size;
+}
+.manual-page {
+  padding-top: 0;
+}
+.manual-masthead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 120px;
+  margin-bottom: 24px;
+  padding: 12px 0 6px;
+  border-bottom: var(--motif-edge) var(--motif-line);
+}
+.manual-heading {
+  min-width: 0;
+  flex: 1;
+  padding-block: 12px;
+}
+.manual-number {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 12px var(--font-mono);
+  color: var(--accent);
+  letter-spacing: 0.13em;
+}
+.manual-number::before {
+  content: '';
+  width: 23px;
+  height: 23px;
+  background: var(--art-symbol) center/contain no-repeat;
+}
+.manual-title {
+  font-family: var(--font-heading, var(--font-prose));
+  margin: 5px 0 0;
+  padding-bottom: 22px;
+  overflow-wrap: anywhere;
+  background: var(--art-ribbon) left bottom / min(100%, 177px) auto no-repeat;
+  color: var(--title-color, var(--h1-color, var(--text)));
+}
+.manual-landscape {
+  align-self: flex-end;
+  flex: none;
+  width: 52%;
+  aspect-ratio: 440/132;
+  background: var(--art-chapter) center/contain no-repeat;
+}
+.manual-toc-chapter[aria-current='page'] {
+  background:
+    var(--art-symbol) 6px center / 17px auto no-repeat,
+    var(--active);
+  padding-left: 29px;
+  border-radius: var(--motif-radius);
+}
+.manual-content pre {
+  border: var(--motif-edge) var(--motif-line);
+  border-radius: var(--motif-radius);
+}
+.manual-content h2 {
+  border-bottom: var(--motif-edge) var(--motif-line);
+}
+.manual-pager {
+  border-top: var(--motif-edge) var(--motif-line);
+}
+@container (max-width:830px) {
+  .manual-side {
+    width: clamp(136px, 29cqw, 220px);
+  }
+  .manual-side .manual-search {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+@container (max-width:560px) {
+  .manual-page {
+    padding-inline: 18px;
+  }
+  .manual-masthead {
+    gap: 0;
+    flex-direction: column;
+    align-items: stretch;
+    padding-top: 5px;
+    margin-bottom: 16px;
+  }
+  .manual-heading {
+    padding-bottom: 0;
+  }
+  .manual-landscape {
+    width: min(100%, 320px);
+  }
+  .manual-title {
+    font-size: 1.6em;
+  }
+}
+@container (max-width:440px) {
+  .manual-side {
+    width: 112px;
+    overflow-wrap: anywhere;
+  }
+  .manual-page {
+    padding-inline: 12px;
+  }
+  .manual-heading {
+    padding-top: 6px;
+  }
+  .manual-toc-chapter,
+  .manual-toc-section {
+    overflow-wrap: anywhere;
+  }
+  .manual-content {
+    overflow-wrap: anywhere;
+  }
+}
+
+.theme-sample-heading {
+  padding-left: 15px;
+  background: left center / 13px auto no-repeat;
+}
+
+/* Tabs, the chapter track and the current position share the same mark. */
+.workspace .dv-active-group .dv-tab.dv-active-tab {
+  border-radius: var(--motif-tab);
+  background-color: var(--motif-wash);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.sidebar-tabs .icon-button[aria-selected='true'],
+.panel-tab[aria-selected='true'] {
+  border-radius: var(--motif-tab);
+  box-shadow: inset 0 -2px var(--accent);
+}
+:root:is([data-color-theme='catppuccin'], [data-color-theme='porcelain'])
+  :is(.workspace .dv-active-group .dv-tab.dv-active-tab, .sidebar-tabs .icon-button[aria-selected='true']) {
+  box-shadow: inset 0 0 0 1px var(--motif-line);
+}
+:root[data-color-theme='christmas']
+  :is(.workspace .dv-active-group .dv-tab.dv-active-tab, .sidebar-tabs .icon-button[aria-selected='true']) {
+  outline: 1px dashed var(--motif-line);
+  outline-offset: -3px;
+  box-shadow: none;
+}
+:root[data-color-theme='paper'] .workspace .dv-active-group .dv-tab.dv-active-tab {
+  box-shadow:
+    inset 0 -1px var(--accent),
+    inset 0 -3px var(--surface),
+    inset 0 -4px var(--motif-line);
+}
+.outline-item[aria-current='location'],
+.tree-row[aria-selected='true'] {
+  border-radius: var(--motif-radius);
+}
+.outline-item {
+  position: relative;
+}
+/* Continue the trunk through children, leaving the disclosure arrows free. */
+.outline-item:not(:only-child)::after {
+  content: '';
+  position: absolute;
+  left: 11.5px;
+  width: 1px;
+  inset-block: 0;
+  pointer-events: none;
+  background: var(--motif-line);
+}
+.outline-item[aria-level='1']::after {
+  mask-image: linear-gradient(black 15%, transparent 15% 85%, black 85%);
+}
+.outline-item[aria-level='1']:first-child::after {
+  mask-image: linear-gradient(transparent 85%, black 85%);
+}
+.outline-item[aria-level='1']:last-child::after {
+  mask-image: linear-gradient(black 15%, transparent 15%);
+}
+:root:is([data-color-theme='stemma'], [data-color-theme='blueprint']) .outline-item::after {
+  background: repeating-linear-gradient(var(--motif-line) 0 3px, transparent 3px 5px);
+}
+:root:is([data-color-theme='christmas'], [data-color-theme='new-year-2027'])
+  .outline-item:not([aria-current], [aria-expanded])::before {
+  background: var(--icon-orange);
+  border-color: var(--motif-line);
+}
+.outline-item[aria-current='location'] {
+  font-weight: 600;
+}
+.outline-item .outline-toggle[hidden] {
+  display: none;
+}
+.outline-item:not([aria-expanded])::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-inline: 4.5px;
+  border: 1px solid var(--text-muted);
+  border-radius: var(--motif-node);
+}
+.outline-item[aria-current]:not([aria-expanded])::before {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--art-symbol) center/contain no-repeat;
+}
+.outline-item[aria-current] .outline-toggle:not([hidden]) {
+  color: var(--accent);
+  background: var(--motif-wash);
+}
+:root[data-color-theme='glacier'] .outline-item:not([aria-current]):not([aria-expanded])::before,
+:root[data-color-theme='graph'] .outline-item:not([aria-current]):not([aria-expanded])::before {
+  transform: rotate(45deg);
+}
+:root[data-color-theme='paper'] .outline-item,
+:root[data-color-theme='paper'] .manual-toc-chapter {
+  font-family: var(--font-prose);
+}
+.sidebar-view .formula-header,
+.drafts-header {
+  color: var(--accent);
+  border-bottom: var(--motif-edge) var(--motif-line);
+  background-color: var(--motif-wash);
+}
+.sidebar-view .formula-header {
+  border-radius: var(--motif-radius);
+  margin-block: 3px 8px;
+}
+.drafts-name {
+  padding-inline-start: 23px;
+  background: var(--art-symbol) left center/18px auto no-repeat;
+}
+.draft-markdown-editor,
+.draft-plot-editor,
+.draft-code-editor {
+  margin: 7px;
+  border: var(--motif-edge) var(--motif-line);
+  border-radius: var(--motif-radius);
+}
+.draft-markdown-editor:focus-within,
+.draft-code-editor:focus-within,
+.draft-plot-editor:focus-within {
+  border-color: var(--accent);
+}
+:root[data-color-theme='graph'] .draft-markdown-editor .cm-scroller {
+  background-image: var(--note-pattern);
+  background-size: var(--note-pattern-size);
+}
+
+/* Notebook decorations stay in the existing gutter. Do not move or cover
+   the execution count, the timer, the drag handle, or result controls. */
+.nb-cell[data-type='code'] .nb-editor,
+.nb-cell[data-type='code'] .nb-outputs:not(:empty) {
+  border: var(--motif-edge) var(--motif-line);
+  border-radius: var(--motif-radius);
+}
+.nb-cell[data-type='code'] .nb-outputs:not(:empty) {
+  margin-top: 5px;
+  padding: 9px;
+}
+.nb-cell[data-selected][data-type='code'] .nb-editor {
+  border-color: var(--accent);
+}
+.nb-cell[data-type='code']:not([data-run='running']) .nb-count {
+  color: var(--text-muted);
+}
+.nb-cell[data-type='code'] .nb-gutter {
+  position: relative;
+}
+.nb-cell[data-type='code'] .nb-gutter::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 8px;
+  width: 16px;
+  height: 16px;
+  background: var(--art-symbol) center / contain no-repeat;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.nb-cell[data-selected][data-type='code'] .nb-gutter::before {
+  opacity: 1;
+}
+:root:is([data-color-theme='stemma'], [data-color-theme='rose-pine'], [data-color-theme='orchard'], [data-color-theme='new-year-2027'])
+  .nb-cell[data-type='code']
+  .nb-gutter::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 28px;
+  bottom: 5px;
+  border-left: var(--motif-edge) var(--motif-line);
+  pointer-events: none;
+}
+:root[data-color-theme='graph'] .nb-cell[data-type='code'] .nb-gutter {
+  background: var(--note-pattern);
+  background-size: var(--note-pattern-size);
+}
+:root:is([data-color-theme='christmas'], [data-color-theme='porcelain']) .nb-count {
+  padding-inline: 3px;
+  border: 1px solid var(--motif-line);
+  border-radius: var(--motif-radius);
+}
+:root[data-color-theme='porcelain'] .nb-cell[data-type='code'] .nb-editor:has(+ .nb-outputs:not(:empty)) {
+  border-radius: 10px 10px 0 0;
+}
+:root[data-color-theme='porcelain'] .nb-cell[data-type='code'] .nb-editor + .nb-outputs:not(:empty) {
+  margin-top: 0;
+  border-top: none;
+  border-radius: 0 0 14px 14px;
+}
+.nb-cell[data-selected]::before {
+  background: var(--motif-line);
+}
+:root[data-color-theme='catppuccin'] .nb-cell[data-type='code'] .nb-editor {
+  box-shadow: 0 2px var(--motif-line);
+}
+:root[data-color-theme='blueprint'] .nb-cell[data-type='code'] :is(.nb-editor, .nb-outputs:not(:empty)) {
+  --tick: linear-gradient(var(--accent), var(--accent));
+  background-image: var(--tick), var(--tick), var(--tick), var(--tick);
+  background-repeat: no-repeat;
+  background-position:
+    left top,
+    right top,
+    left bottom,
+    right bottom;
+  background-size: 12px 2px;
+}
+:root[data-color-theme='paper'] .nb-outputs:not(:empty) {
+  background: var(--art-symbol) right 6px bottom 6px / 16px auto no-repeat;
+  padding-inline-end: 28px;
+}
+:root[data-color-theme='orchard'] .nb-cell[data-type='code'] .nb-body {
+  border-left: 3px solid var(--motif-line);
+  padding-left: 4px;
+}
+
+/* CodeMirror draws one piece of a live callout per line (or block
+   widget). Preserve nested gradients, proof squares and custom ink. */
+:root:not(.print-page) :is(.cm-line.cm-callout, .cm-callout-frame, .nb-markdown .callout, .link-preview-body .callout) {
+  --frame-color: color-mix(in srgb, var(--callout-color) 45%, var(--surface));
+  --frame-tint: color-mix(in srgb, var(--callout-color) 8%, var(--surface));
+  --frame-top: 7px 7px 0 0;
+  --frame-bottom: 0 0 7px 7px;
+  background-color: var(--frame-tint);
+}
+:root:not(.print-page) :is(.cm-line.cm-callout-title, .nb-markdown .callout-title) {
+  font-family: var(--font-heading, var(--font-prose));
+  font-weight: 650;
+}
+:root:not(.print-page) .cm-line.cm-callout-title {
+  border-radius: var(--frame-top);
+  padding-top: 7px;
+}
+:root:not(.print-page) :is(.cm-line.cm-callout-last, .cm-callout-frame.cm-callout-last) {
+  border-radius: var(--frame-bottom);
+  padding-bottom: 7px;
+}
+:root:not(.print-page) :is(.cm-line.cm-callout-title.cm-callout-last, .nb-markdown .callout, .link-preview-body .callout) {
+  border-radius: var(--motif-radius);
+}
+:root:not(.print-page) :is(.nb-markdown, .link-preview-body) .callout {
+  position: relative;
+}
+:root:not(.print-page) :is(.nb-markdown, .link-preview-body) .callout-title {
+  margin-bottom: 0.22em;
+}
+:root:not(.print-page) :is(.cm-line.cm-callout, .cm-callout-frame)::before {
+  pointer-events: none;
+}
+:root[data-color-theme='stemma'] :is(.cm-line.cm-callout-title, .nb-markdown .callout, .link-preview-body .callout) {
+  border-top: 1px dashed var(--frame-color);
+}
+:root[data-color-theme='stemma'] :is(.cm-callout-last, .nb-markdown .callout, .link-preview-body .callout) {
+  border-bottom: 1px dashed var(--frame-color);
+  background-image: linear-gradient(135deg, transparent 49%, var(--frame-color) 50%);
+  background-size: 14px 14px;
+  background-repeat: no-repeat;
+  background-position: right bottom;
+}
+:root[data-color-theme='glacier'] :is(.cm-line.cm-callout, .cm-callout-frame, .nb-markdown .callout, .link-preview-body .callout) {
+  --frame-top: 2px 16px 0 0;
+  --frame-bottom: 0 0 2px 13px;
+  background-image: linear-gradient(120deg, color-mix(in srgb, var(--callout-color) 9%, transparent), transparent 70%);
+}
+:root[data-color-theme='glacier'] .cm-line.cm-callout::before {
+  width: 5px;
+}
+:root[data-color-theme='glacier']
+  :is(.cm-line.cm-callout-last:not(.cm-callout-qed, .cm-callout-nested, .cm-callout-title), .nb-markdown .callout)::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: 2px;
+  width: 20px;
+  height: 13px;
+  background: var(--frame-color);
+  clip-path: polygon(0 100%, 38% 37%, 51% 53%, 66% 0, 100% 100%);
+  pointer-events: none;
+}
+:root[data-color-theme='paper'] :is(.cm-line.cm-callout, .cm-callout-frame, .nb-markdown .callout, .link-preview-body .callout) {
+  --frame-top: 0;
+  --frame-bottom: 0;
+  background-color: var(--surface);
+  border-inline: 0;
+}
+:root[data-color-theme='paper'] :is(.cm-line.cm-callout, .cm-callout-frame)::before {
+  display: none;
+}
+:root[data-color-theme='paper'] :is(.cm-line.cm-callout-title, .nb-markdown .callout, .link-preview-body .callout) {
+  border-top: 3px double var(--frame-color);
+}
+:root[data-color-theme='paper'] :is(.cm-callout-last, .nb-markdown .callout, .link-preview-body .callout) {
+  border-bottom: 3px double var(--frame-color);
+}
+:root[data-color-theme='paper'] .cm-callout-mark {
+  border-right: 1px solid var(--frame-color);
+  padding-inline-end: 0.42em;
+}
+:root[data-color-theme='paper'] .nb-markdown .callout:not(:has(.callout)) {
+  display: flow-root;
+  padding: 0.8em 0.5em;
+}
+:root[data-color-theme='paper'] .nb-markdown .callout:not(:has(.callout)) > .callout-title {
+  float: left;
+  max-width: 36%;
+  margin-right: 1em;
+  padding-right: 0.8em;
+  border-right: 1px solid var(--frame-color);
+}
+
+:root:is(
+  [data-color-theme='catppuccin'],
+  [data-color-theme='rose-pine'],
+  [data-color-theme='graph'],
+  [data-color-theme='blueprint'],
+  [data-color-theme='porcelain'],
+  [data-color-theme='christmas'],
+  [data-color-theme='new-year-2027']
+) {
+  & :is(.cm-line.cm-callout, .cm-callout-frame, .nb-markdown .callout, .link-preview-body .callout) {
+    border-inline: var(--motif-edge) var(--frame-color);
+  }
+  & :is(.cm-line.cm-callout, .cm-callout-frame)::before {
+    display: none;
+  }
+  & :is(.cm-line.cm-callout-title, .nb-markdown .callout, .link-preview-body .callout) {
+    border-top: var(--motif-edge) var(--frame-color);
+  }
+  & :is(.cm-callout-last, .nb-markdown .callout, .link-preview-body .callout) {
+    border-bottom: var(--motif-edge) var(--frame-color);
+  }
+}
+:root[data-color-theme='catppuccin'] :is(.cm-line.cm-callout, .cm-callout-frame) {
+  --frame-top: 15px 15px 0 0;
+  --frame-bottom: 0 0 15px 4px;
+}
+:root[data-color-theme='catppuccin'] :is(.cm-line.cm-callout-title, .nb-markdown .callout-title) .cm-callout-mark {
+  background: color-mix(in srgb, var(--callout-color) 14%, transparent);
+  padding: 0.12em 0.4em;
+  border-radius: 1em;
+}
+:root[data-color-theme='catppuccin'] :is(.cm-line.cm-callout-last, .nb-markdown .callout) {
+  box-shadow: 0 2px var(--frame-color);
+}
+:root[data-color-theme='rose-pine'] :is(.cm-line.cm-callout, .cm-callout-frame) {
+  --frame-top: 18px 3px 0 0;
+  --frame-bottom: 0 0 18px 3px;
+}
+:root[data-color-theme='graph'] :is(.cm-line.cm-callout-title, .nb-markdown .callout) {
+  --frame-top: 1px 6px 0 0;
+  background-image: linear-gradient(4deg, transparent 15%, var(--frame-color) 16% 78%, transparent 79%);
+  background-position: right 20px top -3px;
+  background-repeat: no-repeat;
+  background-size: 42px 10px;
+}
+:root[data-color-theme='blueprint'] :is(.cm-line.cm-callout, .cm-callout-frame, .nb-markdown .callout) {
+  --frame-top: 0;
+  --frame-bottom: 0;
+  background-color: var(--surface);
+  box-shadow:
+    inset 3px 0 var(--surface),
+    inset -3px 0 var(--surface),
+    inset 4px 0 var(--frame-color),
+    inset -4px 0 var(--frame-color);
+}
+:root[data-color-theme='blueprint'] :is(.cm-line.cm-callout-title, .nb-markdown .callout-title) {
+  background-color: var(--frame-tint);
+  border-bottom: 1px solid var(--frame-color);
+  padding-bottom: 4px;
+  background-image:
+    linear-gradient(var(--callout-color), var(--callout-color)), linear-gradient(var(--callout-color), var(--callout-color));
+  background-repeat: no-repeat;
+  background-position:
+    7px 12px,
+    12px 7px;
+  background-size:
+    11px 1px,
+    1px 11px;
+}
+:root[data-color-theme='blueprint'] .nb-markdown .callout-title {
+  padding-inline-start: 23px;
+}
+:root[data-color-theme='porcelain'] :is(.cm-line.cm-callout, .cm-callout-frame) {
+  --frame-top: 9px 9px 0 0;
+  --frame-bottom: 0 0 16px 16px;
+  background-color: var(--surface);
+}
+:root[data-color-theme='porcelain'] .cm-callout-mark {
+  border: 1px solid var(--frame-color);
+  padding: 0.08em 0.36em;
+  border-radius: 1em;
+}
+:root[data-color-theme='orchard'] :is(.cm-line.cm-callout, .cm-callout-frame, .nb-markdown .callout) {
+  --frame-top: 2px 12px 0 0;
+  --frame-bottom: 0 0 12px 2px;
+  border-right: 1px solid var(--frame-color);
+}
+:root[data-color-theme='orchard'] .cm-line.cm-callout::before {
+  width: 5px;
+}
+:root[data-color-theme='christmas'] :is(.cm-line.cm-callout, .cm-callout-frame, .nb-markdown .callout) {
+  border-color: var(--callout-color);
+}
+:root[data-color-theme='new-year-2027'] :is(.cm-line.cm-callout, .cm-callout-frame, .nb-markdown .callout) {
+  --frame-top: 2px 2px 0 0;
+  --frame-bottom: 0 0 2px 2px;
+  border-inline-width: 1px;
+  border-inline-style: solid;
+}
+:root:is(
+  [data-color-theme='catppuccin'],
+  [data-color-theme='rose-pine'],
+  [data-color-theme='orchard'],
+  [data-color-theme='christmas'],
+  [data-color-theme='new-year-2027']
+) {
+  &
+    :is(
+      .cm-line.cm-callout-last:not(.cm-callout-qed, .cm-callout-nested, .cm-callout-title),
+      .nb-markdown .callout:not(:has(.callout))
+    )::after {
+    content: '';
+    position: absolute;
+    bottom: 5px;
+    right: 4px;
+    width: 16px;
+    height: 16px;
+    background: var(--art-symbol) center/contain no-repeat;
+    pointer-events: none;
+  }
+  & .nb-markdown .callout {
+    padding-inline-end: 24px;
+  }
+}
+
+/* Code drafts have a narrower run gutter than notebooks. */
+.draft-cells .nb-cell[data-type='code'] .nb-gutter::before {
+  left: 3px;
+  width: 11px;
+}
+:root .draft-cells .nb-cell[data-type='code'] .nb-gutter::after {
+  left: 7px;
+}

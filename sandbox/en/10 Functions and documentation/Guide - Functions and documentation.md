@@ -13,6 +13,9 @@ Use `[[Lengths.java#Lengths.twice(double)]]` for the double overload. For a uniq
 > 4. Click `circle_area` to open its usage card. Look for the parameters, return value, exceptions, example and typeset formula.
 > 5. Click the arrow next to the function name to go to its definition. Then search for `kinetic_energy` and click its arrow to jump to the cell in `energy.ipynb` that defines it.
 
+> [!tip] Jump by line number
+> Open [[geometry.py]] in a wide editor. Hover over the numbers on the right until you find `triangle_area`. Click it and check the function name above the code. Hide the navigation with the button at the top right. You can restore Code navigation in Settings > Appearance.
+
 > [!tip] Look up functions while writing
 > Open [[geometry.py]], clear the function search and click the pin at the top of Functions. Return to this guide. The list still shows the functions in `geometry.py`. Click **Find a file to pin** beside the pin and choose `vectors.hpp` to look up its C++ functions without leaving the guide. Click the pin again to restore the previous scope.
 

@@ -50,6 +50,7 @@ import { onServersChange, serverExtension } from '../editor/languageServer'
 import { fileCodeIntelligence } from '../editor/codeIntelligence'
 import type { CodeBlock } from '../editor/codeRun'
 import { findBar } from '../editor/findBar'
+import { codeLandmarks } from '../editor/codeLandmarks'
 import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
 import { headingPath } from '../editor/headingPath'
 import { readingMode } from '../editor/reading'
@@ -170,6 +171,7 @@ function kindExtensions(
           (kind === 'markdown' && settings.noteLineNumbers && !inPreview) || kind === 'latex' ? numbered : []
         ]
       : [numbered, foldGutter(), keymap.of(foldKeymap)],
+    !inPreview && !settings.focusMode && (kind === 'python' || kind === 'cpp' || kind === 'java') ? codeLandmarks : [],
     // Notes show their name as a title above the text, as Obsidian does.
     kind === 'markdown' && settings.inlineTitle && !inPreview ? title : [],
     // The headings the top line is under, once the file is scrolled.
@@ -915,6 +917,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     <div
       className="editor-panel"
       data-path={path}
+      data-kind={kind}
       data-save-state={shownSaveState}
       data-second-view={following || undefined}
       // Only notes have editing modes.

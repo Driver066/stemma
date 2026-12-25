@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import { COLOR_THEMES } from '../../src/shared/colorThemes'
 import { app, editor, page, showPanel, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 /** Color themes, note colors chosen one by one, and fonts. */
@@ -340,4 +341,100 @@ test('double-clicking a selected theme in a short window keeps the card in place
   await page.getByRole('switch', { name: 'Different themes for light and dark' }).click()
   await checkCard('Light theme', 'Orchard')
   await checkCard('Dark theme', 'Fireflies')
+})
+
+test('loads every illustration in both looks and keeps the manual picture clear of the title', async () => {
+  test.setTimeout(60_000)
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', 'open-manual'))
+  const picture = page.locator('.manual-landscape')
+  await expect(picture).toBeVisible()
+  await page.evaluate(async (themes) => {
+    const root = document.documentElement
+    for (const colorTheme of themes) {
+      for (const theme of ['light', 'dark'] as const) {
+        await window.stemma.settings.update({ colorTheme, theme })
+        while (root.dataset.colorTheme !== colorTheme || root.dataset.theme !== theme) {
+          await new Promise(requestAnimationFrame)
+        }
+        const css = getComputedStyle(root)
+        await Promise.all(['chapter', 'landscape', 'symbol', 'endpiece', 'ribbon', 'trail'].map(async (part) => {
+          const image = new Image()
+          image.src = css.getPropertyValue('--art-' + part).trim().slice(5, -2)
+          try {
+            await image.decode()
+          } catch {
+            throw new Error([colorTheme, theme, part].join(' '))
+          }
+        }))
+      }
+    }
+  }, COLOR_THEMES)
+  await expect(picture).toHaveCSS('background-size', 'contain')
+  for (const width of [1000, 460]) {
+    await page.locator('.manual-panel').evaluate((panel, w) => {
+      panel.style.width = w + 'px'
+      panel.style.flex = 'none'
+    }, width)
+    const stacked = await picture.evaluate((el) => {
+      const title = document.querySelector('.manual-heading')!.getBoundingClientRect()
+      const image = el.getBoundingClientRect()
+      if (image.left < title.right && image.top < title.bottom) throw new Error('Overlapping manual heading')
+      return image.top >= title.bottom
+    })
+    expect(stacked).toBe(width === 460)
+  }
+})
+
+test('the sidebar and endpiece can be hidden separately without changing a note', async () => {
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  const content = editor('notes/hw1.md').locator('.editor-host > .cm-editor > .cm-scroller > .cm-content')
+  const hasScene = () => page.locator('.file-tree').evaluate((el) => getComputedStyle(el, '::after').backgroundImage !== 'none')
+  await expect.poll(hasScene).toBe(true)
+  await expect(content).toHaveCSS('background-image', /data:image\/svg/)
+  await page.evaluate(() => window.stemma.settings.update({ noteFooter: false, colorTheme: 'christmas' }))
+  await expect(content).toHaveCSS('background-image', 'none')
+  expect(await hasScene()).toBe(true)
+  await page.evaluate(() => window.stemma.settings.update({ noteFooter: true, sidebarIllustration: false }))
+  await expect.poll(hasScene).toBe(false)
+  await expect(content).toHaveCSS('background-image', /data:image\/svg/)
+  await page.evaluate(() => window.stemma.settings.update({ focusMode: true, sidebarIllustration: true }))
+  await expect(content).toHaveCSS('background-image', 'none')
+  expect(await hasScene()).toBe(false)
+  expect(await fs.readFile(path.join(workspace, 'notes/hw1.md'), 'utf8')).toBe('# Homework 1\n\nNewton: $F = ma$\n')
+})
+
+test('code navigation follows edits, skips strings and gives space back in a narrow split', async () => {
+  await fs.writeFile(path.join(workspace, 'jump.py'), '# Setup\ns = "def hidden():"\n\ndef position(t):\n    return t\n')
+  await treeItem('jump.py').click()
+  const code = editor('jump.py')
+  const resize = (width: number) => code.locator('.editor-body').evaluate((el, w) => {
+    el.style.width = w + 'px'
+    el.style.flex = 'none'
+  }, width)
+  await resize(790)
+  const nav = code.locator('.code-trail')
+  await expect(nav).toBeVisible()
+  await expect(nav.getByRole('button')).toHaveText(['01', '04'])
+  expect(await nav.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  await nav.getByRole('button', { name: /position/ }).click()
+  await expect(code.locator('.code-scope')).toHaveText('def position(t)')
+  await page.keyboard.press('Enter')
+  await expect(nav.getByRole('button')).toHaveText(['01', '05'])
+  await nav.getByRole('button', { name: /Setup/ }).click()
+  await expect(code.locator('.code-scope')).toHaveText('Top level')
+  const toggle = code.locator('.code-navigation-toggle')
+  await toggle.click()
+  await expect(nav).toBeHidden()
+  await expect.poll(async () => (await storedSettings()).codeNavigator).toBe(false)
+  await toggle.click()
+  await expect(nav).toBeVisible()
+  await resize(420)
+  await expect(nav).toBeHidden()
+  await expect(toggle).toBeHidden()
+  await resize(790)
+  await expect(nav).toBeVisible()
+  await page.evaluate(() => window.stemma.settings.update({ focusMode: true }))
+  await expect(code.locator('.code-context')).toHaveCount(0)
+  await expect(nav).toHaveCount(0)
 })

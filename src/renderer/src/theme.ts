@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { illustrationCss } from './illustrations/theme'
 import { getSettings, subscribeSettings } from './settings'
 import { textColorCss } from '../../shared/textColors'
 import { colorThemeCss, lookColors, themesByLook } from '../../shared/colorThemes'
@@ -70,6 +71,15 @@ function mark(): void {
   // palette. Remember transitions already in flight so they can continue.
   const switching = themeColors.isConnected && (root.theme !== look || root.colorTheme !== themes[look])
   const before = switching ? new Set(document.getAnimations()) : null
+  if (!illustrations.isConnected || switching) {
+    illustrations.textContent = illustrationCss(themes[look], look)
+  }
+  const { focusMode, sidebarIllustration, noteFooter } = getSettings()
+  const sidebar = String(sidebarIllustration && !focusMode)
+  const footer = String(noteFooter && !focusMode)
+  if (root.sidebarIllustration !== sidebar) root.sidebarIllustration = sidebar
+  if (root.noteFooter !== footer) root.noteFooter = footer
+  if (root.focusMode !== String(focusMode)) root.focusMode = String(focusMode)
   if (root.theme !== look) root.theme = look
   // The theme of the look shown now, which the light and the dark look may take from different themes.
   if (root.colorTheme !== themes[look]) root.colorTheme = themes[look]
@@ -117,6 +127,8 @@ function mark(): void {
 
 // The colors of the color theme, and those chosen in the settings over it.
 // After the colors of text below, so that a theme's hues of those win.
+const illustrations = document.createElement('style')
+illustrations.dataset.stemma = 'illustrations'
 const themeColors = document.createElement('style')
 themeColors.dataset.stemma = 'color-theme'
 
@@ -128,4 +140,4 @@ const textColors = document.createElement('style')
 textColors.dataset.stemma = 'text-colors'
 textColors.textContent = textColorCss()
 document.head.append(textColors)
-document.head.append(themeColors)
+document.head.append(themeColors, illustrations)
