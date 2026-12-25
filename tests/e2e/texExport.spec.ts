@@ -243,6 +243,9 @@ const EMPTY_PDF = [
 test('opens the PDF beside the note when a failed build had another queued behind it', async () => {
   // The stand-in for latexmk is a script, which Windows does not run by itself.
   test.skip(process.platform === 'win32')
+  // Tool discovery can spend five seconds probing --version alone on a busy
+  // runner. Allow for startup separately from the two-second overlap below.
+  test.setTimeout(75_000)
   // It fails slowly the first time, without a PDF, and writes one the second.
   const tools = await fs.mkdtemp(path.join(os.tmpdir(), 'stemma-fake-tex-'))
   const fake = path.join(tools, 'fake-latexmk')
@@ -273,7 +276,13 @@ test('opens the PDF beside the note when a failed build had another queued behin
   await treeItem('hw4.md').click()
   await expect(editor('notes/hw4.md').locator('.cm-content')).toContainText('Problem 4')
   await menuCommand('export-tex-build')
-  await expect.poll(() => fs.readFile(path.join(tools, 'count'), 'utf8').catch(() => '')).toBe('1')
+  await expect.poll(
+    () => fs.readFile(path.join(tools, 'count'), 'utf8').catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error
+      return ''
+    }),
+    { timeout: 20_000, intervals: [50, 100, 200], message: 'The first latexmk process has started' }
+  ).toBe('1')
   // Asked again while the first build runs: this one waits for it.
   await menuCommand('export-tex-build')
   await expect(page.locator('.pdf-panel[data-path="notes/hw4.pdf"]')).toBeVisible({ timeout: 30_000 })
