@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
-import { dedupeProblems, isTexFile, parseTexLog, texBuildStep, texDirectives } from '../shared/latex'
+import { dedupeProblems, isTexFile, parseTexLog, texBuildStep, texDirectives, texVersion } from '../shared/latex'
 import type { TexEngine, TexEvent, TexProblem, TexTool, TexToolInfo } from '../shared/latex'
 import { showCommand } from '../shared/run'
 import { parseSynctex, pdfPlaceOf, sourceAt } from '../shared/synctex'
@@ -12,7 +12,7 @@ import type { PdfPlace, Synctex } from '../shared/synctex'
 import { gunzip } from 'node:zlib'
 import { promisify } from 'node:util'
 import type { Settings } from '../shared/settings'
-import { environment, killTree, locate, pathRewriter, versionOf } from './runner'
+import { environment, killTree, locate, pathRewriter, probeVersion } from './runner'
 import { isInsideFolder } from './workspace'
 
 /**
@@ -54,13 +54,12 @@ export async function findTexTool(settings: Settings): Promise<TexToolInfo> {
   const command = settings.texCommand.trim() || tool
   const env = await environment()
   const searchPath = [env.PATH ?? '', ...EXTRA_PATH].join(path.delimiter)
-  const found = await locate(command, searchPath)
-  return {
-    tool,
-    command,
-    path: found,
-    version: found ? await versionOf(found, { ...env, PATH: searchPath }) : null
-  }
+  const info: TexToolInfo = { tool, command, path: await locate(command, searchPath), version: null }
+  if (!info.path) return info
+  const { ok, output } = await probeVersion(info.path, { ...env, PATH: searchPath })
+  if (ok) info.version = texVersion(tool, output)
+  if (!info.version) info.versionError = output.length > 4096 ? output.slice(0, 4096) + '…' : output
+  return info
 }
 
 /** Where the TeX engine that latexmk runs is, or null if it is not there. */

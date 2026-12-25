@@ -11,6 +11,7 @@
 打开 `.tex` 文件，按 Cmd/Ctrl+Enter 或点标签栏的编译按钮。PDF 在右边分栏打开；之后每次保存都会自动重新编译，PDF 停在原来的位置。
 
 - 电脑上要装 LaTeX：latexmk（随 MacTeX、TeX Live 安装；Debian 或 Ubuntu 上运行 `sudo apt install texlive-latex-extra texlive-xetex texlive-lang-chinese latexmk`）或 Tectonic（`brew install tectonic`）。中文样例需要 `ctexart.cls`（上面的 `texlive-lang-chinese` 提供）。Tectonic 首次编译通常需要联网下载资源包。用哪个在「设置 > LaTeX」里选。「帮助 > 检查运行环境…」会告诉你装没装好，没装时给出这台电脑上的安装方法。
+- 如果显示「无法获取 latexmk 版本」，说明 Stemma 找到了程序，但没能读到版本。展开「查看检测输出」看原因。如果 MiKTeX 提示找不到 `perl`，按「安装方法」里的步骤安装 Perl，重启 Stemma 后点「重新检查」。
 - 文件开头写 `% !TeX program = xelatex` 指定引擎，`% !TeX root = main.tex` 指定主文件。
 - 错误和警告标在对应的行上，下方面板的「LaTeX」里列出全部。
 - 菜单栏的 LaTeX 菜单里有引擎、常用环境、文档模板和文档。

@@ -89,12 +89,29 @@ function EnvironmentRow({ item, report }: { item: EnvironmentStatus; report: Env
         </div>
         <div className="settings-control">
           <span className="settings-tool" data-found={item.found} title={item.path ?? undefined}>
-            {foundText(item)}
+            {item.versionError === undefined
+              ? foundText(item)
+              : t('settings.tool.versionFailed', { tool: t(`settings.texTool.${report.texTool}`) })}
           </span>
         </div>
       </div>
+      {item.versionError !== undefined && (
+        <>
+          {item.missing.length > 0 && <span className="settings-tool" data-found="false">{foundText(item)}</span>}
+          <VersionDetails output={item.versionError} />
+        </>
+      )}
       {!item.found && <InstallGuide item={item} report={report} />}
     </div>
+  )
+}
+
+export function VersionDetails({ output }: { output: string }) {
+  return (
+    <details className="env-check-guide version-details">
+      <summary>{t('settings.tool.versionDetails')}</summary>
+      <pre>{output || t('settings.tool.noOutput')}</pre>
+    </details>
   )
 }
 

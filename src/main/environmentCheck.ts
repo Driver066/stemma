@@ -91,7 +91,8 @@ export async function checkEnvironment(settings: Settings): Promise<EnvironmentR
       case 'latex': {
         // latexmk runs a TeX engine, which has to be there too.
         const missing = tex.path && settings.texTool === 'latexmk' && !engine ? [settings.texEngine] : []
-        return status(id, tex.path, tex.version, missing)
+        const item = status(id, tex.path, tex.version, missing)
+        return tex.versionError === undefined ? item : { ...item, found: false, versionError: tex.versionError }
       }
       case 'clangd':
         return status(id, clangd, null)

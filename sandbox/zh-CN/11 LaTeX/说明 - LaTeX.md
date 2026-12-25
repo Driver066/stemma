@@ -7,6 +7,7 @@
 打开 `example.tex`，按 Cmd/Ctrl+Enter 编译。PDF 在右边分栏打开，之后每次保存都会自动重新编译，PDF 停在原来的位置。
 
 - 编译器用 latexmk 或 Tectonic，在「设置 > LaTeX」里选。电脑上要先装其中一个（例如 MacTeX、TeX Live，或 `brew install tectonic`）。
+- 编译前可以到「帮助 > 检查运行环境…」看 LaTeX 一栏。若无法获取版本，点「查看检测输出」看原因，处理后点「重新检查」。
 - 文件开头的 `% !TeX program = xelatex` 指定引擎，`% !TeX root = main.tex` 指定主文件。
 - 菜单栏的 LaTeX 菜单里有引擎、常用环境、文档模板和文档。
 

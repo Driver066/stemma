@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { app, page, useWorkspace } from './harness'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { app, base, page, useWorkspace } from './harness'
 
 /** Settings > General > Environment: what features need, and how to install what is missing. */
 
@@ -20,6 +22,33 @@ test('checks the programs that features use, from the Help menu', async () => {
   // The tests run with a Python, as the notebook tests need.
   await expect(group.locator('.env-check-row[data-item="python"]')).toHaveAttribute('data-found', 'true')
   await expect(group.locator('.env-check-row[data-item="python"] .settings-tool')).toContainText('Found: Python 3')
+})
+
+test('shows a failed LaTeX version check separately from a missing program', async () => {
+  test.skip(process.platform === 'win32', 'The stand-in for latexmk is a shell script')
+  test.setTimeout(90_000)
+  const command = path.join(base, 'latexmk')
+  const failure = 'Sorry, but latexmk did not succeed for the following reason:'
+  await fs.writeFile(command, `#!/bin/sh\necho "${failure}" >&2\necho "Missing Perl" >&2\nexit 1\n`, { mode: 0o755 })
+  await page.evaluate((texCommand) => window.stemma.settings.update({ texCommand }), command)
+  await menuCommand('check-environment')
+  const row = page.locator('#environment-check [data-item="latex"]')
+  await expect(row).toHaveAttribute('data-found', 'false', { timeout: 60_000 })
+  await expect(row.locator('.settings-tool').first()).toHaveText('Could not read the latexmk version')
+  await row.getByText('Show version check output').click()
+  await expect(row.locator('pre')).toHaveText(`${failure}\nMissing Perl`)
+  await expect(row.getByText('How to install')).toBeVisible()
+
+  await page.getByRole('tab', { name: 'LaTeX', exact: true }).click()
+  const status = page.locator('.settings-tool')
+  await expect(status).toHaveAttribute('data-found', 'false')
+  await expect(status).toHaveAttribute('title', command)
+  await expect(status).toHaveText('Could not read the latexmk version')
+  // A launcher may print a version before failing. Keep the path for manual builds.
+  await fs.writeFile(command, '#!/bin/sh\necho "Latexmk 4.86"\nexit 1\n')
+  expect(await page.evaluate(() => window.stemma.tex.tool())).toMatchObject({ path: command, version: null, versionError: 'Latexmk 4.86' })
+  await fs.writeFile(command, '#!/bin/sh\necho "Latexmk 4.86" >&2\n')
+  expect(await page.evaluate(() => window.stemma.tex.tool())).toMatchObject({ path: command, version: 'latexmk 4.86' })
 })
 
 test('says how to install what is missing, with commands to copy', async () => {

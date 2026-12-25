@@ -16,6 +16,8 @@ export interface EnvironmentStatus {
   path: string | null
   /** The version found, as the program or package gives it. */
   version: string | null
+  /** Present when the program was located but its version check failed, even with no output. */
+  versionError?: string
   /** Which programs or packages are missing, when some of those it takes are there. */
   missing: string[]
 }

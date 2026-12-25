@@ -15,6 +15,17 @@ export type TexEngine = (typeof TEX_ENGINES)[number]
 
 export interface TexToolInfo extends ToolInfo {
   tool: TexTool
+  /** Output of a failed version check. The executable is still available to try a build. */
+  versionError?: string
+}
+
+/** On Windows, latexmk can print console settings before its version and restore them afterwards. */
+export function texVersion(tool: TexTool, output: string): string | null {
+  const pattern = tool === 'latexmk'
+    ? /^[ \t]*latexmk(?:,.*?\bversion|[ \t]+version)?[ \t]+v?(\d[\w.+-]*)/im
+    : /^[ \t]*tectonic[ \t]+v?(\d[\w.+-]*)/im
+  const version = pattern.exec(output)?.[1]
+  return version ? `${tool === 'latexmk' ? 'latexmk' : 'Tectonic'} ${version}` : null
 }
 
 /** A mistake or a warning that a build reported. */
