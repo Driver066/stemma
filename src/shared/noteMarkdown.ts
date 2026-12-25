@@ -5,6 +5,7 @@ import footnotes from 'markdown-it-footnote'
 import highlights from 'markdown-it-mark'
 import { pairCenterTags, readCenterTag } from './centered'
 import type { CenterTag } from './centered'
+import { isPageBreak } from './pdfExport'
 import { mathEnd } from './inlineMath'
 import { inlineHtmlStyle, readInlineTag } from './inlineHtml'
 import { findWikiLinks, maskCode } from './links'
@@ -371,4 +372,16 @@ export function withoutHidden(text: string): string {
     at = comment.index + comment[0].length
   }
   return result + body.slice(at)
+}
+
+/** An explicit page break in a printable document, including between adjacent lines. */
+export function pageBreak(state: StateBlock, startLine: number, _endLine: number, silent: boolean): boolean {
+  if (state.sCount[startLine] - state.blkIndent >= 4) return false
+  const text = state.src.slice(state.bMarks[startLine] + state.tShift[startLine], state.eMarks[startLine])
+  if (!isPageBreak(text)) return false
+  if (silent) return true
+  const token = state.push('page_break', '', 0)
+  token.map = [startLine, startLine + 1]
+  state.line = startLine + 1
+  return true
 }

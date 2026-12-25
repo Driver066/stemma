@@ -6621,9 +6621,19 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   padding: 5px;
 }
 .word-dialog footer { justify-content: flex-end; margin-top: 14px; gap: 8px; }
-.word-dialog button { padding: 6px 12px; border-radius: 6px; }
+.word-dialog button {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+.word-dialog :is(select, input[type=number]):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .word-dialog button:hover { background: var(--hover); }
-.word-dialog button[type=submit] { color: var(--on-accent); background: var(--accent); }
+.word-dialog button[type=submit] { color: var(--on-accent); background: var(--accent); border-color: transparent; }
+.word-dialog button[type=submit]:disabled { opacity: 0.6; cursor: wait; }
 
 .outline-list {
   margin: 0;

@@ -37,3 +37,14 @@ it('leaves unsupported formulas and missing pictures visible and reports them', 
   expect(xml).toContain('Portrait')
   expect(xml).toContain('\\invalidMacro{x}')
 })
+
+it('keeps meaningful math variants and page breaks between consecutive lines', async () => {
+  const source = 'First\n\\newpage\nSecond $\\mathbf{x}$ and $\\mathbb{R}$'
+  const { data, warnings } = await wordDocument(source, DEFAULT_PDF_EXPORT, context)
+  const body = new AdmZip(data).readAsText('word/document.xml')
+  expect(body).toContain('w:type="page"')
+  expect(body).not.toContain('\\newpage')
+  expect(body).toContain('\\mathbf{x}')
+  expect(body).toContain('\\mathbb{R}')
+  expect(warnings).toBe(2)
+})

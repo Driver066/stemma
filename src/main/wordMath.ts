@@ -4,6 +4,8 @@ import * as word from 'docx'
 
 /** Translate KaTeX's presentation MathML, never user-supplied XML, to editable Word equations. */
 function components(node: Element): word.MathComponent[] {
+  // A bold vector and a scalar, or a blackboard-bold set and a variable, are distinct.
+  if (node.hasAttribute('mathvariant')) throw new Error('Unsupported math variant')
   const elements = Array.from(node.childNodes).filter((n): n is Element => n.nodeType === 1)
   const at = (index: number): word.MathComponent[] => components(elements[index])
   switch (node.localName) {

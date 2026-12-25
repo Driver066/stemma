@@ -1,9 +1,9 @@
 import * as w from 'docx'
 import type { Token } from 'markdown-it'
-import { formatOf, noteParser, withoutHidden } from '../shared/noteMarkdown'
+import { formatOf, noteParser, pageBreak, withoutHidden } from '../shared/noteMarkdown'
 import { imageSize, isImage, resolveMarkdownAddress, resolveWikiTarget } from '../shared/links'
 import type { WikiLink } from '../shared/links'
-import { marginsOf, paperSize, isPageBreak } from '../shared/pdfExport'
+import { marginsOf, paperSize } from '../shared/pdfExport'
 import type { PdfExportOptions } from '../shared/pdfExport'
 import { wordEquation } from './wordMath'
 
@@ -45,10 +45,12 @@ export async function wordDocument(text: string, options: PdfExportOptions, cont
       return new w.TextRun('[' + (alt || file || 'image') + ']')
     }
     const preferred = imageSize(alt)
-    const ratio = Math.min((preferred?.width ?? image.width) / image.width, width / image.width, height / image.height)
+    const requestedWidth = preferred?.width || image.width
+    const requestedHeight = preferred?.height || image.height * requestedWidth / image.width
+    const ratio = Math.min(1, width / requestedWidth, height / requestedHeight)
     return new w.ImageRun({
       type: 'png', data: image.data,
-      transformation: { width: Math.max(1, Math.round(image.width * ratio)), height: Math.max(1, Math.round(image.height * ratio)) },
+      transformation: { width: Math.max(1, Math.round(requestedWidth * ratio)), height: Math.max(1, Math.round(requestedHeight * ratio)) },
       altText: { name: file ?? alt, description: alt, title: alt }
     })
   }
@@ -133,7 +135,9 @@ export async function wordDocument(text: string, options: PdfExportOptions, cont
     return children
   }
 
-  const tokens = noteParser().parse(withoutHidden(text), {})
+  const md = noteParser()
+  md.block.ruler.before('paragraph', 'page_break', pageBreak, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
+  const tokens = md.parse(withoutHidden(text), {})
   const body: Block[] = []
   let out = body
   let heading: (typeof headings)[number] | undefined
@@ -209,9 +213,9 @@ export async function wordDocument(text: string, options: PdfExportOptions, cont
         paragraph(token.content.replace(/\n$/, '').split('\n').map((line, i) =>
           new w.TextRun({ text: line, font: codeFont, break: i ? 1 : undefined })))
         break
+      case 'page_break': paragraph([new w.PageBreak()]); break
       case 'inline':
-        if (isPageBreak(token.content)) paragraph([new w.PageBreak()])
-        else paragraph(await inline(token.children ?? [], header))
+        paragraph(await inline(token.children ?? [], header))
         break
     }
   }

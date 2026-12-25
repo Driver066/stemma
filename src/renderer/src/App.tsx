@@ -494,6 +494,7 @@ export function App() {
       openRecentList(info?.root ?? null)
       // The dialogs' notes belong to the folder that was open.
       setExporting(null)
+      setWordPath(null)
       setTemplating(null)
       setHistoryOf(undefined)
       setProgressScope(info)
