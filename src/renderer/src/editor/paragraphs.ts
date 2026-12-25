@@ -14,7 +14,7 @@ export interface Paragraph {
 
 /** Keep punctuation and closing quotes. Avoid periods in initials, titles and decimal numbers. */
 export function firstSentence(source: string): string {
-  const text = plainHeading(source.replace(/\[\^[^\]]+\]/g, '').replace(/\s+/g, ' '))
+  const text = plainHeading(source.replace(/\[\^[^\]]+\](?!:)/g, '').replace(/\s+/g, ' '))
   for (const match of text.matchAll(/[。！？!?]+[”’」』"')）]*|\.+[”’"')]*(?=\s|$)/gu)) {
     const prefix = text.slice(0, match.index + match[0].length)
     if (/(?:\b(?:Dr|Mr|Ms|Mrs|Prof|St|e\.g|i\.e|[A-Z])\.)$/i.test(prefix)) continue

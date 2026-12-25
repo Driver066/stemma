@@ -6711,6 +6711,18 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   white-space: nowrap;
 }
 
+:where(.paragraph-start, .paragraph-row button, .paragraph-dialog button) {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+}
+.paragraph-dialog button:disabled { cursor: default; }
+.paragraph-start { border: 1px solid var(--border); justify-content: center; }
+.paragraph-row[data-heading=true] { margin-top: 5px; }
+.paragraph-stack button[aria-pressed=true] .paragraph-number { color: currentColor; }
 .paragraph-row, .paragraph-start, .paragraph-edit-actions, .paragraph-dialog :is(header, footer, button) {
   display: flex;
   gap: 7px;
@@ -6758,13 +6770,14 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 .paragraph-dialog header strong { margin-right: auto; font-size: 16px; }
 .paragraph-dialog p { margin: 0; padding: 0 22px 14px; }
 .paragraph-dialog button { padding: 6px 10px; border-radius: 6px; }
+.paragraph-dialog :is(header, footer) button:not(.paragraph-apply) { border: 1px solid var(--border); }
 .paragraph-dialog button:disabled { opacity: 0.4; }
 .paragraph-stack { border-block: 1px solid var(--border); overflow-y: auto; padding: 10px; }
 .paragraph-stack button {
   text-align: left;
   width: 100%;
-  padding: 10px;
-  line-height: 1.5;
+  padding: 9px 12px;
+  line-height: 1.6;
   margin: 2px 0;
   overflow-wrap: anywhere;
 }

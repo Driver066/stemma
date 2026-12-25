@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { firstSentence, moveTo, paragraphEdits, stepOrder } from '../../src/renderer/src/editor/paragraphs'
 
 it('uses a complete first sentence with Unicode punctuation and English abbreviations', () => {
+  expect(firstSentence('[^lin]: 林，访谈。下一句。')).toBe('[^lin]: 林，访谈。')
   expect(firstSentence('他说：“到了！” 再回头。')).toBe('他说：“到了！”')
   expect(firstSentence('Dr. Smith paid **3.25** pounds.[^1] The rest.')).toBe('Dr. Smith paid 3.25 pounds.')
   expect(firstSentence('First line\ncontinues. Last.')).toBe('First line continues.')
