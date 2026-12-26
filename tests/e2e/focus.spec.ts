@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, editor, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, modifier, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -120,6 +120,89 @@ test('focuses a function or class in code', async () => {
     '    def grow(self):',
     '        self.n += 1'
   ])
+})
+
+async function openNotebook(): Promise<void> {
+  const cells = [
+    { id: 'intro', cell_type: 'markdown', source: '# Forces\n\nFirst law.' },
+    { id: 'mass', cell_type: 'code', source: 'm = 2\nprint(m)', execution_count: 1, outputs: [{ output_type: 'stream', name: 'stdout', text: '2\n' }] },
+    { id: 'next', cell_type: 'markdown', source: '# Energy' },
+    { id: 'raw', cell_type: 'raw', source: 'units\njoules' }
+  ]
+  await fs.writeFile(path.join(workspace, 'focus.ipynb'), JSON.stringify({
+    nbformat: 4, nbformat_minor: 5, metadata: {}, cells: cells.map((cell) => ({ ...cell, metadata: {} }))
+  }))
+  await treeItem('focus.ipynb').click()
+  await expect(page.locator('.nb-cell')).toHaveCount(4)
+}
+
+test('follows notebook cells, their outputs and Markdown sections in edit and command mode', async () => {
+  await openNotebook()
+  const intro = page.locator('[data-cell="intro"] .nb-markdown')
+  const mass = page.locator('[data-cell="mass"]')
+  const raw = page.locator('[data-cell="raw"]')
+  const status = page.locator('.status-focus')
+  const bright = () => page.locator('.nb-cell:not([data-focus-dim])').evaluateAll((cells) => cells.map((cell) => cell.getAttribute('data-cell')))
+  await mass.locator('.cm-line').last().click()
+  await viewMenu('Focus Mode')
+  await expect(status).toHaveText('Focus: Block')
+  await expect.poll(bright).toEqual(['mass'])
+  const dim = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--focus-dim').trim())
+  await expect(intro).toHaveCSS('opacity', dim)
+  await expect(mass.locator('.nb-outputs')).toHaveCSS('opacity', '1')
+  await status.click()
+  await expect(status).toHaveText('Focus: Section')
+  await expect.poll(bright).toEqual(['intro', 'mass'])
+  await status.click()
+  await expect(status).toHaveText('Focus: Line')
+  await expect(mass.locator('.cm-content')).toBeFocused()
+  await expect(mass.locator('.cm-focus-dim')).toHaveText('m = 2')
+  await page.keyboard.press('ArrowUp')
+  await expect(mass.locator('.cm-focus-dim')).toHaveText('print(m)')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.cm-focus-dim')).toHaveCount(0)
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(bright).toEqual(['next'])
+  await expect(mass.locator('.nb-outputs')).toHaveCSS('opacity', dim)
+  await expect(mass.locator('.nb-body')).toHaveCSS('opacity', '1')
+  await page.keyboard.press('Enter')
+  const markdown = page.locator('[data-cell="next"] .cm-content')
+  await expect(markdown).toBeFocused()
+  await viewMenu('Focus On', 'Section')
+  await expect.poll(bright).toEqual(['next', 'raw'])
+  // Removing the heading joins the preceding section immediately. Undo still belongs to the cell.
+  await page.keyboard.press(modifier + '+a')
+  await page.keyboard.insertText('Energy')
+  await expect.poll(bright).toEqual(['intro', 'mass', 'next', 'raw'])
+  await viewMenu('Focus On', 'Line')
+  await page.keyboard.press(modifier + '+z')
+  await expect(markdown).toHaveText('# Energy')
+  await raw.locator('.cm-line').first().click()
+  await expect(raw.locator('.cm-focus-dim')).toHaveText('joules')
+  await viewMenu('Focus Mode')
+  await expect(page.locator('[data-focus-dim], .cm-focus-dim, .status-focus')).toHaveCount(0)
+  await expect(mass.locator('.nb-outputs')).toHaveCSS('opacity', '1')
+})
+
+test('typewriter scrolling centers the last notebook line in the shared scroller without stretching cells', async () => {
+  await openNotebook()
+  const scroller = page.locator('.notebook-panel .nb-cells')
+  const raw = scroller.locator('[data-cell="raw"]')
+  const last = raw.locator('.cm-line').last()
+  await expect(last).toHaveText('joules')
+  const height = await raw.evaluate((cell) => cell.clientHeight)
+  await page.evaluate(() => window.stemma.settings.update({ focusMode: true, typewriterScroll: true }))
+  await expect(page.locator('.status-focus')).toBeVisible()
+  await last.click()
+  await expect.poll(() => raw.evaluate((cell) => cell.clientHeight)).toBe(height)
+  await page.keyboard.press('End')
+  await page.keyboard.insertText('\n' + 'more\n'.repeat(50) + 'end')
+  await expect(last).toHaveText('end')
+  await expect.poll(() => last.evaluate((line) => {
+    const rect = line.getBoundingClientRect()
+    const box = line.closest('.nb-cells')!.getBoundingClientRect()
+    return Math.abs(rect.top + rect.height / 2 - box.top - box.height / 2) / box.height
+  })).toBeLessThan(0.05)
 })
 
 test('keeps the line being typed in the middle with typewriter scrolling', async () => {

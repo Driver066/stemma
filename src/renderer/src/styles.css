@@ -10207,6 +10207,17 @@ mark.links-match {
   opacity: 0.55;
 }
 
+/* Leave cell controls, live run status, warnings and kernel input at full contrast. */
+.nb-cell[data-focus-dim] > .nb-body > :is(.nb-markdown, .nb-editor, .nb-outputs),
+.nb-cell[data-focus-dim]:not([data-run]) > .nb-gutter > .nb-count {
+  opacity: var(--focus-dim);
+}
+
+/* All cells share one scroller. Only the last cell needs room below it. */
+.nb-cells[data-typewriter] {
+  padding-bottom: 50vh;
+}
+
 /* The exercises of the note in front, in the status bar. */
 .status-exercises[data-done='true'] {
   color: var(--icon-green);

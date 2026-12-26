@@ -386,6 +386,17 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, 
   const viewer = activePath === null ? null : viewerFor(activePath)
   const language = menuLanguageOf(activePath)
   const isNotebook = viewer === 'notebook'
+  const focusButton = focusMode && (
+    <button
+      type="button"
+      className="status-language status-focus"
+      title={t(isNotebook ? 'status.nb.focusHint' : 'status.focusHint')}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => void updateSettings({ focusUnit: nextFocusUnit(focusUnit) })}
+    >
+      {t('status.focus', { unit: t(`focus.unit.${focusUnit}`) })}
+    </button>
+  )
   // Files shown in a viewer say what they are even before, or without, more to tell.
   const shown = activePath !== null && (status !== undefined || (viewer !== null && viewer !== 'notebook'))
   return (
@@ -420,6 +431,7 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, 
               <>
                 <ProblemCount path={activePath} onOpen={onOpenProblems} />
                 {detail?.kind === 'notebook' && <NotebookItems detail={detail} />}
+                {focusButton}
                 {/* A notebook has cells, not one text with a cursor in it. The button offers the Jupyter menu. */}
                 <button type="button" className="status-language" title={t('langMenu.statusHint')} onClick={() => window.stemma.menu.popupLanguage()}>
                   {t('kind.notebook')}
@@ -450,17 +462,7 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, 
                     </span>
                   )}
                   <ProblemCount path={activePath} onOpen={onOpenProblems} />
-                  {focusMode && (
-                    // Says that the dimming is focus mode, and goes on to the next unit when clicked.
-                    <button
-                      type="button"
-                      className="status-language status-focus"
-                      title={t('status.focusHint')}
-                      onClick={() => void updateSettings({ focusUnit: nextFocusUnit(focusUnit) })}
-                    >
-                      {t('status.focus', { unit: t(`focus.unit.${focusUnit}`) })}
-                    </button>
-                  )}
+                  {focusButton}
                   {exercises && (
                     <button
                       type="button"

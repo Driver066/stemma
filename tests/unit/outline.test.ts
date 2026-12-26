@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentItem, headingParts, notebookOutline, notebookSection, outlineOf, pdfOutline, plainHeading, texHeadings, texTitleMarkup } from '../../src/shared/outline'
+import { currentItem, headingParts, notebookFocusSection, notebookOutline, notebookSection, outlineOf, pdfOutline, plainHeading, texHeadings, texTitleMarkup } from '../../src/shared/outline'
 import { sectionRange } from '../../src/shared/notePreview'
 import { countWords, countedText } from '../../src/shared/wordCount'
 
@@ -155,6 +155,27 @@ describe('the outline of a notebook or a PDF', () => {
     expect(notebookSection(notebookOutline([{ cell_type: 'markdown', source: '# X\n\n# Y' }, { cell_type: 'code', source: 'c' }]), 0, 2)).toEqual({ first: 0, last: 0 })
     expect(notebookSection(two, 3, 5)).toEqual({ first: 2, last: 3 })
     expect(notebookSection(two, 5, 5)).toEqual({ first: 4, last: 4 })
+  })
+
+  it('focuses whole notebook sections, including nested headings and the preamble', () => {
+    const cells = [
+      { cell_type: 'code', source: '# Setup' },
+      { cell_type: 'markdown', source: 'Introduction' },
+      { cell_type: 'markdown', source: 'Falling\n=======' },
+      { cell_type: 'code', source: 'g = 9.8' },
+      { cell_type: 'markdown', source: '## Distance' },
+      { cell_type: 'raw', source: '# Example' },
+      { cell_type: 'markdown', source: '## Speed' },
+      { cell_type: 'markdown', source: '# Results' }
+    ]
+    const headings = notebookOutline(cells, false)
+    const focus = (cell: number) => notebookFocusSection(headings, cell, cells.length)
+    expect(focus(1)).toEqual({ first: 0, last: 1 })
+    expect(focus(3)).toEqual({ first: 2, last: 6 })
+    expect(focus(5)).toEqual({ first: 4, last: 5 })
+    expect(focus(6)).toEqual({ first: 6, last: 6 })
+    expect(focus(7)).toEqual({ first: 7, last: 7 })
+    expect(notebookFocusSection([], 1, 3)).toEqual({ first: 1, last: 1 })
   })
 
   it("lists a PDF's bookmarks by depth, and marks the one of the page shown", () => {
