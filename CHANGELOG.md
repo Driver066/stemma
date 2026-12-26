@@ -2,7 +2,26 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0, 0.14.1, 0.14.2, 0.14.3, 0.15.0 and 0.16.0 were published as releases. 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0, 0.14.1, 0.14.2, 0.14.3, 0.15.0, 0.16.0 and 0.16.1 were published as releases. 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.16.1 — Theme previews, paragraph summaries and drawing fixes
+
+### Finding your way around a note
+
+- With a folder open, click the palette beside Settings in the title bar. Hover over any of the 11 themes or use the arrow keys to preview it on your note. Press Enter to apply or Esc to cancel the preview. System, Light and Dark take effect immediately. If you use separate themes for light and dark, the palette changes only the one on screen.
+- The illustration beside the title can move after you pause for four seconds. In split view, only the active note’s illustration moves. Typing or dragging to select text stops the motion. To keep the picture still, turn off **Note corner motion** in **Settings > Appearance**.
+- Click **ⓘ** beside a sidebar title for help, even when the panel is full. In **Problems**, a file icon means no file is open and a check mark means the checks found no problems. In **Plot Draft**, enter one equation per line above the plot.
+
+### Revising a draft
+
+- In **Outline > Paragraph summaries**, headings show their level, callouts show their title and task lists show progress and the first unfinished task. Find a table by its column headings or a code block by its language and first nonblank line. Counts and heading levels stay visible when you write your own summary.
+- **Reorder paragraphs** now asks before combining lists and blocks moves that would turn a divider into file properties or make a code block swallow later text.
+
+### Drawing and exporting
+
+- Drawing tools show their shortcuts and wrap onto another row in narrow panes. When you open a large drawing beside a note, the view zooms out to fit it.
+- Select a formula on a drawing and click **Σ**. The preview matches the picture on the board. A LaTeX error leaves the original intact. For a stretched, uncropped formula, choose **Restore proportions** to fix its width while keeping its height.
+- Plots near the end of a long note now pick up values defined earlier in the note. This fixes a case where LaTeX export showed the plot code in place of the graph.
 
 ## 0.16.0 — Word export, paragraph editing and notebook run times
 

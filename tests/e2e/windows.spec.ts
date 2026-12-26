@@ -97,8 +97,8 @@ test('removes a folder from the recent list, and clears it', async () => {
   const third = await newWindow()
   const recent = third.locator('.recent-folders')
   await expect(recent.locator('.recent-folder-name')).toHaveText(['two', 'one'])
-  await recent.locator('.recent-folder').filter({ hasText: 'one' }).hover()
-  await recent.getByRole('button', { name: 'Remove from the list: one' }).click()
+  await recent.getByRole('button', { name: 'Open one', exact: true }).hover()
+  await recent.getByRole('button', { name: 'Remove from the list: one', exact: true }).click()
   await expect(recent.locator('.recent-folder-name')).toHaveText(['two'])
 
   await third.evaluate(() => window.stemma.workspace.forgetRecent(null))
