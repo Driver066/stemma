@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, base, page, useWorkspace } from './harness'
+import { app, base, page, sympyPython, useWorkspace } from './harness'
 
 /** Settings > General > Environment: what features need, and how to install what is missing. */
 
@@ -73,4 +73,44 @@ test('says how to install what is missing, with commands to copy', async () => {
   await command.getByRole('button', { name: 'Copy command' }).click()
   const shown = await command.locator('code').textContent()
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(shown)
+})
+
+test('checks the selected Python for C/C++ kernels and refreshes after installation', async () => {
+  test.setTimeout(60_000)
+  // Keep discovery deterministic even on machines with user-wide Jupyter kernels.
+  const client = path.join(base, 'jupyter_client')
+  await fs.mkdir(client)
+  await fs.writeFile(path.join(client, '__init__.py'), '')
+  const module = path.join(client, 'kernelspec.py')
+  await fs.writeFile(module, `class KernelSpecManager:
+    def get_all_specs(self):
+        return {"python3": {"spec": {"language": "python"}}}
+`)
+  await app.evaluate((_, dir) => { process.env.PYTHONPATH = dir }, base)
+  const python = sympyPython()
+  await page.evaluate((pythonPath) => window.stemma.settings.update({ pythonPath }), python)
+  await page.locator('.title-bar').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Run', exact: true }).click()
+  const row = page.locator('.settings-row').filter({ hasText: 'Python for C/C++ kernels' })
+  const status = row.locator('.settings-tool')
+  const picker = row.getByRole('combobox')
+  await expect(status).toContainText('No C/C++ kernels found', { timeout: 15000 })
+  await expect(picker.locator('option:checked')).toContainText(python)
+
+  await page.evaluate(() => window.stemma.settings.update({ pythonPath: '/no/such/python' }))
+  await expect(status).toContainText('Python not found')
+  await picker.selectOption({ label: 'Other command or path…' })
+  await row.getByRole('textbox').fill(python)
+  await expect(status).toContainText('No C/C++ kernels found')
+  await fs.writeFile(module, `class KernelSpecManager:
+    def get_all_specs(self):
+        return {"xcpp20": {"spec": {"display_name": "C++20"}}, "python3": {"spec": {"language": "python"}}}
+`)
+  await row.getByRole('button', { name: 'Refresh' }).click()
+  await expect(status).toHaveText('C/C++ kernels: C++20')
+  await fs.writeFile(module, 'raise ImportError("missing jupyter_client")')
+  await row.getByRole('button', { name: 'Refresh' }).click()
+  await expect(status).toContainText('Could not read the kernel list')
+  await picker.selectOption({ value: '' })
+  await expect(status).toContainText('Python not found')
 })

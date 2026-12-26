@@ -3364,6 +3364,11 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   font-size: 12px;
 }
 
+.settings-kernels {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .settings-tool[data-found='false'] {
   color: var(--danger);
   font-family: var(--font-ui);

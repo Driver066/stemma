@@ -7,6 +7,7 @@ import { PanelSettings } from '../panels/PanelSettings'
 import { FormatBarSettings } from './FormatBarSettings'
 import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
+import type { NativeKernelStatus } from '../../../shared/kernel'
 import type { MessageKey } from '../../../shared/i18n'
 import { parseMathMacros } from '../../../shared/mathMacros'
 import { TEX_ENGINES, TEX_TOOLS } from '../../../shared/latex'
@@ -1033,9 +1034,24 @@ function useRunTools(pythonPath: string, cppCompiler: string, cCompiler: string,
   return tools
 }
 
-function ToolStatus({ tool }: { tool: ToolInfo | undefined }) {
+function ToolStatus({ tool }: { tool: ToolInfo | NativeKernelStatus | undefined }) {
   useLocale()
   if (!tool) return <span className="settings-tool">{t('settings.tool.looking')}</span>
+  if ('kernels' in tool) {
+    const { path, kernels } = tool
+    const message = kernels === null
+      ? t('settings.nativeKernel.failed')
+      : !path
+        ? t('settings.nativeKernel.noPython')
+        : kernels.length === 0
+          ? t('settings.nativeKernel.empty')
+          : t('settings.nativeKernel.found', { kernels: kernels.join(', ') })
+    return (
+      <span className="settings-tool settings-kernels" role="status" data-found={!!kernels?.length} title={path ?? undefined}>
+        {message}
+      </span>
+    )
+  }
   if (!tool.path) {
     return (
       <span className="settings-tool" data-found="false">
@@ -1108,7 +1124,14 @@ function useToolChoices(language: RunLanguage, generation: number): ToolChoice[]
  * Picks the Python or compiler that runs use: found automatically, one of
  * the installations found on the computer, or a command or path typed in.
  */
-function ToolPicker(props: { language: RunLanguage; settingKey: ToolKey; label: string; placeholder: string; tool: ToolInfo | undefined }) {
+function ToolPicker(props: {
+  language: RunLanguage
+  settingKey: ToolKey
+  label: string
+  placeholder: string
+  tool: ToolInfo | NativeKernelStatus | undefined
+  onRefresh?(): void
+}) {
   useLocale()
   const settings = useSettings()
   const value = settings[props.settingKey]
@@ -1164,7 +1187,10 @@ function ToolPicker(props: { language: RunLanguage; settingKey: ToolKey; label: 
           type="button"
           className="settings-button"
           title={t('settings.tool.rescan')}
-          onClick={() => setGeneration((next) => next + 1)}
+          onClick={() => {
+            setGeneration((next) => next + 1)
+            props.onRefresh?.()
+          }}
         >
           {t('settings.tool.rescanShort')}
         </button>
@@ -1183,6 +1209,33 @@ function ToolPicker(props: { language: RunLanguage; settingKey: ToolKey; label: 
       )}
       <ToolStatus tool={props.tool} />
     </>
+  )
+}
+
+function NativeKernelPicker() {
+  const { nativeKernelPython, pythonPath } = useSettings()
+  const command = nativeKernelPython.trim() || pythonPath.trim()
+  const [generation, setGeneration] = useState(0)
+  const [status, setStatus] = useState<NativeKernelStatus>()
+  useEffect(() => {
+    let current = true
+    setStatus(undefined)
+    // Wait for a pause when typing a custom path. Ignore late results from a previous choice.
+    const timer = setTimeout(() => {
+      void window.stemma.kernel.nativeStatus().then((result) => {
+        if (current) setStatus(result)
+      }).catch(() => {
+        if (current) setStatus({ path: null, kernels: null })
+      })
+    }, 400)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [command, generation])
+  return (
+    <ToolPicker language="python" settingKey="nativeKernelPython" label={t('settings.nativeKernel')}
+      placeholder={pythonPath || 'python3'} tool={status} onRefresh={() => setGeneration((next) => next + 1)} />
   )
 }
 
@@ -1272,7 +1325,7 @@ function RunSettings() {
       </Group>
       <Group title="C++">
         <Setting label={t('settings.nativeKernel')} hint={t('settings.nativeKernel.hint')} stacked>
-          <ToolPicker language="python" settingKey="nativeKernelPython" label={t('settings.nativeKernel')} placeholder={settings.pythonPath || 'python3'} tool={undefined} />
+          <NativeKernelPicker />
         </Setting>
         <Setting label={t('settings.cppCompiler')} hint={t('settings.cppCompiler.hint')} stacked>
           <ToolPicker language="cpp" settingKey="cppCompiler" label={t('settings.cppCompiler')} placeholder={darwin ? 'clang++' : 'g++'} tool={tools?.cpp} />

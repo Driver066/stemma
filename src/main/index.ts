@@ -33,6 +33,7 @@ import {
   executeCell,
   interruptKernel,
   kernelSpecs,
+  nativeKernelStatus,
   nativeRuntime,
   listSpecs,
   restartKernel,
@@ -1302,6 +1303,7 @@ function registerIpc(): void {
   )
 
   ipcMain.handle(IPC.kernelSpecs, () => kernelSpecs(settings))
+  ipcMain.handle(IPC.kernelNativeStatus, () => nativeKernelStatus(settings))
   ipcMain.handle(IPC.kernelStart, (event, request: unknown) => {
     const { session, path: relPath, kernelName, python, native, inFolder } = (request ?? {}) as Record<string, unknown>
     const root = requireWorkspace(event.sender)

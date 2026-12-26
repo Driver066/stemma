@@ -2,7 +2,7 @@ import { execFile, spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
-import type { KernelEvent, KernelMessage, KernelSpecInfo, KernelStart, KernelState } from '../shared/kernel'
+import type { KernelEvent, KernelMessage, KernelSpecInfo, KernelStart, KernelState, NativeKernelStatus } from '../shared/kernel'
 import type { Settings } from '../shared/settings'
 import { JSHELL_SPEC } from '../shared/notebook'
 import { findJdk } from './jdk'
@@ -10,7 +10,7 @@ import { javaCommand, javaEvents, javaKernelSource } from './javaKernel'
 import { KernelQueue } from './kernelQueue'
 import { nativeLanguage } from '../shared/nativeKernel'
 import { KERNEL_BRIDGE } from './kernelBridge'
-import { environment, findTools, killTree, locate } from './runner'
+import { environment, findTool, findTools, killTree, locate } from './runner'
 import { isInsideFolder } from './workspace'
 
 /**
@@ -295,7 +295,7 @@ print(json.dumps(found))
 
 export async function nativeRuntime(settings: Settings, base: NodeJS.ProcessEnv) {
   const command = settings.nativeKernelPython.trim()
-  const program = command ? await locate(command, base.PATH ?? '') : (await findTools(settings)).python.path
+  const program = command ? await locate(command, base.PATH ?? '') : (await findTool('python', settings.pythonPath)).path
   if (!program) return null
   const dir = path.dirname(program)
   const env = { ...base }
@@ -324,15 +324,28 @@ export async function kernelSpecs(settings: Settings): Promise<KernelSpecInfo[]>
   ]
 }
 
+/** Check only the environment the C/C++ notebook would use, without starting a kernel. */
+export async function nativeKernelStatus(settings: Settings): Promise<NativeKernelStatus> {
+  const runtime = await nativeRuntime(settings, await environment())
+  if (!runtime) return { path: null, kernels: [] }
+  const specs = await readSpecs(runtime.program, runtime.env)
+  const kernels = specs?.filter((spec) => nativeLanguage(spec.language, spec.name)).map((spec) => spec.display)
+  return { path: runtime.program, kernels: kernels ?? null }
+}
+
 export async function listSpecs(program: string, env: NodeJS.ProcessEnv): Promise<KernelSpecInfo[]> {
+  return (await readSpecs(program, env)) ?? []
+}
+
+function readSpecs(program: string, env: NodeJS.ProcessEnv): Promise<KernelSpecInfo[] | null> {
   return new Promise((resolve) => {
     execFile(program, ['-c', LIST_SPECS], { env, timeout: 20_000, encoding: 'utf8', windowsHide: true }, (error, stdout) => {
-      if (error) return resolve([])
+      if (error) return resolve(null)
       try {
-        const found = JSON.parse(stdout.trim().split('\n').pop() ?? '[]') as KernelSpecInfo[]
-        resolve(Array.isArray(found) ? found.filter((spec) => typeof spec?.name === 'string') : [])
+        const found = JSON.parse(stdout.trim().split('\n').pop() ?? '') as KernelSpecInfo[]
+        resolve(Array.isArray(found) ? found.filter((spec) => typeof spec?.name === 'string') : null)
       } catch {
-        resolve([])
+        resolve(null)
       }
     })
   })
