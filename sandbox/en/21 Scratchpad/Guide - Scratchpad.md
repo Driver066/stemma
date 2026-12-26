@@ -6,7 +6,7 @@ The right sidebar has drafts for a quick plot, a calculation, a structure, code,
 > 3. Drag its left edge to widen it, and double-click the edge for the usual width. Each tab keeps its own width.
 
 > [!example] Plot draft
-> 1. Open the Plot Draft tab and type `y = a\sin x`, then on the next line `a = 1`: the picture and a slider for a show below the lines.
+> 1. Open Plot Draft. On the input line at the top, type `y = a\sin x` and press Enter. Type `a = 1` on the next line. The curve and a slider for a appear below.
 > 2. Move the pointer onto the curve, drag the slider, or press **Mathematica** on the picture to copy it for Mathematica.
 > 3. Open [[Scratchpad playground]], put the cursor on an empty line and press Insert into note: the plot goes into the note as a `plot` block.
 

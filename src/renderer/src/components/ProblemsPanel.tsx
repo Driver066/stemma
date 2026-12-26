@@ -2,7 +2,7 @@ import { showActions } from '../actions'
 import { editorViewAt } from '../editor/registry'
 import { forEachDiagnostic } from '@codemirror/lint'
 import type { Action } from '../actions'
-import { ChevronDown, ChevronRight, CircleX, Info, Lightbulb, TriangleAlert } from 'lucide-react'
+import { ChevronDown, ChevronRight, CircleX, FileCheck2, FileText, Info, Lightbulb, TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { countProblems, groupProblems } from '../../../shared/problems'
 import type { Problem, ProblemCount, ProblemSeverity } from '../../../shared/problems'
@@ -12,6 +12,7 @@ import type { RevealTarget } from '../editor/registry'
 import { t, useLocale } from '../i18n'
 import { useSettings } from '../settings'
 import { useOpenProblems } from '../problems/store'
+import { PanelEmpty, PanelHeader } from '../panels/PanelHeader'
 import { FileIcon } from './FileIcon'
 
 /**
@@ -56,7 +57,7 @@ export function countText(count: ProblemCount, notes = false): string {
 }
 
 const isNotebook = (path: string): boolean => /\.ipynb$/i.test(path)
-const isNoteFile = (path: string): boolean => /\.md$/i.test(path)
+const isNoteFile = (path: string): boolean => /\.(md|markdown)$/i.test(path)
 
 interface ProblemsPanelProps {
   activePath: string | null
@@ -93,10 +94,11 @@ export function ProblemsPanel({ activePath, onOpenFile, onOpenSettings }: Proble
   const listed: Problem[] = groups.flatMap((group) => group.problems)
   const count = countProblems([...shown.values()].flat())
 
+  const notebook = scope === 'current' && activePath !== null && isNotebook(activePath)
   const off = [
-    !checkSteps && t('steps.source'),
-    !checkUnits && t('units.source'),
-    !checkChemistry && t('chem.source'),
+    !notebook && !checkSteps && t('steps.source'),
+    !notebook && !checkUnits && t('units.source'),
+    !notebook && !checkChemistry && t('chem.source'),
     !spellCheck && t('spell.source.spelling'),
     !grammarCheck && t('spell.source.grammar')
   ].filter((name): name is string => typeof name === 'string')
@@ -104,17 +106,21 @@ export function ProblemsPanel({ activePath, onOpenFile, onOpenSettings }: Proble
   const reveal = (problem: Problem): void =>
     onOpenFile(problem.path, { line: problem.line, column: problem.column, length: problem.length, cell: problem.cell })
 
-  let empty: string | null = null
-  if (listed.length === 0) {
-    if (scope === 'current' && activePath === null) empty = t('problems.noFile')
-    else if (scope === 'current' && activePath !== null && isNotebook(activePath)) empty = t('problems.notebook')
-    else empty = t(scope === 'current' ? 'problems.none' : 'problems.noneOpen')
-  }
+  const noFile = activePath === null && (scope === 'current' || all.size === 0)
+  const disabled = off.length > 0 && (scope === 'open' || notebook || (activePath !== null && isNoteFile(activePath)))
+  const empty = noFile ? 'problems.noFile'
+    : disabled && off.length === (notebook ? 2 : 5) ? 'problems.allOff'
+    : disabled ? 'problems.noneEnabled'
+    : notebook ? 'problems.notebook'
+    : scope === 'current' ? 'problems.none' : 'problems.noneOpen'
 
   return (
     <section className="problems-panel" aria-label={t('problems.title')}>
-      <div className="formula-header problems-header">
-        <span>{t('problems.title')}</span>
+      <PanelHeader
+        className="problems-header"
+        title={t('problems.title')}
+        help={t(notebook ? 'problems.notebookHelp' : 'problems.help') + '\n\n' + t('problems.about')}
+      >
         <span className="problems-summary" role="status">
           {count.errors > 0 && (
             <span className="problems-summary-item" data-severity="error" title={countText({ ...count, warnings: 0 })}>
@@ -129,7 +135,7 @@ export function ProblemsPanel({ activePath, onOpenFile, onOpenSettings }: Proble
             </span>
           )}
         </span>
-      </div>
+      </PanelHeader>
       <div className="problems-controls">
         <div className="problems-scope" role="radiogroup" aria-label={t('problems.scope')}>
           {(['current', 'open'] as const).map((each) => (
@@ -151,12 +157,11 @@ export function ProblemsPanel({ activePath, onOpenFile, onOpenSettings }: Proble
           {count.notes > 0 && <span className="problems-notes-count">{count.notes}</span>}
         </label>
       </div>
-      {empty !== null ? (
+      {listed.length === 0 ? (
         <div className="problems-empty">
-          <p className="muted">{empty}</p>
-          <p className="muted problems-about">{t('problems.about')}</p>
-          {off.length > 0 && (activePath === null || scope === 'open' || isNoteFile(activePath)) && (
-            <p className="muted problems-about">
+          <PanelEmpty icon={noFile ? FileText : disabled ? FileCheck2 : undefined}>{t(empty)}</PanelEmpty>
+          {disabled && (
+            <p className="problems-disabled">
               {t('problems.off', { checks: off.join(t('problems.and')) })}{' '}
               <button type="button" className="problems-link" onClick={onOpenSettings}>
                 {t('problems.settings')}

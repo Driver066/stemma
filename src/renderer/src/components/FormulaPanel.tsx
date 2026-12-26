@@ -1,6 +1,6 @@
 import { showActions } from '../actions'
 import { sendPlot } from '../drafts/send'
-import { CornerDownLeft } from 'lucide-react'
+import { CornerDownLeft, SearchX } from 'lucide-react'
 import { forwardRef, useDeferredValue, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { usePeek } from './usePeek'
 import { createPortal } from 'react-dom'
@@ -14,6 +14,7 @@ import { contextAt } from '../editor/snippets/context'
 import { FormulaCalculator } from './FormulaCalculator'
 import { Tex } from './Tex'
 import { PACKS, useLibrary } from '../formulas/library'
+import { PanelEmpty, PanelHeader } from '../panels/PanelHeader'
 import { t, useLocale } from '../i18n'
 import { useSettings } from '../settings'
 
@@ -171,9 +172,7 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
 
   return (
     <section className="formula-panel" aria-label={t('formulas.title')}>
-      <div className="formula-header">
-        <span>{t('formulas.title')}</span>
-      </div>
+      <PanelHeader title={t('formulas.title')} help={t('formulas.help')} />
       <div className="formula-controls">
         <input
           ref={searchRef}
@@ -308,7 +307,7 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
             </li>
           )
         })}
-        {shown.length === 0 && <li className="tree-note">{t('formulas.none')}</li>}
+        {shown.length === 0 && <li role="presentation"><PanelEmpty icon={SearchX}>{t('formulas.none')}</PanelEmpty></li>}
         {results.length > shown.length && (
           <li className="tree-note">{t('formulas.more', { count: String(results.length - shown.length) })}</li>
         )}

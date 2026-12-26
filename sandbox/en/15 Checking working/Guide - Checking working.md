@@ -47,6 +47,8 @@ With SymPy installed (see [[Guide - Symbolic math]]), a step is compared exactly
 
 ## The problems panel
 
+Click **ⓘ** next to Problems to see which checks report here. Press Esc to close the popover and try these steps.
+
 The **Problems** tab of the right sidebar (a circle with an exclamation mark; Ctrl+Cmd+9, on Windows and Linux Ctrl+Shift+9) lists together what the step check, the unit check, the chemistry check, the spelling and grammar check, the code checkers and LaTeX builds find.
 
 7. Open [[Homework sample]], then the Problems tab of the right sidebar: the steps marked in it are all listed, red for errors and orange for warnings, each with the check that found it and its line. The number at the corner of the tab's icon and the count in the status bar are the same number.

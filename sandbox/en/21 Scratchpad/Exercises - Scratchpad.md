@@ -49,3 +49,6 @@ Problem: a block of mass $m = 2\,\mathrm{kg}$ slides from rest down a smooth slo
 
 > [!exercise] Choose a tab from the overflow list %%event panels:overflow%%
 > Choose View > Formulas. If **…** is missing, drag the left edge of the right sidebar to the right to make the bar narrower. Click **…** and choose any tab in the list. Each tab remembers its width, so **…** may disappear when you switch.
+
+> [!exercise] Read the help for a sidebar panel %%event panels:help%%
+> Click **ⓘ** beside any panel title. For example, open To-Do to see how to capture a task from another app. Press Esc to close the popover.

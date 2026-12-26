@@ -1,0 +1,115 @@
+/* The panel keeps its body padding. Only its title reaches the edges of the bar. */
+.panel-header {
+  --inset: var(--panel-inset, 0px);
+  anchor-scope: --panel-header;
+  anchor-name: --panel-header;
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 28px;
+  margin: 3px calc(-1 * var(--inset)) 8px;
+  padding: 0 6px 0 10px;
+  color: var(--accent);
+  background: var(--motif-wash);
+  border-bottom: var(--motif-edge) var(--motif-line);
+  border-radius: var(--motif-radius);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.panel-title,
+.panel-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-detail {
+  flex: 1 0 0;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.panel-header > .panel-info.icon-button {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-left: 1px;
+  padding: 0;
+  color: color-mix(in srgb, var(--accent) 74%, var(--text-muted));
+}
+
+.panel-header > .panel-info:is(:hover, :focus-visible),
+.panel-header > .panel-info:has(+ :popover-open) {
+  background: var(--active);
+  color: var(--accent);
+}
+
+/* A top-layer popover clears the scrolling list and the web panel's separate layer. */
+.panel-help {
+  position: fixed;
+  position-anchor: --panel-header;
+  inset: anchor(bottom) auto auto anchor(left);
+  width: min(300px, calc(anchor-size(width) - 16px));
+  max-height: calc(100vh - var(--title-bar-height) - 100px);
+  margin: 4px 0 0 clamp(8px, calc(anchor-size(width) - 308px), 28px);
+  padding: 11px 13px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font: 12px/1.6 var(--font-ui);
+  text-transform: none;
+  letter-spacing: normal;
+  user-select: text;
+}
+
+.panel-help-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.panel-help-title .icon-button {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: -4px;
+  padding: 0;
+}
+
+.panel-help p {
+  margin: 7px 0 0;
+  color: var(--text-muted);
+  white-space: pre-line;
+}
+
+.panel-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 28px 20px 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.panel-empty > svg {
+  flex: none;
+  color: color-mix(in srgb, var(--accent) 55%, var(--text-faint));
+}
+
+.panel-empty > .lucide {
+  margin-block: 3px;
+}

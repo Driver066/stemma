@@ -263,3 +263,9 @@ export function shortcutOfAccelerator(given: string, platform: string): string |
   }
   return null
 }
+
+/** An accelerator as keys of the shortcut table, to show it as the platform writes keys. */
+export function acceleratorKeys(accelerator: string): string[] {
+  const names: Record<string, string> = { CommandOrControl: 'Mod', CmdOrCtrl: 'Mod', Command: 'Mod', Cmd: 'Mod', Control: 'Ctrl', Option: 'Alt' }
+  return accelerator.split('+').map((part) => names[part] ?? part)
+}

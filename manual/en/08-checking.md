@@ -85,6 +85,8 @@ Marked are:
 
 ## The problems panel
 
+A file icon means no file is open. A check mark means no problems were found. Click **ⓘ** beside Problems for the scope of the checks and how to jump to a result. If checks are off, the panel links to Settings.
+
 The Problems tab of the right sidebar (a circle with an exclamation mark; Ctrl+Cmd+9, on Windows and Linux Ctrl+Shift+9) lists together what the checks find:
 
 - the steps and units marked by the step check and the unit check;

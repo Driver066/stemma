@@ -96,7 +96,7 @@
 /* The last line keeps its normal 40vh of writing room. Paint into that
    padding, without changing the document height or CodeMirror's hit testing. */
 :root[data-note-footer='true'] .editor-panel[data-mode] .editor-host > .cm-editor > .cm-scroller > .cm-content,
-:root[data-note-footer='true'] .draft-markdown-editor .cm-content {
+:root[data-note-footer='true'] .draft-markdown-editor:not(:has(+ .panel-empty)) .cm-content {
   background: var(--art-endpiece) center bottom max(0px, calc(40vh - 69px)) / min(55%, 205px) auto no-repeat;
 }
 :root:not(.print-page)[data-focus-mode='false'] .editor-panel[data-mode] .cm-inline-title-block {
@@ -403,20 +403,6 @@
 :root[data-color-theme='paper'] .outline-item,
 :root[data-color-theme='paper'] .manual-toc-chapter {
   font-family: var(--font-prose);
-}
-.sidebar-view .formula-header,
-.drafts-header {
-  color: var(--accent);
-  border-bottom: var(--motif-edge) var(--motif-line);
-  background-color: var(--motif-wash);
-}
-.sidebar-view .formula-header {
-  border-radius: var(--motif-radius);
-  margin-block: 3px 8px;
-}
-.drafts-name {
-  padding-inline-start: 23px;
-  background: var(--art-symbol) left center/18px auto no-repeat;
 }
 .draft-markdown-editor,
 .draft-plot-editor,

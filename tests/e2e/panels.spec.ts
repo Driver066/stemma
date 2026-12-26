@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { ALL_PANELS, DEFAULT_PANEL_LAYOUT, draftOf } from '../../src/shared/panels'
 import { app, chooseFromNextMenu, launch, page, showPanel, storedSettings, useWorkspace } from './harness'
 
 useWorkspace()
@@ -207,4 +208,34 @@ test('chooses the bar of each tab, and whether it shows, in the settings', async
   await page.getByRole('button', { name: 'Restore Default Layout' }).click()
   await expect.poll(() => tabsOf(left())).toEqual(['files', 'outline', 'links'])
   await expect(page.getByRole('button', { name: 'Restore Default Layout' })).toBeDisabled()
+})
+
+test('aligns headings with the edges on both sides and keeps narrow help inside the sidebar', async () => {
+  test.setTimeout(90_000)
+  for (const id of ALL_PANELS) {
+    await showPanel(id)
+    const bar = DEFAULT_PANEL_LAYOUT.left.includes(id) ? left() : right()
+    const heading = bar.locator('.panel-header:visible')
+    await expect(bar.locator('.side-tab[aria-selected=true], .side-tab-more[data-active]')).toHaveCount(1)
+    const draft = draftOf(id)
+    await expect(bar.locator(draft ? `.drafts-page[data-draft="${draft}"]` : `.sidebar-view[data-panel="${id}"]`)).toBeVisible()
+    await expect(heading.locator('.panel-info')).toBeVisible()
+    const gaps = await heading.evaluate((element) => {
+      const view = element.closest('.sidebar-view, .side-bar')!
+      const x = element.getBoundingClientRect().left - view.getBoundingClientRect().left - view.clientLeft
+      return [Math.round(x), view.clientWidth - element.clientWidth]
+    })
+    expect(gaps, id).toEqual([0, 0])
+  }
+  await showPanel('problems')
+  await edge().press('Home')
+  await right().getByRole('button', { name: 'About Problems' }).click()
+  const help = right().getByRole('dialog')
+  await expect(help).toBeVisible()
+  const box = (await help.boundingBox())!
+  const bar = (await right().boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(bar.x)
+  expect(box.x + box.width).toBeLessThanOrEqual(bar.x + bar.width)
+  await left().locator('.panel-title:visible').click()
+  await expect(help).toBeHidden()
 })

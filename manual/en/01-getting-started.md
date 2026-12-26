@@ -79,6 +79,8 @@ When you cannot remember which menu has a command or what its keys are, press Cm
 
 ## Arranging the sidebar tabs
 
+Click **ⓘ** beside a panel title for help, even when the panel already has content. Press Esc, click outside the popover or use its close button to dismiss it.
+
 Each icon at the top of a sidebar is a tab. In View, Ctrl+Cmd+1–9 (Ctrl+Shift+1–9 on Windows and Linux) open Files, Outline, Links, Formulas, Constants, Chemistry, Functions, Variables and Assumptions, and Problems on whichever side they are on. Open Timer, To-Do, Web Page and Samples from the View menu.
 
 Both sidebars keep their icons on one line. When space runs out, click **…** at the end of the row to see the remaining tabs in order. Choosing one keeps the order. If it is still in the list, **…** lights up and hovering over it shows the tab's name. Widen the sidebar to bring more icons back. Tabs you hide stay out of this list.

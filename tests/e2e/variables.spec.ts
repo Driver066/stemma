@@ -111,7 +111,7 @@ test('asks for a note when the file is not one', async () => {
   await treeItem('code').click()
   await treeItem('util.py').click()
   await showPanel('variables')
-  await expect(panel()).toContainText('Open a note')
+  await expect(panel().locator('.panel-empty')).toHaveText('No note open.')
   await page.keyboard.press(`${modifier}+W`)
 })
 

@@ -87,7 +87,7 @@ test('keeps a code draft through a restart, saves it as a file and clears it wit
   await expect(bar().locator('.draft-code-editor .cm-content')).toHaveText('print(6 * 7)')
   // Two in a row clear it, and forget it on disk too.
   await clear().dblclick()
-  await expect(bar().locator('.draft-code-editor .cm-placeholder')).toBeVisible()
+  await expect(bar().locator('.draft-program .panel-empty')).toHaveText('No code yet.')
   await expect(clear()).toBeDisabled()
   await expect.poll(() => fs.readdir(path.join(base, 'user-data', 'drafts')).catch(() => [])).toEqual([])
 
@@ -232,7 +232,10 @@ test('draws a plot draft below its lines, with sliders, and puts it into a note'
   await expect(editor('notes/hw1.md').locator('.cm-content')).toBeFocused()
   await menu('Plot Draft')
   const page_ = bar().locator('.draft-plot')
-  await expect(page_.locator('.draft-plot-hint')).toBeVisible()
+  const prompt = () => page_.locator('.cm-content').evaluate((line) => getComputedStyle(line, '::before').content)
+  await expect.poll(prompt).toContain('Type an equation here')
+  await expect(page_.locator('.cm-plot-hint')).toBeHidden()
+  await expect(page_.locator('.panel-empty')).toHaveCount(0)
   await expect(clear()).toBeDisabled()
   // Click the line, not the middle of the editor: that can be the picture, which keeps the focus where it was.
   await page_.locator('.cm-line').first().click()
@@ -245,6 +248,7 @@ test('draws a plot draft below its lines, with sliders, and puts it into a note'
   await expect(page_.locator('.cm-line')).toHaveText(['y = a \\sin x', 'a = 2'])
   await expect(page_.locator('.cm-plot svg path[stroke="#2f7fe0"]')).toHaveCount(1)
   await expect(page_.locator('.cm-plot input[type=range]')).toHaveValue('2')
+  expect(await prompt()).toBe('none')
   await expect(clear()).toHaveAttribute('data-filled', 'true')
   // Moved, the picture shows its reset button, on one line with the buttons beside it.
   const figure = page_.locator('.cm-plot-figure')
@@ -281,7 +285,9 @@ test('draws a plot draft below its lines, with sliders, and puts it into a note'
   await clear().click()
   await clear().click()
   await expect(page_.locator('.cm-line')).toHaveText([''])
-  await expect(page_.locator('.draft-plot-hint')).toBeVisible()
+  await expect.poll(prompt).toContain('Type an equation here')
+  await expect(page_.locator('.cm-plot-hint')).toBeHidden()
+  await expect(page_.locator('.panel-empty')).toHaveCount(0)
 })
 
 test('keeps a problem copied from a note in the Markdown draft, works out its math and puts it back', async () => {
@@ -356,7 +362,7 @@ test('keeps a problem copied from a note in the Markdown draft, works out its ma
   // Two clicks clear it.
   await clear().click()
   await clear().click()
-  await expect(bar().locator('.draft-markdown-hint')).toBeVisible()
+  await expect(bar().locator('.draft-markdown .panel-empty')).toHaveText('This draft is empty.')
 })
 
 test('a table cell being edited in the Markdown draft has the draft\'s menu and takes changed settings', async () => {

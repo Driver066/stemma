@@ -272,10 +272,13 @@
 
 /* The place a bar keeps for the web panel: the layer lies over it. */
 .web-slot {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
 }
 
-.sidebar-view[data-panel='web'] {
+.sidebar-view[data-panel='web']:not([hidden]) {
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 
@@ -344,12 +347,6 @@ body.resizing-sidebar .web-layer webview {
   padding: 12px;
   overflow: auto;
   background: var(--chrome);
-}
-
-.web-start-hint {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.5;
 }
 
 .web-start-section {

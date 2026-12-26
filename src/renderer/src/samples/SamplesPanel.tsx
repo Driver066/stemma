@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { CircleCheck, CircleDashed, CircleX, Clock3, Copy, ListChecks, Play, PlayCircle, Plus, RefreshCw, RotateCw, Save, Square, Trash2, TriangleAlert } from 'lucide-react'
+import { CircleCheck, CircleDashed, CircleX, Clock3, Copy, FileCode2, ListChecks, Play, PlayCircle, Plus, RefreshCw, RotateCw, Save, Square, Trash2, TriangleAlert } from 'lucide-react'
 import { baseName } from '../../../shared/paths'
 import { MAX_CASES, MAX_TIMEOUT, MIN_TIMEOUT, sampleLanguageOfFile } from '../../../shared/samples'
 import type { SampleCase, SampleResult } from '../../../shared/samples'
+import { PanelEmpty, PanelHeader } from '../panels/PanelHeader'
 import { t, useLocale } from '../i18n'
 import { FileFields } from './FileFields'
 import { blankSample, editSet, failedCases, loadSamples, runCases, saveSamples, selectSample, stale, stopSamples, useSamples, useSource } from './store'
@@ -146,10 +147,7 @@ function SetView({ book }: { book: Book }) {
 
   return (
     <div className="samples-panel">
-      <div className="sample-title">
-        <strong>{t('samples.title')}</strong>
-        <span title={path}>{baseName(path)}</span>
-        <small title={saveTitle}>{book.dirty ? t('samples.unsaved') : book.revision ? t('samples.saved') : t('samples.memory')}</small>
+      <PanelHeader title={t('samples.title')} help={t('samples.noSource')}>
         <button className="icon-button sample-reload" type="button" disabled={!!active || busy === 'saving'} aria-label={t('samples.reload')} title={t('samples.reload')}
           onClick={() => book.dirty ? setConfirmReload(true) : void loadSamples(path, true)}>
           <RefreshCw size={14} />
@@ -158,6 +156,10 @@ function SetView({ book }: { book: Book }) {
           disabled={locked || (!book.dirty && !!book.revision)} onClick={() => void saveSamples(book)}>
           <Save size={15} />
         </button>
+      </PanelHeader>
+      <div className="sample-title">
+        <span title={path}>{baseName(path)}</span>
+        <small title={saveTitle}>{book.dirty ? t('samples.unsaved') : book.revision ? t('samples.saved') : t('samples.memory')}</small>
       </div>
       {confirmReload && (
         <div className="sample-reload-check">
@@ -222,7 +224,7 @@ function SetView({ book }: { book: Book }) {
                 </button>
               </div>
             </>
-          ) : <p className="sample-empty">{t('samples.empty')}</p>}
+          ) : <PanelEmpty icon={ListChecks}>{t('samples.none')}</PanelEmpty>}
         </>
       )}
     </div>
@@ -237,8 +239,15 @@ export function SamplesPanel({ path, active }: Props) {
     if (active && source) void loadSamples(source)
   }, [active, source])
   if (!active) return null
-  if (!source) return <div className="sample-empty"><ListChecks size={26} /><p>{t('samples.noSource')}</p></div>
-  const book = books.get(source)
-  if (!book || book.busy === 'loading') return <p className="sample-empty">{t('samples.loading')}</p>
+  const book = source ? books.get(source) : null
+  if (!book || book.busy === 'loading') {
+    return (
+      <div className="samples-panel">
+        <PanelHeader title={t('samples.title')} help={t('samples.noSource')} />
+        {source ? <p className="sample-empty">{t('samples.loading')}</p>
+          : <PanelEmpty icon={FileCode2}>{t('samples.noFile')}</PanelEmpty>}
+      </div>
+    )
+  }
   return <SetView key={source} book={book} />
 }

@@ -1,8 +1,9 @@
-import { X } from 'lucide-react'
+import { SearchX, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { rankFiles } from '../../../shared/fileSearch'
 import { functionSourceOf } from '../../../shared/functions'
 import { baseName, parentDir } from '../../../shared/paths'
+import { PanelEmpty, PanelHeader } from '../panels/PanelHeader'
 import { t } from '../i18n'
 import { fileListChanges, workspaceFiles } from '../links/fileIndex'
 import { FileIcon } from './FileIcon'
@@ -21,12 +22,11 @@ export function FunctionFilePicker({ onPick, onCancel }: { onPick(path: string):
   }, [selected, shown])
   return (
     <section className="function-panel" aria-label={t('functions.title')}>
-      <div className="formula-header outline-header">
-        <span className="outline-heading-title">{t('functions.pickFile')}</span>
+      <PanelHeader title={t('functions.pickFile')} help={t('functions.help')}>
         <button type="button" className="outline-pin" aria-label={t('dialog.cancel')} onClick={onCancel}>
           <X size={14} />
         </button>
-      </div>
+      </PanelHeader>
       <div className="formula-controls">
         <input
           className="formula-search"
@@ -71,7 +71,7 @@ export function FunctionFilePicker({ onPick, onCancel }: { onPick(path: string):
             <span className="quick-open-detail">{parentDir(path)}</span>
           </div>
         ))}
-        {shown.length === 0 && <div className="tree-note">{t('quickOpen.noResults')}</div>}
+        {shown.length === 0 && <PanelEmpty icon={SearchX}>{t('quickOpen.noResults')}</PanelEmpty>}
       </div>
     </section>
   )

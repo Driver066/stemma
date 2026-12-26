@@ -1,6 +1,6 @@
 import { fileActions } from '../fileActions'
 import { fileCommands } from '../pageCommands'
-import { ChevronRight, FilePlus, FolderPlus, RotateCw } from 'lucide-react'
+import { ChevronRight, FilePlus, FolderOpen, FolderPlus, RotateCw } from 'lucide-react'
 import { isToolFile } from '../pdfTools/images'
 import { openSavedPages } from '../pdfTools/open'
 import type { LucideIcon } from 'lucide-react'
@@ -20,6 +20,7 @@ import {
 import { describeError } from '../errors'
 import { carriesFiles, importDropped } from '../fileImport'
 import { copyPaths, createPath, diskChanges, movePaths, moves, renamePath, trashPaths } from '../fileOps'
+import { PanelEmpty, PanelHeader } from '../panels/PanelHeader'
 import { t, useLocale } from '../i18n'
 import { getSettings } from '../settings'
 import { FileIcon } from './FileIcon'
@@ -456,8 +457,8 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     }
     if (listing.entries.length === 0 && depth === 0 && !creating) {
       rows.push(
-        <li key=":empty" className="tree-note">
-          {t('tree.empty')}
+        <li key=":empty" role="presentation">
+          <PanelEmpty icon={FolderOpen}>{t('tree.empty')}</PanelEmpty>
         </li>
       )
     }
@@ -553,14 +554,13 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropDir(null)
       }}
     >
-      <div className="file-tree-header">
-        <span>{t('tree.title')}</span>
+      <PanelHeader className="file-tree-header" title={t('tree.title')} help={t('tree.help')}>
         <span className="file-tree-actions">
           <HeaderButton label={t('tree.newFile')} icon={FilePlus} onClick={() => startCreate(targetDir(), 'file')} />
           <HeaderButton label={t('tree.newFolder')} icon={FolderPlus} onClick={() => startCreate(targetDir(), 'dir')} />
           <HeaderButton label={t('tree.refresh')} icon={RotateCw} onClick={refresh} />
         </span>
-      </div>
+      </PanelHeader>
       <ul role="tree" aria-multiselectable="true" className="tree-root">
         {renderDir('', 0)}
       </ul>

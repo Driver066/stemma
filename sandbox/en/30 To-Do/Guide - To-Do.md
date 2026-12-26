@@ -4,6 +4,8 @@ The To-Do tab of the right sidebar is a small to-do list: homework, readings and
 
 ## Opening it
 
+Click **ⓘ** beside To-Do to see how to enter a group and a date and to check your quick-capture shortcut. The table gives the default shortcut.
+
 | Do | What it does |
 | --- | --- |
 | View > To-Do | Opens the To-Do tab of the right sidebar |
