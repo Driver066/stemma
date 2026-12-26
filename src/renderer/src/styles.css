@@ -9368,7 +9368,38 @@ mark.links-match {
 }
 
 .draft-plot-editor .cm-content {
-  padding: 8px 10px;
+  --plot-line-inset: 8px;
+  position: relative;
+  padding: 12px 10px;
+}
+
+.draft-plot-editor .cm-content .cm-line {
+  padding-inline: var(--plot-line-inset);
+}
+
+/* Match an empty notebook cell. The prompt stays out of the editable text
+   and clicks go straight to the line, even over the prompt. */
+.draft-plot-editor[data-empty] .cm-content::before {
+  content: attr(aria-placeholder);
+  position: absolute;
+  inset: 8px 10px auto;
+  padding: 4px var(--plot-line-inset);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--chrome) 55%, var(--surface));
+  color: var(--text-faint);
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.draft-plot-editor[data-empty] .cm-plot-hint {
+  display: none;
+}
+
+.draft-plot-editor[data-empty] .cm-plot-preview {
+  background: transparent;
+  padding-inline: 0;
 }
 
 /* Drawings: an Excalidraw board in a tab or the scratchpad, and its picture in notes. */

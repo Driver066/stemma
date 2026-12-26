@@ -22,6 +22,8 @@ a = 1, \quad 0 \le a \le 3
 x \in [-2\pi, 2\pi]
 ```
 
+To try a plot in the sidebar, open **Plot Draft**. Start on the input line at the top and write one equation per line. The plot appears below the equations. Select **ⓘ** beside the title for examples.
+
 ## What it draws
 
 Plot blocks and Plot Draft use the built-in and custom snippets for display math. Try `sin xsr` for `\sin x^{2}`, `@o` for `\omega`, or `//` for a fraction. Tab moves between placeholders.

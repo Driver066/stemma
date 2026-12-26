@@ -232,7 +232,9 @@ test('draws a plot draft below its lines, with sliders, and puts it into a note'
   await expect(editor('notes/hw1.md').locator('.cm-content')).toBeFocused()
   await menu('Plot Draft')
   const page_ = bar().locator('.draft-plot')
-  await expect(page_.locator('.cm-plot-hint')).toBeVisible()
+  const prompt = () => page_.locator('.cm-content').evaluate((line) => getComputedStyle(line, '::before').content)
+  await expect.poll(prompt).toContain('Type an equation here')
+  await expect(page_.locator('.cm-plot-hint')).toBeHidden()
   await expect(page_.locator('.panel-empty')).toHaveCount(0)
   await expect(clear()).toBeDisabled()
   // Click the line, not the middle of the editor: that can be the picture, which keeps the focus where it was.
@@ -246,7 +248,7 @@ test('draws a plot draft below its lines, with sliders, and puts it into a note'
   await expect(page_.locator('.cm-line')).toHaveText(['y = a \\sin x', 'a = 2'])
   await expect(page_.locator('.cm-plot svg path[stroke="#2f7fe0"]')).toHaveCount(1)
   await expect(page_.locator('.cm-plot input[type=range]')).toHaveValue('2')
-  await expect(page_.locator('.cm-plot-hint')).toHaveCount(0)
+  expect(await prompt()).toBe('none')
   await expect(clear()).toHaveAttribute('data-filled', 'true')
   // Moved, the picture shows its reset button, on one line with the buttons beside it.
   const figure = page_.locator('.cm-plot-figure')
@@ -283,7 +285,8 @@ test('draws a plot draft below its lines, with sliders, and puts it into a note'
   await clear().click()
   await clear().click()
   await expect(page_.locator('.cm-line')).toHaveText([''])
-  await expect(page_.locator('.cm-plot-hint')).toBeVisible()
+  await expect.poll(prompt).toContain('Type an equation here')
+  await expect(page_.locator('.cm-plot-hint')).toBeHidden()
   await expect(page_.locator('.panel-empty')).toHaveCount(0)
 })
 
