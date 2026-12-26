@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, ChevronDown, FastForward, Play, Plus, RotateCw, Square, X } from 'lucide-react'
 import { SaveIssue } from '../components/SaveIssue'
 import { EditorView } from '@codemirror/view'
 import { recordCommand, recordKey } from '../exercises/facts'
@@ -1132,25 +1133,25 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     <div className="notebook-panel editor-panel" data-path={path} data-save-state={saveState} data-kernel={kernelState} data-language={language}>
       <div className="nb-toolbar" role="toolbar" aria-label={t('notebook.toolbar')}>
         <button type="button" onClick={() => runCells(cellsRef.current.map((cell) => cell.id), 'all')} title={t('notebook.runAll')}>
-          ▶▶ <span>{t('notebook.runAll')}</span>
+          <FastForward size={16} className="icon-filled" aria-hidden="true" /> <span>{t('notebook.runAll')}</span>
         </button>
         <button type="button" onClick={interrupt} disabled={kernelState !== 'busy'} title={t('notebook.interrupt')}>
-          ■ <span>{t('notebook.interrupt')}</span>
+          <Square size={14} className="icon-filled" aria-hidden="true" /> <span>{t('notebook.interrupt')}</span>
         </button>
         <button type="button" onClick={restart} title={t('notebook.restart')}>
-          ↻ <span>{t('notebook.restart')}</span>
+          <RotateCw size={16} aria-hidden="true" /> <span>{t('notebook.restart')}</span>
         </button>
         <button type="button" onClick={clearOutputs} title={t('notebook.clearOutputs')}>
           <span>{t('notebook.clearOutputs')}</span>
         </button>
-        <span className="nb-toolbar-gap" />
-        <button type="button" onClick={() => insertCell('code', 'below')}>
-          + <span>{t('notebook.addCode')}</span>
-        </button>
-        <button type="button" onClick={() => insertCell('markdown', 'below')}>
-          + <span>{t('notebook.addMarkdown')}</span>
-        </button>
-        <span className="nb-toolbar-fill" />
+        <div className="nb-insert">
+          <button type="button" aria-label={t('langMenu.nb.insert-code-below')} onClick={() => insertCell('code', 'below')}>
+            <Plus size={14} aria-hidden="true" /> <span>{t('notebook.addCode')}</span>
+          </button>
+          <button type="button" aria-label={t('langMenu.nb.insert-markdown-below')} onClick={() => insertCell('markdown', 'below')}>
+            <Plus size={14} aria-hidden="true" /> <span>{t('notebook.addMarkdown')}</span>
+          </button>
+        </div>
         <button
           type="button"
           className="nb-kernel"
@@ -1166,9 +1167,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           <span className="nb-kernel-dot" data-state={kernelState} />
           <span className="nb-kernel-name">{kernelLabel}</span>
           <span className="nb-kernel-state">{lookingForKernels ? t('notebook.kernel.looking') : t(STATE_LABEL[kernelState])}</span>
-          <span className="nb-kernel-caret" aria-hidden="true">
-            ▾
-          </span>
+          <ChevronDown className="nb-kernel-caret" size={14} aria-hidden="true" />
         </button>
       </div>
       {failure && (
@@ -1256,7 +1255,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                         title={t('notebook.runCell')}
                         onClick={() => runCells([cell.id])}
                       >
-                        ▶
+                        <Play size={14} className="icon-filled" aria-hidden="true" />
                       </button>
                       <span className="nb-count">
                         [{state === 'queued' || state === 'running' ? '*' : (cell.execution_count ?? ' ')}]
@@ -1355,13 +1354,13 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                 <div className="nb-cell-tools">
                   {language === 'cpp' && cell.cell_type === 'code' && <PrintExpression editor={() => views.get(cell.id)} />}
                   <button type="button" title={t('notebook.moveUp')} aria-label={t('notebook.moveUp')} onClick={() => moveCell(cell.id, -1)}>
-                    ↑
+                    <ArrowUp size={14} aria-hidden="true" />
                   </button>
                   <button type="button" title={t('notebook.moveDown')} aria-label={t('notebook.moveDown')} onClick={() => moveCell(cell.id, 1)}>
-                    ↓
+                    <ArrowDown size={14} aria-hidden="true" />
                   </button>
                   <button type="button" title={t('notebook.deleteCell')} aria-label={t('notebook.deleteCell')} onClick={() => deleteCell(cell.id)}>
-                    ✕
+                    <X size={14} aria-hidden="true" />
                   </button>
                 </div>
               </div>

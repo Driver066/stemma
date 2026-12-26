@@ -1,7 +1,7 @@
 import { alerts } from '../notifications'
 import { pictureMenu } from '../editor/pictures'
 import type { IDockviewPanelProps } from 'dockview-react'
-import { Eraser, Files, MousePointer2, ScanText } from 'lucide-react'
+import { ArrowDown, ArrowUp, Eraser, Files, Minus, MousePointer2, Plus, ScanText } from 'lucide-react'
 import type { AnnotationEditorUIManager } from 'pdfjs-dist'
 import { openPdfTools, registerPdfFlush } from '../pdfTools/open'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -954,10 +954,10 @@ export function PdfPanel(props: ViewerProps) {
               : `${found.current}/${found.total}`}
         </span>
         <button type="button" className="pdf-button" aria-label={t('find.previous')} title={t('find.previous')} onClick={() => find('again', true)}>
-          ↑
+          <ArrowUp size={14} aria-hidden="true" />
         </button>
         <button type="button" className="pdf-button" aria-label={t('find.next')} title={t('find.next')} onClick={() => find('again')}>
-          ↓
+          <ArrowDown size={14} aria-hidden="true" />
         </button>
         <span className="pdf-separator" />
         <div className="pdf-tools" role="group" aria-label={t('viewer.marking')}>
@@ -1055,10 +1055,10 @@ export function PdfPanel(props: ViewerProps) {
           <Files size={15} />
         </button>
         <button type="button" className="pdf-button" aria-label={t('viewer.zoomOut')} title={t('viewer.zoomOut')} onClick={() => zoom(1 / 1.2)}>
-          −
+          <Minus size={14} aria-hidden="true" />
         </button>
         <button type="button" className="pdf-button" aria-label={t('viewer.zoomIn')} title={t('viewer.zoomIn')} onClick={() => zoom(1.2)}>
-          +
+          <Plus size={14} aria-hidden="true" />
         </button>
         <button
           type="button"

@@ -48,7 +48,7 @@
 
 ## 代码
 
-- **Notebook**：可选 Python、Java (JShell) 或已安装的 C、C++ 内核，另存为笔记本时保留所选标准。各单元格共用一个内核，用法和[Notebook](12-notebooks.md)一样，Shift+Enter 运行并到下一格。内核在打开的文件夹里启动，可以直接读那里的文件。清空草稿时内核也会重启。
+- **Notebook**：可选 Python、Java (JShell) 或已安装的 C、C++ 内核，另存为笔记本时保留所选标准。各单元格共用一个内核，用法和[Notebook](12-notebooks.md)一样，Shift+Enter 运行并到下一格。「未启动」表示运行第一格时才会启动内核。内核在打开的文件夹里启动，可以直接读那里的文件。清空草稿时内核也会重启。
 - Java 程序可以只写 `System.out.println(42);`。另存为文档时会在 `StemmaDraft.java` 里补上主程序，草稿原文保持不变。写了公开类时，建议的文件名跟随类名。
 - **程序**：一段 Python、Java、C 或 C++，按「运行」或 Cmd/Ctrl+Enter 运行，输出在下方的输出面板，有输入时也在那里输入。同样在打开的文件夹里运行。
 

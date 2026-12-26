@@ -81,6 +81,20 @@ test('shows the cells of a notebook, with math and the outputs it was saved with
   await expect(page.locator('.nb-kernel-state')).toHaveText('Starts when a cell runs')
 })
 
+test('wraps notebook actions without splitting labels or losing the kernel picker', async () => {
+  await openNotebook()
+  const toolbar = page.locator('.nb-toolbar')
+  await toolbar.evaluate((row) => { row.style.width = '440px' })
+  const sizes = await toolbar.evaluate((row) => ({
+    fits: row.scrollWidth <= row.clientWidth,
+    heights: Array.from(row.querySelectorAll('button'), (button) => button.offsetHeight)
+  }))
+  expect(sizes.fits).toBe(true)
+  expect(new Set(sizes.heights).size).toBe(1)
+  await toolbar.getByRole('button', { name: 'Insert Code Cell Below' }).click()
+  await expect(page.locator('.nb-cell')).toHaveCount(4)
+})
+
 test('marks saved output on edit, keeps it intact on disk and removes the warning on undo', async () => {
   await openNotebook()
   const old = cell('old')

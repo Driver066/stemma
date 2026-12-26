@@ -1,4 +1,4 @@
-import { CodeXml } from 'lucide-react'
+import { CodeXml, FastForward, Play, Plus, RotateCw, Square, X } from 'lucide-react'
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { bracketMatching, indentOnInput, indentUnit } from '@codemirror/language'
@@ -476,38 +476,41 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
             </button>
           ))}
         </div>
-        <span className="nb-toolbar-fill" />
         {state.mode === 'notebook' ? (
           <>
-            <select className="draft-language" aria-label={t('notebook.kernel.choose')} value={state.nativeSpec ? 'native:' + state.nativeSpec.name : notebookLanguage}
-              onChange={(event) => {
-                const selected = event.target.value
-                const spec = specs.find((item) => 'native:' + item.name === selected)
-                const next = spec ? nativeLanguage(spec.language, spec.name) : selected === 'java' ? 'java' : 'python'
-                if (!next) return
-                stopKernel()
-                const nativeSpec = spec && { name: spec.name, language: spec.language, display: spec.display }
-                change((value) => ({ ...value, notebookLanguage: next, nativeSpec }))
-              }}>
-              <option value="python">Python</option>
-              <option value="java">{JSHELL_SPEC.display}</option>
-              {state.nativeSpec && !specs.some((spec) => spec.name === state.nativeSpec?.name) &&
-                <option disabled value={'native:' + state.nativeSpec.name}>{state.nativeSpec.display}</option>}
-              {specs.map((spec) => <option key={spec.name} value={'native:' + spec.name}>{spec.display}</option>)}
-            </select>
-            <span className="draft-kernel" title={[kernelLabel, kernelInfo?.python, t(`notebook.kernel.${kernelState}`)].filter(Boolean).join('\n')}>
-              <span className="nb-kernel-dot" data-state={kernelState} />
-              <span>{t(`notebook.kernel.${kernelState === 'off' ? 'off' : kernelState}`)}</span>
-            </span>
-            <button type="button" className="icon-button" title={t('notebook.runAll')} aria-label={t('notebook.runAll')} onClick={() => runCells(state.cells.map(({ id }) => id))}>
-              ▶▶
-            </button>
-            <button type="button" className="icon-button" title={t('notebook.interrupt')} aria-label={t('notebook.interrupt')} disabled={!kernel.started} onClick={() => void window.stemma.kernel.interrupt(sessionRef.current)}>
-              ■
-            </button>
-            <button type="button" className="icon-button" title={t('notebook.restart')} aria-label={t('notebook.restart')} disabled={!kernel.started && !state.nativeSpec} onClick={restart}>
-              ↻
-            </button>
+            <div className="draft-kernel-picker">
+              <select className="draft-language" aria-label={t('notebook.kernel.choose')} value={state.nativeSpec ? 'native:' + state.nativeSpec.name : notebookLanguage}
+                onChange={(event) => {
+                  const selected = event.target.value
+                  const spec = specs.find((item) => 'native:' + item.name === selected)
+                  const next = spec ? nativeLanguage(spec.language, spec.name) : selected === 'java' ? 'java' : 'python'
+                  if (!next) return
+                  stopKernel()
+                  const nativeSpec = spec && { name: spec.name, language: spec.language, display: spec.display }
+                  change((value) => ({ ...value, notebookLanguage: next, nativeSpec }))
+                }}>
+                <option value="python">Python</option>
+                <option value="java">{JSHELL_SPEC.display}</option>
+                {state.nativeSpec && !specs.some((spec) => spec.name === state.nativeSpec?.name) &&
+                  <option disabled value={'native:' + state.nativeSpec.name}>{state.nativeSpec.display}</option>}
+                {specs.map((spec) => <option key={spec.name} value={'native:' + spec.name}>{spec.display}</option>)}
+              </select>
+              <span className="draft-kernel" title={[kernelLabel, kernelInfo?.python, t(`notebook.kernel.${kernelState}`)].filter(Boolean).join('\n')}>
+                <span className="nb-kernel-dot" data-state={kernelState} />
+                <span>{kernelState === 'off' ? t('drafts.code.kernelOff') : t(`notebook.kernel.${kernelState}`)}</span>
+              </span>
+            </div>
+            <div className="draft-kernel-actions">
+              <button type="button" className="icon-button" title={t('notebook.runAll')} aria-label={t('notebook.runAll')} onClick={() => runCells(state.cells.map(({ id }) => id))}>
+                <FastForward size={16} className="icon-filled" aria-hidden="true" />
+              </button>
+              <button type="button" className="icon-button" title={t('notebook.interrupt')} aria-label={t('notebook.interrupt')} disabled={!kernel.started} onClick={() => void window.stemma.kernel.interrupt(sessionRef.current)}>
+                <Square size={14} className="icon-filled" aria-hidden="true" />
+              </button>
+              <button type="button" className="icon-button" title={t('notebook.restart')} aria-label={t('notebook.restart')} disabled={!kernel.started && !state.nativeSpec} onClick={restart}>
+                <RotateCw size={16} aria-hidden="true" />
+              </button>
+            </div>
           </>
         ) : (
           <>
@@ -522,11 +525,11 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
               disabled={!state.code.trim()} onClick={() => void formatProgram()}>{t('menu.formatCode')}</button>}
             {codeRunning ? (
               <button type="button" className="draft-text-button" onClick={stopRun}>
-                ■ {t('drafts.code.stop')}
+                <Square size={14} className="icon-filled" aria-hidden="true" /> {t('drafts.code.stop')}
               </button>
             ) : (
               <button type="button" className="draft-text-button" data-primary="true" title={t('drafts.code.runHint')} disabled={!state.code.trim()} onClick={runCode}>
-                ▶ {t('run.run')}
+                <Play size={14} className="icon-filled" aria-hidden="true" /> {t('run.run')}
               </button>
             )}
           </>
@@ -545,7 +548,7 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
               <div key={`${generation}:${cell.id}`} className="nb-cell" data-cell={cell.id} data-type="code" data-run={run}>
                 <div className="nb-gutter">
                   <button type="button" className="nb-run" aria-label={t('notebook.runCell')} title={t('notebook.runCell')} onClick={() => runCells([cell.id])}>
-                    ▶
+                    <Play size={14} className="icon-filled" aria-hidden="true" />
                   </button>
                   <span className="nb-count">[{run ? '*' : (cell.execution_count ?? ' ')}]</span>
                 </div>
@@ -593,14 +596,14 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
                 <div className="nb-cell-tools">
                   {notebookLanguage === 'cpp' && <PrintExpression editor={() => views.get(cell.id)} />}
                   <button type="button" title={t('notebook.deleteCell')} aria-label={t('notebook.deleteCell')} onClick={() => deleteCell(cell.id)}>
-                    ✕
+                    <X size={14} aria-hidden="true" />
                   </button>
                 </div>
               </div>
             )
           })}
-          <button type="button" className="draft-add-cell" onClick={() => addCell()}>
-            + {t('notebook.addCode')}
+          <button type="button" className="draft-add-cell" aria-label={t('langMenu.nb.insert-code-below')} onClick={() => addCell()}>
+            <Plus size={14} aria-hidden="true" /> {t('notebook.addCode')}
           </button>
         </div>
       ) : (

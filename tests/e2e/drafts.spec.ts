@@ -100,6 +100,35 @@ test('keeps a code draft through a restart, saves it as a file and clears it wit
   await expect(bar()).toBeHidden()
 })
 
+test('keeps the code draft controls together and reachable at the narrowest sidebar width', async () => {
+  await page.getByRole('button', { name: 'Show right sidebar' }).click()
+  await bar().getByRole('tab', { name: 'Code Draft' }).click()
+  const toolbar = bar().locator('.draft-code .draft-toolbar')
+  const actions = toolbar.getByRole('button')
+  await expect(actions).toHaveCount(3)
+  await expect(toolbar.getByRole('button', { name: 'Interrupt' })).toBeDisabled()
+  await expect(toolbar.getByRole('button', { name: 'Restart' })).toBeDisabled()
+
+  await page.getByRole('separator', { name: 'Resize the scratchpad' }).press('Home')
+  const fits = () => toolbar.evaluate((row) => row.scrollWidth <= row.clientWidth)
+  await expect.poll(fits).toBe(true)
+  const boxes = await actions.evaluateAll((buttons) => buttons.map((button) => {
+    const { width, height, y } = button.getBoundingClientRect()
+    return { width, height, y }
+  }))
+  for (const box of boxes) {
+    expect(box.width).toBeGreaterThanOrEqual(24)
+    expect(box.height).toBeGreaterThanOrEqual(24)
+    expect(box.y).toBe(boxes[0].y)
+  }
+  await expect(actions.locator('svg')).toHaveCount(3)
+
+  await toolbar.getByRole('radio', { name: 'Program' }).click()
+  await toolbar.getByRole('combobox').selectOption('java')
+  await expect(toolbar.getByRole('button', { name: 'Run', exact: true })).toBeVisible()
+  await expect.poll(fits).toBe(true)
+})
+
 test('runs Python cells in a kernel started in the open folder', async () => {
   const python = jupyterPython()
   test.skip(!python, 'no Python with Jupyter is installed')
