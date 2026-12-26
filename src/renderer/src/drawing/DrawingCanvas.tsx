@@ -279,6 +279,12 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom, formulaOf
             const scene = expected.current
             if (idsOf(elements) === idsOf(scene.elements)) {
               last.current = key
+              // scrollToContent alone centres just the nearest element when a
+              // drawing is wider than its pane. Fit once on open, never on a
+              // font refresh or a change from disk, and honour a saved zoom.
+              if (scene === initial && scene.appState.zoom == null && appState.width > 0 && appState.height > 0 && elements.some((element) => !element.isDeleted)) {
+                board.current?.scrollToContent(undefined, { fitToContent: true, viewportZoomFactor: 0.9 })
+              }
               return
             }
             // Not in yet.

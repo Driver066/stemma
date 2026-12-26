@@ -146,6 +146,32 @@ test('shows a drawing embedded in a note, and the drawing as it is changed', asy
   await expect(note.locator('.cm-embed-drawing img')).not.toHaveAttribute('src', before!, { timeout: 10_000 })
 })
 
+test('opens the falling body exercise with its formulas in view beside the note', async () => {
+  const file = 'Falling body (Obsidian).excalidraw.md'
+  const text = await fs.readFile(path.join('sandbox/en/22 Drawing', file), 'utf8')
+  await fs.writeFile(path.join(workspace, file), text)
+  await fs.writeFile(path.join(workspace, 'fall.md'), '![[Falling body (Obsidian).excalidraw]]\n\nlast line\n')
+  await treeItem('fall.md').click()
+  const note = editor('fall.md')
+  await note.getByText('last line').click()
+  const embed = note.locator('.cm-embed-drawing')
+  await expect(embed.locator('img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 })
+  await page.addStyleTag({ content: '.drawing-panel { width: 480px !important }' })
+  await embed.hover()
+  await embed.getByRole('button', { name: 'Edit' }).click()
+  const panel = page.locator('.drawing-panel')
+  const canvas = panel.locator('canvas.interactive')
+  await expect(canvas).toBeVisible({ timeout: 30_000 })
+  // The first formula is just above the centre of the picture. Centring
+  // only the ball leaves it off to the right and this spot blank.
+  const box = await canvas.boundingBox()
+  if (!box) throw new Error('no canvas')
+  await canvas.click({ position: { x: box.width / 2 + 30, y: box.height / 2 - 35 } })
+  await panel.getByRole('button', { name: 'Change the formula' }).click()
+  await expect(panel.locator('textarea')).toHaveValue(/\+ v_0 t/)
+  expect(await read(file)).toBe(text)
+})
+
 test('reads and writes drawings kept as Obsidian keeps them', async () => {
   await fs.writeFile(path.join(workspace, 'dot.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'))
   const scene = JSON.parse(drawing(rectangle('box', 40), label('word', 'torque'))) as Record<string, unknown>

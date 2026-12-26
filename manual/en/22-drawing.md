@@ -20,7 +20,7 @@ Stemma has Excalidraw built in: a whiteboard with a hand-drawn look, for free-bo
 ## In notes
 
 - `![[name.excalidraw]]` (or `![](name.excalidraw)`) shows the drawing as a picture where it is written, as a picture file would. `![[name.excalidraw|400]]` keeps it 400 pixels wide.
-- Point at the picture and click **Edit** to open the drawing beside the note. The picture in the note changes as soon as the drawing is saved.
+- Point at the picture and click **Edit** to open the drawing beside the note. If the drawing is larger than its pane, the board zooms out on opening so you can see the whole drawing. This leaves the shapes at their original size. The picture in the note changes as soon as the drawing is saved.
 - To embed a drawing by dragging it from the file tree into a note, turn off **Drag files to open tabs and splits** under Settings > General > Files and links.
 - Holding Cmd/Ctrl over a link to a drawing [previews](05-links.md) the whole picture.
 - In the dark theme the board and the pictures in notes take Excalidraw's dark colors. A [PDF](15-pdf.md) of the note has the pictures in their light colors, for paper.
