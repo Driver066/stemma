@@ -82,6 +82,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'link:web',
   'browser-address',
   'outline:pdf-bookmark',
+  'outline:paragraph-table',
   'functions:pin',
   'chem:compare',
   'chem:electronegativity',

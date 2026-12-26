@@ -29,9 +29,13 @@ To find in the file in front, use Cmd/Ctrl+F, see [Editing notes](02-editing.md#
 
 ## Outline
 
-For a long Markdown note, choose Paragraph summaries at the top of Outline. Each row shows the first sentence. Click it to jump to the paragraph or use the pencil to write a summary. Clear it or choose Use first sentence to reset it. Custom summaries stay on this device under the workspace and file path. They are left out of Markdown and exports.
+In a Markdown note, choose Paragraph summaries at the top of Outline. Click any summary to jump to the text. A paragraph shows its first sentence. The small `h1` through `h6` before a heading tells you its level. A callout shows its type and title, or the first sentence of its body if it has no title.
 
-Choose Reorder paragraphs to try a different order. Click multiple rows or Shift-click a range. Drag the selection together, or use Move up and Move down. Headings, lists, tables, quotations and code blocks move as whole blocks. Apply order commits the sequence in one undoable edit. For a small move, the handle beside the text still works.
+Lists show the number of top-level items and the first item. Task lists show progress and the first unfinished task, if any. Tables show column headings and the number of data rows and columns. The row count excludes the header and separator. Code blocks show the language, line count and first nonblank line. Hover or tab to a code summary to read a few lines.
+
+Use the pencil to write a summary. Heading levels, block types and counts stay visible. Clear the text or choose Use default summary to reset it. Custom summaries stay on this device under the workspace and file path. They are left out of Markdown and exports.
+
+Choose Reorder paragraphs to try a different order. Click multiple rows or Shift-click a range. Drag the selection together, or use Move up and Move down. Lists, tables, callouts and code blocks move as whole blocks. Apply order commits the sequence in one undoable edit. If the move would turn a divider into file properties or pull later text into a code block, adjust the order first. Stemma asks for confirmation if adjacent lists will merge. For a small move, use the handle beside the text.
 
 The Outline view of the left sidebar (View > Outline) lists the headings of the note or LaTeX file in front; click one to go there. It also lists the headings and code cells of a notebook, and the bookmarks of a PDF (see below). The section the cursor is in is highlighted, and the small triangle before a heading hides the headings under it.
 

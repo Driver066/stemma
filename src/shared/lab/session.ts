@@ -5,7 +5,6 @@ import type { Pendulum } from './pendulum'
 import { acids, bases, indicators, titration } from './titration'
 import type { Titration } from './titration'
 
-import { labKinds } from './catalog'
 import type { Kind } from './catalog'
 import { transform, validTransform } from './transform'
 import { collision, validCollision } from './collision'
@@ -24,6 +23,7 @@ import { series, validSeries } from './series'
 import { secant, validSecant } from './secant'
 import { photoelectric, validPhotoelectric } from './photoelectric'
 
+export { labFence } from './catalog'
 export type { Kind }
 const experiments = {
   transform: flatExperiment(transform, validTransform),
@@ -47,10 +47,6 @@ export type Setup = Pendulum | Circuit | Titration | (typeof experiments)[keyof 
 export interface Session { setup: Setup; records: Setup[] }
 export const maxRecords = 100
 
-export function labFence(info: string): Kind | null {
-  const name = /^lab\s+(\w+)$/i.exec(info.trim())?.[1].toLowerCase()
-  return labKinds.find(k => k === name) ?? null
-}
 export function initial(kind: Kind): Setup {
   if (kind === 'pendulum') return pendulum
   if (kind === 'circuit') return preset('simple')
