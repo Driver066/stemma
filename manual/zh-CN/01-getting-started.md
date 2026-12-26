@@ -139,6 +139,7 @@ Stemma 以文件夹为单位工作。还没打开文件夹时，欢迎页上有[
 | clangd | 写 C 和 C++ 时的补全和错误提示（可选） |
 
 - 找到的显示版本或路径；没找到的标红，点「安装方法」看这台电脑（macOS、Windows 或 Linux）上怎么装，命令旁边有复制按钮，网页链接在系统浏览器里打开。
+- 「Matplotlib 和 NumPy」会分别列出两个包的版本。如果只找到一个，仍会显示它的版本，并标红缺少的包。「Jupyter 内核」也会这样列出 `ipykernel` 和 `jupyter_client`。
 - 装 Python 包的命令写的是「设置 > 运行」里选的那个 Python 的完整路径，保证装到 Stemma 用的地方。pip 报 externally-managed-environment（Homebrew 或较新 Linux 自带的 Python）时，照提示建一个虚拟环境，再在设置里选它。
 - 装好后点「重新检查」。刚装的编译器、LaTeX 有时要退出再打开 Stemma 才找得到。
 - 用哪个 Python、编译器在「设置 > 运行」里选，见[运行代码](11-running-code.md)。

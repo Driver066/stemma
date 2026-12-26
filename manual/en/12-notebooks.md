@@ -3,7 +3,7 @@
 `.ipynb` files open as cells, run in a Jupyter kernel or JShell, and are saved in the format Jupyter writes.
 
 > [!warning] Python notebooks need ipykernel
-> The kernel runs, unless you choose another, in the Python chosen under Settings > Run, which needs `ipykernel` (`python3 -m pip install ipykernel`; where Linux refuses that, use a virtual environment or `sudo apt install python3-ipykernel`). Plots need `matplotlib`, and tables `pandas`. Help > Check Environment… shows what is installed, with the commands to install the rest.
+> By default the kernel uses the Python selected under Settings > Run. Install `ipykernel` and `jupyter_client` there with `python3 -m pip install ipykernel jupyter_client`. If Linux refuses that, use a virtual environment or `sudo apt install python3-ipykernel`. Help > Check Environment… shows the versions of both packages and the plotting libraries `matplotlib` and `numpy`, with installation steps for missing packages. The sandbox table example also needs `pandas`, which you install separately.
 
 ## C and C++ notebooks
 

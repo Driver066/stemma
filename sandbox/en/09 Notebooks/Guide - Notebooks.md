@@ -1,7 +1,7 @@
 `.ipynb` files open as cells that run in a Jupyter kernel or JShell, and are saved as Jupyter writes them.
 
 > [!warning] Python notebooks need ipykernel
-> The kernel runs in the Python chosen under Settings > Run, which needs `ipykernel` (`pip install ipykernel`). The first cell of the sample checks which common libraries you have; the plotting cell needs `matplotlib`, and the table cell `pandas`. Skip the cells whose library is missing.
+> By default the kernel uses the Python selected under Settings > Run, which needs `ipykernel` and `jupyter_client`. The plotting cell uses `matplotlib` and `numpy`, and the table cell uses `pandas`. The first cell checks which libraries you have. Skip any cells that need a missing library.
 
 > [!example] Try it
 > 1. Open `sample.ipynb` and run it cell by cell with Shift+Enter. The first cell lists common libraries with a green ✓ or a red ✗.

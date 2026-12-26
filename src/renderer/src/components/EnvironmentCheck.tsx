@@ -1,6 +1,6 @@
 import { Check, Copy, ExternalLink, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { installGuide, PYTHON_PACKAGES } from '../../../shared/environment'
+import { installGuide } from '../../../shared/environment'
 import type { EnvironmentReport, EnvironmentStatus, GuideStep } from '../../../shared/environment'
 import type { MessageKey } from '../../../shared/i18n'
 import { t, useLocale } from '../i18n'
@@ -87,12 +87,19 @@ function EnvironmentRow({ item, report }: { item: EnvironmentStatus; report: Env
           <span>{name}</span>
           <span className="settings-hint">{t(`envCheck.uses.${item.id}` as MessageKey)}</span>
         </div>
-        <div className="settings-control">
-          <span className="settings-tool" data-found={item.found} title={item.path ?? undefined}>
-            {item.versionError === undefined
-              ? foundText(item)
-              : t('settings.tool.versionFailed', { tool: t(`settings.texTool.${report.texTool}`) })}
-          </span>
+        <div className={item.installedPackages ? 'settings-control env-check-packages' : 'settings-control'}>
+          {item.installedPackages?.map(({ name, version }) => (
+            <span key={name} className="settings-tool" data-found="true" title={item.path ?? undefined}>
+              {t('envCheck.foundVersion', { version: `${name} ${version}` })}
+            </span>
+          ))}
+          {(!item.installedPackages || !item.found) && (
+            <span className="settings-tool" data-found={item.found} title={item.path ?? undefined}>
+              {item.versionError === undefined
+                ? foundText(item)
+                : t('settings.tool.versionFailed', { tool: t(`settings.texTool.${report.texTool}`) })}
+            </span>
+          )}
         </div>
       </div>
       {item.versionError !== undefined && (
@@ -119,9 +126,7 @@ function foundText(item: EnvironmentStatus): string {
   if (item.found) {
     if (item.id === 'clangd') return t('envCheck.foundAt', { path: item.path ?? '' })
     if (!item.version) return t('envCheck.foundAt', { path: item.path ?? '' })
-    // A package's version alone would not say which package it is.
-    const packageName = PYTHON_PACKAGES[item.id]?.[0]
-    return t('envCheck.foundVersion', { version: packageName ? `${packageName} ${item.version}` : item.version })
+    return t('envCheck.foundVersion', { version: item.version })
   }
   return item.missing.length > 0 ? t('envCheck.missingParts', { parts: item.missing.join(', ') }) : t('envCheck.missing')
 }

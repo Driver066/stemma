@@ -3,7 +3,7 @@
 ## 运行
 
 > [!exercise] 一格一格运行 %%key cell-run-next in 示例.ipynb%%
-> 打开 [[示例.ipynb]]，把光标放进第一个代码格，按 Shift+Enter：运行这一格并跳到下一格。第一格用 ✓ 和 ✗ 列出常用的库装了没有。
+> 打开 [[示例.ipynb]]，把光标放进第一个代码格，按 Shift+Enter 运行这一格并跳到下一格。看看 `matplotlib` 和 `numpy` 旁边是 ✓ 还是 ✗。在「帮助 > 检查运行环境…」里找到「Matplotlib 和 NumPy」，查看所选 Python 里这两个包的版本或缺少的包名。
 
 > [!exercise] 运行并留在原地 %%key cell-run in 示例.ipynb%%
 > 光标放进 `x = 21` 那一格，按 Cmd+Enter：运行完光标还在这一格。
