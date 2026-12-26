@@ -2,7 +2,29 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0, 0.14.1, 0.14.2, 0.14.3 and 0.15.0 were published as releases. 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0, 0.14.1, 0.14.2, 0.14.3, 0.15.0 and 0.16.0 were published as releases. 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.16.0 — Word export, paragraph editing and notebook run times
+
+### Writing and sharing
+
+- Choose **File > Export Word document (.docx)…** to hand in a Markdown note. Headings, lists, tables and footnotes stay editable in Word. So do common fractions, roots, subscripts and superscripts. Stemma keeps the LaTeX source of more complex formulas and reports how many images or formulas it left as text.
+- PDF footnotes now appear at the foot of the page that cites them. A note cited twice on the same page appears there once. To keep the notes together, choose **Collect footnotes at the end of the document** under **Text**.
+- In a paragraph that mixes Chinese and English, Stemma checks the grammar of English sentences that start with a capital letter and end in punctuation. Short phrases get spelling checks. It skips quotations, block quotes and reference lists. The word count is the same whether you put spaces between Chinese characters and English words or numbers.
+
+### Revising a draft
+
+- Choose **Paragraph summaries** in Outline to read the first sentence of each paragraph. Click the pencil to write your own summary. It stays on this device and out of your Markdown and exports.
+- Choose **Reorder paragraphs**, select several rows and drag them together. Lists, tables and code blocks move as units. Choose **Apply order** to change the draft. One undo puts everything back.
+- To recover a passage you cut, open **File > File History…**, pick an earlier draft and choose **Restore this change** beside the missing lines. Your other edits stay in place.
+
+### Notebooks, code and appearance
+
+- Each code cell in a notebook shows how long it ran, even if it printed nothing. Hover over the time in the status bar to compare the last successful full run, the sum of the latest cell times and the session total. Closing the tab clears the times and leaves the `.ipynb` file untouched.
+- Turn on **Code navigation** under **Settings > Appearance**. In a wide Python, C, C++ or Java editor, hover over a number on the right to see a nearby function or comment, then click to jump there.
+- If Stemma finds latexmk but cannot read its version, **Show version check output** now shows what went wrong.
+- Try **Christmas** or **New Year 2027**. All eleven themes have light and dark illustrations beside note titles, below sidebar lists and at the end of notes. Title illustrations disappear in narrow panes and focus mode. The ticks in Tracing Paper and Blueprint now stay clear of callouts.
+- Windows and Linux show the application menus in the title bar. Press F10, move with the arrow keys and press Enter to choose a command. Esc closes the menu and returns focus to the page, even if you press it as soon as the menu opens. Look under **…** for menus that do not fit.
 
 ## 0.15.0 — Java, C and C++ notebooks, and 16 new virtual labs
 
