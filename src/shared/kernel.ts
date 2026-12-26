@@ -53,6 +53,12 @@ export interface KernelStart {
   python?: string
 }
 
+/** The effective Python and its C/C++ kernels. A failed query differs from an empty list. */
+export interface NativeKernelStatus {
+  path: string | null
+  kernels: string[] | null
+}
+
 /** A Jupyter kernel spec installed on the computer. */
 export interface KernelSpecInfo {
   name: string

@@ -20,7 +20,7 @@ import type { FunctionEntry } from './functions'
 import type { Entry as DictionaryEntry } from './dictionary/wordnet'
 import type { DocsEvent, DocsHit, DocsId, DocsLanguage, DocsSource, PackageDoc } from './docs'
 import type { ServerLanguage, ServerStatus } from './languageServer'
-import type { KernelEvent, KernelSpecInfo, KernelStart } from './kernel'
+import type { KernelEvent, KernelSpecInfo, KernelStart, NativeKernelStatus } from './kernel'
 import type { RunEvent, RunLanguage, RunRequest, RunTools, ToolChoice } from './run'
 import type { SampleEvent, SampleRequest, SampleSet, StoredSamples } from './samples'
 import type { TexEvent, TexToolInfo } from './latex'
@@ -542,6 +542,7 @@ export interface StemmaApi {
     stop(session: string): Promise<void>
     /** The Jupyter kernel specs installed, as the Python in the settings sees them. */
     specs(): Promise<KernelSpecInfo[]>
+    nativeStatus(): Promise<NativeKernelStatus>
     onEvent(listener: (event: KernelEvent) => void): () => void
   }
   tex: {
@@ -911,6 +912,7 @@ export const IPC = {
   kernelRestart: 'kernel:restart',
   kernelStop: 'kernel:stop',
   kernelSpecs: 'kernel:specs',
+  kernelNativeStatus: 'kernel:nativeStatus',
   kernelEvent: 'kernel:event',
   formulasScan: 'formulas:scan',
   formulasSymbolic: 'formulas:symbolic',

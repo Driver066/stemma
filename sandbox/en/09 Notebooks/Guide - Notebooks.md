@@ -40,7 +40,9 @@ Add a code cell with `System.out.println(twice(value));`. Place the cursor on `p
 
 ## C and C++ kernels
 
-Use Help → Check Environment to find the available standards. Try a new notebook with **C++20**, then open the scratchpad and select **C17** there. Each keeps its own variables. Change the C++ standard by choosing another kernel. Running a source file continues to use its compiler settings.
+In Settings → Run, look under **Python for C/C++ kernels** for the detected kernels. If none appear, you can still read the saved outputs in the two examples below. To run them, follow the installation steps in Help → Check Environment, select the Python in that environment and click **Refresh**.
+
+Try a new notebook with **C++20**, then open the scratchpad and select **C17** there. Each keeps its own variables. Change the C++ standard by choosing another kernel. Running a source file continues to use its compiler settings.
 
 With clangd installed, enter `#include <vector>` and `std::vector<int> values;` on separate lines of a C++ cell. In the next cell type `values.pu` and press Ctrl+Space to find `push_back`. You can complete a name before running the cell that defines it.
 
