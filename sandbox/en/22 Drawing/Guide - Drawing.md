@@ -2,7 +2,7 @@ The drawing board is Excalidraw, built in: a hand-drawn style whiteboard, handy 
 
 > [!example] Opening a drawing and changing it
 > 1. Click [[Free body.excalidraw]] in the file tree: it opens as a drawing board in a tab.
-> 2. Press R (rectangle), O (ellipse), A (arrow), T (text) or P (pen), or use the toolbar at the top, and drag on an empty spot to draw; V or 1 goes back to selecting.
+> 2. Read the shortcut in the corner of a tool. Press A for an arrow, press A again to change its type and drag across an empty spot. Press V or 1 to select. Hover over a tool to see its number key too.
 > 3. No need to save: each change is saved to the file a moment later. Cmd/Ctrl+Z undoes, holding Space and dragging moves the board, Cmd/Ctrl and the scroll wheel zoom.
 > 4. Right-click in the file tree, choose New Drawing, type a name and press Enter: a new `.excalidraw` drawing is made and opened.
 
@@ -19,13 +19,13 @@ The drawing board is Excalidraw, built in: a hand-drawn style whiteboard, handy 
 
 > [!example] Formulas on a board
 > 1. Open [[Falling body (Obsidian).excalidraw.md]]: the two formulas on the right are LaTeX as Obsidian's Excalidraw plugin keeps it (the `$$…$$` under `## Embedded Files` in the file), set as pictures.
-> 2. Click the Σ button at the top right of the board, write `F = ma`, watch the preview below, and press Cmd/Ctrl+Enter (or click Add): the formula goes in the middle of the board, to move and scale.
-> 3. Select a formula and click Σ: the box holds its LaTeX. Change it and click Change: the formula is replaced where it is, at the same scale.
+> 2. Click the Σ button on the toolbar, write `F = ma`, watch the preview below, and press Cmd/Ctrl+Enter (or click Add): the formula goes in the middle of the board, to move and scale.
+> 3. Select a formula and click Σ: the box holds its LaTeX. Change it and click Change: the formula is replaced in place. If the preview shows an error, fix it or press Esc to cancel. To fix a stretched formula on an older board, leave the text unchanged and click Restore proportions.
 > 4. A formula added to an Obsidian drawing is kept as the plugin keeps formulas, `$$…$$`, so it is a formula in Obsidian too; on an `.excalidraw` board it is kept as a picture with its LaTeX in the element, to change later. Formulas show where a note embeds the board, and in its PDF.
 
 > [!example] Dark look, link previews and PDF
 > 1. Switch to the dark theme in the settings: the board and the pictures in notes turn to their dark colors, as Excalidraw's own dark look does.
-> 2. Open [[Free body.excalidraw]] and click the sun button at the top right of the board: only this board goes back to light, on white paper, while the app stays dark; click it again (the moon) to make it dark. To have every board open light in the dark theme, turn on Settings > Appearance > Light drawing boards in the dark look.
+> 2. Open [[Free body.excalidraw]] and click the sun button on the toolbar: only this board goes back to light, on white paper, while the app stays dark; click it again (the moon) to make it dark. To have every board open light in the dark theme, turn on Settings > Appearance > Light drawing boards in the dark look.
 > 3. In [[Drawing practice]], hold Cmd/Ctrl and point at the `[[Free body.excalidraw]]` link on its "Link preview" line: the preview shows the whole picture.
 > 4. Export [[Drawing practice]] to PDF (File > Export to PDF): the pictures are in the PDF, in their light colors for paper.
 

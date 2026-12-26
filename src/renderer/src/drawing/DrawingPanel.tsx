@@ -2,7 +2,7 @@ import { alerts } from '../notifications'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useEffect, useRef, useState } from 'react'
-import { embeddedFormula, formulaEntry, writeDrawing } from '../../../shared/drawing'
+import { drawingFileIds, embeddedFormula, formulaEntry, writeDrawing } from '../../../shared/drawing'
 import type { DrawingDocument, DrawingScene, EmbeddedFile } from '../../../shared/drawing'
 import { pastedImageName, wikiTargetFor } from '../../../shared/links'
 import { baseName } from '../../../shared/paths'
@@ -95,11 +95,11 @@ export function DrawingPanel({ params, api }: Props) {
   const savePictures = async (target: string, kind: DrawingDocument, drawn: DrawingScene): Promise<EmbeddedFile[]> => {
     if (kind.kind !== 'obsidian' || !kind.obsidian) return []
     const known = new Set(kind.obsidian.embedded.map((file) => file.id))
-    const pictures = drawn.elements.filter((element) => element.type === 'image' && element.isDeleted !== true)
-    const used = new Set(pictures.map((element) => String(element.fileId)))
+    const used = drawingFileIds(drawn)
     // A formula is named by its LaTeX, as the plugin keeps formulas, and set again when read.
     const formulas = new Map<string, string>()
-    for (const element of pictures) {
+    for (const element of drawn.elements) {
+      if (element.type !== 'image' || element.isDeleted === true) continue
       const latex = (element.customData as { latex?: unknown } | undefined)?.latex
       if (typeof latex === 'string') formulas.set(String(element.fileId), latex)
     }
@@ -114,10 +114,10 @@ export function DrawingPanel({ params, api }: Props) {
       const extension = EXTENSIONS[file.mimeType] ?? 'png'
       const [saved] = await saveAttachments([{ name: pastedImageName(new Date(), extension), data: bytesOf(file.dataURL) }], target)
       if (!saved) throw new Error(t('drawing.cannotSavePicture'))
-      added.push({ id, written: `[[${wikiTargetFor(saved.path, workspaceFiles())}]]` })
+      // Remember attachments so they are only written once. New formulas
+      // come from the live elements on each save, including undo and redo.
+      kind.obsidian.embedded.push({ id, written: `[[${wikiTargetFor(saved.path, workspaceFiles())}]]` })
     }
-    // Named from now on, and not saved again.
-    kind.obsidian.embedded = [...kind.obsidian.embedded, ...added]
     return added
   }
 
@@ -127,8 +127,8 @@ export function DrawingPanel({ params, api }: Props) {
     if (!kind || !drawn) return
     const target = pathNow()
     try {
-      await savePictures(target, kind, drawn)
-      const next = writeDrawing(kind, drawn)
+      const formulas = await savePictures(target, kind, drawn)
+      const next = writeDrawing(kind, drawn, formulas)
       // Saved, unless more was drawn meanwhile, which a later save takes.
       const saved = (): void => {
         failed.current = false

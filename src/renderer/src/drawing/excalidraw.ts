@@ -1,5 +1,5 @@
 import { FILE_SCHEME, workspaceFileUrl } from '../../../shared/api'
-import { embeddedFormula, embeddedTarget, parseDrawing } from '../../../shared/drawing'
+import { drawingFileIds, embeddedFormula, embeddedTarget, parseDrawing } from '../../../shared/drawing'
 import type { DrawingDocument, DrawingImage, DrawingScene } from '../../../shared/drawing'
 import { resolveWikiTarget } from '../../../shared/links'
 import { workspaceFiles } from '../links/fileIndex'
@@ -56,7 +56,8 @@ export function mimeTypeOf(path: string): string | null {
  * shows its place empty.
  */
 async function withEmbeddedFiles(path: string, document: DrawingDocument): Promise<DrawingScene> {
-  const embedded = document.obsidian?.embedded ?? []
+  const used = drawingFileIds(document.scene)
+  const embedded = document.obsidian?.embedded.filter(({ id }) => used.has(id)) ?? []
   if (embedded.length === 0) return document.scene
   // Asked for directly while the index is not filled yet, as when tabs come back at startup.
   const known = workspaceFiles()

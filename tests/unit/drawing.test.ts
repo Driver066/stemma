@@ -189,6 +189,22 @@ describe('Obsidian’s .excalidraw.md', () => {
 })
 
 describe('formulas on Obsidian drawings', () => {
+  it('retires an original formula only after the last copy changes, preserving undo and unrelated entries', () => {
+    const first = { ...picture, fileId: 'f2' }
+    const second = { ...first, id: 'copy' }
+    const text = obsidian(sceneJson([first, second])).replace('## Embedded Files', '## Embedded Files\nother: $$x$$')
+    const document = parseDrawing('a.excalidraw.md', text)
+    const edited = { ...first, fileId: 'f3' }
+    const save = (elements: typeof first[]) => {
+      const added = elements.some((item) => item.fileId === 'f3') ? [{ id: 'f3', written: formulaEntry('y') }] : []
+      const saved = writeDrawing(document, { ...document.scene, elements }, added)
+      return parseDrawing('a.excalidraw.md', saved).obsidian!.embedded.map(({ id }) => id)
+    }
+    expect(save([edited, second])).toEqual(['other', 'f1', 'f2', 'f3'])
+    expect(save([edited, { ...second, isDeleted: true }])).toEqual(['other', 'f1', 'f3'])
+    expect(save([first, second])).toEqual(['other', 'f1', 'f2'])
+  })
+
   it('reads the LaTeX of a formula entry, and writes one as the plugin does', () => {
     expect(embeddedFormula('$$\\int_0^1 x\\,dx$$')).toBe('\\int_0^1 x\\,dx')
     expect(embeddedFormula(' $E = mc^2$ ')).toBe('E = mc^2')

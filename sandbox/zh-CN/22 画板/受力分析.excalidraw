@@ -328,7 +328,7 @@
     {
       "id": "friction",
       "type": "arrow",
-      "x": 320,
+      "x": 230,
       "y": 290,
       "width": 90,
       "height": 0,
@@ -359,7 +359,7 @@
           0
         ],
         [
-          90,
+          -90,
           0
         ]
       ],
@@ -374,8 +374,8 @@
     {
       "id": "frictionLabel",
       "type": "text",
-      "x": 360,
-      "y": 256,
+      "x": 70,
+      "y": 262,
       "width": 77.93994140625,
       "height": 25,
       "angle": 0,
@@ -434,8 +434,8 @@
       "updated": 1797113925130,
       "link": null,
       "locked": false,
-      "text": "水平面上的木块",
-      "originalText": "水平面上的木块",
+      "text": "向右滑动的木块",
+      "originalText": "向右滑动的木块",
       "fontSize": 28,
       "fontFamily": 5,
       "textAlign": "left",

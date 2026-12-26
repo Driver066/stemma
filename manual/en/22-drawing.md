@@ -11,19 +11,20 @@ Stemma has Excalidraw built in: a whiteboard with a hand-drawn look, for free-bo
 
 ## Drawing on the board
 
-- The toolbar at the top has the tools, each with a key: V or 1 select, R rectangle, D diamond, O ellipse, A arrow, L line, P pen, T text, 9 picture, E eraser. Double-click the board to write text where you click.
+- Each drawing tool shows its shortcut in the corner. Hover for the alternative number key. For example, A or 5 selects the arrow. Drag for a straight arrow, click to add points, or press A again to change the arrow type. Press V or 1 to select, or double-click an empty spot to write. Tools wrap onto another row in narrow splits and the scratchpad.
+- The other shortcuts are R for a rectangle, D for a diamond, O for an ellipse, L for a line, P for the pen, T for text, 9 for a picture and E for the eraser.
 - Hold Space and drag, or drag with the middle button, to move the board; Cmd/Ctrl and the scroll wheel zoom. Cmd/Ctrl+Z undoes, Cmd/Ctrl+Shift+Z redoes.
-- Pictures can be pasted or dropped onto the board. The menu at the top left exports the drawing as a PNG or SVG picture and changes the board's background. The book at the top right is Excalidraw's library of ready-made shapes.
+- Pictures can be pasted or dropped onto the board. The ☰ menu exports the drawing as a PNG or SVG picture and changes the board's background. The book icon is Excalidraw's library of ready-made shapes.
 - An element can carry a link. A link to a note, written as Obsidian writes it, `[[Newton's laws]]`, opens the note in Stemma.
 
 ## In notes
 
 - `![[name.excalidraw]]` (or `![](name.excalidraw)`) shows the drawing as a picture where it is written, as a picture file would. `![[name.excalidraw|400]]` keeps it 400 pixels wide.
-- Point at the picture and click **Edit** to open the drawing beside the note. The picture in the note changes as soon as the drawing is saved.
+- Point at the picture and click **Edit** to open the drawing beside the note. If the drawing is larger than its pane, the board zooms out on opening so you can see the whole drawing. This leaves the shapes at their original size. The picture in the note changes as soon as the drawing is saved.
 - To embed a drawing by dragging it from the file tree into a note, turn off **Drag files to open tabs and splits** under Settings > General > Files and links.
 - Holding Cmd/Ctrl over a link to a drawing [previews](05-links.md) the whole picture.
 - In the dark theme the board and the pictures in notes take Excalidraw's dark colors. A [PDF](15-pdf.md) of the note has the pictures in their light colors, for paper.
-- The sun and moon button at the top right of a board switches that board alone to light (white paper) or dark, so that you need not turn the whole app light for a white board. The scratchpad's board has it too. The switch holds for that tab and goes back to the default when the theme changes. To have every board open light in the dark theme, turn on Settings > Appearance > Light drawing boards in the dark look.
+- The sun and moon button on the toolbar switches that board alone to light (white paper) or dark, so that you need not turn the whole app light for a white board. The scratchpad's board has it too. The switch holds for that tab and goes back to the default when the theme changes. To have every board open light in the dark theme, turn on Settings > Appearance > Light drawing boards in the dark look.
 
 ## Obsidian's drawings
 
@@ -35,8 +36,9 @@ Drawings made with Obsidian's Excalidraw plugin are notes named `name.excalidraw
 
 ## Formulas on a board
 
-- The Σ button at the top right of the board opens a box for a formula: write LaTeX (as between `$$` and `$$`; [your own commands](03-math.md#your-own-commands) work too), see it typeset below as you type, and press Cmd/Ctrl+Enter or click Add to put it in the middle of the board. A formula is a picture, to move, scale and turn.
-- Select a formula and click Σ: the box holds its LaTeX. Change it and click Change: the formula is replaced where it is, at the same scale.
+- The Σ button on the toolbar opens a box for a formula: write LaTeX (as between `$$` and `$$`; [your own commands](03-math.md#your-own-commands) work too), see it typeset below as you type, and press Cmd/Ctrl+Enter or click Add to put it in the middle of the board. A formula is a picture, to move, scale and turn.
+- Select a formula and click Σ: the box holds its LaTeX. Edit it and click **Change** to replace it in place. The preview uses the same MathJax picture as the board. If an error appears below the input, correct it or press Esc to cancel. The original formula stays in place until you submit a valid one.
+- If an old formula looks stretched, select it, click Σ, leave the text unchanged and click **Restore proportions**. This adjusts the width while keeping the height. The option appears only for uncropped formulas whose proportions are off.
 - Formulas are set as vector pictures by MathJax, as Obsidian's Excalidraw plugin sets them. The formulas of an Obsidian drawing (`$$…$$` under Embedded Files) show, and a formula you add to an Obsidian drawing is kept the same way, so it is still a formula to change in Obsidian. On an `.excalidraw` board a formula is kept as a picture with its LaTeX in the element.
 - Boards embedded in notes, link previews and PDFs have the formulas. On a dark board, formulas turn light with it.
 
