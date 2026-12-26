@@ -72,6 +72,30 @@ test('keeps the block handle clear of line numbers with and without a side margi
   }
 })
 
+test('keeps the handle inside the editor when a callout title scrolls behind the tabs', async () => {
+  await open('# Title\n\n> [!warning] Warning\n> First line\n> Second line\n> Last line\n\n' + 'Text.\n\n'.repeat(40))
+  const scroller = panel().locator('.cm-scroller')
+  const title = panel().locator('.cm-callout-title')
+  await expect(title).toBeVisible()
+  await page.evaluate(async () => { await document.fonts.ready })
+  const viewport = (await scroller.boundingBox())!
+  const header = (await title.boundingBox())!
+  await scroller.evaluate((el, dy) => { el.scrollTop += dy }, header.y + header.height - viewport.y + 2)
+  await expect(title).not.toBeInViewport()
+  const headingPath = panel().locator('.cm-heading-path')
+  await expect(headingPath).toBeVisible()
+  await panel().locator('.cm-line', { hasText: 'Second line' }).hover()
+  await expect(handle()).toBeVisible()
+  const grip = (await handle().boundingBox())!
+  const bar = (await headingPath.boundingBox())!
+  expect(grip.y).toBeGreaterThanOrEqual(bar.y + bar.height)
+  await handle().hover()
+  await page.mouse.down()
+  await expect(panel().locator('.cm-block-dragging')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+})
+
 test('drags a paragraph to another place, and an item within its list', async () => {
   await open('# Title\n\nFirst paragraph.\n\nSecond paragraph.\n\n1. one\n2. two\n3. three\n\nEnd\n')
   await panel().getByText('End', { exact: true }).click()

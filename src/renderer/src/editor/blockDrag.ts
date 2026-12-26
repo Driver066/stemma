@@ -123,6 +123,7 @@ function placesFor(view: EditorView, block: MovedBlock): Place[] {
   return places.sort((a, b) => a.top - b.top || a.indent - b.indent)
 }
 
+const HANDLE_HEIGHT = 20
 const GRIP =
   '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">' +
   [4, 8, 12].map((y) => `<circle cx="6" cy="${y}" r="1.2"/><circle cx="10" cy="${y}" r="1.2"/>`).join('') +
@@ -175,13 +176,27 @@ class BlockDrag {
     const { view } = this
     const content = view.contentDOM.getBoundingClientRect()
     if (!this.enabled || clientY < content.top || clientY > content.bottom || clientX > content.right) return this.hide()
+    // The heading path overlays the top of the scroller when visible.
+    const viewport = view.scrollDOM.getBoundingClientRect()
+    const path = view.dom.querySelector(':scope > .cm-heading-path:not([hidden])')
+    const visibleTop = Math.max(viewport.top, path?.getBoundingClientRect().bottom ?? viewport.top)
+    if (clientY < visibleTop || clientY > viewport.bottom) return this.hide()
     const pos = view.posAtCoords({ x: Math.max(content.left + 30, Math.min(clientX, content.right - 4)), y: clientY }, false)
     const hovered = blockAt(view.state, pos)
     if (!hovered) return this.hide()
-    this.hovered = hovered
-    const editor = view.dom.getBoundingClientRect()
     const line = view.lineBlockAt(hovered.from)
     const lineHeight = Math.min(line.height, view.defaultLineHeight)
+    // The handle lives outside the scroller. Keep it beside the visible
+    // part of a tall block, without covering the tabs or the next block.
+    const docTop = view.documentTop
+    const top = Math.max(visibleTop, docTop + line.top + (lineHeight - HANDLE_HEIGHT) / 2)
+    if (top + HANDLE_HEIGHT > viewport.bottom) return this.hide()
+    if (docTop + line.top < visibleTop) {
+      const last = view.state.doc.line(hovered.block.last + 1)
+      if (docTop + view.lineBlockAt(last.from).bottom < top + HANDLE_HEIGHT) return this.hide()
+    }
+    this.hovered = hovered
+    const editor = view.dom.getBoundingClientRect()
     // The line numbers sit immediately before the text column. Keep the
     // handle outside both, or in the line's padding when the margin is narrow.
     const gutter = view.contentDOM.previousElementSibling
@@ -191,7 +206,7 @@ class BlockDrag {
       const marker = view.coordsAtPos(hovered.from + hovered.block.indent)
       if (marker) left = marker.left - 20
     }
-    this.handle.style.top = `${view.documentTop + line.top + (lineHeight - 20) / 2 - editor.top}px`
+    this.handle.style.top = `${top - editor.top}px`
     this.handle.style.left = `${left - editor.left}px`
     this.handle.classList.add('cm-block-handle-shown')
   }
@@ -329,7 +344,7 @@ export const blockDrag = [
       position: 'absolute',
       zIndex: '5',
       width: '18px',
-      height: '20px',
+      height: `${HANDLE_HEIGHT}px`,
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
