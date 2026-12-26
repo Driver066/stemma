@@ -37,7 +37,7 @@ import {
 import type { FocusUnit, LanguageChoice, LinkPreview, MotionChoice, NoteWidth, PythonFormatter, Settings, TabWidth, ThemeChoice, TimerGarden } from '../../../shared/settings'
 import { HISTORY_KINDS } from '../../../shared/historyKinds'
 import type { HistoryKind } from '../../../shared/historyKinds'
-import { mainKeys, showKeys } from '../../../shared/shortcuts'
+import { acceleratorKeys, mainKeys, showKeys } from '../../../shared/shortcuts'
 import { settingMatches } from '../../../shared/settingsSearch'
 import { searchTerms, termRanges } from '../../../shared/searchTerms'
 import { t, useLocale } from '../i18n'
@@ -410,12 +410,6 @@ function GeneralSettings() {
       <EnvironmentCheck />
     </>
   )
-}
-
-/** An accelerator as keys of the shortcut table, to show it as the platform writes keys. */
-function acceleratorKeys(accelerator: string): string[] {
-  const names: Record<string, string> = { CommandOrControl: 'Mod', CmdOrCtrl: 'Mod', Command: 'Mod', Cmd: 'Mod', Control: 'Ctrl', Option: 'Alt' }
-  return accelerator.split('+').map((part) => names[part] ?? part)
 }
 
 /** The key of a key press as an accelerator writes it, or null for a modifier alone or a key it has no name for. */

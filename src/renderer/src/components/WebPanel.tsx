@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { Globe, Star, Volume2, X } from 'lucide-react'
 import { toAddress } from '../../../shared/browser'
 import { recordEvent } from '../exercises/facts'
+import { PanelHeader } from '../panels/PanelHeader'
 import { t, useLocale } from '../i18n'
 import { useSettings } from '../settings'
 import { SUGGESTED_SITES } from '../../../shared/webPanel'
@@ -37,7 +38,12 @@ export function WebPanelSlot({ active }: { active: boolean }) {
     const element = ref.current
     return () => setWebSlot(null, false, element)
   }, [])
-  return <div ref={ref} className="web-slot" />
+  return (
+    <>
+      <PanelHeader title={t('web.title')} help={t('web.hint')} />
+      <div ref={ref} className="web-slot" />
+    </>
+  )
 }
 
 /** The tab's mark while the page plays sound. */
@@ -213,7 +219,6 @@ function WebStart({ onOpen }: { onOpen(url: string): void }) {
           onChange={(event) => setAddress(event.target.value)}
         />
       </form>
-      <p className="muted web-start-hint">{t('web.hint')}</p>
       {kept.length > 0 && (
         <section className="web-start-section">
           <h3 className="web-start-heading">

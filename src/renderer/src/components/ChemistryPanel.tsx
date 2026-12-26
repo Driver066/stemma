@@ -8,6 +8,7 @@ import { mainKeys, showKeys } from '../../../shared/shortcuts'
 import { ColorMode, Legend, PeriodicGrid } from '../chemistry/PeriodicGrid'
 import { TableDetails } from '../chemistry/TableDetails'
 import { nameOf, useTable, useTableKeys } from '../chemistry/tableContext'
+import { PanelHeader } from '../panels/PanelHeader'
 import { t, useLocale } from '../i18n'
 import '../chemistry/periodic.css'
 
@@ -108,13 +109,14 @@ export function ChemistryPanel({ onOpenTable }: { onOpenTable(): void }) {
   const onKeyDown = useTableKeys()
   return (
     <section className="chemistry-panel" aria-label={t('chem.title')} onKeyDown={onKeyDown}>
-      {!sideDetails && <>
-        <div className="chem-header">
-          <strong>{t('chem.title')}</strong>
-          <button type="button" className="chem-link" onClick={onOpenTable}>
-            {t('chem.openTable')}<ArrowUpRight size={14} />
+      <PanelHeader title={t('chem.title')} help={t('chem.help') + '\n' + t('chem.trySearch')}>
+        {!sideDetails && (
+          <button type="button" className="chem-link" onClick={onOpenTable} title={t('chem.openTable')} aria-label={t('chem.openTable')}>
+            <span>{t('chem.openTable')}</span><ArrowUpRight size={14} />
           </button>
-        </div>
+        )}
+      </PanelHeader>
+      {!sideDetails && <>
         <SearchBox full={false} />
         {!state.query.trim() && (
           <div className="chem-common">

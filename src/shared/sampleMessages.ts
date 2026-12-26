@@ -1,4 +1,6 @@
 export const samplesEn = {
+  'samples.noFile': 'No source file selected.',
+  'samples.none': 'No samples yet.',
   'samples.title': 'Samples',
   'samples.console': 'Console',
   'samples.missing': 'Missing file',
@@ -75,6 +77,8 @@ export const samplesEn = {
 }
 
 export const samplesZh: typeof samplesEn = {
+  'samples.noFile': '尚未选择源文件。',
+  'samples.none': '还没有样例。',
   'samples.title': '样例',
   'samples.console': '控制台',
   'samples.missing': '缺少文件',

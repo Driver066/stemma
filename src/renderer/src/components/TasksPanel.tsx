@@ -5,6 +5,9 @@ import type { ContextMenuItem } from '../../../shared/api'
 import { INBOX, addDays, dayOf, daysFrom, doneTasks, dueCount, isDay, openTasks, parseCapture } from '../../../shared/tasks'
 import type { Task, TaskGroup, TaskState } from '../../../shared/tasks'
 import type { MessageKey } from '../../../shared/i18n'
+import { acceleratorKeys, showKeys } from '../../../shared/shortcuts'
+import { PanelEmpty, PanelHeader } from '../panels/PanelHeader'
+import { useSettings } from '../settings'
 import { t, useLocale } from '../i18n'
 import { motionLevel } from '../motion'
 import { newId, taskAct, useTaskState } from '../tasks/store'
@@ -174,6 +177,10 @@ interface TasksPanelProps {
 
 export function TasksPanel({ active }: TasksPanelProps) {
   useLocale()
+  const { quickCapture, quickCaptureKey } = useSettings()
+  const capture = quickCapture
+    ? t('tasks.captureHelp', { key: showKeys(acceleratorKeys(quickCaptureKey), window.stemma.platform) })
+    : t('tasks.captureOff')
   const state = useTaskState()
   const today = useToday()
   const [folded, toggleFolded] = useSavedSet(FOLDED_KEY)
@@ -205,12 +212,11 @@ export function TasksPanel({ active }: TasksPanelProps) {
 
   return (
     <section className="tasks-panel" aria-label={t('tasks.title')}>
-      <div className="formula-header">
-        <span>{t('tasks.title')}</span>
+      <PanelHeader title={t('tasks.title')} help={t('tasks.help') + '\n\n' + capture}>
         <button type="button" className="icon-button tasks-header-button" title={t('tasks.newGroup')} aria-label={t('tasks.newGroup')} onClick={() => setNewGroup(true)}>
           <FolderPlus size={14} />
         </button>
-      </div>
+      </PanelHeader>
       <form className="tasks-add" onSubmit={onSubmit}>
         <Plus size={14} aria-hidden="true" />
         <input
@@ -261,13 +267,7 @@ export function TasksPanel({ active }: TasksPanelProps) {
         )}
       </div>
       {state.tasks.length === 0 && state.groups.length === 1 && (
-        <div className="tasks-empty">
-          <svg viewBox="0 0 48 48" aria-hidden="true">
-            <circle cx="24" cy="24" r="17" />
-            <path d="M16.5 24.5l5 5 10-11" />
-          </svg>
-          <p>{t('tasks.empty')}</p>
-        </div>
+        <PanelEmpty>{t('tasks.empty')}</PanelEmpty>
       )}
     </section>
   )

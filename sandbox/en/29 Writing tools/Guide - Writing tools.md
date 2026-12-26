@@ -2,7 +2,9 @@ Three things for writing essays and papers in English: the dictionary and synony
 
 ## Try another order
 
-Open [[Essay sample]]. In Outline, choose Paragraph summaries. Rename one summary “Explain why” and click it to jump to the text. Open Reorder paragraphs, select two nonadjacent paragraphs and drag them together. Apply the order, undo once and check the sequence and summary.
+Open [[Paragraph sample]] and choose Paragraph summaries at the top of Outline. Match `h1`, `h2` and `h3` to the headings in the note. Click “Time · Distance” to jump to the table. Check the second task and watch the progress and summary change. Which of the two Java blocks prints the result?
+
+Open [[Essay sample]]. Use the pencil to rename one summary “Explain why” and click it to jump to the text. Open Reorder paragraphs, select two nonadjacent paragraphs and drag them together. Apply the order, undo once and check the sequence and summary.
 
 ## Dictionary and synonyms
 

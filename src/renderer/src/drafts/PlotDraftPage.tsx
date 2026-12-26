@@ -61,6 +61,7 @@ const fences: Extension = [
 
 const PlotDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function PlotDraftPage({ activePath }, ref) {
   useLocale()
+  const placeholder = t('drafts.plot.placeholder')
   const { mathSnippets: snippetsOn, codeCompletion } = useSettings()
   const typing = useRef(new Compartment()).current
   const host = useRef<HTMLDivElement>(null)
@@ -125,11 +126,14 @@ const PlotDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function PlotD
   useEffect(() => {
     view.current?.dispatch({
       effects: typing.reconfigure([
+        // The hidden plot fences keep the document nonempty, so the usual
+        // CodeMirror placeholder cannot tell when the input line is blank.
+        EditorView.contentAttributes.of({ 'aria-placeholder': placeholder }),
         snippetsOn ? mathSnippets(() => getActiveSnippets().compiled, getSettings) : insertionStops(),
         codeCompletion ? mathTypingCompletion() : []
       ])
     })
-  }, [typing, snippetsOn, codeCompletion])
+  }, [typing, snippetsOn, codeCompletion, placeholder])
 
   /** Puts the plot block into the note in front, at the cursor. */
   const insertIntoNote = (): void => {
@@ -158,8 +162,7 @@ const PlotDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function PlotD
           {t('drafts.plot.insert')}
         </button>
       </div>
-      {empty && <p className="draft-plot-hint muted">{t('drafts.plot.hint')}</p>}
-      <div className="draft-plot-editor" ref={host} />
+      <div className="draft-plot-editor" data-empty={empty || undefined} ref={host} />
     </div>
   )
 })

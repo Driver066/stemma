@@ -1,3 +1,4 @@
+import { NotebookPen } from 'lucide-react'
 import { Compartment, EditorSelection, EditorState } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
@@ -11,6 +12,7 @@ import { languageSupport } from '../editor/languages'
 import { notePath } from '../editor/notePath'
 import { refreshCells } from '../editor/tableCells'
 import { editDocument, registerScratchEditor } from '../editor/registry'
+import { PanelEmpty } from '../panels/PanelHeader'
 import { t, useLocale } from '../i18n'
 import { useSettings } from '../settings'
 import { carryLinks, followDraftFocus, markdownDraft, markdownDraftAppended } from './markdownDraft'
@@ -171,9 +173,11 @@ const MarkdownDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function M
           {t(selected ? 'drafts.markdown.insertSelection' : 'drafts.markdown.insert')}
         </button>
       </div>
-      {empty && <p className="draft-markdown-hint muted">{t('drafts.markdown.hint')}</p>}
       {!ready && <p className="drafts-loading muted">{t('drafts.loading')}</p>}
-      <div className="draft-markdown-editor" ref={host} onContextMenu={openMenu} />
+      <div className="draft-writing">
+        <div className="draft-markdown-editor" ref={host} onContextMenu={openMenu} />
+        {ready && empty && <PanelEmpty icon={NotebookPen}>{t('drafts.markdown.empty')}</PanelEmpty>}
+      </div>
     </div>
   )
 })

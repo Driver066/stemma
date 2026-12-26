@@ -2,7 +2,7 @@ import { showActions } from '../actions'
 import { linkActions } from '../fileActions'
 import { ensureSyntaxTree } from '@codemirror/language'
 import { EditorState, StateEffect } from '@codemirror/state'
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, TextQuote } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileText, TextQuote } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import { recordLink } from '../exercises/facts'
@@ -22,6 +22,7 @@ import { describeError } from '../errors'
 import { createChannel } from '../events'
 import { documentText, editorViewAt, subscribeStatus } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
+import { PanelEmpty, PanelHeader } from '../panels/PanelHeader'
 import { getLocale, t, useLocale } from '../i18n'
 import { fileListChanges, fileVersion, workspaceFiles } from '../links/fileIndex'
 import type { RenderContext } from '../print/renderNote'
@@ -515,8 +516,7 @@ export function LinksPanel({ active, activePath, onOpenFile }: LinksPanelProps) 
 
   return (
     <section className="links-panel" aria-label={t('links.title')}>
-      <div className="formula-header links-header">
-        <span>{t('links.title')}</span>
+      <PanelHeader title={t('links.title')} help={t('links.help')}>
         <span className="links-tools">
           <button
             type="button"
@@ -542,9 +542,9 @@ export function LinksPanel({ active, activePath, onOpenFile }: LinksPanelProps) 
             {foldedAll ? <ChevronsUpDown size={14} /> : <ChevronsDownUp size={14} />}
           </button>
         </span>
-      </div>
+      </PanelHeader>
       {activePath === null ? (
-        <p className="links-empty muted">{t('links.noFile')}</p>
+        <PanelEmpty icon={FileText}>{t('links.noFile')}</PanelEmpty>
       ) : (
         <>
           <div className="formula-controls">

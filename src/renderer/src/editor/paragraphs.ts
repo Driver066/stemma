@@ -1,26 +1,16 @@
 import { ensureSyntaxTree, language } from '@codemirror/language'
 import type { EditorState } from '@codemirror/state'
-import { plainHeading } from '../../../shared/outline'
+import { pairCenterTags, readCenterTag } from '../../../shared/centered'
+import { paragraphPreview } from './paragraphPreview'
+import type { ParagraphPreview } from './paragraphPreview'
 
-export interface Paragraph {
+export interface Paragraph extends ParagraphPreview {
   line: number
   from: number
   to: number
   text: string
-  heading: boolean
-  summary: string
+  nodeName: string
   key: string
-}
-
-/** Keep punctuation and closing quotes. Avoid periods in initials, titles and decimal numbers. */
-export function firstSentence(source: string): string {
-  const text = plainHeading(source.replace(/\[\^[^\]]+\](?!:)/g, '').replace(/\s+/g, ' '))
-  for (const match of text.matchAll(/[。！？!?]+[”’」』"')）]*|\.+[”’"')]*(?=\s|$)/gu)) {
-    const prefix = text.slice(0, match.index + match[0].length)
-    if (/(?:\b(?:Dr|Mr|Ms|Mrs|Prof|St|e\.g|i\.e|[A-Z])\.)$/i.test(prefix)) continue
-    return prefix
-  }
-  return text
 }
 
 // Keep a short local anchor for a custom summary, never a second copy of the note.
@@ -46,10 +36,10 @@ export function paragraphsOf(state: EditorState): Paragraph[] {
     const id = fingerprint(text)
     const ordinal = counts.get(id) ?? 0
     counts.set(id, ordinal + 1)
-    const heading = /Heading\d$/.test(block.name)
-    const clean = heading ? start.text.replace(/^#+\s+|\s+#+$/g, '') : text.replace(/^\s*(?:>\s*|[-+*]\s+|\d+\.\s+)/gm, '')
-    const summary = firstSentence(clean) || start.text
-    result.push({ line: start.number, from: start.from, to, text, heading, summary, key: id + '.' + ordinal })
+    result.push({
+      line: start.number, from: start.from, to, text, nodeName: block.name, key: id + '.' + ordinal,
+      ...paragraphPreview(doc, block)
+    })
   }
   return result
 }
@@ -88,4 +78,56 @@ export function paragraphEdits(source: string, rows: Paragraph[], order: number[
     }
   })
   return changes.sort((a, b) => a.from - b.from || a.to - b.to)
+}
+
+export type OrderIssue = 'frontMatter' | 'center' | 'boundary' | 'mergeLists'
+
+/** Check the exact edit in memory, before it enters the undo history. Only a list merge is confirmable. */
+export function orderIssue(
+  state: EditorState, rows: Paragraph[], order: number[], changes: ReturnType<typeof paragraphEdits>
+): OrderIssue | null {
+  const tags = rows.flatMap((row, id) => {
+    const tag = row.nodeName === 'CenterTag' && readCenterTag(row.text)
+    return tag ? [{ id, tag, container: '' }] : []
+  })
+  if (tags.length) {
+    const byId = new Map(tags.map((item) => [item.id, item]))
+    const moved = order.flatMap((id) => byId.get(id) ?? [])
+    const pairs = (items: typeof tags): string => pairCenterTags(items).map(([a, b]) => a.id + '-' + b.id).sort().join(',')
+    if (pairs(tags) !== pairs(moved)) return 'center'
+  }
+
+  const doc = state.changes(changes).apply(state.doc)
+  const tree = state.facet(language)?.parser.parse(doc.toString())
+  if (!tree) return 'boundary'
+  let index = 0
+  let merged = false
+  for (let block = tree.topNode.firstChild; block; block = block.nextSibling) {
+    if (block.name === 'FrontMatter') {
+      if (block.to > rows[0].from) return 'frontMatter'
+      continue
+    }
+    const row = rows[order[index++]]
+    if (!row || row.nodeName !== block.name) return 'boundary'
+    const from = doc.lineAt(block.from).from
+    const to = doc.lineAt(block.to).to
+    let end = from + row.text.length
+    if (end > to || doc.sliceString(from, end) !== row.text) return 'boundary'
+    if (end === to) continue
+    // Two lists with the same marker can become a single loose list despite a blank line.
+    if (block.name !== 'BulletList' && block.name !== 'OrderedList') return 'boundary'
+    while (end < to) {
+      const next = rows[order[index++]]
+      if (!next || next.nodeName !== block.name) return 'boundary'
+      let line = doc.lineAt(end).number + 1
+      while (line <= doc.lines && !doc.line(line).text.trim()) line++
+      if (line > doc.lines) return 'boundary'
+      const start = doc.line(line).from
+      end = start + next.text.length
+      if (end > to || doc.sliceString(start, end) !== next.text) return 'boundary'
+      merged = true
+    }
+  }
+  if (index !== rows.length) return 'boundary'
+  return merged ? 'mergeLists' : null
 }

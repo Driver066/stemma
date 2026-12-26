@@ -3,9 +3,11 @@ import { ArrowDown, ArrowUp, GripVertical, ListRestart, Pencil, RotateCcw } from
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { editDocumentInPlace, focusedEditorAt, subscribeStatus } from '../editor/registry'
-import { moveTo, paragraphEdits, paragraphsOf, stepOrder } from '../editor/paragraphs'
-import type { Paragraph } from '../editor/paragraphs'
+import { moveTo, orderIssue, paragraphEdits, paragraphsOf, stepOrder } from '../editor/paragraphs'
+import type { OrderIssue, Paragraph } from '../editor/paragraphs'
 import { t } from '../i18n'
+import { recordEvent } from '../exercises/facts'
+import { paragraphLabel } from './ParagraphLabel'
 
 type Summary = { text: string; index: number; key: string; size: number }
 type Outline = { source: string; rows: Paragraph[]; custom: Map<number, string> }
@@ -102,7 +104,7 @@ export function ParagraphOutline({ path, active, jump }: { path: string; active:
       {error && <p role="alert">{t('paragraphs.storage')}</p>}
       {!rows.length && <p className="outline-empty muted">{t('paragraphs.empty')}</p>}
       {rows.map((row, index) => (
-        <div className="paragraph-row" key={row.key} data-heading={row.heading}>
+        <div className="paragraph-row" key={row.key} data-heading={row.info.kind === 'heading'}>
           <span className="paragraph-number">{index + 1}</span>
           {editing === index ? (
             <form onSubmit={(e) => { e.preventDefault(); update(index, draft) }}>
@@ -122,9 +124,11 @@ export function ParagraphOutline({ path, active, jump }: { path: string; active:
             </form>
           ) : (
             <>
-              <button type="button" className="paragraph-label" title={row.summary} onClick={() => jump(row.line)}>
-                {custom.get(index) ?? row.summary}
-              </button>
+              <button type="button" className="paragraph-label" {...paragraphLabel(row, custom.get(index), index + 1)}
+                onClick={() => {
+                  if (row.info.kind === 'table') recordEvent('outline:paragraph-table')
+                  jump(row.line)
+                }} />
               <button type="button" className="paragraph-pencil" title={t('paragraphs.edit')} aria-label={t('paragraphs.edit')}
                 onClick={() => { setEditing(index); setDraft(custom.get(index) ?? row.summary) }}><Pencil size={12} /></button>
             </>
@@ -146,6 +150,11 @@ function Reorder({ path, outline, stale, close }: { path: string; outline: Outli
   const [selected, setSelected] = useState(new Set<number>())
   const [gap, setGap] = useState<number | null>(null)
   const [failed, setFailed] = useState(false)
+  const [issue, setIssue] = useState<OrderIssue | null>(null)
+  const reorder = (next: number[]): void => {
+    setOrder(next)
+    setIssue(null)
+  }
   const anchor = useRef<number | null>(null)
   const dragging = useRef<Set<number> | null>(null)
   useEffect(() => {
@@ -171,16 +180,24 @@ function Reorder({ path, outline, stale, close }: { path: string; outline: Outli
   const same = (other: number[]): boolean => order.every((id, i) => other[i] === id)
   const apply = (): void => {
     let accepted = false
+    let problem: OrderIssue | null = null
     editDocumentInPlace(path, (state) => {
       if (state.readOnly || state.doc.toString() !== source) return null
+      const changes = paragraphEdits(source, rows, order)
+      const check = orderIssue(state, rows, order, changes)
+      if (check && !(check === 'mergeLists' && issue === 'mergeLists')) {
+        problem = check
+        return null
+      }
       accepted = true
       return {
-        changes: paragraphEdits(source, rows, order),
+        changes,
         annotations: isolateHistory.of('full'),
         userEvent: 'input.reorder'
       }
     })
     if (accepted) close()
+    else if (problem) setIssue(problem)
     else setFailed(true)
   }
   return (
@@ -195,45 +212,52 @@ function Reorder({ path, outline, stale, close }: { path: string; outline: Outli
       <header>
         <strong>{t('paragraphs.reorder')}</strong>
         <span className="muted">{t('paragraphs.count', { count: String(selected.size) })}</span>
-        <button type="button" disabled={same(up)} onClick={() => setOrder(up)}><ArrowUp size={14} />{t('paragraphs.up')}</button>
-        <button type="button" disabled={same(down)} onClick={() => setOrder(down)}><ArrowDown size={14} />{t('paragraphs.down')}</button>
+        <button type="button" disabled={same(up)} onClick={() => reorder(up)}><ArrowUp size={14} />{t('paragraphs.up')}</button>
+        <button type="button" disabled={same(down)} onClick={() => reorder(down)}><ArrowDown size={14} />{t('paragraphs.down')}</button>
       </header>
       <p className="muted">{t('paragraphs.hint')}</p>
       <div className="paragraph-stack">
-        {order.map((id, i) => (
-          <button type="button" key={id} draggable aria-pressed={selected.has(id)} data-heading={rows[id].heading}
-            data-gap={gap === i ? 'before' : gap === order.length && i === order.length - 1 ? 'after' : ''}
-            onClick={(e) => toggle(id, e.shiftKey)}
-            onDragStart={(e) => {
-              dragging.current = selected.has(id) ? selected : new Set([id])
-              setSelected(dragging.current)
-              e.dataTransfer.setData('application/x-stemma-paragraphs', String(id))
-              e.dataTransfer.effectAllowed = 'move'
-            }}
-            onDragOver={(e) => {
-              if (!dragging.current) return
-              e.preventDefault()
-              const rect = e.currentTarget.getBoundingClientRect()
-              setGap(e.clientY > rect.top + rect.height / 2 ? i + 1 : i)
-            }}
-            onDrop={(e) => {
-              e.preventDefault()
-              if (dragging.current && gap !== null) setOrder(moveTo(order, dragging.current, gap))
-              dragging.current = null
-              setGap(null)
-            }}
-            onDragEnd={() => { dragging.current = null; setGap(null) }}>
-            <GripVertical size={14} />
-            <span className="paragraph-number">{id + 1}</span>
-            <span>{custom.get(id) ?? rows[id].summary}</span>
-          </button>
-        ))}
+        {order.map((id, i) => {
+          const { children, ...props } = paragraphLabel(rows[id], custom.get(id), id + 1)
+          return (
+            <button type="button" key={id} draggable aria-pressed={selected.has(id)} {...props}
+              data-gap={gap === i ? 'before' : gap === order.length && i === order.length - 1 ? 'after' : ''}
+              onClick={(e) => toggle(id, e.shiftKey)}
+              onDragStart={(e) => {
+                dragging.current = selected.has(id) ? selected : new Set([id])
+                setSelected(dragging.current)
+                e.dataTransfer.setData('application/x-stemma-paragraphs', String(id))
+                e.dataTransfer.effectAllowed = 'move'
+              }}
+              onDragOver={(e) => {
+                if (!dragging.current) return
+                e.preventDefault()
+                const rect = e.currentTarget.getBoundingClientRect()
+                setGap(e.clientY > rect.top + rect.height / 2 ? i + 1 : i)
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                if (dragging.current && gap !== null) reorder(moveTo(order, dragging.current, gap))
+                dragging.current = null
+                setGap(null)
+              }}
+              onDragEnd={() => { dragging.current = null; setGap(null) }}>
+              <GripVertical size={14} />
+              <span className="paragraph-number">{id + 1}</span>
+              {children}
+            </button>
+          )
+        })}
       </div>
       <footer>
-        {(stale || failed) && <span role="alert">{t('paragraphs.changed')}</span>}
+        {(stale || failed || issue) && <span role="alert">
+          {stale || failed || !issue ? t('paragraphs.changed') : t(`paragraphs.${issue}`)}
+        </span>}
         <button type="button" onClick={close}>{t('dialog.cancel')}</button>
         <button type="button" className="paragraph-apply" onClick={apply}
-          disabled={failed || stale || order.every((id, i) => id === i)}>{t('paragraphs.apply')}</button>
+          disabled={failed || stale || (issue !== null && issue !== 'mergeLists') || order.every((id, i) => id === i)}>
+          {t(issue === 'mergeLists' ? 'paragraphs.confirmMerge' : 'paragraphs.apply')}
+        </button>
       </footer>
     </dialog>
   )

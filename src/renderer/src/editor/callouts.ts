@@ -5,8 +5,8 @@ import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import type { MessageKey } from '../../../shared/i18n'
-import { BUILT_IN_CALLOUTS, CALLOUT_ICONS, QED_KINDS, calloutCssColor, calloutKinds, endsWithQed } from '../../../shared/calloutTypes'
-import type { CalloutColor, CalloutIcon, CalloutKind, CustomCallout } from '../../../shared/calloutTypes'
+import { BUILT_IN_CALLOUTS, CALLOUT_ICONS, QED_KINDS, calloutCssColor, calloutKinds, endsWithQed, parseCallout } from '../../../shared/calloutTypes'
+import type { Callout, CalloutColor, CalloutIcon, CalloutKind, CustomCallout } from '../../../shared/calloutTypes'
 import { t, translate } from '../i18n'
 import { isReading, selectionTouches } from './reading'
 
@@ -68,33 +68,8 @@ const trackViews = ViewPlugin.define((view) => {
   return { destroy: () => views.delete(view) }
 })
 
-export interface Callout {
-  /** The kind as written, in lower case. */
-  kind: string
-  /** The title written after the kind, or '' to use the kind's own name. */
-  title: string
-  /**
-   * `-` if the callout starts folded, `+` if it starts open but can be
-   * folded, and null if it cannot be folded.
-   */
-  fold: '+' | '-' | null
-  /** Where `[!kind]` starts in the line, and where the title starts. */
-  markFrom: number
-  titleFrom: number
-}
-
-/** Reads the first line of a quote as the start of a callout, if it is one. */
-export function parseCallout(line: string): Callout | null {
-  const match = /^([ \t]*>[ \t]?)\[!([^\]|]+)(?:\|[^\]]*)?\]([+-]?)[ \t]*/.exec(line)
-  if (!match) return null
-  return {
-    kind: match[2].trim().toLowerCase(),
-    title: line.slice(match[0].length).trim(),
-    fold: match[3] === '+' || match[3] === '-' ? match[3] : null,
-    markFrom: match[1].length,
-    titleFrom: match[0].length
-  }
-}
+export { parseCallout } from '../../../shared/calloutTypes'
+export type { Callout } from '../../../shared/calloutTypes'
 
 /** The title of a callout that does not give one: the name of its kind. */
 export function defaultTitle(kind: string, translate: (key: MessageKey) => string = t): string {

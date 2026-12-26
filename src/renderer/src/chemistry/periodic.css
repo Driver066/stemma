@@ -56,13 +56,16 @@
   z-index: 1;
 }
 
-.chemistry-panel { padding: 0 12px 14px; }
-.chem-header, .chem-common, .chem-search-box, .chem-choices [role=option] {
+.chemistry-panel { --panel-inset: 12px; padding: 0 var(--panel-inset) 14px; container-type: inline-size; }
+.chem-common, .chem-search-box, .chem-choices [role=option] {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.chem-header { justify-content: space-between; padding: 10px 0; flex-wrap: wrap; }
+.chemistry-panel .chem-empty { padding-block: 0; }
+@container (max-width: 215px) {
+  .panel-header .chem-link > span { display: none; }
+}
 button.chem-link, button.chem-destination { color: var(--accent); padding-inline: 2px; }
 button.chem-link:hover, button.chem-destination:hover { text-decoration: underline; }
 

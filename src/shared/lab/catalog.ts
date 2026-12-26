@@ -28,3 +28,8 @@ export const labKinds = [
   ...names.filter(k => labTitles[k][2] === 'math'),
   ...names.filter(k => labTitles[k][2] !== 'math')
 ]
+
+export function labFence(info: string): Kind | null {
+  const name = /^lab\s+(\w+)$/i.exec(info.trim())?.[1].toLowerCase()
+  return labKinds.find(k => k === name) ?? null
+}

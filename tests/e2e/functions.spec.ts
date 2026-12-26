@@ -226,7 +226,7 @@ test('lists the functions of the file being edited, as they are typed', async ()
   await treeItem('README.md').click()
   await expect(editor('README.md')).toBeVisible()
   await showPanel('functions')
-  await expect(panel()).toContainText('Open a Python, Java, notebook, C or C++ file to list its functions.')
+  await expect(panel().locator('.panel-empty')).toHaveText('No code file selected.')
   await panel().getByRole('combobox', { name: 'Where to look' }).selectOption('folder')
 })
 

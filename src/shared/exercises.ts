@@ -82,6 +82,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'link:web',
   'browser-address',
   'outline:pdf-bookmark',
+  'outline:paragraph-table',
   'functions:pin',
   'chem:compare',
   'chem:electronegativity',
@@ -93,6 +94,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'settings:wenkai-stroke',
   'panels:reset',
   'panels:overflow',
+  'panels:help',
   'format-bar:reset',
   /** The preview of the formula a reference such as `\eqref{…}` names. */
   'equation-preview',
