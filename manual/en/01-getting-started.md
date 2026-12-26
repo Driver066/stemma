@@ -144,5 +144,5 @@ Notes, math, plots and PDF export need nothing else installed. Running code, not
 ## Language and appearance
 
 - Choose the interface language under Settings > General (follow the system, 中文 or English); it changes at once. This manual, the sandbox and the offline documentation follow the interface language.
-- Light, dark or following the system is under Settings > Appearance, with the text size and the note width.
+- With a folder open, click the palette to the left of the gear in the title bar to choose System, Light or Dark and pick a color theme. Settings > Appearance also has the text size and note width.
 - Every setting is in [Settings](19-settings.md), and the keys are in [Keyboard shortcuts](20-shortcuts.md).

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { t, useLocale } from '../i18n'
 import { GearIcon } from './EditorTab'
+import { ThemeSwitcher } from './ThemeSwitcher'
 import { TitleMenu } from './TitleMenu'
 
 interface TitleBarProps {
@@ -95,6 +96,7 @@ export function TitleBar({
         >
           <PanelRight />
         </button>
+        {onOpenSettings && <ThemeSwitcher />}
         <button
           type="button"
           className="icon-button"

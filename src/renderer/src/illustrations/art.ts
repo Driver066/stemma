@@ -1149,13 +1149,17 @@ const landscapes: Record<ColorTheme, (dark: boolean) => string> = {
   'new-year-2027': town
 }
 
+export function landscape(theme: ColorTheme, dark: boolean): string {
+  return svg(
+    'scene',
+    theme === 'christmas' || theme === 'new-year-2027' ? '0 0 220 248' : '0 0 240 208',
+    landscapes[theme](dark)
+  )
+}
+
 export function workspaceDrawings(theme: ColorTheme, dark: boolean): Record<string, string> {
   return {
-    landscape: svg(
-      'scene',
-      theme === 'christmas' || theme === 'new-year-2027' ? '0 0 220 248' : '0 0 240 208',
-      landscapes[theme](dark)
-    ),
+    landscape: landscape(theme, dark),
     chapter: chapterScene(theme, dark),
     endpiece: tailpiece(theme, dark),
     symbol: emblem(theme, dark),

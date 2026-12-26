@@ -1,5 +1,5 @@
 import { colorThemeInfo, type ColorTheme, type Look } from '../../../shared/colorThemes'
-import { emblem, workspaceDrawings } from './art'
+import { emblem, landscape, workspaceDrawings } from './art'
 
 // Standalone SVG images have a separate document, so IDs in gradients don't
 // collide across split panes. Only built-in colors and shapes enter the images.
@@ -27,6 +27,10 @@ function imageFor(theme: ColorTheme, look: Look): (drawing: string) => string {
 
 export function sampleIcon(theme: ColorTheme, look: Look): string {
   return imageFor(theme, look)(emblem(theme, look === 'dark'))
+}
+
+export function sampleLandscape(theme: ColorTheme, look: Look): string {
+  return imageFor(theme, look)(landscape(theme, look === 'dark'))
 }
 
 export function illustrationCss(theme: ColorTheme, look: Look): string {
