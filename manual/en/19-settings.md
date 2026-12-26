@@ -38,10 +38,11 @@ The theme colors the whole app: the sidebars, tabs, code, callouts, the lines of
 
 Headings, callouts, tabs, outline markers, drafts, notebooks and manual chapters follow the theme. The illustration to the right of a note title changes with the theme and the light or dark look. It disappears in narrow panes, when you hide the title, and in focus mode.
 
-Settings > Appearance has three separate switches. Focus mode hides all three. The illustrations stay out of your files and exported PDFs keep their white background.
+You can control the following items separately in Settings > Appearance. Focus mode hides them all. The illustrations stay out of your files and exported PDFs keep their white background.
 
 - **Illustration below files and outline** uses the space left below the list. A long list gets the whole panel.
 - **Note endpiece** adds a small illustration below the last line.
+- **Note corner motion** lets the illustration beside the title move occasionally. Turn it off to keep the picture still without changing other [motion](#motion).
 - **Code navigation** shows nearby functions and comments along the right edge of wide Python, C, C++ and Java editors. Hover over a number to see its label, or click to jump to that line. The button at the top right of the editor also toggles navigation.
 
 **Note colors**, as with Obsidian's Style Settings plugin, change single colors over the theme: the accent, the note title, headings 1 to 6, bold, italics, math, links and highlights. Pick the light or the dark look first: each keeps its own. A color you changed has a Follow the theme button beside it, which gives it back to the theme.
@@ -65,7 +66,9 @@ The width scales with the font size. The default of `0.025 em` adds a 0.4 pixel 
 
 ## Motion
 
-Stemma moves a little when something is done, without moving the text you are writing:
+Click in a note with the title in view and pause for at least four seconds. The Christmas ornaments sway, a firework opens above 2027, or a kitten blinks. In a split, only the focused note moves. Typing, choosing an input method candidate or dragging a selection brings the picture to rest. Depending on the theme, gestures are at least 18 to 36 seconds apart.
+
+Stemma also gives feedback as you work.
 
 - A result written by Shift+Cmd/Ctrl+E (or worked out by SymPy) lights up for a moment, with a small tick after it.
 - A step that [checking](08-checking.md) marked as wrong lights up the same way once you put it right and the mark goes.
@@ -73,7 +76,9 @@ Stemma moves a little when something is done, without moving the text you are wr
 - With Save automatically off, the tab's close button turns into a tick for a moment after Cmd/Ctrl+S.
 - When a pomodoro focus session ends, the timer in the status bar shows "Focus done" with a leaf for a few seconds.
 
-Appearance > Motion has two settings. **Motion**: Follow the system (the default: reduced when the system asks for less motion), Full, Reduced (the marks only change color, nothing sweeps or pops) or Off (no marks, and no specks on the timer's ring). **Pomodoro picture**: the [focus forest](24-timer.md#the-focus-forest), the squares alone, or none.
+In Appearance > Motion, **Motion** defaults to Follow the system. Choose On for full motion. Reduced keeps the color changes, and Off hides the marks and the specks on the timer ring. Both keep note corners still, as does Follow the system when your system asks for less motion.
+
+For **Pomodoro picture**, choose the [focus forest](24-timer.md#the-focus-forest), the squares alone, or none.
 
 ## Searching the settings
 

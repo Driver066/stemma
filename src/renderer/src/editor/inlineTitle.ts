@@ -1,6 +1,7 @@
 import { EditorState, Prec, StateEffect, StateField } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { Decoration, EditorView, keymap, WidgetType } from '@codemirror/view'
+import { observeCorner } from '../illustrations/cornerMotion'
 import { markHan } from './boldHan'
 
 export interface InlineTitleOptions {
@@ -35,6 +36,8 @@ window.addEventListener('pointerdown', () => (pointerDown = true), true)
 window.addEventListener('pointerup', () => (pointerDown = false), true)
 window.addEventListener('pointercancel', () => (pointerDown = false), true)
 
+const cornerObservers = new WeakMap<HTMLElement, () => void>()
+
 class TitleWidget extends WidgetType {
   constructor(
     private readonly title: string,
@@ -60,6 +63,7 @@ class TitleWidget extends WidgetType {
       markHan(field, true)
     }
     revert()
+    cornerObservers.set(block, observeCorner(view.dom, block))
     if (this.readOnly) return block
     field.contentEditable = 'plaintext-only'
     field.spellcheck = false
@@ -90,6 +94,11 @@ class TitleWidget extends WidgetType {
     })
     field.addEventListener('blur', commit)
     return block
+  }
+
+  destroy(dom: HTMLElement): void {
+    cornerObservers.get(dom)?.()
+    cornerObservers.delete(dom)
   }
 
   // Typing and clicking in the title are handled here, not by the editor.

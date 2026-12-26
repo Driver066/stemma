@@ -42,11 +42,13 @@ describe('workspace illustrations', () => {
       darkColorTheme: 'new-year-2027',
       sidebarIllustration: false,
       noteFooter: true,
+      noteCornerMotion: false,
       codeNavigator: false
     }
     expect(normalizeSettings(choices)).toMatchObject(choices)
-    expect(normalizeSettings({ noteFooter: 'off' })).toMatchObject({
+    expect(normalizeSettings({ noteFooter: 'off', noteCornerMotion: 'off' })).toMatchObject({
       sidebarIllustration: true,
+      noteCornerMotion: true,
       noteFooter: true,
       codeNavigator: true
     })
