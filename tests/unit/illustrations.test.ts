@@ -7,6 +7,7 @@ describe('workspace illustrations', () => {
   it('draws independent, self-contained scenes for each theme and look', () => {
     const chapters = new Set<string>()
     const landscapes = new Set<string>()
+    const corners = new Set<string>()
     for (const theme of COLOR_THEMES) {
       for (const look of ['light', 'dark'] as const) {
         const css = illustrationCss(theme, look)
@@ -17,17 +18,20 @@ describe('workspace illustrations', () => {
             decodeURIComponent(svg)
           ])
         )
-        expect(Object.keys(drawings)).toEqual(['landscape', 'chapter', 'endpiece', 'symbol', 'ribbon', 'trail'])
+        expect(Object.keys(drawings)).toEqual(['landscape', 'chapter', 'endpiece', 'symbol', 'ribbon', 'corner', 'trail'])
         for (const [name, svg] of Object.entries(drawings)) {
           expect(svg, `${theme} ${look} ${name}`).toMatch(/^<svg .+<\/svg>$/s)
           expect(svg, `${theme} ${look} ${name}`).not.toMatch(/undefined|NaN|var\(|href=|<script|<image/)
         }
         expect(drawings.chapter).toContain('viewBox="0 0 440 132"')
         expect(drawings.chapter).not.toContain(drawings.landscape)
+        expect(drawings.corner).not.toContain('<text')
+        corners.add(drawings.corner)
         chapters.add(drawings.chapter)
         landscapes.add(drawings.landscape)
       }
     }
+    expect(corners.size).toBe(COLOR_THEMES.length * 2)
     expect(chapters.size).toBe(COLOR_THEMES.length * 2)
     expect(landscapes.size).toBe(COLOR_THEMES.length * 2)
   })

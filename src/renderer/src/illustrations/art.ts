@@ -27,6 +27,7 @@ import {
   dash,
   burst
 } from './vector'
+import { titleCorner } from './corner'
 import { chapterScene } from './manual'
 
 function flight(n: boolean) {
@@ -1159,6 +1160,7 @@ export function workspaceDrawings(theme: ColorTheme, dark: boolean): Record<stri
     endpiece: tailpiece(theme, dark),
     symbol: emblem(theme, dark),
     ribbon: ribbon(theme),
+    corner: titleCorner(theme, dark),
     trail: connector(theme, dark)
   }
 }

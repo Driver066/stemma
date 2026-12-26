@@ -44,7 +44,8 @@ const baseRules = EditorView.theme({
     overflow: 'auto'
   },
   '.cm-content': {
-    padding: '20px 0 40vh',
+    '--editor-top-padding': '20px',
+    padding: 'var(--editor-top-padding) 0 40vh',
     caretColor: 'var(--accent)'
   },
   '.cm-line': { padding: '0 24px' },

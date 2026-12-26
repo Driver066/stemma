@@ -36,7 +36,9 @@ The top of Appearance picks a color theme. Each has a light and a dark look, and
 
 The theme colors the whole app: the sidebars, tabs, code, callouts, the lines of plots, the terminal and notebook output, and the paper of the structure editor, drawing boards and 3D molecules. Graph and Chalk adds a grid or chalk dust to notes. Tracing Paper and Blueprint adds fine ticks along the edges of notes.
 
-Headings, callouts, tabs, outline markers, drafts, notebooks and manual chapters follow the theme. Settings > Appearance has three separate switches. Focus mode hides all three. The illustrations stay out of your files and exported PDFs keep their white background.
+Headings, callouts, tabs, outline markers, drafts, notebooks and manual chapters follow the theme. The illustration to the right of a note title changes with the theme and the light or dark look. It disappears in narrow panes, when you hide the title, and in focus mode.
+
+Settings > Appearance has three separate switches. Focus mode hides all three. The illustrations stay out of your files and exported PDFs keep their white background.
 
 - **Illustration below files and outline** uses the space left below the list. A long list gets the whole panel.
 - **Note endpiece** adds a small illustration below the last line.
