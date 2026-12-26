@@ -3,7 +3,7 @@
 `.ipynb` 文件以单元格的形式打开，在 Jupyter 内核或 JShell 里运行，保存的格式和 Jupyter 写的一样。
 
 > [!warning] Python 笔记本需要 ipykernel
-> 内核默认用「设置 > 运行」里选的 Python，它需要装 `ipykernel`（`python3 -m pip install ipykernel`；Linux 不让这样装时，用虚拟环境或 `sudo apt install python3-ipykernel`）。画图需要 `matplotlib`，表格需要 `pandas`。装没装可以用「帮助 > 检查运行环境…」看，那里有安装命令。
+> 内核默认用「设置 > 运行」里选的 Python。用 `python3 -m pip install ipykernel jupyter_client` 给它装好这两个包。如果 Linux 不让这样装，可以用虚拟环境或 `sudo apt install python3-ipykernel`。在「帮助 > 检查运行环境…」里可以查看这两个包的版本，以及画图用的 `matplotlib` 和 `numpy` 的版本。缺少的包旁边有安装方法。沙盒的表格示例还需要另装 `pandas`。
 
 ## C 和 C++ 笔记本
 

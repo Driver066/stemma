@@ -10092,6 +10092,12 @@ mark.links-match {
   color: var(--text-muted);
 }
 
+.env-check-packages {
+  display: grid;
+  gap: 3px;
+}
+
+.env-check-packages .settings-tool,
 .env-check-row .settings-tool[data-found='false'] {
   white-space: normal;
   overflow-wrap: anywhere;

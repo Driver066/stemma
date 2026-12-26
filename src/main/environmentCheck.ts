@@ -61,13 +61,19 @@ export async function checkEnvironment(settings: Settings): Promise<EnvironmentR
   const specs = runtime ? await listSpecs(runtime.program, runtime.env) : []
   const consoleVersion = runtime ? (await packageVersions(runtime.program, ['jupyter_console'], runtime.env)).jupyter_console : null
   const wanted = Object.values(PYTHON_PACKAGES).flat()
-  const versions = python ? await packageVersions(python, wanted, env) : Object.fromEntries(wanted.map((name) => [name, null]))
+  const versions = python ? await packageVersions(python, wanted, env) : null
 
   const items = ENVIRONMENT_ITEMS.map((id): EnvironmentStatus => {
     const packages = PYTHON_PACKAGES[id]
     if (packages) {
-      const missing = packages.filter((name) => versions[name] === null)
-      return status(id, python, versions[packages[0]] ?? null, python ? missing : packages)
+      const installedPackages = []
+      const missing = []
+      for (const name of packages) {
+        const version = versions?.[name]
+        if (version == null) missing.push(name)
+        else installedPackages.push({ name, version })
+      }
+      return { ...status(id, python, null, missing), installedPackages }
     }
     switch (id) {
       case 'python':

@@ -1,7 +1,7 @@
 `.ipynb` 文件以单元格的形式打开，在 Jupyter 内核或 JShell 里运行，保存的格式和 Jupyter 写的一样。
 
 > [!warning] Python 笔记本需要 ipykernel
-> 内核用的是「设置 > 运行」里选的 Python，它需要装 `ipykernel`（`pip install ipykernel`）。示例第一格会查常用的库装了没有；画图的单元格需要 `matplotlib`，表格的需要 `pandas`，没装的话跳过那几格就好。
+> 内核默认用「设置 > 运行」里选的 Python，需要装 `ipykernel` 和 `jupyter_client`。示例中画图的单元格用到 `matplotlib` 和 `numpy`，表格用到 `pandas`。第一格会检查常用的库，没装的话跳过用到它的那几格就好。
 
 > [!example] 试一试
 > 1. 打开 `示例.ipynb`，按 Shift+Enter 一格一格往下运行。第一格用绿色的 ✓ 和红色的 ✗ 列出常用的库装了没有。

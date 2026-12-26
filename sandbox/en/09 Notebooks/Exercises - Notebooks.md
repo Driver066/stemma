@@ -3,7 +3,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 ## Running
 
 > [!exercise] Run cell by cell %%key cell-run-next in sample.ipynb%%
-> Open [[sample.ipynb]], put the cursor in the first code cell and press Shift+Enter: it runs the cell and moves to the next. The first cell lists with ✓ and ✗ which common libraries are installed.
+> Open [[sample.ipynb]], put the cursor in the first code cell and press Shift+Enter to run it and move to the next cell. Look for ✓ or ✗ next to `matplotlib` and `numpy`. In Help > Check Environment…, find **Matplotlib and NumPy** to see each package’s version or which package is missing in the selected Python.
 
 > [!exercise] Run and stay %%key cell-run in sample.ipynb%%
 > Put the cursor in the `x = 21` cell and press Cmd+Enter: the cursor stays in that cell.

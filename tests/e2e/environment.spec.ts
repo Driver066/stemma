@@ -24,6 +24,32 @@ test('checks the programs that features use, from the Help menu', async () => {
   await expect(group.locator('.env-check-row[data-item="python"] .settings-tool')).toContainText('Found: Python 3')
 })
 
+test('shows each Python package version and refreshes a partially installed group', async () => {
+  test.setTimeout(90_000)
+  // These packages need not be installed on the test machine.
+  for (const [name, version] of Object.entries({ matplotlib: '3.11.2', numpy: '2.3.5', ipykernel: '7.4.0', jupyter_client: '8.10.0' })) {
+    await fs.writeFile(path.join(base, name + '.py'), `__version__ = "${version}"\n`)
+  }
+  await app.evaluate((_, dir) => { process.env.PYTHONPATH = dir }, base)
+  await page.evaluate((pythonPath) => window.stemma.settings.update({ pythonPath }), sympyPython())
+  await menuCommand('check-environment')
+  const group = page.locator('#environment-check')
+  const plots = group.locator('[data-item="matplotlib"]')
+  await expect(plots).toHaveAttribute('data-found', 'true', { timeout: 60_000 })
+  await expect(plots.locator('.settings-tool')).toHaveText(['Found: matplotlib 3.11.2', 'Found: numpy 2.3.5'])
+  await expect(group.locator('[data-item="jupyter"] .settings-tool')).toHaveText(['Found: ipykernel 7.4.0', 'Found: jupyter_client 8.10.0'])
+  await expect(plots.locator('.env-check-guide')).toHaveCount(0)
+  // In a narrow settings pane each version must wrap instead of being cut off.
+  await plots.locator('.settings-control').evaluate((control) => { control.style.maxWidth = '120px' })
+  expect(await plots.locator('.settings-tool').evaluateAll((tools) => tools.every((tool) => tool.scrollWidth <= tool.clientWidth))).toBe(true)
+
+  await fs.writeFile(path.join(base, 'numpy.py'), 'raise ImportError("numpy unavailable")\n')
+  await group.getByRole('button', { name: 'Check Again' }).click()
+  await expect(plots).toHaveAttribute('data-found', 'false', { timeout: 60_000 })
+  await expect(plots.locator('.settings-tool')).toHaveText(['Found: matplotlib 3.11.2', 'Missing: numpy'])
+  await expect(plots.getByText('How to install')).toBeVisible()
+})
+
 test('shows a failed LaTeX version check separately from a missing program', async () => {
   test.skip(process.platform === 'win32', 'The stand-in for latexmk is a shell script')
   test.setTimeout(90_000)
@@ -62,6 +88,7 @@ test('says how to install what is missing, with commands to copy', async () => {
   // Packages wait for a Python.
   const sympy = group.locator('.env-check-row[data-item="sympy"]')
   await expect(sympy.locator('.settings-tool')).toHaveText('Missing: sympy')
+  await expect(group.locator('[data-item="matplotlib"] .settings-tool')).toHaveText('Missing: matplotlib, numpy')
   await sympy.getByText('How to install').click()
   await expect(sympy.locator('.env-check-guide li')).toHaveText(['Install Python first (see above), then check again.'])
 

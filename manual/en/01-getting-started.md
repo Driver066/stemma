@@ -139,6 +139,7 @@ Notes, math, plots and PDF export need nothing else installed. Running code, not
 | clangd | Completions and errors as you type in C and C++ (optional) |
 
 - What is found shows its version or path; what is not is red. Open How to install for the steps on this computer (macOS, Windows or Linux): commands have a copy button, and web pages open in the system's browser.
+- The **Matplotlib and NumPy** row lists a version for each package. If only one is available, you can still see its version and the missing package appears in red. The Jupyter row works the same way for `ipykernel` and `jupyter_client`.
 - Commands that install Python packages name the full path of the Python chosen under Settings > Run, so that the packages go where Stemma looks. If pip says the environment is externally managed (Homebrew's Python, or a recent Linux's own), make a virtual environment as shown, and choose it in the settings.
 - Press Check Again once something is installed. A newly installed compiler or LaTeX is sometimes found only after quitting and opening Stemma again.
 - Which Python and compilers are used is chosen under Settings > Run; see [Running code](11-running-code.md).

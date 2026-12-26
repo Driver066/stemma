@@ -14,8 +14,10 @@ export interface EnvironmentStatus {
   found: boolean
   /** Where the program is, or for a Python package the Python that has it. */
   path: string | null
-  /** The version found, as the program or package gives it. */
+  /** The version of a single tool. Python package checks list their versions below. */
   version: string | null
+  /** Packages that imported successfully, even if others in the group are missing. */
+  installedPackages?: { name: string; version: string }[]
   /** Present when the program was located but its version check failed, even with no output. */
   versionError?: string
   /** Which programs or packages are missing, when some of those it takes are there. */
