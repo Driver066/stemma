@@ -47,9 +47,9 @@ import { NotebookTiming } from './timing'
 import type { RunScope } from './timing'
 import { CellDuration } from './TimingDisplay'
 import { reportProblems } from '../problems/store'
-import { getSettings, subscribeSettings } from '../settings'
+import { getSettings, subscribeSettings, useSettings } from '../settings'
 import { notebookSpelling } from '../spell/notebook'
-import { notebookOutline } from '../../../shared/outline'
+import { notebookFocusSection, notebookOutline, renderedHeadings } from '../../../shared/outline'
 import { outlineSourcesChanged, registerOutlineSource, sourceListeners } from '../outlineSources'
 import { publishDetail } from '../statusDetails'
 
@@ -1064,6 +1064,20 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     if (/^https?:\/\//i.test(href)) window.open(href)
   }
 
+  const { focusMode, focusUnit, typewriterScroll } = useSettings()
+  const bySection = focusMode && focusUnit === 'section'
+  // The text in cellsRef also includes edits made while focus mode was off.
+  const headings = useMemo(() => bySection ? notebookOutline(cellsRef.current, false) : [], [bySection, cells])
+  const focusedIndex = focusMode ? cells.findIndex((cell) => cell.id === selected) : -1
+  const section = bySection && focusedIndex >= 0 ? notebookFocusSection(headings, focusedIndex, cells.length) : null
+
+  // While typing, only a change of heading levels can move the section boundaries.
+  const headingsChanged = (index: number, text: string): boolean => {
+    const before = headings.filter((heading) => heading.cell === index)
+    const after = renderedHeadings(text)
+    return before.length !== after.length || before.some((heading, i) => heading.level !== after[i].level)
+  }
+
   const warnings = useMemo(() => outputWarnings(cells, lastRuns.current), [cells])
   const markdownHtml = useMemo(() => {
     const html = new Map<string, string>()
@@ -1212,13 +1226,21 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         </div>
       )}
       {load.kind === 'ready' && (
-        <div className="nb-cells" ref={container} tabIndex={-1} onKeyDown={onKeyDown} onClick={onClick}>
+        <div
+          className="nb-cells"
+          data-typewriter={(focusMode && typewriterScroll) || undefined}
+          ref={container}
+          tabIndex={-1}
+          onKeyDown={onKeyDown}
+          onClick={onClick}
+        >
           {cells.map((cell, index) => {
             const state = running[cell.id]
             const lastRun = lastRuns.current.get(cell.id)
             const warning = state !== 'running' && warnings.get(cell.id)
             const warningAction = warning && !cell.source.trim() ? 'clear-cell' : warning === 'edited' ? 'run' : 'run-to-here'
             const rendered = cell.cell_type === 'markdown' && !unrendered.has(cell.id)
+            const dim = section ? index < section.first || index > section.last : focusedIndex >= 0 && index !== focusedIndex
             return (
               <div
                 key={`${generation}:${cell.id}`}
@@ -1227,6 +1249,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                 data-type={cell.cell_type}
                 data-selected={selected === cell.id || undefined}
                 data-editing={editing === cell.id || undefined}
+                data-focus-dim={dim || undefined}
                 data-run={state}
                 tabIndex={-1}
                 onMouseDown={() => setSelected(cell.id)}
@@ -1282,7 +1305,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                         const run = lastRuns.current.get(cell.id)
                         const changed = run !== undefined &&
                           ((cell.source === run.source) !== (text === run.source) || Boolean(cell.source.trim()) !== Boolean(text.trim()))
-                        changeCell(cell.id, (value) => ({ ...value, source: text }), changed)
+                        const boundariesChanged = bySection && cell.cell_type === 'markdown' && headingsChanged(index, text)
+                        changeCell(cell.id, (value) => ({ ...value, source: text }), changed || boundariesChanged)
                       }}
                       onFocus={() => {
                         setSelected(cell.id)
@@ -1294,6 +1318,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                       }}
                       keys={keysFor(cell.id)}
                       autoFocus={editing === cell.id}
+                      focusUnit={index === focusedIndex && editing === cell.id ? focusUnit : undefined}
                       language={language}
                       kernelName={notebookRef.current ? kernelNameOf(notebookRef.current) : ''}
                       code={() => ({

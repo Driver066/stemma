@@ -21,6 +21,7 @@
 > 15. Back in `sample.ipynb`, show View > Outline: it lists the notebook's headings, with its code cells under them. Click "An error" to go to that cell, and click a cell in the notebook to see its entry highlighted. The code icon in the outline's title hides the code cells. Hold Cmd/Ctrl with the mouse on a heading to preview the cells under it, or on a code cell to preview that cell with its output.
 > 16. Look at the status bar at the bottom of the window: Command or Edit is the mode (click into a cell to edit, press Esc for command mode), "Cell 3 of 12" is the selected cell and how many there are, then the cell's kind and, for a code cell that has run, the number it ran as, such as `[5]`. While you type in a cell it also shows the cursor's line and column; while cells run, "1 running" and "2 waiting".
 > 17. Click "Cell …" in the status bar, type `1` and press Return: the first cell is selected. Clicking the kernel's name in the status bar switches the kernel, as the toolbar does.
+> 18. Choose View > Focus Mode and click Focus in the status bar. Try keeping a line, a whole cell or the cells under a Markdown heading bright. See [[Guide - Focus mode]].
 
 Open [[energy.ipynb]]. Point at `kinetic_energy` in the last cell to see the equation and the definition location. No need to run the code first. Click the definition location to return to the cell containing the function.
 

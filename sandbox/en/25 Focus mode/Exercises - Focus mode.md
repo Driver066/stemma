@@ -12,6 +12,9 @@ Do what each exercise says and it turns green. Cmd/Ctrl-click [[Focus practice]]
 > [!exercise] Typewriter scrolling %%setting typewriterScroll = true%%
 > Turn on View > Typewriter Scrolling, then press Enter a few times at the end of [[Focus practice]] and type: the line you type on stays in the middle.
 
+> [!exercise] Focus on a notebook section %%key focus-unit in sample.ipynb%% %%setting focusMode = true%% %%setting focusUnit = "section"%%
+> Open [[sample.ipynb]], click the code cell under Input and press Cmd+Opt+Shift+F until you reach Section. Check that Input and its code stay bright while Math output dims. No need to run the code.
+
 > [!exercise] A method in Python %%opened focus_demo.py%% %%setting focusUnit = "block"%%
 > Go back to Block (Cmd+Opt+Shift+F, or the status bar), open [[focus_demo.py]] and put the cursor in the method `grow`: only that method stays bright.
 

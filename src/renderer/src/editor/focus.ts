@@ -408,8 +408,7 @@ export interface FocusOptions {
   typewriter: boolean
 }
 
-/** Focus mode for an editor of a file of `kind`. */
-export function focusMode({ kind, unit, typewriter: centered }: FocusOptions): Extension {
+function focusDimming(kind: FileKind, unit: FocusUnit): Extension {
   const part = StateField.define<FocusRange>({
     create: (state) => focusRange(state, kind, unit),
     update(value, tr) {
@@ -419,10 +418,15 @@ export function focusMode({ kind, unit, typewriter: centered }: FocusOptions): E
       return range.from === value.from && range.to === value.to ? value : range
     }
   })
-  return [
-    part,
-    dimmer(part),
-    EditorView.editorAttributes.of({ class: 'cm-focus-mode' }),
-    centered ? [typewriter, scrollPastEnd()] : []
-  ]
+  return [part, dimmer(part), EditorView.editorAttributes.of({ class: 'cm-focus-mode' })]
+}
+
+/** Focus mode for an editor of a file of `kind`. */
+export function focusMode({ kind, unit, typewriter: centered }: FocusOptions): Extension {
+  return [focusDimming(kind, unit), centered ? [typewriter, scrollPastEnd()] : []]
+}
+
+/** The notebook dims whole cells and provides the space to scroll past the last one. */
+export function cellFocus(line: boolean, centered: boolean): Extension {
+  return [line ? focusDimming('text', 'line') : [], centered ? typewriter : []]
 }

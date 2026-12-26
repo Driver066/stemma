@@ -5,10 +5,12 @@ import { highlightSelectionMatches } from '@codemirror/search'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, placeholder } from '@codemirror/view'
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { RunLanguage } from '../../../shared/run'
 import { editorKeymap } from '../editor/editorKeymap'
 import type { CellType } from '../../../shared/notebook'
+import type { FocusUnit } from '../../../shared/settings'
+import { cellFocus } from '../editor/focus'
 import { rightClickPlacesCursor } from '../editor/contextMenu'
 import { completion } from '../editor/completion'
 import { notebookCodeIntelligence } from '../editor/codeIntelligence'
@@ -51,6 +53,8 @@ interface Props {
   onView(view: EditorView | null): void
   /** Takes the keyboard as soon as it is made, so that no key typed just after a new cell is lost. */
   autoFocus: boolean
+  /** Set only for the cell being edited in a notebook in focus mode. */
+  focusUnit?: FocusUnit
   /** The notebook's code cells, for the server to read this one with the ones around it. */
   code?: () => NotebookCode | null
   /** Hears where the cursor is, counted from 1, and how many characters are selected, while the editor has the focus. */
@@ -93,14 +97,18 @@ async function kindExtensions(type: CellType, language: RunLanguage, code: () =>
  * The editor of one cell. It is made once for the cell and keeps its text
  * and undo history; the notebook reads the text through `onChange`.
  */
-export function CellEditor({ type, language = 'python', kernelName, initial, placeholderText, onChange, onFocus, keys, onView, autoFocus, code, onCursor }: Props) {
+export function CellEditor({ type, language = 'python', kernelName, initial, placeholderText, onChange, onFocus, keys, onView, autoFocus, focusUnit, code, onCursor }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const kind = useRef(new Compartment()).current
+  const focus = useRef(new Compartment()).current
   // The latest handlers, for the editor made once.
   const handlers = useRef({ onChange, onFocus, keys, code, onCursor })
   handlers.current = { onChange, onFocus, keys, code, onCursor }
-  const { codeCompletion, mathSnippets: snippetsOn } = useSettings()
+  const { codeCompletion, mathSnippets: snippetsOn, typewriterScroll } = useSettings()
+  const focusLine = focusUnit === 'line'
+  const centered = focusUnit !== undefined && typewriterScroll
+  const focusExtensions = useMemo(() => cellFocus(focusLine, centered), [focusLine, centered])
 
   useEffect(() => {
     const keymaps = Prec.highest(
@@ -156,6 +164,7 @@ export function CellEditor({ type, language = 'python', kernelName, initial, pla
             { key: 'Mod-Shift-z', run: () => handlers.current.keys.redoInsert?.() ?? false }
           ]),
           kind.of([]),
+          focus.of(focusExtensions),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) handlers.current.onChange(update.state.doc.toString())
             if (update.focusChanged && update.view.hasFocus) handlers.current.onFocus()
@@ -191,6 +200,12 @@ export function CellEditor({ type, language = 'python', kernelName, initial, pla
       current = false
     }
   }, [type, language, kernelName, codeCompletion, snippetsOn])
+
+  // Switching cells or focus units leaves the language, selection and undo history intact.
+  useEffect(() => {
+    const view = viewRef.current
+    if (view && focus.get(view.state) !== focusExtensions) view.dispatch({ effects: focus.reconfigure(focusExtensions) })
+  }, [focusExtensions, focus])
 
   return <div className="nb-editor" ref={host} />
 }

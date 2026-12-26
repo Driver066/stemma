@@ -23,8 +23,9 @@ They are in Settings > Editor > Focus mode too, and every window and tab shares 
 7. Turn on View > Typewriter Scrolling and type a few lines at the end of the practice note, pressing Enter each time: the line you type on stays in the middle of the editor. Clicking somewhere does not make the text jump.
 8. Open [[focus_demo.py]] and, by Block, put the cursor in the method `grow`: only that method is bright; by Section, the whole class `Shape` is. On the `print` lines at the end, Block lights those lines without a blank line between them.
 9. Open [[focus_demo.tex]]: a paragraph is a block, and in the `equation` environment the paragraphs joined to it and the whole environment light together; sections follow `\section` and `\subsection`.
-10. Press Cmd/Ctrl+Opt/Alt+F to turn it off when done.
+10. Open [[sample.ipynb]] and click the code cell under Input. Block keeps the whole cell and its output bright. Section includes the Input heading and dims the next section, Math output. Line highlights the line you are editing. Press Esc and use ↑ and ↓ to move between cells. You can try this without running any code.
+11. Press Cmd/Ctrl+Opt/Alt+F to turn it off when done.
 
-Notebooks, link previews and the scratchpad are not dimmed.
+Link previews and the scratchpad stay at full brightness.
 
 Then open [[Exercises - Focus mode]]: each exercise checks itself.

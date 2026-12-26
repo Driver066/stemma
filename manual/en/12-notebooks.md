@@ -60,6 +60,16 @@ For example, run `v = 3` in the first cell and `print(v * 2)` in the second. The
 
 Stemma uses edits and execution order to show these notices. It never reruns code automatically. When you reopen the file, Stemma can check the saved execution counts for ordering but cannot tell which edits were left unrun. Before handing in your work, choose **Restart Kernel and Run All** in the Jupyter menu to check your results from a fresh kernel.
 
+## Focus mode
+
+Choose View > Focus Mode or press Cmd+Opt+F (Ctrl+Alt+F on Windows and Linux). Click Focus in the status bar or press Cmd+Opt+Shift+F to switch units.
+
+- **Block** (the default) keeps the selected cell and its output bright. Press Esc for command mode and use ↑ and ↓ to change cells.
+- **Section** starts at the current Markdown heading, includes its subsections and stops before the next heading of the same or higher level. Cells before the first heading form a section of their own. If there are no headings, only the selected cell stays bright.
+- **Line** highlights the cursor line while you edit code, Markdown or raw text. The output stays bright. In command mode the whole selected cell stays bright.
+
+With [typewriter scrolling](02-editing.md#focus-mode) on, typing scrolls the notebook to keep the cursor line near the middle of the pane. Clicking leaves the text in place. Changing the focus unit works without a kernel and leaves the file unchanged.
+
 ## The status bar
 
 With a notebook in front, the status bar at the bottom of the window shows, from left to right:
@@ -71,6 +81,7 @@ With a notebook in front, the status bar at the bottom of the window shows, from
 - **Cell 3 of 12**, then the cell's kind (Code, Markdown or Raw) and, for a code cell that has run, the number it ran as, such as `[5]`. **Click it to type the number of a cell to go to.**
 - In edit mode, the line and column of the cursor in the cell (and how many characters are selected, if any).
 - The kernel: its dot, name and state (Idle, Busy, Starts when a cell runs…); click it to switch the kernel or Python, as with the button at the right of the toolbar.
+- In [focus mode](#focus-mode), click Focus to switch between line, block and section.
 - "Jupyter Notebook": click it for the Jupyter menu below.
 
 ## The Jupyter menu

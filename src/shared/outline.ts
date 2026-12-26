@@ -290,7 +290,8 @@ const CODE_LABEL = 80
  * code cell, named by its first line, one level under the heading above it.
  */
 export function notebookOutline(
-  cells: readonly { cell_type: string; source: string; execution_count?: number | null }[]
+  cells: readonly { cell_type: string; source: string; execution_count?: number | null }[],
+  includeCode = true
 ): OutlineItem[] {
   const items: OutlineItem[] = []
   let under = 0
@@ -300,7 +301,7 @@ export function notebookOutline(
         items.push({ kind: 'heading', level: heading.level, text: plainHeading(heading.text), markup: heading.text, cell: index, line: heading.line })
         under = heading.level
       }
-    } else if (cell.cell_type === 'code') {
+    } else if (includeCode && cell.cell_type === 'code') {
       const lines = cell.source.split('\n')
       const at = lines.findIndex((line) => line.trim() !== '')
       const first = at === -1 ? '' : lines[at].trim()
@@ -395,4 +396,13 @@ export function notebookSection(items: readonly OutlineItem[], index: number, ce
   if (next?.cell === undefined) return { first, last: cells - 1 }
   // A heading further down the same cell ends the section in that cell.
   return { first, last: Math.max(first, next.cell === first ? first : next.cell - 1) }
+}
+
+/** Focus follows the surrounding Markdown heading even when the selected cell is code or raw text. */
+export function notebookFocusSection(headings: readonly OutlineItem[], cell: number, cells: number): { first: number; last: number } {
+  const section = notebookSection(headings, currentItem(headings, { cell }), cells)
+  if (section) return section
+  // A preamble is a section of its own. With no headings at all, keep just the selected cell bright.
+  const firstHeading = headings[0]?.cell
+  return firstHeading === undefined ? { first: cell, last: cell } : { first: 0, last: firstHeading - 1 }
 }
