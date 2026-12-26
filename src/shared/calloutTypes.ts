@@ -281,3 +281,31 @@ export function endsWithQed(text: string): boolean {
   const end = text.replace(/[\s>$]+$/, '')
   return /(?:\\(?:blacksquare|square|qed|qedsymbol|qedhere|Box|hfill\s*\\blacksquare)|[∎□■◻◼])$/.test(end)
 }
+
+export interface Callout {
+  /** The kind as written, in lower case. */
+  kind: string
+  /** The title written after the kind, or '' to use the kind's own name. */
+  title: string
+  /**
+   * `-` if the callout starts folded, `+` if it starts open but can be
+   * folded, and null if it cannot be folded.
+   */
+  fold: '+' | '-' | null
+  /** Where `[!kind]` starts in the line, and where the title starts. */
+  markFrom: number
+  titleFrom: number
+}
+
+/** Reads the first line of a quote as the start of a callout, if it is one. */
+export function parseCallout(line: string): Callout | null {
+  const match = /^([ \t]*>[ \t]?)\[!([^\]|]+)(?:\|[^\]]*)?\]([+-]?)[ \t]*/.exec(line)
+  if (!match) return null
+  return {
+    kind: match[2].trim().toLowerCase(),
+    title: line.slice(match[0].length).trim(),
+    fold: match[3] === '+' || match[3] === '-' ? match[3] : null,
+    markFrom: match[1].length,
+    titleFrom: match[0].length
+  }
+}

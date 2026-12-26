@@ -1,5 +1,10 @@
 Each exercise says "To do" beside its title; once you have done what it asks, that turns into "✓ Done". How each works is in [[Guide - Writing tools]]. The keys are a Mac's; on Windows and Linux, look up is Alt+Shift+D, synonyms Alt+Shift+T and read aloud Alt+Shift+R.
 
+## Paragraph summaries
+
+> [!exercise] Jump to the table from Outline %%opened Paragraph sample.md%% %%event outline:paragraph-table%%
+> Open [[Paragraph sample]] and choose Paragraph summaries at the top of Outline. Click the table labeled “Time · Distance” to jump to it. Does the row count include the header?
+
 ## The dictionary
 
 > [!exercise] Look up a word %%did look-up%%
