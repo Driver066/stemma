@@ -165,6 +165,7 @@ export interface Settings {
   /** Optional workspace illustrations. None affect file contents. */
   sidebarIllustration: boolean
   noteFooter: boolean
+  noteCornerMotion: boolean
   codeNavigator: boolean
   /**
    * The colors of the app: in both looks, or only in the light look when
@@ -409,6 +410,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   sidebarIllustration: true,
   noteFooter: true,
+  noteCornerMotion: true,
   codeNavigator: true,
   colorTheme: 'stemma',
   darkColorTheme: null,
@@ -571,6 +573,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     theme: oneOf(THEME_CHOICES, input.theme, base.theme),
     sidebarIllustration: typeof input.sidebarIllustration === 'boolean' ? input.sidebarIllustration : base.sidebarIllustration,
     noteFooter: typeof input.noteFooter === 'boolean' ? input.noteFooter : base.noteFooter,
+    noteCornerMotion: typeof input.noteCornerMotion === 'boolean' ? input.noteCornerMotion : base.noteCornerMotion,
     codeNavigator: typeof input.codeNavigator === 'boolean' ? input.codeNavigator : base.codeNavigator,
     colorTheme: oneOf(COLOR_THEMES, input.colorTheme, base.colorTheme),
     // Settings from before themes could differ by look have none: the same theme in both.

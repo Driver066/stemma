@@ -7,8 +7,13 @@ import { expandMacros } from '../../../shared/mathMacros'
  * loaded the first time a formula is drawn.
  */
 
-interface Typesetter {
-  svg(tex: string): string
+type Typesetter = (tex: string) => { svg: string; width: number; height: number; error?: string }
+
+/** MathJax measures in ex. Use the x-height of the board's default text. */
+function pixels(value: string): number {
+  const match = /^([\d.]+)ex$/.exec(value)
+  if (!match) throw new Error('Missing formula dimensions')
+  return Math.max(1, Math.round(Number(match[1]) * 10))
 }
 
 let loading: Promise<Typesetter> | null = null
@@ -25,15 +30,30 @@ function typesetter(): Promise<Typesetter> {
     ])
     const adaptor = liteAdaptor()
     RegisterHTMLHandler(adaptor)
-    const document = mathjax.document('', {
-      InputJax: new TeX({ packages: AllPackages.filter((name: string) => name !== 'bussproofs') }),
-      // Each picture stands alone, so the shapes of its letters go in it.
-      OutputJax: new SVG({ fontCache: 'local' })
-    })
-    return {
-      svg(tex: string): string {
-        const node = document.convert(tex, { display: true })
-        return adaptor.innerHTML(node)
+    // Let unknown commands produce a real error, not just red lettering.
+    const packages = AllPackages.filter((name: string) => name !== 'bussproofs' && name !== 'noundefined')
+    return (tex: string) => {
+      // A preview's definitions must not leak into the next preview or another board.
+      const document = mathjax.document('', {
+        InputJax: new TeX({ packages }),
+        OutputJax: new SVG({ fontCache: 'local' })
+      })
+      const node = document.convert(tex, { display: true })
+      const svg = adaptor.tags(node, 'svg')[0]
+      // Numbered equations use 100% with a minimum width. A picture needs
+      // a definite size, independent of the viewport in which it is shown.
+      const measure = adaptor.getAttribute(svg, 'width')
+      const width = pixels(measure === '100%' ? adaptor.getStyle(svg, 'min-width') : measure)
+      const height = pixels(adaptor.getAttribute(svg, 'height'))
+      adaptor.setAttribute(svg, 'width', width)
+      adaptor.setAttribute(svg, 'height', height)
+      adaptor.removeAttribute(svg, 'style')
+      const error = adaptor.tags(node, 'g').find((group) => adaptor.hasAttribute(group, 'data-mjx-error'))
+      return {
+        svg: adaptor.outerHTML(svg).replace(/currentColor/g, '#000000'),
+        width,
+        height,
+        error: error ? adaptor.getAttribute(error, 'data-mjx-error') : undefined
       }
     }
   })()
@@ -41,36 +61,22 @@ function typesetter(): Promise<Typesetter> {
   return loading
 }
 
-/** How many pixels an `ex` of MathJax's measures is drawn as: near the x-height of the board's own text, 20 pixels high. */
-const EX = 10
-
 export interface FormulaPicture {
   /** The SVG as a data: URL, as Excalidraw keeps pictures. */
   dataURL: string
   width: number
   height: number
+  /** Keep imported errors visible on the board, but don't commit one from the editor. */
+  error?: string
 }
 
 /** The SVG for `tex`, with a size in pixels, black (the board turns it light in the dark look). */
 export async function formulaPicture(tex: string): Promise<FormulaPicture> {
-  const { svg: typeset } = await typesetter()
-  let svg = typeset(expandMacros(tex.trim()))
-  // MathJax tells of a mistake in the picture itself, in red.
-  const sized = (name: 'width' | 'height'): number => {
-    const match = new RegExp(`${name}="([\\d.]+)ex"`).exec(svg)
-    return match ? Math.max(1, Math.round(Number(match[1]) * EX)) : 0
-  }
-  const width = sized('width')
-  const height = sized('height')
-  svg = svg
-    .replace(/width="[\d.]+ex"/, `width="${width}"`)
-    .replace(/height="[\d.]+ex"/, `height="${height}"`)
-    .replace(/currentColor/g, '#000000')
-    .replace(/style="vertical-align:[^"]*"/, '')
-  if (!/xmlns="http:\/\/www.w3.org\/2000\/svg"/.test(svg)) svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')
+  const typeset = await typesetter()
+  const { svg, width, height, error } = typeset(expandMacros(tex.trim()))
   const bytes = new TextEncoder().encode(svg)
   let binary = ''
   for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000))
   const dataURL = `data:image/svg+xml;base64,${btoa(binary)}`
-  return { dataURL, width, height }
+  return { dataURL, width, height, error }
 }

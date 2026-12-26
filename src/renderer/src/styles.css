@@ -9494,29 +9494,180 @@ mark.links-match {
   --color-on-primary-container: color-mix(in srgb, var(--accent) 55%, white);
 }
 
-/* Light or dark for this board, in the look of Excalidraw's own buttons. */
+/* Excalidraw chooses its compact layout by the board's size. The host
+ * window can still be wide when the drawing is in a split or scratchpad. */
+.drawing-canvas .excalidraw,
+.drawing-canvas .excalidraw .layer-ui__wrapper {
+  container: drawing / inline-size;
+}
+
+.drawing-canvas .excalidraw .drawing-actions {
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: var(--space-factor);
+  padding: var(--space-factor);
+}
+
 .drawing-canvas .drawing-look {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--default-button-size, 2.25rem);
-  height: var(--default-button-size, 2.25rem);
+  width: var(--lg-button-size);
+  height: var(--lg-button-size);
   padding: 0;
   border: none;
-  border-radius: var(--border-radius-lg, 8px);
-  background: var(--island-bg-color);
-  box-shadow: var(--shadow-island);
-  color: var(--icon-fill-color, var(--text));
+  border-radius: var(--border-radius-lg);
+  background: transparent;
+  color: var(--icon-fill-color);
   cursor: pointer;
 }
 
-.drawing-canvas .drawing-look:hover {
-  background: var(--button-hover-bg, var(--hover));
+.drawing-canvas .drawing-look svg {
+  width: var(--lg-icon-size);
+  height: var(--lg-icon-size);
 }
 
-/* The two buttons at the top right of a board, side by side. */
-.drawing-canvas .drawing-formula-button {
-  margin-right: 6px;
+.drawing-canvas .drawing-look:hover {
+  background: var(--button-hover-bg);
+}
+
+.drawing-canvas .drawing-look:focus-visible,
+.drawing-canvas .Shape input:focus-visible + .ToolIcon__icon {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.drawing-canvas .excalidraw .App-toolbar:not(.zen-mode) .Shape .ToolIcon__keybinding {
+  display: block;
+  right: 3px;
+  bottom: 2px;
+  font-size: 0.6875rem;
+  line-height: 1;
+  font-weight: 500;
+  color: var(--icon-fill-color);
+}
+
+.drawing-canvas .excalidraw .App-toolbar .Shape .ToolIcon__keybinding[data-key] {
+  font-size: 0;
+}
+
+.drawing-canvas .ToolIcon__keybinding[data-key]::after {
+  content: attr(data-key);
+  font-size: 0.6875rem;
+}
+
+.drawing-canvas .App-toolbar:not(.zen-mode) .Shape svg {
+  translate: -2px -2px;
+}
+
+/* Mirror the native pointer tooltip for keyboard users. */
+.drawing-canvas .Shape:has(input:focus-visible)::after {
+  content: attr(title);
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 1;
+  white-space: nowrap;
+  padding: 4px 8px;
+  border-radius: var(--border-radius-md);
+  color: var(--icon-fill-color);
+  background: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+  font: 0.75rem var(--ui-font);
+  pointer-events: none;
+}
+
+.drawing-canvas .excalidraw .FixedSideContainer .HintViewer {
+  color: var(--color-on-surface);
+  opacity: 0.78;
+  text-wrap: balance;
+}
+
+/* 0.18.1 lacks hints.arrowTool in zh-CN. Keep the board's own placement,
+ * multi-point instructions and other context-sensitive hints. */
+.drawing-canvas .excalidraw:has(.drawing-actions[data-arrow-hint]) .HintViewer > span {
+  display: none;
+}
+
+.drawing-canvas .excalidraw:has(.drawing-actions[data-arrow-hint]) .HintViewer::after {
+  content: var(--drawing-arrow-hint);
+  padding: 0.25rem;
+}
+
+.drawing-canvas .excalidraw .layer-ui__wrapper__top-right {
+  align-items: center;
+}
+
+@container drawing (width < 62rem) {
+  .drawing-canvas .excalidraw .App-menu_top {
+    grid-template-columns: minmax(0, 1fr) auto max-content;
+    gap: 0.5rem;
+  }
+
+  .drawing-canvas .excalidraw .layer-ui__wrapper__top-right {
+    gap: 0.5rem;
+  }
+
+  .drawing-canvas .excalidraw .default-sidebar-trigger .sidebar-trigger__label {
+    display: none;
+  }
+
+  /* Leave room for the stroke panel on the left. */
+  .drawing-canvas .excalidraw .App-menu_top .HintViewer {
+    padding-left: clamp(0px, 56rem - 100cqi, 11rem);
+  }
+}
+
+@container drawing (width < 51rem) {
+  .drawing-canvas .excalidraw .App-toolbar-container,
+  .drawing-canvas .excalidraw .drawing-actions {
+    --lg-button-size: 2.125rem;
+    --lg-icon-size: 1rem;
+    --space-factor: 0.1875rem;
+  }
+}
+
+/* When one row doesn't fit, wrap all tools together. The actions stay
+ * paired. Keep the library, lock and hand to the side of the second row. */
+@container drawing (width < 33rem) {
+  .drawing-canvas .excalidraw--mobile .App-toolbar-container {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: min(17rem, calc(100cqi - 3rem));
+    padding: var(--space-factor);
+    box-sizing: border-box;
+    border-radius: var(--border-radius-lg);
+    background: var(--island-bg-color);
+    box-shadow: var(--shadow-island);
+  }
+
+  .drawing-canvas .App-toolbar--mobile,
+  .drawing-canvas .App-toolbar--mobile > .Stack_horizontal {
+    display: contents;
+  }
+
+  .drawing-canvas .App-toolbar--mobile .App-toolbar__divider {
+    display: none;
+  }
+
+  .drawing-canvas .excalidraw--mobile .drawing-actions {
+    padding: 0;
+    box-shadow: none;
+  }
+}
+
+@container drawing (width < 22rem) {
+  .drawing-canvas .excalidraw--mobile .App-toolbar-container {
+    width: min(15rem, calc(100cqi - 3rem));
+    margin-right: 2rem;
+  }
+
+  .drawing-canvas .excalidraw--mobile .App-toolbar-container,
+  .drawing-canvas .excalidraw--mobile .drawing-actions {
+    --lg-button-size: 2rem;
+    --space-factor: 0.125rem;
+  }
 }
 
 /* Writing a formula for the board, in a box over its top right corner. */
@@ -9526,6 +9677,8 @@ mark.links-match {
   right: 16px;
   z-index: 10;
   width: min(440px, calc(100% - 32px));
+  max-height: calc(100% - 80px);
+  overflow: auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -9563,18 +9716,29 @@ mark.links-match {
   background: var(--hover);
 }
 
-.drawing-formula-preview .katex-display {
-  margin: 0.4em 0;
+.drawing-formula-preview img {
+  display: block;
+  margin: 0.4em auto;
+}
+
+:root[data-theme='dark'] .drawing-formula-preview img {
+  filter: invert(93%) hue-rotate(180deg);
+}
+
+.drawing-formula-preview [role='alert'] {
+  color: var(--danger);
+  overflow-wrap: anywhere;
 }
 
 .drawing-formula-buttons {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
 .drawing-formula-buttons .muted {
-  flex: 1;
+  flex: 1 1 110px;
   font-size: 12px;
 }
 

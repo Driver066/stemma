@@ -90,6 +90,11 @@ export function emptyDrawing(): string {
   return serializeScene({ elements: [], appState: {}, files: {} })
 }
 
+/** File ids still referenced, including pictures shared by several elements. */
+export function drawingFileIds(scene: DrawingScene): Set<string> {
+  return new Set(scene.elements.filter((item) => item.type === 'image' && item.isDeleted !== true).map((item) => String(item.fileId)))
+}
+
 /** Excalidraw's JSON for a scene: the parts of appState worth keeping in a file, as Excalidraw keeps them. */
 export function serializeScene(scene: DrawingScene): string {
   const appState: Record<string, unknown> = {}
@@ -98,7 +103,7 @@ export function serializeScene(scene: DrawingScene): string {
   }
   const elements = scene.elements.filter((element) => element.isDeleted !== true)
   // Only the pictures still on the board, as Excalidraw saves them.
-  const used = new Set(elements.filter((element) => element.type === 'image').map((element) => String(element.fileId)))
+  const used = drawingFileIds(scene)
   const files: Record<string, DrawingImage> = {}
   for (const [id, file] of Object.entries(scene.files)) if (used.has(id)) files[id] = file
   return JSON.stringify(
@@ -262,7 +267,14 @@ export function parseDrawing(path: string, text: string): DrawingDocument {
 
 /** Writes a drawing back in the kind it was read as. */
 export function writeDrawing(document: DrawingDocument, scene: DrawingScene, added: EmbeddedFile[] = []): string {
-  if (document.kind === 'obsidian' && document.obsidian) return writeObsidianDrawing(document.obsidian, scene, added)
+  if (document.kind === 'obsidian' && document.obsidian) {
+    // Keep the original mappings in memory for undo. Omit only formulas
+    // that were on this board and have since lost their last reference.
+    const original = drawingFileIds(document.scene)
+    const used = drawingFileIds(scene)
+    const embedded = document.obsidian.embedded.filter(({ id, written }) => !original.has(id) || used.has(id) || embeddedFormula(written) === null)
+    return writeObsidianDrawing({ ...document.obsidian, embedded }, scene, added)
+  }
   return serializeScene(scene)
 }
 
