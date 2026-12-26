@@ -357,7 +357,7 @@ test('loads every illustration in both looks and keeps the manual picture clear 
           await new Promise(requestAnimationFrame)
         }
         const css = getComputedStyle(root)
-        await Promise.all(['chapter', 'landscape', 'symbol', 'endpiece', 'ribbon', 'trail'].map(async (part) => {
+        await Promise.all(['chapter', 'landscape', 'symbol', 'endpiece', 'ribbon', 'corner', 'trail'].map(async (part) => {
           const image = new Image()
           image.src = css.getPropertyValue('--art-' + part).trim().slice(5, -2)
           try {
@@ -383,6 +383,58 @@ test('loads every illustration in both looks and keeps the manual picture clear 
     })
     expect(stacked).toBe(width === 460)
   }
+})
+
+test('keeps illustrated corners clear of the editable title and gives the space back in narrow notes', async () => {
+  const title = 'Standing waves and harmonic motion in a vibrating string'
+  const file = title + '.md'
+  await fs.writeFile(path.join(workspace, file), 'First line\n')
+  await treeItem(file).click()
+  const panel = editor(file)
+  const block = panel.locator('.cm-inline-title-block')
+  const field = panel.locator('.cm-inline-title')
+  const resize = (width: number) => panel.locator('.editor-host').evaluate((el, w) => {
+    el.style.width = w + 'px'
+    el.style.flex = 'none'
+  }, width)
+  const hasCorner = () => block.evaluate(el => getComputedStyle(el, '::after').backgroundImage !== 'none')
+
+  await resize(490)
+  await page.evaluate(() => window.stemma.settings.update({ fontSize: 24 }))
+  for (const colorTheme of COLOR_THEMES) {
+    await page.evaluate(colorTheme => window.stemma.settings.update({ colorTheme }), colorTheme)
+    await expect(page.locator('html')).toHaveAttribute('data-color-theme', colorTheme)
+    const geometry = await block.evaluate(el => {
+      const art = getComputedStyle(el, '::after')
+      const bounds = el.getBoundingClientRect()
+      const text = el.querySelector('.cm-inline-title') as HTMLElement
+      const scroller = el.closest('.cm-scroller')!
+      const left = bounds.right - parseFloat(art.right) - parseFloat(art.width)
+      return {
+        illustrated: art.backgroundImage.startsWith('url("data:image/svg+xml,') && art.content === '""',
+        top: bounds.top + parseFloat(art.top) - scroller.getBoundingClientRect().top,
+        gap: left - text.getBoundingClientRect().right,
+        wraps: text.clientHeight > parseFloat(getComputedStyle(text).lineHeight),
+        overflow: scroller.scrollWidth - scroller.clientWidth
+      }
+    })
+    expect(geometry.illustrated, colorTheme).toBe(true)
+    expect(geometry.top, colorTheme).toBeCloseTo(0, 0)
+    expect(geometry.gap, colorTheme).toBeGreaterThan(0)
+    expect(geometry.wraps, colorTheme).toBe(true)
+    expect(geometry.overflow, colorTheme).toBe(0)
+  }
+
+  await expect(field).toHaveText(title)
+  await resize(280)
+  await expect.poll(hasCorner).toBe(false)
+  await expect(field).toHaveCSS('margin-right', '0px')
+  await resize(490)
+  await expect.poll(hasCorner).toBe(true)
+  await page.evaluate(() => window.stemma.settings.update({ focusMode: true }))
+  await expect.poll(hasCorner).toBe(false)
+  await expect(field).toHaveCSS('margin-right', '0px')
+  expect(await fs.readFile(path.join(workspace, file), 'utf8')).toBe('First line\n')
 })
 
 test('the sidebar and endpiece can be hidden separately without changing a note', async () => {

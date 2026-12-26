@@ -99,7 +99,9 @@
 :root[data-note-footer='true'] .draft-markdown-editor .cm-content {
   background: var(--art-endpiece) center bottom max(0px, calc(40vh - 69px)) / min(55%, 205px) auto no-repeat;
 }
-:root[data-focus-mode='false'] .editor-panel[data-mode] .cm-inline-title-block {
+:root:not(.print-page)[data-focus-mode='false'] .editor-panel[data-mode] .cm-inline-title-block {
+  container: note-title / inline-size;
+  --corner-width: min(142px, 13cqw + 44px);
   position: relative;
   padding-bottom: 1.4em;
   background: var(--art-ribbon) left 24px bottom 0.3em / min(65%, 184px) auto no-repeat;
@@ -128,18 +130,26 @@
 :root[data-color-theme='blueprint'] .cm-inline-title {
   letter-spacing: 0.05em;
 }
-:root[data-color-theme='new-year-2027'][data-focus-mode='false'] .cm-inline-title-block {
-  background-size: clamp(0px, 100% - 115px, 184px) auto;
-}
-:root[data-color-theme='new-year-2027'][data-focus-mode='false'] .cm-inline-title-block::after {
-  content: '2027';
-  position: absolute;
-  right: 24px;
-  bottom: 0.3em;
-  color: var(--accent);
-  letter-spacing: 0.18em;
-  font: 600 11px var(--font-mono);
-  pointer-events: none;
+/* Measure the writing column itself. The corner scrolls with the title,
+   outside its editable field, and yields the whole row in a narrow split. */
+@container note-title (min-width: 292px) and (min-width: 16em) {
+  .cm-inline-title {
+    margin-right: calc(var(--corner-width) + 12px);
+  }
+  .cm-inline-title-block::after {
+    content: '';
+    position: absolute;
+    top: calc(-1 * var(--editor-top-padding));
+    right: 24px;
+    width: var(--corner-width);
+    height: calc(var(--editor-top-padding) + 3.5em);
+    background: var(--art-corner) right center / contain no-repeat;
+    pointer-events: none;
+  }
+  /* Hang the threads from the top edge of the page. */
+  :root[data-color-theme='christmas'] .cm-inline-title-block::after {
+    background-position: right top;
+  }
 }
 /* Avoid intruding on the drag handle or typed heading marks. */
 :root[data-focus-mode='false']
