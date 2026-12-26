@@ -6,7 +6,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > Click [[Free body.excalidraw]] in the file tree: it opens in a tab as a drawing board.
 
 > [!exercise] Draw an ellipse %%file Free body.excalidraw re /"type": ?"ellipse"/%%
-> Press O (ellipse) and drag on an empty part to draw one; press V to go back to selecting. No need to save: it is saved after a moment.
+> Find O on the ellipse tool. Press O and drag on an empty part to draw one; press V to go back to selecting. No need to save: it is saved after a moment.
 
 > [!exercise] Write text %%file Free body.excalidraw re /"text": ?"[^"]*acceleration/%%
 > Press T (text), click the board and write "acceleration a".
@@ -29,6 +29,9 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 > [!exercise] A board of Obsidian's %%opened Lever (Obsidian).excalidraw.md%%
 > Click [[Lever (Obsidian).excalidraw.md]]: this is the format of Obsidian's Excalidraw plugin. Stemma opens it as a board, not a note, and keeps the plugin's format when it saves.
+
+> [!exercise] Drop the ball from rest %%file Falling body (Obsidian).excalidraw.md re /\$\$\s*y\s*=\s*y_0\s*-\s*\\t?frac\{1\}\{2\}\s*g\s*t\^2\s*\$\$/%%
+> Open [[Drawing practice]] and click Edit on the falling ball diagram. Select the first formula, click Σ and remove `+ v_0 t`. Check the preview of `y = y_0 - \tfrac{1}{2} g t^2`. Press Cmd/Ctrl+Enter, then check the updated picture in the note.
 
 > [!exercise] Preview on hover %%event link-preview:drawing%%
 > In [[Drawing practice]] hold Cmd and point at the link on the "Link preview" line: the preview shows the whole drawing.

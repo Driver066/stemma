@@ -1,6 +1,6 @@
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { Moon, Sigma, Sun } from 'lucide-react'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { DrawingScene } from '../../../shared/drawing'
 import { findWikiLinks } from '../../../shared/links'
 import { describeError } from '../errors'
@@ -9,8 +9,7 @@ import { openWikiLink } from '../links/openLink'
 import { drawingLook, drawsDark, subscribeTheme } from '../theme'
 import { loadExcalidraw } from './excalidraw'
 import { FormulaDialog } from './FormulaDialog'
-import { formulaPicture } from './formulaPicture'
-import { notices } from '../fileOps'
+import type { PreparedFormula } from './FormulaDialog'
 import type { ExcalidrawModule } from './excalidraw'
 
 /**
@@ -103,8 +102,32 @@ function fitTexts(module: ExcalidrawModule, api: ExcalidrawImperativeAPI, settle
   api.updateScene({ elements: next, captureUpdate: module.CaptureUpdateAction.NEVER })
 }
 
+/** Excalidraw exposes both shortcuts on the radio, but prints only the
+ * number and hides it altogether in split panes. Read its preferred key
+ * when the toolbar mounts, including switches between the two layouts.
+ * The original label and key handling stay with Excalidraw. */
+function DrawingActions({ children, arrowHint }: { children: React.ReactNode; arrowHint: boolean }) {
+  const group = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const board = group.current?.closest('.excalidraw')
+    if (!board) return
+    for (const tool of board.querySelectorAll<HTMLElement>('.App-toolbar .Shape')) {
+      const shortcut = tool.querySelector('input')?.getAttribute('aria-keyshortcuts')?.split(' ')[0]
+      const badge = tool.querySelector<HTMLElement>('.ToolIcon__keybinding')
+      if (badge && shortcut) badge.dataset.key = shortcut
+    }
+  }, [])
+
+  return (
+    <div ref={group} className="drawing-actions Island" data-arrow-hint={arrowHint || undefined}>
+      {children}
+    </div>
+  )
+}
+
 export function DrawingCanvas({ initial, onChange, onReady, linksFrom, formulaOf }: DrawingCanvasProps) {
   const locale = useLocale()
+  const root = useRef<HTMLDivElement>(null)
   // Dark in the dark look unless the settings keep boards light; the button on the board switches this one.
   const look = useSyncExternalStore(subscribeTheme, drawingLook)
   const [darkChoice, setDarkChoice] = useState<boolean | null>(null)
@@ -129,34 +152,39 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom, formulaOf
   }
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
   /** The formula being written: new, or the selected element's, by its id. */
-  const [formula, setFormula] = useState<{ tex: string; element: string | null } | null>(null)
+  const [formula, setFormula] = useState<{ tex: string; element: string | null; ratio?: number } | null>(null)
 
   /** The formula picture selected on the board, alone, and its LaTeX. */
-  const selectedFormula = (): { tex: string; element: string } | null => {
+  const selectedFormula = () => {
     if (!api) return null
-    const ids = Object.keys(api.getAppState().selectedElementIds).filter((id) => api.getAppState().selectedElementIds[id])
+    const { selectedElementIds } = api.getAppState()
+    const ids = Object.keys(selectedElementIds).filter((id) => selectedElementIds[id])
     if (ids.length !== 1) return null
     const element = api.getSceneElements().find((each) => each.id === ids[0])
     if (!element || element.type !== 'image' || !element.fileId) return null
     const data = element.customData as Partial<FormulaData> | undefined
-    const tex = typeof data?.latex === 'string' ? data.latex : (formulaOf?.(element.fileId) ?? null)
-    return tex === null ? null : { tex, element: element.id }
+    const tex = formulaOf?.(element.fileId) ?? (typeof data?.latex === 'string' ? data.latex : null)
+    return tex === null ? null : { tex, element: element.id, ratio: element.crop ? undefined : element.width / element.height }
   }
 
   /** Puts the formula on the board, or changes the selected one, as a picture. */
-  const placeFormula = async (tex: string, elementId: string | null): Promise<void> => {
+  const placeFormula = ({ tex, picture, restore }: PreparedFormula, elementId: string | null): void => {
     if (!api || !module) return
-    let picture
-    try {
-      picture = await formulaPicture(tex)
-    } catch (error) {
-      notices.publish(t('drawing.formulaFailed', { error: describeError(error) }))
+    const elements = api.getSceneElementsIncludingDeleted()
+    const old = elementId === null ? undefined : elements.find((element) => element.id === elementId)
+    if (elementId !== null && (!old || old.isDeleted || old.type !== 'image')) return
+    if (restore && old?.type === 'image') {
+      // Only resize this instance. Keep the original source, file id and
+      // all other copies on the board intact.
+      const fitted = module.newElementWith(old, { width: old.height * picture.width / picture.height })
+      api.updateScene({
+        elements: elements.map((element) => element.id === old.id ? fitted : element),
+        captureUpdate: module.CaptureUpdateAction.IMMEDIATELY
+      })
       return
     }
     const fileId = pictureId()
     api.addFiles([{ id: fileId, mimeType: 'image/svg+xml', dataURL: picture.dataURL, created: Date.now() }] as never)
-    const elements = api.getSceneElementsIncludingDeleted()
-    const old = elementId === null ? undefined : elements.find((element) => element.id === elementId)
     const customData: FormulaData = { latex: tex, formulaWidth: picture.width }
     let next
     let placed: string
@@ -164,7 +192,7 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom, formulaOf
       // Changed in place, at the scale it was drawn at.
       const before = (old.customData as Partial<FormulaData> | undefined)?.formulaWidth
       // A formula set elsewhere, as by Obsidian, keeps its height.
-      const scale = before ? old.width / before : old.height / Math.max(1, picture.height)
+      const scale = before ? old.width / before : old.height / picture.height
       next = elements.map((element) =>
         element.id === old.id
           ? module.newElementWith(old, {
@@ -228,7 +256,7 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom, formulaOf
   const { Excalidraw, MainMenu } = module
 
   return (
-    <div className="drawing-canvas">
+    <div ref={root} className="drawing-canvas" style={{ '--drawing-arrow-hint': JSON.stringify(t('drawing.arrowHint')) } as React.CSSProperties}>
       <Excalidraw
         initialData={{
           elements: initial.elements as never,
@@ -271,32 +299,33 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom, formulaOf
           event.preventDefault()
           void openWikiLink(wiki.target, wiki.heading, linksFrom, false)
         }}
-        renderTopRightUI={() => (
-          <>
-          <button
-            type="button"
-            className="drawing-look drawing-formula-button"
-            aria-label={t('drawing.addFormula')}
-            title={t('drawing.formulaButton')}
-            onClick={() => {
-              const selected = selectedFormula()
-              setFormula(selected ?? { tex: '', element: null })
-            }}
-          >
-            <Sigma size={16} />
-          </button>
-          <button
-            type="button"
-            className="drawing-look"
-            aria-pressed={dark}
-            aria-label={t('drawing.darkBoard')}
-            title={dark ? t('drawing.toLight') : t('drawing.toDark')}
-            onClick={() => setDarkChoice(!dark)}
-          >
-            {dark ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
-          </>
-        )}
+        renderTopRightUI={(mobile, state) => {
+          const selected = selectedFormula()
+          const label = selected ? t('drawing.editFormula') : t('drawing.addFormula')
+          return (
+            <DrawingActions key={String(mobile)} arrowHint={state.activeTool.type === 'arrow' && !state.multiElement && !state.openSidebar}>
+              <button
+                type="button"
+                className="drawing-look drawing-formula-button"
+                aria-label={label}
+                title={label}
+                onClick={() => setFormula(selectedFormula() ?? { tex: '', element: null })}
+              >
+                <Sigma />
+              </button>
+              <button
+                type="button"
+                className="drawing-look"
+                aria-pressed={dark}
+                aria-label={t('drawing.darkBoard')}
+                title={dark ? t('drawing.toLight') : t('drawing.toDark')}
+                onClick={() => setDarkChoice(!dark)}
+              >
+                {dark ? <Sun /> : <Moon />}
+              </button>
+            </DrawingActions>
+          )
+        }}
         UIOptions={{
           canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false, export: { saveFileToDisk: true } }
         }}
@@ -311,12 +340,14 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom, formulaOf
       </Excalidraw>
       {formula && (
         <FormulaDialog
+          key={formula.element}
           initial={formula.tex}
           editing={formula.element !== null}
-          onDone={(tex) => {
-            const element = formula.element
+          ratio={formula.ratio}
+          onDone={(value) => {
+            if (value) placeFormula(value, formula.element)
             setFormula(null)
-            if (tex !== null) void placeFormula(tex, element)
+            root.current?.querySelector<HTMLElement>('.excalidraw')?.focus()
           }}
         />
       )}

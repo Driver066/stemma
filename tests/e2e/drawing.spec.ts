@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { compressToBase64 } from 'lz-string'
-import { app, chooseFromNextMenu, editor, page, treeItem, useWorkspace, workspace } from './harness'
+import { parseDrawing } from '../../src/shared/drawing'
+import { app, chooseFromNextMenu, editor, modifier, page, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 // Excalidraw takes a moment to load the first time.
@@ -376,7 +377,9 @@ test('puts a formula on a board, and changes it', async () => {
   await panel.getByRole('button', { name: 'Add a formula' }).click()
   const dialog = panel.getByRole('dialog', { name: 'Add a formula' })
   await dialog.locator('textarea').fill('E = mc^2')
-  await expect(dialog.locator('.katex')).toBeVisible()
+  const preview = dialog.locator('.drawing-formula-preview img')
+  await expect(preview).toBeVisible({ timeout: 15_000 })
+  const svg = await preview.getAttribute('src')
   await dialog.locator('textarea').press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter')
   await expect(dialog).toHaveCount(0)
   const formulaOf = async (): Promise<string | null> => {
@@ -387,10 +390,23 @@ test('puts a formula on a board, and changes it', async () => {
   }
   await expect.poll(formulaOf, { timeout: 15_000 }).toBe('E = mc^2')
 
+  // Excalidraw reserializes SVG attributes on import. Compare the trees.
+  const saved = parseDrawing('math.excalidraw', await read('math.excalidraw'))
+  const samePicture = await page.evaluate(([preview, stored]) => {
+    const parse = (url: string) => new DOMParser().parseFromString(atob(url.split(',')[1]), 'image/svg+xml').documentElement
+    return parse(preview).isEqualNode(parse(stored))
+  }, [svg!, Object.values(saved.scene.files)[0].dataURL])
+  expect(samePicture).toBe(true)
   // The new formula is selected: the button changes it.
-  await panel.getByRole('button', { name: 'Add a formula' }).click()
+  await panel.getByRole('button', { name: 'Change the formula' }).click()
   const change = panel.getByRole('dialog', { name: 'Change the formula' })
   await expect(change.locator('textarea')).toHaveValue('E = mc^2')
+  await change.locator('textarea').fill('\\dfrac{1}{')
+  await change.locator('textarea').press(`${modifier}+Enter`)
+  await expect(change.getByRole('alert')).toBeVisible()
+  await expect(change.getByRole('button', { name: 'Change' })).toBeDisabled()
+  await expect(change.locator('textarea')).toBeFocused()
+  expect(await formulaOf()).toBe('E = mc^2')
   await change.locator('textarea').fill('E^2 = (pc)^2 + (mc^2)^2')
   await change.getByRole('button', { name: 'Change' }).click()
   await expect.poll(formulaOf, { timeout: 15_000 }).toBe('E^2 = (pc)^2 + (mc^2)^2')
@@ -403,4 +419,71 @@ test('puts a formula on a board, and changes it', async () => {
   await obsidian.getByRole('dialog', { name: 'Add a formula' }).locator('textarea').fill('\\sqrt{2}')
   await obsidian.getByRole('button', { name: 'Add', exact: true }).click()
   await expect.poll(() => read('Obsidian math.excalidraw.md'), { timeout: 15_000 }).toMatch(/## Embedded Files\n[0-9a-f]+: \$\$\\sqrt\{2\}\$\$/)
+})
+
+test('keeps the tool keys and board actions visible in split panes', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ language: 'zh-CN' }))
+  await fs.writeFile(path.join(workspace, 'keys.excalidraw'), drawing())
+  await treeItem('keys.excalidraw').click()
+  const panel = page.locator('.drawing-panel[data-path="keys.excalidraw"]')
+  const board = panel.locator('.excalidraw')
+  await expect(board).toBeVisible({ timeout: 30_000 })
+  await board.focus()
+  await page.keyboard.press('a')
+  await expect(panel.getByTestId('toolbar-arrow')).toBeChecked()
+  for (const width of [760, 650, 300]) {
+    await panel.evaluate((element, w) => { element.style.width = w + 'px' }, width)
+    await expect.poll(() => board.evaluate((el) => el.clientWidth)).toBe(width)
+    const badges = board.locator('.Shape .ToolIcon__keybinding:visible')
+    await expect.poll(() => badges.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-key')).join(''))).toBe('VRDOALPT9E')
+    await expect.poll(() => board.locator('.HintViewer').evaluate((el) => getComputedStyle(el, '::after').content)).toContain('箭头')
+    await expect.poll(() => board.evaluate((el) => {
+      const bounds = el.getBoundingClientRect()
+      const buttons = el.querySelectorAll('.App-toolbar .Shape, .drawing-look, .default-sidebar-trigger')
+      return [...buttons].every((button) => {
+        const box = button.getBoundingClientRect()
+        return box.left >= bounds.left && box.right <= bounds.right && box.width > 0
+      })
+    })).toBe(true)
+  }
+  await panel.getByRole('button', { name: '添加公式' }).click()
+  await panel.locator('textarea').press('Escape')
+  await expect(board).toBeFocused()
+})
+
+test('restores a distorted Obsidian formula and keeps only live revisions through undo', async () => {
+  const image = { ...rectangle('formula', 40), type: 'image', width: 90, height: 60, fileId: 'old', status: 'saved', scale: [1, 1] }
+  const name = 'ratio.excalidraw.md'
+  const text = ['# Excalidraw Data', '', '## Text Elements', '## Embedded Files', 'old: $$y = x + 1$$', '', '%%', '## Drawing', '```json', drawing(image), '```', '%%', ''].join('\n')
+  await fs.writeFile(path.join(workspace, name), text)
+  await treeItem(name).click()
+  const board = page.locator('.drawing-panel[data-path="ratio.excalidraw.md"]')
+  await expect(board.locator('.excalidraw')).toBeVisible({ timeout: 30_000 })
+  await board.locator('.excalidraw').focus()
+  await page.keyboard.press(`${modifier}+a`)
+  const edit = board.getByRole('button', { name: 'Change the formula' })
+  await edit.click()
+  const dialog = board.getByRole('dialog', { name: 'Change the formula' })
+  const restore = dialog.getByRole('button', { name: 'Restore proportions' })
+  await expect(restore).toBeVisible()
+  const ratio = await dialog.locator('img').evaluate(async (img: HTMLImageElement) => {
+    await img.decode()
+    return img.naturalWidth / img.naturalHeight
+  })
+  expect(await read(name)).toBe(text)
+  await restore.click()
+  const saved = async () => parseDrawing(name, await read(name))
+  await expect.poll(async () => (await saved()).scene.elements[0].width).toBeCloseTo(60 * ratio, 2)
+  expect((await saved()).scene.elements[0]).toMatchObject({ height: 60, fileId: 'old' })
+  const formulas = async () => (await saved()).obsidian?.embedded.map((entry) => entry.written)
+  for (const source of ['y = 2', 'y = 3']) {
+    await edit.click()
+    await dialog.locator('textarea').fill(source)
+    await dialog.locator('textarea').press(`${modifier}+Enter`)
+    await expect.poll(formulas, { timeout: 10_000 }).toEqual(['$$' + source + '$$'])
+  }
+  await page.keyboard.press(`${modifier}+z`)
+  await expect.poll(formulas).toEqual(['$$y = 2$$'])
+  await page.keyboard.press(`${modifier}+Shift+z`)
+  await expect.poll(formulas).toEqual(['$$y = 3$$'])
 })

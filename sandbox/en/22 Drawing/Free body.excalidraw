@@ -328,7 +328,7 @@
     {
       "id": "friction",
       "type": "arrow",
-      "x": 320,
+      "x": 230,
       "y": 290,
       "width": 90,
       "height": 0,
@@ -359,7 +359,7 @@
           0
         ],
         [
-          90,
+          -90,
           0
         ]
       ],
@@ -374,8 +374,8 @@
     {
       "id": "frictionLabel",
       "type": "text",
-      "x": 360,
-      "y": 256,
+      "x": 70,
+      "y": 262,
       "width": 89.93988037109375,
       "height": 25,
       "angle": 0,
@@ -434,8 +434,8 @@
       "updated": 1797113932039,
       "link": null,
       "locked": false,
-      "text": "A block on a floor",
-      "originalText": "A block on a floor",
+      "text": "A block sliding to the right",
+      "originalText": "A block sliding to the right",
       "fontSize": 28,
       "fontFamily": 5,
       "textAlign": "left",
