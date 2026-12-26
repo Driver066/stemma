@@ -10,8 +10,10 @@ import { plotBlocks } from '../editor/plotPreview'
  */
 export async function notePlotValues(text: string, scope: ValueScope): Promise<{ source: string; known: ReadonlyMap<string, number> }[]> {
   const state = EditorState.create({ doc: text, extensions: [await languageSupport('markdown')] })
-  ensureSyntaxTree(state, state.doc.length, 5000)
-  return plotBlocks(state, scope).map(({ source, known }) => ({ source, known }))
+  // There is no editor view to finish parsing or publish the finished tree.
+  // Give the UI time between passes, then let syntaxTree read the new state.
+  while (!ensureSyntaxTree(state, state.doc.length, 20)) await new Promise((resolve) => setTimeout(resolve, 0))
+  return plotBlocks(state.update({}).state, scope).map(({ source, known }) => ({ source, known }))
 }
 
 /** The values of each block looked up by its source; blocks with the same source are answered in order. */

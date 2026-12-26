@@ -18,6 +18,7 @@ vi.mock('../../src/renderer/src/settings', async () => {
 })
 
 const { plotBlocks } = await import('../../src/renderer/src/editor/plotPreview')
+const { notePlotValues } = await import('../../src/renderer/src/print/plotValues')
 
 function stateOf(doc: string): EditorState {
   return EditorState.create({ doc, extensions: markdown({ base: markdownLanguage, extensions: [mathSyntax, obsidianSyntax] }) })
@@ -59,6 +60,12 @@ describe('a plot block and the values of its note', () => {
     expect(blocks.map((block) => block.source)).toEqual(['y = a x', 'y = x^2'])
     expect(blocks.map((block) => block.prefix)).toEqual(['> ', '  '])
     expect(blocks[0].known.get('a')).toBe(2)
+  })
+
+  it('exports plots and their values beyond the initial Markdown parse', async () => {
+    const doc = 'An earlier paragraph.\n\n'.repeat(800) + '$g = 9.8$\n\n```plot\ny = g x^2 / 2\n```\n'
+    const blocks = await notePlotValues(doc, 'section')
+    expect(blocks).toEqual([{ source: 'y = g x^2 / 2', known: new Map([['g', 9.8]]) }])
   })
 
   it('prints the values it took from the note in its legend', () => {
