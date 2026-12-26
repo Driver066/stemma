@@ -736,7 +736,7 @@ function AppearanceSettings() {
             ))}
           </select>
         </Setting>
-        {(['sidebarIllustration', 'noteFooter', 'codeNavigator'] as const).map((key) => (
+        {(['sidebarIllustration', 'noteFooter', 'noteCornerMotion', 'codeNavigator'] as const).map((key) => (
           <Setting key={key} label={t(`settings.${key}`)} hint={t(`settings.${key}.hint`)}>
             <Switch label={t(`settings.${key}`)} checked={settings[key]} onChange={(value) => void updateSettings({ [key]: value })} />
           </Setting>

@@ -132,19 +132,30 @@
 }
 /* Measure the writing column itself. The corner scrolls with the title,
    outside its editable field, and yields the whole row in a narrow split. */
+.cm-title-corner {
+  display: none;
+}
 @container note-title (min-width: 292px) and (min-width: 16em) {
   .cm-inline-title {
     margin-right: calc(var(--corner-width) + 12px);
   }
-  .cm-inline-title-block::after {
-    content: '';
+  .cm-inline-title-block::after,
+  .cm-title-corner {
+    display: block;
     position: absolute;
     top: calc(-1 * var(--editor-top-padding));
     right: 24px;
     width: var(--corner-width);
     height: calc(var(--editor-top-padding) + 3.5em);
-    background: var(--art-corner) right center / contain no-repeat;
     pointer-events: none;
+    user-select: none;
+  }
+  .cm-inline-title-block::after {
+    content: '';
+    background: var(--art-corner) right center / contain no-repeat;
+  }
+  .cm-inline-title-block:has(> .cm-title-corner[data-playing])::after {
+    visibility: hidden;
   }
   /* Hang the threads from the top edge of the page. */
   :root[data-color-theme='christmas'] .cm-inline-title-block::after {

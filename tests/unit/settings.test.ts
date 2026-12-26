@@ -21,6 +21,7 @@ describe('normalizeSettings', () => {
       theme: 'dark',
       sidebarIllustration: false,
       noteFooter: false,
+      noteCornerMotion: false,
       codeNavigator: false,
       colorTheme: 'glacier',
       darkColorTheme: 'catppuccin',
