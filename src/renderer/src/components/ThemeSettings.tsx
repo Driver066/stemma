@@ -12,7 +12,7 @@ import { sampleIcon } from '../illustrations/theme'
 import { recordEvent } from '../exercises/facts'
 import { getLocale, t } from '../i18n'
 import { getSettings, updateSettings, useSettings } from '../settings'
-import { isDarkTheme, useDarkTheme } from '../theme'
+import { isDarkTheme, pickColorTheme, useDarkTheme } from '../theme'
 import { Group, Setting } from './SettingsPanel'
 
 const text = (label: Label): string => (getLocale() === 'zh-CN' ? label.zh : label.en)
@@ -77,13 +77,11 @@ export function ThemePicker({ look }: { look?: Look }) {
   const themes = themesByLook(settings)
   const current = look ? themes[look] : settings.colorTheme
   const label = look ? t(`settings.colorTheme.${look}`) : t('settings.colorTheme')
-  const pick = (id: ColorTheme): void =>
-    void updateSettings(look === 'dark' ? { darkColorTheme: id } : look === 'light' ? { colorTheme: id } : { colorTheme: id, darkColorTheme: null })
   return (
     <div className="theme-picker" role="radiogroup" aria-label={label} data-look={look ?? 'both'}>
       {COLOR_THEME_INFO.map((theme) => (
         <label key={theme.id} className="theme-card" data-checked={theme.id === current} title={text(theme.description)}>
-          <input type="radio" name={`color-theme-${look ?? 'both'}`} checked={theme.id === current} onChange={() => pick(theme.id)} />
+          <input type="radio" name={`color-theme-${look ?? 'both'}`} checked={theme.id === current} onChange={() => pickColorTheme(theme.id, look)} />
           <span className="theme-card-samples">
             {look !== 'dark' && <ThemeSample theme={theme} look="light" />}
             {look !== 'light' && <ThemeSample theme={theme} look="dark" />}

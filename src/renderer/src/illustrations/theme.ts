@@ -1,5 +1,5 @@
 import { colorThemeInfo, type ColorTheme, type Look } from '../../../shared/colorThemes'
-import { emblem, workspaceDrawings } from './art'
+import { emblem, landscape, workspaceDrawings } from './art'
 import { titleCorner } from './corner'
 
 // Standalone SVG images have a separate document, so IDs in gradients don't
@@ -34,6 +34,10 @@ export function cornerSvg(theme: ColorTheme, look: Look): string {
 
 export function sampleIcon(theme: ColorTheme, look: Look): string {
   return imageFor(theme, look)(emblem(theme, look === 'dark'))
+}
+
+export function sampleLandscape(theme: ColorTheme, look: Look): string {
+  return imageFor(theme, look)(landscape(theme, look === 'dark'))
 }
 
 export function illustrationCss(theme: ColorTheme, look: Look): string {

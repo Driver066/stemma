@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { illustrationCss } from './illustrations/theme'
-import { getSettings, subscribeSettings } from './settings'
+import { createChannel } from './events'
+import { getSettings, subscribeSettings, updateSettings } from './settings'
+import type { ColorTheme, Look } from '../../shared/colorThemes'
 import { textColorCss } from '../../shared/textColors'
 import { colorThemeCss, lookColors, themesByLook } from '../../shared/colorThemes'
 import { DEFAULT_MONO_STACK, DEFAULT_PROSE_STACK, fontStacks } from '../../shared/fonts'
@@ -14,6 +16,21 @@ import { DEFAULT_MONO_STACK, DEFAULT_PROSE_STACK, fontStacks } from '../../share
 
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)')
 
+const previewChange = createChannel<void>()
+let preview: ColorTheme | null = null
+
+/** Preview in this window only. Clearing it always reveals the latest saved colors. */
+export function previewColorTheme(id: ColorTheme | null): void {
+  if (preview === id) return
+  preview = id
+  previewChange.publish()
+}
+
+/** A shared palette goes to both looks. Picking for one leaves the other alone. */
+export function pickColorTheme(id: ColorTheme, look?: Look): void {
+  void updateSettings(look === 'dark' ? { darkColorTheme: id } : look === 'light' ? { colorTheme: id } : { colorTheme: id, darkColorTheme: null })
+}
+
 /** Whether the app is in its dark look now. */
 export function isDarkTheme(): boolean {
   const theme = getSettings().theme
@@ -23,9 +40,11 @@ export function isDarkTheme(): boolean {
 /** Calls `listener` whenever the look may have changed. */
 export function subscribeTheme(listener: () => void): () => void {
   const unsubscribe = subscribeSettings(listener)
+  const stopPreview = previewChange.subscribe(listener)
   systemDark.addEventListener('change', listener)
   return () => {
     unsubscribe()
+    stopPreview()
     systemDark.removeEventListener('change', listener)
   }
 }
@@ -67,6 +86,7 @@ function mark(): void {
   const root = document.documentElement.dataset
   const look = isDarkTheme() ? 'dark' : 'light'
   const themes = themesByLook(getSettings())
+  if (preview) themes[look] = preview
   // Hover and selection fades would otherwise leave controls in the old
   // palette. Remember transitions already in flight so they can continue.
   const switching = themeColors.isConnected && (root.theme !== look || root.colorTheme !== themes[look])

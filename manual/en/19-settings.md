@@ -16,7 +16,13 @@ Cmd/Ctrl+, (or the gear at the right of the title bar) opens the settings in a t
 
 ## Color themes, note colors and fonts
 
-The top of Appearance picks a color theme. Each has a light and a dark look, and Light or dark chooses which shows:
+With a folder open, click the palette (**Switch theme**) to the left of the gear in the title bar to try colors on the note in front of you.
+
+- System, Light and Dark take effect immediately and leave the picker open.
+- Hover over a picture to preview its colors. Move away to restore yours. You can also preview with the arrow keys. Click or press Enter to apply and close, or press Esc or click outside to dismiss the preview.
+- Open **Appearance settings** to pick different themes for light and dark. With that option on, the palette changes only the current look.
+
+Each color theme has a light and a dark look. You can also choose the theme and the look under Settings > Appearance.
 
 | Theme | Look |
 | --- | --- |

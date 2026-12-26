@@ -149,8 +149,11 @@ Stemma repository
 > [!exercise] Another width of the text %%setting noteWidth = 100%%
 > In Settings > Appearance, set the note width to Full width. Set it back when you have seen it.
 
+> [!exercise] Switch colors from the title bar %%event settings:quick-theme%%
+> Click the palette to the left of the gear. Note which picture is checked, hover over another and watch $F=ma$ and the sidebar. Move away to restore your colors, then click a picture to apply it. Settings persist outside the sandbox, so you can switch back afterwards.
+
 > [!exercise] Porcelain by day, Blueprint by night %%setting colorTheme = "porcelain"%% %%setting darkColorTheme = "blueprint"%%
-> Make a note of your current colors. In Settings > Appearance, turn on Different themes for light and dark. Pick Porcelain for light and Blueprint for dark. Switch Light or dark and come back to this note. Which look has ticks along the edges? The colors apply to every workspace, so feel free to restore yours afterwards.
+> Make a note of your current colors. In Settings > Appearance, turn on Different themes for light and dark. Pick Porcelain for light and Blueprint for dark. Come back to this note and switch between Light and Dark in the title bar palette. Which look has ticks along the edges? The colors apply to every workspace, so feel free to restore yours afterwards.
 
 > [!exercise] Snow by day, fireworks at night %%setting colorTheme = "christmas"%% %%setting darkColorTheme = "new-year-2027"%%
 > Note your current colors. In Settings > Appearance, turn on Different themes for light and dark. Choose First Snow for light and Midnight for dark. Switch looks to find the Christmas ornaments and the fireworks above 2027 beside the note title. If the corner is empty, widen the editor and check Show the title above a note in Settings > Editor. Compare the two endpieces and find the clock tower in the manual.

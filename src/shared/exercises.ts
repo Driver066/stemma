@@ -89,6 +89,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'tab:show-in-tree',
   'settings:run',
   'settings:latex',
+  'settings:quick-theme',
   'settings:latex-color',
   'settings:wenkai-stroke',
   'panels:reset',
