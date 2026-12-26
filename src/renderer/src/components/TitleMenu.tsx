@@ -100,7 +100,9 @@ export function TitleMenu() {
     if (previousFocus.current) focusItem(1)
   }, [open, count])
 
-  useEffect(() => {
+  // F10 from a webview arrives over IPC. Bind the keys before the menu paints
+  // so an immediate Escape sees the open menu even on the first frame.
+  useLayoutEffect(() => {
     function outside(event: PointerEvent): void {
       if (!bar.current?.contains(event.target as Node)) close()
     }

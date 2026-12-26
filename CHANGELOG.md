@@ -24,7 +24,7 @@ All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.
 - Turn on **Code navigation** under **Settings > Appearance**. In a wide Python, C, C++ or Java editor, hover over a number on the right to see a nearby function or comment, then click to jump there.
 - If Stemma finds latexmk but cannot read its version, **Show version check output** now shows what went wrong.
 - Try **Christmas** or **New Year 2027**. All eleven themes have light and dark illustrations beside note titles, below sidebar lists and at the end of notes. Title illustrations disappear in narrow panes and focus mode. The ticks in Tracing Paper and Blueprint now stay clear of callouts.
-- Windows and Linux show the application menus in the title bar. Press F10, move with the arrow keys and press Enter to choose a command. Look under **…** for menus that do not fit.
+- Windows and Linux show the application menus in the title bar. Press F10, move with the arrow keys and press Enter to choose a command. Esc closes the menu and returns focus to the page, even if you press it as soon as the menu opens. Look under **…** for menus that do not fit.
 
 ## 0.15.0 — Java, C and C++ notebooks, and 16 new virtual labs
 
