@@ -30,7 +30,8 @@ The file stores your cells, outputs and kernel choice. For use outside Stemma, c
 ## Running
 
 - Shift+Enter runs the cell and moves to the next; Cmd/Ctrl+Enter runs it and stays; Opt/Alt+Enter runs it and adds a cell below.
-- The toolbar has Run all, Interrupt, Restart and Clear outputs, and adds, moves and deletes cells. Restart forgets the kernel's variables.
+- Click the triangle to the left of a code cell to run it. Select a cell or hover over it to show the move and delete buttons at its top right.
+- Use the top toolbar to add code or Markdown cells and clear outputs. The double triangle runs all cells, the square interrupts execution and the circular arrow restarts the kernel. Restarting clears the kernel's variables.
 - A cell that calls `input()` shows a box for the answer below it.
 - Output can be text, pictures, tables, HTML and Markdown.
 - Text keeps the terminal colors a program prints, as IPython's errors, pytest, rich or colorama write them, in shades that suit the light or dark theme. A carriage return goes back to the start of the line, so progress bars update in place. For example, in `print("\033[1;32mpassed\033[0m")` the editor highlights each sequence, `\033[1;32m` and `\033[0m`, as a unit. Run the cell to see “passed” in bold green.

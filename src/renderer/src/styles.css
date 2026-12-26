@@ -4345,6 +4345,9 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 }
 
 .pdf-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
   min-width: 24px;
   height: 24px;
@@ -4428,6 +4431,7 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 .nb-toolbar {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
   padding: 4px 10px;
@@ -4437,6 +4441,8 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 
 .nb-toolbar button {
   display: inline-flex;
+  min-height: 26px;
+  white-space: nowrap;
   align-items: center;
   gap: 4px;
   padding: 3px 7px;
@@ -4457,39 +4463,29 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   opacity: 0.45;
 }
 
-.nb-toolbar-gap {
-  width: 1px;
-  height: 16px;
-  margin: 0 6px;
-  background: var(--border);
+.nb-insert {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
 }
 
-.nb-toolbar-fill {
-  flex: 1;
-}
-
-.nb-kernel {
-  display: inline-flex;
-  align-items: center;
+.nb-toolbar .nb-kernel {
+  margin-left: auto;
+  max-width: 100%;
   gap: 6px;
-  padding: 2px 6px;
-  border: none;
-  border-radius: 4px;
-  background: none;
-  color: var(--text-muted);
-  font: inherit;
-  white-space: nowrap;
   cursor: pointer;
 }
 
-.nb-kernel:hover {
-  background: var(--hover);
-  color: var(--text);
+.nb-kernel-name,
+.nb-kernel-state,
+.draft-kernel > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .nb-kernel-caret {
+  flex: none;
   color: var(--text-faint);
-  font-size: 0.8em;
 }
 
 .nb-kernel-state {
@@ -4497,6 +4493,7 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 }
 
 .nb-kernel-dot {
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -4567,18 +4564,25 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   color: var(--text-faint);
 }
 
-.nb-run {
-  width: 22px;
-  height: 20px;
+.nb-run,
+.nb-cell-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
   border-radius: 4px;
   background: none;
   color: var(--text-muted);
-  font-size: 10px;
+}
+
+.nb-run {
   opacity: 0;
 }
 
+.nb-run:focus-visible,
 .nb-cell:hover .nb-run,
 .nb-cell[data-selected] .nb-run,
 .nb-cell[data-run] .nb-run {
@@ -4924,20 +4928,10 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   z-index: 2;
 }
 
+.nb-cell-tools:focus-within,
 .nb-cell:hover .nb-cell-tools,
 .nb-cell[data-selected] .nb-cell-tools {
   display: flex;
-}
-
-.nb-cell-tools button {
-  width: 22px;
-  height: 20px;
-  padding: 0;
-  border: none;
-  border-radius: 4px;
-  background: none;
-  color: var(--text-muted);
-  font-size: 11px;
 }
 
 .nb-cell-tools button:hover {
@@ -4961,8 +4955,6 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 }
 
 .pdf-tool {
-  display: inline-flex;
-  align-items: center;
   gap: 4px;
 }
 
@@ -8803,19 +8795,70 @@ mark.links-match {
   font: inherit;
 }
 
-.draft-kernel .nb-kernel-dot {
-  flex: none;
+.draft-code .draft-toolbar {
+  flex-wrap: wrap;
+}
+
+.draft-code .draft-segmented button {
+  padding: 0 6px;
+  min-height: 22px;
+}
+
+.draft-language,
+.draft-code .draft-text-button,
+.draft-add-cell {
+  min-height: 26px;
+}
+
+.draft-code .draft-text-button,
+.draft-add-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.draft-toolbar > .draft-language {
+  margin-left: auto;
+}
+
+/* Let the status yield space first. Keep all three controls together when wrapping. */
+.draft-kernel-picker {
+  flex: 1 1 154px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.draft-kernel-picker select {
+  min-width: 72px;
+  max-width: 140px;
+}
+
+.draft-kernel-actions {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.draft-kernel-actions .icon-button:disabled {
+  opacity: 0.45;
+  background: none;
+  color: var(--text-muted);
+  cursor: default;
 }
 
 .draft-kernel {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-width: 0;
+  flex: none;
+  max-width: calc(100% - 78px);
   overflow: hidden;
-  color: var(--text-faint);
+  color: var(--text-muted);
   white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .draft-failure {

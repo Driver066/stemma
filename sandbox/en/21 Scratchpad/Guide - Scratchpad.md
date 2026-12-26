@@ -12,6 +12,7 @@ The right sidebar has drafts for a quick plot, a calculation, a structure, code,
 
 > [!example] Code draft
 > 1. Open the Code Draft tab, type `x = 6 * 7` in the notebook and press Shift+Enter; then type `x` in the next cell and press Shift+Enter to see `42`.
+> Change `6` to `7` in the first cell and click the double triangle (**Run all**). The second cell should now show `49`.
 > For Java, choose Program and then Java. Run `System.out.println(42);` and save a copy to see the generated main method.
 >
 > 2. Click Program at the top, choose C++, write an `int main()` that prints something, and press Run or Cmd/Ctrl+Enter: what it prints is in the output panel below.
