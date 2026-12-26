@@ -1,5 +1,5 @@
 import { showActions } from '../actions'
-import { CornerDownLeft } from 'lucide-react'
+import { CornerDownLeft, SearchX } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { pick } from '../../../shared/formulas/model'
 import { CONSTANT_GROUPS, definitionLatex, plainNumber, valueLatex } from '../../../shared/constants/model'
@@ -9,6 +9,7 @@ import { indexConstants, searchConstants } from '../../../shared/constants/searc
 import { editDocument } from '../editor/registry'
 import { contextAt } from '../editor/snippets/context'
 import { Tex } from './Tex'
+import { PanelEmpty, PanelHeader } from '../panels/PanelHeader'
 import { t, useLocale } from '../i18n'
 import type { MessageKey } from '../../../shared/i18n'
 
@@ -217,9 +218,7 @@ export function ConstantPanel({ activePath }: ConstantPanelProps) {
 
   return (
     <section className="constant-panel" aria-label={t('constants.title')}>
-      <div className="formula-header">
-        <span>{t('constants.title')}</span>
-      </div>
+      <PanelHeader title={t('constants.title')} help={t('constants.help')} />
       <div className="formula-controls">
         <input
           type="search"
@@ -289,7 +288,7 @@ export function ConstantPanel({ activePath }: ConstantPanelProps) {
                 </ul>
               </li>
             ))}
-        {results.length === 0 && <li className="tree-note">{t('constants.none')}</li>}
+        {results.length === 0 && <li role="presentation"><PanelEmpty icon={SearchX}>{t('constants.none')}</PanelEmpty></li>}
       </ul>
       <p className="constant-footer">{t('constants.footer')}</p>
     </section>

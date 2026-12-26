@@ -45,6 +45,29 @@ async function openHomework(newTab = false): Promise<void> {
   await editor('hw.md').getByText('last line').click()
 }
 
+test('distinguishes an unopened file, a clean file and disabled checks', async () => {
+  await showPanel('problems')
+  const empty = problems().locator('.panel-empty')
+  const info = problems().getByRole('button', { name: 'About Problems' })
+  await expect(empty).toHaveText('No file open.')
+  await info.press('Enter')
+  const help = problems().getByRole('dialog')
+  await expect(help).toContainText('LaTeX')
+  await page.keyboard.press('Escape')
+  await expect(help).toBeHidden()
+  await expect(info).toBeFocused()
+  await treeItem('README.md').click()
+  await expect(empty).toHaveText('No problems found.')
+  await problems().getByRole('radio', { name: 'Open files' }).click()
+  await expect(empty).toHaveText('No problems found in open files.')
+  await page.evaluate(() => window.stemma.settings.update({ checkUnits: false }))
+  await expect(empty).toHaveText('No problems found by the enabled checks.')
+  await expect(problems().getByRole('button', { name: 'Settings' })).toBeVisible()
+  await info.click()
+  await showPanel('tasks')
+  await expect(page.locator('.panel-help:popover-open')).toHaveCount(0)
+})
+
 test('lists what the checks find in the file in front, and goes to it', async () => {
   await openHomework()
   await showPanel('problems')

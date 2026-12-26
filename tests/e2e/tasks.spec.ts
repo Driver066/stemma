@@ -24,9 +24,16 @@ async function stored(): Promise<{ groups: { id: string; name: string }[]; tasks
 }
 
 test('adds tasks to groups with a day due, ticks them off, edits them, and keeps them', async () => {
+  test.setTimeout(60_000)
   await page.evaluate(() => window.stemma.settings.update({ motion: 'off' }))
   await showPanel('tasks')
-  await expect(panel().getByText('Nothing to do yet', { exact: false })).toBeVisible()
+  await expect(panel().locator('.panel-empty')).toHaveText('Nothing to do yet.')
+  await page.evaluate(() => window.stemma.settings.update({ quickCaptureKey: 'Alt+Shift+U' }))
+  const info = panel().getByRole('button', { name: 'About To-Do' })
+  await info.click()
+  await expect(panel().getByRole('dialog')).toContainText(process.platform === 'darwin' ? '⌥⇧U' : 'Alt+Shift+U')
+  await panel().getByRole('button', { name: 'Close help' }).click()
+  await expect(panel().getByRole('dialog')).toBeHidden()
 
   // A group of its own.
   await panel().getByRole('button', { name: 'New group' }).click()
@@ -41,6 +48,8 @@ test('adds tasks to groups with a day due, ticks them off, edits them, and keeps
   await add.fill('Email the TA @today')
   await add.press('Enter')
   await expect(add).toHaveValue('')
+  await expect(panel().locator('.panel-empty')).toHaveCount(0)
+  await expect(info).toBeVisible()
   await expect(group('CHEM 1210').locator('.task-row')).toHaveText(['Lab report 7Tomorrow'])
   await expect(group('Inbox').locator('.task-row')).toHaveText(['Email the TAToday'])
   await expect(row('Email the TA').locator('.task-due')).toHaveAttribute('data-due', 'today')

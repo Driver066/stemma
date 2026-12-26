@@ -1,3 +1,4 @@
+import { ChartSpline } from 'lucide-react'
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { history, historyKeymap } from '@codemirror/commands'
 import { Compartment, EditorSelection, EditorState } from '@codemirror/state'
@@ -13,6 +14,7 @@ import { editDocument } from '../editor/registry'
 import { insertionStops, mathSnippets } from '../editor/snippets'
 import { getActiveSnippets } from '../editor/snippets/active'
 import { editorTheme } from '../editor/theme'
+import { PanelEmpty } from '../panels/PanelHeader'
 import { t, useLocale } from '../i18n'
 import { getSettings, useSettings } from '../settings'
 import { plotDraft } from './plotDraft'
@@ -158,8 +160,10 @@ const PlotDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function PlotD
           {t('drafts.plot.insert')}
         </button>
       </div>
-      {empty && <p className="draft-plot-hint muted">{t('drafts.plot.hint')}</p>}
-      <div className="draft-plot-editor" ref={host} />
+      <div className="draft-writing">
+        <div className="draft-plot-editor" ref={host} />
+        {empty && <PanelEmpty icon={ChartSpline}>{t('drafts.plot.empty')}</PanelEmpty>}
+      </div>
     </div>
   )
 })

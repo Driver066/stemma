@@ -53,13 +53,8 @@
   min-width: 0;
 }
 .sample-title {
-  padding: 10px 10px 6px 14px;
+  padding: 0 10px 6px 14px;
   gap: 4px;
-}
-.sample-title strong {
-  font-size: 14px;
-  margin-right: 6px;
-  font-weight: 600;
 }
 .sample-title span, .sample-row bdi {
   overflow: hidden;

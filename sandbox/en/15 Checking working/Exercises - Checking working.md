@@ -68,7 +68,7 @@ $$
 ## The problems panel
 
 > [!exercise] Open the problems panel %%event panel:problems%%
-> Press Ctrl+Cmd+9 (Windows and Linux: Ctrl+Shift+9) for the Problems tab of the right sidebar: everything marked in this note is listed; click one to go there. Tick Hints to see the gray hints too.
+> Press Ctrl+Cmd+9 (Windows and Linux: Ctrl+Shift+9) for the Problems tab of the right sidebar: everything marked in this note is listed; click one to go there. Tick Notes to see the hints too.
 
 > [!exercise] Every open file %%opened Problems panel sample.md%%
 > Open [[Problems panel sample]] and choose Open files at the top of the problems panel: the problems of both notes are listed, by file.

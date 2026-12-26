@@ -1,5 +1,5 @@
 import { recordEvent } from '../exercises/facts'
-import { ChevronDown, ChevronRight, ListOrdered, Pencil, Pin, SquareCode } from 'lucide-react'
+import { BookOpen, ChevronDown, ChevronRight, FileText, ListOrdered, ListTree, Pencil, Pin, SquareCode } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import { currentItem, headingParts, outlineOf, plainHeading } from '../../../shared/outline'
@@ -12,6 +12,7 @@ import type { RevealTarget } from '../editor/registry'
 import { leaveSection, previewOutlineItem, previewSection } from '../editor/linkPreview'
 import { moves } from '../fileOps'
 import { useDocumentStatus } from '../hooks'
+import { PanelEmpty, PanelHeader } from '../panels/PanelHeader'
 import { t, useLocale } from '../i18n'
 import { getSettings } from '../settings'
 import { outlineSourceAt, subscribeOutlineSources } from '../outlineSources'
@@ -426,11 +427,11 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
 
   return (
     <section className="outline-panel" aria-label={t('outline.title')}>
-      <div className="formula-header outline-header">
-        <span className="outline-heading-title">
-          {t('outline.title')}
-          {pinnedName !== null && <span className="outline-pinned-name"> · {pinnedName}</span>}
-        </span>
+      <PanelHeader
+        title={t('outline.title')}
+        help={t('outline.help')}
+        detail={pinnedName !== null && <span className="outline-pinned-name" title={pinnedName}>{pinnedName}</span>}
+      >
         {markdown && (
           <button type="button" className="outline-pin" aria-pressed={paragraphs} aria-label={t('paragraphs.view')}
             title={t('paragraphs.view')} onClick={() => setParagraphs(!paragraphs)}>
@@ -472,14 +473,16 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
         >
           <PinIcon pinned={pinned !== null} />
         </button>
-      </div>
+      </PanelHeader>
       {markdown && paragraphs && path ? (
         <ParagraphOutline key={path} path={path} active={active} jump={(line) => onOpenFile(path, { line })} />
       ) : editing !== null ? (
         <BookmarkEditor key={editing.path} editing={editing.bookmarks} onDone={() => setEditing(null)} />
       ) : (
         <>
-          {empty && <p className="outline-empty muted">{empty}</p>}
+          {empty && (
+            <PanelEmpty className="outline-empty" icon={path === null ? FileText : pdf ? BookOpen : ListTree}>{empty}</PanelEmpty>
+          )}
           <ul className="outline-list" role="tree" aria-label={t('outline.title')}>
             {rows.map(({ row, index, position }) => {
               const parent = hasChildren(position)

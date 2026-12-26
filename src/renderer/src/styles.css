@@ -1282,15 +1282,33 @@ body.resizing-sidebar * {
   color: var(--text-muted);
 }
 
-/* ---- Formula library ---------------------------------------------------- */
+/* ---- Sidebar lists ------------------------------------------------------ */
+
+.file-tree,
+.formula-panel,
+.constant-panel,
+.function-panel,
+.outline-panel,
+.links-panel,
+.problems-panel,
+.variables-panel {
+  --panel-inset: 8px;
+  min-height: 100%;
+  padding: 0 var(--panel-inset) 16px;
+}
 
 .formula-panel,
-.constant-panel {
+.constant-panel,
+.function-panel,
+.outline-panel,
+.links-panel,
+.problems-panel,
+.variables-panel {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
-  padding: 2px 8px 16px;
 }
+
+/* ---- Formula library ---------------------------------------------------- */
 
 .formula-controls {
   display: flex;
@@ -1737,24 +1755,6 @@ body.resizing-sidebar * {
 }
 
 /* ---- File tree ---------------------------------------------------------- */
-
-.file-tree {
-  padding: 2px 8px 16px;
-}
-
-.file-tree-header,
-.formula-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 28px;
-  padding-left: 10px;
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
 
 .file-tree ul {
   margin: 0;
@@ -2736,10 +2736,6 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 .file-icon[data-color='gray'] { color: var(--icon-gray); }
 
 /* ---- Typing a name in the file tree ------------------------------------ */
-
-.file-tree {
-  min-height: 100%;
-}
 
 .file-tree[data-drop-target='true'] {
   background: var(--hover);
@@ -5598,13 +5594,6 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 
 /* ---- Function list ------------------------------------------------------ */
 
-.function-panel {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-  padding: 2px 8px 16px;
-}
-
 .function-file {
   margin: 10px 8px 2px;
   overflow: hidden;
@@ -6709,15 +6698,6 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 
 /* ---- Outline and links -------------------------------------------------- */
 
-.outline-panel,
-.links-panel {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-  padding: 2px 8px 16px;
-}
-
-.outline-empty,
 .links-empty {
   margin: 4px 10px 8px;
   font-size: 12px;
@@ -6859,18 +6839,6 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 
 .outline-text .katex {
   font-size: 1.05em;
-}
-
-.outline-header {
-  padding-right: 4px;
-  gap: 4px;
-}
-
-.outline-heading-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 :where(.paragraph-start, .paragraph-row button, .paragraph-dialog button) {
@@ -7141,10 +7109,6 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   font-weight: 400;
 }
 
-.links-header {
-  padding-right: 4px;
-}
-
 .links-tools {
   display: inline-flex;
   gap: 2px;
@@ -7328,17 +7292,6 @@ mark.links-match {
   color: var(--icon-yellow);
 }
 
-.problems-panel {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-  padding: 2px 8px 16px;
-}
-
-.problems-header {
-  padding-right: 4px;
-}
-
 .problems-summary {
   display: inline-flex;
   gap: 8px;
@@ -7355,6 +7308,7 @@ mark.links-match {
 
 .problems-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -7363,6 +7317,7 @@ mark.links-match {
 
 .problems-scope {
   display: inline-flex;
+  max-width: 100%;
   padding: 2px;
   border-radius: 6px;
   background: var(--hover);
@@ -7403,16 +7358,11 @@ mark.links-match {
   color: var(--text-faint);
 }
 
-.problems-empty {
-  margin: 4px 8px;
+.problems-disabled {
+  margin: 12px 8px 0;
+  color: var(--icon-orange);
+  text-align: center;
   font-size: 12px;
-}
-
-.problems-empty p {
-  margin: 0 0 8px;
-}
-
-.problems-about {
   line-height: 1.5;
 }
 
@@ -8626,26 +8576,6 @@ mark.links-match {
   display: none;
 }
 
-.drafts-header {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 6px 2px 12px;
-  border-bottom: 1px solid var(--border);
-}
-
-.drafts-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
 .drafts-actions {
   display: flex;
   align-items: center;
@@ -8867,11 +8797,23 @@ mark.links-match {
   color: var(--text);
 }
 
+.draft-writing,
 .draft-program {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+/* Leave the blank editor clickable and keep hints out of the document. */
+:is(.draft-writing, .draft-program) > .panel-empty {
+  pointer-events: none;
+  position: absolute;
+  inset: 8px;
+  justify-content: center;
+  margin: 0;
+  overflow: hidden;
 }
 
 .draft-code-editor {
@@ -8887,14 +8829,6 @@ mark.links-match {
 
 .draft-code-editor .cm-editor.cm-focused {
   outline: none;
-}
-
-.draft-program-hint {
-  flex: none;
-  margin: 0;
-  padding: 6px 10px;
-  border-top: 1px solid var(--border);
-  font-size: 12px;
 }
 
 /* ---- Calculator ---------------------------------------------------------- */
@@ -9392,13 +9326,6 @@ mark.links-match {
   --editor-font-size: 14px;
 }
 
-.draft-markdown-hint {
-  flex: none;
-  margin: 0;
-  padding: 8px 12px 0;
-  font-size: 12px;
-}
-
 .draft-markdown-editor {
   flex: 1;
   min-height: 0;
@@ -9423,13 +9350,6 @@ mark.links-match {
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-
-.draft-plot-hint {
-  flex: none;
-  margin: 0;
-  padding: 8px 12px 0;
-  font-size: 12px;
 }
 
 .draft-plot-editor {
@@ -9611,13 +9531,6 @@ mark.links-match {
 }
 
 /* ---- Variables and assumptions ------------------------------------------ */
-
-.variables-panel {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-  padding: 2px 8px 16px;
-}
 
 .variables-panel .formula-controls {
   flex-direction: row;
@@ -9986,7 +9899,12 @@ mark.links-match {
   align-items: stretch;
   gap: 14px;
   min-height: 100%;
-  padding: 8px 12px 12px;
+  --panel-inset: 12px;
+  padding: 0 var(--panel-inset) 12px;
+}
+
+.timer-panel > .panel-header {
+  margin-bottom: -6px; /* the timer adds a 14px gap */
 }
 
 .timer-panel:focus {
@@ -10317,13 +10235,6 @@ mark.links-match {
 
 .timer-laps li[data-mark='slowest'] .timer-lap-split {
   color: var(--danger);
-}
-
-.timer-hint {
-  margin: 0;
-  color: var(--text-faint);
-  font-size: 11.5px;
-  text-align: center;
 }
 
 /* ---- Countdown lengths ---- */
@@ -12137,7 +12048,6 @@ mark.links-match {
 }
 
 .tasks-header-button {
-  margin-right: 6px;
   opacity: 0.7;
 }
 
@@ -12582,32 +12492,6 @@ mark.links-match {
 .tasks-done-toggle:hover {
   background: var(--hover);
   color: var(--text-muted);
-}
-
-.tasks-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  margin: 28px 28px 0;
-  color: var(--text-faint);
-  font-size: 12px;
-  line-height: 1.6;
-  text-align: center;
-}
-
-.tasks-empty svg {
-  width: 44px;
-  height: 44px;
-  fill: none;
-  stroke: color-mix(in srgb, var(--accent) 55%, var(--text-faint));
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.tasks-empty p {
-  margin: 0;
 }
 
 .task-due-field {

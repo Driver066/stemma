@@ -1,8 +1,9 @@
+import { CodeXml } from 'lucide-react'
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { bracketMatching, indentOnInput, indentUnit } from '@codemirror/language'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
-import { drawSelection, EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view'
+import { drawSelection, EditorView, keymap, lineNumbers } from '@codemirror/view'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { nativeLanguage } from '../../../shared/nativeKernel'
 import { editorKeymap } from '../editor/editorKeymap'
@@ -19,6 +20,7 @@ import { resyncOwner } from '../editor/embeddedCode'
 import { languageSupport } from '../editor/languages'
 import { editorTheme } from '../editor/theme'
 import { describeError } from '../errors'
+import { PanelEmpty } from '../panels/PanelHeader'
 import { t, useLocale } from '../i18n'
 import { CellEditor } from '../notebook/CellEditor'
 import { PrintExpression } from '../notebook/PrintExpression'
@@ -73,7 +75,6 @@ function CodeEditor(props: { language: RunLanguage; initial: string; generation:
           closeBrackets(),
           EditorState.tabSize.of(4),
           indentUnit.of('    '),
-          placeholder(t('drafts.code.placeholder')),
           keymap.of([...closeBracketsKeymap, ...editorKeymap, ...historyKeymap, indentWithTab]),
           kind.of([]),
           editorTheme(false),
@@ -613,7 +614,7 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
             onRun={runCode}
             onView={(view) => (codeView.current = view)}
           />
-          <p className="muted draft-program-hint">{t('drafts.code.outputHint')}</p>
+          {!state.code.trim() && <PanelEmpty icon={CodeXml}>{t('drafts.code.empty')}</PanelEmpty>}
         </div>
       )}
     </div>

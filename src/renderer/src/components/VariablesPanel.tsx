@@ -1,6 +1,6 @@
 import { showActions } from '../actions'
 import { sendCalculation } from '../drafts/send'
-import { Check, CircleHelp, CornerDownLeft, X } from 'lucide-react'
+import { Check, CircleHelp, CornerDownLeft, Notebook, SearchX, Variable, X } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { EditorState, Text } from '@codemirror/state'
@@ -15,6 +15,7 @@ import { editDocument, focusedEditorAt, subscribeStatus } from '../editor/regist
 import type { RevealTarget } from '../editor/registry'
 import { contextAt } from '../editor/snippets/context'
 import { insertLatex } from '../formulas/insert'
+import { PanelEmpty, PanelHeader } from '../panels/PanelHeader'
 import { t, useLocale } from '../i18n'
 import { updateSettings, useSettings } from '../settings'
 import { Tex } from './Tex'
@@ -181,11 +182,9 @@ export function VariablesPanel({ active, activePath, onOpenFile }: VariablesPane
 
   return (
     <section className="variables-panel" aria-label={t('variables.title')}>
-      <div className="formula-header">
-        <span>{t('variables.title')}</span>
-      </div>
+      <PanelHeader title={t('variables.title')} help={t('variables.help')} />
       {!isNote(activePath) ? (
-        <p className="tree-note">{t('variables.noNote')}</p>
+        <PanelEmpty icon={Notebook}>{t('variables.noNote')}</PanelEmpty>
       ) : (
         <>
           <div className="formula-controls">
@@ -218,8 +217,8 @@ export function VariablesPanel({ active, activePath, onOpenFile }: VariablesPane
           {reading && (
             <ScopeLine scope={reading.scope} headings={reading.headings} text={scopeText} line={reading.cursorLine} />
           )}
-          {emptyNote && <p className="tree-note">{t('variables.empty')}</p>}
-          {reading && total === 0 && deferredQuery !== '' && <p className="tree-note">{t('variables.noMatch')}</p>}
+          {emptyNote && <PanelEmpty icon={Variable}>{t('variables.empty')}</PanelEmpty>}
+          {reading && total === 0 && deferredQuery !== '' && <PanelEmpty icon={SearchX}>{t('variables.noMatch')}</PanelEmpty>}
           {groups && (
             <div className="variables-groups">
               {reading?.context.complex && deferredQuery === '' && (

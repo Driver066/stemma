@@ -1,5 +1,5 @@
 import { showActions } from '../actions'
-import { ArrowRight, FileSearch, Pin } from 'lucide-react'
+import { ArrowRight, FileCode2, FileSearch, Pin, SearchX, SquareFunction } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { FileFunctions } from '../../../shared/api'
 import { functionPreview, matchesFunction } from '../../../shared/docstrings'
@@ -12,6 +12,7 @@ import type { RevealTarget } from '../editor/registry'
 import { recordEvent } from '../exercises/facts'
 import { useFolderFunctions } from '../functions'
 import { useFunctionPin, useSavedFunctions } from '../functions/pin'
+import { PanelEmpty, PanelHeader } from '../panels/PanelHeader'
 import { t, useLocale } from '../i18n'
 import { DocBody } from './DocBody'
 import { FunctionFilePicker } from './FunctionFilePicker'
@@ -169,23 +170,28 @@ export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelP
   if (choosing) return <FunctionFilePicker onPick={pin} onCancel={() => setChoosing(false)} />
 
   let empty: string | null = null
+  let emptyIcon = SquareFunction
   if (shown.length === 0) {
-    if (scope === 'file' && (path === null || functionSourceOf(path) === null)) empty = t('functions.noCodeFile')
-    else if (pinned && saved && 'error' in saved) empty = t('functions.readError', { file: pinned })
+    if (scope === 'file' && (path === null || functionSourceOf(path) === null)) {
+      empty = t('functions.noCodeFile')
+      emptyIcon = FileCode2
+    } else if (pinned && saved && 'error' in saved) empty = t('functions.readError', { file: pinned })
     else if (pinned && !file) empty = t('functions.readingFile')
     else if (scope === 'folder' && !folder.loaded) empty = t('functions.reading')
-    else if (query.trim() !== '') empty = t('functions.noMatch')
-    else empty = scope === 'file' ? t('functions.noneInFile') : t('functions.noneInFolder')
+    else if (query.trim() !== '') {
+      empty = t('functions.noMatch')
+      emptyIcon = SearchX
+    } else empty = scope === 'file' ? t('functions.noneInFile') : t('functions.noneInFolder')
   }
 
   let lastPath: string | null = null
   return (
     <section className="function-panel" aria-label={t('functions.title')}>
-      <div className="formula-header outline-header">
-        <span className="outline-heading-title" title={pinned ?? undefined}>
-          {t('functions.title')}
-          {pinned && <span className="outline-pinned-name"> · {baseName(pinned)}</span>}
-        </span>
+      <PanelHeader
+        title={t('functions.title')}
+        help={t('functions.help')}
+        detail={pinned && <span className="outline-pinned-name" title={pinned}>{baseName(pinned)}</span>}
+      >
         <span className="links-tools">
           <button
             type="button"
@@ -211,7 +217,7 @@ export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelP
             <Pin size={13} className={pinned ? 'icon-filled' : undefined} />
           </button>
         </span>
-      </div>
+      </PanelHeader>
       <div className="formula-controls">
         <input
           type="search"
@@ -329,7 +335,7 @@ export function FunctionPanel({ active, activePath, onOpenFile }: FunctionPanelP
             </li>
           ]
         })}
-        {empty !== null && <li className="tree-note">{empty}</li>}
+        {empty !== null && <li role="presentation"><PanelEmpty icon={emptyIcon}>{empty}</PanelEmpty></li>}
         {results.length > shown.length && (
           <li className="tree-note">{t('functions.more', { count: String(results.length - shown.length) })}</li>
         )}

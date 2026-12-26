@@ -11,6 +11,7 @@ import { DRAFT_TABS } from '../drafts/tabs'
 import type { DraftPageHandle, DraftTab } from '../drafts/types'
 import { barPanels, hasPanel, panelInfo } from './panels'
 import type { Panels } from './panels'
+import { PanelHeader } from './PanelHeader'
 import { DIVIDER_WIDTH, TAB_WIDTH, tabsThatFit } from './tabLayout'
 
 /** The type of the data a dragged tab carries. */
@@ -145,6 +146,7 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
   const handles = useRef(new Map<PanelId, DraftPageHandle>()).current
   /** Where a dragged tab would go: before a panel, or at the end (null). Undefined while nothing is dragged over. */
   const [drop, setDrop] = useState<PanelId | null | undefined>(undefined)
+  const barRef = useRef<HTMLElement>(null)
   const tabsRef = useRef<HTMLDivElement>(null)
   const overflowRef = useRef<HTMLDivElement>(null)
   const overflowId = useId()
@@ -170,6 +172,7 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
   // A shortcut can also change the panel while the list is open.
   useEffect(() => {
     overflowRef.current?.hidePopover()
+    barRef.current?.querySelector<HTMLElement>('.panel-help:popover-open')?.hidePopover()
     if (current && !hidden) recordEvent(`panel:${current}`)
   }, [current, hidden])
 
@@ -290,6 +293,7 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
 
   return (
     <aside
+      ref={barRef}
       className={side === 'left' ? 'side-bar sidebar' : 'side-bar drafts'}
       data-side={side}
       style={{ width }}
@@ -377,13 +381,12 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
         </div>
       )}
       {currentDraft && (
-        <div className="drafts-header">
-          <span className="drafts-name">{t(currentDraft.label)}</span>
+        <PanelHeader title={t(currentDraft.label)} help={t(`drafts.${currentDraft.id}.help`)}>
           <div className="drafts-actions">
             <SaveButton draft={currentDraft.draft} />
             <ClearButton draft={currentDraft.draft} />
           </div>
-        </div>
+        </PanelHeader>
       )}
       {views.map((panel) => (
         <div key={panel} className="sidebar-view" data-panel={panel} hidden={panel !== current}>

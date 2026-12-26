@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ArrowUpRight, Pin, PinOff, Plus } from 'lucide-react'
+import { ArrowLeftRight, ArrowUpRight, Pin, PinOff, Plus, SearchX } from 'lucide-react'
 import { useEffect, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { configurationLatex, elementBySymbol, groundLevelLatex, massText, shellCounts, valenceElectrons } from '../../../shared/chemistry/element'
@@ -12,6 +12,7 @@ import { editDocument, focusedEditorAt, subscribeStatus } from '../editor/regist
 import { recordEvent } from '../exercises/facts'
 import { openPath } from '../fileOps'
 import { insertLatex } from '../formulas/insert'
+import { PanelEmpty } from '../panels/PanelHeader'
 import { t, useLocale } from '../i18n'
 import { notices, toasts } from '../notifications'
 import { currentElement } from './periodic'
@@ -251,9 +252,11 @@ export function TableDetails({ full }: { full: boolean }) {
       </span>
       {state.formula ? <MolarMassCard species={state.formula} full={full} />
         : element ? <ElementDetails element={element} full={full} />
-        : <div className="chem-empty" role="status">
-            <strong>{t('chem.noMatch')}</strong>
-            <p>{t('chem.trySearch')}</p>
+        : <div className="chem-empty" role={full ? 'status' : undefined}>
+            {full ? <>
+              <strong>{t('chem.noMatch')}</strong>
+              <p>{t('chem.trySearch')}</p>
+            </> : <PanelEmpty icon={SearchX}>{t('chem.noMatch')}</PanelEmpty>}
             <button type="button" className="chem-link" onClick={() => {
               dispatch({ type: 'search', query: '' })
               search.current?.focus()

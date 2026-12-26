@@ -27,6 +27,7 @@ import {
 import type { PomodoroPhase, TimerKind, TimerPrefs, TimerState } from '../../../shared/timer'
 import { recordEvent } from '../exercises/facts'
 import { createChannel } from '../events'
+import { PanelHeader } from '../panels/PanelHeader'
 import { t, useLocale } from '../i18n'
 import type { MessageKey } from '../../../shared/i18n'
 import { timerAct, useNow, useTimerState } from '../timer/store'
@@ -104,6 +105,7 @@ export function TimerPanel({ active }: TimerPanelProps) {
   return (
     // Takes the focus when clicked anywhere, for the keys.
     <div className="timer-panel" tabIndex={-1} onKeyDown={onKeyDown}>
+      <PanelHeader title={t('timer.title')} help={[t('timer.help'), t('timer.keysHint'), t('timer.lengthHint')].join('\n')} />
       <div className="timer-kinds" role="tablist" aria-label={t('timer.title')}>
         {TIMER_KINDS.map((each) => {
           const Icon = KIND_ICONS[each]
@@ -289,7 +291,6 @@ function Stopwatch({ state, active }: { state: TimerState; active: boolean }) {
         </button>
         {showPrefs && <StopwatchPrefsForm ringMinutes={ringMinutes} tenths={tenths} />}
       </div>
-      <p className="timer-hint">{t('timer.keysHint')}</p>
     </section>
   )
 }
@@ -458,7 +459,6 @@ function Countdown({ state, active }: { state: TimerState; active: boolean }) {
           </button>
         ))}
       </div>
-      <p className="timer-hint">{t('timer.lengthHint')}</p>
     </section>
   )
 }

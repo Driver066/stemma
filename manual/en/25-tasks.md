@@ -10,6 +10,8 @@ The To-Do tab of the right sidebar is a small to-do list, so that homework, read
 
 ## Adding tasks
 
+Click **ⓘ** beside To-Do for the group and date notation and your current quick-capture shortcut. If the shortcut is off, the popover shows where to find Quick Capture in the menu.
+
 - Type in the field at the top and press Return: the task goes to the inbox.
 - Two kinds of words are read and taken out of the text:
   - `#name` puts it in the group of that name, written without spaces (`#chem1210` for CHEM 1210), or in the one group whose name begins with it (`#chem`).
