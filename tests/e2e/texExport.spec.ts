@@ -337,7 +337,12 @@ test('rechecks a reviewed export before overwrite and protects unsaved edits', a
   await expect(page.locator('.app-notice')).toContainText('changed again')
   expect(await fs.readFile(file, 'utf8')).toContain('another change')
   await page.evaluate(() => window.stemma.settings.update({ autoSave: false }))
-  await editor('README.tex').locator('.cm-content').click()
+  const tex = editor('README.tex').locator('.cm-content')
+  await tex.click()
+  await page.keyboard.press(modifier + '+End')
+  // Wait for the file watcher to deliver the second external edit. Typing
+  // against the previous version would correctly put the editor in conflict.
+  await expect(tex).toContainText('% another change')
   await page.keyboard.press(modifier + '+End')
   await page.keyboard.type('unsaved')
   await editor('README.md').locator('.cm-content').click()
@@ -350,6 +355,7 @@ test('rechecks a reviewed export before overwrite and protects unsaved edits', a
   await expect(editor('README.tex').locator('.cm-content')).toContainText('unsaved')
   await menuCommand('save')
   await expect(editor('README.tex')).toHaveAttribute('data-save-state', 'saved')
+  expect(await fs.readFile(file, 'utf8')).toBe(original + '% another change\nunsaved')
 })
 
 test('a header alone cannot authorize overwriting an older LaTeX export', async () => {
