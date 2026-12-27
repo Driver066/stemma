@@ -2,7 +2,7 @@
 
 [简体中文](../zh-CN/programming.md) · [Back to the README](../../README.md)
 
-Run Python, Java, C and C++ next to your notes and edit Jupyter notebooks cell by cell. Language servers provide completions and diagnostics. You can look up documentation offline and find a function you wrote weeks ago along with its usage card.
+Check the numbers in a report with a Python script, run an assignment against saved samples and find notebook results that need another run. Stemma also runs Java, C and C++ alongside your notes.
 
 - [Run code next to your notes](#run-code-next-to-your-notes)
 - [Check assignment samples](#check-assignment-samples)
@@ -13,11 +13,29 @@ Run Python, Java, C and C++ next to your notes and edit Jupyter notebooks cell b
 - [Tidy code](#tidy-code)
 - [Code in notes](#code-in-notes)
 
-What every file gets, whatever the language, is in [Writing and the workspace](writing.md).
+For split panes, file history and shared scratchpads, see [Writing and the workspace](writing.md).
 
 ## Run code next to your notes
 
-![A Python file run from the editor, with its output in the panel below](../images/en/code.png)
+Open the [projectile report](physics.md#same-range-different-times). Save this code as `range.py` and drag the file from the tree to the right edge of the report. Click in the code and press **Cmd/Ctrl+Enter** with Python 3 selected.
+
+```python
+from math import radians, sin
+
+def flight(angle, speed=8, g=9.81):
+    theta = radians(angle)
+    time = 2 * speed * sin(theta) / g
+    distance = speed ** 2 * sin(2 * theta) / g
+    return distance, time
+
+for angle in (30, 60):
+    r, t = flight(angle)
+    print(f"{angle}°     {r:.3f} m     {t:.3f} s")
+```
+
+![The report and range.py side by side with two lines of Python output](../images/en/code.png)
+
+Check the two lines against the report. Both give **5.650 m**, but the times are **0.815 s** and **1.412 s**. Try 45° next. What happens to the range?
 
 - Press **Cmd/Ctrl+Enter** or F5 to run a Python, Java, C or C++ file. **Cmd/Ctrl+Shift+Enter** or F6 checks syntax or compiles without running. C and C++ build one source file by default. For assignments with several source files, include them in [Run with Command…](../../manual/en/11-running-code.md#compiling-and-linking-c-and-c).
 - Paste several lines into the output panel and press Enter to send them together. Input submitted during compilation waits until the program starts. Click a file name and line number in an error to jump to that line.
@@ -28,7 +46,9 @@ What every file gets, whatever the language, is in [Writing and the workspace](w
 
 ## Check assignment samples
 
-Click **Samples** beside Run in a Python, C or C++ file. Paste each test case from the assignment, click **Run all** and select a failed sample to compare the expected and actual results. After fixing the code, click **Rerun failed**.
+In a Python, C or C++ file, open **Samples** beside Run. Enter standard input and expected standard output for each case. **Run all** checks the set. Click a failed case to jump to the first difference, then **Rerun failed** after a fix. Run all cases once more before submission.
+
+**Save samples** keeps up to 50 cases beside the program, for example `main.cpp.samples.json`. Share that file with the source to reproduce a test. For Java, use the regular Run command or JShell.
 
 If the answer belongs in a file, supply an input file such as `data.in` and check the contents of `sum.txt` or just its existence. Each sample gets a fresh working folder. The bottom panel also lists other files the program created, changed or deleted.
 
@@ -49,14 +69,22 @@ Try `sum_files.py` in the sandbox under **08 Running code**. See [Check an assig
 
 ![A Jupyter notebook with a Matplotlib plot, in the dark theme](../images/en/notebook.png)
 
-- **C and C++** use installed kernels such as those from xeus-cpp. See Help → Check Environment for the installation command. Send a selection or a line of a source file to a separate interactive terminal. For notebooks, try `BinarySearch.ipynb` and `Memory.ipynb` in the sandbox.
+- **Python** uses `ipykernel` and `jupyter_client` in the selected environment. If a package is missing, **Choose Python** lets you select a different interpreter while keeping the saved output.
+- **C and C++** can use installed kernels such as xeus-cpp. Set **Python for C/C++ kernels** under Settings > Run, refresh the list and select the standard from the kernel menu. The compiler settings for source files are independent. Try `BinarySearch.ipynb` and `Memory.ipynb` in sandbox folder **09 Notebooks**.
 - `.ipynb` files keep their cells and outputs in Jupyter format. Click the kernel name and choose a Python environment, an installed Jupyter kernel, or **Java (JShell)**.
 - Java notebooks use your course JDK 17 or later, including its classpath. Run `int width = 6;` in one cell and `width * 7` in the next. Use Jupyter > Documentation to look up a Java name in the selected cell. To run the notebook outside Stemma, select a Java kernel there.
 - **Jupyter's keys**: Shift+Enter, Esc then A, B, M, Y, DD, Z, II, 00, and Ctrl+Shift+- to split a cell.
 - A **Jupyter menu** with Run All Above, Run Up to This Cell, Run This Cell and Below, Restart Kernel and Run All, split and merge cells, and **Export Script**. Java exports a `.jsh` file you can open in JShell. Python exports a `.py` with `# %%` cell markers for VS Code, PyCharm and Spyder.
 - Rich outputs: pictures, tables, HTML, Markdown, and the terminal colors programs print, with progress bars that update in place. **Chinese labels in Matplotlib plots** work without setup.
-- A notice beside old output flags edits and out-of-order runs. Choose **Run Up to This Cell** to run from the top in order.
+- **Timing.** Each cell shows its execution time, excluding time in the queue. The status bar times an entire run, including kernel startup and the gaps between cells. Hover for details.
 - Markdown cells typeset math and callouts as notes do. Code cells complete names that other cells define.
+- **Focus mode** can follow a cell. Typewriter scrolling keeps the line you edit near the middle of the pane.
+
+### Can I trust the output?
+
+In a Python notebook, run `v = 3` in one cell and `print(v * 2)` in the next. Change the first cell to `v = 5` and rerun just that cell. The second still displays **6**. Its notice flags a potentially stale result. Choose **Run Up to This Cell** to see **10**.
+
+Stemma uses edits and execution order to spot old results. After reopening a file it only has the saved execution counts. Before handing it in, choose **Restart Kernel and Run All** to [check the output](../../manual/en/12-notebooks.md#checking-output) from a clean session.
 
 ![A notebook beside its outline in the left sidebar, which lists its headings and each code cell with its first line and run count](../images/en/notebook-outline.png)
 
@@ -90,4 +118,4 @@ Try `sum_files.py` in the sandbox under **08 Running code**. See [Check an assig
 - Press Cmd/Ctrl+Enter in a `` ```python ``, `` ```java ``, `` ```c `` or `` ```cpp `` block, or click **Run block alone**. Completion can find names in earlier blocks. Include the imports and definitions you need in each block. Java can also use uniquely named helper classes from earlier blocks without running earlier statements.
 - The scratchpad has a **code draft**: Python, Java, C or C++ cells in a kernel, or a short Python, Java, C or C++ program, kept until you clear it.
 
-More: the manual's chapters on [running code](../../manual/en/11-running-code.md), [notebooks](../../manual/en/12-notebooks.md) and [functions and documentation](../../manual/en/13-functions-and-docs.md).
+See the manual for [running code](../../manual/en/11-running-code.md), [notebooks](../../manual/en/12-notebooks.md) and [functions and documentation](../../manual/en/13-functions-and-docs.md).

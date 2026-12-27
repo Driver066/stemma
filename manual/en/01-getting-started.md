@@ -1,6 +1,6 @@
 # Getting started
 
-Stemma is an editor for math, physics and programming homework: notes are Markdown with LaTeX math, and code runs where you write it. It reads and writes plain files in ordinary folders, so it can open an Obsidian vault as it is.
+Use Stemma for STEM notes, homework and lab reports. Write LaTeX math in Markdown, check a derivation, draw a molecule, [run a virtual experiment](26-labs.md) or open code beside your notes. Your files stay in ordinary folders, so you can open an existing Obsidian vault directly.
 
 > [!tip] This manual
 > Manual at the left end of the status bar opens this manual at any time, and so do Help > Stemma Manual and F1. The search box on the left searches every chapter. To try things out, use File > Open Sandbox: it has samples you can change and run for every feature.
@@ -123,7 +123,9 @@ Both views can be edited. What you type in one shows in the other at once, and t
 
 ## The sandbox
 
-File > Open Sandbox puts a set of samples in a temporary folder and opens it, one folder for each feature: read its Guide, then do its Exercises, which check themselves and turn green when done. Its Learning path says which to do first; see [Exercises and the welcome guide](23-exercises.md). The sandbox is deleted when you press Leave in the title bar, open another folder or quit Stemma. Sidebar and format bar layouts are temporary in this window. Other settings stay changed.
+**File > Open Sandbox** opens a temporary set of examples. Follow the [learning path](23-exercises.md), read a Guide and try its Exercises. Completed exercises turn green. To reproduce the launch in the README, try the first exercise in **33 Motion, fields and waves** and compare 30° with 60°.
+
+To keep the files, choose **File > Save a Copy of the Sandbox…** and pick a folder outside the sandbox. Clicking Leave in the title bar, opening another folder or quitting Stemma deletes the practice files and their history. Your progress remains. Sidebar and format bar layouts are temporary in this window. Other settings, drafts and tasks are shared with your regular workspace.
 
 ## Checking what is installed
 

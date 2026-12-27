@@ -2,21 +2,22 @@
 
 [简体中文](../zh-CN/math.md) · [Back to the README](../../README.md)
 
-If you study math, this is what Stemma does for you: problem sets and lecture notes in Markdown with LaTeX, typed as fast as in Obsidian's LaTeX Suite, with every step of a derivation checked, exact answers from SymPy written in place, plots you can drag, and the theorems of your courses one search away.
+Work through a derivation, test a missing assumption and plot the result in the same note. The examples below go from typing a fraction to exploring a surface intersection or a Galois group.
 
 - [Typing math](#typing-math)
 - [Numbered equations, theorems and proofs](#numbered-equations-theorems-and-proofs)
-- [Every step checked](#every-step-checked)
+- [Checking a derivation](#checking-a-derivation)
 - [Results in one key](#results-in-one-key)
 - [Symbolic math](#symbolic-math)
 - [Linear algebra](#linear-algebra)
 - [Complex analysis](#complex-analysis)
 - [Abstract algebra](#abstract-algebra)
 - [Plots](#plots)
+- [Experiments, data and surfaces](#experiments-data-and-surfaces)
 - [The formula and theorem library](#the-formula-and-theorem-library)
 - [Handing it in](#handing-it-in)
 
-Physics students use most of these too; [Stemma for physics students](physics.md) adds units, constants and mechanics. What every note gets, whatever the subject, is in [Writing and the workspace](writing.md).
+For units, constants and mechanics, see the [physics guide](physics.md). For layout and submission, see [Writing and the workspace](writing.md).
 
 ## Typing math
 
@@ -39,18 +40,19 @@ Physics students use most of these too; [Stemma for physics students](physics.md
 - Theorems and definitions you write in callouts join your personal library, searchable next to the built-in one.
 - A `` ```tikzcd `` block draws a **commutative diagram** in place, written as for the tikz-cd package, with labels, hooks, two heads, dashes and bends. It exports to LaTeX as tikz-cd.
 
-## Every step checked
+## Checking a derivation
 
 ![A step of a derivation marked wrong, with values at which its two sides differ; fixing sin θ to sin 2θ takes the mark away](../images/en/checking.gif)
 
-- In a chain `a = b = c`, **each `=` after the first is a step**, and Stemma tests it at random values against what the problem defined earlier. A wrong step is marked, and the mark says for which values the two sides differ.
-- With SymPy installed, a step is proved equal exactly before it is ever marked, so true identities are not flagged.
-- **A step that holds only sometimes**, as $\sqrt{x^2} = x$, gets an orange mark and a button that adds $x > 0$ to the givens. Conditions such as $0 < \theta < \pi/2$ limit the values tried.
+Try `$y = \sqrt{x^2} = x$` for real x. The last step gets an orange mark. Set x to −2 and the two sides give 2 and −2. The step holds for $x \ge 0$. Without that condition, write $|x|$. **Assume positive** adds the stronger condition $x > 0$, so use it only when the problem gives you that condition.
+
+- In a symbolic chain such as `a = b = c`, the first equality states the claim. Stemma tests subsequent steps it can read with sample values and earlier definitions. For plain arithmetic it also checks the first equality, so `7 + 5 = 13` gets a mark.
+- Hover over a mark for a counterexample or a missing condition. With SymPy installed, Stemma also tries an exact check before reporting an inequality. Sampling cannot prove an identity, and unsupported expressions may pass without a mark.
 - Derivatives in a step (`\frac{d}{dx}`, partial derivatives, dots for time) are worked out before it is checked.
 - **Complex numbers** are checked at complex points, with Log, Arg and √ held to their principal values; where `\log` or a power differs only by a choice of branch, you get a gray hint instead of a mark. A Given can choose another branch, as `0 < \arg z \le 2\pi`.
 - **Permutations** in cycle notation, as $(1\,2\,3)(1\,2) = (1\,3)$, are checked as permutations, with sgn, ord and inverses worked out.
 - A value solved for after `\implies` is put back into the equation before it, so $x^2 = 4 \implies x = 3$ is marked.
-- What Stemma cannot read is skipped, never guessed: rest the pointer on the formula to see why it was not checked. `> [!given]` callouts hold what the problem gives and are not checked.
+- Put givens in a `> [!given]` callout to keep them separate from the steps being checked. See [what gets checked](../../manual/en/08-checking.md).
 
 ![The Variables and Assumptions panel beside a note, listing the values, functions, matrices and conditions the math at the cursor can use](../images/en/variables.png)
 
@@ -78,7 +80,9 @@ Exact numbers give exact answers; decimals give decimals. Values and functions d
 
 ![Eigenvalues and eigenvectors of a matrix, its inverse, an integral and a Taylor series, each written after its formula](../images/en/symbolic.png)
 
-The **Symbolic Math** menu (Edit menu, Markdown > Math, or a right-click on math) does the rest with SymPy, and writes exact results back into the note:
+Use **Symbolic Math** from Edit, Markdown > Math or the formula's context menu. It uses SymPy in the selected Python environment.
+
+Try **Analyze Rational Function** on `\frac{x^2-1}{x-1}`. Cancelling the common factor gives $x+1$ with $x\ne 1$. Analyzing the original expression shows the hole at $(1,2)$ and the missing value 2 in the range. [See the domain rules](../../manual/en/09-symbolic.md#analyze-a-rational-function).
 
 - Simplify, expand and factor; differentiate and integrate by a variable you choose, definite integrals with their bounds, and $+C$ on indefinite ones.
 - Limits, one-sided too, and **Taylor or Laurent series** about any point, `\infty` included.
@@ -123,7 +127,38 @@ A `` ```plot `` block draws what you write in it, as you would write it in math,
 - **Sliders** for parameters, **draggable points**, and the values you settle on written back into the note.
 - Move the pointer along a curve to read its points, zeros, extrema and intersections, which SymPy gives exactly, as $(\frac{\pi}{4}, \frac{\sqrt 2}{2})$. Click to keep a point, + to write it into the block.
 - **Plot Math** (⌥⌘P, or Ctrl+Alt+P) makes a plot block from the formula at the cursor.
-- Plots go into PDFs, into LaTeX as TikZ, and to Mathematica as Wolfram Language.
+- Export a plot in a PDF, include it in LaTeX as an image or TikZ, or copy Wolfram Language code. **File > Export to Mathematica Notebook** writes a `.nb` with headings, text and input cells. [Mathematica export](../../manual/en/10-plotting.md#mathematica).
+
+## Experiments, data and surfaces
+
+Choose **Markdown > Virtual Lab** to insert an experiment in a note. Try **Secants and limits** and press **h ÷ 10**. Compare the slopes from either side of the base point. Do they approach the same value? Record two steps and restore either one to inspect it again.
+
+Three more [math experiments](../../manual/en/26-labs.md) let you transform a function, compare sequence terms with partial sums, or track a rotating phasor on a unit circle and a time plot. Look in sandbox folders **31** and **33**.
+
+For a first plot in three dimensions, paste this into a note.
+
+```plot3d
+x^2 + y^2 + z^2 = 4
+z = 1
+```
+
+Select **Intersections**. Follow the circle with the pointer and check that its points satisfy $x^2+y^2=3$. For supported surfaces, SymPy can also find an exact description. [More 3D examples](../../manual/en/10-plotting.md#three-dimensions).
+
+Use a `plot` block to shade the central 95% of a standard normal distribution.
+
+```plot
+Z \sim N(0, 1)
+P(-1.96 \le Z \le 1.96)
+```
+
+Fit a least-squares line to three points and look for the equation, correlation and R² in the legend. For more examples of [distributions and data](../../manual/en/10-plotting.md#distributions-and-data), try sandbox folder **27**.
+
+```plot
+S = \{(1,2),(2,2.9),(3,4.1)\}
+\operatorname{scatter}(S), \text{fit}
+```
+
+To summarize measurements with units, select a row or column in a Markdown table. [Compare repeated readings](physics.md#labs-and-data).
 
 ## The formula and theorem library
 
@@ -138,6 +173,6 @@ A `` ```plot `` block draws what you write in it, as you would write it in math,
 
 - **Export to PDF** with paper, margins, fonts, header and footer, and a live preview of the pages. Numbers, references, callouts, diagrams and plots come out as in the editor, and the dialog warns you if the step check still finds mistakes.
 - **Export to LaTeX** with rules you set (document class, preamble, which environment each callout becomes, so `[!theorem]` can be `\begin{theorem}`), and build with latexmk or Tectonic. `.tex` files can be edited and built directly, with SyncTeX both ways.
-- English spelling and grammar are checked offline, and know about 1,750 words of science: adjoint, monic, Lipschitz, WLOG, RREF.
+- [Export a Word document](writing.md#handing-in-your-work) to keep supported equations editable. Review the formulas that will stay as LaTeX text before exporting.
 
-More: the manual's chapters on [math](../../manual/en/03-math.md), [checking](../../manual/en/08-checking.md), [symbolic math](../../manual/en/09-symbolic.md) and [plotting](../../manual/en/10-plotting.md).
+Read the manual on [entering math](../../manual/en/03-math.md), [checking](../../manual/en/08-checking.md), [symbolic math](../../manual/en/09-symbolic.md) and [plotting](../../manual/en/10-plotting.md).
