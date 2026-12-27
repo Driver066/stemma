@@ -4,6 +4,8 @@ This is a **temporary folder**. Leaving clears practice files and their history 
 > When you press Leave beside "Sandbox" in the title bar, open another folder, or quit Stemma, this folder is deleted with everything you changed in it, and so is its file history. Copy anything you want to keep into a folder of your own first.
 >
 > File > Return to Sandbox Home and Show Learning Path keep your work. To keep a copy, choose File > Save a Copy of the Sandbox… and pick a folder outside the sandbox. Confirm Reset Sandbox… to replace the files with fresh examples.
+>
+> Symbolic links between practice files point to the saved copies. Links to external files still point to the originals, which stay outside the copy.
 
 > [!tip] Start with the learning path
 > Open [[Learning path]]: it lists the Exercises of each feature in the order we suggest. Each exercise is checked by itself and turns green when you have done it, and the bottom right of the status bar says how many of the page in front are done.

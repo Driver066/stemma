@@ -64,7 +64,7 @@ export async function resolveInside(root: string, relPath: string): Promise<stri
 /** True if `target` is `folder` or inside it, by their paths alone. */
 export function isInsideFolder(folder: string, target: string): boolean {
   const relative = path.relative(path.resolve(folder), path.resolve(target))
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))
+  return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative)
 }
 
 function assertInside(realRoot: string, target: string): void {
