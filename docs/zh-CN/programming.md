@@ -2,7 +2,7 @@
 
 [English](../en/programming.md) · [返回 README](../../README.zh-CN.md)
 
-写 Python、Java、C 或 C++ 作业时，可以在笔记旁边一键运行代码，也可以按单元格编辑 Jupyter 笔记本。语言服务器提供补全和报错，文档离线也能查。几周后想再用写过的函数，还能从函数列表里找到它和用法卡片。
+用 Python 脚本复算报告里的数据，给作业保存一组测试样例，检查 Notebook 里哪些输出需要重跑。在笔记旁边还可以运行 Java、C 和 C++。
 
 - [笔记旁边直接跑代码](#笔记旁边直接跑代码)
 - [用样例核对作业](#用样例核对作业)
@@ -13,11 +13,29 @@
 - [整理代码](#整理代码)
 - [笔记里的代码](#笔记里的代码)
 
-不分语言、每个文件都有的功能见[写作和工作区](writing.md)。
+分栏、文件历史和共享草稿见[写作和工作区](writing.md)。
 
 ## 笔记旁边直接跑代码
 
-![在编辑器里运行一个 Python 文件，输出显示在下方面板](../images/zh-CN/code.png)
+打开[抛体运动实验报告](physics.md#同一落点两段飞行时间)，把下面的代码存成 `range.py`，从文件树拖到报告右边缘。选好 Python 3，在代码里按 **Cmd/Ctrl+Enter**。
+
+```python
+from math import radians, sin
+
+def flight(angle, speed=8, g=9.81):
+    theta = radians(angle)
+    time = 2 * speed * sin(theta) / g
+    distance = speed ** 2 * sin(2 * theta) / g
+    return distance, time
+
+for angle in (30, 60):
+    r, t = flight(angle)
+    print(f"{angle}°     {r:.3f} m     {t:.3f} s")
+```
+
+![抛体报告和 range.py 并排显示，下方是 Python 的两行输出](../images/zh-CN/code.png)
+
+对照报告看两行输出。射程都是 **5.650 m**，飞行时间分别是 **0.815 s** 和 **1.412 s**。把角度改成 45° 再跑一次，射程会怎么变？
 
 - 按 **Cmd/Ctrl+Enter**（或 F5）运行 Python、Java、C、C++ 文件。按 **Cmd/Ctrl+Shift+Enter**（或 F6）只检查语法或编译。C 和 C++ 默认运行单个源文件，多文件作业可用[「以命令运行…」](../../manual/zh-CN/11-running-code.md#c-和-c-的编译与链接)指定要一起编译的文件。
 - 在输出面板里粘贴多行输入，按 Enter 一起发送。编译时提交的输入会排队，等程序启动后再送出。报错里的文件名和行号可以点，跳到那一行。
@@ -28,7 +46,9 @@
 
 ## 用样例核对作业
 
-打开 Python、C 或 C++ 源文件，点运行按钮旁的**「样例」**。把题目里的测试数据逐组填进去，点「运行全部」。选中失败的样例，在底部对照期望值和实际值。改完代码可以点「重跑失败项」。
+在 Python、C 或 C++ 源文件里点运行按钮旁的「样例」，逐组填入标准输入和期望的标准输出。点「运行全部」，选中失败的样例，跳到第一处差异。改完代码点「重跑失败项」，交作业前再跑一次全部样例。
+
+点「保存样例」，最多 50 组测试会存到源文件旁边，例如 `main.cpp.samples.json`。把它和源码一起发给同学，对方也能跑同一组测试。Java 作业可以直接运行，或用 JShell 试算。
 
 答案写到文件时，可以预先放入 `data.in`，核对 `sum.txt` 的内容，或只检查有没有生成这个文件。每个样例都有独立的临时工作目录。底部还会列出程序新建、修改或删除的其他文件。
 
@@ -49,14 +69,22 @@
 
 ![深色主题下的 Jupyter notebook，里面有一张 Matplotlib 图](../images/zh-CN/notebook.png)
 
-- **C 和 C++** 可使用 xeus-cpp 已安装的标准内核。通过「帮助 → 检查运行环境」查看安装命令。在源文件中，可以将选区或当前行发送给独立的交互式终端。在笔记本里试试沙盒的 `BinarySearch.ipynb` 和 `Memory.ipynb`。
+- **Python** 使用所选环境中的 `ipykernel` 和 `jupyter_client`。缺少依赖时可以点「选择 Python」切换解释器，原来的输出会保留。
+- **C 和 C++** 可以用已经安装的内核，例如 xeus-cpp。在「设置 > 运行」里指定「C/C++ 内核环境的 Python」，刷新列表，再在内核菜单中选标准。源文件的编译标准单独设置。可以试试沙盒「09 Notebook」里的 `BinarySearch.ipynb` 和 `Memory.ipynb`。
 - `.ipynb` 按 Jupyter 格式保存单元格和输出。点击工具栏的内核名，可以选择 Python 环境、已安装的 Jupyter 内核或 **Java (JShell)**。
 - Java 笔记本使用课程 JDK 17 或更高版本和已设置的类路径。在第一格运行 `int width = 6;`，下一格运行 `width * 7` 就能得到 42。通过 Jupyter 菜单可以查找当前单元格中光标处的 Java API。在其他软件里运行这份笔记本时，请在对应软件里选择 Java 内核。
 - **和 Jupyter 一样的快捷键**：Shift+Enter，Esc 后按 A、B、M、Y、DD、Z、II、00，Ctrl+Shift+- 拆分单元格。
 - **Jupyter 菜单**：运行上方所有、运行到这里、运行这个及下方、重启内核并全部运行、拆分合并单元格，以及**导出脚本**。Java 导出为可在 JShell 中打开的 `.jsh` 文件。Python 导出为用 `# %%` 分隔单元格的 `.py` 文件，VS Code、PyCharm 和 Spyder 都能识别。
 - 丰富的输出：图片、表格、HTML、Markdown，以及程序打印的终端颜色，进度条原地刷新。**Matplotlib 图里的中文**不用另外设置就能显示。
-- 修改代码或打乱运行顺序时，旧输出旁会有提示。点「运行到当前单元格」可以从头按顺序重跑到这里。
+- **计时。** 每格的耗时从内核开始执行时算起，排队时间不计入。运行全部时，状态栏还会显示从发出命令到结束的总时间，包括内核启动和单元格之间的等待。悬停可以看明细。
 - Markdown 单元格和笔记一样排版公式和 callout。代码单元格能补全其他单元格定义的名字。
+- **专注模式**可以聚焦当前单元格。打开打字机滚动，输入时当前行会保持在窗格中间附近。
+
+### 眼前的输出还是这份代码算出来的吗？
+
+在 Python Notebook 第一格运行 `v = 3`，下一格运行 `print(v * 2)`。把第一格改成 `v = 5`，只重跑这一格。第二格还显示 **6**，旁边会提示输出可能已经过时。点「运行到当前单元格」，结果就变成 **10**。
+
+Stemma 根据编辑和运行顺序判断哪些输出可能过时。重新打开文件后，只能依据保存的运行序号判断顺序。交作业前，选「重启内核并全部运行」，从空白环境开始[核对输出](../../manual/zh-CN/12-notebooks.md#核对输出)。
 
 ![notebook 旁边的左侧栏是它的大纲，列出标题和每个代码单元格的第一行和运行序号](../images/zh-CN/notebook-outline.png)
 
@@ -90,4 +118,4 @@
 - 在 `` ```python ``、`` ```java ``、`` ```c ``、`` ```cpp `` 代码块里按 Cmd/Ctrl+Enter，或点「单独运行」。补全可以看到前面代码块的定义。请把需要的导入和定义写在同一块里。Java 还可以引用前面块中名字唯一的辅助类，前面的语句不会跟着执行。
 - 草稿栏里有**代码草稿**：在内核里跑的 Python、Java、C 或 C++ 单元格，或者一小段 Python、Java、C、C++ 程序，不清空就一直留着。
 
-更多内容见使用手册的[运行代码](../../manual/zh-CN/11-running-code.md)、[Notebook](../../manual/zh-CN/12-notebooks.md)和[函数和文档](../../manual/zh-CN/13-functions-and-docs.md)几章。
+进一步了解[运行代码](../../manual/zh-CN/11-running-code.md)、[Notebook](../../manual/zh-CN/12-notebooks.md)和[函数与文档](../../manual/zh-CN/13-functions-and-docs.md)。

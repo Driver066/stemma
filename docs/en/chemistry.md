@@ -2,16 +2,17 @@
 
 [简体中文](../zh-CN/chemistry.md) · [Back to the README](../../README.md)
 
-If you study chemistry, this is what Stemma does for you: reactions typeset and balanced in your notes, molar masses under the pointer, structures and mechanisms drawn with ChemDraw's keys and saved as ChemDraw files, and the calculations of general chemistry and the lab (significant figures, ICE tables, reagent tables, calibration curves, TLC plates) worked out in the note.
+Balance the equation, draw the molecule and test a prediction in a virtual titration. Keep the reaction, simulated measurements and lab calculations in the same Markdown note.
 
 - [Reactions and formulas](#reactions-and-formulas)
+- [One drop apart](#one-drop-apart)
 - [The periodic table and molar masses](#the-periodic-table-and-molar-masses)
 - [Structures](#structures)
 - [Lone pairs and mechanisms](#lone-pairs-and-mechanisms)
 - [Homework and lab calculations](#homework-and-lab-calculations)
 - [The formula library](#the-formula-library)
 
-The math tools (Work Out Result, the step and unit checks, plots) are described in [Stemma for math students](math.md) and [Stemma for physics students](physics.md); everything else every note gets is in [Writing and the workspace](writing.md).
+For units and uncertainties, see the [physics guide](physics.md#labs-and-data). For submission formats, see [Writing and the workspace](writing.md#handing-in-your-work).
 
 ## Reactions and formulas
 
@@ -22,6 +23,24 @@ The math tools (Work Out Result, the step and unit checks, plots) are described 
 - **Balance check:** an equation whose atoms or charge do not add up is underlined, with the count of each side ("O is 2 on the left and 1 on the right") and a **Balance** button that sets the smallest whole numbers. Ionic redox equations balance too, with electrons written `e-`. Organic steps with reagents over the arrow are left alone.
 - Notes with chemistry export to PDF as typeset, and to LaTeX with the mhchem package.
 
+## One drop apart
+
+How much does a single drop change the pH near equivalence? In **File > Open Sandbox**, open the Guide in **31 Virtual lab** and find **One drop apart**.
+
+1. Switch the flask from HCl to **CH₃COOH**. Use 25 mL of 0.1 M acetic acid, 0.1 M NaOH in the burette and phenolphthalein.
+2. Turn on **Judge by color** to hide the graph and pH. Slow down to single drops near the first hint of pink. Click **Mark endpoint** to record your estimate and reveal the curve.
+3. Compare your endpoint with the dashed line at **25.00 mL**. With the graph visible, record the values one drop before, at and one drop after equivalence. Each drop adds 0.05 mL. You can also step back a drop.
+
+![The flask, titration curve and readings for three neighboring drops of NaOH](../images/en/titration.png)
+
+| NaOH added | Simulated pH at 25 °C |
+| ---: | ---: |
+| 24.95 mL | 7.442 |
+| 25.00 mL | 8.722 |
+| 25.05 mL | 10.001 |
+
+The indicator gives a visible **endpoint**. At **equivalence** the amounts of NaOH and acetic acid match mole for mole. Acetate makes the solution basic at that point. Repeat with HCl and compare the pH at the same volume. [Read the model assumptions](../../manual/en/26-labs.md#acidbase-titration).
+
 ## The periodic table and molar masses
 
 ![The full periodic table with iron pinned and the properties of iron and copper side by side](../images/en/chemistry.png)
@@ -29,7 +48,7 @@ The math tools (Work Out Result, the step and unit checks, plots) are described 
 - Point at a formula to see its **molar mass** and the share of the mass each element makes; point at the rest of an equation to see every species' molar mass. IUPAC's standard atomic weights.
 - In the Chemistry sidebar, pick a common element or search by symbol, atomic number, English or Chinese name, or pinyin initials. The **full periodic table** keeps your selection. Highlight a category in the legend or color the table by electronegativity.
 - Select iron, click **Pin to Compare** and pick copper to compare their electron shells, configurations, electronegativities and oxidation states. Insert the selected element's symbol, molar mass or configuration into your note.
-- Type a formula there, as `CuSO4*5H2O`, for its molar mass and composition, and put $M(\ce{CuSO4*5H2O}) = 249.677\,\mathrm{g/mol}$ into the note in one click.
+- Enter `CuSO4*5H2O` in the sidebar to inspect its composition and insert the molar mass of copper(II) sulfate pentahydrate into your note.
 
 ## Structures
 
@@ -38,8 +57,8 @@ The math tools (Work Out Result, the step and unit checks, plots) are described 
 - Structure files open in **Ketcher**, the structure editor, beside your notes: bonds, wedges and hashes, rings and chains, charges, radicals and isotopes, reaction and retrosynthesis arrows, and R/S labels from Calculate CIP.
 - **ChemDraw's hotkeys** work: rest the pointer on an atom and press `o` for OH, `N` for NO₂, `b` for Br or `1 1 1` for a chain of three, as in ChemDraw.
 - It opens and saves `.ket`, `.mol`, `.sdf`, `.rxn`, and **ChemDraw's `.cdxml` and `.cdx`**, each in its own format, so a ChemDraw file stays a ChemDraw file. Copy a drawing in ChemDraw and paste it into a note: it is saved as a `.cdx` file and embedded.
-- Embed a structure in a note with `![[aspirin.mol]]` (drag its corner to resize it), or write SMILES in a `` ```smiles `` block, one structure a line, with a name after it, or `>>` for a reaction. Both are drawn in the note and in exported PDFs.
-- **3D**: any molecule, with its hydrogens, shaped from bond lengths and angles and the MMFF94 force field, to turn with the mouse as ball and stick, sticks or space-filling.
+- Embed a file with `![[aspirin.mol]]` and drag a corner to resize it. For the molecule in the titration, put `CC(=O)O Acetic acid` in a `smiles` block. Use one structure per line or `>>` for a reaction. Both files and SMILES drawings appear in the exported PDF.
+- Choose **3D** for a molecule and rotate the estimated geometry in ball-and-stick, stick or space-filling view. Reactions stay in 2D. If the calculation fails, the viewer labels the flat fallback diagram. Use it only to check connectivity.
 - In the dark look the editor is dark too, with element colors kept readable; a button switches one editor back to light.
 - The scratchpad has a **structure draft** for a molecule you only want to look at for a moment.
 
@@ -50,7 +69,7 @@ The math tools (Work Out Result, the step and unit checks, plots) are described 
 - Turn on **Lone pairs** and every atom shows the ones it has, counted from its valence electrons, charge, bonds and hydrogens. Add or take away pairs by hand, drag them where you like, and draw them as dots or bars.
 - Add single electrons, circled charges ⊕ ⊖, partial charges δ+ δ−, and s, p and sp³ orbitals.
 - **Curved arrows** for mechanisms go from a lone pair, a bond or an atom to an atom or a bond, full or fishhook. They stay on their atoms when the molecule moves, and bend where you drag them.
-- All of it is saved in `.ket` and `.cdxml` files, opens in ChemDraw as ChemDraw's own symbols, and is drawn in your notes and their PDFs.
+- Save electron annotations and curved arrows in `.ket` or `.cdxml`. Choose **.cdxml** to keep them editable in ChemDraw. If you start with a `.cdx` file, save a `.cdxml` copy before editing these annotations. They also appear in the note and its PDF.
 
 ## Homework and lab calculations
 
@@ -59,7 +78,7 @@ The math tools (Work Out Result, the step and unit checks, plots) are described 
 - **Significant figures**, turned on for one note: Work Out Result rounds as chemistry courses count, with logarithms and pH keeping decimal places for figures (`-\log(1.8 \times 10^{-5})` gives `4.74`). Results stay in grams and liters rather than kilograms and cubic meters.
 - **Uncertainty:** values written as `2.50 \pm 0.02\,\mathrm{g}` carry their uncertainty into every result.
 - Units of chemistry are understood: mol, M, atm, Torr, mmHg, bar, kJ/mol, kcal, cm⁻¹, Da, with prefixes, so the unit check works on stoichiometry and gas laws.
-- An `` ```ice `` block **solves an equilibrium exactly**, with its I, C and E rows, the constant written out in x, x itself, the pH and pOH, and whether the 5 % rule would have held. K, Kc, Kp, Ka, Kb, Ksp and Kw.
+- An `ice` block solves for equilibrium, displays initial, change and equilibrium rows, and checks the 5% approximation. It can show pH and pOH and accepts K, Kc, Kp, Ka, Kb, Ksp and Kw.
 - A `` ```reagents `` block is the **reagent table** of a lab notebook: give the formulas, one amount and the equivalents (or densities, concentrations and purities), and the molar masses, mmol, masses, volumes, theoretical yield and percent yield are worked out.
 - A `` ```calibration `` block fits standards to a line by least squares, with the uncertainties of slope and intercept, R², a plot, and each unknown read off with its uncertainty.
 - A `` ```tlc `` block draws a **TLC plate** with each spot's Rf, co-spots in matching colors, and faint or streaking spots.
@@ -70,4 +89,4 @@ The math tools (Work Out Result, the step and unit checks, plots) are described 
 - Fill in the values you know, with units, and Stemma works out the one you need and writes the working into the note.
 - The Constants page has the physico-chemical constants ($R$ in L·atm/(mol·K) too, $N_A$, $F$, $k_B$).
 
-More: the manual's [chemistry chapter](../../manual/en/18-chemistry.md).
+See the [chemistry manual](../../manual/en/18-chemistry.md) for examples you can paste into a note.

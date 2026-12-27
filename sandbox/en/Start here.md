@@ -10,6 +10,12 @@ This is a **temporary folder**. Leaving clears practice files and their history 
 > [!tip] Start with the learning path
 > Open [[Learning path]]: it lists the Exercises of each feature in the order we suggest. Each exercise is checked by itself and turns green when you have done it, and the bottom right of the status bar says how many of the page in front are done.
 
+## Try the examples from the guides
+
+- In the first [[Exercises - Motion, fields and waves|projectile exercise]], launch at 8 m/s at 30° and 60°. Keep both records in the same block and compare range and flight time.
+- In [[Guide - Virtual lab#One drop apart|One drop apart]], switch from hydrochloric to acetic acid. Judge the endpoint with phenolphthalein and compare it with the equivalence volume on the graph.
+- Open [[Word sample]] and choose File > Export Word document (.docx)…. Click the warning on line 9, correct the sum and check how the formula on line 11 will appear in Word.
+
 ## How to use it
 
 Each folder is named for the feature its files let you try. Open a folder, read its Guide first, then do its Exercises, or follow the steps in the Guide with the sample files. Click a file in the tree on the left to open it in the current tab, or Cmd/Ctrl-click it for a new tab; or press Cmd/Ctrl+P to find files by name.

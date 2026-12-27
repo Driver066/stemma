@@ -2,18 +2,38 @@
 
 [简体中文](../zh-CN/physics.md) · [Back to the README](../../README.md)
 
-If you study physics, this is what Stemma does for you: problem sets with the units checked as you write, numbers worked out with their units and significant figures, constants one search away, Lagrangians turned into equations of motion, and plots and Python next to the derivation.
+Start with two launches. Record the flights, explain the difference with a formula and check the result in code. Then use the same tools for measured data, units and mechanics.
 
+- [Same range, different times](#same-range-different-times)
 - [Units, checked](#units-checked)
 - [Numbers worked out, units included](#numbers-worked-out-units-included)
 - [Constants and the calculator](#constants-and-the-calculator)
-- [Mechanics: derivatives by time and Lagrangians](#mechanics-derivatives-by-time-and-lagrangians)
+- [Mechanics and Lagrangians](#mechanics-and-lagrangians)
 - [Quantum mechanics and electrodynamics](#quantum-mechanics-and-electrodynamics)
 - [Plots of motion and fields](#plots-of-motion-and-fields)
 - [The formula library](#the-formula-library)
 - [Labs and data](#labs-and-data)
 
-The math tools (snippets, step checks, symbolic math, numbered equations) are described in [Stemma for math students](math.md); everything else every note gets is in [Writing and the workspace](writing.md).
+See the [math guide](math.md) for equation numbering and symbolic work, or the [writing guide](writing.md) for preparing a report.
+
+## Same range, different times
+
+![A projectile experiment next to a report comparing 30° and 60° launches](../images/en/overview.png)
+
+1. Choose **File > Open Sandbox**. In **33 Motion, fields and waves**, open the Exercises and try the first problem.
+2. Choose **Equal heights**. Set the speed to 8 m/s and the angle to 30°. For the catch shown above, put the basket at 5.65 m. Click **Fire**, wait for the landing and click **Record**.
+3. Choose **Complement**, then fire and record again. Keep both trials in the same block. Use **Restore setup** on either row to revisit that shot.
+
+| Angle | Range | Flight time |
+| --- | ---: | ---: |
+| 30° | 5.650 m | 0.815 s |
+| 60° | 5.650 m | 1.412 s |
+
+These are simulated readings for level ground, no air resistance and g = 9.81 m/s². The range depends on sin(2θ), which is the same at 30° and 60°. The time depends on sin(θ). The ball launched at 60° starts with more upward speed. [Check both results in Python](programming.md#run-code-next-to-your-notes).
+
+**Insert Markdown table** makes a snapshot below the experiment. Edits to the table leave the original records intact. Each lab block can hold up to 100 records in the note. PDF and LaTeX exports include the recorded readings.
+
+For another experiment, choose **Markdown > Virtual Lab**. Sandbox folders **31–33** cover 14 physics setups, from pendulums, collisions and RC circuits to induction, standing waves and the photoelectric effect. The [lab manual](../../manual/en/26-labs.md) gives the assumptions for each model.
 
 ## Units, checked
 
@@ -22,14 +42,14 @@ The math tools (snippets, step checks, symbolic math, numbered equations) are de
 - Give the basic symbols units once, in the problem's givens: `[m] = \mathrm{kg}`, `[v] = [u] = \mathrm{m/s}`, `[F] = MLT^{-2}` in dimension letters, `[\theta] = 1`, or a value with its unit, `g = 9.8\,\mathrm{m/s^2}`.
 - Symbols defined from them get their units on their own: after `p = mv`, $p$ is in kg·m/s.
 - Marked are the two sides of an equation in different units, quantities in different units added together, a quantity with units inside sin, ln or an exponent, and a letter whose units change (most likely one letter used for two quantities).
-- Every `=` in a chain is also checked as a step, at random values, so a dropped factor is caught even where the units still agree.
-- Rather miss than mislead: what Stemma cannot be sure of is left unmarked. Tried on a vault of over 500 real notes, it marked one line, and that line was wrong.
+- For [steps it recognizes](math.md#checking-a-derivation), Stemma can also try sample values. A missing factor of two changes the answer even when the units still agree.
+- An unmarked equation may have too little information to check. Define the units of ambiguous symbols before relying on the result.
 
 ## Numbers worked out, units included
 
 Write `$m = 2\,\mathrm{kg}$`, `$g = 9.8\,\mathrm{m/s^2}$` and `$h = 3\,\mathrm{m}$` anywhere earlier in the problem, then `$U = m g h =$`, and press **Work Out Result** (⇧⌘E, or Ctrl+Shift+E): the energy goes in after the equals sign, in joules.
 
-- **Solving as you go:** after `8\,\mathrm{J} = \frac{1}{2} M v^2 \implies v =`, the equation is solved for $v$ with the values the note gives, and only the value is written: `2.309\,\mathrm{m/s}`. The next line can use that $v$.
+- **Solve for a variable.** Given `M = 3\,\mathrm{kg}`, finish `8\,\mathrm{J} = \frac{1}{2} M v^2 \implies v =` to get the speed `2.309\,\mathrm{m/s}`. The next line can use that value.
 - **Functions with units:** after `V(x) = V_0\left[\left(\frac{x}{a}\right)^2 - 1\right]^2`, `V(x_0) =` is worked out in joules.
 - Values can be given as definitions `k := 2a`, approximately `g \approx 9.8`, or as a chain `m = 2\,\mathrm{kg} = 2000\,\mathrm{g}`. Named units such as J and N keep their names.
 - With the cursor at the end of a whole equation, it checks that the two sides agree, units and all.
@@ -40,14 +60,14 @@ Write `$m = 2\,\mathrm{kg}$`, `$g = 9.8\,\mathrm{m/s^2}$` and `$h = 3\,\mathrm{m
 
 ![The Constants page of the sidebar beside a note in which Planck's constant and the speed of light were inserted and the energy of a photon worked out from them](../images/en/constants.png)
 
-- The **Constants** page holds over fifty constants, the CODATA 2022 values with their units and uncertainties, in groups: universal, electromagnetic, atomic and nuclear, physico-chemical, standard and astronomical. Find one by name, by symbol (`hbar`, `k_B`) or by another word for it ("light speed"), and put it in with one click, with 3 to 6 significant figures or all of them. Work Out Result then takes it as a given value.
+- **Constants** includes CODATA 2022 values, astronomical constants and standard reference values. Search by name, symbol (`hbar`, `k_B`) or alias (“light speed”). Check the units and uncertainty, then insert the value with three to six significant figures or full precision. Work Out Result uses it in later calculations.
 - Open a constant to see it in other units: $k_B$ in eV/K, $m_e c^2$ in MeV.
 
 ![The calculator in the scratchpad works out the speed of a falling stone and the gravity at the Earth's surface from physical constants, and a result goes into the note](../images/en/calculator.gif)
 
 - The **calculator** in the scratchpad knows the same constants by name (`G M_earth / R_earth^2`, `h c / 500e-9`), degrees and radians, and gives fractions and multiples of π exactly. The preview and history show typeset math. Click TeX to copy the whole equation as LaTeX, or insert it directly into a note. Rounded results use ≈.
 
-## Mechanics: derivatives by time and Lagrangians
+## Mechanics and Lagrangians
 
 ![A pendulum's Lagrangian with its momentum, Hamiltonian, Hamilton's equations and equation of motion written below it, and the phase portrait of the pendulum](../images/en/lagrangian.png)
 
@@ -88,10 +108,14 @@ A `` ```plot `` block draws what you write in it, as math:
 
 ## Labs and data
 
+Select a column of repeated measurements in a Markdown table and click **Analyze**. For readings across a row, use **Analyze row**. A column headed `Period (s)` can include `2520 ms` and `2.49 s`. Stemma converts both to seconds before computing the mean. Incompatible units prevent a numerical summary.
+
+With independent repeats, compare the sample standard deviation with the standard uncertainty of the mean, $s/\sqrt{n}$. Use readings taken under the same conditions. The two angles above answer different questions and should be compared separately.
+
 - **Significant figures**, turned on for one note (Markdown > Math > Significant Figures in This Note): results are rounded as lab courses count them, logarithms included.
 - **Uncertainty:** values written as `2.50 \pm 0.02\,\mathrm{g}` carry their uncertainty into every result, written as `(100.0 \pm 0.8)\,\mathrm{g/L}`.
 - A `` ```calibration `` block fits points to a line and reads unknowns off it, with their uncertainties and a plot.
 - **Python next to the note:** run a script or a code block with Cmd/Ctrl+Enter, or work in a Jupyter notebook with NumPy and Matplotlib; Chinese labels in Matplotlib plots work without setup. See [Stemma for programming](programming.md).
-- Read lab manuals and papers as PDFs in a tab beside your notes, highlight and draw on them, and export your report to PDF or LaTeX.
+- Open a lab manual in a PDF tab, annotate it beside the note and [export your report](writing.md#handing-in-your-work) as PDF, Word or LaTeX.
 
 More: the manual's chapters on [formulas and Work Out Result](../../manual/en/07-formulas.md), [checking](../../manual/en/08-checking.md), [symbolic math](../../manual/en/09-symbolic.md) and [plotting](../../manual/en/10-plotting.md).

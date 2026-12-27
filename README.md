@@ -5,8 +5,8 @@
 <h1 align="center">Stemma</h1>
 
 <p align="center">
-  <b>A homework editor for math, physics, chemistry and code.</b><br>
-  Write in Markdown and LaTeX, check your working as you go, and keep every formula, structure and function you have written one search away.
+  <b>STEM notes, homework and lab reports.</b><br>
+  Write in Markdown and LaTeX, check a derivation, run an experiment and hand in the results.
 </p>
 
 <p align="center">
@@ -18,136 +18,106 @@
 <p align="center">
   <a href="#download">Download</a> ·
   <a href="#highlights">Highlights</a> ·
+  <a href="#themes">Themes</a> ·
   <a href="#made-for-your-subject">By subject</a> ·
   <a href="#getting-started">Getting started</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="README.zh-CN.md">简体中文</a>
 </p>
 
-![A physics homework note with typeset math beside the Python that checks it, with its output below](docs/images/en/overview.png)
+**Why do two balls land in the same spot but at different times?** Launch them from level ground at 8 m/s, one at 30° and the other at 60°. Record both flights in a note and compare the results.
 
-Stemma is a free desktop app for STEM coursework. You write notes and problem sets in Markdown with LaTeX math, the way you would in Obsidian, draw molecules and plots in the same notes, and run Python, Java and C++ beside them. On top of that, Stemma treats what you have already written as something to reuse and check: formulas you can search and fill in, steps it checks for you, equations it balances, functions you can find again weeks later.
+![The projectile report beside a live experiment with two recorded launches](docs/images/en/overview.png)
 
-Everything stays in plain files on your computer (`.md`, `.tex`, `.ipynb`, `.py`, `.java`, `.cpp`, `.mol`, `.cdxml`), so you can open the same folder in Obsidian, VS Code, Jupyter or ChemDraw at any time. There is no account and nothing is uploaded.
+Both travel **5.650 m**. The steeper shot stays aloft for **1.412 s**, compared with **0.815 s** for the lower one. [Try the experiment](docs/en/physics.md#same-range-different-times) or [check the numbers in Python](docs/en/programming.md#run-code-next-to-your-notes).
+
+Stemma is a free, open-source desktop editor. Your notes, code and notebooks live in ordinary folders on your computer. Open an existing Obsidian vault or start with an empty folder. You can write locally without a Stemma account.
 
 ## Highlights
 
-<table>
-  <tr>
-    <td width="33%" valign="top">
-      <a href="docs/en/math.md#every-step-checked"><img src="docs/images/en/checking.gif" alt="A wrong step in a derivation marked, explained and fixed"></a><br>
-      <b><a href="docs/en/math.md#every-step-checked">It checks your working</a></b><br>
-      Every <code>=</code> is tested, units included; a wrong step is marked with values where it fails.
-    </td>
-    <td width="33%" valign="top">
-      <a href="docs/en/math.md#plots"><img src="docs/images/en/plotting.gif" alt="A point dragged along a sine curve, with its tangent and the area under the curve following"></a><br>
-      <b><a href="docs/en/math.md#plots">Plots from the math you write</a></b><br>
-      Sliders, draggable points, regions, tangents and areas, and exact intersections from SymPy.
-    </td>
-    <td width="33%" valign="top">
-      <a href="docs/en/physics.md#the-formula-library"><img src="docs/images/en/formulas.gif" alt="The projectile range formula found in the library, filled in and worked out"></a><br>
-      <b><a href="docs/en/physics.md#the-formula-library">A formula library you can fill in</a></b><br>
-      Over 600 formulas and theorems, worked out with your values and written into the note.
-    </td>
-  </tr>
-  <tr>
-    <td width="33%" valign="top">
-      <a href="docs/en/chemistry.md"><img src="docs/images/en/balance.gif" alt="An unbalanced reaction marked and balanced with one click"></a><br>
-      <b><a href="docs/en/chemistry.md">Chemistry in the same notes</a></b><br>
-      Reactions balanced, molar masses, structures, mechanisms and lab calculations.
-    </td>
-    <td width="33%" valign="top">
-      <a href="docs/en/math.md#symbolic-math"><img src="docs/images/en/upper-math.png" alt="Residues, a Laurent series and domain coloring beside a commutative diagram and the Cayley table of S3"></a><br>
-      <b><a href="docs/en/math.md#symbolic-math">Symbolic math, up to Galois groups</a></b><br>
-      Integrals, matrices, series, residues and Cayley tables, exact, in place.
-    </td>
-    <td width="33%" valign="top">
-      <a href="docs/en/writing.md#the-scratchpad-and-drawing"><img src="docs/images/en/calculator.gif" alt="Calculations with physical constants in the scratchpad, one put into the note"></a><br>
-      <b><a href="docs/en/writing.md#the-scratchpad-and-drawing">A scratchpad beside every note</a></b><br>
-      A calculator, plot, structure and code drafts that keep until you clear them.
-    </td>
-  </tr>
-</table>
+Search more than 600 formulas, theorems and definitions. For a formula like [projectile range](docs/en/physics.md#the-formula-library), fill in the known values and insert the calculation into your note. Or explore the same ideas in one of [19 virtual experiments](manual/en/26-labs.md).
+
+| [Check a derivation](docs/en/math.md#checking-a-derivation) | [Balance a reaction](docs/en/chemistry.md#reactions-and-formulas) |
+| --- | --- |
+| ![A marked step, its counterexample and a correction](docs/images/en/checking.gif) | ![Balancing a chemical equation in a note](docs/images/en/balance.gif) |
+| See where a calculation fails or the units disagree. Can you replace √(x²) with x? Try a negative value first. | Type a reaction with mhchem, check the atom counts and apply the balanced coefficients. Draw the mechanism alongside it. |
+
+- **Run an experiment.** Vary one control at a time, record each trial and restore an earlier setup. Turn simulated readings into a Markdown table, compare units and calculate the mean and standard uncertainty. [Try a titration](docs/en/chemistry.md#one-drop-apart).
+- **Test a solution.** Run Python, Java, C or C++ beside a note. Compare sample outputs for Python, C and C++, or open a Jupyter notebook and see which outputs may be out of date. [Check assignment samples](docs/en/programming.md#check-assignment-samples).
+- **Write from sources.** Recognize text and math in a PDF selection, clip a web page with its source, rearrange paragraphs and restore a single change from file history. [Work through a draft](docs/en/writing.md#writing).
+- **Hand it in.** Start each problem on a new PDF page and get a page list for Gradescope. Export a Word document with editable equations or keep the LaTeX source. [Compare export options](docs/en/writing.md#handing-in-your-work).
+
+## Themes
+
+| Tracing Paper · light | Blueprint · dark |
+| --- | --- |
+| ![The report on Tracing Paper with a scale in the margin](docs/images/en/theme-blueprint-light.png) | ![The same report in Blueprint with a dark blue background](docs/images/en/theme-blueprint-dark.png) |
+
+Open the palette in the title bar. Hover or use the arrow keys to preview a theme on your own note. Press **Enter** to apply it or **Esc** to cancel. Pick a different theme for each look in **Settings > Appearance**.
+
+[See all 11 themes in light and dark](docs/en/writing.md#theme-gallery) · [Preview the palette](docs/images/en/palette.png)
 
 ## Made for your subject
 
-Each page below goes through what Stemma does for one subject, with pictures, so you can see whether it fits your courses before you download it.
-
-### If you study math
-
-Every step of a derivation checked as you write it, exact answers from SymPy written after the equals sign, equations numbered and referenced as in LaTeX, and plots you can drag. It goes beyond calculus: matrices and eigenvectors, residues and Laurent series, Cayley tables, finite fields and Galois groups, with theorem, proof and definition callouts and commutative diagrams.
-
-**[Stemma for math students →](docs/en/math.md)**
-
-### If you study physics
-
-Units checked in every equation, numbers worked out with their units, significant figures and uncertainties, over fifty CODATA constants one click away, Lagrangians turned into equations of motion and Hamiltonians, and phase portraits, vector fields and trajectories with sliders. Formula packs run from university physics to electrodynamics and quantum mechanics.
-
-**[Stemma for physics students →](docs/en/physics.md)**
-
-### If you study chemistry
-
-Reactions written with mhchem and balanced in one click, molar masses under the pointer, a periodic table, and structures and mechanisms drawn with ChemDraw's keys, lone pairs and curved arrows, saved as ChemDraw files. ICE tables, reagent tables, calibration curves and TLC plates work themselves out in the note.
-
-**[Stemma for chemistry students →](docs/en/chemistry.md)**
-
-### If you write code
-
-Python, Java, C and C++ run beside your notes with one key, Jupyter notebooks open as cells with Jupyter's keys, completion and errors come from real language servers, documentation works offline, and every function you have written is listed with a usage card made from its docstring.
-
-**[Stemma for programming →](docs/en/programming.md)**
-
-### For every note
-
-Whatever you study, notes get tables edited right in their cells, blocks you drag to move, focus mode and typewriter scrolling, a stopwatch, countdown and pomodoro timer, a command palette that understands pinyin initials, search and replace across files, link previews, one panel for everything the checks find, a scratchpad, Excalidraw drawings, PDFs to read, mark and export (homework a page per problem, with the pages of each problem for Gradescope), a PDF toolbox to merge, split, reorder and turn pages and turn phone photos into PDFs, and a browser in a tab. Your Obsidian vault opens as it is.
-
-**[Writing and the workspace →](docs/en/writing.md)**
+| Illustrated guide | What to try |
+| --- | --- |
+| [Math](docs/en/math.md) | Find a missing condition, explore limits with a secant, fit data or intersect 3D surfaces. Go further with SymPy, from matrices to Galois groups. |
+| [Physics](docs/en/physics.md) | Fill in a formula, check units, compare trajectories and derive equations of motion from a Lagrangian. |
+| [Chemistry](docs/en/chemistry.md) | Compare elements, build a molecule from SMILES, inspect it in 3D and judge a titration by color. |
+| [Programming](docs/en/programming.md) | Rerun failed cases, time notebook cells, find your own functions and look up APIs offline. |
+| [Writing and the workspace](docs/en/writing.md) | Sketch in a shared scratchpad, plan coursework with tasks and timers, annotate PDFs and prepare a submission. |
 
 ## Download
 
-| System | Download |
+Choose a file from the [latest release](https://github.com/Driver066/stemma/releases/latest).
+
+| System | File |
 | --- | --- |
-| macOS (Apple silicon) | `Stemma-<version>-arm64.dmg` from the [latest release](https://github.com/Driver066/stemma/releases/latest) |
-| Windows | `Stemma.Setup.<version>.exe` from the [latest release](https://github.com/Driver066/stemma/releases/latest) |
-| Linux (x64), most distributions | `Stemma-<version>-x86_64.AppImage` from the [latest release](https://github.com/Driver066/stemma/releases/latest) |
-| Linux (x64), Debian and Ubuntu | `stemma_<version>_amd64.deb` from the [latest release](https://github.com/Driver066/stemma/releases/latest) |
+| macOS (Apple silicon) | `Stemma-<version>-arm64.dmg` |
+| Windows | `Stemma.Setup.<version>.exe` |
+| Linux x64 | `Stemma-<version>-x86_64.AppImage` |
+| Linux x64<br>Debian, Ubuntu | `stemma_<version>_amd64.deb` |
 
-Stemma is not signed by a registered developer yet, so your system asks once before the first start:
+<details>
+<summary>Installation and first launch</summary>
 
-- **macOS:** drag Stemma to Applications and open it. When macOS says it cannot check the app, open **System Settings > Privacy & Security**, scroll to the message about Stemma and click **Open Anyway**. Or run `xattr -dr com.apple.quarantine /Applications/Stemma.app` in Terminal.
-- **Windows:** when SmartScreen says it protected your PC, click **More info**, then **Run anyway**.
+Stemma builds are currently unsigned. Verify that your download came from the release page above before opening it.
 
-On Linux nothing asks, but the two downloads start differently:
+- **macOS** — Drag Stemma to Applications and open it. If macOS cannot verify it, go to **System Settings > Privacy & Security**, find Stemma and click **Open Anyway**.
+- **Windows** — If SmartScreen appears, click **More info** and then **Run anyway**.
+- **AppImage** — Run `chmod +x Stemma-*.AppImage` and open the file. If FUSE 2 is missing, install `libfuse2t64` on Ubuntu 24.04 or `libfuse2` on Ubuntu 22.04 and Debian 12.
+- **Debian package** — Run `sudo apt install ./stemma_<version>_amd64.deb` with the downloaded filename. Use the same command to install an update.
 
-- **AppImage:** make it runnable with `chmod +x Stemma-*.AppImage`, or under Properties > Permissions in the file manager, then open it. It needs FUSE 2: if it does not start, run `sudo apt install libfuse2t64` (`libfuse2` on Ubuntu 22.04 and Debian 12).
-- **.deb:** `sudo apt install ./stemma_<version>_amd64.deb` installs it with an entry in the applications menu. Install a newer one the same way to update.
+Linux requires glibc 2.35 or later, available on Ubuntu 22.04, Debian 12 and Fedora 36 or newer.
 
-Linux builds need glibc 2.35 or later: Ubuntu 22.04, Debian 12, Fedora 36 or newer.
+</details>
 
 ## Getting started
 
-1. **Open a folder** with File > Open Folder. Any folder of notes works, an Obsidian vault included.
-2. **Try the sandbox.** File > Open Sandbox opens a folder of samples with a short guide for each feature. It is thrown away when you leave it, so try anything.
-3. **Read the manual.** Help > Stemma Manual (F1), or the button at the left of the status bar, explains every feature and lists the shortcuts. You can also read it here, in [manual/](manual/en/01-getting-started.md).
+Writing notes, plotting, running virtual experiments and exporting a PDF work out of the box.
 
-Writing notes, math, formulas, plots and PDF export need nothing else. Some features use tools you may already have:
+1. Choose **File > Open Sandbox** and try the first exercise in **33 Motion, fields and waves**. To keep the files, choose **File > Save a Copy of the Sandbox…** before leaving. Stemma clears the practice files and their history when you leave but remembers your progress.
+2. Follow the [learning path](manual/en/23-exercises.md) for more examples, or use **File > Open Folder…** to work on your own files. Press **F1** to search the [manual](manual/en/01-getting-started.md).
+3. For code, symbolic math or TeX, start with **Help > Check Environment**. Check formula recognition separately under **Settings > Math**.
 
-| To… | You need |
+<details>
+<summary>Optional tools by task</summary>
+
+| Task | What to install |
 | --- | --- |
-| Run Python, and get completion for it | Python 3. Choose which one in Settings > Run, conda and virtual environments included. |
-| Use symbolic math and exact step checks | [SymPy](https://www.sympy.org): `python -m pip install sympy` |
-| Run Java notebooks and JShell | JDK 17+ and the built-in Java (JShell) kernel |
-| C and C++ notebooks and interactive terminals | [Install xeus-cpp](manual/en/12-notebooks.md) and jupyter-console. See Help → Check Environment for the command. |
-| Run Python notebooks | `python -m pip install ipykernel` |
-| Run Java | A JDK with `javac` and `java`. Select your course version in Settings > Run. |
-| Run C and C++, and complete their names | A compiler and clangd. On a Mac: `xcode-select --install`. On Windows: [LLVM](https://llvm.org) or MinGW. On Debian or Ubuntu: `sudo apt install build-essential clangd`. |
-| Build LaTeX | [Tectonic](https://tectonic-typesetting.github.io) or a TeX distribution with latexmk, such as MacTeX, MiKTeX or TeX Live (on Debian or Ubuntu: `sudo apt install texlive-latex-extra texlive-xetex texlive-lang-chinese latexmk`) |
+| [Run a program](manual/en/11-running-code.md) | Python 3 for Python, a JDK with `javac` and `java` for Java, or a compiler for C and C++. Add clangd for C and C++ completion. Select tools in Settings > Run. |
+| [Symbolic math](manual/en/09-symbolic.md) | Run `python -m pip install sympy` in the selected Python environment. Basic numerical checks work without it. |
+| [Notebooks](manual/en/12-notebooks.md) | Python uses `python -m pip install ipykernel jupyter_client`. Java uses the built-in JShell kernel with JDK 17+. For C and C++, install xeus-cpp and select its environment. The interactive C/C++ terminal also uses jupyter-console. |
+| [Recognize text and math](manual/en/03-math.md#recognizing-math-in-pictures) | Install Pix2Text for mixed text and math. TexTeller and pix2tex can also recognize individual formulas. Local models may download weights on first use. |
+| [Build LaTeX](manual/en/14-latex.md) | Install [Tectonic](https://tectonic-typesetting.github.io) or a TeX distribution with latexmk, such as MacTeX, MiKTeX or TeX Live. |
 
-Newer Linux distributions refuse `pip install` into the system's Python. Use a virtual environment (`python3 -m venv .venv` in your folder: Settings > Run lists it), conda, or the distribution's packages, such as `sudo apt install python3-sympy python3-ipykernel`.
+If your Linux distribution manages the system Python, create a virtual environment with `python3 -m venv .venv`, select it in **Settings > Run** and install packages there. Conda environments also work.
+
+</details>
 
 ## Status
 
-Stemma is young and changes quickly; see the [changelog](CHANGELOG.md) for what each version brought. If something does not work or you miss a feature, please [open an issue](https://github.com/Driver066/stemma/issues).
+See the [changelog](CHANGELOG.md) for updates. To report a problem or suggest a feature, [open an issue](https://github.com/Driver066/stemma/issues).
 
 ## Contributing
 

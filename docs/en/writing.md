@@ -2,20 +2,29 @@
 
 [简体中文](../zh-CN/writing.md) · [Back to the README](../../README.md)
 
-What every note gets, whatever you study: an editor that reads like the finished page, works with your Obsidian vault as it is, and keeps the things you reach for (search, an outline, links, a scratchpad, PDFs, a browser) beside the note instead of in other apps.
+Turn a passage from a paper into a note, rearrange a draft and check the file you will hand in. The [theme gallery](#theme-gallery) shows the same report in every light and dark theme.
 
+- [Reading and collecting sources](#reading-and-collecting-sources)
 - [Writing](#writing)
+- [Revising a draft](#revising-a-draft)
 - [Focus](#focus)
-- [Timing your work](#timing-your-work)
+- [Tasks and timers](#tasks-and-timers)
 - [Finding your way](#finding-your-way)
 - [At home in your Obsidian vault](#at-home-in-your-obsidian-vault)
 - [Checks in one place](#checks-in-one-place)
 - [The scratchpad and drawing](#the-scratchpad-and-drawing)
-- [PDFs: reading, marking and handing in](#pdfs-reading-marking-and-handing-in)
+- [Handing in your work](#handing-in-your-work)
 - [The window, your way](#the-window-your-way)
 - [Learning Stemma](#learning-stemma)
+- [Theme gallery](#theme-gallery)
 
 What Stemma does for each subject is in [math](math.md), [physics](physics.md), [chemistry](chemistry.md) and [programming](programming.md).
+
+## Reading and collecting sources
+
+- Open a PDF beside a note. Search, follow a link, edit bookmarks or invert the page colors for reading at night. The pen and highlighter save marks in the PDF, so other readers can show them too.
+- Click **Read math** in the PDF toolbar and draw a box around one formula or paragraph. **Math only** returns LaTeX. **Text and math** returns Markdown. Review line order and formula boundaries before inserting. The [local recognizer](../../manual/en/03-math.md#recognizing-math-in-pictures) also accepts screenshots, images and the clipboard. Install a model first.
+- In the built-in browser, click the scissors to [clip the article](../../manual/en/17-browser.md#clipping-pages), or select the part you need and right-click. The note keeps the source URL, available author and publication details, downloaded images and recognizable math as LaTeX. Try the examples in sandbox folder **28 Formula recognition and clipping**.
 
 ## Writing
 
@@ -29,7 +38,15 @@ What Stemma does for each subject is in [math](math.md), [physics](physics.md), 
 - A **format bar** above the editor with the buttons you choose, and a **context menu** that offers what fits where you click: formatting, Work Out Result on a formula, documentation for a name in code.
 - **Spaces between Chinese and English** added with one command, or when you press Cmd/Ctrl+S. Autosave leaves the spacing alone.
 - **Saving when you say so:** edits wait for ⌘S (Ctrl+S), and closing asks about unsaved files. Turn on saving as you type in the settings if you prefer.
-- **File history** keeps snapshots of the kinds of file you choose, and can bring back deleted files.
+
+## Revising a draft
+
+1. Select **Paragraph summaries** in [Outline](../../manual/en/16-organizing.md#outline). Each first sentence gives you a quick way to find a passage. Replace it with your own summary if you like. Custom summaries stay on this computer and out of the manuscript.
+2. Choose **Reorder paragraphs**. Drag the conclusion above a table and see if the argument reads better. Lists, tables, callouts and code blocks move together with their contents. **Apply order** commits the changes in one edit you can undo.
+3. To recover just the old conclusion, open [File History](../../manual/en/16-organizing.md#file-history), compare a snapshot and click **Restore this change** next to the lines you want. If another app edited the file while you were writing, compare both versions first. **Save my copy** keeps both.
+4. Use **Edit > Read Aloud** to listen to a selection or continue from the cursor. Set `word-goal: 1000-1200` or `page-goal: 4` in the note properties. The [status bar](../../manual/en/02-editing.md#word-goals) tracks progress. Its page count is an estimate, so check the PDF preview for the final layout.
+
+Try these tools in sandbox folder **29 Writing tools**.
 
 ## Focus
 
@@ -39,16 +56,18 @@ What Stemma does for each subject is in [math](math.md), [physics](physics.md), 
 - **Typewriter scrolling** keeps the line you are typing in the middle of the editor.
 - A **heading path** at the top of the editor shows which section you are in once you scroll, with math typeset, and takes you back up with a click.
 
-## Timing your work
+## Tasks and timers
 
 ![A pomodoro under way in the Timer tab of the right sidebar, with a stopwatch and the pomodoro both showing in the status bar](../images/en/timer.png)
 
-The **Timer** tab of the right sidebar (View > Timer) has three timers that can run at once:
+Open **View > To-Do**. Make a group called `physics` and type `Check the flight times #physics @fri`. The task goes to that group with a Friday deadline. The badge counts tasks due today or overdue. Your list follows you across windows and folders. [Quick capture and groups](../../manual/en/25-tasks.md).
+
+In **View > Timer**, you can run all three timers together.
 
 - A **stopwatch** with laps, newest first, the fastest green and the slowest red: handy for how long each problem took.
 - A **countdown** from a preset (1 minute to 90 minutes) or a length you type, as `25`, `1:30` or `1h 20m`, with +1 for one more minute.
 - A **pomodoro** timer: 25 minutes of focus, 5-minute breaks and a 15-minute break after every fourth, all adjustable, with the focus sessions you finished today counted.
-- Stemma keeps the time, not the window: timers go on when you switch tabs, hide the sidebar or close the window, and the stopwatch even through a restart. The **status bar** shows each one that runs; click it to come back.
+- Switch tabs or hide the sidebar and the timers keep going. Click a running timer in the status bar to see the controls.
 - A soft **chime** and a system **notification** tell you when time is up, each of which you can turn off.
 
 ## Finding your way
@@ -75,41 +94,82 @@ The **Timer** tab of the right sidebar (View > Timer) has three timers that can 
 ![The Problems panel listing a step that is wrong, a misspelled word, a unit mismatch and an unbalanced equation in a homework note](../images/en/problems.png)
 
 - The **Problems** panel lists what every check has found, in the file in front or in every open file: wrong steps and units, unbalanced equations, English spelling and grammar, what the Python and C++ language servers find, and LaTeX build errors. Click one to go there.
-- **English spelling and grammar** are checked on your computer with Harper, nothing sent anywhere. Stemma recognizes about 1,750 scientific terms and checks spelling in Python and C/C++ code comments. It skips formulas, inline code, links and Chinese.
-- **Export to PDF** says so before you hand in a note that still has errors.
+- **Spelling and grammar** run locally with Harper. In mixed Chinese and English text, short English phrases get spelling checks and complete English sentences can get grammar checks. Look up a word or find a synonym from the context menu.
+- The PDF and Word export dialogs list source issues before you save a copy.
 
 ## The scratchpad and drawing
 
 ![The calculator in the scratchpad works out the speed of a falling stone and the gravity at the Earth's surface from physical constants, and a result goes into the note](../images/en/calculator.gif)
 
-A bar on the right (⌥⌘\\, or Ctrl+Alt+\\) holds drafts for what you only need for a moment. They keep through a restart until you clear them, and any of them can be saved as a document or put into the note:
+The [scratchpad](../../manual/en/21-scratchpad.md) keeps six drafts across folders, windows and restarts. Continue a calculation from another window or save a draft as a document. Sandbox windows share the same contents.
 
-- a **calculator** that knows the physical constants, a **plot** draft, a **structure** draft, a **code** draft (Python cells or a short program), a **Markdown** draft, and a **drawing board**.
+- Choose **Plot**, **Calculator**, **Structure**, **Code**, **Markdown** or **Drawing board**. Use the diagonal arrows on a plot, structure, Markdown draft or drawing board in the right sidebar to expand it across the editor. Exit full screen to return to your note.
 
 **Drawing** with Excalidraw is built in: `.excalidraw` files open as a whiteboard, show as pictures in the notes that embed them and in their PDFs, can hold typeset formulas, and Obsidian's `.excalidraw.md` drawings open and save as they are.
 
-## PDFs: reading, marking and handing in
+## Handing in your work
+
+### PDF for Gradescope
 
 ![The Export to PDF dialog with paper, margin and font settings beside a preview of the pages](../images/en/pdf-export.png)
 
-- **Read PDFs** in a tab beside your notes: search, go to a page, follow links, and invert the colors for reading in the dark.
-- **Mark them** with a highlighter and a pen; the marks are saved in the PDF, so other readers show them too. Edit a PDF's bookmarks and save them into it.
-- **Export a note to PDF** as it reads, with paper size, margins, fonts, header and footer, page breaks and bookmarks, and a live preview of the pages.
-- **Or export it to LaTeX** with rules you set (document class, preamble, how each callout becomes an environment), and build it with latexmk or Tectonic. `.tex` files can be edited and built directly, with the PDF beside them and SyncTeX both ways.
+Adjust paper, margins, fonts, headers, footers and bookmarks while watching the preview. Turn on [Homework mode](../../manual/en/15-pdf.md#handing-in-homework) to start each problem on a fresh page. Choose headings or problem callouts as boundaries. After uploading the PDF to Gradescope, use the page list to select the correct pages for each question.
+
+For scanned work, the [PDF toolbox](../../manual/en/15-pdf.md#the-pdf-toolbox) turns photos into pages. Merge files, split out a range, reorder sheets and rotate sideways pages before submission.
+
+### Word for editing
+
+Open `Word sample.md` in sandbox folder **12 PDF**. Choose **File > Export Word document (.docx)…**. The dialog separates errors in the source from items that need a different representation in Word.
+
+![Word export shows a source error on line 9 and an equation that will stay as LaTeX on line 11](../images/en/word-export.png)
+
+- **Line 7** contains a fraction and a matrix. Word can edit both equations. Tables and footnotes remain editable too.
+- **Line 9** says `3+5=9`. Click the warning to go back, correct the sum and open the dialog again.
+- **Line 11** uses `\overbrace`. This formula stays as LaTeX text. The [Word export guide](../../manual/en/15-pdf.md#exporting-a-word-document) also explains when an image becomes a description.
+
+### LaTeX for source files
+
+Choose a document class, preamble and environments for callouts. Export the `.tex` file, or edit an existing one and build it with latexmk or Tectonic. Use [SyncTeX](../../manual/en/14-latex.md#synctex-both-ways) to jump from a line to the PDF, or Cmd/Ctrl-click the PDF to return to the source.
 
 ## The window, your way
 
-- Panes you can split and arrange freely; tabs with a right-click menu that narrow as they fill the strip.
+- Drag a file from the tree to the edge of an editor to split the pane. Cmd/Ctrl-click a file to open it in a new tab.
 - Sidebar pages you can drag between the left and right sidebars, hide or show.
 - Several folders, each in a window of its own, and recent ones under File > Open Recent.
 - A **web browser** in tabs, with an ad blocker and Chrome extensions, so references and course pages open next to your notes.
 - A status bar that fits the file in front: words and the selection in a note, the cell and kernel in a notebook, the page and zoom in a PDF.
-- Light and dark looks, an interface in English and Simplified Chinese, and settings you can search.
+- Choose English or Simplified Chinese. Search settings by name or use the [theme gallery](#theme-gallery) to choose a look.
 
 ## Learning Stemma
 
 ![Two exercises in a note: one done and green, the other still to do](../images/en/exercises.png)
 
-- The **sandbox** (File > Open Sandbox) is a folder of samples for every feature, thrown away when you leave, so you can try anything.
-- **Exercises that check themselves** in every sandbox folder turn green once you have done what they ask, and a **learning path** orders them in five stages. You can write your own exercises in any note.
-- The **manual** (F1, or Manual at the left of the status bar) explains every feature and lists the shortcuts, with nothing to download. You can also read it [here](../../manual/en/01-getting-started.md).
+- **File > Open Sandbox** opens temporary examples. To keep them, choose **File > Save a Copy of the Sandbox…** before you leave. Exiting deletes practice files and their history while keeping exercise progress. Drafts and tasks stay shared with your regular workspace.
+- The [learning path](../../manual/en/23-exercises.md) groups exercises into stages. A completed exercise turns green. Start with folder 33 to reproduce the projectile experiment.
+- Press **F1** to search the [manual](../../manual/en/01-getting-started.md) and look up shortcuts offline.
+
+## Theme gallery
+
+With a folder open, click the palette in the title bar. Hover over a tile or use the arrow keys to preview the theme on the current note. Click a tile or press **Enter** to apply it. **Esc** cancels the preview. The System, Light and Dark controls take effect immediately.
+
+![The palette showing theme previews over the current note](../images/en/palette.png)
+
+In **Settings > Appearance**, choose separate themes for light and dark. For example, use Graph paper by day and Blueprint at night. The palette then changes only the current look.
+
+[Appearance settings](../../manual/en/19-settings.md#color-themes-note-colors-and-fonts) let you adjust fonts, headings, math and code colors. You can hide paper patterns or heading decorations, or keep illustrations still by switching off their motion. Illustrations stay out of the file and the exported PDF.
+
+Compare all 11 themes on the same projectile report. Click an image for a closer look. The last two pairs are Christmas and New Year 2027.
+
+| Light | Dark |
+| --- | --- |
+| **Stemma**<br>![Projectile report in Stemma (light)](../images/en/theme-stemma-light.png) | **Stemma**<br>![Projectile report in Stemma (dark)](../images/en/theme-stemma-dark.png) |
+| **Glacier**<br>![Projectile report in Glacier (light)](../images/en/theme-glacier-light.png) | **Nebula**<br>![Projectile report in Nebula (dark)](../images/en/theme-glacier-dark.png) |
+| **Paper**<br>![Projectile report in Paper (light)](../images/en/theme-paper-light.png) | **Ink**<br>![Projectile report in Ink (dark)](../images/en/theme-paper-dark.png) |
+| **Catppuccin Latte**<br>![Projectile report in Catppuccin Latte (light)](../images/en/theme-catppuccin-light.png) | **Catppuccin Mocha**<br>![Projectile report in Catppuccin Mocha (dark)](../images/en/theme-catppuccin-dark.png) |
+| **Rosé Pine Dawn**<br>![Projectile report in Rosé Pine Dawn (light)](../images/en/theme-rose-pine-light.png) | **Rosé Pine Moon**<br>![Projectile report in Rosé Pine Moon (dark)](../images/en/theme-rose-pine-dark.png) |
+| **Graph paper**<br>![Projectile report in Graph paper (light)](../images/en/theme-graph-light.png) | **Chalkboard**<br>![Projectile report in Chalkboard (dark)](../images/en/theme-graph-dark.png) |
+| **Tracing Paper**<br>![Projectile report in Tracing Paper (light)](../images/en/theme-blueprint-light.png) | **Blueprint**<br>![Projectile report in Blueprint (dark)](../images/en/theme-blueprint-dark.png) |
+| **Porcelain**<br>![Projectile report in Porcelain (light)](../images/en/theme-porcelain-light.png) | **Amber Glass**<br>![Projectile report in Amber Glass (dark)](../images/en/theme-porcelain-dark.png) |
+| **Orchard**<br>![Projectile report in Orchard (light)](../images/en/theme-orchard-light.png) | **Fireflies**<br>![Projectile report in Fireflies (dark)](../images/en/theme-orchard-dark.png) |
+| **First Snow**<br>![Projectile report in First Snow (light)](../images/en/theme-christmas-light.png) | **Pine Night**<br>![Projectile report in Pine Night (dark)](../images/en/theme-christmas-dark.png) |
+| **Daybreak**<br>![Projectile report in Daybreak (light)](../images/en/theme-new-year-2027-light.png) | **Midnight**<br>![Projectile report in Midnight (dark)](../images/en/theme-new-year-2027-dark.png) |
