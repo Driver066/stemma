@@ -484,6 +484,17 @@ test('says how to get Jupyter when the Python of the settings lacks it', async (
   await expect(page.locator('.nb-failure')).toContainText('-m pip install ipykernel jupyter_client')
   await expect(cell('calc').locator('.nb-count')).toHaveText('[ ]')
   await expect(page.locator('.nb-kernel-state')).toHaveText('Starts when a cell runs')
+  const help = page.locator('.nb-help')
+  await expect(help.getByRole('button', { name: 'Choose Python' })).toBeVisible()
+  await help.getByRole('button', { name: 'Copy install command' }).click()
+  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toContain(bare + ' -m pip install')
+  // Restore the packages at the selected path. Rechecking starts only the kernel.
+  await fs.writeFile(bare, '#!/bin/sh\nexec "' + python + '" "$@"\n')
+  await help.getByRole('button', { name: 'Check Again', exact: false }).click()
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-kernel', 'idle', { timeout: 30000 })
+  await expect(help).toBeHidden()
+  await expect(cell('old').locator('.nb-stream')).toHaveText('from before')
+  await expect(cell('calc').locator('.nb-count')).toHaveText('[ ]')
 })
 
 test('switches the kernel to a Python picked from the kernel name, keeping the choice out of the notebook', async () => {

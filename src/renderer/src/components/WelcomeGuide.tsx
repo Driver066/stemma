@@ -1,3 +1,4 @@
+import { CircleCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { mainKeys, showKeys } from '../../../shared/shortcuts'
 import { LANGUAGE_CHOICES, THEME_CHOICES } from '../../../shared/settings'
@@ -100,7 +101,7 @@ export function WelcomeGuide({ onOpenSettings, onOpenSandbox }: WelcomeGuideProp
         </li>
         <li className="welcome-guide-step" data-step="environment">
           <h3>{t('guide.environment.title')}</h3>
-          <p>{t('guide.environment.text')}</p>
+          <p className="guide-available"><CircleCheck size={16} aria-hidden="true" />{t('guide.environment.text')}</p>
           <EnvironmentCheck inGuide />
           <div className="welcome-guide-row">
             <button type="button" className="settings-button" onClick={() => onOpenSettings('run')}>

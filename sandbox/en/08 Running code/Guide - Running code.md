@@ -88,3 +88,7 @@ Python and C++ files are completed as you type:
 Python uses pyright, which comes with the app; C and C++ need clangd (on a Mac it comes with the Xcode command line tools; on Debian or Ubuntu, `sudo apt install clangd`). Without a language server, the editor suggests built-ins, keywords and the names in the file.
 
 Select both statements inside main in [[Steps.java]]. Choose **Run Line or Selection in JShell** in the Java menu. Try a different expression in the same terminal.
+
+## Reading previous output
+
+For a Python file, expand **Run code** on the welcome page and check the Python entry. Run [[greet.py]] and then edit the greeting. **Code changed · Previous output** stays visible after saving. Choose **Run again** to try the new greeting.

@@ -51,6 +51,12 @@ own = len(sys.argv) > 3 and sys.argv[3] == "own"
 specs = KernelSpecManager()
 name = "python3"
 if own:
+    # An explicit Python always launches its own ipykernel, unlike a named spec.
+    try:
+        import ipykernel_launcher
+    except ImportError as error:
+        send({"type": "fail", "missing": True, "message": str(error)})
+        sys.exit(1)
     import atexit, platform, shutil, tempfile
     spec_root = tempfile.mkdtemp(prefix="stemma-kernel-")
     atexit.register(shutil.rmtree, spec_root, True)

@@ -1,9 +1,10 @@
+import { Text } from '@codemirror/state'
 import { useSyncExternalStore } from 'react'
 import type { RunAction, RunEvent, RunRequest } from '../../../shared/run'
 import { javaRoot, javaSource } from '../../../shared/java'
 import { javaHelpers } from '../../../shared/javaSnippet'
 import { codeBlocksIn, codeBlockStartingAt, markedRunBlock, markRunBlock } from '../editor/codeRun'
-import { documentAt, documentText, unsavedDocuments, flushDocument, hasUnsavedChanges, runRequestOf } from '../editor/registry'
+import { documentAt, documentText, subscribeStatus, unsavedDocuments, flushDocument, hasUnsavedChanges, runRequestOf } from '../editor/registry'
 import { describeError } from '../errors'
 import { recordCommand, recordRun } from '../exercises/facts'
 import { notices } from '../fileOps'
@@ -27,6 +28,9 @@ export type OutputItem =
 export interface RunView {
   id: number
   request: RunRequest
+  /** Immutable editor contents when this file was submitted. */
+  version?: Text
+  changed?: boolean
   title: string
   items: OutputItem[]
   running: boolean
@@ -152,7 +156,36 @@ window.stemma.run.onEvent((event) => {
     }
   }
   set(reduce(state, event))
+  if (event.kind === 'start') followOutput()
 })
+
+// Preview tabs may close as soon as another file is opened. Keep the last
+// comparison until the original file reopens or another run replaces it.
+let followed: ReturnType<typeof documentAt>
+let stopFollowing: (() => void) | undefined
+function followOutput(): void {
+  const run = state.run
+  const editor = run?.version && run.request.source.kind === 'file' ? documentAt(run.request.source.path) : undefined
+  if (editor === followed) return
+  stopFollowing?.()
+  followed = editor
+  stopFollowing = editor?.follow?.((_changes, _before, after) => compareOutput(after))
+  compareOutput(editor?.state?.().doc)
+}
+// The registry tells us when a tab opens or closes. The editor itself reports
+// edits even if the caret, line count and dirty state all stay the same.
+subscribeStatus(followOutput)
+
+function compareOutput(now?: Text): void {
+  const run = state.run
+  if (!run?.version || run.request.source.kind !== 'file') return
+  const { path } = run.request.source
+  if (!now) return
+  const changed = !run.version.eq(now)
+  if (changed === !!run.changed) return
+  set({ ...state, run: { ...run, changed } })
+  if (changed && !run.running && run.request.action === 'run') recordRun('run:changed', path)
+}
 
 // The process reports a run id. Its mark lives only in the open note,
 // so reopening a file at the same path cannot run a different block.
@@ -218,7 +251,16 @@ export async function startRun(request: RunRequest): Promise<void> {
     request = fresh
   }
   try {
+    // Capture before the IPC round trip. "Run again" can target a closed tab.
+    const file = request.source.kind === 'file' ? request.source.path : undefined
+    const version = file
+      ? documentAt(file)?.state?.().doc ?? Text.of((await window.stemma.fs.read(file)).content.split(/\r?\n/))
+      : undefined
     const id = await window.stemma.run.start(request)
+    if (version && state.run?.id === id) {
+      set({ ...state, run: { ...state.run, version } })
+      followOutput()
+    }
     lastBlock = key ? { id, key } : null
   } catch (error) {
     notices.publish(describeError(error))
@@ -312,6 +354,7 @@ export function resetOutput(): void {
   stopRun()
   lastBlock = null
   set({ ...state, open: state.open && state.view === 'terminal', view: state.view === 'samples' ? 'output' : state.view, run: null })
+  followOutput()
 }
 
 export function toggleOutput(): void {

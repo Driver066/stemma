@@ -5,6 +5,8 @@
 > [!warning] Python notebooks need ipykernel
 > By default the kernel uses the Python selected under Settings > Run. Install `ipykernel` and `jupyter_client` there with `python3 -m pip install ipykernel jupyter_client`. If Linux refuses that, use a virtual environment or `sudo apt install python3-ipykernel`. Help > Check Environment… shows the versions of both packages and the plotting libraries `matplotlib` and `numpy`, with installation steps for missing packages. The sandbox table example also needs `pandas`, which you install separately.
 
+When Jupyter packages are unavailable, choose **Choose Python** below the toolbar to select another interpreter. Expand **Python path and install command** to see which interpreter needs the packages. **Copy install command** only copies text. After installing the packages yourself, choose **Check Again**. This starts the kernel and preserves existing outputs. Run the cells when you are ready.
+
 ## C and C++ notebooks
 
 Open **Help → Check Environment** for the conda command to install xeus-cpp. In Settings → Run, set **Python for C/C++ kernels** to the Python in that environment. This leaves your regular Python environment alone. **Find automatically** uses the Python selected above. The C/C++ kernels it sees appear below the picker. Click **Refresh** after installing a kernel. You can ignore “No C/C++ kernels found” if you only run Python or compile C/C++ source files.

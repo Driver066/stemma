@@ -159,6 +159,7 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
   const pending = batch?.path === inspected && sample && batch?.pending.has(sample.id)
   const outcome = !pending && sample ? samples?.results.get(sample.id) : undefined
   const source = useSource(view === 'samples' ? inspected : undefined)
+  const changed = view === 'output' && run?.changed
   const [height, setHeight] = useState(storedHeight)
   const [input, setInput] = useState('')
   const body = useRef<HTMLPreElement>(null)
@@ -221,10 +222,11 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
           {(samples || view === 'samples') && viewTab('samples', t('samples.title'))}
           {(latestBuild !== null || view === 'latex') && viewTab('latex', t('tex.title'))}
         </div>
-        {view === 'output' && run && <span className="output-name">{run.title}</span>}
+        {view === 'output' && run && <span className="output-name" title={run.title}>{run.title}</span>}
+        {changed && <span className="output-changed" role="status">{t('output.changed')}</span>}
         {view === 'output' && run && (
-          <span className="output-status" data-state={run.running ? 'running' : run.code === 0 ? 'ok' : 'failed'} role="status">
-            {!run.running && run.code === 0 && (
+          <span className="output-status" data-state={run.running ? 'running' : changed ? 'changed' : run.code === 0 ? 'ok' : 'failed'} role="status">
+            {!changed && !run.running && run.code === 0 && (
               // A new tick for each run, so that it pops in again.
               <svg key={run.id} className="output-tick motion-tick" viewBox="0 0 14 14" width="12" height="12" aria-hidden="true">
                 <path d="M2.5 7.5l3 3L11.5 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />

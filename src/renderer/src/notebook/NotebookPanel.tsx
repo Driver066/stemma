@@ -5,6 +5,7 @@ import { recordCommand, recordKey } from '../exercises/facts'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
+import { installGuide } from '../../../shared/environment'
 import type { ContextMenuItem } from '../../../shared/api'
 import type { KernelEvent, KernelInfo, KernelSpecInfo, KernelState } from '../../../shared/kernel'
 import {
@@ -131,6 +132,36 @@ const newSession = (): string => `nb-${Date.now().toString(36)}-${Math.random().
  * as in Jupyter: Shift+Enter runs a cell and goes on, Escape leaves the
  * editor, and then A, B, M, Y, D D and Z act on cells.
  */
+function KernelHelp({ python, onChoose, onRetry, looking }: {
+  python: string
+  onChoose(): void
+  onRetry(): void
+  looking: boolean
+}) {
+  const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const command = installGuide('jupyter', { platform: window.stemma.platform, python, texTool: 'latexmk' })[0]?.command
+  return (
+    <div className="nb-failure nb-help">
+      <strong role="alert">{t('notebook.setup.missing')}</strong>
+      <details open={copy === 'failed' || undefined}>
+        <summary>{t('notebook.setup.details')}</summary>
+        <code>{python}</code>
+        <code>{command}</code>
+      </details>
+      <div className="nb-help-actions">
+        <button type="button" className="settings-button settings-button-primary" disabled={looking} onClick={onChoose}>
+          {t('notebook.setup.choose')}
+        </button>
+        {command && <button type="button" className="settings-button" onClick={() => {
+          void navigator.clipboard.writeText(command).then(() => setCopy('copied'), () => setCopy('failed'))
+        }}>{t(copy === 'copied' ? 'notebook.setup.copied' : 'notebook.setup.copy')}</button>}
+        <button type="button" className="settings-button" onClick={onRetry}>{t('envCheck.again')}</button>
+      </div>
+      {copy === 'failed' && <span role="status">{t('notebook.setup.manual')}</span>}
+    </div>
+  )
+}
+
 export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: string }>) {
   const locale = useLocale()
   const { path } = params
@@ -151,6 +182,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const [kernelState, setKernelState] = useState<KernelState | 'off'>('off')
   const [kernelInfo, setKernelInfo] = useState<KernelInfo | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
+  const [missingAt, setMissingAt] = useState<string>()
   const [inputRequest, setInputRequest] = useState<InputRequest | null>(null)
 
   const container = useRef<HTMLDivElement>(null)
@@ -474,6 +506,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           break
         }
         case 'fail':
+          setMissingAt(event.missingPythonPackagesAt)
           setFailure(event.message)
           break
         case 'exit':
@@ -499,6 +532,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     kernel.started = true
     kernel.ready = false
     setFailure(null)
+    setMissingAt(undefined)
     setKernelState('starting')
     const session = sessionRef.current
     void window.stemma.kernel
@@ -1184,11 +1218,13 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           <ChevronDown className="nb-kernel-caret" size={14} aria-hidden="true" />
         </button>
       </div>
-      {failure && (
+      {failure && (missingAt && language === 'python' ? (
+        <KernelHelp python={missingAt} looking={lookingForKernels} onChoose={chooseKernel} onRetry={switchKernel} />
+      ) : (
         <div className="editor-banner nb-failure" role="alert">
           <span>{failure}</span>
         </div>
-      )}
+      ))}
       {saveState === 'conflict' && (
         <SaveIssue path={path}>
           <span>{t('editor.conflict')}</span>
