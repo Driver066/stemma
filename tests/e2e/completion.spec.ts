@@ -255,6 +255,25 @@ test('reads a C file as C through clangd, with the C options', async () => {
   await serverSuggests('shape.c', /^x/)
 })
 
+test('clangd keeps flags from the project database when a C++ compiler is selected', async () => {
+  test.setTimeout(90000)
+  test.skip(!(await page.evaluate(() => window.stemma.languageServer.find('cpp'))), 'clangd is not installed')
+  const compiler = await page.evaluate(async () => (await window.stemma.run.tools()).cpp.path)
+  test.skip(!compiler, 'Requires a C++ compiler')
+  await page.evaluate((cppCompiler) => window.stemma.settings.update({ cppCompiler }), compiler!)
+
+  const file = path.join(workspace, 'project.cpp')
+  await fs.mkdir(path.join(workspace, 'out'))
+  await fs.writeFile(path.join(workspace, '.clangd'), 'CompileFlags:\n  CompilationDatabase: out\n')
+  await fs.writeFile(path.join(workspace, 'out', 'compile_commands.json'), JSON.stringify([
+    { directory: workspace, file, arguments: ['clang++', '-DPROJECT', '-c', file] }
+  ]))
+  await fs.writeFile(path.join(workspace, 'point.h'), '#ifdef PROJECT\nstruct Point { int projectCoordinate; };\n#endif\n')
+  await open('project.cpp', '#include "point.h"\nint main() { Point point; ')
+  await page.keyboard.type('point.proj')
+  await serverSuggests('project.cpp', /^projectCoordinate/)
+})
+
 const KINETIC = 'def kinetic_energy(mass, speed):\n    """The kinetic energy of a moving mass."""\n    return mass * speed ** 2 / 2\n'
 
 /** Rests the pointer on the first `text` in `area`, which is what a person does to see what a name is. */
