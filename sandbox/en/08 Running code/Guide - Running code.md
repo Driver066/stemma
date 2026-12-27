@@ -73,7 +73,9 @@ Opt/Alt+Shift+F (Edit > Format Code) lays code out in one style: Python with ruf
 
 ## Terminals
 
-Ctrl+\` opens a terminal below, in the sandbox folder. You can keep several; colors and programs that ask for input work as in a terminal app. Try `python3 "08 Running code/greet.py"`.
+Ctrl+\` opens a terminal below, in the sandbox folder. You can keep several; colors and programs that ask for input work as in a terminal app. Try `python3 "08 Running code/greet.py"` (`python` on Windows).
+
+Each new terminal looks first in the folders of the Python, C and C++ compilers and JDK selected under Settings > Run. Open another terminal after changing a tool. The first terminal keeps its original environment.
 
 ## Completion
 
@@ -85,7 +87,7 @@ Python and C++ files are completed as you type:
 - In `stats.cpp`, try `std::sqrt(var)`. Point at `sqrt` for its signature, then at `var` for its type and definition location. Open **Details** for the declaration. The `0` here is the initial value. Click **Collapse** in the same spot.
 - With numpy installed, `np.lins` suggests `linspace`.
 
-Python uses pyright, which comes with the app; C and C++ need clangd (on a Mac it comes with the Xcode command line tools; on Debian or Ubuntu, `sudo apt install clangd`). Without a language server, the editor suggests built-ins, keywords and the names in the file.
+Python uses pyright, which comes with the app; C and C++ need clangd (on a Mac it comes with the Xcode command line tools; on Debian or Ubuntu, `sudo apt install clangd`). For a standalone file such as `stats.cpp`, clangd queries the selected C++ compiler for system headers. Project build files take priority. Without a language server, the editor suggests built-ins, keywords and the names in the file.
 
 Select both statements inside main in [[Steps.java]]. Choose **Run Line or Selection in JShell** in the Java menu. Try a different expression in the same terminal.
 

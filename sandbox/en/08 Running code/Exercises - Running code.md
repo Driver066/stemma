@@ -76,6 +76,10 @@ print(area( 2 ))
 > Press Ctrl+Shift+\` for one more terminal and type `python3 "08 Running code/greet.py"` and Enter (`python` on Windows).
 > At the age prompt, paste `嘻嘻`, press Backspace twice, then type `18` and press Enter. Check that the program says you will be 28 in ten years.
 
+### Optional · Which Python did the terminal find?
+
+Run `python3 -c "import sys; print(sys.executable)"` in the terminal (`python` on Windows). Compare the path with the interpreter in **Settings > Run**. If you have two Python environments, note your original setting, choose the other environment and open a new terminal. Run the command in both terminals. Which one changed? Restore your original setting when you finish. The sandbox shares this setting with your own folders.
+
 ## Completion
 
 > [!exercise] Complete a name of a module %%file greet.py re /math\.sqrt\(/%%
