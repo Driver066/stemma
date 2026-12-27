@@ -66,4 +66,4 @@ This paragraph should be on a new page.
 ## Word documents
 
 > [!exercise] Return to the source from the Word dialog %%event word-review%%
-> Open [[Word sample]], choose File > Export Word document (.docx)… and select the missing picture on line 5. Check where the cursor lands. Change the picture path to `homework-photo.jpg`, then reopen the dialog to check that the notice is gone.
+> Open [[Word sample]] and temporarily change the picture path on line 5 to `missing.png`. Choose File > Export Word document (.docx)… and select the missing picture on line 5. Check where the cursor lands. Change the picture path to `homework-photo.jpg`, then reopen the dialog to check that the image notice is gone. After exporting, click the matrix in Word and change the top left entry from 1 to 2.

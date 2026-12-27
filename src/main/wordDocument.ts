@@ -94,6 +94,7 @@ async function manuscript(text: string, options: PdfExportOptions, context: Cont
   }
 
   async function inline(tokens: Token[], bold = false): Promise<w.ParagraphChild[]> {
+    const start = row
     const children: w.ParagraphChild[] = []
     const stack: Style[] = []
     let style: Style = bold ? { bold } : {}
@@ -106,6 +107,8 @@ async function manuscript(text: string, options: PdfExportOptions, context: Cont
       children.push(new w.TextRun({ ...style, ...extra, text }))
     }
     for (const token of tokens) {
+      const line = inlineLines.get(token)
+      if (line !== undefined) row = start + line
       const tag = formatOf(token)
       if (tag) {
         if (tag.name === 'br') children.push(new w.TextRun({ break: 1 }))
@@ -130,7 +133,7 @@ async function manuscript(text: string, options: PdfExportOptions, context: Cont
         case 's_close':
         case 'mark_close': style = stack.pop() ?? {}; break
         case 'hardbreak':
-        case 'softbreak': row++; children.push(new w.TextRun({ break: 1 })); break
+        case 'softbreak': children.push(new w.TextRun({ break: 1 })); break
         case 'code_inline': write(token.content, { font: codeFont }); break
         case 'math_inline':
         case 'math_display': children.push(math(token.content, token.type === 'math_display')); break
@@ -174,6 +177,22 @@ async function manuscript(text: string, options: PdfExportOptions, context: Cont
   }
 
   const md = noteParser()
+  // Count the actual source before markdown-it normalizes multiline code
+  // spans and inline equations. Their internal newlines are not break tokens.
+  const inlineLines = new WeakMap<Token, number>()
+  md.inline.State = class extends md.inline.State {
+    private scanned = 0
+    private line = 0
+
+    override push(type: string, tag: string, nesting: -1 | 0 | 1): Token {
+      const token = super.push(type, tag, nesting)
+      if (type === 'image' || type === 'wiki_embed' || type === 'math_inline' || type === 'math_display') {
+        while (this.scanned < this.pos) if (this.src[this.scanned++] === '\n') this.line++
+        inlineLines.set(token, this.line)
+      }
+      return token
+    }
+  }
   md.block.ruler.before('paragraph', 'page_break', pageBreak, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
   const tokens = md.parse(withoutHidden(text, sourceLines), {})
   const body: Block[] = []

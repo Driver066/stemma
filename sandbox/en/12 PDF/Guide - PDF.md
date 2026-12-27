@@ -73,4 +73,4 @@ Footnotes appear at the bottom of the page that cites them, once per page. To us
 
 ## Handing off an editable draft
 
-Open [[Word sample]] and choose File > Export Word document (.docx)…. The picture on line 5 is deliberately missing and the matrix on line 7 stays in LaTeX. With step checking enabled, the incorrect equation on line 9 also appears under Source. Select a row to return to the note.
+Open [[Word sample]] and choose File > Export Word document (.docx)…. The picture on line 5 will be embedded and the matrix on line 7 converts into an editable Word equation. The annotated overbrace on line 11 stays in LaTeX. With step checking enabled, the incorrect equation on line 9 also appears under Source. Select a row to return to the note.

@@ -44,15 +44,15 @@ it('keeps meaningful math variants and page breaks between consecutive lines', a
   const body = new AdmZip(data).readAsText('word/document.xml')
   expect(body).toContain('w:type="page"')
   expect(body).not.toContain('\\newpage')
-  expect(body).toContain('\\mathbf{x}')
-  expect(body).toContain('\\mathbb{R}')
-  expect(warnings).toBe(2)
+  expect(body).toContain('<m:sty m:val="b"')
+  expect(body).toContain('<m:scr m:val="double-struck"')
+  expect(warnings).toBe(0)
 })
 
 it('reports the original lines of fallbacks, including in tables and after hidden lines', async () => {
   const source = [
     '---', 'title: sample', '---', '%%skip', 'me%%', 'First', '![lost](absent.png)', '',
-    '$$\\begin{pmatrix}1&0\\\\0&1\\end{pmatrix}$$', '',
+    '$$\\overbrace{a+b}^{n}$$', '',
     '| Problem |', '| --- |', '| $\\invalid{x}$ |'
   ].join('\r\n')
   const issues = await wordIssues(source, DEFAULT_PDF_EXPORT, context)
@@ -67,4 +67,25 @@ it('keeps headings with text, repeats table headings and preserves column alignm
   const body = zip.readAsText('word/document.xml')
   for (const tag of ['<w:tblHeader', '<w:cantSplit', 'w:val="center"', 'w:val="right"', 'Courier New']) expect(body).toContain(tag)
   expect(zip.readAsText('word/styles.xml')).toMatch(/styleId="Heading1"[^]*?<w:keepNext/)
+})
+
+it('uses editable Office Math rows, growing delimiters, styled runs and limits', async () => {
+  const source = [
+    '$$A = \\begin{pmatrix}1&0\\\\0&\\frac{2}{3}\\end{pmatrix}$$',
+    '$$f(x)=\\begin{cases}x & x>0\\\\0 & \\text{otherwise}\\end{cases}$$',
+    '$$\\sum_{k=1}^{n} k^2 + \\vec{v} + \\binom{n}{k}$$'
+  ].join('\n\n')
+  const { data, warnings } = await wordDocument(source, DEFAULT_PDF_EXPORT, context)
+  expect(warnings).toBe(0)
+  const xml = new AdmZip(data).readAsText('word/document.xml')
+  expect(xml.match(/<m:mr>/g)).toHaveLength(4)
+  for (const element of ['<m:begChr m:val="("', '<m:endChr m:val=")"', '<m:begChr m:val="{"',
+    '<m:endChr m:val=""', '<m:limLow>', '<m:limUpp>', '<m:acc>', '<m:nor', 'noBar', '<m:f>']) expect(xml).toContain(element)
+  expect(xml).not.toContain('\\begin')
+})
+
+it('counts literal newlines inside inline code and math before the next warning', async () => {
+  const source = 'Text $x\n+y$ ![lost](missing.png)\n' + '\x60code\nspan\x60 $\\invalid{x}$'
+  const issues = await wordIssues(source, DEFAULT_PDF_EXPORT, context)
+  expect(issues.map((issue) => issue.line)).toEqual([2, 4])
 })

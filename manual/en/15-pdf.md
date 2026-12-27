@@ -31,7 +31,7 @@ Before saving, check the note name and the two kinds of findings. Source warning
 
 Headings stay with the following text. The table header repeats across pages and the columns keep their Markdown alignment. Quoted text has a left rule and code blocks use a shaded background with fixed-width type.
 
-The document includes headings, paragraphs, lists, quotations, tables, web links, code, bold, italics, underline, strikethrough, supported local images and native Word footnotes. Common fractions, roots and scripts stay editable as equations. When a formula needs more complex notation, its LaTeX source is kept. Remote or unreadable images leave their description in the text. A notice reports these substitutions so you can check them. Front matter and hidden comments stay out of the manuscript.
+The document includes headings, paragraphs, lists, quotations, tables, web links, code, bold, italics, underline, strikethrough, supported local images and native Word footnotes. Stemma converts common LaTeX into editable Word equations, including fractions, roots, scripts, sums, vectors, number sets, matrices and piecewise functions. Click an equation in Word to change an individual element. Unsupported notation, such as an annotated overbrace, keeps its LaTeX source. Remote or unreadable images leave their description in the text. A notice reports these substitutions so you can check them. Front matter and hidden comments stay out of the manuscript.
 
 ## Exporting a note to PDF
 

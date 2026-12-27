@@ -9,7 +9,7 @@ useWorkspace()
 test('exports a current Markdown note with local pictures and the chosen page settings to Word', async () => {
   const png = 'iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAAJElEQVR4nGO44OAwIIhh1OJRi0ctHrV41OJRi0ctHrV45FgMANJfGj0+Ce/eAAAAAElFTkSuQmCC'
   await fs.writeFile(path.join(workspace, 'graph.png'), Buffer.from(png, 'base64'))
-  await fs.writeFile(path.join(workspace, 'essay.md'), '# 旧渡口\n\n![[graph.png|100x200]]\n\nA sentence^[Source].\n\nLast line.')
+  await fs.writeFile(path.join(workspace, 'essay.md'), '# 旧渡口\n\n![[graph.png|100x200]]\n\nA sentence^[Source].\n\n$$\\begin{pmatrix}1&0\\\\0&1\\end{pmatrix}$$\n\nLast line.')
   await treeItem('essay.md').click()
   await editor('essay.md').getByText('Last line.').click()
   await page.keyboard.press('End')
@@ -33,6 +33,8 @@ test('exports a current Markdown note with local pictures and the chosen page se
   expect(body).toContain('Unsaved.')
   expect(body).toContain('w:w="12240"')
   expect(body).toContain('<w:drawing>')
+  expect(body.match(/<m:mr>/g)).toHaveLength(2)
+  expect(body).not.toContain('pmatrix')
   expect(body).toContain('cx="952500" cy="1905000"')
   expect(zip.readAsText('word/footnotes.xml')).toContain('Source')
   expect(zip.getEntries().some((entry) => entry.entryName.endsWith('.png'))).toBe(true)
