@@ -4,7 +4,7 @@ import type { MessageKey } from '../../../shared/i18n'
 import type { ElectronSettings, ElectronTool } from './electronLayer'
 
 /**
- * The tools of the electron layer, on a strip over the structure editor:
+ * The tools of the electron layer, on a strip below the structure editor:
  * whether lone pairs are counted and shown, how they are drawn, and the
  * marks and arrows to add by hand.
  */

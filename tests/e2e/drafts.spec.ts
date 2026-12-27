@@ -201,6 +201,44 @@ test('draws a structure that stays as a draft and goes into a note', async () =>
   await expect.poll(() => fs.readFile(path.join(base, 'user-data', 'drafts', 'chemistry.json'), 'utf8').catch(() => '')).toBe('')
 })
 
+test('keeps element buttons and electron tools reachable in narrow, zoomed and expanded structure drafts', async () => {
+  await treeItem('README.md').click()
+  await menu('Structure Draft')
+  const panel = bar().locator('.draft-structure')
+  const elements = panel.getByTestId('right-toolbar')
+  const tools = panel.getByRole('toolbar', { name: 'Electrons and arrows' })
+  const pairs = tools.getByRole('button', { name: 'Lone pairs', exact: true })
+  await expect(tools).toBeVisible({ timeout: 40_000 })
+  const checkTools = async () => {
+    await expect.poll(async () => {
+      const atoms = await elements.boundingBox()
+      const strip = await tools.boundingBox()
+      return !!atoms && !!strip && atoms.y + atoms.height <= strip.y
+    }).toBe(true)
+    await pairs.click()
+    await expect(pairs).toHaveAttribute('aria-pressed', 'true')
+    await pairs.click()
+    await elements.getByText('N', { exact: true }).click()
+    await elements.getByText('O', { exact: true }).click()
+  }
+  for (const [width, height, zoom] of [[960, 720, 1], [720, 600, 1], [1280, 720, 1.25]]) {
+    await app.evaluate(({ BrowserWindow }, [w, h, factor]) => {
+      const win = BrowserWindow.getAllWindows()[0]
+      win.setContentSize(w, h)
+      win.webContents.setZoomFactor(factor)
+    }, [width, height, zoom])
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width / zoom)
+    await expect.poll(async () => (await page.locator('.main').boundingBox())!.width).toBeGreaterThanOrEqual(359)
+    await checkTools()
+  }
+  const left = page.locator('.sidebar')
+  const before = (await left.boundingBox())!.width
+  await bar().locator('.side-bar-expand').click()
+  await expect(bar()).toHaveAttribute('data-expanded', 'true')
+  expect((await left.boundingBox())!.width).toBe(before)
+  await checkTools()
+})
+
 test('works out calculations that stay as a draft and go into a note', async () => {
   await treeItem('notes').click()
   await treeItem('hw1.md').click()
