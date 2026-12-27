@@ -71,8 +71,13 @@ test('draws lone pairs, charges and curved arrows over a structure, keeps them i
   expect((await kept('ethanol.ket'))?.atoms.map((atom) => [atom.label, atom.marks.length])).toEqual([['O', 2]])
 
   // A partial charge on the oxygen, by clicking it with the tool.
-  await toolbar.getByRole('button', { name: /Partial negative charge/ }).click()
+  const canvas = panel.locator('[data-canvasmode="molecules-mode"]')
+  const before = await canvas.boundingBox()
   const oxygen = await center(label('O'))
+  await toolbar.getByRole('button', { name: /Partial negative charge/ }).click()
+  await expect(panel.locator('.electron-hint')).toContainText('Partial negative charge')
+  expect(await canvas.boundingBox()).toEqual(before)
+  expect(await center(label('O'))).toEqual(oxygen)
   await page.mouse.click(oxygen.x, oxygen.y)
   await expect(marks).toHaveCount(3)
   await expect
@@ -81,6 +86,8 @@ test('draws lone pairs, charges and curved arrows over a structure, keeps them i
 
   // A curved arrow from a lone pair to the far carbon.
   await toolbar.getByRole('button', { name: /^Curved arrow/ }).click()
+  await expect(panel.locator('.electron-hint')).toContainText('Curved arrow')
+  expect(await canvas.boundingBox()).toEqual(before)
   const from = await center(marks.first())
   const to = await center(label('C'))
   await page.mouse.move(from.x, from.y)
@@ -260,17 +267,23 @@ test('draws s, p and sp³ orbitals on an atom, a second p across the first', asy
   const panel = page.locator('.structure-panel')
   await expect(panel.getByText('OH')).toBeVisible({ timeout: 30_000 })
   const toolbar = panel.getByRole('toolbar', { name: 'Electrons and arrows' })
+  await expect(toolbar).toBeVisible({ timeout: 30_000 })
   const oxygen = await center(label('O'))
   const orbitals = async (): Promise<[string, number][] | undefined> =>
     (await kept('orbitals.ket'))?.atoms[0]?.marks.map((mark) => [mark.kind, Math.round((mark as unknown as { angle: number }).angle)])
 
+  const addOrbital = async (count: number) => {
+    expect(await center(label('O'))).toEqual(oxygen)
+    await page.mouse.click(oxygen.x, oxygen.y)
+    await expect(panel.locator('.stemma-electrons [data-mark]')).toHaveCount(count)
+  }
   await toolbar.getByRole('button', { name: /^p orbital/ }).click()
-  await page.mouse.click(oxygen.x, oxygen.y)
-  await page.mouse.click(oxygen.x, oxygen.y)
+  await addOrbital(1)
+  await addOrbital(2)
   await toolbar.getByRole('button', { name: /^s orbital/ }).click()
-  await page.mouse.click(oxygen.x, oxygen.y)
+  await addOrbital(3)
   await toolbar.getByRole('button', { name: /^sp³ hybrid orbital/ }).click()
-  await page.mouse.click(oxygen.x, oxygen.y)
+  await addOrbital(4)
   await expect
     .poll(async () => (await orbitals())?.map(([kind]) => kind), { timeout: 10_000 })
     .toEqual(['orbital-p', 'orbital-p', 'orbital-s', 'orbital-sp3'])

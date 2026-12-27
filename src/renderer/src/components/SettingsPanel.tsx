@@ -573,6 +573,15 @@ function EditorSettings() {
             onChange={(inlineTitle) => void updateSettings({ inlineTitle })}
           />
         </Setting>
+        {settings.inlineTitle && (
+          <Setting label={t('settings.mergeMatchingTitle')} hint={t('settings.mergeMatchingTitle.hint')}>
+            <Switch
+              label={t('settings.mergeMatchingTitle')}
+              checked={settings.mergeMatchingTitle}
+              onChange={(mergeMatchingTitle) => void updateSettings({ mergeMatchingTitle })}
+            />
+          </Setting>
+        )}
         <Setting label={t('settings.noteLineNumbers')} hint={t('settings.noteLineNumbers.hint')}>
           <Switch
             label={t('settings.noteLineNumbers')}

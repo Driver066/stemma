@@ -161,5 +161,7 @@ describe('style colors', () => {
     expect(hexColor('var(--x)')).toBeNull()
     expect(readableOn('#00b3ff')).toBe('#111111')
     expect(readableOn('#3565c9')).toBe('#ffffff')
+    // A medium gray is too pale for white but too dark for near-black.
+    expect(readableOn('#787878')).toBe('#000000')
   })
 })

@@ -1,6 +1,6 @@
 import { Fragment, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { DragEvent, KeyboardEvent, ReactNode } from 'react'
-import { Check, Ellipsis, X } from 'lucide-react'
+import { Check, Ellipsis, Maximize2, Minimize2, X } from 'lucide-react'
 import { recordEvent } from '../exercises/facts'
 import { ALL_PANELS, DEFAULT_PANEL_LAYOUT, draftOf, isHidden, panelKind, sideOf } from '../../../shared/panels'
 import type { PanelId, Side, ViewPanelId } from '../../../shared/panels'
@@ -124,6 +124,9 @@ interface SideBarProps {
   /** Hidden, but kept with all its pages. */
   hidden: boolean
   width: number
+  expanded?: boolean
+  compact?: boolean
+  onExpand?(): void
   root: string
   activePath: string | null
   /** Draws a view panel; `active` is whether it is in front of a bar that shows. */
@@ -137,7 +140,7 @@ interface SideBarProps {
  * panel is in front; a draft's page is made the first time it shows and
  * kept too, so that nothing in it, such as a running kernel, is lost.
  */
-export function SideBar({ side, panels, hidden, width, root, activePath, renderView }: SideBarProps) {
+export function SideBar({ side, panels, hidden, width, expanded, compact, onExpand, root, activePath, renderView }: SideBarProps) {
   useLocale()
   const { layout } = panels
   const shown = barPanels(layout, side)
@@ -268,6 +271,7 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
   const currentDraft = current === null ? undefined : draftTab(current)
   const label = side === 'left' ? t('panels.leftBar') : t('panels.rightBar')
   const closeLabel = t('titleBar.hideDrafts')
+  const expandLabel = t(expanded ? 'panels.restore' : 'panels.expand', { name: current ? t(panelInfo(current)!.label) : label })
   const views = shown.filter((panel) => draftOf(panel) === null) as ViewPanelId[]
   const renderTab = (panel: PanelId, inMenu = false): ReactNode => (
     <Tab
@@ -296,6 +300,8 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
       ref={barRef}
       className={side === 'left' ? 'side-bar sidebar' : 'side-bar drafts'}
       data-side={side}
+      data-compact={compact || undefined}
+      data-expanded={expanded || undefined}
       style={{ width }}
       hidden={hidden}
       aria-label={label}
@@ -354,6 +360,20 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
           )}
           {shown.length === 0 && <span className="side-bar-empty">{t('panels.dropHere')}</span>}
         </div>
+        {onExpand && (
+          <button
+            type="button"
+            className="icon-button side-bar-expand"
+            title={expandLabel}
+            aria-label={expandLabel}
+            onClick={() => {
+              if (!expanded) recordEvent('panels:expand')
+              onExpand()
+            }}
+          >
+            {expanded ? <><Minimize2 size={14} /><span>{t('panels.return')}</span></> : <Maximize2 size={15} />}
+          </button>
+        )}
         {side === 'right' && (
           <button type="button" className="icon-button side-bar-close" title={closeLabel} aria-label={closeLabel} onClick={() => panels.setVisible(side, false)}>
             <X size={15} />
@@ -390,7 +410,7 @@ export function SideBar({ side, panels, hidden, width, root, activePath, renderV
       )}
       {views.map((panel) => (
         <div key={panel} className="sidebar-view" data-panel={panel} hidden={panel !== current}>
-          {renderView(panel, !hidden && panel === current)}
+          {renderView(panel, !hidden && !compact && panel === current)}
         </div>
       ))}
       {shown

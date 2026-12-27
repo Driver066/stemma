@@ -632,3 +632,56 @@ test('each theme keeps the answer below a one-line exercise on the clicked line'
     await expect(note.getByText('tw', { exact: true })).toBeVisible()
   }
 })
+
+test('search paths and primary actions stay legible in all palettes', async () => {
+  test.slow()
+  await treeItem('README.md').click()
+  await page.locator('.search-button').click()
+  const rows = page.locator('.quick-open-item')
+  await expect(rows.nth(1)).toBeVisible()
+  await rows.first().hover()
+  const ratios = await page.evaluate(async (themes) => {
+    // Composite the actual sRGB colors, including translucent row backgrounds.
+    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+    function light(...layers: string[]): number {
+      for (const layer of layers) {
+        context.fillStyle = layer
+        context.fillRect(0, 0, 1, 1)
+      }
+      const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((v) => {
+        const c = v / 255
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const ratio = (fg: number, bg: number) => (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05)
+    const action = document.createElement('button')
+    action.className = 'primary-button'
+    document.body.append(action)
+    const results: Record<string, number> = {}
+    for (const colorTheme of themes) {
+      for (const theme of ['light', 'dark'] as const) {
+        await window.stemma.settings.update({ theme, colorTheme, motion: 'off' })
+        const root = document.documentElement.dataset
+        const deadline = performance.now() + 3000
+        while (root.theme !== theme || root.colorTheme !== colorTheme) {
+          if (performance.now() > deadline) throw new Error('Theme did not apply')
+          await new Promise(requestAnimationFrame)
+        }
+        const button = getComputedStyle(action)
+        const name = colorTheme + ' ' + theme
+        results[name + ' action'] = ratio(light(button.color), light(button.backgroundColor))
+        const box = document.querySelector('.quick-open')!
+        const surface = getComputedStyle(box).backgroundColor
+        const item = box.querySelector('.quick-open-item[aria-selected=true]')!
+        const ink = getComputedStyle(item.querySelector('.quick-open-detail')!).color
+        const detail = box.querySelector('.quick-open-item:not([aria-selected=true]) .quick-open-detail')!
+        results[name + ' path'] = ratio(light(getComputedStyle(detail).color), light(surface))
+        results[name + ' selected'] = ratio(light(ink), light(surface, getComputedStyle(item).backgroundColor))
+      }
+    }
+    action.remove()
+    return results
+  }, COLOR_THEMES)
+  for (const [role, ratio] of Object.entries(ratios)) expect(ratio, role).toBeGreaterThanOrEqual(4.5)
+})

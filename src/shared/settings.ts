@@ -215,6 +215,8 @@ export interface Settings {
   noteWidth: NoteWidth
   /** Whether a note shows its file name as a title above the text. */
   inlineTitle: boolean
+  /** Omit the extra file name when the note already starts with the same heading. */
+  mergeMatchingTitle: boolean
   /** Whether notes show line numbers. Code always does. */
   noteLineNumbers: boolean
   /** Whether links to a renamed or moved file are changed to follow it. */
@@ -461,6 +463,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fontSize: FONT_SIZE.default,
   noteWidth: 'readable',
   inlineTitle: true,
+  mergeMatchingTitle: true,
   noteLineNumbers: false,
   updateLinks: true,
   openOnFileDrop: true,
@@ -651,6 +654,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
         : base.fontSize,
     noteWidth: noteWidth(input.noteWidth, base.noteWidth),
     inlineTitle: typeof input.inlineTitle === 'boolean' ? input.inlineTitle : base.inlineTitle,
+    mergeMatchingTitle: typeof input.mergeMatchingTitle === 'boolean' ? input.mergeMatchingTitle : base.mergeMatchingTitle,
     noteLineNumbers:
       typeof input.noteLineNumbers === 'boolean' ? input.noteLineNumbers : base.noteLineNumbers,
     updateLinks: typeof input.updateLinks === 'boolean' ? input.updateLinks : base.updateLinks,

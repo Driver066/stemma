@@ -4,7 +4,7 @@ import type { MessageKey } from '../../../shared/i18n'
 import type { ElectronSettings, ElectronTool } from './electronLayer'
 
 /**
- * The tools of the electron layer, on a strip over the structure editor:
+ * The tools of the electron layer, on a strip below the structure editor:
  * whether lone pairs are counted and shown, how they are drawn, and the
  * marks and arrows to add by hand.
  */
@@ -115,6 +115,21 @@ const TITLES: Record<Exclude<ElectronTool, null>, MessageKey> = {
   erase: 'electrons.erase'
 }
 
+// Keep the full instructions on each button. The two-line hint shares a row with the tools.
+const HINTS: typeof TITLES = {
+  ...TITLES,
+  pair: 'electrons.hintPair',
+  electron: 'electrons.hintAtom',
+  plus: 'electrons.hintAtom',
+  minus: 'electrons.hintAtom',
+  'orbital-s': 'electrons.hintOrbit',
+  'orbital-p': 'electrons.hintOrbit',
+  'orbital-sp3': 'electrons.hintOrbit',
+  'arrow-2': 'electrons.hintArrow',
+  'arrow-1': 'electrons.hintFishhook',
+  erase: 'electrons.hintErase'
+}
+
 const TOOLS: (Exclude<ElectronTool, null> | null)[] = [
   'pair',
   'electron',
@@ -133,7 +148,7 @@ const TOOLS: (Exclude<ElectronTool, null> | null)[] = [
 ]
 
 export function ElectronToolbar(props: {
-  settings: ElectronSettings
+  settings: ElectronSettings | null
   onTool(tool: ElectronTool): void
   onAuto(on: boolean): void
   onStyle(style: 'dots' | 'bar'): void
@@ -142,10 +157,12 @@ export function ElectronToolbar(props: {
   /** What to say when saving would lose what ChemDraw drew, until a way on is picked. */
   held: { text: string; copyAs: string; onCopy(): void; onKeep(): void } | null
 }) {
-  const { settings } = props
-  const hint = settings.tool !== null ? t(TITLES[settings.tool]) : null
+  // Reserve the strip before Ketcher positions the molecule. Its electron layer
+  // loads separately and must not resize a drawing that is already visible.
+  const settings: ElectronSettings = props.settings ?? { tool: null, autoLonePairs: false, style: 'dots' }
+  const hint = settings.tool !== null ? t(HINTS[settings.tool]) : t('electrons.toolbar')
   return (
-    <div className="electron-toolbar-wrap">
+    <div className="electron-toolbar-wrap" style={props.settings ? undefined : { visibility: 'hidden' }}>
       {props.held && (
         <div className="electron-note electron-held" role="alert">
           {props.held.text}{' '}
@@ -167,8 +184,10 @@ export function ElectronToolbar(props: {
           </button>
         </div>
       )}
-      {hint && <div className="electron-hint">{hint}</div>}
       <div className="electron-toolbar" role="toolbar" aria-label={t('electrons.toolbar')}>
+        <div className="electron-hint" aria-live="polite" title={settings.tool ? t(TITLES[settings.tool]) : undefined}>
+          {hint}
+        </div>
         <button
           type="button"
           className="electron-auto"

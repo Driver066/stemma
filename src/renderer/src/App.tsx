@@ -28,7 +28,7 @@ import { workOut } from './formulas/workOut'
 import { countsSignificantFigures, sigfigsChange } from '../../shared/chemistry/sigfigs'
 import { editDocument } from './editor/registry'
 import type { FileTreeHandle } from './components/FileTree'
-import { SidebarResizer, useSidebarWidth } from './components/SidebarResizer'
+import { barLimits, SidebarResizer, useSidebarWidth, useWorkspaceWidth } from './components/SidebarResizer'
 import { StatusBar } from './components/StatusBar'
 import { TitleBar } from './components/TitleBar'
 import { RecentFolders } from './components/RecentFolders'
@@ -40,7 +40,7 @@ import { isReading, startReading, stopReading } from './editor/readAloud'
 import { giveUp, settleBeforeClosing, settleBeforeLeaving } from './editor/unsaved'
 import { keepUnsavedEdits, offerRecovery } from './editor/recovery'
 import { describeError } from './errors'
-import { bindTabs, notices, setWorkspaceRoot, toasts, treeReveals } from './fileOps'
+import { bindTabs, fileOpens, notices, setWorkspaceRoot, toasts, treeReveals } from './fileOps'
 import type { TreeReveal } from './fileOps'
 import { t, useLocale } from './i18n'
 import { OutputPanel } from './components/OutputPanel'
@@ -290,9 +290,24 @@ export function App() {
   const panels = usePanels()
   const { show: showPanel, setVisible: setBarVisible } = panels
   const sidebarVisible = panels.visible.left
-  const [sidebarWidth, setSidebarWidth] = useSidebarWidth()
+  const viewport = useWorkspaceWidth()
+  const limits = barLimits(viewport, sidebarVisible, panels.visible.right)
+  const [sidebarWidth, setSidebarWidth] = useSidebarWidth(limits.leftMax)
   const [rightWidthKey, rightUsualWidth] = rightWidthOf(panels.active.right)
-  const [rightWidth, setRightWidth] = useSidebarWidth(rightWidthKey, rightUsualWidth)
+  const rightMax = limits.rightMax(sidebarWidth)
+  const [rightWidth, setRightWidth] = useSidebarWidth(rightMax, rightWidthKey, rightUsualWidth)
+  // Expand in place. Both the editor and the tool keep their own scroll,
+  // history and selection. Neither a panel switch nor a restart reopens it.
+  const [expandedPanel, setExpandedPanel] = useState<PanelId | null>(null)
+  const rightPanel = panels.visible.right ? panels.active.right : null
+  const expanded = expandedPanel !== null && expandedPanel === rightPanel
+  const compact = limits.rail && !expanded
+  const canExpand = rightPanel && (limits.rail || ['web', 'draft-plot', 'draft-chemistry', 'draft-drawing', 'draft-markdown'].includes(rightPanel))
+  const normalRight = limits.rail ? limits.railWidth : rightWidth
+  useEffect(() => {
+    if (!expanded) setExpandedPanel(null)
+  }, [expanded])
+  useEffect(() => fileOpens.subscribe(() => setExpandedPanel(null)), [])
   // Once shown, the right bar stays while hidden, so that a notebook's kernel and a drawing's undo survive.
   const [rightShown, setRightShown] = useState(panels.visible.right)
   useEffect(() => {
@@ -303,6 +318,7 @@ export function App() {
   const [activePath, setActivePath] = useState<string | null>(null)
   const [activeTabId, setActiveTabId] = useState<string | null>(null)
   const followActiveTab = useCallback((path: string | null, tabId: string | null) => {
+    setExpandedPanel(null)
     followActiveFile(path)
     followMathTarget(path)
     setFrontFile(path)
@@ -1200,7 +1216,7 @@ export function App() {
       )}
       {workspace && (
         <ChemistryProvider sidebarOpen={chemistryShowing} search={chemistrySearch}>
-          <div className="body">
+          <div className="body" data-expanded={expanded || undefined}>
             <SideBar
               side="left"
               panels={panels}
@@ -1210,8 +1226,8 @@ export function App() {
               activePath={activePath}
               renderView={renderView}
             />
-            {sidebarVisible && <SidebarResizer width={sidebarWidth} onChange={setSidebarWidth} />}
-            <main className="main">
+            {sidebarVisible && <SidebarResizer max={limits.leftMax} width={sidebarWidth} onChange={setSidebarWidth} />}
+            <main className="main" inert={expanded} style={expanded ? { marginRight: normalRight } : undefined}>
               <Workspace
                 key={workspace.root}
                 ref={workspaceRef}
@@ -1220,13 +1236,16 @@ export function App() {
               />
               <OutputPanel onOpenFile={jumpTo} />
             </main>
-            {panels.visible.right && <SidebarResizer width={rightWidth} onChange={setRightWidth} side="right" usual={rightUsualWidth} />}
+            {panels.visible.right && !expanded && !compact && <SidebarResizer width={rightWidth} max={rightMax} onChange={setRightWidth} side="right" usual={rightUsualWidth} />}
             {(panels.visible.right || rightShown) && (
               <SideBar
                 side="right"
                 panels={panels}
                 hidden={!panels.visible.right}
-                width={rightWidth}
+                width={expanded ? viewport - (sidebarVisible ? sidebarWidth : 0) : normalRight}
+                expanded={expanded}
+                compact={compact}
+                onExpand={canExpand || expanded ? () => setExpandedPanel(expanded ? null : rightPanel) : undefined}
                 root={workspace.root}
                 activePath={activePath}
                 renderView={renderView}

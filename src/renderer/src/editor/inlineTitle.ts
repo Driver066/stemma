@@ -3,6 +3,7 @@ import type { Extension } from '@codemirror/state'
 import { Decoration, EditorView, keymap, WidgetType } from '@codemirror/view'
 import { observeCorner } from '../illustrations/illustrationMotion'
 import { markHan } from './boldHan'
+import { hasMatchingTitle } from '../../../shared/noteTitle'
 
 export interface InlineTitleOptions {
   /** Gives the title field its accessible name, which may change with the interface language. */
@@ -15,10 +16,10 @@ export interface InlineTitleOptions {
 }
 
 /** Changes the title shown above the document. */
-export const setInlineTitle = StateEffect.define<string>()
+export const setInlineTitle = StateEffect.define<{ name: string; merge: boolean }>()
 
-const titleField = StateField.define<string>({
-  create: () => '',
+const titleField = StateField.define<{ name: string; merge: boolean }>({
+  create: () => ({ name: '', merge: false }),
   update(title, transaction) {
     for (const effect of transaction.effects) {
       if (effect.is(setInlineTitle)) title = effect.value
@@ -156,15 +157,17 @@ const keepSelectAllInTitle = EditorView.domEventHandlers({
 export function inlineTitle(options: InlineTitleOptions): Extension {
   return [
     titleField,
-    EditorView.decorations.compute([titleField, EditorState.readOnly], (state) =>
-      Decoration.set(
+    EditorView.decorations.compute([titleField, EditorState.readOnly, 'doc'], (state) => {
+      const { name, merge } = state.field(titleField)
+      if (merge && hasMatchingTitle(state.doc.iterLines(), name)) return Decoration.none
+      return Decoration.set(
         Decoration.widget({
-          widget: new TitleWidget(state.field(titleField), options, state.readOnly),
+          widget: new TitleWidget(name, options, state.readOnly),
           block: true,
           side: -1
         }).range(0)
       )
-    ),
+    }),
     Prec.high(keymap.of([{ key: 'ArrowUp', run: focusTitle }])),
     keepSelectAllInTitle
   ]

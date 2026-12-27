@@ -233,16 +233,14 @@ const ChemistryDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function 
         ) : (
           <Suspense fallback={<p className="muted structure-message">{t('structure.loading')}</p>}>
             {ketcherEditor}
-            {electrons && (
-              <ElectronToolbar
-                settings={electrons}
-                onTool={(tool) => layer.current?.setTool(tool)}
-                onAuto={(on) => layer.current?.setAutoLonePairs(on)}
-                onStyle={(style) => layer.current?.setStyle(style)}
-                notKept={null}
-                held={null}
-              />
-            )}
+            <ElectronToolbar
+              settings={electrons}
+              onTool={(tool) => layer.current?.setTool(tool)}
+              onAuto={(on) => layer.current?.setAutoLonePairs(on)}
+              onStyle={(style) => layer.current?.setStyle(style)}
+              notKept={null}
+              held={null}
+            />
           </Suspense>
         )}
       </div>

@@ -292,3 +292,26 @@ test('keeps a citation before a page break nested in a blockquote with its footn
   await expect(first).toContainText('First source', { timeout: 15000 })
   await expect(first).not.toContainText('Transcript')
 })
+
+test('the PDF can merge a matching title or print the file name as well', async () => {
+  test.setTimeout(60_000)
+  await fs.writeFile(path.join(workspace, 'Equations.md'), '# Equations\n\nKeep this heading.\n')
+  for (const merge of [true, false]) {
+    await treeItem('Equations.md').click()
+    const file = merge ? 'one.pdf' : 'both.pdf'
+    await saveNextAs(path.join(workspace, file))
+    await menuCommand('export-pdf')
+    const dialog = page.getByRole('dialog', { name: 'Export to PDF' })
+    await dialog.getByRole('tab', { name: 'Text', exact: true }).click()
+    const option = dialog.locator('input[name="mergeMatchingTitle"]')
+    await expect(option).toBeChecked()
+    if (!merge) await option.uncheck()
+    await expect(dialog.locator('.pdf-export-preview-status')).toHaveText('1 page', { timeout: 30000 })
+    await dialog.getByRole('button', { name: 'Export…' }).click()
+    await expect(dialog).toBeHidden()
+    await treeItem(file).click()
+    const text = page.locator('.pdf-panel:visible .textLayer').first()
+    await expect(text).toContainText('Keep this heading.', { timeout: 15000 })
+    expect((await text.textContent())?.match(/Equations/g)).toHaveLength(merge ? 1 : 2)
+  }
+})

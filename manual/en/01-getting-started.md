@@ -4,6 +4,7 @@ Stemma is an editor for math, physics and programming homework: notes are Markdo
 
 > [!tip] This manual
 > Manual at the left end of the status bar opens this manual at any time, and so do Help > Stemma Manual and F1. The search box on the left searches every chapter. To try things out, use File > Open Sandbox: it has samples you can change and run for every feature.
+> Type a word, then use ↑ or ↓ to cycle through the results and Enter to read the selected section. Esc clears the search and its highlights while keeping your place.
 
 On Windows and Linux, **File**, **Edit** and **View** are at the top left of the window. If a menu is missing, look under **…** at the end of the row. Press F10 to open the first menu, use the arrow keys to move, Enter to choose and Esc to return to your work. On macOS, use the menu bar at the top of the screen.
 

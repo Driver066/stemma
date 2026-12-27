@@ -12,6 +12,7 @@ Stemma has Excalidraw built in: a whiteboard with a hand-drawn look, for free-bo
 ## Drawing on the board
 
 - Each drawing tool shows its shortcut in the corner. Hover for the alternative number key. For example, A or 5 selects the arrow. Drag for a straight arrow, click to add points, or press A again to change the arrow type. Press V or 1 to select, or double-click an empty spot to write. Tools wrap onto another row in narrow splits and the scratchpad.
+- On a drawing board in the right sidebar, click the diagonal arrows at the top right to draw across the editor. The file tree on the left remains available. Click Exit full screen to keep drawing beside your note, with the drawing and its undo history intact.
 - The other shortcuts are R for a rectangle, D for a diamond, O for an ellipse, L for a line, P for the pen, T for text, 9 for a picture and E for the eraser.
 - Hold Space and drag, or drag with the middle button, to move the board; Cmd/Ctrl and the scroll wheel zoom. Cmd/Ctrl+Z undoes, Cmd/Ctrl+Shift+Z redoes.
 - Pictures can be pasted or dropped onto the board. The ☰ menu exports the drawing as a PNG or SVG picture and changes the board's background. The book icon is Excalidraw's library of ready-made shapes.

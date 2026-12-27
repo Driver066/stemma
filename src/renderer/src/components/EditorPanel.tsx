@@ -285,8 +285,8 @@ function cursorStatus(state: EditorState, lineBreak: LineBreak): Partial<Documen
 }
 
 /** The title shown above a note: its file name without the extension. */
-function titleOf(path: string): string {
-  return splitExtension(baseName(path)).stem
+function titleOf(path: string): { name: string; merge: boolean } {
+  return { name: splitExtension(baseName(path)).stem, merge: getSettings().mergeMatchingTitle }
 }
 
 export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string }>) {
@@ -300,6 +300,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   const mode = useMode(api.id)
   const {
     inlineTitle: showTitle,
+    mergeMatchingTitle,
     noteLineNumbers,
     mathSnippets: snippetsOn,
     codeCompletion,
@@ -854,7 +855,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   // Follow a switch of editing mode and the settings that change the editor.
   useEffect(() => {
     if (viewRef.current) configure(viewRef.current)
-  }, [mode, showTitle, noteLineNumbers, snippetsOn, codeCompletion, checkSteps, checkUnits, valueScope, checkChemistry, showHeadingPath, focusOn, focusUnit, typewriterScroll])
+  }, [mode, showTitle, mergeMatchingTitle, noteLineNumbers, snippetsOn, codeCompletion, checkSteps, checkUnits, valueScope, checkChemistry, showHeadingPath, focusOn, focusUnit, typewriterScroll])
 
   // A tab in the background is not in the page, so the language of its
   // buttons and labels is changed here.

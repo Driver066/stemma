@@ -250,16 +250,14 @@ export function StructurePanel({ params, api }: Props) {
       ) : (
         <Suspense fallback={<p className="muted structure-message">{t('structure.loading')}</p>}>
           {ketcherEditor}
-          {electrons && (
-            <ElectronToolbar
-              settings={electrons}
-              onTool={(tool) => layer.current?.setTool(tool)}
-              onAuto={(on) => layer.current?.setAutoLonePairs(on)}
-              onStyle={(style) => layer.current?.setStyle(style)}
-              notKept={notKept}
-              held={held ? { text: t('electrons.chemDrawHeld'), copyAs: 'cdxml', onCopy: () => void copyKeeping(), onKeep: keepHere } : null}
-            />
-          )}
+          <ElectronToolbar
+            settings={electrons}
+            onTool={(tool) => layer.current?.setTool(tool)}
+            onAuto={(on) => layer.current?.setAutoLonePairs(on)}
+            onStyle={(style) => layer.current?.setStyle(style)}
+            notKept={notKept}
+            held={held ? { text: t('electrons.chemDrawHeld'), copyAs: 'cdxml', onCopy: () => void copyKeeping(), onKeep: keepHere } : null}
+          />
         </Suspense>
       )}
     </div>

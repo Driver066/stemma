@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
 import { chapterHeadings, manualTarget, searchManual, searchWords } from '../../../shared/manual'
 import type { ManualChapter, ManualHit } from '../../../shared/manual'
@@ -8,6 +8,7 @@ import { lastChapter, onRequest, rememberChapter, takeRequest, useManualChapters
 import type { ManualRequest } from '../manual/manual'
 import { renderNote } from '../print/renderNote'
 import { markRenderedBold } from '../editor/boldHan'
+import { recordEvent } from '../exercises/facts'
 
 /**
  * Stemma's manual: its chapters on the left, or what a search found in
@@ -77,6 +78,9 @@ export function ManualView({ onClose }: { onClose?(): void }) {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(0)
   const searchRef = useRef<HTMLInputElement>(null)
+  const hitsRef = useRef<HTMLUListElement>(null)
+  const listId = useId()
+  const lastVisit = useRef(-1)
   const contentRef = useRef<HTMLDivElement>(null)
   const articleRef = useRef<HTMLElement>(null)
 
@@ -88,6 +92,12 @@ export function ManualView({ onClose }: { onClose?(): void }) {
     [chapter]
   )
   const hits = useMemo(() => searchManual(chapters, query), [chapters, query])
+
+  const searching = query.trim() !== ''
+  const active = selected < hits.length ? selected : 0
+  useLayoutEffect(() => {
+    hitsRef.current?.children[active]?.scrollIntoView({ block: 'nearest' })
+  }, [active, hits])
 
   const show = (request: ManualRequest, marks: string[] = []): void => {
     setShown((previous) => ({
@@ -117,6 +127,10 @@ export function ManualView({ onClose }: { onClose?(): void }) {
     const content = contentRef.current
     const article = articleRef.current
     if (!content || !article) return
+    // Clearing search marks must not take the reader back to the heading.
+    const keepScroll = lastVisit.current === shown.visit
+    const previousTop = article.scrollTop
+    lastVisit.current = shown.visit
     content.innerHTML = html
     content.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((element, at) => {
       const heading = headings[at]
@@ -128,7 +142,8 @@ export function ManualView({ onClose }: { onClose?(): void }) {
     const mark = shown.marks.length > 0 ? content.querySelector<HTMLElement>('.manual-mark') : null
     // Below the heading, the section's first word searched for.
     const place = target && mark && target.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING ? target : (target ?? mark)
-    if (place) {
+    if (keepScroll) article.scrollTop = previousTop
+    else if (place) {
       article.scrollTop = place.getBoundingClientRect().top - article.getBoundingClientRect().top + article.scrollTop - 12
     } else article.scrollTop = 0
   }, [html, headings, shown])
@@ -149,17 +164,27 @@ export function ManualView({ onClose }: { onClose?(): void }) {
 
   const openHit = (hit: ManualHit): void => show({ chapter: hit.chapter, anchor: hit.anchor }, searchWords(query))
 
+  const search = (value: string): void => {
+    setQuery(value)
+    setSelected(0)
+    if (!value.trim() && shown.marks.length) setShown((before) => ({ ...before, marks: [] }))
+  }
+
   const onSearchKey = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       if (hits.length === 0) return
       setSelected((current) => (current + (event.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length)
     } else if (event.key === 'Enter') {
-      const hit = hits[selected]
-      if (hit) openHit(hit)
+      const hit = hits[active]
+      if (hit) {
+        if (hits.length > 1 && active === hits.length - 1) recordEvent('manual:last-result')
+        openHit(hit)
+      }
     } else if (event.key === 'Escape' && query !== '') {
       event.preventDefault()
-      setQuery('')
+      search('')
     }
   }
 
@@ -178,20 +203,25 @@ export function ManualView({ onClose }: { onClose?(): void }) {
           placeholder={t('manual.searchPlaceholder')}
           aria-label={t('manual.search')}
           value={query}
-          onChange={(event) => {
-            setQuery(event.target.value)
-            setSelected(0)
-          }}
+          aria-controls={searching ? listId : undefined}
+          aria-activedescendant={hits.length ? `${listId}-${active}` : undefined}
+          onChange={(event) => search(event.target.value)}
           onKeyDown={onSearchKey}
         />
-        {query.trim() !== '' ? (
-          <ul className="manual-hits" role="listbox" aria-label={t('manual.results')}>
+        {searching && hits.length > 0 && (
+          <span className="manual-position muted" role="status">
+            {t('manual.position', { at: String(active + 1), count: String(hits.length) })}
+          </span>
+        )}
+        {searching ? (
+          <ul id={listId} ref={hitsRef} className="manual-hits" role="listbox" aria-label={t('manual.results')}>
             {hits.map((hit, at) => (
               <li
                 key={`${hit.chapter}#${hit.anchor ?? ''}`}
                 role="option"
                 className="manual-hit"
-                aria-selected={at === selected}
+                id={`${listId}-${at}`}
+                aria-selected={at === active}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
                   setSelected(at)

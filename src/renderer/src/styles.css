@@ -13,6 +13,8 @@
   --text: #24231f;
   --text-muted: #6f6c64;
   --text-faint: #a5a299;
+  /* A path can be the only difference between two results. */
+  --search-detail: color-mix(in srgb, var(--text-muted) 55%, var(--text));
   --accent: #3565c9;
   /* Text and icons on the accent color, such as on a primary button. */
   --on-accent: #fff;
@@ -70,6 +72,7 @@
   --text-muted: #a09c92;
   --text-faint: #6d6a63;
   --accent: #7ea4f5;
+  --on-accent: #111;
   --danger: #ef7b6c;
   --hover: rgba(255, 255, 255, 0.06);
   --active: rgba(255, 255, 255, 0.1);
@@ -459,7 +462,7 @@ button {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--text-faint);
+  color: var(--search-detail);
   font-size: 11.5px;
 }
 
@@ -477,7 +480,7 @@ button {
 
 .quick-open-heading {
   padding: 6px 8px 3px;
-  color: var(--text-faint);
+  color: var(--search-detail);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -497,6 +500,7 @@ button {
 }
 
 .quick-open-item[aria-selected='true'] {
+  --search-detail: var(--text);
   background: var(--active);
 }
 
@@ -535,7 +539,7 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--text-faint);
+  color: var(--search-detail);
   font-size: 12px;
 }
 
@@ -830,7 +834,7 @@ button {
   flex: none;
   padding: 4px 10px;
   border-top: 1px solid var(--border);
-  color: var(--text-faint);
+  color: var(--search-detail);
   font-size: 11px;
   user-select: none;
 }
@@ -1218,8 +1222,52 @@ body.resizing-sidebar * {
   text-align: center;
 }
 
-.side-bar-close {
+.side-bar-close,
+.side-bar-expand {
   flex: none;
+}
+
+.body[data-expanded] {
+  position: relative;
+}
+
+.body[data-expanded] > .main {
+  visibility: hidden;
+}
+
+/* Expand over the note only. Keep its original size under the tool so a
+   split workspace does not have to rebuild its layout on each toggle. */
+.drafts[data-expanded] {
+  position: absolute;
+  inset: 0 0 0 auto;
+  border-top-left-radius: 8px;
+}
+
+.drafts[data-expanded] .side-bar-expand {
+  width: auto;
+  gap: 6px;
+  padding: 0 9px;
+  border-radius: 6px;
+  background: var(--active);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.drafts[data-expanded] .side-bar-expand:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.drafts[data-compact] > :not(.side-bar-header),
+.drafts[data-compact] .sidebar-tabs {
+  display: none;
+}
+
+.drafts[data-compact] > .side-bar-header {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
 }
 
 .settings-panel-row {
@@ -2013,7 +2061,7 @@ body.resizing-sidebar * {
 }
 
 .primary-button:hover {
-  filter: brightness(1.08);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .welcome-sandbox {
@@ -6460,7 +6508,7 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 
 .dialog-button[data-primary='true']:hover:enabled {
   background: var(--accent);
-  filter: brightness(1.08);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .dialog-button:disabled {
@@ -7934,7 +7982,18 @@ mark.links-match {
   min-height: 0;
   padding: 10px 8px;
   border-right: 1px solid var(--border);
+}
+
+.manual-position {
+  padding: 0 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.manual-toc,
+.manual-hits {
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .manual-back {
@@ -8252,13 +8311,19 @@ mark.links-match {
 
 .structure-panel {
   position: relative;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   overflow: hidden;
   background: var(--surface);
 }
 
-.structure-panel > div {
-  height: 100%;
+/* Give Ketcher's positioned canvas and toolbars their own bounds, so they
+   resize together when the electron tools below wrap onto another line. */
+.structure-panel > div:not(.electron-toolbar-wrap) {
+  position: relative;
+  flex: 1;
+  min-height: 0;
 }
 
 .structure-message {
@@ -8267,7 +8332,7 @@ mark.links-match {
 
 /*
  * Ketcher has no dark look, so a dark editor is inverted, its toolbars, canvas
- * and dialogs and the electron tools over it alike: white turns near black,
+ * and dialogs and the electron tools below it alike: white turns near black,
  * and turning the hues half way round brings the colours of the elements
  * back (KetcherEditor.tsx draws those so that they come out light). Each
  * child of Ketcher's root is inverted by itself, not the root: a filter
@@ -8311,41 +8376,54 @@ mark.links-match {
   filter: invert(0.93) hue-rotate(180deg);
 }
 
-/* The electron tools, over Ketcher's canvas and in its own light colours. */
-.structure-panel > .electron-toolbar-wrap {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  height: auto;
+/* Dock below the drawing, clear of the element buttons and ring templates.
+   At high zoom, scroll extra rows and file warnings within the strip. */
+.electron-toolbar-wrap {
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
-  max-width: calc(100% - 360px);
-  pointer-events: none;
-  z-index: 5;
+  padding: 4px 6px;
+  max-height: 42%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  border-top: 1px solid #e1e5ea;
 }
 
 .electron-toolbar,
-.electron-hint,
 .electron-note {
-  pointer-events: auto;
+  flex: none;
   background: #fff;
   color: #333;
-  border-radius: 4px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
   font-size: 12px;
 }
 
 .electron-toolbar {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 2px;
-  padding: 3px;
+  width: 100%;
+}
+
+/* Keep the drawing and the toolbar still when the active tool changes.
+   Ketcher updates atom hit targets after its canvas has resized. */
+.electron-hint {
+  flex: 1 0 min(158px, 100%);
+  min-width: 0;
+  height: 31px;
+  align-content: center;
+  line-height: 14px;
+  padding-inline: 5px;
+  overflow: auto;
+  color: #52616c;
 }
 
 .electron-toolbar button {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -8400,20 +8478,17 @@ mark.links-match {
   background: #ddd;
 }
 
-.electron-hint,
 .electron-note {
   padding: 5px 8px;
   max-width: 420px;
   line-height: 1.4;
-}
-
-.electron-note {
   background: #fff8e1;
 }
 
 .electron-held-choices {
   display: inline-flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
 }
 
 .electron-note button {
