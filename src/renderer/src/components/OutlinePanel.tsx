@@ -1,3 +1,4 @@
+import { observeSidebar } from '../illustrations/illustrationMotion'
 import { recordEvent } from '../exercises/facts'
 import { BookOpen, ChevronDown, ChevronRight, FileText, ListOrdered, ListTree, Pencil, Pin, SquareCode } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -561,6 +562,7 @@ export function OutlinePanel({ active, activePath, onOpenFile, onOpenBeside }: O
           </ul>
         </>
       )}
+      <div ref={observeSidebar} className="sidebar-landscape" aria-hidden="true" />
     </section>
   )
 }

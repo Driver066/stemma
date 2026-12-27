@@ -1,3 +1,4 @@
+import { noteEndpiece } from '../illustrations/illustrationMotion'
 import { SaveIssue } from './SaveIssue'
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { history, historyKeymap, indentWithTab } from '@codemirror/commands'
@@ -172,6 +173,7 @@ function kindExtensions(
         ]
       : [numbered, foldGutter(), keymap.of(foldKeymap)],
     !inPreview && !settings.focusMode && (kind === 'python' || kind === 'cpp' || kind === 'java') ? codeLandmarks : [],
+    kind === 'markdown' && !inPreview ? noteEndpiece : [],
     // Notes show their name as a title above the text, as Obsidian does.
     kind === 'markdown' && settings.inlineTitle && !inPreview ? title : [],
     // The headings the top line is under, once the file is scrolled.
@@ -221,7 +223,7 @@ setPreviewEditor(async (kind, path) => {
  */
 export function draftNoteExtensions(language: Extension): Extension[] {
   const noRun = { note: [], file: [], tex: [] }
-  return [kindExtensions('markdown', language, getSettings().editingMode, [], noRun, true)]
+  return [noteEndpiece, kindExtensions('markdown', language, getSettings().editingMode, [], noRun, true)]
 }
 
 // The editor in a table cell being edited in live preview: the note's

@@ -158,7 +158,12 @@ Stemma repository
 > [!exercise] Snow by day, fireworks at night %%setting colorTheme = "christmas"%% %%setting darkColorTheme = "new-year-2027"%%
 > Note your current colors. In Settings > Appearance, turn on Different themes for light and dark. Choose First Snow for light and Midnight for dark. Switch looks to find the Christmas ornaments and the fireworks above 2027 beside the note title. If the corner is empty, widen the editor and check Show the title above a note in Settings > Editor. Compare the two endpieces and find the clock tower in the manual.
 >
-> If you use motion, scroll back to the title and click the first line. Pause for four seconds to see the ornaments sway or the firework bloom. Start typing to bring the illustration to rest. Try turning off Note corner motion in Settings > Appearance and compare. Restore your settings when done.
+> If you use motion, scroll back to the title, click the first line and pause for at least four seconds. Start typing to bring the picture to rest. In Settings > Appearance > Illustrations, turn off Animate for the corner to keep the ornaments or fireworks still. Collapse a few folders to make room for the tree lights below the files.
+
+> [!exercise] Keep the picture, remove the flourish %%setting themeCallouts = false%% %%setting themeTitle = false%%
+> In Settings > Appearance > Theme decorations, turn off Callout frames and Note title ornaments. Compare the frame of this exercise and the flourish below the file name. Can you still see the corner picture?
+>
+> Now try moving only the endpiece. In Appearance > Illustrations, show the endpiece and turn on Animate only for that row. Scroll to the end of this note, click in the text and pause. In Catppuccin, watch three paw prints step across the page. Settings persist outside the sandbox, so restore your choices when done.
 
 > [!exercise] Find your saved work after returning home %%event sandbox:home%% %%did save in Markdown practice.md%% %%file Markdown practice.md has Still here%%
 > Open [[Markdown practice]], type “Still here” at the end and press Cmd/Ctrl+S. Choose File > Return to Sandbox Home. Open the note again to check that your words are still there.
