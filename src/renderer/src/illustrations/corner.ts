@@ -15,16 +15,13 @@ import {
   leaf,
   line,
   path,
+  part,
   plane,
   rect,
   star,
   strokes,
   svg
 } from './vector'
-
-// Attach each moving part to its drawing. The same groups are inert in
-// static images, and don't depend on the order of the other shapes.
-const part = (name: string, drawing: string) => `<g data-part="${name}">${drawing}</g>`
 
 // Letter the year as paths. A standalone SVG can't count on the editor's fonts,
 // and a fallback with wider numerals would run into the sparks.

@@ -1,7 +1,7 @@
 import { EditorState, Prec, StateEffect, StateField } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { Decoration, EditorView, keymap, WidgetType } from '@codemirror/view'
-import { observeCorner } from '../illustrations/cornerMotion'
+import { observeCorner } from '../illustrations/illustrationMotion'
 import { markHan } from './boldHan'
 import { hasMatchingTitle } from '../../../shared/noteTitle'
 

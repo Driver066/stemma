@@ -31,6 +31,7 @@ import {
   PYTHON_FORMATTERS,
   TAB_WIDTH_CHOICES,
   THEME_CHOICES,
+  THEME_DECORATIONS,
   TIMER_GARDENS,
   VALUE_SCOPES,
   VECTOR_NOTATIONS
@@ -267,7 +268,8 @@ function filterSettings(root: HTMLElement, terms: readonly string[]): boolean {
         if (row.parentElement?.closest(ROW)) continue
         const name = row.querySelector('.settings-label > span:first-child, .settings-option-name')?.textContent ?? ''
         const text = row.querySelector('.settings-label')?.textContent ?? row.textContent ?? ''
-        const shown = whole || settingMatches(terms, name, [text, title, pageTitle])
+        const motion = row.querySelector<HTMLElement>('.illustration-choice[title]')?.title ?? ''
+        const shown = whole || settingMatches(terms, name, [text, motion, title, pageTitle])
         row.hidden = !shown
         groupAny ||= shown
       }
@@ -740,11 +742,9 @@ function AppearanceSettings() {
             ))}
           </select>
         </Setting>
-        {(['sidebarIllustration', 'noteFooter', 'noteCornerMotion', 'codeNavigator'] as const).map((key) => (
-          <Setting key={key} label={t(`settings.${key}`)} hint={t(`settings.${key}.hint`)}>
-            <Switch label={t(`settings.${key}`)} checked={settings[key]} onChange={(value) => void updateSettings({ [key]: value })} />
-          </Setting>
-        ))}
+        <Setting label={t('settings.codeNavigator')} hint={t('settings.codeNavigator.hint')}>
+          <Switch label={t('settings.codeNavigator')} checked={settings.codeNavigator} onChange={(codeNavigator) => void updateSettings({ codeNavigator })} />
+        </Setting>
         <Setting label={t('settings.pdfInvertDark')} hint={t('settings.pdfInvertDark.hint')}>
           <Switch
             label={t('settings.pdfInvertDark')}
@@ -766,6 +766,52 @@ function AppearanceSettings() {
             onChange={(structureLightInDark) => void updateSettings({ structureLightInDark })}
           />
         </Setting>
+      </Group>
+
+      <Group title={t('settings.group.illustrations')} hint={t('settings.group.illustrations.hint')}>
+        {([
+          ['noteCorner', 'noteCornerMotion'],
+          ['sidebarIllustration', 'sidebarMotion'],
+          ['noteFooter', 'noteFooterMotion']
+        ] as const).map(([show, motion]) => (
+          <Setting key={show} label={t(`settings.${show}`)} hint={t(`settings.${show}.hint`)}>
+            <label className="illustration-choice">
+              {t('settings.illustration.show')}
+              <Switch
+                label={t(`settings.${show}`)}
+                checked={settings[show]}
+                onChange={(value) => void updateSettings({ [show]: value })}
+              />
+            </label>
+            <label className="illustration-choice" title={t(`settings.${motion}`)}>
+              {t('settings.illustration.move')}
+              <Switch
+                label={t(`settings.${motion}`)}
+                disabled={!settings[show]}
+                checked={settings[motion]}
+                onChange={(value) => void updateSettings({ [motion]: value })}
+              />
+            </label>
+          </Setting>
+        ))}
+      </Group>
+
+      <Group title={t('settings.group.decorations')} hint={t('settings.group.decorations.hint')}>
+        <div className="settings-options theme-decorations">
+          {THEME_DECORATIONS.map((key) => (
+            <label key={key} className="settings-option">
+              <span className="settings-label">
+                <span>{t(`settings.${key}`)}</span>
+                <span className="settings-hint">{t(`settings.${key}.hint`)}</span>
+              </span>
+              <Switch
+                label={t(`settings.${key}`)}
+                checked={settings[key]}
+                onChange={(value) => void updateSettings({ [key]: value })}
+              />
+            </label>
+          ))}
+        </div>
       </Group>
 
       <StyleColorSettings />
@@ -1679,11 +1725,12 @@ export function Group({
   )
 }
 
-export function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange(checked: boolean): void }) {
+export function Switch({ label, checked, onChange, disabled }: { label: string; checked: boolean; disabled?: boolean; onChange(checked: boolean): void }) {
   return (
     <input
       type="checkbox"
       className="settings-switch"
+      disabled={disabled}
       role="switch"
       aria-label={label}
       checked={checked}

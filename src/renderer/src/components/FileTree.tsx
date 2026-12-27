@@ -1,3 +1,4 @@
+import { observeSidebar } from '../illustrations/illustrationMotion'
 import { fileActions } from '../fileActions'
 import { fileCommands } from '../pageCommands'
 import { ChevronRight, FilePlus, FolderOpen, FolderPlus, RotateCw } from 'lucide-react'
@@ -564,6 +565,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
       <ul role="tree" aria-multiselectable="true" className="tree-root">
         {renderDir('', 0)}
       </ul>
+      <div ref={observeSidebar} className="sidebar-landscape" aria-hidden="true" />
     </nav>
   )
 })

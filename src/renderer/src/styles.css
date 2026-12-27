@@ -2178,8 +2178,8 @@ body.resizing-sidebar * {
 /* The longest side ticks reach 17px into the page. Reserve space outside
  * both the line numbers and the text. Flex items keep percentage widths
  * relative to the whole page and leave an already wide margin alone. */
-:root[data-color-theme='blueprint'] .editor-panel[data-mode] .editor-host > .cm-editor > .cm-scroller::before,
-:root[data-color-theme='blueprint'] .editor-panel[data-mode] .editor-host > .cm-editor > .cm-scroller::after {
+:root[data-color-theme='blueprint'][data-theme-paper='true'] .editor-panel[data-mode] .editor-host > .cm-editor > .cm-scroller::before,
+:root[data-color-theme='blueprint'][data-theme-paper='true'] .editor-panel[data-mode] .editor-host > .cm-editor > .cm-scroller::after {
   content: '';
   flex: 0 0 20px;
 }
@@ -3488,6 +3488,54 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 
 .settings-option input {
   margin-top: 3px;
+}
+
+.settings-options.theme-decorations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 4px 18px;
+}
+
+.theme-decorations .settings-option {
+  align-items: center;
+  padding-block: 11px;
+}
+
+.theme-decorations .settings-switch {
+  flex: none;
+  margin-top: 0;
+}
+
+.illustration-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.illustration-choice:has(:disabled) {
+  opacity: 0.5;
+}
+
+.illustration-choice:has(:disabled),
+.illustration-choice :disabled {
+  cursor: default;
+}
+
+.settings-row:has(.illustration-choice) {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+
+.settings-row:has(.illustration-choice) .settings-label {
+  flex-basis: 195px;
+}
+
+.settings-control:has(.illustration-choice) {
+  gap: 20px;
+  flex-wrap: wrap;
+  flex-shrink: 1;
 }
 
 .settings-option-name {

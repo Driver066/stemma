@@ -2,6 +2,10 @@
 // endpieces, chapter illustrations and code landmarks. Random details are
 // seeded so switching the system appearance never shuffles the composition.
 
+// Attach each moving part to its drawing. The same groups are inert in
+// static images, and don't depend on the order of the other shapes.
+export const part = (name: string, drawing: string) => `<g data-part="${name}">${drawing}</g>`
+
 export const rep = (n: number, f: (i: number) => string) => Array.from({ length: n }, (_, j) => f(j)).join('')
 export const dot = (x: number, y: number, r: number, c: string) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`
 export const path = (d: string, c: string) => `<path fill="${c}" d="${d}"/>`

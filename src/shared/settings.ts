@@ -155,6 +155,20 @@ export type { VectorNotation, ValueScope }
 /** The longest text accepted for a command or for compiler options. */
 const MAX_COMMAND_LENGTH = 1000
 
+/** Optional styling shared by the light and dark looks. */
+export const THEME_DECORATIONS = [
+  'themeCallouts',
+  'themeTitle',
+  'themeHeadings',
+  'themePaper',
+  'themeTabs',
+  'themeOutline',
+  'themeDrafts',
+  'themeNotebook',
+  'themeCode',
+  'themeManual'
+] as const
+
 export interface Settings {
   /** The mode a note opens in. Switching mode in a tab is not remembered. */
   editingMode: EditingMode
@@ -166,6 +180,19 @@ export interface Settings {
   sidebarIllustration: boolean
   noteFooter: boolean
   noteCornerMotion: boolean
+  noteCorner: boolean
+  sidebarMotion: boolean
+  noteFooterMotion: boolean
+  themeCallouts: boolean
+  themeTitle: boolean
+  themeHeadings: boolean
+  themePaper: boolean
+  themeTabs: boolean
+  themeOutline: boolean
+  themeDrafts: boolean
+  themeNotebook: boolean
+  themeCode: boolean
+  themeManual: boolean
   codeNavigator: boolean
   /**
    * The colors of the app: in both looks, or only in the light look when
@@ -413,6 +440,19 @@ export const DEFAULT_SETTINGS: Settings = {
   sidebarIllustration: true,
   noteFooter: true,
   noteCornerMotion: true,
+  noteCorner: true,
+  sidebarMotion: true,
+  noteFooterMotion: true,
+  themeCallouts: true,
+  themeTitle: true,
+  themeHeadings: true,
+  themePaper: true,
+  themeTabs: true,
+  themeOutline: true,
+  themeDrafts: true,
+  themeNotebook: true,
+  themeCode: true,
+  themeManual: true,
   codeNavigator: true,
   colorTheme: 'stemma',
   darkColorTheme: null,
@@ -577,6 +617,19 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     sidebarIllustration: typeof input.sidebarIllustration === 'boolean' ? input.sidebarIllustration : base.sidebarIllustration,
     noteFooter: typeof input.noteFooter === 'boolean' ? input.noteFooter : base.noteFooter,
     noteCornerMotion: typeof input.noteCornerMotion === 'boolean' ? input.noteCornerMotion : base.noteCornerMotion,
+    noteCorner: typeof input.noteCorner === 'boolean' ? input.noteCorner : base.noteCorner,
+    sidebarMotion: typeof input.sidebarMotion === 'boolean' ? input.sidebarMotion : base.sidebarMotion,
+    noteFooterMotion: typeof input.noteFooterMotion === 'boolean' ? input.noteFooterMotion : base.noteFooterMotion,
+    themeCallouts: typeof input.themeCallouts === 'boolean' ? input.themeCallouts : base.themeCallouts,
+    themeTitle: typeof input.themeTitle === 'boolean' ? input.themeTitle : base.themeTitle,
+    themeHeadings: typeof input.themeHeadings === 'boolean' ? input.themeHeadings : base.themeHeadings,
+    themePaper: typeof input.themePaper === 'boolean' ? input.themePaper : base.themePaper,
+    themeTabs: typeof input.themeTabs === 'boolean' ? input.themeTabs : base.themeTabs,
+    themeOutline: typeof input.themeOutline === 'boolean' ? input.themeOutline : base.themeOutline,
+    themeDrafts: typeof input.themeDrafts === 'boolean' ? input.themeDrafts : base.themeDrafts,
+    themeNotebook: typeof input.themeNotebook === 'boolean' ? input.themeNotebook : base.themeNotebook,
+    themeCode: typeof input.themeCode === 'boolean' ? input.themeCode : base.themeCode,
+    themeManual: typeof input.themeManual === 'boolean' ? input.themeManual : base.themeManual,
     codeNavigator: typeof input.codeNavigator === 'boolean' ? input.codeNavigator : base.codeNavigator,
     colorTheme: oneOf(COLOR_THEMES, input.colorTheme, base.colorTheme),
     // Settings from before themes could differ by look have none: the same theme in both.
