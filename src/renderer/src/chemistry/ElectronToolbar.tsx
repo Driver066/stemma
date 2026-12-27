@@ -115,6 +115,21 @@ const TITLES: Record<Exclude<ElectronTool, null>, MessageKey> = {
   erase: 'electrons.erase'
 }
 
+// Keep the full instructions on each button. The two-line hint shares a row with the tools.
+const HINTS: typeof TITLES = {
+  ...TITLES,
+  pair: 'electrons.hintPair',
+  electron: 'electrons.hintAtom',
+  plus: 'electrons.hintAtom',
+  minus: 'electrons.hintAtom',
+  'orbital-s': 'electrons.hintOrbit',
+  'orbital-p': 'electrons.hintOrbit',
+  'orbital-sp3': 'electrons.hintOrbit',
+  'arrow-2': 'electrons.hintArrow',
+  'arrow-1': 'electrons.hintFishhook',
+  erase: 'electrons.hintErase'
+}
+
 const TOOLS: (Exclude<ElectronTool, null> | null)[] = [
   'pair',
   'electron',
@@ -143,7 +158,7 @@ export function ElectronToolbar(props: {
   held: { text: string; copyAs: string; onCopy(): void; onKeep(): void } | null
 }) {
   const { settings } = props
-  const hint = settings.tool !== null ? t(TITLES[settings.tool]) : null
+  const hint = settings.tool !== null ? t(HINTS[settings.tool]) : t('electrons.toolbar')
   return (
     <div className="electron-toolbar-wrap">
       {props.held && (
@@ -167,8 +182,10 @@ export function ElectronToolbar(props: {
           </button>
         </div>
       )}
-      {hint && <div className="electron-hint">{hint}</div>}
       <div className="electron-toolbar" role="toolbar" aria-label={t('electrons.toolbar')}>
+        <div className="electron-hint" aria-live="polite" title={settings.tool ? t(TITLES[settings.tool]) : undefined}>
+          {hint}
+        </div>
         <button
           type="button"
           className="electron-auto"

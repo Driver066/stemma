@@ -8320,7 +8320,6 @@ mark.links-match {
 }
 
 .electron-toolbar,
-.electron-hint,
 .electron-note {
   flex: none;
   background: #fff;
@@ -8334,7 +8333,20 @@ mark.links-match {
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 2px;
-  max-width: 100%;
+  width: 100%;
+}
+
+/* Keep the drawing and the toolbar still when the active tool changes.
+   Ketcher updates atom hit targets after its canvas has resized. */
+.electron-hint {
+  flex: 1 0 min(158px, 100%);
+  min-width: 0;
+  height: 31px;
+  align-content: center;
+  line-height: 14px;
+  padding-inline: 5px;
+  overflow: auto;
+  color: #52616c;
 }
 
 .electron-toolbar button {
@@ -8393,14 +8405,10 @@ mark.links-match {
   background: #ddd;
 }
 
-.electron-hint,
 .electron-note {
   padding: 5px 8px;
   max-width: 420px;
   line-height: 1.4;
-}
-
-.electron-note {
   background: #fff8e1;
 }
 

@@ -71,8 +71,13 @@ test('draws lone pairs, charges and curved arrows over a structure, keeps them i
   expect((await kept('ethanol.ket'))?.atoms.map((atom) => [atom.label, atom.marks.length])).toEqual([['O', 2]])
 
   // A partial charge on the oxygen, by clicking it with the tool.
-  await toolbar.getByRole('button', { name: /Partial negative charge/ }).click()
+  const canvas = panel.locator('[data-canvasmode="molecules-mode"]')
+  const before = await canvas.boundingBox()
   const oxygen = await center(label('O'))
+  await toolbar.getByRole('button', { name: /Partial negative charge/ }).click()
+  await expect(panel.locator('.electron-hint')).toContainText('Partial negative charge')
+  expect(await canvas.boundingBox()).toEqual(before)
+  expect(await center(label('O'))).toEqual(oxygen)
   await page.mouse.click(oxygen.x, oxygen.y)
   await expect(marks).toHaveCount(3)
   await expect
@@ -81,6 +86,8 @@ test('draws lone pairs, charges and curved arrows over a structure, keeps them i
 
   // A curved arrow from a lone pair to the far carbon.
   await toolbar.getByRole('button', { name: /^Curved arrow/ }).click()
+  await expect(panel.locator('.electron-hint')).toContainText('Curved arrow')
+  expect(await canvas.boundingBox()).toEqual(before)
   const from = await center(marks.first())
   const to = await center(label('C'))
   await page.mouse.move(from.x, from.y)

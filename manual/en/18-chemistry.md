@@ -66,7 +66,7 @@ While the app is dark, the structure editor is dark too: its white turns near bl
 
 ### Lone pairs, charges and curved arrows
 
-The strip below the canvas holds the electron and arrow tools. In a narrow editor, its buttons wrap to leave the element picker clear. In a structure draft, click the diagonal arrows at the top right to draw across the editor.
+The strip below the canvas holds the electron and arrow tools. Choose a tool to see a short hint on the left. Hover over its button for full instructions. In a narrow editor, its buttons wrap to leave the element picker clear. In a structure draft, click the diagonal arrows at the top right to draw across the editor.
 
 - **Lone pairs** shows the lone pairs of every atom, counted from its valence electrons, its charge, its bonds and its hydrogens: two on the oxygen of an alcohol, three on a halide, none on most carbons. The button beside it draws each pair as two dots or as a bar.
 - The lone pair tool adds a pair to the atom clicked, or takes away the pair clicked; the single electron tool adds one electron, for a radical or a Lewis symbol. Then the atom keeps the pairs as placed, and is no longer counted.
