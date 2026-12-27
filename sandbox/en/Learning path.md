@@ -45,7 +45,7 @@ Every feature in the sandbox has a page of Exercises. Each exercise is checked b
 ## Stage 4: output and tools
 
 22. [[Exercises - LaTeX]]: building, errors on their lines, SyncTeX, exporting to LaTeX
-23. [[Exercises - PDF]]: search, the highlighter, inverting, bookmarks, exporting to PDF and page breaks
+23. [[Exercises - PDF]]: search, the highlighter, inverting, bookmarks, exporting to PDF, page breaks and checking a Word manuscript
 24. [[Exercises - Context menu]]: formatting, paragraphs, math, tables, code files, tabs
 25. [[Exercises - Scratchpad]]: the plot, code, structure and Markdown drafts; sidebar tabs
 26. [[Exercises - Drawing]]: drawing boards, embedding them, Obsidian's boards, the drawing draft

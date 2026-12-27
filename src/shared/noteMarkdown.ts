@@ -361,17 +361,30 @@ function wikiLink() {
 }
 
 /** Front matter at the very start, and `%%comments%%` outside code. */
-export function withoutHidden(text: string): string {
+export function withoutHidden(text: string, sourceLines?: number[]): string {
   const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '')
   // Comments are found where code is blanked out, then cut from the text itself.
   const comments = [...maskCode(body).matchAll(/%%[\s\S]*?%%/g)]
+  // Optionally map the parser's zero-based lines back to one-based editor lines.
+  let line = sourceLines ? 1 + (text.slice(0, text.length - body.length).match(/\n/g)?.length ?? 0) : 1
+  sourceLines?.push(line)
+  const visible = (chunk: string): string => {
+    if (sourceLines) {
+      for (let i = 0; i < chunk.length; i++) if (chunk[i] === '\n') sourceLines.push(++line)
+    }
+    return chunk
+  }
   let result = ''
   let at = 0
   for (const comment of comments) {
-    result += body.slice(at, comment.index)
+    result += visible(body.slice(at, comment.index))
+    if (sourceLines) {
+      line += comment[0].match(/\n/g)?.length ?? 0
+      if (!result || result.endsWith('\n')) sourceLines[sourceLines.length - 1] = line
+    }
     at = comment.index + comment[0].length
   }
-  return result + body.slice(at)
+  return result + visible(body.slice(at))
 }
 
 /** An explicit page break in a printable document, including between adjacent lines. */

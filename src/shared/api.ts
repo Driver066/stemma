@@ -49,6 +49,12 @@ export interface HistoryFile {
   latest: number
 }
 
+export interface WordIssue {
+  kind: 'image' | 'equation'
+  line: number
+  sample: string
+}
+
 /** A PDF written by File > Export to PDF. */
 export interface PdfExportResult {
   /** The absolute path of the file, for display only. */
@@ -733,6 +739,7 @@ export interface StemmaApi {
     onCaptured(listener: () => void): () => void
   }
   word: {
+    check(path: string, source: string | null): Promise<WordIssue[]>
     exportNote(path: string, options: PdfExportOptions): Promise<{ path: string; warnings: number } | null>
   }
   pdf: {
@@ -849,6 +856,7 @@ export const IPC = {
   dictionaryShowDefinition: 'dictionary:show-definition',
   beforeClose: 'app:before-close',
   readyToClose: 'app:ready-to-close',
+  wordCheck: 'word:check',
   wordExport: 'word:export',
   pdfExport: 'pdf:export',
   draftsRead: 'drafts:read',

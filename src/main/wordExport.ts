@@ -3,10 +3,10 @@ import type { BrowserWindow } from 'electron'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { isTextNote } from '../shared/drawing'
-import { normalizePdfExport } from '../shared/pdfExport'
+import { DEFAULT_PDF_EXPORT, normalizePdfExport } from '../shared/pdfExport'
 import { listFiles } from './search'
 import { readTextFile, resolveInside } from './workspace'
-import { wordDocument } from './wordDocument'
+import { wordDocument, wordIssues } from './wordDocument'
 
 export async function exportNoteToWord(root: string, note: string, settings: unknown, owner: BrowserWindow | null, title: string) {
   if (!isTextNote(note)) throw new Error('Expected a Markdown note')
@@ -19,19 +19,30 @@ export async function exportNoteToWord(root: string, note: string, settings: unk
   const chosen = owner ? await dialog.showSaveDialog(owner, options) : await dialog.showSaveDialog(options)
   if (chosen.canceled || !chosen.filePath) return null
   const destination = path.extname(chosen.filePath).toLowerCase() === '.docx' ? chosen.filePath : chosen.filePath + '.docx'
-  const [source, files] = await Promise.all([readTextFile(root, note), listFiles(root)])
-  const result = await wordDocument(source.content, normalizePdfExport(settings), {
-    note, files,
-    picture: async (relative) => {
+  const [source, context] = await Promise.all([readTextFile(root, note), wordContext(root, note)])
+  const result = await wordDocument(source.content, normalizePdfExport(settings), context)
+  // When adding an extension the dialog did not confirm overwriting that other path.
+  await fs.writeFile(destination, result.data, { flag: destination === chosen.filePath ? 'w' : 'wx' })
+  return { path: destination, warnings: result.warnings }
+}
+
+export async function checkWordNote(root: string, note: string, source: string | null) {
+  if (!isTextNote(note)) throw new Error('Expected a Markdown note')
+  await resolveInside(root, note)
+  const text = source ?? (await readTextFile(root, note)).content
+  return wordIssues(text, DEFAULT_PDF_EXPORT, await wordContext(root, note, true))
+}
+
+async function wordContext(root: string, note: string, checking = false) {
+  return {
+    note, files: await listFiles(root),
+    picture: async (relative: string) => {
       // Resolve through the same workspace boundary as the editor. Never fetch web images.
       const imagePath = await resolveInside(root, relative)
       if ((await fs.stat(imagePath)).size > 32 * 1024 * 1024) return null
       const image = nativeImage.createFromBuffer(await fs.readFile(imagePath))
       if (image.isEmpty()) return null
-      return { ...image.getSize(), data: image.toPNG() }
+      return { ...image.getSize(), data: checking ? Buffer.alloc(0) : image.toPNG() }
     }
-  })
-  // When adding an extension the dialog did not confirm overwriting that other path.
-  await fs.writeFile(destination, result.data, { flag: destination === chosen.filePath ? 'w' : 'wx' })
-  return { path: destination, warnings: result.warnings }
+  }
 }

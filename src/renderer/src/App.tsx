@@ -1121,7 +1121,11 @@ export function App() {
         />
       )}
       {workspace && wordPath && (
-        <WordDialog onClose={() => setWordPath(null)} onExport={async (options) => {
+        <WordDialog key={wordPath} path={wordPath} onClose={() => setWordPath(null)} onJump={(line) => {
+          recordEvent('word-review')
+          setWordPath(null)
+          jumpTo(wordPath, { line })
+        }} onExport={async (options) => {
           if (!(await prepareExport(wordPath, true))) return
           try {
             const result = await window.stemma.word.exportNote(wordPath, options)

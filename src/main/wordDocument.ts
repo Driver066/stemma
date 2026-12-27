@@ -1,4 +1,5 @@
 import * as w from 'docx'
+import type { WordIssue } from '../shared/api'
 import type { Token } from 'markdown-it'
 import { formatOf, noteParser, pageBreak, withoutHidden } from '../shared/noteMarkdown'
 import { imageSize, isImage, resolveMarkdownAddress, resolveWikiTarget } from '../shared/links'
@@ -16,24 +17,61 @@ interface Context {
 const headings = [w.HeadingLevel.HEADING_1, w.HeadingLevel.HEADING_2, w.HeadingLevel.HEADING_3,
   w.HeadingLevel.HEADING_4, w.HeadingLevel.HEADING_5, w.HeadingLevel.HEADING_6]
 const twips = w.convertMillimetersToTwip
-const codeFont = 'Consolas'
+const codeFont = 'Courier New'
+const rule = { style: w.BorderStyle.SINGLE, color: 'A8B9C3', size: 6 }
+const padding = { style: w.BorderStyle.SINGLE, color: 'F2F5F7', size: 4, space: 7 }
+const none = { style: w.BorderStyle.NONE, size: 0, color: 'auto' }
+
+function manuscriptStyles(options: PdfExportOptions): w.IStylesOptions {
+  const western = options.font === 'serif' ? 'Times New Roman' : 'Arial'
+  const eastAsia = options.font === 'serif' ? 'SimSun' : 'Microsoft YaHei'
+  const font = { ascii: western, hAnsi: western, eastAsia }
+  const size = Math.round(options.fontSize * 2)
+  const heading = (scale: number, before: number, after: number) => ({
+    run: { font, size: Math.round(size * scale), bold: true, italics: false, color: '1B3545' },
+    paragraph: { keepNext: true, keepLines: true, spacing: { before, after, line: 288 } }
+  })
+  return {
+    default: {
+      document: {
+        run: { font, size, color: '19242B' },
+        paragraph: { spacing: { line: Math.round(240 * options.lineHeight), after: 100 } }
+      },
+      heading1: heading(1.85, 340, 200),
+      heading2: heading(1.4, 280, 100),
+      heading3: heading(1.2, 220, 80),
+      heading4: heading(1.1, 180, 60),
+      heading5: heading(1, 160, 60),
+      heading6: heading(1, 140, 40),
+      footnoteText: {
+        run: { font, size: Math.max(14, size - 4), color: '425564' },
+        paragraph: { spacing: { line: 264, before: 40, after: 0 } }
+      }
+    }
+  }
+}
 type Block = w.Paragraph | w.Table
 type Style = w.IRunPropertiesOptions
 
 /** Use the shared note parser so the manuscript, PDF and Word agree on what is visible. */
-export async function wordDocument(text: string, options: PdfExportOptions, context: Context) {
+async function manuscript(text: string, options: PdfExportOptions, context: Context) {
   const page = paperSize(options)
   const margin = marginsOf(options)
   const width = Math.max(1, (page.width - margin.left - margin.right) * 96 / 25.4)
   const height = Math.max(1, (page.height - margin.top - margin.bottom) * 96 / 25.4)
   const footnotes: Record<string, w.NoteContent> = {}
   const numbering: { reference: string; levels: w.ILevelsOptions[] }[] = []
-  let warnings = 0
+  const issues: WordIssue[] = []
+  const sourceLines: number[] = []
+  let row = 0
+  const warn = (kind: WordIssue['kind'], sample: string): void => {
+    issues.push({ kind, line: sourceLines[row] ?? row + 1, sample: sample.trim().slice(0, 120) })
+  }
 
   const math = (source: string, display: boolean): w.ParagraphChild => {
     const equation = wordEquation(source, display)
     if (equation) return equation
-    warnings++
+    warn('equation', source)
     const delimiter = display ? '$$' : '$'
     return new w.TextRun({ font: codeFont, text: delimiter + source + delimiter })
   }
@@ -41,7 +79,7 @@ export async function wordDocument(text: string, options: PdfExportOptions, cont
   const picture = async (file: string | null, alt: string): Promise<w.ParagraphChild> => {
     const image = file && isImage(file) ? await context.picture(file).catch(() => null) : null
     if (!image || !image.width || !image.height) {
-      warnings++
+      warn('image', alt || file || '')
       return new w.TextRun('[' + (alt || file || 'image') + ']')
     }
     const preferred = imageSize(alt)
@@ -56,6 +94,7 @@ export async function wordDocument(text: string, options: PdfExportOptions, cont
   }
 
   async function inline(tokens: Token[], bold = false): Promise<w.ParagraphChild[]> {
+    const start = row
     const children: w.ParagraphChild[] = []
     const stack: Style[] = []
     let style: Style = bold ? { bold } : {}
@@ -68,6 +107,8 @@ export async function wordDocument(text: string, options: PdfExportOptions, cont
       children.push(new w.TextRun({ ...style, ...extra, text }))
     }
     for (const token of tokens) {
+      const line = inlineLines.get(token)
+      if (line !== undefined) row = start + line
       const tag = formatOf(token)
       if (tag) {
         if (tag.name === 'br') children.push(new w.TextRun({ break: 1 }))
@@ -136,8 +177,24 @@ export async function wordDocument(text: string, options: PdfExportOptions, cont
   }
 
   const md = noteParser()
+  // Count the actual source before markdown-it normalizes multiline code
+  // spans and inline equations. Their internal newlines are not break tokens.
+  const inlineLines = new WeakMap<Token, number>()
+  md.inline.State = class extends md.inline.State {
+    private scanned = 0
+    private line = 0
+
+    override push(type: string, tag: string, nesting: -1 | 0 | 1): Token {
+      const token = super.push(type, tag, nesting)
+      if (type === 'image' || type === 'wiki_embed' || type === 'math_inline' || type === 'math_display') {
+        while (this.scanned < this.pos) if (this.src[this.scanned++] === '\n') this.line++
+        inlineLines.set(token, this.line)
+      }
+      return token
+    }
+  }
   md.block.ruler.before('paragraph', 'page_break', pageBreak, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
-  const tokens = md.parse(withoutHidden(text), {})
+  const tokens = md.parse(withoutHidden(text, sourceLines), {})
   const body: Block[] = []
   let out = body
   let heading: (typeof headings)[number] | undefined
@@ -147,23 +204,35 @@ export async function wordDocument(text: string, options: PdfExportOptions, cont
   let rows: w.TableRow[] = []
   let cells: w.TableCell[] = []
   let inTable = false
+  let align: w.IParagraphOptions['alignment']
   const lists: { reference: string; first: boolean }[] = []
-  const paragraph = (children: w.ParagraphChild[], center = false): void => {
+  const paragraph = (children: w.ParagraphChild[], kind: 'text' | 'display' | 'code' = 'text'): void => {
     const list = lists.at(-1)
     const level = Math.min(8, lists.length - 1)
     const left = quote * 480 + (list && !list.first ? (level + 1) * 720 : 0)
+    const code = kind === 'code'
     const p = new w.Paragraph({
-      children, heading, alignment: centered || center ? w.AlignmentType.CENTER : undefined,
-      indent: left ? { left } : undefined,
+      children, heading, widowControl: true,
+      style: out !== body && !heading ? 'FootnoteText' : undefined,
+      alignment: inTable ? align : centered || kind === 'display' ? w.AlignmentType.CENTER : undefined,
+      spacing: inTable ? { before: 0, after: 0, line: 276 }
+        : code ? { before: 80, after: 140, line: 290 }
+        : heading && !out.length ? { before: 0 } : undefined,
+      shading: code ? { fill: 'F2F5F7' } : undefined,
+      indent: code ? { left: left + 180, right: 120 } : left ? { left } : undefined,
       numbering: list?.first ? { reference: list.reference, level } : undefined,
-      border: quote ? { left: { style: w.BorderStyle.SINGLE, color: '999999', size: 12, space: 8 } } : undefined
+      border: code ? { top: padding, right: padding, bottom: padding, left: padding } : quote ? { left: { style: w.BorderStyle.SINGLE, color: '7292A4', size: 16, space: 9 } } : undefined
     })
     if (list) list.first = false
-    if (inTable) cells.push(new w.TableCell({ children: [p] }))
+    if (inTable) cells.push(new w.TableCell({
+      children: [p], shading: header ? { fill: 'E7EFF3' } : undefined,
+      borders: header ? { bottom: rule } : undefined
+    }))
     else out.push(p)
   }
 
   for (const token of tokens) {
+    if (token.map) row = token.map[0]
     switch (token.type) {
       case 'footnote_open': {
         out = []
@@ -200,39 +269,54 @@ export async function wordDocument(text: string, options: PdfExportOptions, cont
       case 'table_open': rows = []; inTable = true; break
       case 'thead_open': header = true; break
       case 'thead_close': header = false; break
+      case 'th_open':
+      case 'td_open': {
+        const style = token.attrGet('style')
+        align = style === 'text-align:right' ? w.AlignmentType.RIGHT
+          : style === 'text-align:center' ? w.AlignmentType.CENTER : w.AlignmentType.LEFT
+        break
+      }
       case 'tr_open': cells = []; break
-      case 'tr_close': rows.push(new w.TableRow({ children: cells, tableHeader: header })); break
+      case 'tr_close': rows.push(new w.TableRow({ children: cells, tableHeader: header, keepNext: header, cantSplit: true })); break
       case 'table_close':
-        out.push(new w.Table({ rows, width: { size: 100, type: w.WidthType.PERCENTAGE } }))
+        out.push(new w.Table({
+          rows, width: { size: 100, type: w.WidthType.PERCENTAGE },
+          margins: { top: 75, bottom: 75, left: 120, right: 120 },
+          borders: { top: rule, bottom: rule, left: none, right: none, insideVertical: none,
+            insideHorizontal: { ...rule, size: 4, color: 'DAE2E7' } }
+        }))
         inTable = false
         break
       case 'hr': out.push(new w.Paragraph({ thematicBreak: true })); break
-      case 'math_block': paragraph([math(token.content, true)], true); break
+      case 'math_block': paragraph([math(token.content, true)], 'display'); break
       case 'code_block':
       case 'fence':
         paragraph(token.content.replace(/\n$/, '').split('\n').map((line, i) =>
-          new w.TextRun({ text: line, font: codeFont, break: i ? 1 : undefined })))
+          new w.TextRun({ text: line, font: codeFont, size: Math.max(14, Math.round(options.fontSize * 1.8)),
+            break: i ? 1 : undefined })), 'code')
         break
       case 'page_break': paragraph([new w.PageBreak()]); break
       case 'inline':
-        paragraph(await inline(token.children ?? [], header))
+        paragraph(await inline(token.children ?? [], header),
+          token.children?.length === 1 && token.children[0].type === 'math_display' ? 'display' : 'text')
         break
     }
   }
 
-  const western = options.font === 'serif' ? 'Times New Roman' : 'Arial'
-  const eastAsia = options.font === 'serif' ? 'SimSun' : 'Microsoft YaHei'
+  return { body, footnotes, numbering, issues, margin }
+}
+
+/** Use the same fallbacks as export, without building or writing the archive. */
+export async function wordIssues(text: string, options: PdfExportOptions, context: Context): Promise<WordIssue[]> {
+  return (await manuscript(text, options, context)).issues.sort((a, b) => a.line - b.line)
+}
+
+export async function wordDocument(text: string, options: PdfExportOptions, context: Context) {
+  const { body, footnotes, numbering, issues, margin } = await manuscript(text, options, context)
   const paper = paperSize({ ...options, landscape: false })
   const doc = new w.Document({
     creator: 'Stemma', footnotes, numbering: { config: numbering },
-    styles: {
-      default: {
-        document: {
-          run: { font: { ascii: western, hAnsi: western, eastAsia }, size: Math.round(options.fontSize * 2) },
-          paragraph: { spacing: { line: Math.round(240 * options.lineHeight), after: 120 } }
-        }
-      }
-    },
+    styles: manuscriptStyles(options),
     sections: [{
       properties: {
         page: {
@@ -246,5 +330,5 @@ export async function wordDocument(text: string, options: PdfExportOptions, cont
       children: body
     }]
   })
-  return { data: await w.Packer.toBuffer(doc), warnings }
+  return { data: await w.Packer.toBuffer(doc), warnings: issues.length }
 }
