@@ -83,7 +83,7 @@ import { DEFAULT_HISTORY, FileHistory } from './history'
 import { historyKindOf } from '../shared/historyKinds'
 import { checkEnvironment } from './environmentCheck'
 import { createSandbox, isSandbox, removeLeftSandboxes, removeSandbox, sandboxLanguage, LEARNING_PATH, START_NOTE } from './sandbox'
-import { exportNoteToWord } from './wordExport'
+import { checkWordNote, exportNoteToWord } from './wordExport'
 import { exportNoteToPdf, renderNotePdf } from './pdfExport'
 import { convertPhoto, savePdf, savePdfs } from './pdfTools'
 import { DraftStore, saveDraftAs } from './drafts'
@@ -962,6 +962,8 @@ function registerIpc(): void {
     }
   }
 
+  ipcMain.handle(IPC.wordCheck, (event, note: unknown, source: unknown) =>
+    localized(() => checkWordNote(requireWorkspace(event.sender), asString(note), source === null ? null : asString(source))))
   ipcMain.handle(IPC.wordExport, (event, note: unknown, choices: unknown) =>
     localized(() => exportNoteToWord(requireWorkspace(event.sender), asString(note), choices,
       BrowserWindow.fromWebContents(event.sender), t('word.title')))

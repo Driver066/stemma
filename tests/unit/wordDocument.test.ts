@@ -1,6 +1,6 @@
 import AdmZip from 'adm-zip'
 import { expect, it } from 'vitest'
-import { wordDocument } from '../../src/main/wordDocument'
+import { wordDocument, wordIssues } from '../../src/main/wordDocument'
 import { DEFAULT_PDF_EXPORT } from '../../src/shared/pdfExport'
 
 const context = { note: 'essay.md', files: ['essay.md'], picture: async () => null }
@@ -47,4 +47,24 @@ it('keeps meaningful math variants and page breaks between consecutive lines', a
   expect(body).toContain('\\mathbf{x}')
   expect(body).toContain('\\mathbb{R}')
   expect(warnings).toBe(2)
+})
+
+it('reports the original lines of fallbacks, including in tables and after hidden lines', async () => {
+  const source = [
+    '---', 'title: sample', '---', '%%skip', 'me%%', 'First', '![lost](absent.png)', '',
+    '$$\\begin{pmatrix}1&0\\\\0&1\\end{pmatrix}$$', '',
+    '| Problem |', '| --- |', '| $\\invalid{x}$ |'
+  ].join('\r\n')
+  const issues = await wordIssues(source, DEFAULT_PDF_EXPORT, context)
+  expect(issues.map(({ kind, line }) => [kind, line])).toEqual([['image', 7], ['equation', 9], ['equation', 13]])
+  expect((await wordDocument(source, DEFAULT_PDF_EXPORT, context)).warnings).toBe(issues.length)
+})
+
+it('keeps headings with text, repeats table headings and preserves column alignment', async () => {
+  const source = '# Sample\n\n| Center | Right |\n| :--: | --: |\n| A | 23 |\n\n~~~\ncode\n~~~'
+  const { data } = await wordDocument(source, DEFAULT_PDF_EXPORT, context)
+  const zip = new AdmZip(data)
+  const body = zip.readAsText('word/document.xml')
+  for (const tag of ['<w:tblHeader', '<w:cantSplit', 'w:val="center"', 'w:val="right"', 'Courier New']) expect(body).toContain(tag)
+  expect(zip.readAsText('word/styles.xml')).toMatch(/styleId="Heading1"[^]*?<w:keepNext/)
 })

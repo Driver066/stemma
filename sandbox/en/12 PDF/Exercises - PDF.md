@@ -62,3 +62,8 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 This paragraph comes before the page break.
 
 This paragraph should be on a new page.
+
+## Word documents
+
+> [!exercise] Return to the source from the Word dialog %%event word-review%%
+> Open [[Word sample]], choose File > Export Word document (.docx)… and select the missing picture on line 5. Check where the cursor lands. Change the picture path to `homework-photo.jpg`, then reopen the dialog to check that the notice is gone.

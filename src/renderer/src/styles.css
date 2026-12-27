@@ -6701,7 +6701,9 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 }
 
 .word-dialog {
-  width: min(380px, 92vw);
+  width: min(490px, 92vw);
+  max-height: 92vh;
+  overflow: auto;
   margin: auto;
   padding: 22px;
   background: var(--surface);
@@ -6712,7 +6714,31 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   font-size: 13px;
 }
 .word-dialog::backdrop { background: #0004; }
-.word-dialog strong { display: block; font-size: 16px; margin-bottom: 18px; }
+.word-dialog header, .word-ready { display: flex; gap: 10px; align-items: center; }
+.word-dialog header > svg, .word-ready svg { flex: none; color: var(--accent); }
+.word-dialog header > div { min-width: 0; }
+.word-dialog header div div { margin-top: 3px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.word-dialog strong { font-size: 16px; }
+.word-review { margin: 16px 0 10px; border-radius: 9px; padding: 12px; background: var(--chrome); }
+.word-review h3 { margin: 0 0 5px; font-size: 13px; }
+.word-review button + h3 { margin-top: 12px; }
+.word-issues { max-height: min(30vh, 240px); overflow: auto; }
+.word-review p { font-size: 12px; margin: 8px 0 0; color: var(--text-muted); }
+.word-dialog .word-review button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 14px auto minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 8px;
+  text-align: start;
+  border: 0;
+  background: transparent;
+  padding: 6px 4px;
+}
+.word-review button span:last-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.word-line { font-variant-numeric: tabular-nums; }
+.word-dialog .word-review button:hover, .word-dialog .word-review button:focus-visible { background: var(--hover); }
+.word-dialog .word-review button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .word-dialog :is(label, footer) { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; }
 .word-dialog :is(select, input[type=number]) {
   width: 140px;

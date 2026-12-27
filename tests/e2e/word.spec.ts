@@ -37,3 +37,16 @@ test('exports a current Markdown note with local pictures and the chosen page se
   expect(zip.readAsText('word/footnotes.xml')).toContain('Source')
   expect(zip.getEntries().some((entry) => entry.entryName.endsWith('.png'))).toBe(true)
 })
+
+test('reviews substitutions on the current note and returns to their source lines', async () => {
+  const note = 'proof.md'
+  await fs.writeFile(path.join(workspace, note), '# Proof\n\nText\n\n![graph](absent.png)\n\n$\\invalid{x}$')
+  await treeItem(note).click()
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'export-word'))
+  const dialog = page.locator('.word-dialog')
+  await expect(dialog.locator('header')).toContainText(note)
+  await expect(dialog.getByRole('button', { name: /Line 7.*LaTeX/ })).toBeVisible()
+  await dialog.getByRole('button', { name: /Line 5.*Image unavailable/ }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('.status-bar')).toContainText('Ln 5, Col 1')
+})

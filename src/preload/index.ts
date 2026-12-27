@@ -369,6 +369,7 @@ const api: StemmaApi = {
     onCaptured: (listener) => listen<[]>(IPC.tasksCaptured, listener)
   },
   word: {
+    check: (file, source) => ipcRenderer.invoke(IPC.wordCheck, file, source),
     exportNote: (file, options) => ipcRenderer.invoke(IPC.wordExport, file, options)
   },
   pdf: {

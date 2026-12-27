@@ -111,6 +111,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'pdf-invert',
   'pdf-bookmarks',
   /** A note exported to PDF; one exported in homework mode, with the pages of its problems. */
+  'word-review',
   'pdf-exported',
   'pdf-title-header',
   'homework-exported',
