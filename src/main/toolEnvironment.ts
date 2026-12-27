@@ -26,7 +26,7 @@ export async function selectedCompilers(settings: CompilerSettings, searchPath: 
 }
 
 /** A fresh shell gets its own environment. Never change the app's PATH or a running terminal. */
-export async function terminalEnvironment(settings: ShellSettings, source: NodeJS.ProcessEnv): Promise<NodeJS.ProcessEnv> {
+export async function terminalEnvironment(settings: ShellSettings, source: NodeJS.ProcessEnv) {
   const env = { ...source }
   const windows = process.platform === 'win32'
   const pathKey = windows ? Object.keys(env).find((key) => key.toUpperCase() === 'PATH') ?? 'PATH' : 'PATH'
@@ -70,5 +70,5 @@ export async function terminalEnvironment(settings: ShellSettings, source: NodeJ
     if (pathKey !== 'PATH') delete env[pathKey]
     env.PATH = joinPaths(dirs, searchPath)
   }
-  return env
+  return { env, toolPath: joinPaths(dirs) }
 }

@@ -1483,10 +1483,10 @@ function registerIpc(): void {
       prompt = { ...runtime, kernel: spec.name, label: spec.display }
     }
     // The Jupyter console already has a separate kernel environment.
-    const env = prompt ? undefined : await terminalEnvironment(settings, process.env)
+    const tools = prompt ? undefined : await terminalEnvironment(settings, process.env)
     if (event.sender.isDestroyed() || rootOf(event.sender) !== root) throw new Error('Workspace changed.')
     return createTerminal({
-      env,
+      ...tools,
       console: prompt,
       jshell: jdk ? { jdk, classpath: settings.javaClasspath.trim() } : undefined,
       cwd,

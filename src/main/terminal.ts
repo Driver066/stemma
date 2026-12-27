@@ -1,6 +1,8 @@
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { app } from 'electron'
+import { loginShell } from './runner'
 import { isInsideFolder } from './workspace'
 import type { IPty } from 'node-pty'
 import type { TerminalEvent } from '../shared/terminal'
@@ -35,13 +37,35 @@ const PAUSE_AT = 1_000_000
 const RESUME_AT = 100_000
 
 /** The user's shell, and the arguments that make it read their login settings. */
-function shell(): { file: string; args: string[] } {
+function shell(env: Record<string, string>, toolPath?: string): { file: string; args: string[] } {
   if (process.platform === 'win32') {
     return { file: process.env.COMSPEC && /powershell|pwsh/i.test(process.env.COMSPEC) ? process.env.COMSPEC : 'powershell.exe', args: [] }
   }
-  const file = process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash')
-  // A login shell reads the profile that sets PATH for conda, Homebrew and the like.
-  return { file, args: ['-l'] }
+  const file = loginShell()
+  let args = ['-l']
+  if (!toolPath) return { file, args }
+
+  const scripts = app.isPackaged ? path.join(process.resourcesPath, 'shell') : path.join(__dirname, '../../scripts/shell')
+  const name = path.basename(file)
+  if (name === 'zsh') {
+    if (env.ZDOTDIR !== undefined) env.STEMMA_ZDOTDIR = env.ZDOTDIR
+    else delete env.STEMMA_ZDOTDIR
+    env.ZDOTDIR = scripts
+  } else if (name === 'bash') {
+    args = ['--rcfile', path.join(scripts, 'bash.sh')]
+  } else if (name === 'fish') {
+    args.push('-C', 'set -gx PATH (string split : "$STEMMA_TOOL_PATH") $PATH; set -e STEMMA_TOOL_PATH')
+  } else if ((name === 'sh' || name === 'dash') && !env.ENV) {
+    env.ENV = path.join(scripts, 'env.sh')
+  } else {
+    // Other shells get the selected PATH directly. Don't replace a custom ENV.
+    return { file, args }
+  }
+  // Let profiles set up conda, Homebrew, etc. on the inherited PATH first.
+  // Pass tool directories as data, never as commands typed into the PTY.
+  env.PATH = process.env.PATH ?? ''
+  env.STEMMA_TOOL_PATH = toolPath
+  return { file, args }
 }
 
 function environment(source = process.env): Record<string, string> {
@@ -119,6 +143,7 @@ finally:
 
 export interface TerminalOptions {
   env?: NodeJS.ProcessEnv
+  toolPath?: string
   console?: { program: string; env: NodeJS.ProcessEnv; kernel: string; label: string }
   jshell?: { jdk: string; classpath: string }
   cwd: string | null
@@ -130,24 +155,25 @@ export interface TerminalOptions {
 }
 
 /** Starts a shell. Resolves to its id; what it prints arrives through `send`. */
-export async function createTerminal({ cwd, cols, rows, owner, send, env, jshell, console: prompt }: TerminalOptions): Promise<{ id: number; title: string }> {
+export async function createTerminal({ cwd, cols, rows, owner, send, env, toolPath, jshell, console: prompt }: TerminalOptions): Promise<{ id: number; title: string }> {
   // Loaded when first needed, so that the app starts even if the module is missing.
   const pty = await import('node-pty')
   await allowSpawnHelper()
+  const childEnv = prompt ? { ...environment(prompt.env), PYTHONSAFEPATH: '1', PROMPT_TOOLKIT_NO_CPR: '1' } : environment(env)
   const { file, args } = prompt ? {
     file: prompt.program,
     args: ['-c', CONSOLE, '--kernel=' + prompt.kernel, '--no-confirm-exit']
   } : jshell ? {
     file: path.join(jshell.jdk, 'bin', process.platform === 'win32' ? 'jshell.exe' : 'jshell'),
     args: jshell.classpath ? ['--class-path', jshell.classpath] : []
-  } : shell()
+  } : shell(childEnv, toolPath)
   const id = nextId++
   const process_ = pty.spawn(file, args, {
     name: 'xterm-256color',
     cols: Math.max(2, Math.floor(cols)),
     rows: Math.max(1, Math.floor(rows)),
     cwd: cwd ?? os.homedir(),
-    env: prompt ? { ...environment(prompt.env), PYTHONSAFEPATH: '1', PROMPT_TOOLKIT_NO_CPR: '1' } : environment(env)
+    env: childEnv
   })
   const running: Running = { pty: process_, unacknowledged: 0, paused: false, cwd: cwd ?? os.homedir(), owner: owner ?? null }
   terminals.set(id, running)

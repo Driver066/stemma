@@ -9,7 +9,8 @@ const windows = process.platform === 'win32'
 let root: string
 
 beforeEach(() => {
-  root = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'stemma tools-')))
+  // Match fs.promises.realpath in findJdk, including Windows' long name for RUNNER~1.
+  root = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), 'stemma tools-')))
 })
 
 afterEach(() => rmSync(root, { recursive: true, force: true }))
@@ -38,12 +39,13 @@ it('prefers the selected venv, compiler directories and JDK only in new shells',
   const pathKey = windows ? 'Path' : 'PATH'
   const source = { [pathKey]: root, VIRTUAL_ENV: 'old', PYTHONHOME: 'old', JAVA_HOME: 'old', KEEP: 'yes' }
   const settings = { ...DEFAULT_SETTINGS, pythonPath, cCompiler, cppCompiler, javaHome }
-  const env = await terminalEnvironment(settings, source)
+  const { env, toolPath } = await terminalEnvironment(settings, source)
+  expect(toolPath.split(path.delimiter)).toEqual([scripts, cpp, cc, javaBin])
   expect(env).toMatchObject({ CC: cCompiler, CXX: cppCompiler, VIRTUAL_ENV: pythonRoot, JAVA_HOME: javaHome, KEEP: 'yes' })
   expect(env.PYTHONHOME).toBeUndefined()
   expect(env.PATH?.split(path.delimiter)).toEqual([scripts, cpp, cc, javaBin, root])
   expect(Object.keys(env).filter((key) => key.toUpperCase() === 'PATH')).toEqual(['PATH'])
-  expect(await terminalEnvironment(DEFAULT_SETTINGS, source)).toEqual(source)
+  expect(await terminalEnvironment(DEFAULT_SETTINGS, source)).toEqual({ env: source, toolPath: '' })
   expect(source[pathKey]).toBe(root)
   expect(source.VIRTUAL_ENV).toBe('old')
 })
@@ -53,7 +55,8 @@ it('resolves commands on the original PATH and deduplicates a shared compiler fo
   const cc = program(dir, 'gcc')
   const cpp = program(dir, 'g++')
   const source = { PATH: [root, dir].join(path.delimiter) }
-  const env = await terminalEnvironment({ ...DEFAULT_SETTINGS, cCompiler: 'gcc', cppCompiler: 'g++' }, source)
+  const { env, toolPath } = await terminalEnvironment({ ...DEFAULT_SETTINGS, cCompiler: 'gcc', cppCompiler: 'g++' }, source)
+  expect(toolPath).toBe(dir)
   expect(env).toMatchObject({ CC: cc, CXX: cpp, PATH: [dir, root].join(path.delimiter) })
 })
 
@@ -62,5 +65,5 @@ it('does not add nonexistent tools or their parent directories to PATH', async (
   const env = { PATH: root, JAVA_HOME: 'old', CC: 'cc' }
   expect(await terminalEnvironment({
     ...DEFAULT_SETTINGS, pythonPath: missing, cppCompiler: missing, cCompiler: missing, javaHome: missing
-  }, env)).toEqual(env)
+  }, env)).toEqual({ env, toolPath: '' })
 })

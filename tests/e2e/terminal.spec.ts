@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, chooseFromNextMenu, editor, installed, launch, modifier, page, treeItem, useWorkspace, workspace } from './harness'
+import { app, base, chooseFromNextMenu, editor, installed, launch, modifier, page, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -76,8 +76,22 @@ test('opens a shell in the open folder that runs commands and programs', async (
 
 test('a new shell uses the selected interpreter and compiler directories without changing an existing shell', async () => {
   test.setTimeout(60_000)
+  if (!windows) {
+    // A login profile puts a version manager's shims ahead of the inherited tools.
+    const home = path.join(base, 'home')
+    await fs.mkdir(path.join(home, 'shims'), { recursive: true })
+    for (const name of ['python3', 'g++']) await fs.writeFile(path.join(home, 'shims', name), '', { mode: 0o755 })
+    const profile = 'export PATH="$HOME/shims:$PATH"\nprofile=loaded\n'
+    await fs.writeFile(path.join(home, '.bash_profile'), profile)
+    await fs.writeFile(path.join(home, '.zlogin'), profile)
+    await app.evaluate((_, home) => {
+      process.env.HOME = home
+      process.env.SHELL = process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash'
+      delete process.env.ZDOTDIR
+    }, home)
+  }
   const configure = async (name: string) => {
-    const root = path.join(workspace, name)
+    const root = path.join(await fs.realpath(workspace), name)
     const scripts = path.join(root, windows ? 'Scripts' : 'bin')
     await fs.mkdir(scripts, { recursive: true })
     await fs.writeFile(path.join(root, 'pyvenv.cfg'), 'home = /base')
@@ -90,15 +104,17 @@ test('a new shell uses the selected interpreter and compiler directories without
   await menu('toggle-terminal')
   await expect(terminalTabs()).toHaveCount(1)
   const report = windows
-    ? '"env=$(Split-Path -Leaf $env:VIRTUAL_ENV),cc=$(Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent $env:CXX)))"'
-    : 'echo "env=${VIRTUAL_ENV##*/},cc=$(basename "$(dirname "$(dirname "$CXX")")")"'
+    ? '$d="$env:VIRTUAL_ENV\\Scripts"; if ((Get-Command python.exe).Path -eq "$d\\python.exe" -and ' +
+      '(Get-Command g++.exe).Path -eq $env:CXX -and $env:CXX -eq "$d\\g++.exe") { "tools=$(Split-Path -Leaf $env:VIRTUAL_ENV)" }'
+    : '[ "$profile" = loaded ] && [ "$(command -v python3)" = "$VIRTUAL_ENV/bin/python3" ] && ' +
+      '[ "$(command -v g++)" = "$CXX" ] && [ "$CXX" = "$VIRTUAL_ENV/bin/g++" ] && echo "tools=${VIRTUAL_ENV##*/}"'
   await configure('second env')
   await command(report)
-  await expect(screen()).toContainText('env=first env,cc=first env', { timeout: 15_000 })
+  await expect(screen()).toContainText('tools=first env', { timeout: 15_000 })
   await panel().getByRole('button', { name: 'New Terminal' }).click()
   await expect(terminalTabs()).toHaveCount(2)
   await command(report)
-  await expect(screen()).toContainText('env=second env,cc=second env', { timeout: 15_000 })
+  await expect(screen()).toContainText('tools=second env', { timeout: 15_000 })
 })
 
 test('backspacing over Chinese input clears both columns before typing the age', async () => {

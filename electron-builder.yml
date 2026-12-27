@@ -20,6 +20,9 @@ afterPack: scripts/after-pack.cjs
 extraResources:
   - from: sandbox
     to: sandbox
+  # Login shells read these directly, outside app.asar.
+  - from: scripts/shell
+    to: shell
 mac:
   # The Icon Composer bundle, compiled by actool into Assets.car, which
   # macOS 26 and later draw in Liquid Glass. Needs full Xcode 26 or later.
