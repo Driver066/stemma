@@ -1,5 +1,6 @@
 import 'katex/dist/katex.min.css'
 import { useEffect, useRef, useState } from 'react'
+import { hasMatchingTitle } from '../../../shared/noteTitle'
 import { normalizePdfExport } from '../../../shared/pdfExport'
 import { splitExtension, baseName } from '../../../shared/paths'
 import { calloutLook, defaultTitle } from '../editor/callouts'
@@ -65,7 +66,8 @@ export function PrintView({ path, options }: { path: string; options: string | n
               choices.cover
             )
           : ''
-        const title = choices.title && !cover ? `<h1 class="print-title">${escapeHtml(stem)}</h1>` : ''
+        const duplicate = choices.mergeMatchingTitle && hasMatchingTitle(file.content, stem)
+        const title = choices.title && !cover && !duplicate ? `<h1 class="print-title">${escapeHtml(stem)}</h1>` : ''
         const properties = choices.properties ? propertiesTable(file.content) : ''
         const note = body.current
         let problems: string[] | undefined

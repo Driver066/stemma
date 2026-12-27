@@ -95,6 +95,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'panels:reset',
   'panels:overflow',
   'panels:help',
+  'panels:expand',
   'format-bar:reset',
   /** The preview of the formula a reference such as `\eqref{…}` names. */
   'equation-preview',
@@ -132,6 +133,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   /** A page of the settings, or a section of the manual, opened from the command palette. */
   'palette:setting',
   'palette:manual',
+  'manual:last-result',
   /** A tag's place, or a line of the file in front, gone to from the command palette. */
   'palette:tag',
   'palette:line',

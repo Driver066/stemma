@@ -134,6 +134,9 @@ Stemma repository
 > [!exercise] Rename a file by its title %%file Renamed.md%% %%no-file Rename me.md%%
 > Open [[Rename me]], click the big title at the top, change it to "Renamed" and press Enter: the file is renamed, and the link here follows.
 
+> [!exercise] Compare a file name with a heading %%opened Matching title.md%% %%opened Two titles.md%%
+> Open [[Matching title]] and [[Two titles]] in editing and reading modes. With the default settings, only the second note has two titles. Preview the first note as PDF. Toggle Merge matching titles under Text, compare the top of the page, then cancel.
+
 ## Spaces between Chinese and English
 
 > [!exercise] Add the spaces at once %%has 我用 Python 算了 3 次%% %%did cjk-spacing%%

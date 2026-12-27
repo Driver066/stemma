@@ -32,6 +32,7 @@ describe('normalizeSettings', () => {
       fontSize: 18,
       noteWidth: 70,
       inlineTitle: false,
+      mergeMatchingTitle: false,
       noteLineNumbers: true,
       updateLinks: false,
       openOnFileDrop: false,
@@ -178,6 +179,7 @@ describe('normalizeSettings', () => {
         language: 'fr',
         fontSize: '18',
         inlineTitle: 'yes',
+        mergeMatchingTitle: 'no',
         theme: 'sepia',
         colorScheme: 'dark'
       })

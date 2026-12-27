@@ -13,6 +13,8 @@
   --text: #24231f;
   --text-muted: #6f6c64;
   --text-faint: #a5a299;
+  /* A path can be the only difference between two results. */
+  --search-detail: color-mix(in srgb, var(--text-muted) 55%, var(--text));
   --accent: #3565c9;
   /* Text and icons on the accent color, such as on a primary button. */
   --on-accent: #fff;
@@ -70,6 +72,7 @@
   --text-muted: #a09c92;
   --text-faint: #6d6a63;
   --accent: #7ea4f5;
+  --on-accent: #111;
   --danger: #ef7b6c;
   --hover: rgba(255, 255, 255, 0.06);
   --active: rgba(255, 255, 255, 0.1);
@@ -459,7 +462,7 @@ button {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--text-faint);
+  color: var(--search-detail);
   font-size: 11.5px;
 }
 
@@ -477,7 +480,7 @@ button {
 
 .quick-open-heading {
   padding: 6px 8px 3px;
-  color: var(--text-faint);
+  color: var(--search-detail);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -497,6 +500,7 @@ button {
 }
 
 .quick-open-item[aria-selected='true'] {
+  --search-detail: var(--text);
   background: var(--active);
 }
 
@@ -535,7 +539,7 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--text-faint);
+  color: var(--search-detail);
   font-size: 12px;
 }
 
@@ -830,7 +834,7 @@ button {
   flex: none;
   padding: 4px 10px;
   border-top: 1px solid var(--border);
-  color: var(--text-faint);
+  color: var(--search-detail);
   font-size: 11px;
   user-select: none;
 }
@@ -1218,8 +1222,52 @@ body.resizing-sidebar * {
   text-align: center;
 }
 
-.side-bar-close {
+.side-bar-close,
+.side-bar-expand {
   flex: none;
+}
+
+.body[data-expanded] {
+  position: relative;
+}
+
+.body[data-expanded] > .main {
+  visibility: hidden;
+}
+
+/* Expand over the note only. Keep its original size under the tool so a
+   split workspace does not have to rebuild its layout on each toggle. */
+.drafts[data-expanded] {
+  position: absolute;
+  inset: 0 0 0 auto;
+  border-top-left-radius: 8px;
+}
+
+.drafts[data-expanded] .side-bar-expand {
+  width: auto;
+  gap: 6px;
+  padding: 0 9px;
+  border-radius: 6px;
+  background: var(--active);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.drafts[data-expanded] .side-bar-expand:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.drafts[data-compact] > :not(.side-bar-header),
+.drafts[data-compact] .sidebar-tabs {
+  display: none;
+}
+
+.drafts[data-compact] > .side-bar-header {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
 }
 
 .settings-panel-row {
@@ -1996,7 +2044,7 @@ body.resizing-sidebar * {
 }
 
 .primary-button:hover {
-  filter: brightness(1.08);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .welcome-sandbox {
@@ -6365,7 +6413,7 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 
 .dialog-button[data-primary='true']:hover:enabled {
   background: var(--accent);
-  filter: brightness(1.08);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .dialog-button:disabled {
@@ -7813,7 +7861,18 @@ mark.links-match {
   min-height: 0;
   padding: 10px 8px;
   border-right: 1px solid var(--border);
+}
+
+.manual-position {
+  padding: 0 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.manual-toc,
+.manual-hits {
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .manual-back {

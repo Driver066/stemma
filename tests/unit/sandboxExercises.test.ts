@@ -510,7 +510,13 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(panels.check(11, { events: ['panels:overflow'] })).toBe(true)
     expect(panels.check(12, { events: ['panel:tasks'] })).toBe(false)
     expect(panels.check(12, { events: ['panels:help'] })).toBe(true)
+    expect(panels.check(13, { events: ['panel:draft-plot'] })).toBe(false)
+    expect(panels.check(13, { events: ['panels:expand'] })).toBe(true)
     const palette = await practice('23')
+    const last = palette.exercises.findIndex((item) => item.checks.some((rule) => rule.kind === 'event' && rule.name === 'manual:last-result'))
+    expect(last).toBeGreaterThanOrEqual(0)
+    expect(palette.check(last, { events: ['palette:manual'] })).toBe(false)
+    expect(palette.check(last, { events: ['manual:last-result'] })).toBe(true)
     const commands = [{ id: 'command-palette', file: 'other.md' }]
     expect(palette.check(5, { commands, opened: ['cmd_demo.py'] })).toBe(false)
     expect(palette.check(5, { commands: [{ id: 'command-palette', file: 'cmd_demo.py' }] })).toBe(true)

@@ -117,3 +117,4 @@ These events distinguish actions that can otherwise look alike.
 - `outline:pdf-bookmark` checks a bookmark chosen in a PDF outline and `tab:show-in-tree` a file shown in the tree from its tab.
 - `settings:run` and `settings:latex` check which settings page was opened. `panel-hidden:functions` checks hiding Functions from its tab menu. `panels:reset` and `format-bar:reset` check restoring the default sidebar layout and the default buttons for notes.
 - `panels:overflow` checks that you chose a tab from **…** in either sidebar. Opening the list or switching tabs with a shortcut does not count.
+- `panels:expand` checks expanding a right sidebar tool across the editor. `manual:last-result` checks pressing Enter on the last of several manual search results.

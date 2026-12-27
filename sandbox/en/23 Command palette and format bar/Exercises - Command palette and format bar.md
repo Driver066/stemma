@@ -30,6 +30,9 @@ $(x + 1)^2 - (x - 1)^2$
 > [!exercise] Go to a line %%event palette:line%%
 > Open [[Command palette practice]], then the command palette, and type `:9`. Return: the cursor goes to line 9.
 
+> [!exercise] Read the last search result %%event manual:last-result%%
+> Open the manual and search for “formula”. Press ↑ once to select the last result and Enter to read it. Press Esc to clear the search and highlights, then click this exercise tab to return.
+
 ## Customizing the format bar
 
 > [!exercise] α on the format bar %%setting-has formatBarLayout alpha%%

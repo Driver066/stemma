@@ -52,3 +52,6 @@ Problem: a block of mass $m = 2\,\mathrm{kg}$ slides from rest down a smooth slo
 
 > [!exercise] Read the help for a sidebar panel %%event panels:help%%
 > Click **ⓘ** beside any panel title. For example, open To-Do to see how to capture a task from another app. Press Esc to close the popover.
+
+> [!exercise] Make room for a plot %%event panels:expand%%
+> Open the plot draft on the right. Narrow the window to see the sidebars make room for the note. Click the diagonal arrows at the top right and check that the left sidebar still works. Click Exit full screen, widen the window and check the draft is still there.

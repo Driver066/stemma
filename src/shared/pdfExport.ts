@@ -89,6 +89,8 @@ export interface PdfExportOptions {
   lineHeight: number
   /** Whether the file name is printed as a title above the text. */
   title: boolean
+  /** Omit the extra file name when the note already starts with the same heading. */
+  mergeMatchingTitle: boolean
   /** Whether the front matter is printed as a table under the title. */
   properties: boolean
   /**
@@ -136,6 +138,7 @@ export const DEFAULT_PDF_EXPORT: PdfExportOptions = {
   fontSize: 11,
   lineHeight: 1.6,
   title: true,
+  mergeMatchingTitle: true,
   properties: false,
   header: '',
   footer: '{page} / {pages}',
@@ -188,6 +191,7 @@ export function normalizePdfExport(raw: unknown, base: PdfExportOptions = DEFAUL
     fontSize: clamp(input.fontSize, PDF_LIMITS.fontSize, base.fontSize, 0.5),
     lineHeight: clamp(input.lineHeight, PDF_LIMITS.lineHeight, base.lineHeight, 0.05),
     title: flag('title', base.title),
+    mergeMatchingTitle: flag('mergeMatchingTitle', base.mergeMatchingTitle),
     properties: flag('properties', base.properties),
     header: line(input.header, base.header),
     footer: line(input.footer, base.footer),

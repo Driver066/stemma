@@ -7,6 +7,8 @@ The scratchpad is the drafts: tabs of the right sidebar for what you use once an
 - Click the right sidebar button at the top right, left of the settings button, press Cmd+Opt+\\, or choose View > Toggle Right Sidebar. By default, drafts follow the thin line. Click **…** at the end of the row to find any that did not fit. You can also drag draft tabs to the left sidebar as described in [Arranging the sidebar tabs](01-getting-started.md#arranging-the-sidebar-tabs).
 - Each tab has its own key: Ctrl+Opt+1 plot, 2 calculator, 3 structure, 4 code, 5 Markdown, 6 drawing board (Windows and Linux: Ctrl+Alt+Shift+1–6). Pressing the key of the tab in front hides its sidebar.
 - Drag the right sidebar's left edge to make it wider; double-click the edge for the usual width. Each tab keeps its own width.
+- Both sidebars make room for the note as the window narrows and regain their widths when it grows. At high zoom the right bar may shrink to its expand and close buttons. The left bar stays available.
+- On the right, open the drawing board, structure, plot or Markdown draft, or a web page. Click the diagonal arrows at the top right to fill the editor and right sidebar. The left sidebar stays as it was. Click Exit full screen to return to the side-by-side layout, or open a file from the left to return to the editor.
 
 ## Drafts stay
 

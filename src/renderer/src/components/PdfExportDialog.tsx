@@ -351,6 +351,15 @@ export function PdfExportDialog({ path, onCancel, onExport, onShowProblems }: Pd
                   <Switch name="title" checked={choices.title} onChange={(title) => change({ title })}>
                     {t('pdfDialog.showTitle')}
                   </Switch>
+                  {choices.title && (
+                    <Switch
+                      name="mergeMatchingTitle"
+                      checked={choices.mergeMatchingTitle}
+                      onChange={(mergeMatchingTitle) => change({ mergeMatchingTitle })}
+                    >
+                      {t('settings.mergeMatchingTitle')}
+                    </Switch>
+                  )}
                   <Switch name="properties" checked={choices.properties} onChange={(properties) => change({ properties })}>
                     {t('pdfDialog.showProperties')}
                   </Switch>

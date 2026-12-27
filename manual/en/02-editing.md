@@ -25,7 +25,8 @@ To show a literal backtick or asterisk in prose, put a backslash before it. For 
 
 ## Title and properties
 
-- The big title above a note is its file name. Click into it and change it, and the file is renamed when you press Enter. To hide it, turn off Show the title above a note under Settings > Editor.
+- Show the title above a note under Settings > Editor displays the file name above the text. In editing mode, click into the file name, change it and press Enter to rename the file.
+- Merge matching titles is on by default. If `Experiment.md` starts with `# Experiment`, only the heading appears. Properties and blank lines at the top do not affect the match. Editing the heading changes only the note. Right-click the tab and choose Rename… to change the file name. Turn off merging to always show the file name.
 - What is between the `---` lines at the start of a file is its properties (YAML), shown as a table in Live Preview.
 
 ## Dragging blocks

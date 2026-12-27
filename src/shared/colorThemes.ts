@@ -317,6 +317,7 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
       'text-muted': '#497175',
       'text-faint': '#8aa7ab',
       accent: '#0080b8',
+      'on-accent': readableOn('#0080b8'),
       danger: '#b23a3f',
       hover: 'rgba(8, 58, 63, 0.06)',
       active: 'rgba(8, 58, 63, 0.1)',
@@ -399,6 +400,7 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
       'text-muted': '#878580',
       'text-faint': '#575653',
       accent: '#4385BE',
+      'on-accent': readableOn('#4385BE'),
       danger: '#D14D41',
       hover: 'rgba(206, 205, 195, 0.06)',
       active: 'rgba(206, 205, 195, 0.1)',
@@ -889,13 +891,13 @@ export function colorThemeCss(themes: ColorTheme | ThemesByLook, style: StyleCol
     .join('\n')
 }
 
-/** Black or white, whichever reads better on `hex`. */
+/** Use dark ink on pale accents, black on mid-tones where near-black falls below 4.5:1. */
 export function readableOn(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
   const linear = (c: number): number => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
   const luminance = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
-  // Where black and white have the same contrast with the color.
-  return luminance > 0.179 ? '#111111' : '#ffffff'
+  if (luminance <= 1.05 / 4.5 - 0.05) return '#ffffff'
+  return (luminance + 0.05) / (linear(17 / 255) + 0.05) >= 4.5 ? '#111111' : '#000000'
 }
 
 /** The colors of styles.css that the style colors fall back to, for each look. */

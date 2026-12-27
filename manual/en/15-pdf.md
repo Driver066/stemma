@@ -36,6 +36,7 @@ Open a note and choose File > Export to PDF…. The options are in sections list
 - Homework: homework mode, a page per problem, see [Handing in homework](#handing-in-homework).
 - Page: paper size, orientation, scale and margins.
 - Text: font, text size and line spacing; whether the file name is the title, whether the properties show below it, and PDF bookmarks from the headings. "Labels in English" prints callout titles (Problem, Solution, Proof…) and the other words the app adds in English even when the app is in Chinese, for a class taught in English.
+- With File name as a title on, a matching opening heading stands in for the file name. If `Experiment.md` starts with `# Experiment`, the preview and PDF show the heading once. Turn off Merge matching titles under Text to print both. The PDF and editor preferences are independent.
 - Footnotes appear at the bottom of the page that cites them, once per page. To use endnotes, turn on Collect footnotes at the end of the document under Text.
 - Header and footer: `{title}` the file name, `{page}` the page, `{pages}` the number of pages, `{date}` the date, split into left, middle and right by `|`.
 - Page breaks: before each `#` or `##` heading, and at `---` rules. A line with only `\newpage` or `\pagebreak` always starts a new page. In Live Preview, move the cursor off the line to see a small “Page break” label. Click the label to edit the mark.

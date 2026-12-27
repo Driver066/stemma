@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { app, launch, page, useWorkspace } from './harness'
+import { app, launch, page, showPanel, treeItem, useWorkspace } from './harness'
 
 useWorkspace()
 
@@ -58,8 +58,8 @@ test('keeps room for the notes in a narrow window', async () => {
     win.setContentSize(720, win.getContentSize()[1])
   })
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(720)
-  await expect.poll(widthOf).toBeCloseTo(432, 0)
-  expect((await page.locator('.main').boundingBox())!.width).toBeGreaterThan(280)
+  await expect.poll(widthOf).toBeCloseTo(360, 0)
+  expect((await page.locator('.main').boundingBox())!.width).toBeGreaterThanOrEqual(360)
 })
 
 test('the title bar keeps room for the window controls when zoomed, and gives it up in full screen', async () => {
@@ -99,4 +99,73 @@ test('the title bar keeps room for the window controls when zoomed, and gives it
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('frame:full-screen-changed', false))
   await expect(bar).not.toHaveAttribute('data-full-screen')
   expect(await room(side)).toBeCloseTo(atActualSize, 0)
+})
+
+test('the right tool uses only the notes and its own space, keeping both panel widths on return', async () => {
+  test.slow()
+  await treeItem('README.md').click()
+  await showPanel('draft-plot')
+  const tool = page.locator('.drafts')
+  const notes = page.locator('.main')
+  const expand = tool.locator('.side-bar-expand')
+  const size = async (width: number) => {
+    await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setContentSize(w, 720), width)
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width)
+  }
+  for (const width of [720, 960, 1280]) {
+    await size(width)
+    await expect.poll(() => notes.evaluate((node) => node.clientWidth)).toBeGreaterThanOrEqual(359)
+    const before = (await tool.boundingBox())!
+    const left = await widthOf()
+    await expand.click()
+    await expect(notes).toBeHidden()
+    await expect(sidebar()).toBeVisible()
+    expect(await widthOf()).toBe(left)
+    expect((await tool.boundingBox())!.width).toBe(width - left)
+    await expand.click()
+    await expect(notes).toBeVisible()
+    expect((await tool.boundingBox())!.width).toBe(before.width)
+    await edge().press('End')
+    await page.getByRole('separator', { name: 'Resize the scratchpad' }).press('End')
+    expect((await notes.boundingBox())!.width).toBeGreaterThanOrEqual(360)
+    await edge().press('Enter')
+  }
+  await expand.click()
+  await treeItem('README.md').click()
+  await expect(notes).toBeVisible()
+  await page.getByRole('button', { name: 'Hide left sidebar' }).click()
+  await expand.click()
+  await expect(sidebar()).toBeHidden()
+  await expect.poll(async () => (await tool.boundingBox())!.width).toBe(1280)
+  await expand.click()
+  await expect(sidebar()).toBeHidden()
+})
+
+test('at high zoom a compact right bar leaves the file tree and note in place', async () => {
+  await showPanel('web')
+  const right = page.locator('.drafts')
+  const expand = right.locator('.side-bar-expand')
+  await expect(expand).toBeVisible()
+  await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0]
+    win.setContentSize(720, 720)
+    win.webContents.setZoomFactor(1.25)
+  })
+  await expect(right).toHaveAttribute('data-compact', 'true')
+  await expect(sidebar()).toBeVisible()
+  const left = await widthOf()
+  await expand.click()
+  await expect(right).toHaveAttribute('data-expanded', 'true')
+  await expect(page.locator('.web-layer')).toBeVisible()
+  expect(await widthOf()).toBe(left)
+  await expand.click()
+  await expect(right).toHaveAttribute('data-compact', 'true')
+  await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0]
+    win.webContents.setZoomFactor(1)
+    win.setContentSize(1280, 720)
+  })
+  await expect(right).not.toHaveAttribute('data-compact')
+  await expect.poll(widthOf).toBe(248)
+  await expect.poll(async () => (await right.boundingBox())!.width).toBe(400)
 })

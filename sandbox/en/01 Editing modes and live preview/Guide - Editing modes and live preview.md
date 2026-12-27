@@ -14,9 +14,9 @@ The tab bar of a note has a mode button that switches the note in front to anoth
 > 2. Switch to Reading View and select the same word. Compare the two read-only source modes, then return to Live Preview.
 > 3. Change the `tags` in the properties (the block between the `---` lines at the top), then look at the raw text in a source mode.
 
-## The title is the file name
+## The file name and the heading
 
-The large title at the top of a note is its file name. Click it, change it and press Enter, and the file is renamed. Try it on [[Markdown practice]], then change it back. Links to it in other notes follow along (see folder 04).
+Open [[Matching title]]. Its first line, `# Matching title`, already names the note, so you see the title once by default. Editing this heading leaves the file name alone. In [[Two titles]], the file name appears above “Length and period”. To rename either file, right-click the tab and choose Rename….
 
 ## Dragging blocks
 
