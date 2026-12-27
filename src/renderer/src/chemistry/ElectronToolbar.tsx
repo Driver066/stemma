@@ -148,7 +148,7 @@ const TOOLS: (Exclude<ElectronTool, null> | null)[] = [
 ]
 
 export function ElectronToolbar(props: {
-  settings: ElectronSettings
+  settings: ElectronSettings | null
   onTool(tool: ElectronTool): void
   onAuto(on: boolean): void
   onStyle(style: 'dots' | 'bar'): void
@@ -157,10 +157,12 @@ export function ElectronToolbar(props: {
   /** What to say when saving would lose what ChemDraw drew, until a way on is picked. */
   held: { text: string; copyAs: string; onCopy(): void; onKeep(): void } | null
 }) {
-  const { settings } = props
+  // Reserve the strip before Ketcher positions the molecule. Its electron layer
+  // loads separately and must not resize a drawing that is already visible.
+  const settings: ElectronSettings = props.settings ?? { tool: null, autoLonePairs: false, style: 'dots' }
   const hint = settings.tool !== null ? t(HINTS[settings.tool]) : t('electrons.toolbar')
   return (
-    <div className="electron-toolbar-wrap">
+    <div className="electron-toolbar-wrap" style={props.settings ? undefined : { visibility: 'hidden' }}>
       {props.held && (
         <div className="electron-note electron-held" role="alert">
           {props.held.text}{' '}

@@ -267,17 +267,23 @@ test('draws s, p and sp³ orbitals on an atom, a second p across the first', asy
   const panel = page.locator('.structure-panel')
   await expect(panel.getByText('OH')).toBeVisible({ timeout: 30_000 })
   const toolbar = panel.getByRole('toolbar', { name: 'Electrons and arrows' })
+  await expect(toolbar).toBeVisible({ timeout: 30_000 })
   const oxygen = await center(label('O'))
   const orbitals = async (): Promise<[string, number][] | undefined> =>
     (await kept('orbitals.ket'))?.atoms[0]?.marks.map((mark) => [mark.kind, Math.round((mark as unknown as { angle: number }).angle)])
 
+  const addOrbital = async (count: number) => {
+    expect(await center(label('O'))).toEqual(oxygen)
+    await page.mouse.click(oxygen.x, oxygen.y)
+    await expect(panel.locator('.stemma-electrons [data-mark]')).toHaveCount(count)
+  }
   await toolbar.getByRole('button', { name: /^p orbital/ }).click()
-  await page.mouse.click(oxygen.x, oxygen.y)
-  await page.mouse.click(oxygen.x, oxygen.y)
+  await addOrbital(1)
+  await addOrbital(2)
   await toolbar.getByRole('button', { name: /^s orbital/ }).click()
-  await page.mouse.click(oxygen.x, oxygen.y)
+  await addOrbital(3)
   await toolbar.getByRole('button', { name: /^sp³ hybrid orbital/ }).click()
-  await page.mouse.click(oxygen.x, oxygen.y)
+  await addOrbital(4)
   await expect
     .poll(async () => (await orbitals())?.map(([kind]) => kind), { timeout: 10_000 })
     .toEqual(['orbital-p', 'orbital-p', 'orbital-s', 'orbital-sp3'])
