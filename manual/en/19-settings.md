@@ -42,14 +42,15 @@ Each color theme has a light and a dark look. You can also choose the theme and 
 
 The theme colors the whole app: the sidebars, tabs, code, callouts, the lines of plots, the terminal and notebook output, and the paper of the structure editor, drawing boards and 3D molecules. Graph and Chalk adds a grid or chalk dust to notes. Tracing Paper and Blueprint adds fine ticks along the edges of notes.
 
-Headings, callouts, tabs, outline markers, drafts, notebooks and manual chapters follow the theme. The illustration to the right of a note title changes with the theme and the light or dark look. It disappears in narrow panes, when you hide the title, and in focus mode.
+In **Settings > Appearance > Theme decorations**, turn off Callout frames to keep collapsible callouts with a plain border. Note title ornaments and Heading ornaments are separate, so you can keep the picture in the corner while removing the flourish below the title. Paper patterns, tabs, files and outline, drafts, notebook cells, the code editor and the manual also have their own switches. These choices apply across themes and both looks. Your colors and font choices stay in place.
 
-You can control the following items separately in Settings > Appearance. Focus mode hides them all. The illustrations stay out of your files and exported PDFs keep their white background.
+Under **Appearance > Illustrations**, each picture has a **Show** switch and an **Animate** switch. Turn off Animate to keep a still picture. Hiding a picture remembers your motion choice for the next time you show it. Pictures stay out of your files and exported PDFs. Focus mode temporarily hides all three pictures and code navigation.
 
+- **Note corner illustration** sits beside the title and disappears in narrow panes or when you hide the title.
 - **Illustration below files and outline** uses the space left below the list. A long list gets the whole panel.
-- **Note endpiece** adds a small illustration below the last line.
-- **Note corner motion** lets the illustration beside the title move occasionally. Turn it off to keep the picture still without changing other [motion](#motion).
-- **Code navigation** shows nearby functions and comments along the right edge of wide Python, C, C++ and Java editors. Hover over a number to see its label, or click to jump to that line. The button at the top right of the editor also toggles navigation.
+- **Note endpiece** sits below the last line of a note or Markdown draft. Scroll to the end to see it.
+
+Under Appearance > Theme, **Code navigation** shows nearby functions and comments along the right edge of wide Python, C, C++ and Java editors. Hover over a number to see its label, or click to jump to that line. The button at the top right of the editor also toggles navigation.
 
 **Note colors**, as with Obsidian's Style Settings plugin, change single colors over the theme: the accent, the note title, headings 1 to 6, bold, italics, math, links and highlights. Pick the light or the dark look first: each keeps its own. A color you changed has a Follow the theme button beside it, which gives it back to the theme.
 
@@ -72,7 +73,9 @@ The width scales with the font size. The default of `0.025 em` adds a 0.4 pixel 
 
 ## Motion
 
-Click in a note with the title in view and pause for at least four seconds. The Christmas ornaments sway, a firework opens above 2027, or a kitten blinks. In a split, only the focused note moves. Typing, choosing an input method candidate or dragging a selection brings the picture to rest. Depending on the theme, gestures are at least 18 to 36 seconds apart.
+Click in a note and pause for at least four seconds. Visible illustrations with Animate on take turns, one at a time, with at least 18 seconds between gestures. In a split, only the focused editor and the sidebar participate. Typing, composing text, scrolling or dragging a selection brings the picture to rest.
+
+To watch the sidebar first, turn on Animate only for the illustration below files and outline. In Catppuccin Latte, watch the sleeping kitten breathe as steam rises from the cup. In Christmas, the lights come on one row at a time.
 
 Stemma also gives feedback as you work.
 
@@ -82,7 +85,7 @@ Stemma also gives feedback as you work.
 - With Save automatically off, the tab's close button turns into a tick for a moment after Cmd/Ctrl+S.
 - When a pomodoro focus session ends, the timer in the status bar shows "Focus done" with a leaf for a few seconds.
 
-In Appearance > Motion, **Motion** defaults to Follow the system. Choose On for full motion. Reduced keeps the color changes, and Off hides the marks and the specks on the timer ring. Both keep note corners still, as does Follow the system when your system asks for less motion.
+In Appearance > Motion, **Motion** defaults to Follow the system. Choose On for full motion. Reduced keeps the color changes, and Off hides the marks and the specks on the timer ring. Both keep all three pictures still, as does Follow the system when your system asks for less motion.
 
 For **Pomodoro picture**, choose the [focus forest](24-timer.md#the-focus-forest), the squares alone, or none.
 

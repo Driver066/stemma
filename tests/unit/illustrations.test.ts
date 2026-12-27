@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { COLOR_THEMES } from '../../src/shared/colorThemes'
-import { normalizeSettings } from '../../src/shared/settings'
-import { illustrationCss } from '../../src/renderer/src/illustrations/theme'
+import { normalizeSettings, THEME_DECORATIONS } from '../../src/shared/settings'
+import { illustrationCss, illustrationSvg } from '../../src/renderer/src/illustrations/theme'
 
 describe('workspace illustrations', () => {
   it('draws independent, self-contained scenes for each theme and look', () => {
@@ -23,6 +23,9 @@ describe('workspace illustrations', () => {
           expect(svg, `${theme} ${look} ${name}`).toMatch(/^<svg .+<\/svg>$/s)
           expect(svg, `${theme} ${look} ${name}`).not.toMatch(/undefined|NaN|var\(|href=|<script|<image/)
         }
+        expect(illustrationSvg('sidebar', theme, look)).toBe(drawings.landscape)
+        expect(illustrationSvg('footer', theme, look)).toBe(drawings.endpiece)
+        expect(illustrationSvg('corner', theme, look)).toBe(drawings.corner)
         expect(drawings.chapter).toContain('viewBox="0 0 440 132"')
         expect(drawings.chapter).not.toContain(drawings.landscape)
         expect(drawings.corner).not.toContain('<text')
@@ -34,6 +37,18 @@ describe('workspace illustrations', () => {
     expect(corners.size).toBe(COLOR_THEMES.length * 2)
     expect(chapters.size).toBe(COLOR_THEMES.length * 2)
     expect(landscapes.size).toBe(COLOR_THEMES.length * 2)
+  })
+
+  it('defaults to the original styling and preserves individual opt-outs across partial updates', () => {
+    const keys = [...THEME_DECORATIONS, 'noteCorner', 'sidebarMotion', 'noteFooterMotion'] as const
+    const disabled = Object.fromEntries(keys.map(key => [key, false]))
+    const enabled = Object.fromEntries(keys.map(key => [key, true]))
+    const invalid = Object.fromEntries(keys.map(key => [key, 'off']))
+    expect(normalizeSettings({})).toMatchObject(enabled)
+    expect(normalizeSettings(invalid)).toMatchObject(enabled)
+    const saved = normalizeSettings(disabled)
+    expect(saved).toMatchObject(disabled)
+    expect(normalizeSettings({ ...invalid, themeTitle: true }, saved)).toMatchObject({ ...disabled, themeTitle: true })
   })
 
   it('keeps the two holiday looks and independent switches when reopening settings', () => {
