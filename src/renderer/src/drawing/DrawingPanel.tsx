@@ -9,6 +9,7 @@ import { baseName } from '../../../shared/paths'
 import { describeError } from '../errors'
 import { saveAttachments } from '../editor/attachments'
 import { addSaver } from '../editor/registry'
+import { ViewerAutosave } from '../editor/viewerAutosave'
 import { diskChanges } from '../fileOps'
 import { t, useLocale } from '../i18n'
 import { workspaceFiles } from '../links/fileIndex'
@@ -56,7 +57,6 @@ export function DrawingPanel({ params, api }: Props) {
   const mtime = useRef(0)
   /** The text last written to or read from the file. */
   const text = useRef<string | null>(null)
-  const pending = useRef<ReturnType<typeof setTimeout> | null>(null)
   const saving = useRef<Promise<void>>(Promise.resolve())
   const failed = useRef(false)
   /** Whether what is drawn is not in the file yet: waiting, being saved, or refused. */
@@ -152,27 +152,30 @@ export function DrawingPanel({ params, api }: Props) {
 
   // One save at a time, each after the one before, so that the file ends as drawn last.
   const save = (): Promise<void> => {
-    pending.current = null
+    autosave.cancel()
     saving.current = saving.current.then(write)
     return saving.current
   }
+  const [autosave] = useState(() => new ViewerAutosave(SAVE_DELAY_MS, save))
 
   useEffect(() => {
     // Before the window closes or another folder opens, what is drawn is saved, and the file named if it could not be.
     const removeSaver = addSaver(async () => {
-      if (pending.current !== null) clearTimeout(pending.current)
+      autosave.cancel()
       await saving.current
       // Tried again if a save before failed, which may work now.
       if (dirty.current) await save()
       return failed.current ? [pathNow()] : []
+    }, {
+      path: pathNow,
+      autosave,
+      settled: () => saving.current,
+      revision: () => dirty.current ? autosave.editCount : undefined
     })
     return () => {
       removeSaver()
       // What is not saved yet is saved when the tab closes.
-      if (pending.current !== null || dirty.current) {
-        if (pending.current !== null) clearTimeout(pending.current)
-        void save()
-      }
+      if (!autosave.paused && (autosave.pending || dirty.current)) void save()
     }
   }, [])
 
@@ -228,8 +231,7 @@ export function DrawingPanel({ params, api }: Props) {
   const changed = (next: DrawingScene): void => {
     scene.current = next
     dirty.current = true
-    if (pending.current !== null) clearTimeout(pending.current)
-    pending.current = setTimeout(() => void save(), SAVE_DELAY_MS)
+    autosave.changed()
   }
 
   return (

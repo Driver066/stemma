@@ -1,5 +1,5 @@
 import { noteEndpiece } from '../illustrations/illustrationMotion'
-import { SaveIssue } from './SaveIssue'
+import { SaveConflict, SaveIssue } from './SaveIssue'
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import {
@@ -879,20 +879,6 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     api.setTitle(baseName(path))
   }, [api, path])
 
-  const reloadFromDisk = async (): Promise<void> => {
-    const view = viewRef.current
-    const saver = documentRef.current?.saver
-    if (!view || !saver) return
-    try {
-      const file = await window.stemma.fs.read(path)
-      lineBreakRef.current = detectLineBreak(file.content)
-      replaceText(view, file.content)
-      saver.reloaded(file.mtimeMs)
-    } catch (error) {
-      notices.publish(describeError(error))
-    }
-  }
-
   const applyFormat = useCallback((id: string) => {
     documentRef.current?.edit((state) => applyFormatById(state, id, kindRef.current))
   }, [])
@@ -927,15 +913,10 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
       data-mode={fileKind(path) === 'markdown' ? mode : undefined}
     >
       {shownSaveState === 'conflict' && (
-        <SaveIssue path={path}>
-          <span>{t('editor.conflict')}</span>
-          <button type="button" onClick={() => void reloadFromDisk()}>
-            {t('editor.reload')}
-          </button>
-          <button type="button" onClick={() => void documentRef.current?.saver.overwrite()}>
-            {t('editor.keepMine')}
-          </button>
-        </SaveIssue>
+        <SaveConflict path={path} reload={(content) => {
+          lineBreakRef.current = detectLineBreak(content)
+          if (viewRef.current) replaceText(viewRef.current, content)
+        }} />
       )}
       {shownSaveState === 'error' && (
         <SaveIssue path={path}>

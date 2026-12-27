@@ -160,6 +160,8 @@ interface WindowState {
   recoveryOffered: string[]
   /** Set once its page has settled its unsaved edits before closing: it keeps none any more. */
   recoveryEnded?: boolean
+  /** Single-use confirmation, while the editor saves changes the user chose to keep. */
+  pendingTrash?: { token: string; paths: string[]; session: string }
 }
 
 /** The app's windows, by the id of their page. */
@@ -1115,31 +1117,49 @@ function registerIpc(): void {
     })
   )
 
-  ipcMain.handle(IPC.fsTrash, (event, target: unknown) =>
+  ipcMain.handle(IPC.fsConfirmTrash, (event, target: unknown, edited: unknown) =>
     localized(async () => {
-      if (!Array.isArray(target) || !target.length) throw new TypeError('Expected paths')
+      if (!Array.isArray(target) || !target.length || !Array.isArray(edited)) throw new TypeError('Expected paths')
       const paths = target.map(asString)
+      const unsaved = edited.map(asString)
       const root = requireWorkspace(event.sender)
-      const trashed: string[] = []
-      const owner = BrowserWindow.fromWebContents(event.sender)
-      if (!owner) return { trashed }
-      // Validate the entire selection before asking, then resolve each entry
-      // again just before moving it in case the folder changed meanwhile.
-      for (const path of paths) await resolveExistingEntry(root, path)
+      const state = windows.get(event.sender.id)
+      if (!state) return null
+      const session = state.recoverySession
+      state.pendingTrash = undefined
+      for (const entry of paths) await resolveExistingEntry(root, entry)
       const multiple = paths.length > 1
-      const { response } = await dialog.showMessageBox(owner, {
-        type: 'question',
-        buttons: [t('dialog.cancel'), t('dialog.trash.confirm')],
-        defaultId: multiple ? 0 : 1,
+      const details = multiple ? paths.slice(0, 10).join('\n') + (paths.length > 10 ? '\n…' : '') : t('dialog.trash.detail')
+      const { response } = await dialog.showMessageBox(state.window, {
+        type: unsaved.length ? 'warning' : 'question',
+        buttons: unsaved.length
+          ? [t('dialog.cancel'), t('dialog.trash.save'), t('dialog.trash.discard')]
+          : [t('dialog.cancel'), t('dialog.trash.confirm')],
+        defaultId: 0,
         cancelId: 0,
         message: multiple
           ? t('dialog.trash.many', { count: String(paths.length) })
           : t('dialog.trash.message', { name: baseName(paths[0]) }),
-        detail: multiple
-          ? paths.slice(0, 10).join('\n') + (paths.length > 10 ? '\n…' : '')
-          : t('dialog.trash.detail')
+        detail: unsaved.length
+          ? [multiple ? details : '', t('dialog.trash.unsaved', { count: String(unsaved.length) }), unsaved.join('\n')].filter(Boolean).join('\n\n')
+          : details
       })
-      if (response !== 1) return { trashed }
+      if (session !== state.recoverySession || (response !== 1 && !(response === 2 && unsaved.length))) return null
+      const token = randomUUID()
+      state.pendingTrash = { token, paths, session }
+      return { token, save: response === 1 }
+    })
+  )
+
+  ipcMain.handle(IPC.fsTrash, (event, token: unknown) =>
+    localized(async () => {
+      const state = windows.get(event.sender.id)
+      const pending = state?.pendingTrash
+      if (!state || !pending || pending.token !== token || pending.session !== state.recoverySession) throw new Error('Missing trash confirmation')
+      state.pendingTrash = undefined
+      const root = requireWorkspace(event.sender)
+      const { paths } = pending
+      const trashed: string[] = []
       for (const path of paths) {
         try {
           const absolute = await localized(() => resolveExistingEntry(root, path))

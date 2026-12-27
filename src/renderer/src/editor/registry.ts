@@ -1,6 +1,7 @@
 import type { ChangeSet, EditorState, Text, TransactionSpec } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import { isSameOrInside, pathAfterMove } from '../../../shared/paths'
+import type { ViewerAutosave } from './viewerAutosave'
 import type { RunAction, RunRequest } from '../../../shared/run'
 import type { ChangeListener } from './docSync'
 import type { DocumentSaver, SaveState } from './saver'
@@ -391,14 +392,37 @@ async function flush(targets: OpenDocument[]): Promise<string[]> {
  * Other things that keep changes to save, such as the marks on an open PDF.
  * Each saves what it has and resolves to the paths still not saved.
  */
-const otherSavers = new Set<() => Promise<string[]>>()
+type Flush = () => Promise<string[]>
+
+interface Viewer {
+  path(): string
+  autosave: ViewerAutosave
+  /** Finish the current gesture and wait for writes already under way. */
+  settled(): Promise<void>
+  /** Identifies unsaved work, including a failed save. Undefined when clean. */
+  revision(): string | number | undefined
+}
+
+const otherSavers = new Map<Flush, (Viewer & { flush: Flush }) | undefined>()
 
 /** Has `flushAllDocuments` save with `saver` too, until the returned function is called. */
-export function addSaver(saver: () => Promise<string[]>): () => void {
-  otherSavers.add(saver)
-  return () => {
-    otherSavers.delete(saver)
+export function addSaver(saver: Flush, viewer?: Viewer): () => void {
+  // An unrelated Save All must not commit edits awaiting a Trash decision.
+  const save = async () => {
+    if (viewer?.autosave.paused) return viewer.revision() === undefined ? [] : [viewer.path()]
+    return saver()
   }
+  otherSavers.set(save, viewer && { ...viewer, flush: saver })
+  return () => {
+    otherSavers.delete(save)
+  }
+}
+
+/** Only the selected viewers, never unrelated drafts or files. */
+export function viewersUnder(paths: string[]): (Viewer & { flush: Flush })[] {
+  return [...otherSavers.values()].flatMap((viewer) =>
+    viewer && paths.some((entry) => isSameOrInside(viewer.path(), entry)) ? [viewer] : []
+  )
 }
 
 /**
@@ -409,7 +433,7 @@ export function addSaver(saver: () => Promise<string[]>): () => void {
 export async function flushAllDocuments(except: ReadonlySet<string> = new Set()): Promise<string[]> {
   const [own, others] = await Promise.all([
     flush([...documents.keys()].filter((document) => !document.follower && !except.has(document.path))),
-    Promise.all([...otherSavers].map((saver) => saver().catch(() => [] as string[])))
+    Promise.all([...otherSavers.keys()].map((saver) => saver().catch(() => [] as string[])))
   ])
   return [...own, ...others.flat()]
 }
@@ -425,7 +449,7 @@ export async function saveFile(path: string): Promise<boolean> {
     await document.saver.flush()
     return !document.saver.isDirty
   }
-  const others = await Promise.all([...otherSavers].map((saver) => saver().catch(() => [path])))
+  const others = await Promise.all([...otherSavers.keys()].map((saver) => saver().catch(() => [path])))
   return !others.flat().includes(path)
 }
 

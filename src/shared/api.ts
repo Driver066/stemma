@@ -427,11 +427,10 @@ export interface StemmaApi {
     duplicate(path: string): Promise<string>
     /** Renames or moves a file or folder. Never replaces an existing one. */
     move(from: string, to: string): Promise<void>
-    /**
-     * Confirms once, then trashes entries in order. Returns the completed
-     * paths (none on cancel) and any error that stopped the operation.
-     */
-    trash(paths: string[]): Promise<{ trashed: string[]; error?: string }>
+    /** A confirmation is valid only for the selected entries in this window and folder. */
+    confirmTrash(paths: string[], unsaved: string[]): Promise<{ token: string; save: boolean } | null>
+    /** Trashes the confirmed entries in order, reporting any partial success. */
+    trash(token: string): Promise<{ trashed: string[]; error?: string }>
     /** Shows a file or folder in the system file manager. */
     reveal(path: string): Promise<void>
     /** Every file in the workspace that the file tree can show. */
@@ -829,6 +828,7 @@ export const IPC = {
   fsDuplicate: 'fs:duplicate',
   fsCreateBinary: 'fs:create-binary',
   fsMove: 'fs:move',
+  fsConfirmTrash: 'fs:confirm-trash',
   fsTrash: 'fs:trash',
   fsReveal: 'fs:reveal',
   fsFiles: 'fs:files',

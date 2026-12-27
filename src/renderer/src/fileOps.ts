@@ -1,12 +1,14 @@
 import type { EntryKind } from '../../shared/api'
-import { baseName, isValidName, joinPath, parentDir } from '../../shared/paths'
+import { baseName, isSameOrInside, isValidName, joinPath, parentDir } from '../../shared/paths'
 import type { RevealTarget } from './editor/registry'
 import {
   discardDocumentsUnder,
   flushDocumentsUnder,
   moveDocuments,
   pauseDocumentsUnder,
-  syncDocuments
+  syncDocuments,
+  unsavedEditors,
+  viewersUnder
 } from './editor/registry'
 import { describeError } from './errors'
 import { createChannel } from './events'
@@ -224,25 +226,75 @@ export function copyPaths(paths: string[], absolute: boolean): void {
   )
 }
 
+let trashPending = false
+
 /** Ask once for the selection. Only discard edits for entries actually trashed. */
 export async function trashPaths(paths: string[]): Promise<void> {
-  // A save in progress could write a file back after deletion.
-  const resume = await Promise.all(paths.map(pauseDocumentsUnder))
+  if (trashPending || !paths.length) return
+  trashPending = true
+  const root = workspaceRoot
+  const edited = () => unsavedEditors().filter((doc) => paths.some((entry) => isSameOrInside(doc.path, entry)))
+  const viewers = viewersUnder(paths)
+  let resume: (() => void)[] = []
   const trashed = new Set<string>()
   try {
-    const result = await window.stemma.fs.trash(paths)
+    // Stop delayed autosaves while asking. A save already underway can still finish.
+    for (const viewer of viewers) viewer.autosave.pause()
+    resume = await Promise.all(paths.map(pauseDocumentsUnder))
+    await Promise.all(viewers.map((viewer) => viewer.settled()))
+    const viewerEdits = new Map(viewers.map((viewer) => [viewer, viewer.revision()]))
+    const dirtyViewers = viewers.filter((viewer) => viewerEdits.get(viewer) !== undefined)
+    const before = new Map(edited().map((doc) => [doc, doc.saver.editCount]))
+    if (root !== workspaceRoot) return
+    const unsaved = new Set([...before.keys()].map((doc) => doc.path))
+    for (const viewer of dirtyViewers) unsaved.add(viewer.path())
+    const choice = await window.stemma.fs.confirmTrash(paths, [...unsaved])
+    if (!choice || root !== workspaceRoot) return
+    if (choice.save && before.size) {
+      resume.forEach((start) => start())
+      await Promise.all(paths.map(flushDocumentsUnder))
+      if (root !== workspaceRoot) return
+      resume = await Promise.all(paths.map(pauseDocumentsUnder))
+    }
+    const failed = new Set<string>()
+    if (choice.save) {
+      const results = await Promise.all(dirtyViewers.map((viewer) => viewer.flush().catch(() => [viewer.path()])))
+      for (const file of results.flat()) failed.add(file)
+    }
+    if (root !== workspaceRoot) return
+    for (const viewer of viewersUnder(paths)) {
+      const revision = viewer.revision()
+      if (revision !== undefined && (choice.save || viewerEdits.get(viewer) !== revision)) failed.add(viewer.path())
+    }
+    // A notebook may have received new output while the confirmation was open.
+    for (const doc of edited()) {
+      if (choice.save || before.get(doc) !== doc.saver.editCount) failed.add(doc.path)
+    }
+    if (failed.size) {
+      notices.publish(t('dialog.trash.failed', { files: [...failed].join(', ') }))
+      return
+    }
+    const result = await window.stemma.fs.trash(choice.token)
+    if (root !== workspaceRoot) return
     for (const path of result.trashed) trashed.add(path)
     if (result.error) notices.publish(result.error)
   } catch (error) {
     notices.publish(describeError(error))
-  }
-  paths.forEach((path, index) => {
-    if (!trashed.has(path)) {
-      resume[index]()
-      return
+  } finally {
+    // Keep successfully trashed viewers paused through tab cleanup, which normally saves.
+    for (const viewer of viewers) {
+      if ([...trashed].some((entry) => isSameOrInside(viewer.path(), entry))) viewer.autosave.cancel()
+      else viewer.autosave.resume()
     }
-    discardDocumentsUnder(path)
-    tabs()?.closePath(path)
-  })
-  if (trashed.size > 0) diskChanges.publish([...trashed])
+    paths.forEach((path, index) => {
+      if (!trashed.has(path)) {
+        resume[index]?.()
+        return
+      }
+      discardDocumentsUnder(path)
+      tabs()?.closePath(path)
+    })
+    trashPending = false
+    if (trashed.size > 0) diskChanges.publish([...trashed])
+  }
 }

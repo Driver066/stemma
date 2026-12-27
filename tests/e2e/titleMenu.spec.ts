@@ -22,6 +22,7 @@ test('keeps macOS native and follows the active file in the Windows and Linux ti
   const palette = page.getByRole('dialog', { name: 'Command Palette' })
   await expect(palette).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect(palette).toBeHidden()
   await treeItem('code').click()
   await treeItem('util.py').click()
   await expect(heading('Python')).toBeVisible()

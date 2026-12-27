@@ -29,6 +29,7 @@ import { calloutLook, defaultTitle } from './callouts'
 import { applyChange, Followers, mirrored, replaceText } from './docSync'
 import { fileKind } from './languages'
 import type { FileKind } from './languages'
+import { resolveConflict } from './conflict'
 import { detectLineBreak } from './lineBreaks'
 import { noteCell, notePath } from './notePath'
 import { cellStart, firstFootnoteReference, footnoteField, goToDefinition, goToReference } from './obsidianMarkup'
@@ -606,13 +607,20 @@ class PreviewBox {
     line.append(
       text,
       state === 'conflict'
-        ? button(t('editor.keepMine'), () => void saver.overwrite())
+        ? button(t('versions.compare'), () => {
+            const editor = this.editor
+            if (editor) void resolveConflict(editor.state.facet(notePath)(), 'compare', (content) => replaceText(editor, content, true))
+          })
         : button(t('editor.retry'), () => void saver.flush()),
       button(t('preview.discard'), () => {
         saver.discard()
         void closeFrom(levelOfBox(this))
       })
     )
+    if (state === 'conflict') line.append(button(t('versions.copy'), () => {
+      const editor = this.editor
+      if (editor) void resolveConflict(editor.state.facet(notePath)(), 'copy', (content) => replaceText(editor, content, true))
+    }))
     this.element.append(line)
   }
 

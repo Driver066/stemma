@@ -13,6 +13,7 @@ import { baseName } from '../../../shared/paths'
 import { scopeCss } from '../../../shared/scopedCss'
 import { describeError } from '../errors'
 import { addSaver } from '../editor/registry'
+import { ViewerAutosave } from '../editor/viewerAutosave'
 import { diskChanges } from '../fileOps'
 import { t, translate, useLocale } from '../i18n'
 import { fileListChanges, fileVersion } from '../links/fileIndex'
@@ -645,15 +646,13 @@ export function PdfPanel(props: ViewerProps) {
     /** The marks being written now. */
     let writingHash: string | null = null
     let mtime = loadedMtime
-    let timer: ReturnType<typeof setTimeout> | null = null
     let stopped = false
     /** While the file is written anew, and after, when it is loaded again: this document no longer saves. */
     let rewriting = false
     let retired = false
     const dirty = (): boolean => storage.serializable.hash !== savedHash
     const save = (): Promise<void> => {
-      if (timer !== null) clearTimeout(timer)
-      timer = null
+      autosave.cancel()
       if (rewriting || retired) return saving.current
       const { hash } = storage.serializable
       if (hash === savedHash || hash === writingHash) return saving.current
@@ -681,10 +680,10 @@ export function PdfPanel(props: ViewerProps) {
         })
       return saving.current
     }
+    const autosave = new ViewerAutosave(SAVE_DELAY_MS, save)
     const changed = (): void => {
       if (stopped || rewriting || retired) return
-      if (timer !== null) clearTimeout(timer)
-      timer = setTimeout(() => void save(), SAVE_DELAY_MS)
+      autosave.changed()
     }
     // Dragging, resizing or recolouring an existing mark mutates its
     // stored editor in place. Check its hash after the gesture, including
@@ -705,14 +704,18 @@ export function PdfPanel(props: ViewerProps) {
       remove(key)
       changed()
     }
-    /** Saves at once what is marked, the pen strokes being made too. */
-    const flush = async (): Promise<void> => {
+    /** Finish pen strokes in memory so they appear in a Trash decision too. */
+    const endEditing = (): void => {
       if (stopped || retired) return
       try {
         editors.current?.endCurrentEditing()
       } catch {
         // Nothing being drawn.
       }
+    }
+    const flush = async (): Promise<void> => {
+      if (stopped || retired) return
+      endEditing()
       await save()
     }
     // Before the window closes or another folder opens, the file named if its marks could not be saved.
@@ -720,14 +723,21 @@ export function PdfPanel(props: ViewerProps) {
       if (stopped || retired) return []
       await flush()
       return dirty() ? [pathNow()] : []
+    }, {
+      path: pathNow,
+      autosave,
+      settled: () => {
+        endEditing()
+        return saving.current
+      },
+      revision: () => !stopped && !retired && dirty() ? storage.serializable.hash : undefined
     })
     /**
      * Writes the file anew, as `change` makes it from what it holds now,
      * marks included. Resolves with null once written, or why not.
      */
     const rewrite = (change: (bytes: Uint8Array) => Promise<Uint8Array>): Promise<string | null> => {
-      if (timer !== null) clearTimeout(timer)
-      timer = null
+      autosave.cancel()
       rewriting = true
       const target = pathNow()
       const done = saving.current.then(async (): Promise<string | null> => {
@@ -758,7 +768,8 @@ export function PdfPanel(props: ViewerProps) {
         window.removeEventListener('pointerup', edited, true)
         window.removeEventListener('keydown', edited, true)
         removeSaver()
-        return dirty() ? save() : saving.current
+        autosave.cancel()
+        return !autosave.paused && dirty() ? save() : saving.current
       },
       flush,
       rewrite

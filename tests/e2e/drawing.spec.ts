@@ -99,6 +99,50 @@ test('opens a drawing in a tab and saves what is drawn to it', async () => {
   expect(saved.type).toBe('excalidraw')
 })
 
+test('trash asks about a conflicted drawing alone and discards it alongside a note only when requested', async () => {
+  const file = 'notes/sketch.excalidraw'
+  const external = drawing(rectangle('other', 40))
+  await fs.writeFile(path.join(workspace, file), drawing())
+  await page.evaluate(() => window.stemma.settings.update({ autoSave: false }))
+  await treeItem('notes').click()
+  await treeItem('sketch.excalidraw').click()
+  const board = page.locator('.drawing-panel')
+  await drawRectangle(board)
+  await fs.writeFile(path.join(workspace, file), external)
+  await expect(page.getByText(/sketch.excalidraw was changed by another program/).first()).toBeVisible()
+  await app.evaluate(({ dialog, shell }) => {
+    const state = globalThis as { prompts?: string[]; moved?: string }
+    state.prompts = []
+    const answers = [0, 1, 2]
+    dialog.showMessageBox = (async (_owner: unknown, options: { detail: string }) => {
+      state.prompts?.push(options.detail)
+      return { response: answers.shift() ?? 2, checkboxChecked: false }
+    }) as never
+    shell.trashItem = async (target) => { state.moved = target }
+  })
+  const prompts = () => app.evaluate(() => (globalThis as { prompts?: string[] }).prompts)
+  await treeItem('sketch.excalidraw').press('Delete')
+  await expect.poll(prompts).toEqual([expect.stringContaining(file)])
+  await expect(board).toBeVisible()
+  await treeItem('sketch.excalidraw').press('Delete')
+  await expect(page.getByText(/Nothing moved/).first()).toBeVisible()
+  expect(await app.evaluate(() => (globalThis as { moved?: string }).moved)).toBeUndefined()
+
+  await treeItem('hw1.md').click()
+  await editor('notes/hw1.md').locator('.cm-line').first().click()
+  await page.keyboard.type('unsaved note')
+  await expect(editor('notes/hw1.md')).toHaveAttribute('data-save-state', 'dirty')
+  await chooseFromNextMenu('Move to Trash')
+  await treeItem('notes').click({ button: 'right' })
+  await expect(page.locator('.dv-tab')).toHaveCount(0)
+  const details = await prompts()
+  expect(details?.[2]).toContain('notes/hw1.md')
+  expect(details?.[2]).toContain(file)
+  expect(await app.evaluate(() => (globalThis as { moved?: string }).moved)).toBe(path.join(await fs.realpath(workspace), 'notes'))
+  expect(await read(file)).toBe(external)
+  expect(await read('notes/hw1.md')).not.toContain('unsaved note')
+})
+
 test('leaves a drawing as it is when it is only opened, or changed elsewhere', async () => {
   // Written by hand, as Obsidian or excalidraw.com would, not as the app writes it.
   const text = drawing(rectangle('box', 40), label('word', 'mass'))

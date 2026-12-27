@@ -28,14 +28,22 @@ async function svgToPng(svg: string, width: number, height: number): Promise<Uin
   return new Uint8Array(await blob.arrayBuffer())
 }
 
+export interface PlotPicture {
+  path: string
+  bytes: Uint8Array
+  mtime: number | null
+}
+
 /**
  * The pictures of a note's ```plot blocks for its LaTeX, written beside
  * the `.tex` file as `<name>-plot-1.png` and on: for each block, in order,
  * its file name, or null for one with nothing to draw. A picture that the
  * LaTeX of an earlier export (`previous`) put in is replaced; any other
  * file of that name is left alone, and the picture takes another name.
+ * Plan files in memory so cancellation leaves even the old PNGs untouched.
  */
-export async function writePlotPictures(
+export async function planPlotPictures(
+  pending: PlotPicture[],
   blocks: readonly { source: string; known: ReadonlyMap<string, number>; fence?: PlotFence }[],
   folder: string,
   stem: string,
@@ -63,8 +71,7 @@ export async function writePlotPictures(
       const path = joinPath(folder, name)
       const mtime = await window.stemma.fs.mtime(path)
       if (mtime !== null && !previous?.includes(`{${name}}`)) continue
-      const result = await window.stemma.fs.writeBinary(path, bytes, mtime ?? undefined)
-      if (!result.ok) break
+      pending.push({ path, bytes, mtime })
       written = name
     }
     names.push(written)

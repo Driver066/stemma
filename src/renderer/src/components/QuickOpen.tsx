@@ -245,6 +245,7 @@ export function QuickOpen({ folder, onClose, onOpenFile, onOpenSettings, onSwitc
   const replaceIn = async (targets: ReplaceTarget[]): Promise<void> => {
     if (busy || targets.length === 0) return
     peek.hide()
+    if (document.activeElement instanceof HTMLButtonElement) replaceRef.current?.focus()
     setBusy(true)
     try {
       const outcome = await replaceInFiles(needle, replacement, options, targets, skipped)
@@ -264,6 +265,7 @@ export function QuickOpen({ folder, onClose, onOpenFile, onOpenSettings, onSwitc
   const undo = async (files: ReplacedFile[]): Promise<void> => {
     if (busy) return
     peek.hide()
+    if (document.activeElement instanceof HTMLButtonElement) replaceRef.current?.focus()
     setBusy(true)
     try {
       const failed = await undoReplace(files)
@@ -314,6 +316,7 @@ export function QuickOpen({ folder, onClose, onOpenFile, onOpenSettings, onSwitc
     } else if (event.key === 'Enter' && replacing && mod) {
       // Cmd+Enter replaces the match picked, Cmd+Shift+Enter every match shown.
       event.preventDefault()
+      if (event.repeat) return
       if (event.shiftKey) replaceAll()
       else {
         const picked = results[active]
@@ -322,11 +325,7 @@ export function QuickOpen({ folder, onClose, onOpenFile, onOpenSettings, onSwitc
     } else if (event.key === 'Enter') {
       event.preventDefault()
       choose(results[active])
-    } else if (event.key === 'Tab' && replacing) {
-      // Between the two fields.
-      event.preventDefault()
-      ;(event.currentTarget === queryRef.current ? replaceRef : queryRef).current?.focus()
-    } else if (event.key === 'Tab') {
+    } else if (event.key === 'Tab' && !replacing) {
       // Tab and Shift+Tab step through the kinds of file.
       event.preventDefault()
       const shown = contents ? SEARCH_KINDS : FILTERS
@@ -345,19 +344,37 @@ export function QuickOpen({ folder, onClose, onOpenFile, onOpenSettings, onSwitc
         data-contents={contents || undefined}
         data-replacing={replacing || undefined}
         onMouseDown={(event) => event.stopPropagation()}
+        onClickCapture={(event) => {
+          // A keyboard-activated exclude button disappears with its row.
+          if (!event.detail && (event.target as Element).closest('.quick-open-action')) replaceRef.current?.focus()
+        }}
+        onKeyDown={(event) => {
+          if (event.defaultPrevented || event.nativeEvent.isComposing) return
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            onClose()
+          } else if (event.key === 'Tab' && replacing) {
+            // Keep focus inside the dialog, with the two text fields next to each other.
+            const controls = event.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled')
+            const ordered: (HTMLElement | null)[] = [queryRef.current, replaceRef.current, ...Array.from(controls)]
+            const index = ordered.indexOf(event.target as HTMLElement)
+            event.preventDefault()
+            ordered[(index + (event.shiftKey ? -1 : 1) + ordered.length) % ordered.length]?.focus()
+          }
+        }}
       >
         {folder && <div className="quick-open-heading">{t('ctx.scope', { folder })}</div>}
         <div className="quick-open-field">
           {contents && (
             <button
               type="button"
-              tabIndex={-1}
               className="find-toggle quick-open-replace-toggle"
               aria-pressed={replacing}
               aria-label={t('find.toggleReplace')}
               title={t('find.toggleReplace')}
-              onMouseDown={(event) => {
-                event.preventDefault()
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                queryRef.current?.focus()
                 setReplacing((now) => !now)
                 setStatus(null)
               }}
@@ -394,17 +411,14 @@ export function QuickOpen({ folder, onClose, onOpenFile, onOpenSettings, onSwitc
               <button
                 key={key}
                 type="button"
-                tabIndex={-1}
                 className={`find-toggle${key === 'wholeWord' ? ' find-toggle-word' : ''}`}
                 aria-pressed={options[key] === true}
                 aria-label={t(label)}
                 title={t(label)}
                 data-toggle={key}
                 // Pressed without taking the keyboard from the search field.
-                onMouseDown={(event) => {
-                  event.preventDefault()
-                  toggle(key)
-                }}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => toggle(key)}
               >
                 {shown}
               </button>
@@ -429,12 +443,13 @@ export function QuickOpen({ folder, onClose, onOpenFile, onOpenSettings, onSwitc
               className="find-text-button quick-open-replace-all"
               disabled={busy || shownMatches.length === 0}
               title={t('replace.allHint', { keys: showKeys(['Shift', 'Mod', 'Enter'], window.stemma.platform) })}
-              onMouseDown={(event) => {
-                event.preventDefault()
-                replaceAll()
-              }}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={replaceAll}
             >
               {t('find.replaceAll')}
+              {shownFiles.length > 0 && (
+                <span> · {t(shownFiles.length === 1 ? 'replace.oneFile' : 'replace.files', { count: String(shownFiles.length) })}</span>
+              )}
             </button>
           </div>
         )}
@@ -445,15 +460,13 @@ export function QuickOpen({ folder, onClose, onOpenFile, onOpenSettings, onSwitc
                 key={name}
                 type="button"
                 role="radio"
-                tabIndex={-1}
+                tabIndex={replacing ? 0 : -1}
                 aria-checked={filter === name}
                 className="quick-open-kind"
                 data-kind={name}
                 // Pressed without taking the keyboard from the search field.
-                onMouseDown={(event) => {
-                  event.preventDefault()
-                  setKind(name)
-                }}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => setKind(name)}
               >
                 {t(`quickOpen.kind.${name}`)}
               </button>
@@ -464,10 +477,9 @@ export function QuickOpen({ folder, onClose, onOpenFile, onOpenSettings, onSwitc
             {onOpenSettings && (
               <button
                 type="button"
-                tabIndex={-1}
                 className="quick-open-exclude-button"
-                onMouseDown={(event) => {
-                  event.preventDefault()
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
                   onClose()
                   onOpenSettings()
                 }}
@@ -490,8 +502,8 @@ export function QuickOpen({ folder, onClose, onOpenFile, onOpenSettings, onSwitc
                     type="button"
                     className="quick-open-exclude-button"
                     disabled={busy}
-                    onMouseDown={(event) => {
-                      event.preventDefault()
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
                       void undo(status.files)
                     }}
                   >
@@ -554,11 +566,8 @@ export function QuickOpen({ folder, onClose, onOpenFile, onOpenSettings, onSwitc
                   }}
                   role="option"
                   aria-selected={index === active}
-                  // Chosen on press, before the input loses focus and closes the box.
-                  onMouseDown={(event) => {
-                    event.preventDefault()
-                    if (event.button !== 2) choose(result)
-                  }}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => choose(result)}
                   onMouseMove={(event) => {
                     setActive(index)
                     if (replacing && result.kind === 'text') peek.hover(event, result.match)
@@ -636,15 +645,19 @@ function IconButton({
   return (
     <button
       type="button"
-      tabIndex={-1}
       className="quick-open-action"
+      onContextMenu={(event) => {
+        // The menu belongs to the search result, outside its action buttons.
+        event.preventDefault()
+        event.stopPropagation()
+      }}
       aria-label={label}
       title={title ?? label}
       disabled={disabled}
-      onMouseDown={(event) => {
-        event.preventDefault()
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={(event) => {
         event.stopPropagation()
-        if (!disabled) onPress()
+        onPress()
       }}
     >
       {children}

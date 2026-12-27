@@ -51,6 +51,7 @@ import { OutlinePanel } from './components/OutlinePanel'
 import { ProblemsPanel, showCurrentFileProblems } from './components/ProblemsPanel'
 import { HistoryDialog } from './components/HistoryDialog'
 import { WordDialog } from './components/WordDialog'
+import { VersionDialog } from './components/VersionDialog'
 import { PdfExportDialog } from './components/PdfExportDialog'
 import { ProblemPagesDialog } from './components/ProblemPagesTable'
 import { isToolFile } from './pdfTools/images'
@@ -1095,7 +1096,7 @@ export function App() {
       {palette !== null && (
         <CommandPalette
           // The menus of another folder are another list.
-          key={workspace?.root ?? ''}
+          key={`palette:${workspace?.root ?? ''}`}
           hasFolder={!!workspace}
           activePath={workspace ? activePath : null}
           initialQuery={palette}
@@ -1126,11 +1127,12 @@ export function App() {
         />
       )}
       {workspace && templating && (
-        <TemplatePicker key={workspace.root} path={templating} onClose={() => setTemplating(null)} />
+        <TemplatePicker key={`templates:${workspace.root}`} path={templating} onClose={() => setTemplating(null)} />
       )}
+      {workspace && <VersionDialog key={`versions:${workspace.root}`} />}
       {workspace && historyOf !== undefined && (
         <HistoryDialog
-          key={workspace.root}
+          key={`history:${workspace.root}`}
           path={historyOf}
           onClose={() => setHistoryOf(undefined)}
           onOpenFile={(path) => workspaceRef.current?.openFile(path)}

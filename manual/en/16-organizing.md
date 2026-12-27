@@ -20,6 +20,7 @@ Cmd/Ctrl+Shift+H (File > Replace in Files…), or the small arrow at the left of
 - Hold Cmd (Ctrl on Windows and Linux) and hover over a result to see that change with up to three lines of the original text on either side. Move into the preview to scroll through long lines. Under Settings > General > Preview links, you can also choose to preview on hover alone or turn previews off.
 - With the mouse over a line (or the line picked with the arrow keys), Replace on its right replaces just that match, and × takes it off the list so that it stays as it is. The two buttons on a file's row do the same for the whole file.
 - Replace All replaces every match still listed. Cmd/Ctrl+Enter replaces the match picked, Cmd/Ctrl+Shift+Enter all of them.
+- Check the file count on Replace All. Tab through the fields, matching options, replacement actions and Undo when available. Press Enter or Space on a button to activate it. A mouse click only commits when you release the primary button on the button you pressed. Right-click the matched text to open the file menu.
 - Afterwards the box says how many were replaced; Undo there puts every file of that replacement back (a file changed since is left alone and named). Files open in an editor are changed there, so Cmd/Ctrl+Z in that file takes the change back too.
 - With the regular expression on, Replace with can use `$1`, `$2` and `$<name>` for what the groups matched, `$&` for the whole match and `$$` for a `$`. Replacing `\\vec\{(\w)\}` with `\mathbf{$1}` turns every `\vec{v}` into `\mathbf{v}`.
 - Matches are found within a line. Notebooks (`.ipynb`) are searched but not replaced in here: open one and change its cells.
@@ -91,3 +92,11 @@ Stemma takes snapshots of changes on save, normally one every 5 minutes. It keep
 - Deleted files can be brought back from the file history too.
 - Only notes (Markdown) have a history unless you pick more under Settings > General > Saving > Keep history of: LaTeX, code, notebooks, drawings, structures (.ket, .mol, .cdxml and so on) and other text files. Files that are not text, such as PDFs, pictures and .cdx files, have none.
 - File history can be turned off there too.
+
+## Save conflicts
+
+- When another program changes a file while you have unsaved edits, Stemma pauses saving. Choose Compare changes to see the file on disk (−) and your edits (+). If you dismiss the message, click Changed on disk in the status bar to bring it back.
+- Save my copy keeps both versions. For example, Motion.md shows the disk version and Motion-2.md opens beside it with your edits. If the name is taken, the number increases.
+- Reload from disk keeps the disk version. To replace it with yours, choose Overwrite… in the comparison and confirm. If the file changes again, review the new version first.
+- If the file moved or disappeared, choose Recreate here or Save my copy. Recreating the file leaves any file that has returned to that location untouched.
+- Before moving unsaved files to the Trash, choose Save and Move to Trash to keep your edits. If a save fails or conflicts, the whole selection stays in place.
