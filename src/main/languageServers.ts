@@ -1,8 +1,9 @@
 import { execFile, spawn } from 'node:child_process'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseAllDocuments } from 'yaml'
 import type { ServerLanguage, ServerStatus } from '../shared/languageServer'
 import { splitArguments } from '../shared/run'
 import { javaCompletions, javaFolder, javaServer } from './javaServer'
@@ -354,6 +355,23 @@ function clangFileOf(uri: string): string | null {
   }
 }
 
+/** Let clangd resolve custom database locations and conditions itself. A
+ * diagnostics-only .clangd still needs the usual standalone compiler flags. */
+function configuresDatabase(file: string): boolean {
+  try {
+    // Don't follow links or read large or special files on the main process.
+    const stat = lstatSync(file, { throwIfNoEntry: false })
+    if (!stat || stat.isDirectory()) return false
+    if (!stat.isFile() || stat.size > 64 * 1024) return true
+    return parseAllDocuments(readFileSync(file, 'utf8')).some((doc) => {
+      const database = doc.getIn(['CompileFlags', 'CompilationDatabase'])
+      return typeof database === 'string' && database !== 'Ancestors' && database !== 'None'
+    })
+  } catch {
+    return true
+  }
+}
+
 /**
  * Whether a folder holding the file says how to compile it, for clangd to read
  * instead. clangd looks in every folder up from the file, past the open
@@ -365,6 +383,7 @@ function hasBuildSetup(path: string): boolean {
     if (['compile_commands.json', 'compile_flags.txt', join('build', 'compile_commands.json')].some((name) => existsSync(join(folder, name)))) {
       return true
     }
+    if (configuresDatabase(join(folder, '.clangd'))) return true
     const parent = dirname(folder)
     if (parent === folder) return false
     folder = parent

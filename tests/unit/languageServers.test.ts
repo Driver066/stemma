@@ -134,6 +134,8 @@ describe('sendToServer', () => {
     await startServer(1, 'cpp', which)
     const child = children.spawned[0] as FakeChild
     expect(child.args).toContain('--query-driver=' + driver(c) + ',' + driver(cpp))
+    // Configuring diagnostics alone doesn't tell clangd how to compile the file.
+    writeFileSync(path.join(root, '.clangd'), 'Diagnostics: { UnusedIncludes: Strict }\n')
     for (const ext of ['c', 'cpp', 'cc', 'cxx', 'hpp', 'h']) {
       const file = path.join(root, 'a.' + ext)
       sendToServer(1, 'cpp', didOpen(file))
@@ -157,6 +159,24 @@ describe('sendToServer', () => {
     runner.locate.mockImplementation(async (name) => name === 'clangd' ? '/bin/clangd' : name)
     await startServer(1, 'cpp', which)
     expect((children.spawned[0] as FakeChild).args.some((a) => a.startsWith('--query-driver='))).toBe(false)
+  })
+
+  it('lets clangd find a compilation database configured above the open folder', async () => {
+    const project = mkdtempSync(path.join(os.tmpdir(), 'stemma-clangd-'))
+    const root = path.join(project, 'src')
+    mkdirSync(root)
+    mkdirSync(path.join(project, 'out'))
+    writeFileSync(path.join(project, 'out', 'compile_commands.json'), '[]')
+    writeFileSync(path.join(project, '.clangd'), 'Diagnostics: { UnusedIncludes: Strict }\n---\nCompileFlags:\n  CompilationDatabase: out\n')
+    const which = host(root)
+    which.settings = { ...DEFAULT_SETTINGS, cppCompiler: path.join(project, 'g++') }
+    runner.locate.mockImplementation(async (name) => name === 'clangd' ? '/bin/clangd' : name)
+    await startServer(1, 'cpp', which)
+    const child = children.spawned[0] as FakeChild
+    for (const file of ['main.cpp', 'util.c', 'header.hpp']) {
+      sendToServer(1, 'cpp', didOpen(path.join(root, file)))
+      expect(written(child)).toMatchObject([{ method: 'textDocument/didOpen' }])
+    }
   })
 
   it('leaves a C file alone when a folder above the open one says how to compile it', async () => {
