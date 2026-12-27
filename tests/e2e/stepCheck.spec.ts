@@ -40,10 +40,17 @@ const NOTE = [
 const panel = () => editor('hw13.md')
 const flagged = () => panel().locator('.cm-math-flagged')
 
-async function openNote(note = NOTE): Promise<void> {
+async function openNote(note: string): Promise<void> {
   await fs.writeFile(path.join(workspace, 'hw13.md'), note)
   await treeItem('hw13.md').click()
   await panel().getByText('last line').click()
+}
+
+async function openCheckedHomework(): Promise<void> {
+  await openNote(NOTE)
+  // Wait for the first full check, including symbolic verification on a cold start.
+  await expect(page.getByRole('button', { name: '2 errors and 1 warning', exact: true })).toBeVisible({ timeout: 10_000 })
+  await expect(flagged()).toHaveCount(3)
 }
 
 /** Hovers over the marked step in the source being shown. */
@@ -55,9 +62,8 @@ async function hoverMark(): Promise<void> {
 }
 
 test('marks the steps that are wrong, and nothing else', async () => {
-  await openNote()
+  await openCheckedHomework()
   // The square that lost its middle term, the step that holds for positive x only, and 2mv.
-  await expect(flagged()).toHaveCount(3)
   await expect(flagged().nth(0)).toContainText('x')
   await expect(flagged().nth(1)).toContainText('b')
   await expect(flagged().nth(2)).toContainText('2mv')
@@ -130,8 +136,7 @@ test('keeps the last counterexample reachable when a formula has several incorre
 })
 
 test('says why a step is wrong, and leaves it alone when told to', async () => {
-  await openNote()
-  await expect(flagged()).toHaveCount(3)
+  await openCheckedHomework()
   // The cursor at the start of the formula shows its source.
   await panel().getByText('Momentum is').click()
   await page.keyboard.press('Home')
@@ -145,8 +150,7 @@ test('says why a step is wrong, and leaves it alone when told to', async () => {
 })
 
 test('writes that a symbol is positive into the problem’s Given callout', async () => {
-  await openNote()
-  await expect(flagged()).toHaveCount(3)
+  await openCheckedHomework()
   await panel().locator('.cm-math-display', { hasText: 'x' }).first().click()
   await hoverMark()
   await expect(page.locator('.cm-tooltip-lint')).toContainText('can fail when x is negative')
