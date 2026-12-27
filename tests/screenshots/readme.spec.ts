@@ -558,13 +558,9 @@ const EXTRA: Record<Locale, Extra> = {
     completionFile: 'code/fit.py',
     balanceFile: 'Combustion.md',
     balanceNote: [
-      '## Balance the equations',
+      'How much oxygen does it take to burn one mole of propane completely?',
       '',
-      'Write the reaction as it comes: Stemma counts the atoms and the charge on each side.',
-      '',
-      'Propane burns in air: $\\ce{C3H8 + O2 -> CO2 + H2O}$',
-      '',
-      'Methane: $\\ce{CH4 + 2O2 -> CO2 + 2H2O}$',
+      '$\\ce{C3H8 + O2 -> CO2 + H2O}$',
       ''
     ].join('\n')
   },
@@ -629,13 +625,9 @@ const EXTRA: Record<Locale, Extra> = {
     completionFile: 'code/fit.py',
     balanceFile: '燃烧.md',
     balanceNote: [
-      '## 配平方程式',
+      '完全燃烧 1 mol 丙烷需要多少氧气？',
       '',
-      '照原样写下反应式：Stemma 会数两边的原子和电荷。',
-      '',
-      '丙烷燃烧：$\\ce{C3H8 + O2 -> CO2 + H2O}$',
-      '',
-      '甲烷燃烧：$\\ce{CH4 + 2O2 -> CO2 + 2H2O}$',
+      '$\\ce{C3H8 + O2 -> CO2 + H2O}$',
       ''
     ].join('\n')
   }
@@ -1108,6 +1100,20 @@ class Recorder {
     return new Recorder(await fs.mkdtemp(path.join(os.tmpdir(), 'stemma-frames-')), clip)
   }
 
+  /** A lint card may open outside the text column. Fit it into the crop for the whole GIF. */
+  async includeDiagnostic(): Promise<void> {
+    const tooltip = page.locator('.cm-tooltip-lint')
+    await expect(tooltip).toBeVisible()
+    const box = (await tooltip.boundingBox())!
+    const clip = this.clip
+    const left = Math.max(0, Math.min(clip.x, box.x - 16))
+    const top = Math.max(0, Math.min(clip.y, box.y - 16))
+    clip.width = Math.min(WIDTH, Math.max(clip.x + clip.width, box.x + box.width + 16)) - left
+    clip.height = Math.min(HEIGHT, Math.max(clip.y + clip.height, box.y + box.height + 16)) - top
+    clip.x = left
+    clip.y = top
+  }
+
   /** One picture, shown for `copies` frames. */
   async frame(copies = 1, wait = 120): Promise<void> {
     await page.waitForTimeout(wait)
@@ -1127,6 +1133,11 @@ class Recorder {
     ])
     await fs.rm(this.frames, { recursive: true, force: true })
   }
+}
+
+async function noteRecorder(file: string, height: number): Promise<Recorder> {
+  const content = (await editor(file).locator('.cm-content').boundingBox())!
+  return Recorder.start({ x: content.x - 32, y: content.y, width: content.width + 64, height })
 }
 
 /** Moves the pointer to (x, y) in `steps` steps, taking a frame after each. */
@@ -1269,42 +1280,39 @@ for (const locale of ['en', 'zh-CN'] as const) {
     })
 
     test('checking', async () => {
-      await start(locale)
-      await openFile(sample.physics, sample.homeworkFile)
-      const panel = editor(homework)
-      await cursorAtEnd(homework)
+      // Keep the whole derivation in view while the LaTeX source expands.
+      const file = locale === 'en' ? 'Projectile range.md' : '抛体射程.md'
+      const range = sample.homework.split('\n')
+        .slice(lineOf(sample.homework, 'y = v_0'), lineOf(sample.homework, '[!tip]') + 2)
+        .join('\n')
+      await start(locale, 'light', {}, [[file, range]])
+      await openFile(file)
+      const panel = editor(file)
+      await cursorAtEnd(file)
       const flagged = panel.locator('.cm-math-flagged')
       await expect(flagged).toHaveCount(1, { timeout: 20_000 })
-      // Into the formula and out again, so that it is in view with the lines around it.
-      const line = lineOf(sample.homework, 'R = v_0')
-      // The empty line after the tip, where no source shows.
-      const tip = lineOf(sample.homework, '[!tip]') + 1
-      await placeCursor(homework, line)
-      await placeCursor(homework, tip)
+      const line = lineOf(range, 'R = v_0')
       await page.mouse.move(2, HEIGHT - 2)
-      const panelBox = (await panel.boundingBox())!
-      const markBox = (await flagged.boundingBox())!
-      const top = Math.max(panelBox.y, markBox.y - 170)
-      const recorder = await Recorder.start({ x: panelBox.x, y: top, width: panelBox.width - 40, height: 400 })
+      const recorder = await noteRecorder(file, 515)
       await recorder.frame(8)
       // The source shows, with the step that is wrong underlined; the pointer on it says why.
-      await placeCursor(homework, line)
+      await placeCursor(file, line)
       await recorder.frame(4)
       const mark = panel.locator('.cm-lintRange-error, .cm-lintRange-warning')
       await expect(mark.first()).toBeVisible()
       await mark.first().hover()
-      await expect(page.locator('.cm-tooltip-lint')).toBeVisible()
+      await recorder.includeDiagnostic()
       await recorder.frame(18)
       // sin θ was meant to be sin 2θ: fixed, the mark goes.
       await page.mouse.move(2, HEIGHT - 2)
-      await placeCursor(homework, line, '\\theta}{g}'.length)
+      await placeCursor(file, line, '\\theta}{g}'.length)
       await recorder.frame(3)
       await page.keyboard.type(' ')
       await recorder.frame(2)
       await page.keyboard.type('2')
       await expect(mark).toHaveCount(0, { timeout: 20_000 })
       await recorder.frame(6)
-      await placeCursor(homework, tip)
+      await placeCursor(file, lineOf(range, '[!tip]') + 1)
       await expect(flagged).toHaveCount(0)
       await recorder.frame(16)
       await recorder.save(locale, 'checking')
@@ -1587,8 +1595,7 @@ for (const locale of ['en', 'zh-CN'] as const) {
       const flagged = panel.locator('.cm-math-flagged')
       await expect(flagged).toHaveCount(1, { timeout: 20_000 })
       await page.mouse.move(2, HEIGHT - 2)
-      const box = (await panel.boundingBox())!
-      const recorder = await Recorder.start({ x: box.x, y: box.y, width: box.width, height: 330 })
+      const recorder = await noteRecorder(extra.balanceFile, 430)
       await recorder.frame(6)
       await placeCursor(extra.balanceFile, lineOf(extra.balanceNote, 'C3H8'), 2)
       await recorder.frame(3)
@@ -1596,7 +1603,7 @@ for (const locale of ['en', 'zh-CN'] as const) {
       await expect(mark).toBeVisible()
       await mark.hover()
       const tooltip = page.locator('.cm-tooltip-lint')
-      await expect(tooltip).toBeVisible()
+      await recorder.includeDiagnostic()
       await recorder.frame(14, 400)
       // A screenshot takes the tooltip away: the pointer goes on the mark again for the button.
       await page.mouse.move(2, HEIGHT - 2)
