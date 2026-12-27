@@ -1041,7 +1041,7 @@ export function App() {
       {palette !== null && (
         <CommandPalette
           // The menus of another folder are another list.
-          key={workspace?.root ?? ''}
+          key={`palette:${workspace?.root ?? ''}`}
           hasFolder={!!workspace}
           activePath={workspace ? activePath : null}
           initialQuery={palette}
@@ -1072,12 +1072,12 @@ export function App() {
         />
       )}
       {workspace && templating && (
-        <TemplatePicker key={workspace.root} path={templating} onClose={() => setTemplating(null)} />
+        <TemplatePicker key={`templates:${workspace.root}`} path={templating} onClose={() => setTemplating(null)} />
       )}
-      {workspace && <VersionDialog key={workspace.root} />}
+      {workspace && <VersionDialog key={`versions:${workspace.root}`} />}
       {workspace && historyOf !== undefined && (
         <HistoryDialog
-          key={workspace.root}
+          key={`history:${workspace.root}`}
           path={historyOf}
           onClose={() => setHistoryOf(undefined)}
           onOpenFile={(path) => workspaceRef.current?.openFile(path)}
