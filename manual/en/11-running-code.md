@@ -108,6 +108,7 @@ Hover cards typeset math in function documentation. Use `$...$` for inline math 
 
 - Python is completed by pyright, which comes with the app: `math.sq` offers `sqrt`, `(` shows the parameters, and resting the mouse on a name shows its documentation. Installed libraries such as numpy are completed too.
 - C and C++ need clangd (on a Mac it comes with the Xcode command line tools: `xcode-select --install`; on Debian or Ubuntu, `sudo apt install clangd`).
+- For standalone files, clangd asks the C or C++ compiler selected in Settings > Run where to find system headers. Changing the compiler refreshes completion. Project build files such as `compile_commands.json` and `compile_flags.txt` take priority. Notebooks use their kernel’s language standard.
 - Suggestions are found by the starts of the words of a name (`ke` finds `kinetic_energy`, `lsp` finds `linspace`); the one picked last after the same letters comes first. The highlighted one's signature and documentation show beside the list. Enter or Tab takes it, even while a newer list is still being worked out.
 - The same servers read the code blocks of a note, the cells of a [notebook](12-notebooks.md) and the scratchpad's code, so library names are completed there too, and a block or cell knows what earlier ones define.
 - Taking a suggestion from a module or header not yet imported also writes its `import` or `#include` at the top (in a note, at the top of the code block). Turn this off under Settings > Editor > Add imports for suggestions.
@@ -126,6 +127,8 @@ In code files and in the code of notes, notebooks and the scratchpad:
 Move the pointer into the card to select and copy text. Press Esc to close it. The definition link can appear a moment after the signature. In a split view, the card stays in the same pane when there is room.
 
 ## Terminals
+
+New terminals look first in the folders of the Python, C and C++ compilers and JDK you selected in Settings > Run. When you switch tools, open a new terminal to use them. Existing terminals keep their environment. The Jupyter console uses the separate C/C++ kernel setting.
 
 Ctrl+\` opens a terminal below, in the open folder; Ctrl+Shift+\` opens another. You can have several, and programs and colors work as in the system's terminal.
 

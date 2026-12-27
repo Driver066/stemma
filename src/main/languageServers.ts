@@ -9,6 +9,8 @@ import { javaCompletions, javaFolder, javaServer } from './javaServer'
 import type { JavaSession } from './javaServer'
 import type { Settings } from '../shared/settings'
 import { environment, findTools, locate } from './runner'
+import { selectedCompilers } from './toolEnvironment'
+import type { SelectedCompilers } from './toolEnvironment'
 
 /**
  * The language servers that know what is in libraries: pyright for Python,
@@ -19,6 +21,7 @@ import { environment, findTools, locate } from './runner'
  */
 
 interface Server {
+  compilers?: SelectedCompilers
   session?: JavaSession
   child: ChildProcessWithoutNullStreams
   /** Bytes read from the server that do not yet make a whole message. */
@@ -43,7 +46,7 @@ interface Group {
   host: ServerHost | null
   /** Counts stops, so that a start that was still looking for its program when servers stopped does not go on. */
   generation: number
-  javaRevision: number
+  revisions: Record<ServerLanguage, number>
 }
 
 const groups = new Map<number, Group>()
@@ -51,7 +54,7 @@ const groups = new Map<number, Group>()
 function groupOf(owner: number): Group {
   let group = groups.get(owner)
   if (!group) {
-    group = { servers: new Map(), host: null, generation: 0, javaRevision: 0 }
+    group = { servers: new Map(), host: null, generation: 0, revisions: { java: 0, python: 0, cpp: 0 } }
     groups.set(owner, group)
   }
   return group
@@ -61,7 +64,7 @@ function groupOf(owner: number): Group {
 async function command(
   language: ServerLanguage,
   host: ServerHost | null = null
-): Promise<{ file: string; args: string[]; env: NodeJS.ProcessEnv; session?: JavaSession } | { missing: string }> {
+): Promise<{ file: string; args: string[]; env: NodeJS.ProcessEnv; session?: JavaSession; compilers?: SelectedCompilers } | { missing: string }> {
   const env = await environment()
   if (language === 'java') return host ? javaServer(host.settings, env, true) : { missing: 'Eclipse JDT LS' }
   if (language === 'python') {
@@ -71,12 +74,22 @@ async function command(
   }
   const found = (await locate('clangd', env.PATH ?? '')) ?? (await xcrunClangd())
   if (!found) return { missing: 'clangd' }
-  return {
-    file: found,
-    // A suggestion adds the #include it needs when the settings say so; calls leave their arguments to be typed.
-    args: [`--header-insertion=${host?.settings.autoImport === false ? 'never' : 'iwyu'}`, '--function-arg-placeholders=0', '--log=error'],
-    env
+  const compilers = host ? await selectedCompilers(host.settings, env.PATH ?? '') : undefined
+  const args = [
+    `--header-insertion=${host?.settings.autoImport === false ? 'never' : 'iwyu'}`,
+    '--function-arg-placeholders=0',
+    '--log=error'
+  ]
+  if (compilers) {
+    // clangd runs matching drivers to learn the target and system headers. Only
+    // allow literal, user-selected paths, never a glob or a workspace command.
+    const drivers = new Set<string>()
+    for (const file of [compilers.c, compilers.cpp]) {
+      if (file && !/[,?*{}\[\]]/.test(file)) drivers.add(driverPath(file))
+    }
+    if (drivers.size) args.push('--query-driver=' + [...drivers].join(','))
   }
+  return { file: found, args, env, compilers }
 }
 
 /** On a Mac, clangd comes with the developer tools without being on the PATH. */
@@ -112,9 +125,9 @@ export async function startServer(owner: number, language: ServerLanguage, next:
   const { servers } = group
   if (servers.has(language)) return { available: true }
   const started = group.generation
-  const revision = group.javaRevision
+  const revision = group.revisions[language]
   const how = await command(language, next)
-  const stale = started !== group.generation || (language === 'java' && revision !== group.javaRevision)
+  const stale = started !== group.generation || revision !== group.revisions[language]
   if (!('missing' in how) && (stale || servers.has(language))) how.session?.dispose()
   if (stale) throw new Error('The language servers were stopped while this one started.')
   if ('missing' in how) return { available: false, missing: how.missing }
@@ -122,7 +135,7 @@ export async function startServer(owner: number, language: ServerLanguage, next:
 
   const child = spawn(how.file, how.args, { cwd: next.root, env: how.env, stdio: 'pipe' })
   if (how.session) child.once('close', how.session.dispose)
-  const server: Server = { child, session: how.session, pending: Buffer.alloc(0) }
+  const server: Server = { child, session: how.session, compilers: how.compilers, pending: Buffer.alloc(0) }
   servers.set(language, server)
   child.stdout.on('data', (chunk: Buffer) => receive(group, language, server, chunk))
   child.stderr.on('data', () => undefined)
@@ -292,13 +305,12 @@ export function sendToServer(owner: number, language: ServerLanguage, body: stri
   if (language === 'cpp' && host && message.method === 'textDocument/didOpen') {
     const uri = message.params?.textDocument?.uri
     const path = typeof uri === 'string' ? clangFileOf(uri) : null
-    const notebook = path ? notebookCommand(path) : null
-    if (path && (notebook || (/\.c$/i.test(path) && !hasBuildSetup(path)))) {
-      // The fallback flags are C++ ones, which clangd refuses for a C file: it is read with the C settings instead.
+    const compile = path ? notebookCommand(path) ?? sourceCommand(path, host.settings, server.compilers) : null
+    if (path && compile) {
       write(server, {
         jsonrpc: '2.0',
         method: 'workspace/didChangeConfiguration',
-        params: { settings: { compilationDatabaseChanges: { [path]: notebook ?? cCommand(path, host.settings.cFlags) } } }
+        params: { settings: { compilationDatabaseChanges: { [path]: compile } } }
       })
     }
   }
@@ -334,7 +346,7 @@ export function notebookCommand(path: string) {
 
 /** The path of a C or C++ source file, from its address; null for anything else. */
 function clangFileOf(uri: string): string | null {
-  if (!uri.startsWith('file:') || !/\.(c|cpp)$/i.test(uri)) return null
+  if (!uri.startsWith('file:') || !/\.(c|cc|cpp|cxx|h|hh|hpp|hxx)$/i.test(uri)) return null
   try {
     return fileURLToPath(uri)
   } catch {
@@ -359,9 +371,26 @@ function hasBuildSetup(path: string): boolean {
   }
 }
 
-/** How clangd should read a C file that has no build setup: as C, with the options C runs use. */
-export function cCommand(path: string, flags: string): { workingDirectory: string; compilationCommand: string[] } {
-  return { workingDirectory: dirname(path), compilationCommand: ['clang', '-xc', ...fallbackFlags(flags, '-std=c17'), path] }
+/** Use the same spelling for the driver's command and clangd's list of trusted paths. */
+function driverPath(file: string): string {
+  return process.platform === 'win32' ? file.replaceAll('\\', '/') : file
+}
+
+function sourceCommand(file: string, settings: Settings, compilers?: SelectedCompilers) {
+  const c = /\.c$/i.test(file)
+  // An explicit project build takes precedence. Without a selected C++
+  // compiler, clangd already uses the C++ fallback flags from initialize.
+  if (c) return hasBuildSetup(file) ? null : cCommand(file, settings.cFlags, compilers?.c ?? 'clang')
+  if (!compilers?.cpp || hasBuildSetup(file)) return null
+  return {
+    workingDirectory: dirname(file),
+    compilationCommand: [driverPath(compilers.cpp), '-xc++', ...fallbackFlags(settings.cppFlags), file]
+  }
+}
+
+/** C files need a C standard even when no compiler has been chosen. */
+export function cCommand(path: string, flags: string, compiler = 'clang') {
+  return { workingDirectory: dirname(path), compilationCommand: [driverPath(compiler), '-xc', ...fallbackFlags(flags, '-std=c17'), path] }
 }
 
 /** Options that take what follows as their value when it is not joined to them. */
@@ -406,8 +435,8 @@ export function forgetServers(owner: number): void {
  */
 export function stopServer(language: ServerLanguage): void {
   for (const group of groups.values()) {
-    if (language === 'java') group.javaRevision++
-    if (language === 'java' && !group.servers.has(language)) group.host?.exited(language, false)
+    group.revisions[language]++
+    if (!group.servers.has(language)) group.host?.exited(language, false)
     else endServer(group, language)
   }
 }

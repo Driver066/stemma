@@ -7,7 +7,7 @@ import { PassThrough } from 'node:stream'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 
-const runner = vi.hoisted(() => ({ locate: vi.fn<() => Promise<string | null>>() }))
+const runner = vi.hoisted(() => ({ locate: vi.fn<(command: string) => Promise<string | null>>() }))
 const children = vi.hoisted(() => ({ spawned: [] as unknown[] }))
 
 vi.mock('../../src/main/runner', () => ({
@@ -18,8 +18,9 @@ vi.mock('../../src/main/runner', () => ({
 
 vi.mock('node:child_process', async (original) => ({
   ...(await original<typeof import('node:child_process')>()),
-  spawn: () => {
+  spawn: (_file: string, args: string[]) => {
     const child = Object.assign(new EventEmitter(), {
+      args,
       stdin: new PassThrough(),
       stdout: new PassThrough(),
       stderr: new PassThrough(),
@@ -32,7 +33,7 @@ vi.mock('node:child_process', async (original) => ({
 
 const { cCommand, notebookCommand, fallbackFlags, sendToServer, startServer, stopServer, stopServers } = await import('../../src/main/languageServers')
 
-type FakeChild = EventEmitter & { stdin: PassThrough; kill: ReturnType<typeof vi.fn> }
+type FakeChild = EventEmitter & { args: string[]; stdin: PassThrough; kill: ReturnType<typeof vi.fn> }
 
 function host(root = '/work'): { root: string; settings: typeof DEFAULT_SETTINGS; send: () => void; exited: ReturnType<typeof vi.fn<(language: string, crashed: boolean) => void>> } {
   return { root, settings: DEFAULT_SETTINGS, send: () => undefined, exited: vi.fn<(language: string, crashed: boolean) => void>() }
@@ -122,6 +123,42 @@ describe('sendToServer', () => {
     ])
   })
 
+  it('uses only the selected drivers for loose files and keeps project and notebook commands', async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'stemma-clangd-'))
+    const c = path.join(root, 'C tools', 'gcc')
+    const cpp = path.join(root, 'C++ tools', 'g++')
+    const driver = (p: string) => p.split(path.sep).join('/')
+    const which = host(root)
+    which.settings = { ...DEFAULT_SETTINGS, cCompiler: c, cppCompiler: cpp, cppFlags: '-std=c++20 -O2 -I inc' }
+    runner.locate.mockImplementation(async (name) => name === 'clangd' ? '/bin/clangd' : name)
+    await startServer(1, 'cpp', which)
+    const child = children.spawned[0] as FakeChild
+    expect(child.args).toContain('--query-driver=' + driver(c) + ',' + driver(cpp))
+    for (const ext of ['c', 'cpp', 'cc', 'cxx', 'hpp', 'h']) {
+      const file = path.join(root, 'a.' + ext)
+      sendToServer(1, 'cpp', didOpen(file))
+      const [change, open] = written(child)
+      const command = ext === 'c' ? [driver(c), '-xc', '-std=c17', file] : [driver(cpp), '-xc++', '-std=c++20', '-I', 'inc', file]
+      expect(change).toMatchObject({ params: { settings: { compilationDatabaseChanges: { [file]: { compilationCommand: command } } } } })
+      expect(open).toMatchObject({ method: 'textDocument/didOpen' })
+    }
+    const book = path.join(root, 'a.ipynb.stemma.xcpp17.cpp')
+    sendToServer(1, 'cpp', didOpen(book))
+    expect(written(child)[0]).toMatchObject({ params: { settings: { compilationDatabaseChanges: { [book]: notebookCommand(book) } } } })
+    mkdirSync(path.join(root, 'build'))
+    writeFileSync(path.join(root, 'build', 'compile_commands.json'), '[]')
+    sendToServer(1, 'cpp', didOpen(path.join(root, 'a.cpp')))
+    expect(written(child)).toMatchObject([{ method: 'textDocument/didOpen' }])
+  })
+
+  it('never treats a compiler path as a comma-separated list or a driver glob', async () => {
+    const which = host()
+    which.settings = { ...DEFAULT_SETTINGS, cppCompiler: '/opt/*/g++', cCompiler: '/opt/one,two/gcc' }
+    runner.locate.mockImplementation(async (name) => name === 'clangd' ? '/bin/clangd' : name)
+    await startServer(1, 'cpp', which)
+    expect((children.spawned[0] as FakeChild).args.some((a) => a.startsWith('--query-driver='))).toBe(false)
+  })
+
   it('leaves a C file alone when a folder above the open one says how to compile it', async () => {
     runner.locate.mockResolvedValue('/usr/bin/clangd')
     const project = mkdtempSync(path.join(os.tmpdir(), 'stemma-clangd-'))
@@ -147,6 +184,17 @@ describe('startServer', () => {
     const starting = startServer(1, 'cpp', host())
     await vi.waitFor(() => expect(runner.locate).toHaveBeenCalled())
     stopServers()
+    found('/usr/bin/clangd')
+    await expect(starting).rejects.toThrow()
+    expect(children.spawned).toHaveLength(0)
+  })
+
+  it('discards an in-flight clangd start when the compiler changes', async () => {
+    let found: (path: string) => void = () => undefined
+    runner.locate.mockReturnValue(new Promise((resolve) => (found = resolve)))
+    const starting = startServer(1, 'cpp', host())
+    await vi.waitFor(() => expect(runner.locate).toHaveBeenCalled())
+    stopServer('cpp')
     found('/usr/bin/clangd')
     await expect(starting).rejects.toThrow()
     expect(children.spawned).toHaveLength(0)

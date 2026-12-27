@@ -74,6 +74,33 @@ test('opens a shell in the open folder that runs commands and programs', async (
   await expect(screen()).toContainText('hi Ada', { timeout: 10000 })
 })
 
+test('a new shell uses the selected interpreter and compiler directories without changing an existing shell', async () => {
+  test.setTimeout(60_000)
+  const configure = async (name: string) => {
+    const root = path.join(workspace, name)
+    const scripts = path.join(root, windows ? 'Scripts' : 'bin')
+    await fs.mkdir(scripts, { recursive: true })
+    await fs.writeFile(path.join(root, 'pyvenv.cfg'), 'home = /base')
+    const pythonPath = path.join(scripts, windows ? 'python.exe' : 'python3')
+    const cppCompiler = path.join(scripts, windows ? 'g++.exe' : 'g++')
+    for (const file of [pythonPath, cppCompiler]) await fs.writeFile(file, '', { mode: 0o755 })
+    await page.evaluate((tools) => window.stemma.settings.update(tools), { pythonPath, cppCompiler })
+  }
+  await configure('first env')
+  await menu('toggle-terminal')
+  await expect(terminalTabs()).toHaveCount(1)
+  const report = windows
+    ? '"env=$(Split-Path -Leaf $env:VIRTUAL_ENV),cc=$(Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent $env:CXX)))"'
+    : 'echo "env=${VIRTUAL_ENV##*/},cc=$(basename "$(dirname "$(dirname "$CXX")")")"'
+  await configure('second env')
+  await command(report)
+  await expect(screen()).toContainText('env=first env,cc=first env', { timeout: 15_000 })
+  await panel().getByRole('button', { name: 'New Terminal' }).click()
+  await expect(terminalTabs()).toHaveCount(2)
+  await command(report)
+  await expect(screen()).toContainText('env=second env,cc=second env', { timeout: 15_000 })
+})
+
 test('backspacing over Chinese input clears both columns before typing the age', async () => {
   test.skip(windows, 'Unix terminal line discipline')
   await fs.copyFile('sandbox/zh-CN/08 运行代码/greet.py', path.join(workspace, 'greet.py'))

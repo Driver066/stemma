@@ -74,6 +74,7 @@ import {
   writeTerminal
 } from './terminal'
 import { findJdk } from './jdk'
+import { terminalEnvironment } from './toolEnvironment'
 import { installJavaServer, setJavaCache } from './javaServer'
 import { findServer, forgetServers, sendToServer, startServer, stopServer, stopServers } from './languageServers'
 import type { ServerStatus } from '../shared/languageServer'
@@ -261,7 +262,8 @@ async function changeSettings(change: unknown): Promise<Settings> {
     void selectDocsJdk().then(() => sendToAll(IPC.docsEvent, { id: 'java', kind: 'done' }))
   }
   if (stored.pythonPath !== before.pythonPath) stopServer('python')
-  if (stored.cppFlags !== before.cppFlags || stored.cFlags !== before.cFlags) stopServer('cpp')
+  if (stored.cppCompiler !== before.cppCompiler || stored.cCompiler !== before.cCompiler ||
+      stored.cppFlags !== before.cppFlags || stored.cFlags !== before.cFlags) stopServer('cpp')
   if (stored.autoImport !== before.autoImport) stopServers()
   browserSettingsChanged(before, stored)
   for (const window of BrowserWindow.getAllWindows()) {
@@ -1480,7 +1482,11 @@ function registerIpc(): void {
       }
       prompt = { ...runtime, kernel: spec.name, label: spec.display }
     }
+    // The Jupyter console already has a separate kernel environment.
+    const env = prompt ? undefined : await terminalEnvironment(settings, process.env)
+    if (event.sender.isDestroyed() || rootOf(event.sender) !== root) throw new Error('Workspace changed.')
     return createTerminal({
+      env,
       console: prompt,
       jshell: jdk ? { jdk, classpath: settings.javaClasspath.trim() } : undefined,
       cwd,
