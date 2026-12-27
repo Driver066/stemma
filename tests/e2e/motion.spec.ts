@@ -172,7 +172,10 @@ test('lights up a result as it is written, and a step as it is put right', async
 })
 
 test('only moves a note corner after a pause, and rests during composition and selection', async () => {
-  await page.evaluate(() => window.stemma.settings.update({ motion: 'off', colorTheme: 'christmas' }))
+  // Isolate the corner's own repeat delay. The rotation across surfaces is tested separately.
+  await page.evaluate(() => window.stemma.settings.update({
+    motion: 'off', colorTheme: 'christmas', sidebarMotion: false, noteFooterMotion: false
+  }))
   await openNote('still.md', 'First line')
   const note = editor('still.md')
   const corner = note.locator('.cm-title-corner')
@@ -258,4 +261,74 @@ test('animates every title illustration in both looks without moving the title',
     }
   }
   expect(await readFile('Vibration.md')).toBe('A pendulum')
+})
+
+test('takes turns between the visible sidebar and endpiece in every light and dark palette', async () => {
+  test.setTimeout(180_000)
+  await page.evaluate(() => window.stemma.settings.update({ motion: 'off', noteCornerMotion: false }))
+  await openNote('still.md', 'First line')
+  const note = editor('still.md')
+  const side = page.locator('.file-tree > .sidebar-landscape')
+  const footer = note.locator('.cm-endpiece')
+  await expect(side).toBeVisible()
+  await expect(footer).toBeVisible()
+  const layout = () => note.locator('.editor-host .cm-scroller').evaluate(el => [el.scrollWidth, el.scrollHeight, el.scrollTop])
+  const playing = () => page.locator('[data-playing]').evaluateAll(elements => elements.map(el => el.className))
+  const frame = () => page.locator('[data-playing]').evaluateAll(elements => elements[0]?.shadowRoot?.querySelector('svg')?.outerHTML)
+  const start = Date.now()
+  await page.clock.install({ time: start })
+  await page.clock.pauseAt(start + 5000)
+  for (const colorTheme of COLOR_THEMES) {
+    for (const theme of ['light', 'dark'] as const) {
+      const label = colorTheme + ' ' + theme
+      await page.evaluate(settings => window.stemma.settings.update(settings), { colorTheme, theme, motion: 'full' as const })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      await expect(page.locator('html')).toHaveAttribute('data-color-theme', colorTheme)
+      await expect(page.locator('html')).toHaveAttribute('data-motion', 'full')
+      const before = await layout()
+      await page.clock.fastForward(4100)
+      for (const name of ['sidebar-landscape', 'cm-endpiece']) {
+        expect(await playing(), label).toEqual([name])
+        const first = await frame()
+        await page.clock.fastForward(1230)
+        const mid = await frame()
+        expect(mid, label).toBeTruthy()
+        expect(mid, label).not.toEqual(first)
+        expect(mid, label).not.toMatch(/NaN|undefined|Infinity/)
+        expect(await layout(), label).toEqual(before)
+        await page.clock.fastForward(6000)
+        expect(await playing(), label).toEqual([])
+        if (name === 'sidebar-landscape') {
+          await page.clock.fastForward(17500)
+          expect(await playing(), label).toEqual([])
+          await page.clock.fastForward(600)
+        }
+      }
+    }
+  }
+
+  // With all three visible the title comes first. Interact with the note
+  // during a breath, then leave only the endpiece enabled.
+  await page.evaluate(() => window.stemma.settings.update({ colorTheme: 'catppuccin', theme: 'light', noteCornerMotion: true }))
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.clock.fastForward(4100)
+  expect(await playing()).toEqual(['cm-title-corner'])
+  await page.clock.fastForward(3200)
+  await page.clock.fastForward(18100)
+  expect(await playing()).toEqual(['sidebar-landscape'])
+  await note.locator('.editor-host .cm-scroller').dispatchEvent('scroll')
+  await page.clock.fastForward(200)
+  expect(await playing()).toEqual([])
+  await page.evaluate(() => window.stemma.settings.update({ noteCorner: false, sidebarMotion: false }))
+  await expect(page.locator('html')).toHaveAttribute('data-note-corner', 'false')
+  await page.clock.fastForward(4100)
+  expect(await playing()).toEqual(['cm-endpiece'])
+  await page.evaluate(() => window.stemma.settings.update({ motion: 'reduced' }))
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced')
+  expect(await playing()).toEqual([])
+  await page.clock.fastForward(40000)
+  expect(await playing()).toEqual([])
+  await expect(side).toBeVisible()
+  await expect(footer).toBeVisible()
+  expect(await readFile('still.md')).toBe('First line')
 })

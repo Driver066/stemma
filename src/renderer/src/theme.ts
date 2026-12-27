@@ -3,6 +3,7 @@ import { illustrationCss } from './illustrations/theme'
 import { createChannel } from './events'
 import { getSettings, subscribeSettings, updateSettings } from './settings'
 import type { ColorTheme, Look } from '../../shared/colorThemes'
+import { THEME_DECORATIONS } from '../../shared/settings'
 import { textColorCss } from '../../shared/textColors'
 import { colorThemeCss, lookColors, themesByLook } from '../../shared/colorThemes'
 import { DEFAULT_MONO_STACK, DEFAULT_PROSE_STACK, fontStacks } from '../../shared/fonts'
@@ -24,6 +25,11 @@ export function previewColorTheme(id: ColorTheme | null): void {
   if (preview === id) return
   preview = id
   previewChange.publish()
+}
+
+/** The temporary preview takes precedence over the saved palette, including during motion. */
+export function activeColorTheme(look: Look): ColorTheme {
+  return preview ?? themesByLook(getSettings())[look]
 }
 
 /** A shared palette goes to both looks. Picking for one leaves the other alone. */
@@ -94,7 +100,13 @@ function mark(): void {
   if (!illustrations.isConnected || switching) {
     illustrations.textContent = illustrationCss(themes[look], look)
   }
-  const { focusMode, sidebarIllustration, noteFooter } = getSettings()
+  const settings = getSettings()
+  const { focusMode, sidebarIllustration, noteFooter, noteCorner } = settings
+  for (const key of THEME_DECORATIONS) {
+    if (root[key] !== String(settings[key])) root[key] = String(settings[key])
+  }
+  const corner = String(noteCorner && !focusMode)
+  if (root.noteCorner !== corner) root.noteCorner = corner
   const sidebar = String(sidebarIllustration && !focusMode)
   const footer = String(noteFooter && !focusMode)
   if (root.sidebarIllustration !== sidebar) root.sidebarIllustration = sidebar
@@ -108,7 +120,7 @@ function mark(): void {
   // The fonts chosen in the settings, over the theme's.
   const theme = lookColors(themes, look)
   // Whether notes have a pattern behind them in this look (styles.css).
-  const pattern = String(Boolean(theme['note-pattern']))
+  const pattern = String(settings.themePaper && Boolean(theme['note-pattern']))
   if (root.notePattern !== pattern) root.notePattern = pattern
   const { fonts, wenkaiBoldStroke } = getSettings()
   const stacks = fontStacks(fonts, theme['font-prose'] ?? DEFAULT_PROSE_STACK, theme['font-mono'] ?? DEFAULT_MONO_STACK)
