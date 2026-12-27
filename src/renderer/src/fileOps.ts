@@ -1,9 +1,11 @@
 import type { EntryKind } from '../../shared/api'
-import { baseName, isValidName, joinPath, parentDir } from '../../shared/paths'
+import { baseName, isSameOrInside, isValidName, joinPath, parentDir } from '../../shared/paths'
 import type { RevealTarget } from './editor/registry'
 import {
   discardDocumentsUnder,
   flushDocumentsUnder,
+  flushViewersUnder,
+  unsavedEditors,
   moveDocuments,
   pauseDocumentsUnder,
   syncDocuments
@@ -224,25 +226,55 @@ export function copyPaths(paths: string[], absolute: boolean): void {
   )
 }
 
+let trashPending = false
+
 /** Ask once for the selection. Only discard edits for entries actually trashed. */
 export async function trashPaths(paths: string[]): Promise<void> {
-  // A save in progress could write a file back after deletion.
-  const resume = await Promise.all(paths.map(pauseDocumentsUnder))
+  if (trashPending || !paths.length) return
+  trashPending = true
+  const root = workspaceRoot
+  const edited = () => unsavedEditors().filter((doc) => paths.some((entry) => isSameOrInside(doc.path, entry)))
+  let resume: (() => void)[] = []
   const trashed = new Set<string>()
   try {
-    const result = await window.stemma.fs.trash(paths)
+    // Stop delayed autosaves while asking. A save already underway can still finish.
+    resume = await Promise.all(paths.map(pauseDocumentsUnder))
+    const before = new Map(edited().map((doc) => [doc, doc.saver.editCount]))
+    if (root !== workspaceRoot) return
+    const choice = await window.stemma.fs.confirmTrash(paths, [...before.keys()].map((doc) => doc.path))
+    if (!choice || root !== workspaceRoot) return
+    if (choice.save && before.size) {
+      resume.forEach((start) => start())
+      await Promise.all(paths.map(flushDocumentsUnder))
+      if (root !== workspaceRoot) return
+      resume = await Promise.all(paths.map(pauseDocumentsUnder))
+    }
+    const failed = await flushViewersUnder(paths)
+    if (root !== workspaceRoot) return
+    // A notebook may have received new output while the confirmation was open.
+    for (const doc of edited()) {
+      if (choice.save || before.get(doc) !== doc.saver.editCount) failed.push(doc.path)
+    }
+    if (failed.length) {
+      notices.publish(t('dialog.trash.failed', { files: failed.join(', ') }))
+      return
+    }
+    const result = await window.stemma.fs.trash(choice.token)
+    if (root !== workspaceRoot) return
     for (const path of result.trashed) trashed.add(path)
     if (result.error) notices.publish(result.error)
   } catch (error) {
     notices.publish(describeError(error))
+  } finally {
+    paths.forEach((path, index) => {
+      if (!trashed.has(path)) {
+        resume[index]?.()
+        return
+      }
+      discardDocumentsUnder(path)
+      tabs()?.closePath(path)
+    })
+    trashPending = false
+    if (trashed.size > 0) diskChanges.publish([...trashed])
   }
-  paths.forEach((path, index) => {
-    if (!trashed.has(path)) {
-      resume[index]()
-      return
-    }
-    discardDocumentsUnder(path)
-    tabs()?.closePath(path)
-  })
-  if (trashed.size > 0) diskChanges.publish([...trashed])
 }

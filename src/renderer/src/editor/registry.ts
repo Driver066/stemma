@@ -391,14 +391,24 @@ async function flush(targets: OpenDocument[]): Promise<string[]> {
  * Other things that keep changes to save, such as the marks on an open PDF.
  * Each saves what it has and resolves to the paths still not saved.
  */
-const otherSavers = new Set<() => Promise<string[]>>()
+const otherSavers = new Map<() => Promise<string[]>, (() => string) | undefined>()
 
 /** Has `flushAllDocuments` save with `saver` too, until the returned function is called. */
-export function addSaver(saver: () => Promise<string[]>): () => void {
-  otherSavers.add(saver)
+export function addSaver(saver: () => Promise<string[]>, path?: () => string): () => void {
+  otherSavers.set(saver, path)
   return () => {
     otherSavers.delete(saver)
   }
+}
+
+/** Flush only the selected auto-saving viewers, never unrelated drafts or files. */
+export async function flushViewersUnder(paths: string[]): Promise<string[]> {
+  const pending = [...otherSavers].flatMap(([save, path]) => {
+    if (!path) return []
+    const file = path()
+    return paths.some((entry) => isSameOrInside(file, entry)) ? [save().catch(() => [file])] : []
+  })
+  return (await Promise.all(pending)).flat()
 }
 
 /**
@@ -409,7 +419,7 @@ export function addSaver(saver: () => Promise<string[]>): () => void {
 export async function flushAllDocuments(except: ReadonlySet<string> = new Set()): Promise<string[]> {
   const [own, others] = await Promise.all([
     flush([...documents.keys()].filter((document) => !document.follower && !except.has(document.path))),
-    Promise.all([...otherSavers].map((saver) => saver().catch(() => [] as string[])))
+    Promise.all([...otherSavers.keys()].map((saver) => saver().catch(() => [] as string[])))
   ])
   return [...own, ...others.flat()]
 }
@@ -425,7 +435,7 @@ export async function saveFile(path: string): Promise<boolean> {
     await document.saver.flush()
     return !document.saver.isDirty
   }
-  const others = await Promise.all([...otherSavers].map((saver) => saver().catch(() => [path])))
+  const others = await Promise.all([...otherSavers.keys()].map((saver) => saver().catch(() => [path])))
   return !others.flat().includes(path)
 }
 

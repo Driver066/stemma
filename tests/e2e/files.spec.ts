@@ -463,3 +463,62 @@ test('opens a range in tabs and confirms trash once, keeping failed files open',
   expect(await app.evaluate(() => (globalThis as { prompts?: string[] }).prompts))
     .toEqual(['Move 2 items to the Trash?'])
 })
+
+test('trash collects edits under a folder, cancels safely and saves before moving', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ autoSave: false }))
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  const panel = editor('notes/hw1.md')
+  await panel.locator('.cm-line').first().click()
+  await page.keyboard.press(modifier + '+End')
+  await page.keyboard.type('last line')
+  await expect(panel).toHaveAttribute('data-save-state', 'dirty')
+  const ask = async (answer: number) => {
+    await app.evaluate(({ dialog, shell }, response) => {
+      const state = globalThis as { prompt?: unknown; moved?: string }
+      delete state.prompt
+      dialog.showMessageBox = (async (_owner: unknown, options: unknown) => {
+        state.prompt = options
+        return { response, checkboxChecked: false }
+      }) as never
+      shell.trashItem = async (target) => { state.moved = target }
+    }, answer)
+    await chooseFromNextMenu('Move to Trash')
+    await treeItem('notes').click({ button: 'right' })
+    await expect.poll(() => app.evaluate(() => (globalThis as { prompt?: unknown }).prompt)).toMatchObject({
+      defaultId: 0,
+      buttons: ['Cancel', 'Save and Move to Trash', 'Discard Changes and Move to Trash'],
+      detail: expect.stringContaining('notes/hw1.md')
+    })
+  }
+  await ask(0)
+  await expect(panel).toHaveAttribute('data-save-state', 'dirty')
+  await expect(panel.locator('.cm-content')).toContainText('last line')
+  expect(await readFile('notes/hw1.md')).not.toContain('last line')
+  await ask(1)
+  await expect(panel).toHaveCount(0)
+  expect(await readFile('notes/hw1.md')).toContain('last line')
+  expect(await app.evaluate(() => (globalThis as { moved?: string }).moved)).toBe(path.join(await fs.realpath(workspace), 'notes'))
+})
+
+test('trash stops at a save conflict and keeps edits unless explicitly discarded', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ autoSave: false }))
+  await treeItem('README.md').click()
+  const panel = editor('README.md')
+  await panel.locator('.cm-line').first().click()
+  await page.keyboard.type('my edit')
+  await fs.writeFile(path.join(workspace, 'README.md'), 'external edit')
+  await app.evaluate(({ dialog, shell }) => {
+    const state = globalThis as { moved?: boolean }
+    let response = 1
+    dialog.showMessageBox = (async () => ({ response: response++, checkboxChecked: false })) as never
+    shell.trashItem = async () => { state.moved = true }
+  })
+  await treeItem('README.md').press('Delete')
+  await expect(panel).toHaveAttribute('data-save-state', 'conflict')
+  await expect(page.locator('.app-notice')).toContainText('Nothing moved')
+  expect(await app.evaluate(() => (globalThis as { moved?: boolean }).moved)).toBeUndefined()
+  await treeItem('README.md').press('Delete')
+  await expect(panel).toHaveCount(0)
+  expect(await readFile('README.md')).toBe('external edit')
+})

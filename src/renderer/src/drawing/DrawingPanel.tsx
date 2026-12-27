@@ -165,7 +165,7 @@ export function DrawingPanel({ params, api }: Props) {
       // Tried again if a save before failed, which may work now.
       if (dirty.current) await save()
       return failed.current ? [pathNow()] : []
-    })
+    }, pathNow)
     return () => {
       removeSaver()
       // What is not saved yet is saved when the tab closes.

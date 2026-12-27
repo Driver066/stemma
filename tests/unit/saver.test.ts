@@ -98,7 +98,7 @@ describe('DocumentSaver', () => {
     expect(saver.currentState).toBe('conflict')
   })
 
-  it('overwrites without a time check when the user keeps their version', async () => {
+  it('overwrites only the external version the user reviewed', async () => {
     const results: WriteResult[] = [
       { ok: false, reason: 'conflict', mtimeMs: 999 },
       { ok: true, mtimeMs: 1000 }
@@ -107,11 +107,28 @@ describe('DocumentSaver', () => {
 
     edit('mine')
     await saver.flush()
-    await saver.overwrite()
+    await saver.overwrite(999)
 
-    expect(writeSpy).toHaveBeenLastCalledWith('mine', undefined)
+    expect(writeSpy).toHaveBeenLastCalledWith('mine', 999)
     expect(saver.currentState).toBe('saved')
     expect(saver.isDirty).toBe(false)
+  })
+
+  it('keeps the conflict actionable when a reviewed overwrite fails', async () => {
+    let attempt = 0
+    const { saver, edit } = setup(async () => {
+      attempt++
+      if (attempt === 1) return { ok: false, reason: 'conflict', mtimeMs: 999 }
+      if (attempt === 2) throw new Error('disk full')
+      return { ok: true, mtimeMs: 1001 }
+    })
+    edit('new draft')
+    await saver.flush()
+    await expect(saver.overwrite(999)).rejects.toThrow('disk full')
+    expect(saver.currentState).toBe('conflict')
+    expect(saver.isDirty).toBe(true)
+    await saver.overwrite(999)
+    expect(saver.currentState).toBe('saved')
   })
 
   it('is clean after a reload from disk and saves against the new time', async () => {

@@ -22,3 +22,5 @@ Open [[Export practice]] and choose File > Export to LaTeX: a `.tex` of the same
 
 - Export profiles are edited under Settings > LaTeX: the class, the preamble, the engine, the command for each level of heading, how display math, code blocks and plots are written (a picture beside the `.tex` or TikZ), and the environment each kind of callout becomes.
 - Two come with the app: an English article, and a Chinese one with ctex and XeLaTeX. A note with Chinese text in it switches to the Chinese one when the profile chosen cannot set Chinese.
+
+Exporting again updates an unchanged export. If you edited it, compare changes and save the new export separately to keep the old manuscript and its plots. With unsaved edits, save a new file or cancel to review your work.

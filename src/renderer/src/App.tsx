@@ -51,6 +51,7 @@ import { OutlinePanel } from './components/OutlinePanel'
 import { ProblemsPanel, showCurrentFileProblems } from './components/ProblemsPanel'
 import { HistoryDialog } from './components/HistoryDialog'
 import { WordDialog } from './components/WordDialog'
+import { VersionDialog } from './components/VersionDialog'
 import { PdfExportDialog } from './components/PdfExportDialog'
 import { ProblemPagesDialog } from './components/ProblemPagesTable'
 import { isToolFile } from './pdfTools/images'
@@ -1073,6 +1074,7 @@ export function App() {
       {workspace && templating && (
         <TemplatePicker key={workspace.root} path={templating} onClose={() => setTemplating(null)} />
       )}
+      {workspace && <VersionDialog key={workspace.root} />}
       {workspace && historyOf !== undefined && (
         <HistoryDialog
           key={workspace.root}

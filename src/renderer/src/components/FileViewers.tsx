@@ -720,7 +720,7 @@ export function PdfPanel(props: ViewerProps) {
       if (stopped || retired) return []
       await flush()
       return dirty() ? [pathNow()] : []
-    })
+    }, pathNow)
     /**
      * Writes the file anew, as `change` makes it from what it holds now,
      * marks included. Resolves with null once written, or why not.

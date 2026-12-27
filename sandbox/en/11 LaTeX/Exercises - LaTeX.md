@@ -35,3 +35,6 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 > [!exercise] The export profiles %%event settings:latex%%
 > Press Cmd+, for the settings and look at the export profiles under LaTeX: the document class, the preamble, the command for each level of heading and the environment for each kind of callout.
+
+> [!exercise] Keep the edited export %%file Export practice.tex has Reviewed by hand%% %%file Export practice-2.tex re /^(?![\s\S]*Reviewed by hand)/%%
+> Add a line saying “Reviewed by hand” in the body of Export practice.tex and save it. Keep the comments at the top. Return to [[Export practice]] and export to LaTeX again. Choose Compare changes, find that line and choose Save as new file. Check that the line is in the original and absent from the new export.

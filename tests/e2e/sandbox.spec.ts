@@ -195,7 +195,7 @@ test('Replace All in the sandbox fixes the examples without rewriting the exerci
   await kept.hover()
   await kept.getByRole('button', { name: 'Leave this match out' }).click()
   await expect(matches).toHaveCount(3)
-  await page.getByRole('button', { name: 'Replace All', exact: true }).click()
+  await page.getByRole('button', { name: 'Replace All · 2 files', exact: true }).click()
   await expect(page.locator('.quick-open-summary')).toContainText('Replaced 3 matches in 2 files.')
   await page.keyboard.press('Escape')
   // Both checks on the sample notes must now hold.

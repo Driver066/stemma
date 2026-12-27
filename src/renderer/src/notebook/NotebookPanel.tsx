@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronDown, FastForward, Play, Plus, RotateCw, Square, X } from 'lucide-react'
-import { SaveIssue } from '../components/SaveIssue'
+import { SaveConflict, SaveIssue } from '../components/SaveIssue'
 import { EditorView } from '@codemirror/view'
 import { recordCommand, recordKey } from '../exercises/facts'
 import type { IDockviewPanelProps } from 'dockview-react'
@@ -1190,26 +1190,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         </div>
       )}
       {saveState === 'conflict' && (
-        <SaveIssue path={path}>
-          <span>{t('editor.conflict')}</span>
-          <button
-            type="button"
-            onClick={() =>
-              void window.stemma.fs.read(currentPath()).then(
-                (file) => {
-                  show(parseNotebook(file.content))
-                  saverRef.current?.reloaded(file.mtimeMs)
-                },
-                (error) => notices.publish(loadError(error))
-              )
-            }
-          >
-            {t('editor.reload')}
-          </button>
-          <button type="button" onClick={() => void saverRef.current?.overwrite()}>
-            {t('editor.keepMine')}
-          </button>
-        </SaveIssue>
+        <SaveConflict path={path} reload={(content) => show(parseNotebook(content))} />
       )}
       {saveState === 'error' && (
         <SaveIssue path={path}>

@@ -28,6 +28,7 @@ Open a `.tex` file and press Cmd/Ctrl+Enter or the build button in its tab bar. 
 ## Exporting a note to LaTeX
 
 - File > Export to LaTeX writes a `.tex` file of the same name beside the note and opens it, to change and build.
+- Export again to update an unchanged export. If it was edited or Stemma cannot verify the last export, choose Compare changes. Save as new file keeps both versions with separate plot pictures, for example Motion-2.tex. Overwrite… asks for confirmation and is unavailable with unsaved edits. A same-name file that was never exported stays untouched.
 - File > Export to LaTeX and Build PDF builds it straight away and opens the PDF beside the note; problems are listed in the panel below.
 - Both built-in profiles give `==highlighted text==` a pale yellow background. To change the style, define `\hl` in the profile’s preamble.
 - Plot blocks use the values the note gives before them, as in the note, and `:=` is written as `\coloneqq` (with the mathtools package), as the editor shows it.

@@ -727,7 +727,7 @@ export function noteToTex(text: string, profile: TexProfile, context: TexExportC
   if (profile.program) head.push(`% !TeX program = ${profile.program}`)
   head.push(
     `${EXPORT_MARK}${context.notePath} with the export profile "${profile.name}".`,
-    '% Exporting the note again replaces this file.'
+    '% Stemma checks for edits before replacing this file.'
   )
   if (!profile.standalone) return `${head.join('\n')}\n\n${body}\n`
   const options = profile.classOptions.trim()

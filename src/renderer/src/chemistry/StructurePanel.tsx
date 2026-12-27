@@ -144,7 +144,7 @@ export function StructurePanel({ params, api }: Props) {
         await save()
       } else await saving.current
       return failed.current ? [pathNow()] : []
-    })
+    }, pathNow)
     return () => {
       removeSaver()
       hotkeys.current?.dispose()

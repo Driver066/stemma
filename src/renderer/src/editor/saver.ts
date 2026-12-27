@@ -5,8 +5,8 @@ export type SaveState = 'saved' | 'dirty' | 'saving' | 'conflict' | 'error'
 export interface DocumentSaverOptions {
   /** Returns the current text of the document. */
   getContent: () => string
-  /** Writes the document. `expectedMtimeMs` is undefined when overwriting on purpose. */
-  write: (content: string, expectedMtimeMs: number | undefined) => Promise<WriteResult>
+  /** Only replace the version read or explicitly reviewed. */
+  write: (content: string, expectedMtimeMs: number) => Promise<WriteResult>
   /** Modification time of the file when it was loaded. */
   mtimeMs: number
   /** How long to wait after the last edit before saving. */
@@ -69,7 +69,7 @@ export class DocumentSaver {
 
   /** Saves now if there is anything to save. Resolves when the save has finished. */
   flush(): Promise<void> {
-    return this.enqueue(false)
+    return this.enqueue()
   }
 
   /**
@@ -86,9 +86,14 @@ export class DocumentSaver {
     this.setState('conflict')
   }
 
-  /** Resolves a conflict by keeping the editor's version. */
-  overwrite(): Promise<void> {
-    return this.enqueue(true)
+  /** A copy must include the same line endings and notebook data as a regular save. */
+  content(): string {
+    return this.options.getContent()
+  }
+
+  /** A later external save must still be protected after the user reviews a version. */
+  overwrite(reviewedMtimeMs: number): Promise<void> {
+    return this.enqueue(reviewedMtimeMs)
   }
 
   /** Resolves a conflict after the editor was reloaded from disk. */
@@ -143,21 +148,23 @@ export class DocumentSaver {
     this.timer = setTimeout(() => void this.flush(), this.options.delayMs)
   }
 
-  private enqueue(force: boolean): Promise<void> {
+  private enqueue(reviewedMtimeMs?: number): Promise<void> {
     clearTimeout(this.timer)
-    this.queue = this.queue.then(() => this.save(force))
-    return this.queue
+    const writing = this.queue.then(() => this.save(reviewedMtimeMs))
+    // A failed overwrite is reported to its caller. Later retries still run.
+    this.queue = writing.catch(() => undefined)
+    return writing
   }
 
-  private async save(force: boolean): Promise<void> {
-    if (this.paused || (!force && (this.conflict || !this.isDirty))) return
+  private async save(reviewedMtimeMs?: number): Promise<void> {
+    if (this.paused || (reviewedMtimeMs === undefined && (this.conflict || !this.isDirty))) return
 
     const version = this.version
     this.setState('saving')
     try {
       const result = await this.options.write(
         this.options.getContent(),
-        force ? undefined : this.mtimeMs
+        reviewedMtimeMs ?? this.mtimeMs
       )
       if (!result.ok) {
         this.conflict = true
@@ -174,6 +181,10 @@ export class DocumentSaver {
         this.setState('saved')
       }
     } catch (error) {
+      if (this.conflict) {
+        this.setState('conflict')
+        throw error
+      }
       this.setState('error', error instanceof Error ? error.message : String(error))
     }
   }
