@@ -296,11 +296,24 @@ test('only a completed click or keyboard activation submits a replacement', asyn
   await expect(lines()).toHaveCount(4)
   const all = page.getByRole('button', { name: 'Replace All · 2 files', exact: true })
   const original = await readFile('notes/dynamics.md')
+  // Observe native menus without leaving one open over the test window on macOS.
+  const menus = await app.evaluateHandle(({ Menu }) => {
+    const state = { count: 0 }
+    Menu.prototype.popup = function (options) {
+      state.count++
+      options?.callback?.()
+    }
+    return state
+  })
+  const resultMenus = () => menus.evaluate((state) => state.count)
   for (const button of [all, lines().first().getByRole('button', { name: 'Replace', exact: true }), page.locator('.quick-open-file').first().locator('button').first()]) {
     if (button !== all) await button.locator('xpath=../..').hover()
     await button.click({ button: 'right', force: true })
     await button.click({ button: 'middle', force: true })
   }
+  expect(await resultMenus()).toBe(0)
+  await lines().first().locator('del').click({ button: 'right' })
+  await expect.poll(resultMenus).toBe(1)
   await all.hover()
   await page.mouse.down()
   await page.mouse.move(2, 2)

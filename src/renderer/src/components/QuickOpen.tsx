@@ -646,6 +646,11 @@ function IconButton({
     <button
       type="button"
       className="quick-open-action"
+      onContextMenu={(event) => {
+        // The menu belongs to the search result, outside its action buttons.
+        event.preventDefault()
+        event.stopPropagation()
+      }}
       aria-label={label}
       title={title ?? label}
       disabled={disabled}
