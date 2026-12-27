@@ -61,6 +61,7 @@ test('opens the sandbox on its guide, and deletes it when it is left', async () 
 })
 
 test('counts current and unvisited exercises on the learning path before opening them', async () => {
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1024, 640))
   const root = await openSandbox()
   const tables = '06 Tables/Exercises - Tables'
   const file = path.join(root, tables + '.md')
@@ -73,9 +74,18 @@ test('counts current and unvisited exercises on the learning path before opening
 
   await treeItem('Learning path.md').click()
   const route = editor('Learning path.md')
-  // Bring the first stage into the editor's rendered range on small screens.
-  await route.locator('.cm-scroller').evaluate((scroller) => scroller.scrollBy(0, 400))
-  const count = (name: string) => route.locator('.cm-line').filter({ hasText: name }).locator('.cm-exercise-progress')
+  const row = (name: string) => route.locator('.cm-line').filter({ hasText: name })
+  // CodeMirror renders only the lines near the viewport. The introduction wraps
+  // differently on small screens, so scroll until the link itself is rendered.
+  const tablesRow = row('Exercises - Tables')
+  await expect(async () => {
+    if (!(await tablesRow.isVisible())) {
+      await route.locator('.cm-scroller').evaluate((el) => el.scrollBy(0, el.clientHeight / 2))
+    }
+    await expect(tablesRow).toBeVisible({ timeout: 500 })
+  }).toPass({ timeout: 10_000 })
+  await tablesRow.scrollIntoViewIfNeeded()
+  const count = (name: string) => row(name).locator('.cm-exercise-progress')
   await expect(count('Exercises - Tables')).toHaveText(`${done.length}/${exercises.length}`)
   await expect(count('Exercises - Callouts')).toHaveText(/^0\/[1-9]\d*$/)
   expect(await page.evaluate(() => localStorage.getItem('stemma.exercises'))).toBe(saved)
