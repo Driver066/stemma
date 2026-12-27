@@ -1,11 +1,11 @@
 import { ArrowDown, ArrowUp, ChevronDown, FastForward, Play, Plus, RotateCw, Square, X } from 'lucide-react'
-import { installGuide } from '../../../shared/environment'
 import { SaveIssue } from '../components/SaveIssue'
 import { EditorView } from '@codemirror/view'
 import { recordCommand, recordKey } from '../exercises/facts'
 import type { IDockviewPanelProps } from 'dockview-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
+import { installGuide } from '../../../shared/environment'
 import type { ContextMenuItem } from '../../../shared/api'
 import type { KernelEvent, KernelInfo, KernelSpecInfo, KernelState } from '../../../shared/kernel'
 import {
