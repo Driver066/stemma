@@ -80,12 +80,20 @@ test('keeps the handle inside the editor when a callout title scrolls behind the
   await page.evaluate(async () => { await document.fonts.ready })
   const viewport = (await scroller.boundingBox())!
   const header = (await title.boundingBox())!
-  await scroller.evaluate((el, dy) => { el.scrollTop += dy }, header.y + header.height - viewport.y + 2)
+  // A scroll hides the handle. Hover only after the scroll and the heading path's
+  // next layout have finished, so the last scroll cannot cancel the hover.
+  await scroller.evaluate((el, dy) => new Promise<void>((resolve) => {
+    el.addEventListener('scrollend', () => requestAnimationFrame(() => resolve()), { once: true })
+    el.scrollTop += dy
+  }), header.y + header.height - viewport.y + 2)
   await expect(title).not.toBeInViewport()
   const headingPath = panel().locator('.cm-heading-path')
   await expect(headingPath).toBeVisible()
-  await panel().locator('.cm-line', { hasText: 'Second line' }).hover()
+  const body = panel().locator('.cm-line', { hasText: 'Second line' })
+  await body.hover({ position: { x: 60, y: 12 } })
   await expect(handle()).toBeVisible()
+  await expect(title).not.toBeInViewport()
+  await expect(headingPath).toBeVisible()
   const grip = (await handle().boundingBox())!
   const bar = (await headingPath.boundingBox())!
   expect(grip.y).toBeGreaterThanOrEqual(bar.y + bar.height)

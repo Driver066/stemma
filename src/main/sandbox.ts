@@ -1,6 +1,7 @@
 import { promises as fs, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { isInsideFolder } from './workspace'
 
 /**
  * The sandbox: a folder of sample notes, code and files, one subfolder per
@@ -44,6 +45,49 @@ export const START_NOTE: Record<SandboxLanguage, string> = {
 export const LEARNING_PATH: Record<SandboxLanguage, string> = {
   en: 'Learning path.md',
   'zh-CN': '学习路线.md'
+}
+
+// A language change while practising must not change the names in the existing copy.
+export function sandboxStart(root: string, start: unknown): string {
+  const language = path.basename(root) === FOLDER_NAME['zh-CN'] ? 'zh-CN' : 'en'
+  return (start === 'learning-path' ? LEARNING_PATH : START_NOTE)[language]
+}
+
+/** Always make a fresh directory so an earlier copy or another project is never overwritten. */
+export async function copySandbox(root: string, destination: string): Promise<string> {
+  const [source, parent] = await Promise.all([fs.realpath(root), fs.realpath(destination)])
+  // Reject aliases before creating anything. The holder is deleted along with the workspace.
+  if (isInsideFolder(isSandbox(source) ? path.dirname(source) : source, parent)) {
+    throw new Error('Choose a folder outside the sandbox.')
+  }
+  const copy = await fs.mkdtemp(path.join(parent, path.basename(source) + ' - '))
+  // fs.cp normally makes relative links absolute, pointing back into the temporary
+  // directory. Recreate links without traversing them, including dangling links.
+  const filter = async (from: string, to: string): Promise<boolean> => {
+    if (!(await fs.lstat(from)).isSymbolicLink()) return true
+    const link = await fs.readlink(from)
+    const target = path.resolve(path.dirname(from), link)
+    // Outside the sandbox, keep the original target even when the new parent
+    // is different. The default non-dereferencing copy already does this.
+    if (!isInsideFolder(source, target)) return true
+    const mapped = path.join(copy, path.relative(source, target))
+    const folder = path.dirname(to)
+    const relative = path.resolve(folder, link) === mapped ? link : path.relative(folder, mapped) || '.'
+    // Windows distinguishes directory links. Like fs.cp, only inspect the type.
+    const directory = process.platform === 'win32' && await fs.stat(from).then((stat) => stat.isDirectory(), () => false)
+    await fs.symlink(relative, to, directory ? 'dir' : 'file')
+    return false
+  }
+  try {
+    // The destination itself already exists. Fail on any collision inside it.
+    for (const name of await fs.readdir(source)) {
+      await fs.cp(path.join(source, name), path.join(copy, name), { recursive: true, force: false, errorOnExist: true, filter })
+    }
+    return copy
+  } catch (error) {
+    await fs.rm(copy, { recursive: true, force: true }).catch(() => {})
+    throw error
+  }
 }
 
 export interface SandboxOptions {

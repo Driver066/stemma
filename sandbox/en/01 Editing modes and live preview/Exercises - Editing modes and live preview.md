@@ -164,3 +164,6 @@ Stemma repository
 > In Settings > Appearance > Theme decorations, turn off Callout frames and Note title ornaments. Compare the frame of this exercise and the flourish below the file name. Can you still see the corner picture?
 >
 > Now try moving only the endpiece. In Appearance > Illustrations, show the endpiece and turn on Animate only for that row. Scroll to the end of this note, click in the text and pause. In Catppuccin, watch three paw prints step across the page. Settings persist outside the sandbox, so restore your choices when done.
+
+> [!exercise] Find your saved work after returning home %%event sandbox:home%% %%did save in Markdown practice.md%% %%file Markdown practice.md has Still here%%
+> Open [[Markdown practice]], type “Still here” at the end and press Cmd/Ctrl+S. Choose File > Return to Sandbox Home. Open the note again to check that your words are still there.

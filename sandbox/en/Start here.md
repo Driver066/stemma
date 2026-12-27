@@ -1,9 +1,11 @@
-This is a **temporary folder** of guides and samples for Stemma's features. Change, delete and run anything you like.
+This is a **temporary folder**. Leaving clears practice files and their history but keeps exercise progress. Sidebar and format bar layouts are temporary in this window. Other settings, drafts and tasks are shared.
 
 > [!warning] Deleted when you leave
 > When you press Leave beside "Sandbox" in the title bar, open another folder, or quit Stemma, this folder is deleted with everything you changed in it, and so is its file history. Copy anything you want to keep into a folder of your own first.
 >
-> Settings are not part of the sandbox: it uses your own settings and snippets, and settings you change here stay changed. If you have changed the defaults, some things may look a little different from what the guides say.
+> File > Return to Sandbox Home and Show Learning Path keep your work. To keep a copy, choose File > Save a Copy of the Sandbox… and pick a folder outside the sandbox. Confirm Reset Sandbox… to replace the files with fresh examples.
+>
+> Symbolic links between practice files point to the saved copies. Links to external files still point to the originals, which stay outside the copy.
 
 > [!tip] Start with the learning path
 > Open [[Learning path]]: it lists the Exercises of each feature in the order we suggest. Each exercise is checked by itself and turns green when you have done it, and the bottom right of the status bar says how many of the page in front are done.

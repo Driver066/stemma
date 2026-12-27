@@ -4,8 +4,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { FileHistory } from '../../src/main/history'
-import { isInsideFolder } from '../../src/main/workspace'
+import { isInsideFolder, resolveInside } from '../../src/main/workspace'
 import {
+  copySandbox,
   createSandbox,
   isSandbox,
   removeLeftSandboxes,
@@ -73,6 +74,68 @@ describe('the sandbox', () => {
     return source
   }
 
+  it('keeps independent copies outside the temporary workspace without replacing earlier work', async () => {
+    const root = await createSandbox('en', { source: await sampleSource(), temp })
+    const first = await copySandbox(root, temp)
+    await fs.writeFile(path.join(root, START_NOTE.en), 'Changed')
+    const second = await copySandbox(root, temp)
+    removeSandbox(root)
+    expect(first).not.toBe(second)
+    expect(isSandbox(first)).toBe(false)
+    expect(await fs.readFile(path.join(first, START_NOTE.en), 'utf8')).toBe('Sample')
+    expect(await fs.readFile(path.join(second, START_NOTE.en), 'utf8')).toBe('Changed')
+  })
+
+  it('keeps internal links in the saved copy after removing the sandbox', async () => {
+    const root = await createSandbox('en', { source: await sampleSource(), temp })
+    const sub = path.join(root, 'notes')
+    await fs.mkdir(sub)
+    await fs.symlink(path.join('..', START_NOTE.en), path.join(sub, 'relative.md'), 'file')
+    await fs.symlink(path.join(root, START_NOTE.en), path.join(sub, 'absolute.md'), 'file')
+    await fs.symlink(sub, path.join(root, 'shortcuts'), 'junction')
+    await fs.symlink('later.md', path.join(sub, 'missing.md'), 'file')
+    const copy = await copySandbox(root, temp)
+    removeSandbox(root)
+    await fs.writeFile(path.join(copy, START_NOTE.en), 'Changed in copy')
+    for (const name of ['relative.md', 'absolute.md']) {
+      const file = path.join(copy, 'notes', name)
+      expect((await fs.lstat(file)).isSymbolicLink()).toBe(true)
+      expect(await fs.readFile(file, 'utf8')).toBe('Changed in copy')
+      expect(await fs.realpath(path.join(copy, 'shortcuts', name))).toBe(path.join(copy, START_NOTE.en))
+    }
+    expect(await fs.readlink(path.join(copy, 'notes', 'missing.md'))).toBe('later.md')
+  })
+
+  it('keeps external links pointed at their original targets without copying or granting access to their contents', async () => {
+    const root = await createSandbox('en', { source: await sampleSource(), temp })
+    const external = path.join(temp, 'external')
+    await fs.mkdir(external)
+    await fs.writeFile(path.join(external, 'outside.md'), 'Outside')
+    await fs.symlink(external, path.join(root, 'outside'), 'junction')
+    await fs.symlink(path.relative(root, path.join(external, 'outside.md')), path.join(root, 'relative.md'), 'file')
+    const copy = await copySandbox(root, temp)
+    removeSandbox(root)
+    for (const name of ['outside', 'relative.md']) {
+      expect((await fs.lstat(path.join(copy, name))).isSymbolicLink()).toBe(true)
+      await expect(resolveInside(copy, name)).rejects.toMatchObject({ code: 'outside-workspace' })
+    }
+    expect(await fs.realpath(path.join(copy, 'relative.md'))).toBe(path.join(external, 'outside.md'))
+    expect(await fs.realpath(path.join(copy, 'outside'))).toBe(external)
+  })
+
+  it('rejects the sandbox, its disposable parent and aliases of folders inside it before creating any copy', async () => {
+    const root = await createSandbox('en', { source: await sampleSource(), temp })
+    const sub = path.join(root, 'notes')
+    const alias = path.join(temp, 'alias')
+    await fs.mkdir(sub)
+    await fs.symlink(sub, alias, 'junction')
+    for (const destination of [root, sub, alias, path.dirname(root)]) {
+      const before = await fs.readdir(destination)
+      await expect(copySandbox(root, destination)).rejects.toThrow(/outside/)
+      expect(await fs.readdir(destination)).toEqual(before)
+    }
+  })
+
   it('deletes a sandbox and nothing that is not one', async () => {
     const root = await createSandbox('en', { source: await sampleSource(), temp })
     removeSandbox(root)
@@ -109,6 +172,7 @@ describe('the sandbox', () => {
   it('tells what is inside a folder by its path', () => {
     const folder = path.join(temp, 'Stemma Sandbox')
     expect(isInsideFolder(folder, folder)).toBe(true)
+    expect(isInsideFolder(folder, path.join(folder, '..notes'))).toBe(true)
     expect(isInsideFolder(folder, path.join(folder, '08 Running code', 'greet.py'))).toBe(true)
     expect(isInsideFolder(folder, path.join(temp, 'Stemma Sandbox 2'))).toBe(false)
     expect(isInsideFolder(folder, temp)).toBe(false)

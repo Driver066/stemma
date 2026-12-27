@@ -2,6 +2,8 @@
 
 The scratchpad is the drafts: tabs of the right sidebar for what you use once and throw away: a quick plot, a sum, a structure, a bit of code to try, a sketch, or a problem copied beside your working. It belongs to no note, and stays when you open another folder. Every window shares the same scratchpad: a sum worked out or a structure drawn in one window is there to go on with in another, and changes show in the other windows as you make them.
 
+In the sandbox you can practise arranging and hiding sidebar tabs temporarily. Draft contents are still shared. Save anything important outside the sandbox before clearing a draft.
+
 ## Opening it
 
 - Click the right sidebar button at the top right, left of the settings button, press Cmd+Opt+\\, or choose View > Toggle Right Sidebar. By default, drafts follow the thin line. Click **…** at the end of the row to find any that did not fit. You can also drag draft tabs to the left sidebar as described in [Arranging the sidebar tabs](01-getting-started.md#arranging-the-sidebar-tabs).

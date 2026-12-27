@@ -82,7 +82,7 @@ import { BacklinkIndex } from './backlinks'
 import { DEFAULT_HISTORY, FileHistory } from './history'
 import { historyKindOf } from '../shared/historyKinds'
 import { checkEnvironment } from './environmentCheck'
-import { createSandbox, isSandbox, removeLeftSandboxes, removeSandbox, sandboxLanguage, LEARNING_PATH, START_NOTE } from './sandbox'
+import { copySandbox, createSandbox, isSandbox, removeLeftSandboxes, removeSandbox, sandboxLanguage, sandboxStart } from './sandbox'
 import { checkWordNote, exportNoteToWord } from './wordExport'
 import { exportNoteToPdf, renderNotePdf } from './pdfExport'
 import { convertPhoto, savePdf, savePdfs } from './pdfTools'
@@ -796,16 +796,60 @@ function registerIpc(): void {
 
   // The sandbox is never remembered as the last workspace, so that leaving
   // it, or the next start, returns to the folder that was open before.
+  async function newSandbox(state: WindowState, start?: unknown): Promise<WorkspaceInfo> {
+    const previous = state.root
+    const root = await createSandbox(sandboxLanguage(locale), { source: SANDBOX_SOURCE })
+    // A slower request must never replace a newer workspace or a window that has closed.
+    if (state.root !== previous || state.window.isDestroyed()) {
+      removeSandbox(root)
+      throw new Error(t('sandbox.changed'))
+    }
+    if (!isSandbox(previous)) state.beforeSandbox = previous
+    setWorkspace(state, root)
+    return { ...workspaceInfo(root), startFile: sandboxStart(root, start) }
+  }
+
   ipcMain.handle(IPC.workspaceSandbox, async (event, start?: unknown) => {
     const state = stateOf(event.sender)
     if (!state) throw new Error('No window')
-    const language = sandboxLanguage(locale)
-    const root = await createSandbox(language, { source: SANDBOX_SOURCE })
-    const before = state.root && !isSandbox(state.root) ? state.root : state.beforeSandbox
-    // Set first, so that the windows kept for the next start show it in place of the sandbox.
-    state.beforeSandbox = before
-    setWorkspace(state, root)
-    return { ...workspaceInfo(root), startFile: (start === 'learning-path' ? LEARNING_PATH : START_NOTE)[language] }
+    if (state.root && isSandbox(state.root)) {
+      return { ...workspaceInfo(state.root), startFile: sandboxStart(state.root, start) }
+    }
+    return newSandbox(state, start)
+  })
+
+  ipcMain.handle(IPC.workspaceResetSandbox, async (event) => {
+    const state = stateOf(event.sender)
+    const root = state?.root
+    if (!state || !root || !isSandbox(root)) return null
+    const { response } = await dialog.showMessageBox(state.window, {
+      type: 'warning',
+      message: t('sandbox.resetConfirm'),
+      detail: t('sandbox.resetDetail'),
+      buttons: [t('sandbox.reset'), t('dialog.cancel')],
+      defaultId: 1,
+      cancelId: 1
+    })
+    if (response !== 0 || state.root !== root || state.window.isDestroyed()) return null
+    return newSandbox(state)
+  })
+
+  ipcMain.handle(IPC.workspaceCopySandbox, async (event) => {
+    const state = stateOf(event.sender)
+    const root = state?.root
+    if (!state || !root || !isSandbox(root)) return null
+    const result = await dialog.showOpenDialog(state.window, {
+      title: t('sandbox.copyTitle'),
+      properties: ['openDirectory', 'createDirectory']
+    })
+    if (result.canceled || !result.filePaths[0] || state.root !== root) return null
+    const destination = await fs.realpath(result.filePaths[0])
+    for (const other of windows.values()) {
+      if (other.root && isSandbox(other.root) && isInsideFolder(path.dirname(other.root), destination)) {
+        throw new Error(t('sandbox.copyOutside'))
+      }
+    }
+    return copySandbox(root, destination)
   })
 
   ipcMain.handle(IPC.workspaceLeaveSandbox, async (event) => {
@@ -1925,6 +1969,7 @@ function shortPath(folder: string): string {
 }
 
 function buildMenu(front = frontWindow()): Menu {
+  const inSandbox = isSandbox(front?.root ?? null)
   const settingsItem: MenuItemConstructorOptions = {
     label: t('menu.settings'),
     accelerator: keys('settings'),
@@ -1991,9 +2036,14 @@ function buildMenu(front = frontWindow()): Menu {
           submenu: recentMenu()
         },
         {
-          label: t('menu.openSandbox'),
-          click: () => sendMenuCommand('open-sandbox')
+          label: t(inSandbox ? 'menu.sandboxHome' : 'menu.openSandbox'),
+          click: () => sendMenuCommand('open-sandbox', front)
         },
+        ...(inSandbox ? [
+          { label: t('menu.sandboxPath'), click: () => sendMenuCommand('sandbox-learning-path', front) },
+          { label: t('menu.copySandbox'), click: () => sendMenuCommand('copy-sandbox', front) },
+          { label: t('menu.resetSandbox'), click: () => sendMenuCommand('reset-sandbox', front) }
+        ] : []),
         {
           label: t('menu.goToFile'),
           accelerator: keys('quick-open'),
@@ -2325,7 +2375,7 @@ function buildMenu(front = frontWindow()): Menu {
         { type: 'separator' },
         {
           label: t('menu.resetExercises'),
-          click: () => void resetExercises()
+          click: () => sendMenuCommand('reset-exercises', front)
         }
       ]
     }
@@ -2407,21 +2457,6 @@ function fitWindowControls(window: BrowserWindow, height: number): void {
 function windowBackground(): string {
   const look = nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
   return lookColors(themesByLook(settings), look).chrome ?? (look === 'dark' ? '#1c1b1a' : '#f6f5f2')
-}
-
-/** Asks, then has the window in front forget which exercises were done. */
-async function resetExercises(): Promise<void> {
-  const state = frontWindow()
-  if (!state) return
-  const { response } = await dialog.showMessageBox(state.window, {
-    type: 'question',
-    buttons: [t('exercise.reset'), t('dialog.cancel')],
-    defaultId: 1,
-    cancelId: 1,
-    message: t('exercise.resetConfirm'),
-    detail: t('exercise.resetDetail')
-  })
-  if (response === 0) sendMenuCommand('reset-exercises', state)
 }
 
 /** Asks whether to save the changes to `files` before they close: save, don't save, or cancel. */

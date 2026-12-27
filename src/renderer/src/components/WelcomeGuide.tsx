@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { mainKeys, showKeys } from '../../../shared/shortcuts'
 import { LANGUAGE_CHOICES, THEME_CHOICES } from '../../../shared/settings'
 import type { LanguageChoice, ThemeChoice } from '../../../shared/settings'
-import { allProgress, progressChanges } from '../exercises/store'
+import { progressByFolder, progressChanges } from '../exercises/store'
 import { t, useLocale } from '../i18n'
 import { updateSettings, useSettings } from '../settings'
 import { EnvironmentCheck } from './EnvironmentCheck'
@@ -18,10 +18,7 @@ const LANGUAGE_NAMES: Record<Exclude<LanguageChoice, 'system'>, string> = {
 
 /** How many exercises were done, in how many notes, as the exercises remember them. */
 function useExercisesDone(): { done: number; notes: number } {
-  const count = (): { done: number; notes: number } => {
-    const notes = Object.values(allProgress())
-    return { done: notes.reduce((sum, note) => sum + note.done.length, 0), notes: notes.filter((note) => note.done.length > 0).length }
-  }
+  const count = () => progressByFolder().get('sandbox')!
   const [done, setDone] = useState(count)
   useEffect(() => progressChanges.subscribe(() => setDone(count())), [])
   return done

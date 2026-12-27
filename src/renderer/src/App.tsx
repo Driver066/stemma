@@ -69,7 +69,7 @@ import { resetFiles } from './links/fileIndex'
 import { resetBuilds } from './latex/builds'
 import { exportTex } from './latex/exportTex'
 import { exportNotebook } from './latex/exportNotebook'
-import { getSettings, subscribeSettings, updateSettings, useSettings } from './settings'
+import { getSettings, startLayoutPractice, subscribeSettings, updateSettings, useSettings } from './settings'
 import { useMode } from './editor/modes'
 import { beforeSave, formatCodeIn, languageCommand, menuLanguageOf } from './languageCommands'
 import { cjkSpacingChange } from './editor/cjkSpacing'
@@ -109,7 +109,8 @@ import { WebLayer, WebPanelSlot } from './components/WebPanel'
 import { playChime } from './timer/chime'
 import { begin as watchTimers, focusEnded, takeTimerState } from './timer/store'
 import { alarmText } from '../../shared/timer'
-import { recordCommand, recordEvent, resetFacts, resetProgress, setFrontFile, setProgressScope, watchExercises } from './exercises/store'
+import { ExerciseResetDialog } from './components/ExerciseResetDialog'
+import { recordCommand, recordEvent, resetFacts, setFrontFile, setProgressScope, watchExercises } from './exercises/store'
 
 /** What came of working out the math at the cursor, for the notice; null when a value went in. */
 function describeResult(result: MathResult): string | null {
@@ -241,9 +242,25 @@ function jumpTo(path: string, target?: RevealTarget): void {
   void navigate(path, target, 'tab')
 }
 
+async function copyPracticeFiles(): Promise<void> {
+  try {
+    await replacementsSettled()
+    const unsaved = await flushAllDocuments()
+    if (unsaved.length) {
+      alerts.publish(t('app.unsavedNotice', { files: unsaved.map(baseName).join(', ') }))
+      return
+    }
+    const path = await window.stemma.workspace.copySandbox()
+    if (path) toasts.publish(t('sandbox.copied', { path }))
+  } catch (error) {
+    notices.publish(t('sandbox.copyFailed', { error: describeError(error) }))
+  }
+}
+
 export function App() {
   useLocale()
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null)
+  const [resettingExercises, setResettingExercises] = useState(false)
   /** The folder open now, for a switch to tell whether it really leaves it. */
   const rootRef = useRef<string | null>(null)
   rootRef.current = workspace?.root ?? null
@@ -446,6 +463,7 @@ export function App() {
   useEffect(() => {
     void window.stemma.workspace.current().then((info) => {
       openRecentList(info?.root ?? null)
+      startLayoutPractice(info?.sandbox === true)
       setProgressScope(info)
       setWorkspace(info)
       setReady(true)
@@ -497,6 +515,7 @@ export function App() {
       setWordPath(null)
       setTemplating(null)
       setHistoryOf(undefined)
+      startLayoutPractice(info?.sandbox === true)
       setProgressScope(info)
       setWorkspace(info)
     },
@@ -539,8 +558,19 @@ export function App() {
     [switchFolder]
   )
   const openSandbox = useCallback(
-    (start?: 'guide' | 'learning-path') => switchFolder(() => window.stemma.workspace.openSandbox(start)),
-    [switchFolder]
+    async (start?: 'guide' | 'learning-path') => {
+      if (!inSandbox) return switchFolder(() => window.stemma.workspace.openSandbox(start))
+      // Returning is navigation: keep tabs, edits, exercise facts and running tools.
+      try {
+        const info = await window.stemma.workspace.openSandbox(start)
+        if (info.root !== rootRef.current || !info.startFile) return
+        workspaceRef.current?.openFile(info.startFile)
+        if (start !== 'learning-path') recordEvent('sandbox:home')
+      } catch (error) {
+        notices.publish(t('sandbox.failed', { error: describeError(error) }))
+      }
+    },
+    [switchFolder, inSandbox]
   )
   /** Opens a recent folder here, or in a window of its own, which leaves this one as it is. */
   const openRecent = useCallback(
@@ -576,6 +606,15 @@ export function App() {
           break
         case 'open-sandbox':
           void openSandbox()
+          break
+        case 'sandbox-learning-path':
+          void openSandbox('learning-path')
+          break
+        case 'reset-sandbox':
+          void switchFolder(async () => (await window.stemma.workspace.resetSandbox()) ?? undefined)
+          break
+        case 'copy-sandbox':
+          void copyPracticeFiles()
           break
         case 'export-word': {
           const path = target()
@@ -700,8 +739,7 @@ export function App() {
           openSettingsAt('general', ENVIRONMENT_CHECK_ID)
           break
         case 'reset-exercises':
-          resetProgress()
-          toasts.publish(t('exercise.resetDone'))
+          setResettingExercises(true)
           break
         case 'quick-open':
           setPalette(null)
@@ -909,7 +947,7 @@ export function App() {
       })
     ]
     return () => stops.forEach((stop) => stop())
-  }, [openFolder, openManual, openSettingsAt, showPanel, setBarVisible])
+  }, [openFolder, openManual, openSettingsAt, showPanel, setBarVisible, openSandbox, switchFolder])
 
   useEffect(() => window.stemma.onBeforeClose(async () => (await confirmSamples()) ? settleBeforeClosing() : null), [])
 
@@ -1019,6 +1057,7 @@ export function App() {
 
   return (
     <div className="app">
+      {resettingExercises && <ExerciseResetDialog onClose={() => setResettingExercises(false)} />}
       <TitleBar
         title={workspace?.name ?? null}
         onLeaveSandbox={workspace?.sandbox ? () => void leaveSandbox() : undefined}

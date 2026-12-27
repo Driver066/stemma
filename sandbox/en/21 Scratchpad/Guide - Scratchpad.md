@@ -42,5 +42,5 @@ The right sidebar has drafts for a quick plot, a calculation, a structure, code,
 > 2. Drag the right sidebar's Calculator tab in front of Formulas: a blue line shows where it goes.
 > 3. Drag the Constants tab onto the left sidebar's row of icons: it moves to the left. Right-click it and choose Move to Right Sidebar to bring it back.
 > 4. Right-click the Functions tab and choose Hide This Tab; then press Ctrl+Cmd+7 (Windows and Linux: Ctrl+Shift+7): it comes back, in front.
-> 5. Open Settings > Appearance > Sidebar tabs: choose the side of each tab and whether it shows; Restore Default Layout puts everything back.
+> 5. Open Settings > Appearance > Sidebar tabs: choose the side of each tab and whether it shows; Restore my layout returns to your personal arrangement. Restore Default Layout uses the factory order.
 > 6. Narrow the right sidebar until **…** appears. Open the list and drag Drawing Board in front of Formulas. You can do this on either side. Choosing a tab leaves the order alone. Tabs you hide stay out of the list.

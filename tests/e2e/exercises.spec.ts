@@ -219,6 +219,15 @@ test('leads from the welcome page to settings and the learning path', async () =
     await window.getByRole('button', { name: 'Show the getting-started guide' }).click()
     await expect(guide).toBeVisible()
 
+    // The guide counts only the built-in exercises, not the user's own.
+    await window.evaluate(() => localStorage.setItem('stemma.exercises', JSON.stringify({
+      'sandbox|practice': { total: 3, done: ['First', 'Second'] },
+      '/coursework|practice': { total: 3, done: ['First'] }
+    })))
+    await guide.getByRole('button', { name: 'All Settings…' }).click()
+    await window.getByRole('button', { name: '← Back' }).click()
+    await expect(guide.locator('.welcome-guide-progress')).toHaveText('Sandbox exercises completed: 2 · Notes: 1')
+
     // The sandbox opens on its learning path.
     await guide.getByRole('button', { name: 'Start the Learning Path' }).click()
     await expect(window.locator('.sandbox-badge')).toBeVisible()

@@ -194,10 +194,13 @@ export type MenuCommand =
   | 'save'
   | 'save-all'
   | 'check-environment'
-  /** Forgets which exercises of the sandbox were done; asked first by the main process. */
+  /** Lets the user choose which exercise history to reset. */
   | 'reset-exercises'
   | 'open-folder'
   | 'open-sandbox'
+  | 'sandbox-learning-path'
+  | 'copy-sandbox'
+  | 'reset-sandbox'
   | 'toggle-sidebar'
   /** Another view of the file in front, in a split to the right of it. */
   | 'open-view'
@@ -354,8 +357,10 @@ export interface StemmaApi {
     current(): Promise<WorkspaceInfo | null>
     /** Shows the folder picker. Resolves to null if the user cancels. */
     pick(): Promise<WorkspaceInfo | null>
-    /** Opens a new sandbox in the interface language, on its guide or on its learning path. */
+    /** Reuses an open sandbox. Only an explicit, confirmed reset replaces it. */
     openSandbox(start?: 'guide' | 'learning-path'): Promise<WorkspaceInfo>
+    resetSandbox(): Promise<WorkspaceInfo | null>
+    copySandbox(): Promise<string | null>
     /**
      * Leaves the sandbox, which is deleted, for the folder that was open
      * before it, or for none.
@@ -802,6 +807,8 @@ export const IPC = {
   workspaceCurrent: 'workspace:current',
   workspacePick: 'workspace:pick',
   workspaceSandbox: 'workspace:sandbox',
+  workspaceResetSandbox: 'workspace:reset-sandbox',
+  workspaceCopySandbox: 'workspace:copy-sandbox',
   workspaceLeaveSandbox: 'workspace:leave-sandbox',
   workspaceRecent: 'workspace:recent',
   workspaceOpenRecent: 'workspace:open-recent',

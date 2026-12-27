@@ -8,19 +8,25 @@ While no folder is open, the welcome page shows a getting-started guide of four 
 
 1. **Choose how Stemma looks**: the interface language and the theme, chosen right there, and All Settings… for the rest. Settings open even with no folder open, with ← Back to return.
 2. **See what this computer has**: the same check as Help > Check Environment… (see [Checking what is installed](01-getting-started.md#checking-what-is-installed)). It tells you whether everything is installed; open Show each program for each item and how to install it. Choose Python and Compilers… opens Settings > Run, and Choose LaTeX… opens Settings > LaTeX.
-3. **Learn by doing, in the sandbox**: Start the Learning Path opens the sandbox at its learning path. Once you have done some exercises, it says how many.
+3. **Learn by doing, in the sandbox**: Start the Learning Path opens the sandbox at its learning path. The count here includes only sandbox exercises.
 4. **Open your own folder**: a folder of notes, or an Obsidian vault, as it is.
 
 Hide closes the guide until you click Show the getting-started guide, which takes its place.
 
 ## Exercises in the sandbox
 
+This is a **temporary folder**. Leaving clears practice files and their history but keeps exercise progress. Sidebar and format bar layouts are temporary in this window. Other settings, drafts and tasks are shared.
+
+File > Return to Sandbox Home and Show Learning Path keep your work. To keep a copy, choose File > Save a Copy of the Sandbox… and pick a folder outside the sandbox. Confirm Reset Sandbox… to replace the files with fresh examples.
+
+Symbolic links between practice files point to the saved copies. Links to external files still point to the originals, which stay outside the copy.
+
 Each sandbox topic has a guide and one or more exercise notes. Learning path at the top of the sandbox lists the Exercises in the order we suggest, with the number completed out of the current total. A page with 16 exercises shows 0/16 even before you open it. If you finished all 12 exercises in an earlier version and an update adds four, the learning path shows 12/16 right away. The folder 24 Shortcuts has an exercise for each shortcut of [Keyboard shortcuts](20-shortcuts.md), in groups: practise a group when you get to its feature.
 
 - Each exercise is a box with To do beside its title. Do what it asks just below it, in the note, or in the app: once every check holds, the box turns green and says ✓ Done.
 - The exercises that ask for keys check that the keys were pressed, and, where they name a file, that this file was in front. Keys of the menus count too, and so does doing the same from the menus or the command palette where the exercise asks for a command.
 - Exercises at the right of the status bar shows how many of the note in front are done. Click it to go to the next one not done.
-- Stemma remembers the exercises you have done. The sandbox starts afresh each time it opens, and what you did before says Done before; do it again to see it turn green. Help > Reset Exercise Progress… forgets them all.
+- Done means your answer passed this time. Done before means it passed earlier. Help > Reset Exercise Progress… clears history only for the selected folder, initially the sandbox. Notes and answers stay in place. Check the full path and completed count before selecting a personal folder. Correct answers may count again.
 - Hover over a link with Cmd or Ctrl held down to see the last result beside each exercise. Previewing a note does not run its checks or update its progress.
 - A few exercises have a Hint folded below them: click it to open it.
 
