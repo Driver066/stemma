@@ -7,6 +7,7 @@ import type { Electrons } from '../../../shared/chemistry/electrons'
 import { baseName } from '../../../shared/paths'
 import { describeError } from '../errors'
 import { addSaver } from '../editor/registry'
+import { ViewerAutosave } from '../editor/viewerAutosave'
 import { createPath, notices, openPath } from '../fileOps'
 import { t, useLocale } from '../i18n'
 import { readStructureFile } from './indigo'
@@ -63,7 +64,6 @@ export function StructurePanel({ params, api }: Props) {
   const look = useStructureLook()
   const editorRef = useRef<unknown>(null)
   const mtime = useRef(0)
-  const pending = useRef<ReturnType<typeof setTimeout> | null>(null)
   const loading = useRef(true)
   const root = useRef<HTMLDivElement>(null)
   const kept = useRef<Electrons | null>(null)
@@ -73,7 +73,7 @@ export function StructurePanel({ params, api }: Props) {
   /** What ChemDraw drew that saving here would lose, until a way on is picked: nothing is saved meanwhile. */
   const [held, setHeld] = useState(false)
   const holding = useRef(false)
-  const heldChanges = useRef(false)
+  const heldChanges = useRef(0)
 
   useEffect(() => {
     api.setTitle(baseName(path))
@@ -131,28 +131,34 @@ export function StructurePanel({ params, api }: Props) {
 
   // One save at a time, each after the one before, so that the file ends as drawn last.
   const save = (): Promise<void> => {
-    pending.current = null
+    autosave.cancel()
     saving.current = saving.current.then(write)
     return saving.current
   }
+  const [autosave] = useState(() => new ViewerAutosave(SAVE_DELAY_MS, save))
 
   useEffect(() => {
     // Before the window closes or another folder opens, what is drawn is saved, and the file named if it could not be.
     const removeSaver = addSaver(async () => {
-      if (pending.current !== null) {
-        clearTimeout(pending.current)
-        await save()
-      } else await saving.current
+      if (autosave.pending || failed.current) await save()
+      else await saving.current
       return failed.current ? [pathNow()] : []
-    }, pathNow)
+    }, {
+      path: pathNow,
+      autosave,
+      settled: () => saving.current,
+      revision: () => {
+        // The user must choose how to preserve unsupported ChemDraw data first.
+        if (holding.current && heldChanges.current) return -heldChanges.current
+        return autosave.pending || failed.current ? autosave.editCount : undefined
+      }
+    })
     return () => {
       removeSaver()
       hotkeys.current?.dispose()
       // What is not saved yet is saved when the tab closes.
-      if (pending.current !== null) {
-        clearTimeout(pending.current)
-        void save().finally(() => layer.current?.dispose())
-      } else layer.current?.dispose()
+      if (!autosave.paused && autosave.pending) void save().finally(() => layer.current?.dispose())
+      else layer.current?.dispose()
     }
   }, [])
 
@@ -160,11 +166,10 @@ export function StructurePanel({ params, api }: Props) {
   const changed = (): void => {
     if (loading.current) return
     if (holding.current) {
-      heldChanges.current = true
+      heldChanges.current++
       return
     }
-    if (pending.current !== null) clearTimeout(pending.current)
-    pending.current = setTimeout(() => void save(), SAVE_DELAY_MS)
+    autosave.changed()
   }
 
   /** Saving here after all, with what it loses. */

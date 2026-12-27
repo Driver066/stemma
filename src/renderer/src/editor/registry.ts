@@ -1,6 +1,7 @@
 import type { ChangeSet, EditorState, Text, TransactionSpec } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import { isSameOrInside, pathAfterMove } from '../../../shared/paths'
+import type { ViewerAutosave } from './viewerAutosave'
 import type { RunAction, RunRequest } from '../../../shared/run'
 import type { ChangeListener } from './docSync'
 import type { DocumentSaver, SaveState } from './saver'
@@ -391,24 +392,37 @@ async function flush(targets: OpenDocument[]): Promise<string[]> {
  * Other things that keep changes to save, such as the marks on an open PDF.
  * Each saves what it has and resolves to the paths still not saved.
  */
-const otherSavers = new Map<() => Promise<string[]>, (() => string) | undefined>()
+type Flush = () => Promise<string[]>
+
+interface Viewer {
+  path(): string
+  autosave: ViewerAutosave
+  /** Finish the current gesture and wait for writes already under way. */
+  settled(): Promise<void>
+  /** Identifies unsaved work, including a failed save. Undefined when clean. */
+  revision(): string | number | undefined
+}
+
+const otherSavers = new Map<Flush, (Viewer & { flush: Flush }) | undefined>()
 
 /** Has `flushAllDocuments` save with `saver` too, until the returned function is called. */
-export function addSaver(saver: () => Promise<string[]>, path?: () => string): () => void {
-  otherSavers.set(saver, path)
+export function addSaver(saver: Flush, viewer?: Viewer): () => void {
+  // An unrelated Save All must not commit edits awaiting a Trash decision.
+  const save = async () => {
+    if (viewer?.autosave.paused) return viewer.revision() === undefined ? [] : [viewer.path()]
+    return saver()
+  }
+  otherSavers.set(save, viewer && { ...viewer, flush: saver })
   return () => {
-    otherSavers.delete(saver)
+    otherSavers.delete(save)
   }
 }
 
-/** Flush only the selected auto-saving viewers, never unrelated drafts or files. */
-export async function flushViewersUnder(paths: string[]): Promise<string[]> {
-  const pending = [...otherSavers].flatMap(([save, path]) => {
-    if (!path) return []
-    const file = path()
-    return paths.some((entry) => isSameOrInside(file, entry)) ? [save().catch(() => [file])] : []
-  })
-  return (await Promise.all(pending)).flat()
+/** Only the selected viewers, never unrelated drafts or files. */
+export function viewersUnder(paths: string[]): (Viewer & { flush: Flush })[] {
+  return [...otherSavers.values()].flatMap((viewer) =>
+    viewer && paths.some((entry) => isSameOrInside(viewer.path(), entry)) ? [viewer] : []
+  )
 }
 
 /**

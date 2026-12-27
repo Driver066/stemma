@@ -4,11 +4,11 @@ import type { RevealTarget } from './editor/registry'
 import {
   discardDocumentsUnder,
   flushDocumentsUnder,
-  flushViewersUnder,
-  unsavedEditors,
   moveDocuments,
   pauseDocumentsUnder,
-  syncDocuments
+  syncDocuments,
+  unsavedEditors,
+  viewersUnder
 } from './editor/registry'
 import { describeError } from './errors'
 import { createChannel } from './events'
@@ -234,14 +234,21 @@ export async function trashPaths(paths: string[]): Promise<void> {
   trashPending = true
   const root = workspaceRoot
   const edited = () => unsavedEditors().filter((doc) => paths.some((entry) => isSameOrInside(doc.path, entry)))
+  const viewers = viewersUnder(paths)
   let resume: (() => void)[] = []
   const trashed = new Set<string>()
   try {
     // Stop delayed autosaves while asking. A save already underway can still finish.
+    for (const viewer of viewers) viewer.autosave.pause()
     resume = await Promise.all(paths.map(pauseDocumentsUnder))
+    await Promise.all(viewers.map((viewer) => viewer.settled()))
+    const viewerEdits = new Map(viewers.map((viewer) => [viewer, viewer.revision()]))
+    const dirtyViewers = viewers.filter((viewer) => viewerEdits.get(viewer) !== undefined)
     const before = new Map(edited().map((doc) => [doc, doc.saver.editCount]))
     if (root !== workspaceRoot) return
-    const choice = await window.stemma.fs.confirmTrash(paths, [...before.keys()].map((doc) => doc.path))
+    const unsaved = new Set([...before.keys()].map((doc) => doc.path))
+    for (const viewer of dirtyViewers) unsaved.add(viewer.path())
+    const choice = await window.stemma.fs.confirmTrash(paths, [...unsaved])
     if (!choice || root !== workspaceRoot) return
     if (choice.save && before.size) {
       resume.forEach((start) => start())
@@ -249,14 +256,22 @@ export async function trashPaths(paths: string[]): Promise<void> {
       if (root !== workspaceRoot) return
       resume = await Promise.all(paths.map(pauseDocumentsUnder))
     }
-    const failed = await flushViewersUnder(paths)
+    const failed = new Set<string>()
+    if (choice.save) {
+      const results = await Promise.all(dirtyViewers.map((viewer) => viewer.flush().catch(() => [viewer.path()])))
+      for (const file of results.flat()) failed.add(file)
+    }
     if (root !== workspaceRoot) return
+    for (const viewer of viewersUnder(paths)) {
+      const revision = viewer.revision()
+      if (revision !== undefined && (choice.save || viewerEdits.get(viewer) !== revision)) failed.add(viewer.path())
+    }
     // A notebook may have received new output while the confirmation was open.
     for (const doc of edited()) {
-      if (choice.save || before.get(doc) !== doc.saver.editCount) failed.push(doc.path)
+      if (choice.save || before.get(doc) !== doc.saver.editCount) failed.add(doc.path)
     }
-    if (failed.length) {
-      notices.publish(t('dialog.trash.failed', { files: failed.join(', ') }))
+    if (failed.size) {
+      notices.publish(t('dialog.trash.failed', { files: [...failed].join(', ') }))
       return
     }
     const result = await window.stemma.fs.trash(choice.token)
@@ -266,6 +281,11 @@ export async function trashPaths(paths: string[]): Promise<void> {
   } catch (error) {
     notices.publish(describeError(error))
   } finally {
+    // Keep successfully trashed viewers paused through tab cleanup, which normally saves.
+    for (const viewer of viewers) {
+      if ([...trashed].some((entry) => isSameOrInside(viewer.path(), entry))) viewer.autosave.cancel()
+      else viewer.autosave.resume()
+    }
     paths.forEach((path, index) => {
       if (!trashed.has(path)) {
         resume[index]?.()

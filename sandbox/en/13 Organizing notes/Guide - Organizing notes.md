@@ -76,6 +76,6 @@ The sandbox's file history is deleted with it when you leave.
 
 Practise with Save automatically off. Restore your previous setting afterwards if you changed it.
 
-1. Add “Include measurements” to the end of [[Long note]] without saving. Right-click the tab and choose Move to Trash. Check the unsaved file name and choose Cancel. Your last line is still there.
+1. Add “Include measurements” to the end of [[Long note]] without saving. Right-click the tab and choose Move to Trash. Check the unsaved file name and choose Cancel. Your last line is still there. When you select a folder, the same prompt also lists unsaved drawings, chemical structures and annotated PDFs inside it.
 2. In another text editor, add “Check units” at the start of the same Long note.md in the sandbox and save it. In Stemma press Cmd/Ctrl+S. Dismiss the message and click Changed on disk in the status bar to reopen it.
 3. Choose Compare changes, find the two edits and choose Save my copy. The original starts with “Check units”. Your copy ends with “Include measurements”.
