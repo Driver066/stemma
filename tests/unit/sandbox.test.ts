@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { FileHistory } from '../../src/main/history'
 import { isInsideFolder } from '../../src/main/workspace'
 import {
+  copySandbox,
   createSandbox,
   isSandbox,
   removeLeftSandboxes,
@@ -72,6 +73,18 @@ describe('the sandbox', () => {
     await fs.writeFile(path.join(source, 'en', START_NOTE.en), 'Sample')
     return source
   }
+
+  it('keeps independent copies outside the temporary workspace without replacing earlier work', async () => {
+    const root = await createSandbox('en', { source: await sampleSource(), temp })
+    const first = await copySandbox(root, temp)
+    await fs.writeFile(path.join(root, START_NOTE.en), 'Changed')
+    const second = await copySandbox(root, temp)
+    removeSandbox(root)
+    expect(first).not.toBe(second)
+    expect(isSandbox(first)).toBe(false)
+    expect(await fs.readFile(path.join(first, START_NOTE.en), 'utf8')).toBe('Sample')
+    expect(await fs.readFile(path.join(second, START_NOTE.en), 'utf8')).toBe('Changed')
+  })
 
   it('deletes a sandbox and nothing that is not one', async () => {
     const root = await createSandbox('en', { source: await sampleSource(), temp })

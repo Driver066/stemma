@@ -44,8 +44,8 @@ Problem: a block of mass $m = 2\,\mathrm{kg}$ slides from rest down a smooth slo
 > [!exercise] Hide a tab %%event panel-hidden:functions%%
 > Right-click the Functions tab of the right sidebar > Hide This Tab. Then press Ctrl+Cmd+7 (Windows and Linux: Ctrl+Shift+7): it comes back, in front, and the exercise is remembered.
 
-> [!exercise] Restore the default layout %%event panels:reset%%
-> Press Cmd+, and open Settings > Appearance > Sidebar tabs. If the default layout is already in use, move Functions to the left first. Click Restore Default Layout to restore the positions and visibility of all tabs.
+> [!exercise] Restore your own sidebar layout %%event panels:restore%%
+> In Settings > Appearance > Sidebar tabs, move Functions to the other side. Choose Restore my layout. The default layout is the factory order. Only confirming Apply to my settings… shares a practice layout with other windows. Draft contents are always shared.
 
 > [!exercise] Choose a tab from the overflow list %%event panels:overflow%%
 > Choose View > Formulas. If **…** is missing, drag the left edge of the right sidebar to the right to make the bar narrower. Click **…** and choose any tab in the list. Each tab remembers its width, so **…** may disappear when you switch.

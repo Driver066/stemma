@@ -1,3 +1,4 @@
+import { LayoutPractice } from '../components/LayoutPractice'
 import { recordEvent } from '../exercises/facts'
 import { DEFAULT_PANEL_LAYOUT, isHidden, movePanel, sameLayout, setPanelHidden } from '../../../shared/panels'
 import type { PanelId, Side } from '../../../shared/panels'
@@ -24,6 +25,7 @@ export function PanelSettings() {
   ]
   return (
     <Group title={t('settings.group.panels')} hint={t('settings.panels.hint')}>
+      <LayoutPractice kind="panels" />
       {rows.map(([panel, side]) => {
         const info = panelInfo(panel)!
         const name = t(info.label)

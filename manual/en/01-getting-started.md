@@ -121,7 +121,7 @@ Both views can be edited. What you type in one shows in the other at once, and t
 
 ## The sandbox
 
-File > Open Sandbox puts a set of samples in a temporary folder and opens it, one folder for each feature: read its Guide, then do its Exercises, which check themselves and turn green when done. Its Learning path says which to do first; see [Exercises and the welcome guide](23-exercises.md). The sandbox is deleted when you press Leave in the title bar, open another folder or quit Stemma. It uses your own settings, so settings you change there stay changed.
+File > Open Sandbox puts a set of samples in a temporary folder and opens it, one folder for each feature: read its Guide, then do its Exercises, which check themselves and turn green when done. Its Learning path says which to do first; see [Exercises and the welcome guide](23-exercises.md). The sandbox is deleted when you press Leave in the title bar, open another folder or quit Stemma. Sidebar and format bar layouts are temporary in this window. Other settings stay changed.
 
 ## Checking what is installed
 

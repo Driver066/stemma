@@ -126,6 +126,8 @@ export function lastDone(name: string): readonly (string | null)[] {
 }
 
 export interface NoteProgress {
+  /** Disambiguates a folder with a literal | in its path on Unix. */
+  folder?: string
   /** How many exercises the note has. */
   total: number
   /** The titles of those done, now or before. */
@@ -136,9 +138,9 @@ type Progress = Record<string, NoteProgress>
 
 export const progressChanges = createChannel<'kept' | 'reset'>()
 
-function readProgress(): Progress {
+function readProgress(value = localStorage.getItem(PROGRESS_KEY)): Progress {
   try {
-    const stored = JSON.parse(localStorage.getItem(PROGRESS_KEY) ?? '{}') as unknown
+    const stored = JSON.parse(value ?? '{}') as unknown
     return stored && typeof stored === 'object' && !Array.isArray(stored) ? (stored as Progress) : {}
   } catch {
     return {}
@@ -167,20 +169,58 @@ export function keepProgress(name: string, titles: readonly string[], passed: re
   const done = [...new Set([...(before?.done ?? []), ...doneNow])].filter((title) => titles.includes(title))
   const same = before && before.total === titles.length && before.done.length === done.length && done.every((title) => before.done.includes(title))
   if (!same) {
-    progress[name] = { total: titles.length, done }
+    progress[name] = { total: titles.length, done, ...(scope.includes('|') ? { folder: scope } : {}) }
     localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress))
   }
   // Undoing an answer changes the badge even though the history stays the same.
   if (!same || resultsChanged) progressChanges.publish('kept')
 }
 
-/** Forgets every exercise done. */
-export function resetProgress(): void {
-  latestResults.clear()
-  localStorage.removeItem(PROGRESS_KEY)
-  // Keys pressed and commands run so far would count every such exercise as done again at once.
-  resetRecorded()
-  progressChanges.publish('reset')
+/** Older records have only the folder prefix, before the first separator. */
+function folderOf(name: string, note: NoteProgress): string {
+  return note.folder ?? name.split('|', 1)[0]
+}
+
+export function progressByFolder(): Map<string, { done: number; notes: number }> {
+  const totals = new Map([['sandbox', { done: 0, notes: 0 }]])
+  for (const [name, note] of Object.entries(readProgress())) {
+    const folder = folderOf(name, note)
+    if (!folder || !note.done.length) continue
+    const total = totals.get(folder) ?? { done: 0, notes: 0 }
+    total.notes++
+    total.done += note.done.length
+    totals.set(folder, total)
+  }
+  return totals
+}
+
+function progressReset(folder: string): void {
+  if (folder === scope) {
+    latestResults.clear()
+    // Commands run so far would otherwise count again at once.
+    resetRecorded()
+  }
+  progressChanges.publish(folder === scope ? 'reset' : 'kept')
+}
+
+/** Never clear another course's history, even if it has identically named files. */
+export function resetProgress(folder: string): void {
+  const progress = readProgress()
+  for (const [name, note] of Object.entries(progress)) {
+    if (folderOf(name, note) === folder) delete progress[name]
+  }
+  localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress))
+  progressReset(folder)
+}
+
+/** Another window may display the same sandbox or the welcome guide. */
+function onProgressStorage(event: StorageEvent): void {
+  if (event.key !== PROGRESS_KEY) return
+  const previous = readProgress(event.oldValue)
+  const next = readProgress()
+  if (Object.entries(previous).some(([name, note]) => folderOf(name, note) === scope && !(name in next))) {
+    progressReset(scope)
+  } else progressChanges.publish('kept')
 }
 
 // ------------------------------------------------------------ Keys
@@ -324,6 +364,7 @@ export function watchExercises(): () => void {
     if (place === 'editor') recordKey('go-to-definition')
     if (event.target instanceof Element && event.target.closest('.pdf-panel, .latex-view')) recordKey('tex-source')
   }
+  window.addEventListener('storage', onProgressStorage)
   window.addEventListener('keydown', onKey, true)
   window.addEventListener('mousedown', onClick, true)
   const stops = [
@@ -345,6 +386,7 @@ export function watchExercises(): () => void {
     subscribeSettings(changed)
   ]
   return () => {
+    window.removeEventListener('storage', onProgressStorage)
     window.removeEventListener('keydown', onKey, true)
     window.removeEventListener('mousedown', onClick, true)
     for (const stop of stops) stop()

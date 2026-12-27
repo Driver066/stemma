@@ -42,5 +42,5 @@ $$
 \omega = 2\pi f, \quad  = \omega t
 $$
 
-> [!exercise] Restore the default buttons %%event format-bar:reset%%
-> Press Cmd+, for Settings > Editor > Format bar buttons, and press Restore the default buttons to bring the bar back as it came.
+> [!exercise] Get your own buttons back %%event format-bar:restore%%
+> In Settings > Editor > Format bar buttons, move a button, then press Restore my layout. Check that your own order is back. Sidebar and format bar layouts are temporary here. Only confirm Apply to my settings… if you want to keep this layout in all windows.

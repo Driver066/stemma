@@ -159,3 +159,6 @@ Stemma repository
 > Note your current colors. In Settings > Appearance, turn on Different themes for light and dark. Choose First Snow for light and Midnight for dark. Switch looks to find the Christmas ornaments and the fireworks above 2027 beside the note title. If the corner is empty, widen the editor and check Show the title above a note in Settings > Editor. Compare the two endpieces and find the clock tower in the manual.
 >
 > If you use motion, scroll back to the title and click the first line. Pause for four seconds to see the ornaments sway or the firework bloom. Start typing to bring the illustration to rest. Try turning off Note corner motion in Settings > Appearance and compare. Restore your settings when done.
+
+> [!exercise] Find your saved work after returning home %%event sandbox:home%% %%did save in Markdown practice.md%% %%file Markdown practice.md has Still here%%
+> Open [[Markdown practice]], type “Still here” at the end and press Cmd/Ctrl+S. Choose File > Return to Sandbox Home. Open the note again to check that your words are still there.

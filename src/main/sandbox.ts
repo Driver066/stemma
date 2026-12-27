@@ -46,6 +46,27 @@ export const LEARNING_PATH: Record<SandboxLanguage, string> = {
   'zh-CN': '学习路线.md'
 }
 
+// A language change while practising must not change the names in the existing copy.
+export function sandboxStart(root: string, start: unknown): string {
+  const language = path.basename(root) === FOLDER_NAME['zh-CN'] ? 'zh-CN' : 'en'
+  return (start === 'learning-path' ? LEARNING_PATH : START_NOTE)[language]
+}
+
+/** Always make a fresh directory so an earlier copy or another project is never overwritten. */
+export async function copySandbox(root: string, destination: string): Promise<string> {
+  const copy = await fs.mkdtemp(path.join(destination, path.basename(root) + ' - '))
+  try {
+    // The destination itself already exists. Fail on any collision inside it.
+    for (const name of await fs.readdir(root)) {
+      await fs.cp(path.join(root, name), path.join(copy, name), { recursive: true, force: false, errorOnExist: true })
+    }
+    return copy
+  } catch (error) {
+    await fs.rm(copy, { recursive: true, force: true }).catch(() => {})
+    throw error
+  }
+}
+
 export interface SandboxOptions {
   /** Where the sample files are, with a folder per language. */
   source: string

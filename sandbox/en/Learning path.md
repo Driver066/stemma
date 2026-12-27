@@ -1,4 +1,7 @@
-%%exercise-progress%%
+This is a **temporary folder**. Leaving clears practice files and their history but keeps exercise progress. Sidebar and format bar layouts are temporary in this window. Other settings, drafts and tasks are shared.
+
+File > Return to Sandbox Home and Show Learning Path keep your work. To keep a copy, choose File > Save a Copy of the Sandbox… and pick a folder outside the sandbox. Confirm Reset Sandbox… to replace the files with fresh examples.
+
 Every feature in the sandbox has a page of Exercises. Each exercise is checked by itself and turns green when you have done it. Below is the order we suggest: first the basics of writing notes, then math, code and output, and last chemistry and upper-level math, if you need them. Each line shows how many exercises you have done out of the current total. For example, 0/16 means the page has 16 exercises and you have yet to do any of them.
 
 > [!tip] How the exercises work
@@ -6,7 +9,7 @@ Every feature in the sandbox has a page of Exercises. Each exercise is checked b
 > - Each exercise says "To do" beside its title. Do what it asks and it changes to "✓ Done", and the box turns green. Do the exercise just below it.
 > - "Exercises 3/12" at the bottom right of the status bar is the progress of the page in front; click it to go to the next exercise not done yet.
 > - Read the Guide of each folder first, then do its Exercises. If you get stuck, open the Hint in the exercise, or press F1 for the manual.
-> - Stemma remembers the exercises you have done: the next time you open the sandbox (where your changes are reset) they say "Done before". To start again, choose Help > Reset Exercise Progress….
+> - Done means your answer passed this time. Done before means it passed earlier. Help > Reset Exercise Progress… clears history only for the selected folder, initially the sandbox. Notes and answers stay in place.
 > - Shortcuts have a folder of their own, [[Guide - Shortcuts|24 Shortcuts]]: practise each group when you get to its feature.
 
 ## Stage 1: the basics of writing notes
@@ -60,3 +63,5 @@ Every feature in the sandbox has a page of Exercises. Each exercise is checked b
 35. [[Exercises - Virtual lab]] covers pendulums, circuits, titration and recording data in a table.
 36. [[Exercises - Physics labs]] explores collisions, friction, springs, charging, interference and work on a gas.
 37. [[Exercises - Motion, fields and waves]] pairs two trials per experiment to test what changes and what stays the same.
+
+%%exercise-progress%%

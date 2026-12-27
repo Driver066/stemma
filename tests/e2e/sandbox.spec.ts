@@ -2,12 +2,18 @@ import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { findExercises } from '../../src/shared/exercises'
-import { app, editor, launch, page, treeItem, useWorkspace, workspace } from './harness'
+import { app, base, editor, launch, page, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
 const currentRoot = async (): Promise<string | undefined> =>
   (await page.evaluate(() => window.stemma.workspace.current()))?.root
+
+async function command(name: string): Promise<void> {
+  await app.evaluate(({ BrowserWindow }, command) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', command)
+  }, name)
+}
 
 async function openSandbox(): Promise<string> {
   const before = await currentRoot()
@@ -78,15 +84,50 @@ test('counts current and unvisited exercises on the learning path before opening
   await fs.writeFile(file, text.slice(exercises[1].lineFrom))
   await expect(count('Exercises - Tables')).toHaveText(`${done.length - 1}/${exercises.length - 1}`)
 
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'reset-exercises'))
+  await command('reset-exercises')
+  await page.getByRole('button', { name: 'Reset sandbox progress' }).click()
   await expect(count('Exercises - Tables')).toHaveText(`0/${exercises.length - 1}`)
 })
 
-test('deletes the sandbox when another folder is opened or the app quits', async () => {
+test('returns to the same sandbox and preserves a copy before an explicit reset', async () => {
+  test.slow()
   const first = await openSandbox()
-  // A second sandbox replaces the first, which is deleted.
-  const second = await openSandbox()
-  expect(second).not.toBe(first)
+  const note = 'Start here.md'
+  await editor(note).locator('.cm-content').first().click()
+  await page.keyboard.insertText('Still here')
+  await command('save')
+  await expect.poll(() => fs.readFile(path.join(first, note), 'utf8')).toContain('Still here')
+  await command('sandbox-learning-path')
+  await expect(editor('Learning path.md')).toContainText('Stage 1')
+  await expect(editor('Learning path.md')).not.toContainText('%%exercise-progress%%')
+  await command('open-sandbox')
+  await expect(editor(note)).toBeVisible()
+  expect(await currentRoot()).toBe(first)
+  await expect(editor(note)).toContainText('Still here')
+
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = (async () => ({ response: 1, checkboxChecked: false })) as typeof dialog.showMessageBox
+  })
+  expect(await page.evaluate(() => window.stemma.workspace.resetSandbox())).toBeNull()
+  expect(await currentRoot()).toBe(first)
+  const copies = path.join(base, 'copies')
+  await fs.mkdir(copies)
+  await app.evaluate(({ dialog }, chosen) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog
+  }, first)
+  await expect(page.evaluate(() => window.stemma.workspace.copySandbox())).rejects.toThrow(/outside/)
+  await app.evaluate(({ dialog }, chosen) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog
+    dialog.showMessageBox = (async () => ({ response: 0, checkboxChecked: false })) as typeof dialog.showMessageBox
+  }, copies)
+  await command('copy-sandbox')
+  await expect(page.getByText(/Practice files copied to/).first()).toBeVisible({ timeout: 15000 })
+  const copy = path.join(copies, (await fs.readdir(copies))[0])
+  await command('reset-sandbox')
+  await expect.poll(currentRoot, { timeout: 15000 }).not.toBe(first)
+  const second = (await currentRoot())!
+  expect(await fs.readFile(path.join(copy, note), 'utf8')).toContain('Still here')
+  expect(await fs.readFile(path.join(second, note), 'utf8')).not.toContain('Still here')
   expect(await exists(path.dirname(first))).toBe(false)
   await expect(treeItem('02 Math and snippets')).toBeVisible()
 
@@ -96,6 +137,81 @@ test('deletes the sandbox when another folder is opened or the app quits', async
   // The next start opens the folder that was open before the sandbox.
   await launch()
   expect(await currentRoot()).toBe(workspace)
+})
+
+test('resets only the selected folder and keeps the other histories after restart', async () => {
+  const first = path.join(base, 'biology') + '|quiz'
+  const second = path.join(base, 'physics') + '|quiz'
+  const history = { total: 1, done: ['Task'] }
+  const personal = { [first]: history, [second]: history }
+  await page.evaluate((data) => localStorage.setItem('stemma.exercises', JSON.stringify(data)), { ...personal, 'sandbox|quiz': history })
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('stemma.exercises') ?? '{}'))
+  await command('reset-exercises')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('radio')).toHaveCount(3)
+  await expect(dialog.getByRole('radio').first()).toBeChecked()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  expect(await stored()).toEqual({ ...personal, 'sandbox|quiz': history })
+  await command('reset-exercises')
+  await dialog.getByRole('button', { name: 'Reset sandbox progress' }).click()
+  expect(await stored()).toEqual(personal)
+  await command('reset-exercises')
+  await dialog.getByRole('radio', { name: /physics/ }).check()
+  await dialog.getByRole('button', { name: 'Reset this folder’s progress' }).click()
+  expect(await stored()).toEqual({ [first]: history })
+  await app.close()
+  await launch()
+  expect(await stored()).toEqual({ [first]: history })
+})
+
+test('keeps practice layouts local, restores each group and shares on explicit confirmation', async () => {
+  test.slow()
+  const buttons = ['md.italic', 'md.bold', 'math.greek.alpha']
+  await page.evaluate((markdown) => window.stemma.settings.update({
+    formatBarLayout: { markdown, latex: null },
+    panelLayout: { left: ['files', 'outline', 'links'], right: ['functions'], hidden: ['functions'] }
+  }), buttons)
+  const personal = await storedSettings()
+  await openSandbox()
+  await command('settings')
+  await page.getByRole('tab', { name: 'Appearance', exact: true }).click()
+  const panels = page.locator('[data-practice="panels"]')
+  const resetPanels = page.getByRole('button', { name: 'Restore Default Layout' })
+  await resetPanels.click()
+  await expect(resetPanels).toBeDisabled()
+  await panels.getByRole('button', { name: 'Restore my layout' }).click()
+  await expect(resetPanels).toBeEnabled()
+  await resetPanels.click()
+  await page.getByRole('tab', { name: 'Editor', exact: true }).click()
+  const format = page.locator('[data-practice="format"]')
+  const rows = page.locator('.format-bar-row')
+  await expect(rows).toHaveCount(3)
+  await page.getByRole('button', { name: 'Restore the default buttons' }).click()
+  await expect(rows).not.toHaveCount(3)
+  // A settings broadcast from the main process keeps the exercise in progress.
+  await page.evaluate(() => window.stemma.settings.update({ autoSave: false }))
+  await expect(rows).not.toHaveCount(3)
+  await format.getByRole('button', { name: 'Restore my layout' }).click()
+  await expect(rows).toHaveCount(3)
+  await page.getByRole('button', { name: 'Restore the default buttons' }).click()
+  await format.getByRole('button', { name: 'Apply to my settings…' }).click()
+  await format.getByRole('button', { name: 'Cancel' }).click()
+  expect((await storedSettings()).formatBarLayout).toEqual(personal.formatBarLayout)
+  expect((await storedSettings()).panelLayout).toEqual(personal.panelLayout)
+  await page.locator('.sandbox-badge button').click()
+  await expect(page.locator('.sandbox-badge')).toHaveCount(0)
+  await command('settings')
+  await page.getByRole('tab', { name: 'Editor', exact: true }).click()
+  await expect(format).toHaveCount(0)
+  await expect(rows).toHaveCount(3)
+  await openSandbox()
+  await command('settings')
+  await page.getByRole('tab', { name: 'Editor', exact: true }).click()
+  await page.getByRole('button', { name: 'Restore the default buttons' }).click()
+  await format.getByRole('button', { name: 'Apply to my settings…' }).click()
+  await format.getByRole('button', { name: 'Apply to all windows' }).click()
+  await expect.poll(async () => (await storedSettings()).formatBarLayout).toEqual({ markdown: null, latex: null })
+  expect((await storedSettings()).panelLayout).toEqual(personal.panelLayout)
 })
 
 test('opens the sandbox in Chinese for a Chinese interface', async () => {

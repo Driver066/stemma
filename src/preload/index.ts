@@ -38,6 +38,8 @@ const api: StemmaApi = {
     current: () => ipcRenderer.invoke(IPC.workspaceCurrent),
     pick: () => ipcRenderer.invoke(IPC.workspacePick),
     openSandbox: (start?: 'guide' | 'learning-path') => ipcRenderer.invoke(IPC.workspaceSandbox, start),
+    resetSandbox: () => ipcRenderer.invoke(IPC.workspaceResetSandbox),
+    copySandbox: () => ipcRenderer.invoke(IPC.workspaceCopySandbox),
     leaveSandbox: () => ipcRenderer.invoke(IPC.workspaceLeaveSandbox),
     recent: () => ipcRenderer.invoke(IPC.workspaceRecent),
     openRecent: (path, newWindow) => ipcRenderer.invoke(IPC.workspaceOpenRecent, path, newWindow === true),

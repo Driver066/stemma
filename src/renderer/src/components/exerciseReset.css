@@ -1,0 +1,31 @@
+.exercise-reset {
+  width: min(460px, 92vw);
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin: auto;
+  box-shadow: var(--shadow);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.exercise-reset::backdrop { background: #0004; }
+.exercise-reset h2 { font-size: 16px; margin: 0 0 14px; }
+.exercise-reset [role='radiogroup'] { max-height: 44vh; overflow-y: auto; }
+.exercise-reset label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  padding: 10px;
+  border-radius: 6px;
+}
+.exercise-reset label:hover { background: var(--hover); }
+.exercise-reset label:has(:checked) { background: var(--active); }
+.exercise-reset input { accent-color: var(--accent); }
+.exercise-reset small { display: block; margin-top: 3px; }
+.exercise-reset p, .exercise-reset small { color: var(--text-muted); line-height: 1.5; }
+.exercise-reset footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }

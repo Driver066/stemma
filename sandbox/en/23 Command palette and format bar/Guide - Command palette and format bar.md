@@ -49,4 +49,4 @@ Which buttons the format bar beside notes and `.tex` files has, and in which ord
 5. Right-click the Underline button of the bar and choose Remove “Underline” from the Format Bar: the button is gone.
 6. Add a divider line puts a line at the end; drag it where you want a group to end.
 7. Switch Notes / LaTeX at the top to arrange the bar of `.tex` files, which is set on its own.
-8. When you are done, Restore the default buttons brings the bar back as it came.
+8. Choose Restore my layout to return to your personal arrangement. Restore the default buttons uses the factory order.

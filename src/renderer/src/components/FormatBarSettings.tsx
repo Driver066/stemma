@@ -14,6 +14,7 @@ import {
 import type { BarKind } from '../../../shared/formatBarLayout'
 import { subscribeCalloutKinds } from '../editor/callouts'
 import { vaultCallouts } from '../editor/calloutSources'
+import { LayoutPractice } from './LayoutPractice'
 import { recordEvent } from '../exercises/facts'
 import { t, useLocale } from '../i18n'
 import { updateSettings, useSettings } from '../settings'
@@ -70,6 +71,7 @@ export function FormatBarSettings() {
 
   return (
     <Group title={t('settings.group.formatBar')}>
+      <LayoutPractice kind="format" />
       <Setting label={t('settings.formatBar')} hint={t('settings.formatBar.hint')}>
         <Switch label={t('settings.formatBar')} checked={formatBar} onChange={(on) => void updateSettings({ formatBar: on })} />
       </Setting>
