@@ -3,9 +3,62 @@ import { PAGE_SIZES, MARGIN_PRESETS, PDF_FONTS, PDF_LIMITS } from '../../../shar
 import type { PdfExportOptions } from '../../../shared/pdfExport'
 import { t } from '../i18n'
 import { getSettings } from '../settings'
+import type { WordIssue } from '../../../shared/api'
+import { baseName } from '../../../shared/paths'
+import { countProblems, isNote } from '../../../shared/problems'
+import { documentText } from '../editor/registry'
+import { useProblemsAt } from '../problems/store'
+import { countText, SeverityIcon } from './ProblemsPanel'
+import { ArrowUpRight, CircleCheck, FileText, ImageOff, Sigma } from 'lucide-react'
+
+function Review({ path, onJump }: { path: string; onJump(line: number): void }) {
+  const problems = useProblemsAt(path).filter((p) => !isNote(p.severity))
+  const [issues, setIssues] = useState<WordIssue[] | 'checking' | 'failed'>('checking')
+  useEffect(() => {
+    let current = true
+    setIssues('checking')
+    void window.stemma.word.check(path, documentText(path)).then(
+      (result) => { if (current) setIssues(result) },
+      () => { if (current) setIssues('failed') }
+    )
+    return () => { current = false }
+  }, [path])
+  const format = Array.isArray(issues) ? issues : []
+  const clean = !problems.length && !format.length && Array.isArray(issues)
+  const line = (n: number) => <span className="word-line">{t('quickOpen.line', { line: String(n) })}</span>
+  return (
+    <section className="word-review" aria-live="polite">
+      {clean && <span className="word-ready"><CircleCheck size={16} />{t('word.ready')}</span>}
+      {issues === 'checking' && t('word.checking')}
+      {issues === 'failed' && t('word.failed')}
+      {(format.length > 0 || problems.length > 0) && <>
+        <div className="word-issues">
+          {problems.length > 0 && <h3>{t('word.source')} · {countText(countProblems(problems))}</h3>}
+          {problems.map((p, i) => (
+            <button type="button" key={i} onClick={() => onJump(p.line)} title={p.message}>
+              <SeverityIcon severity={p.severity} />{line(p.line)}
+              <span>{p.source && p.source + ' · '}{p.message}</span><ArrowUpRight size={14} />
+            </button>
+          ))}
+          {format.length > 0 && <h3>{t('word.substitutions')} · {format.length}</h3>}
+          {format.map(({ kind, line: n, sample }, i) => (
+            <button type="button" key={kind + i} onClick={() => onJump(n)} title={sample}>
+              {kind === 'image' ? <ImageOff size={14} /> : <Sigma size={14} />}{line(n)}
+              <span>{t(kind === 'image' ? 'word.image' : 'word.equation')} · {sample}</span><ArrowUpRight size={14} />
+            </button>
+          ))}
+        </div>
+        <p>{t('word.jump')}</p>
+      </>}
+    </section>
+  )
+}
+
 
 /** Start with the familiar paper and text choices, keeping Word overrides local to this export. */
-export function WordDialog({ onClose, onExport }: {
+export function WordDialog({ path, onJump, onClose, onExport }: {
+  path: string
+  onJump(line: number): void
   onClose(): void
   onExport(choices: PdfExportOptions): Promise<void>
 }) {
@@ -26,7 +79,11 @@ export function WordDialog({ onClose, onExport }: {
         setBusy(true)
         void onExport(choices).finally(() => setBusy(false))
       }}>
-        <strong>{t('word.title')}</strong>
+        <header>
+          <FileText size={23} />
+          <div><strong>{t('word.title')}</strong><div title={path}>{baseName(path)}</div></div>
+        </header>
+        <Review path={path} onJump={onJump} />
         <label>{t('word.paper')}
           <select name="pageSize" value={choices.pageSize}
             onChange={(e) => change({ pageSize: e.target.value as PdfExportOptions['pageSize'] })}>

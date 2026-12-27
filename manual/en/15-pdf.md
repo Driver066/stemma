@@ -27,7 +27,11 @@ Stemma saves your changes in the PDF so other PDF readers can show them.
 
 Open a Markdown note and choose File > Export Word document (.docx)…. Paper, orientation, margins, font, size and line spacing start with the last PDF settings. Adjust them for this manuscript, then choose Export… and a destination.
 
-The document includes headings, paragraphs, lists, quotations, tables, web links, code, bold, italics, underline, strikethrough, supported local images and native Word footnotes. Common fractions, roots and scripts stay editable as equations. When a formula needs more complex notation, its LaTeX source is kept. Remote or unreadable images leave their description in the text. A notice reports these substitutions so you can check them. Front matter and hidden comments stay out of the manuscript.
+Before saving, check the note name and the two kinds of findings. Source warnings and errors come from the same checks as PDF. Conversion notices identify pictures that will become descriptions and equations that will stay in LaTeX. Select a row to go back to that line, correct it and reopen the dialog, or export with the notices.
+
+Headings stay with the following text. The table header repeats across pages and the columns keep their Markdown alignment. Quoted text has a left rule and code blocks use a shaded background with fixed-width type.
+
+The document includes headings, paragraphs, lists, quotations, tables, web links, code, bold, italics, underline, strikethrough, supported local images and native Word footnotes. Stemma converts common LaTeX into editable Word equations, including fractions, roots, scripts, sums, vectors, number sets, matrices and piecewise functions. Click an equation in Word to change an individual element. Unsupported notation, such as an annotated overbrace, keeps its LaTeX source. Remote or unreadable images leave their description in the text. A notice reports these substitutions so you can check them. Front matter and hidden comments stay out of the manuscript.
 
 ## Exporting a note to PDF
 
