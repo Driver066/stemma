@@ -125,6 +125,8 @@ File > Open Sandbox puts a set of samples in a temporary folder and opens it, on
 
 ## Checking what is installed
 
+The welcome page shows what is ready to use. Expand the task you have in mind to see its tools and installation steps, or choose **Show each program** for the full list. Only install what your task needs.
+
 Notes, math, plots and PDF export need nothing else installed. Running code, notebooks, symbolic math and building LaTeX use programs on your computer, and Stemma does not take for granted that they are there. Help > Check Environment… (the same as Settings > General > Environment) checks each one:
 
 | Item | Used for |

@@ -1,9 +1,37 @@
 import { Check, Copy, ExternalLink, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { installGuide } from '../../../shared/environment'
-import type { EnvironmentReport, EnvironmentStatus, GuideStep } from '../../../shared/environment'
+import type { EnvironmentItem, EnvironmentReport, EnvironmentStatus, GuideStep } from '../../../shared/environment'
 import type { MessageKey } from '../../../shared/i18n'
 import { t, useLocale } from '../i18n'
+
+const tasks = [
+  ['envCheck.code', ['python', 'c', 'cpp', 'java']],
+  ['envCheck.notebooks', ['python', 'jupyter', 'cNotebook', 'cppNotebook', 'java']],
+  ['envCheck.science', ['sympy', 'matplotlib', 'latex']],
+  ['envCheck.showItems', []]
+] as const satisfies readonly (readonly [MessageKey, readonly EnvironmentItem[]])[]
+
+function TaskChecks({ report }: { report: EnvironmentReport }) {
+  const [selected, select] = useState<MessageKey | null>(null)
+  return (
+    <div className="env-tasks">
+      {tasks.map(([label, ids]) => {
+        const items = report.items.filter((item) => !ids.length || (ids as readonly EnvironmentItem[]).includes(item.id))
+        const open = selected === label
+        return (
+          <div key={label}>
+            <button type="button" className="env-task" aria-label={t(label)} aria-expanded={open}
+              onClick={() => select(open ? null : label)}>
+              {t(label)}
+            </button>
+            {open && items.map((item) => <EnvironmentRow key={item.id} item={item} report={report} />)}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
 
 /** The id of the group, which Help > Check Environment… scrolls to. */
 export const ENVIRONMENT_CHECK_ID = 'environment-check'
@@ -40,7 +68,7 @@ export function EnvironmentCheck({ inGuide = false }: { inGuide?: boolean }) {
     <div className="settings-card env-check" aria-busy={checking}>
       <div className="env-check-summary">
         <span role="status">
-          {checking
+          {inGuide && report && !checking ? t('envCheck.chooseTask') : checking
             ? t('envCheck.checking')
             : !report
               ? t('envCheck.failed')
@@ -54,15 +82,7 @@ export function EnvironmentCheck({ inGuide = false }: { inGuide?: boolean }) {
         </button>
       </div>
       {inGuide ? (
-        // On the welcome page the list waits behind a click, so that the page stays short.
-        report && (
-          <details className="env-check-more">
-            <summary>{t('envCheck.showItems')}</summary>
-            {report.items.map((item) => (
-              <EnvironmentRow key={item.id} item={item} report={report} />
-            ))}
-          </details>
-        )
+        report && <TaskChecks report={report} />
       ) : (
         report?.items.map((item) => <EnvironmentRow key={item.id} item={item} report={report} />)
       )}

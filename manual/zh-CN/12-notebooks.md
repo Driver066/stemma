@@ -5,6 +5,8 @@
 > [!warning] Python 笔记本需要 ipykernel
 > 内核默认用「设置 > 运行」里选的 Python。用 `python3 -m pip install ipykernel jupyter_client` 给它装好这两个包。如果 Linux 不让这样装，可以用虚拟环境或 `sudo apt install python3-ipykernel`。在「帮助 > 检查运行环境…」里可以查看这两个包的版本，以及画图用的 `matplotlib` 和 `numpy` 的版本。缺少的包旁边有安装方法。沙盒的表格示例还需要另装 `pandas`。
 
+如果缺少 Jupyter 依赖，点工具栏下方的「选择 Python」换用其他解释器。展开「Python 路径和安装命令」可核对要安装到哪个环境。「复制安装命令」只会复制文本。自行安装后点「重新检查」启动内核，已有输出会保留。准备好后再自行运行单元格。
+
 ## C 和 C++ 笔记本
 
 在「帮助 → 检查运行环境」里查看安装 xeus-cpp 的 conda 命令。在「设置 → 运行 → C/C++ 内核环境的 Python」选择该环境中的 Python，原先的 Python 环境可以继续用。选「自动查找」会沿用上方的 Python。下拉框下方会列出检测到的 C/C++ 内核。如果刚装好内核，点「刷新」重新检查。只运行 Python 或编译 C/C++ 源文件时，可以忽略「未找到 C/C++ 内核」的提示。

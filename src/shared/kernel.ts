@@ -25,7 +25,7 @@ export type KernelMessage =
   /** Monotonic execution time at the kernel bridge, before UI delivery or rendering. */
   | { type: 'done'; id: string; status: 'ok' | 'error' | 'aborted'; durationMs?: number }
   /** The kernel could not start or a request failed; `message` says why, in the interface language. */
-  | { type: 'fail'; message: string }
+  | { type: 'fail'; message: string; missingPythonPackagesAt?: string }
   /** The kernel and its bridge are gone. */
   | { type: 'exit' }
 

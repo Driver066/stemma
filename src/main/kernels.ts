@@ -177,6 +177,7 @@ export async function startKernel(request: KernelStart, context: KernelContext):
         const text = String(message.message ?? '')
         emit({
           type: 'fail',
+          ...(message.missing ? { missingPythonPackagesAt: program } : {}),
           message: message.missing ? context.messages.missing(program) : context.messages.failedToStart(text)
         })
         if (session.queue) return stopKernel(id)

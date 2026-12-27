@@ -4,6 +4,8 @@
 
 Open a Python, Java, C or C++ file and press the run button in its tab bar, or Cmd/Ctrl+Enter (F5 works too). What the program prints shows in the output panel below.
 
+When you edit the file, **Code changed · Previous output** identifies the last result and its elapsed time. Saving alone leaves the reminder in place. Undo the edit or choose **Run again** to update the comparison. The file named in Output is the one that will run, even after switching tabs.
+
 | Keys | Do |
 | --- | --- |
 | Cmd/Ctrl+Enter or F5 | Run |

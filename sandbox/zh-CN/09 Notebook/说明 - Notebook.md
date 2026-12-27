@@ -48,3 +48,7 @@
 装好 clangd 后，在一个 C++ 代码格中分两行写 `#include <vector>` 和 `std::vector<int> values;`。在下一格输入 `values.pu`，按 Ctrl+Space 查找 `push_back`。即使还没运行定义变量的单元格，也可以补全名字。
 
 用 [[BinarySearch.ipynb]]（C++20）和 [[Memory.ipynb]]（C11）试试两种语言。文件已经保存了预期输出。第一次运行前先确认内核，重复定义前请重启。
+
+## 第一次运行
+
+欢迎页展开「Notebook」可检查依赖。运行 [[动能.ipynb]] 时如果缺包，先点「选择 Python」找可用的解释器，或查看路径，复制命令自行安装后点「重新检查」。确认内核就绪后再运行，原有结果会保留到单元格开始执行。

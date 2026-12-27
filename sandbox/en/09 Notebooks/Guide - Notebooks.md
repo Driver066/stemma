@@ -48,3 +48,7 @@ Try a new notebook with **C++20**, then open the scratchpad and select **C17** t
 With clangd installed, enter `#include <vector>` and `std::vector<int> values;` on separate lines of a C++ cell. In the next cell type `values.pu` and press Ctrl+Space to find `push_back`. You can complete a name before running the cell that defines it.
 
 Try [[BinarySearch.ipynb]] (C++20) and [[Memory.ipynb]] (C11). Both include the expected outputs. Check the chosen kernel first and restart before repeating definitions.
+
+## First run
+
+Expand **Notebooks** on the welcome page to check the tools. If [[energy.ipynb]] needs packages, choose **Choose Python** to switch interpreters, or check the path, copy the command and install them yourself. Choose **Check Again**, then run the cells when ready. Old output stays until execution begins.

@@ -176,6 +176,7 @@ test('previews the latest exercise results and distinguishes earlier completions
 })
 
 test('leads from the welcome page to settings and the learning path', async () => {
+  test.setTimeout(90_000)
   await app.close()
   const packaged = process.env.STEMMA_APP
   const closed = await electron.launch({
@@ -197,6 +198,11 @@ test('leads from the welcome page to settings and the learning path', async () =
     const check = guide.locator('.env-check')
     await expect(check.getByRole('status')).not.toHaveText('Checking…', { timeout: 60_000 })
     await expect(check.locator('.env-check-row').first()).toBeHidden()
+    await expect(guide.locator('.guide-available')).toContainText('PDF')
+    await check.getByRole('button', { name: 'Notebooks', exact: true }).focus()
+    await window.keyboard.press('Enter')
+    await expect(check.locator('[data-item="jupyter"]')).toBeVisible()
+    await expect(check.locator('[data-item="latex"]')).toHaveCount(0)
     await check.getByText('Show each program').click()
     await expect(check.locator('.env-check-row[data-item="python"]')).toBeVisible()
 

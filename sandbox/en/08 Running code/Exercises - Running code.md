@@ -99,3 +99,8 @@ In a new C or C++ file, enter the following three lines. Send each line in turn 
 int counter = 0;
 printf("%d\n", ++counter);
 ```
+
+## Checking previous output
+
+> [!exercise] Identify an earlier result %%event run:changed greet.py%%
+> Run [[greet.py]], enter a name and an age, and wait for it to exit. Change the greeting. Look for **Code changed · Previous output**, save, then choose **Run again**.
