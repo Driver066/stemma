@@ -2,7 +2,28 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0, 0.14.1, 0.14.2, 0.14.3, 0.15.0, 0.16.0 and 0.16.1 were published as releases. 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0, 0.14.1, 0.14.2, 0.14.3, 0.15.0, 0.16.0, 0.16.1 and 0.16.2 were published as releases. 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.16.2 — Editable Word equations, safer saves and tool selection
+
+### Writing and exporting
+
+- Matrices, piecewise functions, sums and vectors now export as editable Word equations. Before saving, select a conversion notice to jump to a formula that will stay in LaTeX or an image that will become text. Tables keep their column alignment and repeat their headings on the next page.
+- If another program edits a file while you are working on it, choose **Compare changes**. **Save my copy** keeps both versions. When exporting LaTeX again, you can compare a hand-edited file and give the new export a different name.
+- Moving a folder to the Trash now checks for unsaved drawings, structures and PDF annotations. If saving fails, the whole selection stays in place. **Replace All** shows how many files it affects and waits for a deliberate click or key press.
+
+### Running code and using notebooks
+
+- For standalone C and C++ files, clangd asks the compiler selected in **Settings > Run** where to find system headers. Project compilation databases take priority. New terminals search the selected Python, compiler and JDK folders first. Existing terminals keep their environment.
+- Edit a program after running it and **Code changed · Previous output** appears above the old result. **Run again** runs the file named in Output, even if you have switched tabs.
+- The welcome page groups setup steps by task. **Check Environment** lists individual Python package versions, and Run settings show which C/C++ kernels are available. If a notebook is missing Jupyter packages, you can switch Python or check again after installation without losing previous output.
+- Focus mode in notebooks can highlight a line, a cell and its output, or a section under a Markdown heading. Typewriter scrolling keeps the line you are editing near the middle of the pane.
+
+### Keeping the workspace readable
+
+- The editor and PDF export can each merge a matching file name and opening heading. The sidebars leave room for the note in a narrow window. Expand a drawing, structure, plot, Markdown draft or web page with the diagonal arrows and keep the file tree in reach.
+- Choose which theme decorations to show. Sidebar, note corner and footer illustrations have separate motion controls. Block drag handles stay below the tabs and heading path.
+- Sandbox exercises track progress separately from personal folders. Save a copy before leaving to keep your files. Changes to the sidebar and format bar layouts stay in the sandbox unless you apply them to your settings.
 
 ## 0.16.1 — Theme previews, paragraph summaries and drawing fixes
 

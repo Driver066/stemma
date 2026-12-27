@@ -108,7 +108,7 @@ Opt+Shift+F（Windows 和 Linux：Alt+Shift+F），或「编辑 > 格式化代�
 
 - Python 用应用自带的 pyright 补全：打 `math.sq` 提示 `sqrt`，打 `(` 后显示参数，鼠标停在名字上显示文档。装了的第三方库（如 numpy）也能补全。
 - C/C++ 要装 clangd（Mac 上装 Xcode 命令行工具就有：`xcode-select --install`；Debian 或 Ubuntu 上运行 `sudo apt install clangd`）。
-- 对于独立源文件，clangd 会向「设置 > 运行」中选定的 C 或 C++ 编译器查询系统头文件目录。切换编译器后，代码补全会自动刷新。项目中的 `compile_commands.json` 或 `compile_flags.txt` 优先。笔记本沿用内核的语言标准。
+- 对于独立源文件，clangd 会向「设置 > 运行」中选定的 C 或 C++ 编译器查询系统头文件目录。切换编译器后，代码补全会自动刷新。项目中的 `compile_commands.json` 或 `compile_flags.txt` 优先。如果在 `.clangd` 中用 `CompileFlags.CompilationDatabase` 指定了编译数据库目录，clangd 也会按这个设置查找。笔记本沿用内核的语言标准。
 - 按名字里各个词的开头匹配（`ke` 找到 `kinetic_energy`，`lsp` 找到 `linspace`），上次在同样几个字母后选过的排最前；列表旁边显示高亮那一项的签名和文档。按 Enter 或 Tab 收下，列表正在刷新时也一样。
 - 笔记里的代码块、[Notebook](12-notebooks.md) 的单元格和草稿栏的代码也由同样的语言服务器读，所以也能补全库里的名字，后面的代码块或单元格认得前面定义的名字。
 - 选用还没导入的模块或头文件里的名字时，会自动在开头写上 `import` 或 `#include`（笔记里写在这个代码块开头）。「设置 > 编辑器 > 选用补全时自动导入」可以关掉。
