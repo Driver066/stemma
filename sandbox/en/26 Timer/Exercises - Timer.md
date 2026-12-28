@@ -14,3 +14,6 @@ Each exercise turns green once you have done what it asks. The keys are a Mac's;
 
 > [!exercise] Start a pomodoro %%event timer:pomodoro%%
 > Switch to Pomodoro, click the play button, and look at the time left at the left of the status bar. If you do not want to wait, pause it and click Reset, on the left.
+
+> [!exercise] Link a task %%event timer:task%%
+> In To-Do add “Check units”. In Timer choose an idle, unlinked timer and pick that task under Link a task. Start and reset after a few seconds. Look at its total in To-Do. Delete the practice task afterwards because the sandbox shares your task list.

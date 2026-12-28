@@ -8,6 +8,9 @@ Press the right keys and the exercise turns green. To really run and compile you
 > [!exercise] Check without running %%key check in keys_demo.py%%
 > In keys_demo.py press Cmd+Shift+Enter (or F6) to only check the syntax.
 
+> [!exercise] Pause at the cursor %%key debug-line in keys_demo.py%%
+> In [[keys_demo.py]], place the cursor on `return width * height` in `area` and press F9. When Python pauses, check the local variables. The width should be 3 and the height 4.
+
 > [!exercise] Stop %%key stop-run%%
 > Press Shift+F5 to stop a running program (pressing it when nothing runs is fine too).
 

@@ -100,7 +100,7 @@ class FindBar implements Panel {
   private readonly stopFollowingLocale: () => void
   private readonly toggles: { key: 'caseSensitive' | 'wholeWord' | 'regexp'; node: HTMLButtonElement }[]
 
-  constructor(private readonly view: EditorView) {
+  constructor(private readonly view: EditorView, label: MessageKey) {
     this.query = getSearchQuery(view.state)
 
     this.searchField = element('input', 'find-input', {
@@ -117,7 +117,7 @@ class FindBar implements Panel {
       spellcheck: 'false',
       autocomplete: 'off'
     })
-    translate(this.searchField, { placeholder: 'find.placeholder', 'aria-label': 'find.placeholder' })
+    translate(this.searchField, { placeholder: label, 'aria-label': label })
     translate(this.replaceField, { placeholder: 'find.replacePlaceholder', 'aria-label': 'find.replacePlaceholder' })
     this.count = element('span', 'find-count', { 'aria-live': 'polite' })
 
@@ -314,6 +314,6 @@ export function openReplacePanel(view: EditorView): boolean {
   return true
 }
 
-export function findBar(): Extension {
-  return search({ top: true, createPanel: (view) => new FindBar(view) })
+export function findBar(label: MessageKey = 'find.placeholder'): Extension {
+  return search({ top: true, createPanel: (view) => new FindBar(view, label) })
 }
