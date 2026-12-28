@@ -89,15 +89,19 @@ test('keeps the handle inside the editor when a callout title scrolls behind the
   await expect(title).not.toBeInViewport()
   const headingPath = panel().locator('.cm-heading-path')
   await expect(headingPath).toBeVisible()
-  const body = panel().locator('.cm-line', { hasText: 'Second line' })
-  await body.hover({ position: { x: 60, y: 12 } })
+  // Locator.hover can auto-scroll the callout back into view on macOS.
+  // Point at a visible body line without moving the scroll position under test.
+  const body = (await panel().locator('.cm-line', { hasText: 'Last line' }).boundingBox())!
+  const heading = (await headingPath.boundingBox())!
+  expect(body.y + body.height / 2).toBeGreaterThan(heading.y + heading.height)
+  await page.mouse.move(body.x + 60, body.y + body.height / 2)
   await expect(handle()).toBeVisible()
   await expect(title).not.toBeInViewport()
   await expect(headingPath).toBeVisible()
   const grip = (await handle().boundingBox())!
   const bar = (await headingPath.boundingBox())!
   expect(grip.y).toBeGreaterThanOrEqual(bar.y + bar.height)
-  await handle().hover()
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
   await page.mouse.down()
   await expect(panel().locator('.cm-block-dragging')).toBeVisible()
   await page.keyboard.press('Escape')

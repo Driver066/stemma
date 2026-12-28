@@ -378,6 +378,8 @@ test('switches one tab only and offers the button for notes only', async () => {
 })
 
 test('forgets a switch on restart but keeps the default chosen in the settings', async () => {
+  // Three Electron launches and two profile shutdowns share the test timeout.
+  test.slow()
   await openNote()
   await switchMode('Plain Source')
   await expect(panel()).toHaveAttribute('data-mode', 'source')

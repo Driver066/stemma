@@ -1319,6 +1319,15 @@ function registerIpc(): void {
     })
   )
 
+  const chooseMain = async (sender: Electron.WebContents, entries: string[]): Promise<string | null> => {
+    const owner = BrowserWindow.fromWebContents(sender)
+    if (!owner) return null
+    const { response } = await dialog.showMessageBox(owner, {
+      message: t('java.entry'), buttons: [...entries, t('dialog.cancel')], cancelId: entries.length
+    })
+    return entries[response] ?? null
+  }
+
   ipcMain.handle(IPC.samplesLoad, (event, source: unknown) => loadSamples(requireWorkspace(event.sender), source))
   ipcMain.handle(IPC.samplesSave, (event, source: unknown, set: unknown, revision: unknown) =>
     saveSamples(requireWorkspace(event.sender), source, set, revision)
@@ -1335,9 +1344,10 @@ function registerIpc(): void {
       const file = await sampleSource(root, request.path)
       await runSamples(request, {
         file,
+        chooseMain: (entries) => chooseMain(event.sender, entries),
         settings,
         signal: controller.signal,
-        notFound: (language, command) => t('run.notFound', { command, language: LANGUAGE_NAMES[language] }),
+        notFound: (language, command) => language === 'java' ? t('java.missing') : t('run.notFound', { command, language: LANGUAGE_NAMES[language] }),
         send: (message) => {
           if (state.root === root) sendTo(state, IPC.samplesEvent, message)
         }
@@ -1358,14 +1368,7 @@ function registerIpc(): void {
     const root = requireWorkspace(event.sender)
     const sender = event.sender
     return startRun(valid, {
-      chooseMain: async (entries) => {
-        const owner = BrowserWindow.fromWebContents(sender)
-        if (!owner) return null
-        const { response } = await dialog.showMessageBox(owner, {
-          message: t('java.entry'), buttons: [...entries, t('dialog.cancel')], cancelId: entries.length
-        })
-        return entries[response] ?? null
-      },
+      chooseMain: (entries) => chooseMain(sender, entries),
       root,
       owner: sender.id,
       resolve: (relPath) => localized(() => resolveExistingEntry(root, relPath)),
