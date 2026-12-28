@@ -154,6 +154,13 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(check(index, { events: ['samples:passed sum_files.py'] })).toBe(true)
 
     const file = path.join(root, path.dirname(note), 'sum_files.py.samples.json')
+    for (const name of ['sum_files.cpp', 'SumFiles.java']) {
+      const item = exercises.findIndex((e) => e.checks.some((c) => c.kind === 'event' && c.name === 'samples:passed ' + name))
+      expect(item).toBeGreaterThanOrEqual(0)
+      expect(check(item, { events: ['samples:passed sum_files.py'] })).toBe(false)
+      expect(check(item, { events: ['samples:passed ' + name] })).toBe(true)
+      expect(await fs.readFile(path.join(root, path.dirname(note), name + '.samples.json'), 'utf8')).toBe(await fs.readFile(file, 'utf8'))
+    }
     const { cases } = parseSampleSet(JSON.parse(await fs.readFile(file, 'utf8')))
     expect(cases).toHaveLength(3)
     for (const [i, [data, answer]] of [['1 2 3\n', '6'], ['3 -2 1\n', '6'], ['', '0']].entries()) {

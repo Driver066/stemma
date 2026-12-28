@@ -25,7 +25,7 @@ Select the compiler for your language in Settings > Run. Source files work witho
 > [!exercise] Send numbers to a C++ program %%event run:with-input stats.cpp%% %%optional%%
 > Run [[stats.cpp]], type `3 1 2 3` and press Enter. If it is still compiling, the input waits for the program to start. The exercise completes on a successful exit. Check that the mean is 2 and the standard deviation is about 0.816497.
 > > [!tip]- Check standard output with samples
-> > Click Samples beside Run and enter `3 1 2 3`. Include the prompt in the expected output.
+> > Samples work with Python, Java, C and C++. Click Samples beside Run and enter `3 1 2 3`. Include the prompt in the expected output.
 > > ```text
 > > How many numbers, then the numbers:
 > > mean = 2
@@ -57,6 +57,8 @@ printf("%d\n", ++counter);
 
 > [!exercise] Run a Java assignment %%event run:with-input Main.java%% %%optional%%
 > With a JDK installed, open [[Main.java]], press F5 and enter 21. The helper in a second file returns 42.
+> > [!tip]- Rerun just the failed sample
+> > In Samples enter `21`. Set the expected output to two lines, `Enter a non-negative integer` and `42`. Change the expected 42 to 41 and run the sample. Where is the difference? Restore 42 and rerun the failed cases.
 
 > [!exercise] Follow an exception to the helper %%event run:location Stats.java%% %%optional%%
 > Open [[Main.java]]. Run again with a negative number and click the Stats.java line in the exception.
@@ -95,10 +97,22 @@ for k in range(1, 4):
 > [!exercise] See which interpreter is used %%event settings:run%% %%optional%%
 > Press Cmd/Ctrl+, for the settings and look at the Python interpreters and C/C++ compilers listed under Run (no need to change them). Check the result under **Python for C/C++ kernels**. Even if no kernel is found, you can still run source files with a compiler. The Python menu of the menu bar can switch interpreters too.
 
+## Optional · One file assignment in three languages
+
+Write the sum of the absolute values of all integers in `data.in` to `sum.txt`. Write `0` even for an empty input file. Pick one version below, click **Samples** beside Run and run all three cases. Why does **Negative number** give 2 instead of 6? Why does **Empty file** leave no output file?
+
+After editing the program, rerun the failed cases and then run all three original samples. Each language has its own check.
+
 > [!exercise] Check an answer written to a file %%event samples:passed sum_files.py%% %%optional%%
-> Open [[sum_files.py]], click **Samples** next to Run and run all three samples. Select **Negative number** and **Empty file** to see why one gives the wrong total and the other leaves no file. Edit the program to write the sum of the absolute values in `data.in` to `sum.txt`. It should write `0` for an empty input file. Keep the supplied samples unchanged and run all three again to make sure they pass.
+> Open [[sum_files.py]]. Where is a negative number added to the total? Which condition skips writing the file? Fix both and check again.
 > > [!tip]- Why is a file missing?
 > > Each sample runs in a fresh temporary folder. Check how the sum handles negative numbers and whether empty input reaches the line that writes the file. Running with F5 requires your own `data.in`.
+
+> [!exercise] C++ · Check all three files %%event samples:passed sum_files.cpp%% %%optional%%
+> In [[sum_files.cpp]], take the absolute value of each number before adding it. Make sure the program creates the output file even when it reads no numbers.
+
+> [!exercise] Java · Check all three files %%event samples:passed SumFiles.java%% %%optional%%
+> In [[SumFiles.java]], try `Math.abs` on each number. Does execution reach `Files.writeString` when the input is empty?
 
 ## Optional · Try Python in the terminal
 
