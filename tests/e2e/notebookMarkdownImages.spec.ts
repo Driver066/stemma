@@ -67,6 +67,39 @@ test('a pasted image travels with its Markdown cell through undo, split, merge a
   expect(await fs.readdir(workspace)).not.toContain('plot.png')
 })
 
+test('typing over a selection while a pasted image loads keeps the new text', async () => {
+  const cell = { cell_type: 'markdown', id: 'note', metadata: {}, source: ['Placeholder'] }
+  await fs.writeFile(path.join(workspace, file), JSON.stringify({ cells: [cell], metadata: {}, nbformat: 4, nbformat_minor: 5 }))
+  await treeItem(file).click()
+  await note().getByText('Placeholder').dblclick()
+  const content = note().locator('.cm-content')
+  await expect(content).toBeFocused()
+  await page.keyboard.press(`${modifier}+a`)
+  // Start the read only after the keystrokes, regardless of disk speed.
+  const resume = await page.evaluateHandle(() => {
+    const read = FileReader.prototype.readAsDataURL
+    let start: () => void
+    FileReader.prototype.readAsDataURL = function (file) {
+      FileReader.prototype.readAsDataURL = read
+      start = () => read.call(this, file)
+    }
+    return () => start()
+  })
+  await paste('plot.png')
+  await page.keyboard.insertText('Cap')
+  await expect(content).toHaveText('Cap')
+  await resume.evaluate((start) => start())
+  await resume.dispose()
+  await expect(content.locator('.cm-embed-image img')).toHaveJSProperty('naturalWidth', 40)
+  await page.keyboard.insertText('tion')
+  await expect.poll(async () => (await read()).cells[0]).toEqual({
+    ...cell, source: ['![plot.png](attachment:plot.png)Caption'], attachments: { 'plot.png': { 'image/png': PNG } }
+  })
+  await page.keyboard.press(`${modifier}+z`)
+  await page.keyboard.press(`${modifier}+z`)
+  await expect.poll(async () => (await read()).cells[0]).toEqual({ ...cell, source: ['Cap'] })
+})
+
 test('pastes a screenshot in a table and keeps new drawing boards as workspace files', async () => {
   test.setTimeout(60_000)
   const cell = { cell_type: 'markdown', id: 'note', metadata: {}, source: '| Plot |\n| --- |\n| here |\n\nDrawing' }

@@ -122,6 +122,11 @@ export function newCell(type: CellType, source = '', taken?: ReadonlySet<string>
   return { id: newCellId(taken), cell_type: type, source, metadata: {}, execution_count: null, outputs: [], rest: {} }
 }
 
+// nbformat allows attachments on Markdown and raw cells only. When Y or
+// Shift+M turns a picture into part of a code cell, preserve its bundle in
+// cell metadata until the user turns the cell back into Markdown.
+const CODE_ATTACHMENTS = 'stemma.markdownAttachments'
+
 const CELL_KEYS = new Set(['id', 'cell_type', 'source', 'metadata', 'execution_count', 'outputs'])
 const NOTEBOOK_KEYS = new Set(['cells', 'metadata', 'nbformat', 'nbformat_minor'])
 
@@ -144,11 +149,18 @@ export function parseNotebook(text: string): Notebook {
     const id = typeof cell.id === 'string' && cell.id !== '' && !taken.has(cell.id) ? cell.id : newCellId(taken)
     taken.add(id)
     const rest = Object.fromEntries(Object.entries(cell).filter(([key]) => !CELL_KEYS.has(key)))
+    const metadata = isObject(cell.metadata) ? { ...cell.metadata } : {}
+    const saved = metadata[CODE_ATTACHMENTS]
+    if (!('attachments' in rest) && isObject(saved) && saved.version === 1 && isObject(saved.attachments)) {
+      rest.attachments = saved.attachments
+      if ('previous' in saved) metadata[CODE_ATTACHMENTS] = saved.previous
+      else delete metadata[CODE_ATTACHMENTS]
+    }
     return {
       id,
       cell_type: type,
       source: joinText(cell.source),
-      metadata: isObject(cell.metadata) ? cell.metadata : {},
+      metadata,
       execution_count: type === 'code' && typeof cell.execution_count === 'number' ? cell.execution_count : null,
       outputs: type === 'code' && Array.isArray(cell.outputs) ? cell.outputs.filter(isObject).map(readOutput) : [],
       rest
@@ -198,6 +210,11 @@ export function serializeNotebook(notebook: Notebook): string {
       source: splitLines(cell.source)
     }
     if (cell.cell_type === 'code') {
+      if ('attachments' in raw) {
+        const pictures = { version: 1, attachments: raw.attachments, previous: cell.metadata[CODE_ATTACHMENTS] }
+        raw.metadata = { ...cell.metadata, [CODE_ATTACHMENTS]: pictures }
+        delete raw.attachments
+      }
       raw.execution_count = cell.execution_count
       raw.outputs = cell.outputs.map(writeOutput)
     }

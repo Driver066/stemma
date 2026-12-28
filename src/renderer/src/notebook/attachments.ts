@@ -4,7 +4,7 @@ import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { attachmentName } from '../../../shared/links'
 import { attachmentUrl, availableAttachmentName } from '../../../shared/notebook'
-import { attachments, embedPictures } from '../editor/attachments'
+import { attachmentEdit, attachments, embedPictures } from '../editor/attachments'
 import { resolveAttachment } from '../editor/notePath'
 import { t } from '../i18n'
 
@@ -70,15 +70,10 @@ export function notebookAttachments(get: () => unknown, set: (attachments: Pictu
         attachments[given] = { [file.type]: contents[index] }
         return `![${given}](attachment:${given})`
       })
-      const insert = links.join(' ')
-      const { from, to } = place
       view.dispatch({
-        changes: { from, to, insert },
-        selection: { anchor: from + insert.length },
+        ...attachmentEdit(place, links.join(' ')),
         effects: replacePictures.of(attachments),
-        annotations: isolateHistory.of('full'),
-        userEvent: 'input.paste',
-        scrollIntoView: true
+        annotations: isolateHistory.of('full')
       })
     })
   ]

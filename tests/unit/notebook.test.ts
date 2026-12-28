@@ -113,6 +113,26 @@ describe('notebooks', () => {
     expect(serializeNotebook(parseNotebook(JUPYTER))).toBe(JUPYTER)
   })
 
+  it('keeps a picture through changing cell types and reopening without putting attachments on code cells', () => {
+    const book = parseNotebook(JUPYTER)
+    const cell = book.cells[2]
+    const metadata = { ...cell.metadata, 'stemma.markdownAttachments': { unknown: true }, tags: ['keep'] }
+    cell.metadata = metadata
+    const original = serializeNotebook(book)
+    cell.cell_type = 'code'
+    const saved = serializeNotebook(book)
+    const code = JSON.parse(saved).cells[2]
+    expect(code).not.toHaveProperty('attachments')
+    expect(code.metadata.tags).toEqual(['keep'])
+    expect(cell.rest.attachments).toEqual({ 'pic.png': { 'image/png': 'AAAA' } })
+    const again = parseNotebook(saved)
+    expect(serializeNotebook(again)).toBe(saved)
+    again.cells[2].cell_type = 'markdown'
+    expect(serializeNotebook(again)).toBe(original)
+    again.cells[2].cell_type = 'raw'
+    expect(JSON.parse(serializeNotebook(again)).cells[2].attachments).toEqual(cell.rest.attachments)
+  })
+
   it('writes changes as Jupyter would', () => {
     const notebook = parseNotebook(JUPYTER)
     notebook.cells[1].source = 'x = 1\ny = 2\n'

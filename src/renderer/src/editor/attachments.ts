@@ -1,5 +1,5 @@
 import { Facet, StateEffect, StateField } from '@codemirror/state'
-import type { Extension } from '@codemirror/state'
+import type { Extension, TransactionSpec } from '@codemirror/state'
 import { syntaxTree } from '@codemirror/language'
 import type { SyntaxNode } from '@lezer/common'
 import { EditorView } from '@codemirror/view'
@@ -100,6 +100,7 @@ interface Place {
   id: number
   from: number
   to: number
+  edited?: boolean
 }
 
 const addPlace = StateEffect.define<Place>()
@@ -109,12 +110,13 @@ const places = StateField.define<Place[]>({
   create: () => [],
   update(value, tr) {
     let next = tr.docChanged
-      ? value.map((place) => ({
-          id: place.id,
-          from: tr.changes.mapPos(place.from, -1),
-          // Text typed while an image loads must not become a selection to replace.
-          to: tr.changes.mapPos(place.to, place.from === place.to ? -1 : 1)
-        }))
+      ? value.map((place) => {
+          const from = tr.changes.mapPos(place.from, -1)
+          // Once the user edits the selected text, insert before it. Only
+          // an untouched selection can still be replaced by a pending paste.
+          const to = tr.changes.touchesRange(place.from, place.to) ? from : tr.changes.mapPos(place.to, 1)
+          return { id: place.id, from, to, edited: true }
+        })
       : value
     for (const effect of tr.effects) {
       if (effect.is(addPlace)) next = [...next, effect.value]
@@ -133,6 +135,16 @@ function holdPlace(view: EditorView, from: number, to: number): number {
   return id
 }
 
+/** If typing continued, let CodeMirror map the current cursor through the insertion. */
+export function attachmentEdit(place: Place, insert: string): TransactionSpec {
+  return {
+    changes: { from: place.from, to: place.to, insert },
+    selection: place.edited ? undefined : { anchor: place.from + insert.length },
+    userEvent: 'input.paste',
+    scrollIntoView: !place.edited
+  }
+}
+
 /** Writes links to `paths` where the paste or drop `id` was, and puts the cursor after them. */
 function insertLinks(view: EditorView, paths: string[], config: VaultConfig, id: number): void {
   const place = view.state.field(places, false)?.find((candidate) => candidate.id === id)
@@ -144,13 +156,7 @@ function insertLinks(view: EditorView, paths: string[], config: VaultConfig, id:
   // A table cell is one line: links put in one go there stand side by side.
   const separator = inTable(view, place.from) ? ' ' : '\n'
   const text = paths.map((path) => linkTo(path, from, config)).join(separator)
-  view.dispatch({
-    changes: { from: place.from, to: place.to, insert: text },
-    selection: { anchor: place.from + text.length },
-    effects: removePlace.of(id),
-    userEvent: 'input.paste',
-    scrollIntoView: true
-  })
+  view.dispatch({ ...attachmentEdit(place, text), effects: removePlace.of(id) })
   view.focus()
 }
 

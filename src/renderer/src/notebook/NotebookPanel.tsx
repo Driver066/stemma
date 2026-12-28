@@ -956,12 +956,17 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       return attachments ? { ...rest, attachments } : rest
     }
     const added = parts.slice(1).map((part) => {
-      const fresh = { ...newCell(cell.cell_type, part, taken), rest: cell.cell_type === 'markdown' ? withPictures(part) : {} }
+      const fresh = newCell(cell.cell_type, part, taken)
+      if (cell.cell_type === 'markdown') fresh.rest = withPictures(part)
+      else {
+        const attachments = attachmentsFor(part, cell)
+        if (attachments) fresh.rest.attachments = attachments
+      }
       taken.add(fresh.id)
       return fresh
     })
     resetInsertions()
-    if (cell.cell_type === 'markdown' && cell.rest.attachments) {
+    if (cell.rest.attachments) {
       changeCell(id, (value) => ({ ...value, rest: withPictures(parts[0]) }), false)
     }
     setSource(id, parts[0])

@@ -8,7 +8,7 @@ You can write, typeset math and plot a curve without starting a kernel. Double-c
 
 - Cells follow the default mode in Settings > Editor. Live Preview hides the markers as the cursor moves away. Right-click and choose **Editing Mode for This Cell** to see the source temporarily.
 - Select text and press Cmd/Ctrl+B for bold or Cmd/Ctrl+I for italics. You can also use the format bar or the right-click menu. Cmd/Ctrl+F searches the current cell. Esc closes the search bar first.
-- Type `[[` to choose a workspace file. Both wiki links and relative links open files. Pasting a screenshot inserts an `attachment:` link and saves the image inside the cell. Splitting the cell keeps the picture with its reference. Merging cells renames different pictures that share a name.
+- Type `[[` to choose a workspace file. Both wiki links and relative links open files. Pasting a screenshot inserts an `attachment:` link and saves the image inside the cell. Splitting the cell keeps the picture with its reference. Merging cells renames different pictures that share a name. When you switch to a code cell, Stemma keeps the pictures in cell metadata until you switch back to Markdown.
 - In Live Preview, click a number in a table to edit it. Tab moves to the next column and Esc leaves the table. Ticking a task box changes the text. Click a foldable callout’s heading to see the answer. Expanding it only changes the current view.
 - While editing, click an inline formula to change its source and see a live preview above it. To insert a formula from the library, put the cursor in a Markdown cell first, then click the formula’s insert button.
 
