@@ -656,3 +656,18 @@ test('keeps the heading font and previews math while editing a Markdown cell', a
   await expect(intro.locator('.nb-markdown .katex')).toBeVisible()
   expect((await stored()).cells[0].source).toEqual(NOTEBOOK.cells[0].source)
 })
+
+test('looks up Python aliases in preceding code cells without starting a kernel', async () => {
+  const cells = ['import old as np', 'import numpy as np', 'from ignored import real as np', 'np.linspace(0,1)', 'import later as np'].map((source, i) => ({
+    cell_type: i === 2 ? 'markdown' : 'code', id: 'cell' + i, source, metadata: {}, outputs: [], execution_count: null
+  }))
+  await fs.writeFile(path.join(workspace, 'lookup.ipynb'), JSON.stringify({ nbformat: 4, nbformat_minor: 5, cells, metadata: {} }))
+  await treeItem('lookup.ipynb').click()
+  await cellAt(3).locator('.cm-content').click()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('ArrowRight')
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', 'docs-lookup'))
+  await expect(page.locator('.docs-panel').getByRole('searchbox')).toHaveValue('numpy.linspace')
+  await treeItem('lookup.ipynb').click()
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-kernel', 'off')
+})

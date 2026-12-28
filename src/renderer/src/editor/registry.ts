@@ -53,6 +53,8 @@ export interface OpenDocument {
   panelId?: string
   /** The text editor, or the notebook's selected cell when it has an editor. */
   view?(): EditorView | undefined
+  /** Earlier code cells in document order, excluding prose and later cells. */
+  precedingCode?(): string
   /**
    * True while it is a second view of a file that another tab has open:
    * it follows that tab's editor, which saves the file. Such an editor is

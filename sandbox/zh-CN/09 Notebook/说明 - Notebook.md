@@ -39,6 +39,8 @@
 
 再插入一个代码格，输入 `System.out.println(twice(value));`。把光标放到 `println` 上，用「Jupyter > 文档」查 Java API，看看这个方法能接受哪些参数。
 
+在 Python 笔记本的两个代码格依次写入 `import numpy as np` 和 `np.linspace(0, 1, 5)`。无需运行，直接从「Jupyter > 文档」查找 `linspace`。确认搜索框里是 `numpy.linspace`。
+
 ## C 和 C++ 内核
 
 在「设置 → 运行」查看「C/C++ 内核环境的 Python」下方列出的内核。如果没有找到内核，可以先阅读下面两个示例保存的输出。要自己运行，请按「帮助 → 检查运行环境」中的步骤安装，再选择对应的 Python 并点「刷新」。

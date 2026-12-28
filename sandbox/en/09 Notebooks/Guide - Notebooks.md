@@ -39,6 +39,8 @@ Open [[Steps.ipynb]]. Choose a JDK 17 or newer in Settings > Run. Run the method
 
 Add a code cell with `System.out.println(twice(value));`. Place the cursor on `println` and look it up in **Jupyter > Documentation**. Which argument types does it accept?
 
+In a Python notebook add `import numpy as np` to one code cell and `np.linspace(0, 1, 5)` to the next. Look up `linspace` from **Jupyter > Documentation** without executing either cell. Check that the search reads `numpy.linspace`.
+
 ## C and C++ kernels
 
 In Settings → Run, look under **Python for C/C++ kernels** for the detected kernels. If none appear, you can still read the saved outputs in the two examples below. To run them, follow the installation steps in Help → Check Environment, select the Python in that environment and click **Refresh**.
