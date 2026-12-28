@@ -61,3 +61,19 @@ export function continueFromPdbStart(output: string, target: number): boolean {
 export function javaAttachArguments(port: number): string[] {
   return ['-connect', 'com.sun.jdi.SocketAttach:hostname=127.0.0.1,port=' + port]
 }
+
+/** Attaching jdb can print a plain '>' before it has processed VMStart.
+ * Wait for the suspended thread's frame prompt before issuing 'cont'. */
+export function onJavaDebugStart(configure: () => void): (text: string) => boolean {
+  let tail = ''
+  let started = false
+  return (text) => {
+    if (started) return true
+    tail = (tail + text).slice(-256)
+    if (/\S+\[1\]/.test(tail)) {
+      started = true
+      configure()
+    }
+    return false
+  }
+}
