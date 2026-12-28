@@ -92,7 +92,7 @@ import { FormatBar } from './FormatBar'
 import { insertionStops, mathSnippets } from '../editor/snippets'
 import { getActiveSnippets } from '../editor/snippets/active'
 import type { SaveState } from '../editor/saver'
-import { modeOf, useMode } from '../editor/modes'
+import { cellStyle, modeOf, useMode } from '../editor/modes'
 import { cellTheme, editorTheme, markdownTheme } from '../editor/theme'
 import { describeError } from '../errors'
 import { movePath, notices } from '../fileOps'
@@ -107,7 +107,7 @@ const AUTOSAVE_DELAY_MS = 1200
 type LoadState = { kind: 'loading' } | { kind: 'ready' } | { kind: 'failed'; message: string }
 
 /** The extensions that do not depend on what kind of file is being edited. */
-function baseExtensions(): Extension[] {
+function baseExtensions(inCell = false): Extension[] {
   return [
     history(),
     drawSelectionFixed(),
@@ -121,10 +121,10 @@ function baseExtensions(): Extension[] {
     bracketMatchingOutsideMath(),
     closeBrackets(),
     highlightSelectionMatches(),
-    findBar(),
+    findBar(inCell ? 'notebook.findInCell' : 'find.placeholder'),
     rightClickPlacesCursor,
     remeasureOnResize,
-    keepScroll,
+    inCell ? [] : keepScroll,
     EditorState.tabSize.of(4),
     indentUnit.of('    '),
     keymap.of([
@@ -148,8 +148,10 @@ function kindExtensions(
   mode: EditingMode,
   title: Extension,
   run: { note: Extension; file: Extension; tex: Extension },
-  inPreview = false
+  surface: 'tab' | 'preview' | 'notebook' = 'tab'
 ): Extension[] {
+  const inPreview = surface !== 'tab'
+  const inCell = surface === 'notebook'
   const prose = isProse(kind)
   const settings = getSettings()
   const style = editingStyle(mode)
@@ -184,10 +186,11 @@ function kindExtensions(
     // header before Markdown continues the quote with just another '>'.
     kind === 'markdown' && !reading ? tableEditing : [],
     language,
-    settings.codeCompletion && !reading ? completion(kind) : [],
+    // Notebook Markdown must not replace the code cells in their language server.
+    reading ? [] : completion(kind, settings.codeCompletion, settings.languageServices && !inCell),
     // Links are completed even without the rest of completion, as in Obsidian.
     kind === 'markdown' ? linkPreview : [],
-    kind === 'markdown' && !reading ? [linkCompletion, calloutSuggestions, attachments, pasteLink] : [],
+    kind === 'markdown' && !reading ? [linkCompletion, calloutSuggestions, inCell ? [] : attachments, pasteLink] : [],
     kind === 'markdown' && !readingSource && (settings.checkSteps || settings.checkUnits)
       ? stepCheck(() => {
           const now = getSettings()
@@ -202,8 +205,8 @@ function kindExtensions(
     // Only a tab checks exercises and records progress.
     kind === 'markdown' && !inPreview ? exercises(style === 'live' || style === 'live-marks' ? 'live' : 'source') : [],
     // English spelling and grammar, apart from previews; it follows its settings by itself.
-    inPreview || reading ? [] : kind === 'markdown' ? spellCheck('note') : kind === 'python' || kind === 'cpp' || kind === 'java' ? spellCheck(kind) : [],
-    kind === 'markdown' ? markdownTheme(style, reading) : editorTheme(prose)
+    surface === 'preview' || reading ? [] : kind === 'markdown' ? spellCheck('note') : kind === 'python' || kind === 'cpp' || kind === 'java' ? spellCheck(kind) : [],
+    kind === 'markdown' ? markdownTheme(style, reading, !inCell) : editorTheme(prose)
   ]
 }
 
@@ -214,7 +217,7 @@ setPreviewEditor(async (kind, path) => {
   const language = await languageSupport(kind, path)
   const mode = getSettings().editingMode === 'live-marks' ? 'live-marks' : 'live'
   const noRun = { note: [], file: [], tex: [] }
-  return [baseExtensions(), kindExtensions(kind, language, mode, [], noRun, true), kind === 'markdown' ? exercises('preview') : []]
+  return [baseExtensions(), kindExtensions(kind, language, mode, [], noRun, 'preview'), kind === 'markdown' ? exercises('preview') : []]
 })
 
 /**
@@ -223,7 +226,13 @@ setPreviewEditor(async (kind, path) => {
  */
 export function draftNoteExtensions(language: Extension): Extension[] {
   const noRun = { note: [], file: [], tex: [] }
-  return [noteEndpiece, kindExtensions('markdown', language, getSettings().editingMode, [], noRun, true)]
+  return [noteEndpiece, kindExtensions('markdown', language, getSettings().editingMode, [], noRun, 'preview')]
+}
+
+/** A cell uses note editing, with its own keys, attachment storage and scroll container. */
+export function notebookMarkdownExtensions(language: Extension, mode: EditingMode): Extension[] {
+  const noRun = { note: [], file: [], tex: [] }
+  return kindExtensions('markdown', language, mode, [], noRun, 'notebook')
 }
 
 // The editor in a table cell being edited in live preview: the note's
@@ -246,7 +255,7 @@ setCellExtensions((marks, main, start) => {
       ])
     ),
     formatKeys('markdown'),
-    settings.codeCompletion ? completion('markdown') : [],
+    completion('markdown', settings.codeCompletion, settings.languageServices && !main.state.facet(cellStyle).length),
     linkCompletion,
     linkPreview,
     cellAttachments(main, start),
@@ -255,7 +264,7 @@ setCellExtensions((marks, main, start) => {
   ]
 }, () => {
   const settings = getSettings()
-  return `${settings.mathSnippets} ${settings.codeCompletion}`
+  return `${settings.mathSnippets} ${settings.codeCompletion} ${settings.languageServices}`
 })
 
 export { baseExtensions as editorBaseExtensions }
@@ -304,6 +313,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     noteLineNumbers,
     mathSnippets: snippetsOn,
     codeCompletion,
+    languageServices,
     checkSteps,
     checkUnits,
     valueScope,
@@ -383,14 +393,24 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     }),
     file: Prec.high(
       keymap.of(
-        (['run', 'check'] as const).map((action) => ({
+        [{
+          key: 'F9',
+          run: (view) => {
+            const path = currentPath()
+            const language = runLanguageOfFile(path)
+            if (!language || /\.jsh$/i.test(path)) return false
+            const breakpoint = view.state.doc.lineAt(view.state.selection.main.head).number
+            void startRun({ language, action: 'run', source: { kind: 'file', path, breakpoint } })
+            return true
+          }
+        }, ...(['run', 'check'] as const).map((action) => ({
           key: action === 'run' ? 'Mod-Enter' : 'Shift-Mod-Enter',
           run: () => {
             const request = runRequest(action)
             if (request) void startRun(request)
             return request !== null
           }
-        }))
+        }))]
       )
     ),
     tex: [
@@ -458,7 +478,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   /** Connects the editor to its language server, or disconnects it, when that changed. */
   const connectServer = (view: EditorView): void => {
     const kind = kindRef.current
-    const wanted = getSettings().codeCompletion && (kind === 'python' || kind === 'cpp' || kind === 'java')
+    const wanted = getSettings().languageServices && (kind === 'python' || kind === 'cpp' || kind === 'java')
     const { key, extension } = wanted ? serverExtension(kind, currentPath(), kind === 'java' ? view.state.doc.toString() : undefined) : { key: '', extension: [] }
     if (key === serverKey.current) return
     serverKey.current = key
@@ -855,7 +875,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   // Follow a switch of editing mode and the settings that change the editor.
   useEffect(() => {
     if (viewRef.current) configure(viewRef.current)
-  }, [mode, showTitle, mergeMatchingTitle, noteLineNumbers, snippetsOn, codeCompletion, checkSteps, checkUnits, valueScope, checkChemistry, showHeadingPath, focusOn, focusUnit, typewriterScroll])
+  }, [mode, showTitle, mergeMatchingTitle, noteLineNumbers, snippetsOn, codeCompletion, languageServices, checkSteps, checkUnits, valueScope, checkChemistry, showHeadingPath, focusOn, focusUnit, typewriterScroll])
 
   // A tab in the background is not in the page, so the language of its
   // buttons and labels is changed here.

@@ -46,9 +46,9 @@ Check the two lines against the report. Both give **5.650 m**, but the times are
 
 ## Check assignment samples
 
-In a Python, C or C++ file, open **Samples** beside Run. Enter standard input and expected standard output for each case. **Run all** checks the set. Click a failed case to jump to the first difference, then **Rerun failed** after a fix. Run all cases once more before submission.
+In a Python, Java, C or C++ file, open **Samples** beside Run. Enter standard input and expected standard output for each case. **Run all** checks the set. Click a failed case to jump to the first difference, then **Rerun failed** after a fix. Run all cases once more before submission.
 
-**Save samples** keeps up to 50 cases beside the program, for example `main.cpp.samples.json`. Share that file with the source to reproduce a test. For Java, use the regular Run command or JShell.
+**Save samples** keeps up to 50 cases beside the program, for example `main.cpp.samples.json`. Share that file with the source to reproduce a test. For Java, select an entry class if prompted. Each batch compiles once with the course JDK and classpath. Each sample starts its own JVM in a fresh folder. JShell scripts are excluded.
 
 If the answer belongs in a file, supply an input file such as `data.in` and check the contents of `sum.txt` or just its existence. Each sample gets a fresh working folder. The bottom panel also lists other files the program created, changed or deleted.
 

@@ -502,3 +502,19 @@ test('draft notifications restart on repeat and count each visible run separatel
   await row.getByRole('button', { name: /Remove notification/ }).click()
   await expect(row).toHaveCount(0)
 })
+
+test('formats Python and C++ programs in drafts with one-step undo', async () => {
+  await menu('Code Draft')
+  await bar().getByRole('radio', { name: 'Program' }).click()
+  const content = bar().locator('.draft-code-editor .cm-content')
+  for (const [language, source, expected] of [['python', 'x=6*7', 'x = 6 * 7'], ['cpp', 'int x=6*7;', 'int x = 6 * 7;']]) {
+    await bar().locator('.draft-language').selectOption(language)
+    await content.click()
+    await page.keyboard.press(modifier + '+a')
+    await page.keyboard.insertText(source)
+    await bar().locator('.draft-format').click()
+    await expect(content).toContainText(expected)
+    await page.keyboard.press(modifier + '+z')
+    await expect(content).toHaveText(source)
+  }
+})

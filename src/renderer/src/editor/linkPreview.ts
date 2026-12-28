@@ -259,6 +259,7 @@ function equationPreview(view: EditorView, element: HTMLElement): Preview {
   const cell = view.state.facet(noteCell)
   const line = (cell?.main.state ?? view.state).doc.lineAt(formula.from).number
   const go = (): void => {
+    if (formula.reveal) return formula.reveal()
     // In a box, its editor goes with the boxes: the note's tab goes there.
     if (levelOf(view.dom) !== -1) {
       void navigate(path, { line }, 'here')

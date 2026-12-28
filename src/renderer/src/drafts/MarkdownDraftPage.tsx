@@ -40,6 +40,7 @@ const MarkdownDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function M
     editingMode,
     mathSnippets: snippetsOn,
     codeCompletion,
+    languageServices,
     checkSteps,
     checkUnits,
     valueScope,
@@ -124,7 +125,7 @@ const MarkdownDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function M
     editor.dispatch({ effects: kind.reconfigure(draftNoteExtensions(language.current)) })
     // A table cell being edited takes the new settings too.
     refreshCells(editor)
-  }, [kind, editingMode, snippetsOn, codeCompletion, checkSteps, checkUnits, valueScope, checkChemistry])
+  }, [kind, editingMode, snippetsOn, codeCompletion, languageServices, checkSteps, checkUnits, valueScope, checkChemistry])
 
   /** Puts the selection, or the whole draft, into the note in front at its cursor. */
   const insertIntoNote = (): void => {
