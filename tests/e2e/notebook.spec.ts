@@ -658,7 +658,7 @@ test('keeps the heading font and previews math while editing a Markdown cell', a
 })
 
 test('looks up Python aliases in preceding code cells without starting a kernel', async () => {
-  const cells = ['import old as np', 'import numpy as np', 'from ignored import real as np', 'np.linspace(0,1)', 'import later as np'].map((source, i) => ({
+  const cells = ['import old as np', 'import numpy as np; x = 1', 'from ignored import real as np', 'np.linspace(0,1)', 'import later as np'].map((source, i) => ({
     cell_type: i === 2 ? 'markdown' : 'code', id: 'cell' + i, source, metadata: {}, outputs: [], execution_count: null
   }))
   await fs.writeFile(path.join(workspace, 'lookup.ipynb'), JSON.stringify({ nbformat: 4, nbformat_minor: 5, cells, metadata: {} }))
