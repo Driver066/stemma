@@ -90,8 +90,16 @@ test('keeps the handle inside the editor when a callout title scrolls behind the
   const headingPath = panel().locator('.cm-heading-path')
   await expect(headingPath).toBeVisible()
   const body = panel().locator('.cm-line', { hasText: 'Second line' })
-  await body.hover({ position: { x: 60, y: 12 } })
-  await expect(handle()).toBeVisible()
+  // A late CodeMirror geometry update also hides the handle, even after
+  // scrollend. Move within the line again if that cancelled the first hover.
+  // Keep the same deadline and require the grip to survive the next layout.
+  let x = 60
+  await expect.poll(async () => {
+    await body.hover({ position: { x, y: 12 } })
+    x = x === 60 ? 64 : 60
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    return handle().isVisible()
+  }).toBe(true)
   await expect(title).not.toBeInViewport()
   await expect(headingPath).toBeVisible()
   const grip = (await handle().boundingBox())!
