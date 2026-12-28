@@ -289,6 +289,29 @@ export function javaDocStub(code: string, pos: number): { from: number; insert: 
   return { from, insert, cursor: from + head.length }
 }
 
+// Strip just the declarator's name. Identifiers in template arguments,
+// array bounds, callbacks and defaults are not parameter names.
+function cppTypes(declarator: SyntaxNode, code: string): string[] {
+  const types: string[] = []
+  const params = declarator.getChild('ParameterList')
+  function identifier(node: SyntaxNode): SyntaxNode | null {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.name === 'Identifier') return child
+      if (child.name.endsWith('Declarator')) return identifier(child)
+    }
+    return null
+  }
+  for (let param = params?.firstChild; param; param = param.nextSibling) {
+    if (!param.name.endsWith('ParameterDeclaration')) continue
+    const name = identifier(param)
+    const end = param.name === 'OptionalParameterDeclaration' && param.lastChild ? param.lastChild.from : param.to
+    const value = name ? code.slice(param.from, name.from) + code.slice(name.to, end) : code.slice(param.from, end)
+    types.push(value.replace(/\s*=\s*$/, '').trim())
+  }
+  if (params && /(?:\(|,)\s*\.\.\.\s*\)$/.test(code.slice(params.from, params.to))) types.push('...')
+  return types.length === 1 && types[0] === 'void' ? [] : types
+}
+
 export function cFunctions(code: string, language: 'c' | 'cpp'): FunctionEntry[] {
   const tree: Tree = cppParser.parse(code)
   const found: FunctionEntry[] = []
@@ -308,6 +331,7 @@ export function cFunctions(code: string, language: 'c' | 'cpp'): FunctionEntry[]
         found.push({
           name: parts[parts.length - 1],
           qualifiedName: [...scope, written].join('::'),
+          ...(language === 'cpp' && { parameterTypes: cppTypes(declarator, code) }),
           signature: oneLine(code.slice(outer.from, body ? body.from : definition.to)),
           doc: commentAbove(outer, code),
           line: lineOf(lines, nameNode.from),

@@ -66,6 +66,12 @@ function linesOf(wanted: string): { first: number; last: number } | null {
 export function functionNamed(functions: readonly FunctionEntry[], wanted: string): FunctionEntry | null {
   const method = /^(.+?)\((.*)\)$/.exec(wanted)
   if (method) {
+    const normalizeCpp = (value: string) => value.replace(/\s+/g, '')
+    const cpp = functions.filter((f) => f.language === 'cpp' && (f.qualifiedName === method[1] || f.name === method[1]))
+    if (cpp.length) {
+      const matches = cpp.filter((f) => f.parameterTypes && normalizeCpp(f.parameterTypes.join(',')) === normalizeCpp(method[2]))
+      return matches.length === 1 ? matches[0] : null
+    }
     const normalized = (value: string) => value.replace(/\s+/g, '').replace(/\.\.\./g, '[]')
     const types = normalized(method[2])
     const matches = functions.filter((entry) => entry.language === 'java' && (entry.qualifiedName === method[1] || entry.name === method[1]))
@@ -75,6 +81,8 @@ export function functionNamed(functions: readonly FunctionEntry[], wanted: strin
     if (simple.length === 1) return simple[0]
   }
   const lower = wanted.toLowerCase()
+  const cpp = functions.filter((f) => f.language === 'cpp' && (f.name === wanted || f.qualifiedName === wanted))
+  if (cpp.length > 1) return null
   return (
     functions.find((entry) => entry.qualifiedName === wanted) ??
     functions.find((entry) => entry.name === wanted) ??

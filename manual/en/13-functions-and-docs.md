@@ -24,6 +24,8 @@ Java methods, constructors and nested types are indexed locally, even without a 
 
 Use `[[Lengths.java#Lengths.twice(double)]]` for the double overload. For a unique method, the shorter `[[Lengths.java#Lengths.twice]]` works too.
 
+For C++ overloads, include the parameter types, for example `[[Stats.cpp#twice(double)]]` or `[[Stats.cpp#math::twice(int)]]`. Omit parameter names and default values. If the name alone is ambiguous, use a signature or a line number.
+
 ## Edit a Python docstring
 
 In a Python file or a Jupyter code cell, right-click a function or class definition and choose **Edit Docstring…**. Write a description and fill in any parameters, return value, exceptions and examples you need. Parameter names come from the signature. Empty rows are left out. Switch between Google, NumPy and reStructuredText at the top right. The preview shows both the usage card and the Python source.

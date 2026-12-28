@@ -87,3 +87,22 @@ describe('previews of files that are not notes', () => {
     expect(notebookCell(text, 'nothing', 3)).toBeNull()
   })
 })
+
+it('links to a C++ overload by qualified name and type, ignoring names and default values', () => {
+  const code = [
+    'namespace lib {',
+    'int twice(int x) { return 2*x; }',
+    'double twice(double value = 0.5) { return 2*value; }',
+    'int twice(const std::vector<int>& v, int *p) { return *p; }',
+    '}'
+  ].join('\n')
+  const slice = (name: string) => {
+    const range = codeRange('Stats.cpp', code, name)
+    return range && code.slice(range.from, range.to)
+  }
+  expect(slice('twice')).toBeNull()
+  expect(slice('twice(float)')).toBeNull()
+  expect(slice('twice(int)')).toContain('int x')
+  expect(slice('lib::twice(double)')).toContain('double value')
+  expect(slice('twice(const std::vector<int> &, int*)')).toContain('return *p')
+})
