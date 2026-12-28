@@ -112,9 +112,14 @@ export function doneTasks(state: TaskState, group: string): Task[] {
   return state.tasks.filter((task) => task.group === group && task.done).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0))
 }
 
+/** Includes a completed task only if it is still being shown during the check-off animation. */
+export function isDue(task: Task, today: string, settling = false): task is Task & { due: string } {
+  return (!task.done || settling) && task.due !== null && task.due <= today
+}
+
 /** How many tasks still to do are due today or were due before. */
 export function dueCount(state: TaskState, today: string): number {
-  return state.tasks.filter((task) => !task.done && task.due !== null && task.due <= today).length
+  return state.tasks.filter((task) => isDue(task, today)).length
 }
 
 /**

@@ -1,3 +1,4 @@
+import { recordRun } from './exercises/facts'
 import { nativeLanguage } from '../../shared/nativeKernel'
 import { toggleComment } from '@codemirror/commands'
 import type { EditorState, Transaction, TransactionSpec } from '@codemirror/state'
@@ -9,6 +10,8 @@ import { EDITING_MODES } from '../../shared/settings'
 import type { EditingMode } from '../../shared/settings'
 import { TABLE_CHANGES } from '../../shared/tableFormat'
 import type { TableChange } from '../../shared/tableFormat'
+import { runLanguageOfFile } from '../../shared/run'
+import { startRun } from './run/runs'
 import { javaLookup } from '../../shared/javaDocs'
 import { javaSnippet, javaSnippetPath, unwrapJava } from '../../shared/javaSnippet'
 import { javaEntry, javaSteps } from '../../shared/java'
@@ -298,6 +301,7 @@ function sendToJShell(root: string | null, path: string, code?: string): Promise
     // Keep the selection together, including multi-line statements and methods.
     // JLine's quoted-insert keeps tabs literal instead of requesting completion.
     typeInto(terminal, code.replace(/\t/g, '\x16\t').replace(/\r?\n/g, '\r') + '\r')
+    if (code.trim()) recordRun('run:jshell', path)
   })
   javaQueue = send.catch(() => undefined)
   return send
@@ -434,7 +438,7 @@ async function formatFile(path: string, language: 'python' | 'cpp' | 'java', qui
  * where the formatter looks for its settings, such as pyproject.toml or
  * .clang-format. Quietly, a formatter that is not installed says nothing.
  */
-async function formatWith(
+export async function formatWith(
   language: 'python' | 'cpp' | 'java',
   text: string,
   path: string,
@@ -833,6 +837,13 @@ async function run(command: string, target: CommandTarget): Promise<void> {
         submit: (line) => void runInTerminal(target, path, line)
       })
       return
+    case 'debug-line': {
+      const language = runLanguageOfFile(path)
+      const breakpoint = statusOf(path)?.line
+      if (!language || !breakpoint || /\.jsh$/i.test(path)) return notices.publish(t('debug.source'))
+      await startRun({ language, action: 'run', source: { kind: 'file', path, breakpoint } })
+      return
+    }
     case 'run-debug':
       await runInTerminal(target, path, compileAndRun(path, '-g -O0'))
       return

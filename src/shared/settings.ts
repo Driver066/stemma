@@ -305,6 +305,7 @@ export interface Settings {
    * LaTeX commands in math.
    */
   codeCompletion: boolean
+  languageServices: boolean
   /**
    * Whether taking a suggestion from a library also writes the `import` or
    * `#include` it needs at the top, as VS Code does.
@@ -493,6 +494,7 @@ export const DEFAULT_SETTINGS: Settings = {
   spellWords: [],
   grammarRulesOff: [],
   codeCompletion: true,
+  languageServices: true,
   autoImport: true,
   builtInSnippets: true,
   autoFraction: true,
@@ -697,6 +699,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     codeCompletion:
       typeof input.codeCompletion === 'boolean' ? input.codeCompletion : base.codeCompletion,
     autoImport: flag(input.autoImport, base.autoImport),
+    languageServices: flag(input.languageServices, base.languageServices),
     builtInSnippets:
       typeof input.builtInSnippets === 'boolean' ? input.builtInSnippets : base.builtInSnippets,
     autoFraction: flag(input.autoFraction, base.autoFraction),

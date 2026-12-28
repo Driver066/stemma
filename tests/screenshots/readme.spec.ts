@@ -1373,7 +1373,7 @@ for (const locale of ['en', 'zh-CN'] as const) {
       const panel = editor(extra.tangentFile)
       await cursorAtEnd(extra.tangentFile)
       const plot = panel.locator('.cm-plot:not(.cm-plot-preview)')
-      const svg = plot.locator('svg').first()
+      const svg = plot.locator('.cm-plot-figure > svg').first()
       await expect(svg).toBeVisible({ timeout: 20_000 })
       await page.mouse.move(2, HEIGHT - 2)
       const box = (await svg.boundingBox())!
@@ -1411,11 +1411,11 @@ for (const locale of ['en', 'zh-CN'] as const) {
       await openBeside(extra.plotsFile, extra.meetFile)
       // Not by a click, which would keep a point of the plot in the middle of the note.
       await placeCursor(extra.meetFile, extra.meetNote.split('\n').length - 1)
-      await expect(editor(extra.plotsFile).locator('.cm-plot svg').first()).toBeVisible({ timeout: 20_000 })
+      await expect(editor(extra.plotsFile).locator('.cm-plot-figure > svg').first()).toBeVisible({ timeout: 20_000 })
       const meet = editor(extra.meetFile).locator('.cm-plot:not(.cm-plot-preview)')
-      await expect(meet.locator('svg').first()).toBeVisible({ timeout: 20_000 })
+      await expect(meet.locator('.cm-plot-figure > svg').first()).toBeVisible({ timeout: 20_000 })
       await page.waitForTimeout(500)
-      const box = (await meet.locator('svg').first().boundingBox())!
+      const box = (await meet.locator('.cm-plot-figure > svg').first().boundingBox())!
       const label = meet.locator('.cm-plot-label')
       // Down the plot at x = π/4, where the two lines meet, until the pointer is on them.
       const intersection = label.filter({ hasText: t('plot.mark.intersection') })
@@ -1547,7 +1547,7 @@ for (const locale of ['en', 'zh-CN'] as const) {
       }
       await commandOnLine(complex, lineOf(extra.complexNote, 'Res'), 'symbolic-simplify')
       await cursorAtEnd(complex)
-      await expect(editor(complex).locator('.cm-plot svg image, .cm-plot svg').first()).toBeVisible({ timeout: 20_000 })
+      await expect(editor(complex).locator('.cm-plot-figure > svg').first()).toBeVisible({ timeout: 20_000 })
       // The group theory beside it.
       await openBeside(extra.complexFile, extra.algebraFile)
       const algebra = extra.algebraFile
@@ -1791,7 +1791,7 @@ for (const locale of ['en', 'zh-CN'] as const) {
       await command('symbolic-lagrange')
       await expect.poll(read, { timeout: 60_000 }).not.toBe(before)
       await cursorAtEnd(file)
-      await expect(editor(file).locator('.cm-plot svg').first()).toBeVisible({ timeout: 20_000 })
+      await expect(editor(file).locator('.cm-plot-figure > svg').first()).toBeVisible({ timeout: 20_000 })
       await editor(file).locator('.cm-scroller').evaluate((scroller) => scroller.scrollTo(0, 0))
       await page.mouse.move(2, HEIGHT - 2)
       await shoot(locale, 'lagrangian')

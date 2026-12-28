@@ -7,6 +7,7 @@ import { environment } from '../../../shared/plot/scene'
 import type { Scene } from '../../../shared/plot/scene'
 import { plainName } from '../../../shared/plot/svg'
 import { t } from '../i18n'
+import { setPlotIcon } from './plotIcons'
 
 /**
  * The pointer on a plot, as on Desmos: near a line, the point of it under
@@ -292,22 +293,20 @@ export class PlotPointer {
       for (const event of ['pointerdown', 'pointermove', 'click', 'dblclick']) label.addEventListener(event, (e) => e.stopPropagation())
       const actions = document.createElement('span')
       actions.className = 'cm-plot-label-actions'
-      const button = (name: string, text: string, title: string, click: () => void): void => {
+      const button = (name: 'add' | 'remove', title: string, click: () => void): void => {
         const control = document.createElement('button')
         control.type = 'button'
         control.className = 'cm-plot-label-' + name
-        control.textContent = text
-        control.title = title
-        control.setAttribute('aria-label', title)
+        setPlotIcon(control, name, title)
         control.addEventListener('click', click)
         actions.append(control)
       }
-      if (this.host.write) button('add', '+', t('plot.writePoint'), () => {
+      if (this.host.write) button('add', t('plot.writePoint'), () => {
         const precision = Math.max(6, digits)
         const [x, y] = exact && exact.every((text) => text.length <= 40) ? exact : [written(pin.x, precision), written(pin.y, precision)]
         this.host.write?.(x, y)
       })
-      button('remove', '×', t('plot.removePin'), () => this.remove(pin))
+      button('remove', t('plot.removePin'), () => this.remove(pin))
       label.append(actions)
     }
     this.element.append(label)

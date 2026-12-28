@@ -11,6 +11,8 @@
  */
 
 import type { Translate } from './i18n'
+import { creditTaskTime, emptyTaskTime, readTaskTime } from './taskTime'
+import type { TaskTime } from './taskTime'
 
 export type TimerKind = 'stopwatch' | 'countdown' | 'pomodoro'
 
@@ -49,6 +51,7 @@ export interface TimerPrefs extends PomodoroPrefs {
 }
 
 export interface TimerState {
+  taskTime: TaskTime
   stopwatch: {
     run: Run
     /** The time on the stopwatch at each lap, in order. */
@@ -79,6 +82,7 @@ export interface TimerState {
 }
 
 export type TimerAction =
+  | { type: 'link-task'; timer: TimerKind; id: string | null }
   | { type: 'start'; timer: TimerKind }
   | { type: 'pause'; timer: TimerKind }
   | { type: 'reset'; timer: TimerKind }
@@ -139,6 +143,7 @@ const MAX_SESSIONS_A_DAY = 200
 
 export function defaultTimerState(): TimerState {
   return {
+    taskTime: emptyTaskTime(),
     stopwatch: { run: { ...STOPPED }, laps: [] },
     countdown: { duration: 5 * MINUTE, run: { ...STOPPED }, endedAt: null },
     pomodoro: { phase: 'focus', round: 0, run: { ...STOPPED }, today: { day: '', sessions: 0, minutes: 0 }, log: {} },
@@ -279,7 +284,10 @@ export function settle(state: TimerState, now: number): { state: TimerState; ala
     alarms.push({ kind: 'pomodoro', at: end, finished, next: phase, started: prefs.autoStart })
   }
   // In the order they ended, so that the last is the newest, whichever timer it was.
-  return { state: next, alarms: alarms.sort((a, b) => a.at - b.at) }
+  alarms.sort((a, b) => a.at - b.at)
+  const taskTime = creditTaskTime(state, alarms, Math.min(now, nextDeadline(next) ?? now))
+  if (taskTime !== state.taskTime) next = { ...next, taskTime }
+  return { state: next, alarms }
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -318,6 +326,12 @@ export function actAndSettle(before: TimerState, action: TimerAction, now: numbe
 
 function act(state: TimerState, action: TimerAction, now: number): TimerState {
   switch (action.type) {
+    case 'link-task': {
+      const links = { ...state.taskTime.links }
+      if (action.id === null) delete links[action.timer]
+      else links[action.timer] = action.id
+      return { ...state, taskTime: { ...state.taskTime, links, through: now } }
+    }
     case 'start': {
       if (action.timer === 'stopwatch') return { ...state, stopwatch: { ...state.stopwatch, run: start(state.stopwatch.run, now) } }
       if (action.timer === 'countdown') {
@@ -388,6 +402,9 @@ export function asTimerAction(value: unknown): TimerAction {
   const input = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
   const timer = TIMER_KINDS.find((kind) => kind === input.timer)
   switch (input.type) {
+    case 'link-task':
+      if (timer && (input.id === null || (typeof input.id === 'string' && input.id))) return { type: 'link-task', timer, id: input.id }
+      break
     case 'start':
     case 'pause':
     case 'reset':
@@ -436,6 +453,7 @@ export function normalizeTimerState(raw: unknown): TimerState {
   const todaySessions = Math.round(asNumber(today.sessions, 0, 0, 10_000))
   const todayMinutes = Math.round(asNumber(today.minutes, 0, 0, 1_000_000))
   return {
+    taskTime: readTaskTime(input.taskTime, TIMER_KINDS),
     stopwatch: {
       run: asRun(stopwatch.run),
       laps: Array.isArray(stopwatch.laps)

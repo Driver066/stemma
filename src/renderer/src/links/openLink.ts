@@ -1,5 +1,6 @@
 import { codeRange, notebookCell, pdfPage, previewKind } from '../../../shared/filePreview'
 import { lineOfSubpath, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
+import { parseNotebook } from '../../../shared/notebook'
 import { baseName, parentDir } from '../../../shared/paths'
 import { MARKDOWN_DRAFT_PATH } from '../../../shared/drafts'
 import { documentText, editDocument } from '../editor/registry'
@@ -73,9 +74,15 @@ function placeOf(kind: 'note' | 'code' | 'notebook', path: string, text: string,
     return range === null ? null : { line: text.slice(0, range.from).split('\n').length }
   }
   try {
-    const cells = (JSON.parse(text) as { cells?: unknown[] }).cells?.length ?? 0
-    const cell = notebookCell(text, subpath, cells)
-    return cell === null || cell === undefined ? null : { line: 1, cell }
+    const { cells } = parseNotebook(text)
+    const cell = notebookCell(text, subpath, cells.length)
+    if (cell !== null && cell !== undefined) return { line: 1, cell }
+    for (const [index, item] of cells.entries()) {
+      if (item.cell_type !== 'markdown') continue
+      const line = lineOfSubpath(item.source, subpath)
+      if (line !== null) return { line, cell: index }
+    }
+    return null
   } catch {
     return null
   }
@@ -126,6 +133,11 @@ export async function openWikiLink(target: string, subpath: string | null, from:
   const origin = navigationOrigin()
   let path = await findWikiTarget(target, from)
   if (path === null) {
+    // A notebook can come from elsewhere. Following a link must not create a file.
+    if (/\.ipynb$/i.test(from)) {
+      notices.publish(t('links.targetMissing', { target }))
+      return
+    }
     const wanted = target.trim().replace(/\\/g, '/')
     if (wanted === '' || wanted.startsWith('.')) return
     path = await newNotePath(wanted, from)
@@ -144,12 +156,16 @@ export async function openWikiLink(target: string, subpath: string | null, from:
 /** Follows a Markdown link to a file of the workspace. False if it does not lead to one. */
 export async function openMarkdownLink(address: string, from: string, newTab = false): Promise<boolean> {
   const origin = navigationOrigin()
-  let path = resolveMarkdownAddress(address, from, workspaceFiles())
+  const notebook = /\.ipynb$/i.test(from)
+  let path = notebook && address.startsWith('#') ? from : resolveMarkdownAddress(address, from, workspaceFiles())
   if (path === null) {
     await refreshFiles()
     path = resolveMarkdownAddress(address, from, workspaceFiles())
   }
-  if (path === null) return false
+  if (path === null) {
+    if (notebook) notices.publish(t('links.targetMissing', { target: decodeURIComponentSafe(address) }))
+    return false
+  }
   const hash = address.indexOf('#')
   await openAt(path, hash === -1 ? null : decodeURIComponentSafe(address.slice(hash + 1)), openInFor(from, newTab), origin)
   return true

@@ -164,3 +164,25 @@ it('distinguishes timeouts from manual stops and leaves the remaining cases unst
   expect(stopped).toHaveLength(1)
   expect(stopped[0]).toMatchObject({ code: null, status: 'stopped' })
 }, 30_000)
+
+it.skipIf(spawnSync('javac', ['-version']).status !== 0)('compiles a packaged Java assignment once and isolates files and JVMs across cases', async () => {
+  const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'java samples '))
+  try {
+    const file = path.join(folder, 'lab', 'Main.java')
+    await fs.mkdir(path.dirname(file))
+    await fs.writeFile(file, 'package lab; class A { public static void main(String[] a) {} } class Main { static int n; public static void main(String[] a) throws Exception { Helper.write(++n); } }')
+    await fs.writeFile(path.join(folder, 'lab', 'Helper.java'), 'package lab; import java.nio.file.*; class Helper { static void write(int n) throws Exception { Files.writeString(Path.of("out.txt"), ""+n, StandardOpenOption.CREATE_NEW); } }')
+    const events: SampleEvent[] = []
+    const chooseMain = vi.fn(async () => 'Main')
+    await runSamples({ token: 'run', path: 'lab/Main.java', set: { version: 1, timeoutMs: 10000,
+      cases: ['a', 'b'].map((id) => sample(id, { outputs: [{ path: 'out.txt', content: '1' }] })) } }, {
+      file, chooseMain, settings: DEFAULT_SETTINGS, signal: new AbortController().signal, send: (e) => events.push(e)
+    })
+    expect(chooseMain).toHaveBeenCalledOnce()
+    expect(events.filter((e) => e.kind === 'compiling')).toHaveLength(1)
+    expect(events.filter((e) => e.kind === 'result').map((e) => e.result.status)).toEqual(['passed', 'passed'])
+    expect(await fs.readdir(path.dirname(file))).toHaveLength(2)
+  } finally {
+    await fs.rm(folder, { recursive: true, force: true })
+  }
+}, 60000)

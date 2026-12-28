@@ -429,17 +429,27 @@ test('keeps the marks made on a PDF when its bookmarks are written, and saves ma
   await treeItem('marks.pdf').click()
   const viewer = page.locator('.pdf-panel[data-path="marks.pdf"]')
   await expect(viewer.locator('.textLayer').first()).toContainText('Newton first law', { timeout: 10000 })
-  const stroke = async (y: number, pageNumber = 1): Promise<void> => {
-    await viewer.locator(`.page[data-page-number="${pageNumber}"]`).scrollIntoViewIfNeeded()
-    const box = (await viewer.locator(`.page[data-page-number="${pageNumber}"]`).boundingBox())!
-    await page.mouse.move(box.x + 100, box.y + y)
+  const stroke = async (pageNumber: number): Promise<void> => {
+    // Pick the pen on the target page. After a bookmark rewrite, pdf.js
+    // redraws visible annotations before enabling the interactive layer.
+    const sheet = viewer.locator(`.page[data-page-number="${pageNumber}"]`)
+    await sheet.scrollIntoViewIfNeeded()
+    await viewer.locator('.pdf-tool[data-tool="ink"]').click()
+    const layer = sheet.locator('.annotationEditorLayer.inkEditing:not(.nonEditing):not(.disabled)')
+    await expect(layer).toBeVisible({ timeout: 10000 })
+    // Use the centre of the active layer, independent of the available window height.
+    const box = (await layer.boundingBox())!
+    const x = box.width / 2
+    const y = box.height / 2
+    await layer.hover({ position: { x, y } })
+    const at = (await layer.boundingBox())!
     await page.mouse.down()
-    for (let step = 1; step <= 10; step++) await page.mouse.move(box.x + 100 + step * 15, box.y + y + step * 5)
+    await page.mouse.move(at.x + x + 150, at.y + y + 50, { steps: 10 })
     await page.mouse.up()
+    await expect(sheet.locator('.inkEditor')).toHaveCount(1)
   }
   const inks = async (): Promise<number> => ((await fs.readFile(file)).toString('latin1').match(/\/Subtype\s*\/Ink/g) ?? []).length
-  await viewer.locator('.pdf-tool[data-tool="ink"]').click()
-  await stroke(300)
+  await stroke(1)
   await expect.poll(inks, { timeout: 10000 }).toBe(1)
   await page.keyboard.press('Escape')
 
@@ -455,8 +465,7 @@ test('keeps the marks made on a PDF when its bookmarks are written, and saves ma
   await expect(viewer.locator('.page[data-page-number="1"] .annotationLayer .inkAnnotation')).toHaveCount(1)
 
   // A mark made after the file was written anew is saved too, over the new file.
-  await viewer.locator('.pdf-tool[data-tool="ink"]').click()
-  await stroke(300, 2)
+  await stroke(2)
   await expect.poll(inks, { timeout: 10000 }).toBe(2)
   await expect(page.locator('.notice', { hasText: 'changed on disk' })).toHaveCount(0)
 })

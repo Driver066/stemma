@@ -9,7 +9,7 @@ const panel = () => editor('work.md')
 
 // Pictures drawn in place of a block, each with the class of what it draws.
 const blocks: [string, string, string][] = [
-  ['a plot', '.cm-plot svg', '```plot\ny = x^2\n```'],
+  ['a plot', '.cm-plot-figure > svg', '```plot\ny = x^2\n```'],
   ['a commutative diagram', '.cm-diagram .diagram-node', '```tikzcd\nA \\arrow[r] & B\n```'],
   ['an ICE table', '.cm-chem-block table', '```ice\nCH3COOH(aq) <=> H+(aq) + CH3COO-(aq)\nI: 0.10, 0, 0\nKa = 1.8e-5\n```'],
   ['a structure', '.cm-smiles img', '```smiles\nCCO ethanol\n```'],

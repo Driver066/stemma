@@ -6,6 +6,7 @@ The To-Do tab of the right sidebar is a small to-do list, so that homework, read
 
 - View > To-Do, or the tab with a list and ticks, after the timer. Like any tab, it can be dragged to the left sidebar or hidden: see [arranging the sidebar tabs](01-getting-started.md#arranging-the-sidebar-tabs).
 - The number on the tab is how many tasks are due today or late.
+- Click the **Due** count beside the panel title to see just those tasks. Overdue tasks come first, oldest due date first, then today’s. Each task shows its group. You can tick it off or change its date here. Click **Due** again to restore the group order and folds and to drag tasks.
 - The list is Stemma's, not a folder's: every window and every folder shows the same one, and it is kept after a quit.
 
 ## Adding tasks
@@ -29,6 +30,12 @@ Click **ⓘ** beside To-Do for the group and date notation and your current quic
 - Right-click a task for: Edit, Mark as Done, Due (today, tomorrow, next Monday, pick a date, no date), Move To another group, and Delete.
 - With a task selected: Space ticks it off, Return edits it, Delete removes it.
 - Drag a task to put it before another, or onto a group's name to move it there.
+
+## Time spent on a task
+
+Hover over an open task and click the small clock, or right-click and choose **Track time**. Pick a [timer](24-timer.md#timing-a-task) to link and open it. If it is stopped, press Start. Click the small clock again to unlink a timer.
+
+The total beside the task includes the stopwatch, countdown and Pomodoro focus time, including partial runs. Completing a task unlinks its timers. Expand Done to see its total. Deleting the task also deletes its time.
 
 ## Groups
 
