@@ -70,7 +70,8 @@ async function kindExtensions(type: CellType, language: RunLanguage, code: () =>
       await languageSupport(mode),
       rightClickPlacesCursor,
       language === 'python' && settings.mathSnippets ? mathSnippets(() => getActiveSnippets().compiled, getSettings, 'python') : [],
-      settings.codeCompletion ? [completion(mode), notebookCodeIntelligence(code)] : [],
+      completion(mode, settings.codeCompletion),
+      settings.languageServices ? notebookCodeIntelligence(code) : [],
       language === 'c' ? notePath.of(() => 'cell.c') : [],
       spellCheck(mode),
       editorTheme(false)
@@ -84,7 +85,7 @@ async function kindExtensions(type: CellType, language: RunLanguage, code: () =>
       await languageSupport('markdown'),
       mathHighlight,
       mathPreview,
-      settings.codeCompletion ? completion('markdown') : [],
+      completion('markdown', settings.codeCompletion, settings.languageServices),
       spellCheck('note'),
       EditorView.lineWrapping,
       editorTheme(true)
@@ -105,7 +106,7 @@ export function CellEditor({ type, language = 'python', kernelName, initial, pla
   // The latest handlers, for the editor made once.
   const handlers = useRef({ onChange, onFocus, keys, code, onCursor })
   handlers.current = { onChange, onFocus, keys, code, onCursor }
-  const { codeCompletion, mathSnippets: snippetsOn, typewriterScroll } = useSettings()
+  const { codeCompletion, languageServices, mathSnippets: snippetsOn, typewriterScroll } = useSettings()
   const focusLine = focusUnit === 'line'
   const centered = focusUnit !== undefined && typewriterScroll
   const focusExtensions = useMemo(() => cellFocus(focusLine, centered), [focusLine, centered])
@@ -199,7 +200,7 @@ export function CellEditor({ type, language = 'python', kernelName, initial, pla
     return () => {
       current = false
     }
-  }, [type, language, kernelName, codeCompletion, snippetsOn])
+  }, [type, language, kernelName, codeCompletion, languageServices, snippetsOn])
 
   // Switching cells or focus units leaves the language, selection and undo history intact.
   useEffect(() => {

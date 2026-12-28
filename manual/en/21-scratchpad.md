@@ -54,6 +54,7 @@ It is the Ketcher editor, as for a structure file, with ChemDraw's keys and the 
 
 - **Notebook**: Choose Python, Java (JShell), or an installed C or C++ kernel. Saving the notebook retains the selected standard. The cells share one kernel, used as in [Notebooks](12-notebooks.md); Shift+Enter runs a cell and moves on. When the status says **Off**, running a cell starts the kernel in the open folder so it can read the files there. Clearing the draft restarts the kernel too.
 - In a Java program, try `System.out.println(42);`. Saving as a document adds a main method in `StemmaDraft.java`, leaving the draft untouched. If you wrote a public class, the suggested file name matches it.
+- Use **Format Code** in Program mode. Python uses Ruff or Black, C and C++ use clang-format and Java uses JDT LS. Undo reverses the whole formatting change. If you edit while formatting, your latest changes are kept.
 - **Program**: a piece of Python, Java, C or C++. Run or Cmd/Ctrl+Enter runs it, and what it prints, and asks for, is in the output panel below. It also runs in the open folder.
 
 ## Markdown

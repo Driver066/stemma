@@ -75,6 +75,7 @@ describe('normalizeSettings', () => {
       spellWords: ['Sylow', 'tikzcd'],
       grammarRulesOff: ['VeryUnique'],
       codeCompletion: false,
+      languageServices: false,
       autoImport: false,
       builtInSnippets: false,
       autoFraction: false,

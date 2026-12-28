@@ -654,6 +654,13 @@ function EditorSettings() {
             onChange={(codeCompletion) => void updateSettings({ codeCompletion })}
           />
         </Setting>
+        <Setting label={t('settings.languageServices')} hint={t('settings.languageServices.hint')}>
+          <Switch
+            label={t('settings.languageServices')}
+            checked={settings.languageServices}
+            onChange={(languageServices) => void updateSettings({ languageServices })}
+          />
+        </Setting>
         <Setting label={t('settings.autoImport')} hint={t('settings.autoImport.hint')}>
           <Switch
             label={t('settings.autoImport')}

@@ -4,6 +4,7 @@ import { linter } from '@codemirror/lint'
 import type { Diagnostic } from '@codemirror/lint'
 import { ChangeSet, EditorSelection, StateEffect, StateField } from '@codemirror/state'
 import type { EditorState, Extension } from '@codemirror/state'
+import { renameAtCursor } from './symbolRename'
 import { closeHoverTooltip, Decoration, EditorView, hoverTooltip, keymap, repositionTooltips, showTooltip, ViewPlugin } from '@codemirror/view'
 import type { Tooltip, ViewUpdate } from '@codemirror/view'
 import type { ServerLanguage } from '../../../shared/languageServer'
@@ -638,7 +639,9 @@ const theme = EditorView.baseTheme({
 })
 
 /** For a code file with its language server: hover with the definition, and going to it. */
-export const fileCodeIntelligence: Extension = [codeHover, definitionKeys, theme]
+export const fileCodeIntelligence: Extension = [
+  codeHover, definitionKeys, theme, keymap.of([{ key: 'F2', run: renameAtCursor }])
+]
 
 /** For code that is not a file of its own, laid out for its server by `code`. */
 function embeddedIntelligence(code: (state: EditorState, pos: number) => Embedded | null): Extension {

@@ -8,6 +8,7 @@ import { revealInTree } from '../fileOps'
 import { workspaceFiles } from '../links/fileIndex'
 import { formulaOf, massLine } from './chemistry'
 import { notePath } from './notePath'
+import { renameAtCursor } from './symbolRename'
 import { copyFormula } from './pictures'
 import { documentText } from './registry'
 import { EditorSelection } from '@codemirror/state'
@@ -468,6 +469,9 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   const name = docsNameAt(state, kind === 'java' ? 'java' : language)
   if (name) {
     menu.item(t('editorMenu.lookUp', { name: shortName(name) }), command('docs-lookup'))
+  }
+  if (target.tabId && !state.readOnly && !('script' in target && target.script)) {
+    menu.item(t('code.renameSymbol'), () => renameAtCursor(view), { accelerator: 'F2' })
   }
   if (kind === 'cpp') menu.item(t('native.send'), command('lang:run-selection'))
   if (kind === 'java') menu.item(t('java.send'), command('lang:run-selection'))
