@@ -1493,7 +1493,11 @@ function registerIpc(): void {
       prompt = { ...runtime, kernel: spec.name, label: spec.display }
     }
     // The Jupyter console already has a separate kernel environment.
-    const tools = prompt ? undefined : await terminalEnvironment(settings, process.env)
+    // A direct Python PTY never reads shell profiles. Match the PATH that
+    // discovered this interpreter and give its environment priority.
+    const tools = prompt ? undefined : python
+      ? await terminalEnvironment({ ...settings, pythonPath: python }, { ...process.env, PATH: (await environment()).PATH })
+      : await terminalEnvironment(settings, process.env)
     if (event.sender.isDestroyed() || rootOf(event.sender) !== root) throw new Error('Workspace changed.')
     return createTerminal({
       ...tools,
