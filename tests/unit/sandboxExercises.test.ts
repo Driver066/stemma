@@ -107,6 +107,16 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(check(4, { events: ['run:with-input stats.cpp'] })).toBe(true)
   })
 
+  it('records Java input, following a helper and sending to JShell separately', async () => {
+    const { check, exercises } = await practice('08')
+    for (const event of ['run:with-input Main.java', 'run:location Stats.java', 'run:jshell Steps.java']) {
+      const index = exercises.findIndex((ex) => ex.checks.some((rule) => rule.kind === 'event' && rule.name === event))
+      expect(index).toBeGreaterThanOrEqual(0)
+      expect(check(index, { commands: [{ id: 'run', file: 'Main.java' }], opened: ['Steps.java'], events: ['run:success Main.java'] })).toBe(false)
+      expect(check(index, { events: [event] })).toBe(true)
+    }
+  })
+
   it('ships three file-based samples and credits a passing set for the named program', async () => {
     const { check, note, exercises } = await practice('08')
     const index = exercises.findIndex((exercise) => exercise.checks.some((rule) =>

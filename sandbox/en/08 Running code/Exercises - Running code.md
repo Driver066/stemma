@@ -55,14 +55,17 @@ printf("%d\n", ++counter);
 
 ## Optional · Run Java coursework with a JDK
 
-> [!exercise] Run a Java assignment %%did run in Main.java%% %%optional%%
-> With a JDK installed, open [[Main.java]], press F5 and enter 21. The helper in a second file returns 42. Run again with a negative number and click the Stats.java line in the exception.
+> [!exercise] Run a Java assignment %%event run:with-input Main.java%% %%optional%%
+> With a JDK installed, open [[Main.java]], press F5 and enter 21. The helper in a second file returns 42.
+
+> [!exercise] Follow an exception to the helper %%event run:location Stats.java%% %%optional%%
+> Open [[Main.java]]. Run again with a negative number and click the Stats.java line in the exception.
 
 > [!exercise] Compile a helper class %%did check in Stats.java%% %%optional%%
 > Open [[Stats.java]] and press F6 to check a class without a main method.
 
-> [!exercise] Try two lines in JShell %%opened Steps.java%% %%optional%%
-> Open [[Steps.java]]. Select the line defining `width` and choose Java > Run Line or Selection in JShell. Send the next line separately. Does it print 42?
+> [!exercise] Send a selection to JShell %%event run:jshell Steps.java%% %%optional%%
+> Open [[Steps.java]], select both statements inside main and choose Java > Run Line or Selection in JShell. The check mark means the code was sent. Does it print 42?
 
 > [!exercise] Format a Java file %%did format-code in Main.java%% %%optional%%
 > Install the Java language tools (Eclipse JDT LS) under Settings > Run, then open [[Main.java]]. Remove the spaces around the equals sign and press Opt/Alt+Shift+F. On `twice`, press F12 to visit [[Stats.java]].
