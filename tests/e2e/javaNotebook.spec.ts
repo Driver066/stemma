@@ -155,7 +155,11 @@ test('keeps saved outputs marked after a kernel change until each cell runs', as
   await expect(page.locator('.nb-output-warning')).toHaveCount(2)
   await expect(cell(0).locator('.nb-output-warning')).toContainText('Previous output (Python')
   await cell(0).locator('.nb-output-warning button').click()
-  await expect(cell(0).locator('.nb-output-warning')).toHaveCount(0, { timeout: 30000 })
+  // A running cell hides its old warning before the kernel has produced its replacement.
+  await expect(cell(0).locator('.nb-outputs')).toHaveText('2', { timeout: 60000 })
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-kernel', 'idle')
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-save-state', 'saved', { timeout: 10000 })
+  await expect(cell(0).locator('.nb-output-warning')).toHaveCount(0)
   await expect(cell(1).locator('.nb-output-warning')).toContainText('Previous output (Python')
   await expect(cell(1)).toContainText('old result')
 })
