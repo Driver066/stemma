@@ -61,6 +61,8 @@ Each sample runs in a fresh temporary folder. The third sample cannot pick up a 
 
 ## Formatting code
 
+With [[stats.cpp]] open, click C++ in the status bar and choose **Check Environment…**. Compare the compiler, clangd and clang-format. For Python, either Ruff or Black can format a file. Try **Check Again** after setup.
+
 Opt/Alt+Shift+F (Edit > Format Code) lays code out in one style: Python with ruff or black, C and C++ with clang-format, and Java with Eclipse JDT LS. Without them you are told how to install them (`pip install ruff`, `brew install clang-format`).
 
 > [!example] Try it
