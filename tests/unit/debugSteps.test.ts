@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { atDebugPrompt } from '../../src/shared/debugger'
-import { continueFromPdbStart, debugSteps } from '../../src/main/debugSteps'
+import { continueFromPdbStart, debugSteps, javaAttachArguments } from '../../src/main/debugSteps'
 import { javaSteps } from '../../src/shared/java'
 import { runSteps } from '../../src/shared/run'
 
@@ -22,6 +22,7 @@ it('reuses the selected Java entry, libraries and source path', () => {
   expect(plan.setup).toBe('stop at course.A:4\ncont\n')
   expect(plan.steps[1].args[0]).toContain('address=127.0.0.1:0')
   expect(plan.attach?.args).toContain('src')
+  expect(javaAttachArguments(4321)).toEqual(['-connect', 'com.sun.jdi.SocketAttach:hostname=127.0.0.1,port=4321'])
   expect(plan.steps[1].args).toContain('out:deps.jar')
   expect(plan.steps[0].args).toContain('-g')
 })

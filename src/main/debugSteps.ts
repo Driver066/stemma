@@ -55,3 +55,9 @@ export function continueFromPdbStart(output: string, target: number): boolean {
   const stop = /^> .*\((\d+)\)(?:<module>|[^\n(]+)\(/m.exec(output)
   return !!stop && Number(stop[1]) < target && /^Breakpoint \d+ at /m.test(output)
 }
+
+// On Windows "-attach" defaults to shared memory. The debuggee always
+// uses dt_socket and an ephemeral loopback-only port on all platforms.
+export function javaAttachArguments(port: number): string[] {
+  return ['-connect', 'com.sun.jdi.SocketAttach:hostname=127.0.0.1,port=' + port]
+}

@@ -4,7 +4,7 @@ import { constants, promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
-import { continueFromPdbStart, debugSteps } from './debugSteps'
+import { continueFromPdbStart, debugSteps, javaAttachArguments } from './debugSteps'
 import type { DebuggerName } from '../shared/debugger'
 import { findJdk } from './jdk'
 import { javaSnippet } from '../shared/javaSnippet'
@@ -691,7 +691,7 @@ function spawnStep(
     const attach = (port: number): void => {
       const step = options.attach
       if (!step || run.stopped || settled || !(port > 0 && port <= 65535)) return
-      const control = spawn(step.command, [...step.args, '-attach', '127.0.0.1:' + port], {
+      const control = spawn(step.command, [...step.args, ...javaAttachArguments(port)], {
         cwd: options.cwd, env: options.env, detached: !isWindows, windowsHide: true, stdio: 'pipe'
       })
       run.debuggerProcess = control
