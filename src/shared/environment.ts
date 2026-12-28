@@ -123,7 +123,7 @@ export function installGuide(item: EnvironmentItem, report: Pick<EnvironmentRepo
       return [{ text: 'pyright' }]
     case 'black':
     case 'ruff':
-      return report.python ? [{ text: 'pip', command: `${python} -m pip install ${item}` }] : [{ text: 'needPython' }]
+      return report.python ? [{ text: 'pip', command: `${python} -m pip install ${item}` }, { text: 'selectFormatPython' }] : [{ text: 'needPython' }]
     case 'clangFormat':
       return [{ text: 'clangFormat', url: 'https://clang.llvm.org/docs/ClangFormat.html' }]
     case 'javaNotebook':
