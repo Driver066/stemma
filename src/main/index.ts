@@ -52,7 +52,7 @@ import { scanFormulas } from './formulas'
 import { SEARCH_KINDS } from '../shared/fileSearch'
 import { scanFunctions } from './functionIndex'
 import { toolChoices } from './toolChoices'
-import { docsFile, inspectPackage, installDocs, listDocs, removeDocs, searchAllDocs, stopDocs } from './docs'
+import { docsFile, inspectPackage, installDocs, listDocs, pythonDocsRuntime, removeDocs, searchAllDocs, stopDocs } from './docs'
 import type { DocsHost } from './docs'
 import { DOCS_IDS, docsLanguageFor } from '../shared/docs'
 import type { DocsId } from '../shared/docs'
@@ -261,7 +261,11 @@ async function changeSettings(change: unknown): Promise<Settings> {
   if (stored.javaHome !== before.javaHome) {
     void selectDocsJdk().then(() => sendToAll(IPC.docsEvent, { id: 'java', kind: 'done' }))
   }
-  if (stored.pythonPath !== before.pythonPath) stopServer('python')
+  if (stored.pythonPath !== before.pythonPath) {
+    stopServer('python')
+    docsPython = undefined
+    void selectDocsPython().then(() => sendToAll(IPC.docsEvent, { id: 'python', kind: 'done' }))
+  }
   if (stored.cppCompiler !== before.cppCompiler || stored.cCompiler !== before.cCompiler ||
       stored.cppFlags !== before.cppFlags || stored.cFlags !== before.cFlags) stopServer('cpp')
   if (stored.autoImport !== before.autoImport) stopServers()
@@ -527,6 +531,14 @@ function followLocale(): void {
 }
 
 /** Where the documentation sets are kept, and how they reach the page. */
+let docsPython: DocsHost['pythonRuntime']
+let pythonSelection = 0
+async function selectDocsPython(): Promise<void> {
+  const request = ++pythonSelection
+  const next = await pythonDocsRuntime(docsHost())
+  if (request === pythonSelection) docsPython = next
+}
+
 let docsJdk: DocsHost['jdk']
 async function selectDocsJdk(): Promise<void> {
   const home = settings.javaHome
@@ -538,6 +550,7 @@ async function selectDocsJdk(): Promise<void> {
 function docsHost(): DocsHost {
   return {
     jdk: docsJdk,
+    pythonRuntime: docsPython,
     root: path.join(app.getPath('userData'), 'docs'),
     language: () => docsLanguageFor(locale),
     python: async () => (await findTools(settings)).python.path,
@@ -1255,10 +1268,11 @@ function registerIpc(): void {
     throw new Error('Unknown documentation.')
   }
   ipcMain.handle(IPC.docsList, async () => {
-    await selectDocsJdk()
+    await Promise.all([selectDocsJdk(), selectDocsPython()])
     return listDocs(docsHost())
   })
-  ipcMain.handle(IPC.docsInstall, (_event, id: unknown, language: unknown) => {
+  ipcMain.handle(IPC.docsInstall, async (_event, id: unknown, language: unknown) => {
+    if (id === 'python') await selectDocsPython()
     void installDocs(docsHost(), asDocsId(id), undefined, language === 'en' || language === 'zh' ? language : undefined)
   })
   ipcMain.handle(IPC.docsInstallFromFile, async (event, id: unknown) => {
@@ -1267,6 +1281,7 @@ function registerIpc(): void {
     const options = { properties: ['openFile' as const], filters: [{ name: 'Zip', extensions: ['zip'] }] }
     const picked = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options)
     if (picked.canceled || picked.filePaths.length === 0) return false
+    if (which === 'python') await selectDocsPython()
     void installDocs(docsHost(), which, picked.filePaths[0])
     return true
   })
