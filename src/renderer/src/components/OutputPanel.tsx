@@ -1,3 +1,4 @@
+import { atDebugPrompt, debugCommands } from '../../../shared/debugger'
 import { X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -200,6 +201,8 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
   }
 
   const waitingForInput = view === 'output' && run?.running === true && run.request.action === 'run' && !run.inputEnded
+  const debug = waitingForInput && run?.debugger
+  const prompt = debug && atDebugPrompt(debug, run.items.slice(-4).map((item) => item.text.slice(-160)).join(''))
   const viewTab = (name: 'output' | 'terminal' | 'latex' | 'samples', label: string): ReactNode => (
     <button
       type="button"
@@ -305,6 +308,17 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
           <span className="output-empty">{t('output.empty')}</span>
         )}
       </pre>
+      {debug && (
+        <div className="output-debug" role="group" aria-label={t('debug.controls')}>
+          <strong>{debug} · {run.request.source.kind === 'file' && run.request.source.breakpoint}</strong>
+          {(['next', 'step', 'locals', 'stack', 'resume'] as const).map((key) =>
+            <button type="button" key={key} className="output-button" disabled={!prompt}
+              title={debugCommands[debug][key]} onClick={() => sendInput(run.id, debugCommands[debug][key])}>
+              {t(`debug.${key}`)}
+            </button>
+          )}
+        </div>
+      )}
       {waitingForInput && (
         <form
           className="output-input-row"

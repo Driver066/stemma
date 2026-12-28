@@ -4,6 +4,8 @@ import { constants, promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
+import { debugSteps } from './debugSteps'
+import type { DebuggerName } from '../shared/debugger'
 import { findJdk } from './jdk'
 import { javaSnippet } from '../shared/javaSnippet'
 import { javacArguments, javaEntry, javaSource, javaRoot, javaSteps } from '../shared/java'
@@ -279,6 +281,7 @@ export interface RunContext {
   /** The interface language's words for Stemma's own messages. */
   messages: {
     notFound(language: RunLanguage, command: string): string
+    debugMissing?: string
     compiling: string
     checkPassed: string
     missingDefinition: string
@@ -495,6 +498,27 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
       includeDir: source.kind !== 'file' ? cwd : undefined
     })
 
+    let debug: ReturnType<typeof debugSteps> = null
+    if (source.kind === 'file' && source.breakpoint !== undefined) {
+      let native: { name: 'gdb' | 'lldb'; path: string } | undefined
+      if (language === 'cpp' || language === 'c') {
+        const order: ('gdb' | 'lldb')[] = process.platform === 'darwin' ? ['lldb', 'gdb'] : ['gdb', 'lldb']
+        for (const name of order) {
+          const executable = await locate(name, env.PATH ?? '')
+          if (executable) {
+            native = { name, path: executable }
+            break
+          }
+        }
+      }
+      debug = debugSteps(language, source.breakpoint, steps, file, native)
+      if (!debug || (debug.tool === 'jdb' && !await isExecutable(debug.steps.at(-1)!.command))) {
+        send({ kind: 'note', id, tone: 'error', text: messages.debugMissing ?? 'Debugger unavailable' })
+        return
+      }
+      steps = debug.steps
+    }
+
     // Programs may name files by their real path, which differs from the
     // one Stemma knows where a folder on the way is a link, as /var is on macOS.
     const real = (dir: string): Promise<string> => fs.realpath(dir).catch(() => dir)
@@ -519,6 +543,8 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
       }
       code = await spawnStep(run, actual, {
         cwd, env, rewrite,
+        debugger: last ? debug?.tool : undefined,
+        setup: last ? debug?.setup : undefined,
         interactive: last && action === 'run',
         linkingFile: !last && source.kind === 'file' && (language === 'c' || language === 'cpp')
       }, context)
@@ -590,6 +616,8 @@ function spawnStep(
     cwd: string
     env: NodeJS.ProcessEnv
     rewrite: (text: string) => string
+    debugger?: DebuggerName
+    setup?: string
     interactive: boolean
     linkingFile: boolean
   },
@@ -662,10 +690,11 @@ function spawnStep(
             if (!error) send({ kind: 'input', id, text })
           })
         }
+        if (options.setup) stdin.write(options.setup)
         for (const text of run.pendingInput) run.writeInput(text)
         run.pendingInput = []
         if (run.inputEnded) run.writeInput(null)
-        send({ kind: 'ready', id })
+        send({ kind: 'ready', id, ...(options.debugger && { debugger: options.debugger }) })
       })
     }
 

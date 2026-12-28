@@ -1342,6 +1342,7 @@ function registerIpc(): void {
         packageMismatch: (path) => t('java.packageMismatch', { path }),
         notFound: (language, command) =>
           language === 'java' ? t('java.missing') : t('run.notFound', { command, language: LANGUAGE_NAMES[language] }),
+        debugMissing: t('debug.missing'),
         compiling: t('run.compiling'),
         checkPassed: t(valid.language === 'c' || valid.language === 'cpp' ? 'run.syntaxPassed' : 'run.checkPassed'),
         missingDefinition: t('run.missingDefinition', {
@@ -1734,8 +1735,13 @@ function parseRunRequest(value: unknown): RunRequest {
   const action = input.action === 'check' ? 'check' : input.action === 'run' ? 'run' : null
   if (!language || !action) throw new TypeError('Unknown language or action')
   if (source.kind === 'file') {
+    const breakpoint = source.breakpoint
+    if (breakpoint !== undefined && (action !== 'run' || typeof breakpoint !== 'number' ||
+        !Number.isSafeInteger(breakpoint) || breakpoint < 1 || breakpoint > 2147483647 || /\.jsh$/i.test(asString(source.path)))) {
+      throw new TypeError('Invalid source breakpoint')
+    }
     const javaRoot = language === 'java' && typeof input.javaRoot === 'string' ? input.javaRoot : undefined
-    return { language, action, source: { kind: 'file', path: asString(source.path) }, javaRoot }
+    return { language, action, source: { kind: 'file', path: asString(source.path), breakpoint }, javaRoot }
   }
   if (source.kind === 'block' && typeof source.line === 'number') {
     return {

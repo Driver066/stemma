@@ -36,6 +36,7 @@ export interface RunView {
   running: boolean
   input: 'starting' | 'queued' | 'ready'
   inputEnded: boolean
+  debugger?: import('../../../shared/debugger').DebuggerName
   hadInput: boolean
   code: number | null
   stopped: boolean
@@ -118,7 +119,7 @@ export function reduce(current: OutputState, event: RunEvent): OutputState {
     case 'step':
       return { ...current, run: { ...run, items: append(run.items, { kind: 'step', text: event.command }) } }
     case 'ready':
-      return { ...current, run: { ...run, input: 'ready' } }
+      return { ...current, run: { ...run, input: 'ready', debugger: event.debugger } }
     case 'input':
       return {
         ...current,
@@ -150,7 +151,7 @@ window.stemma.run.onEvent((event) => {
   const { run } = state
   if (event.kind === 'end' && run?.id === event.id && !event.stopped && event.code === 0) {
     const { action, source } = run.request
-    if (action === 'run' && source.kind === 'file') {
+    if (action === 'run' && source.kind === 'file' && source.breakpoint === undefined) {
       recordRun('run:success', source.path)
       if (run.hadInput) recordRun('run:with-input', source.path)
     }

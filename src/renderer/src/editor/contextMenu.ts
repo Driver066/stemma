@@ -483,6 +483,9 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   menu.item(t(kind === 'java' ? 'java.check' : kind === 'python' ? 'langMenu.python.check' : 'langMenu.cpp.check'), command('check'), { accelerator: keys('check') })
   menu.item(t('langMenu.runInTerminal'), command('lang:run-terminal'))
   menu.item(t('langMenu.runWithCommand'), command('lang:run-command'))
+  if (target.tabId && !('script' in target && target.script)) {
+    menu.item(t('debug.line'), command('lang:debug-line'), { accelerator: 'F9' })
+  }
   menu.separator()
   menu.item(t('langMenu.toggleComment'), command('lang:toggle-comment'), { accelerator: keys('toggle-comment') })
   menu.item(t(kind === 'java' ? 'java.format' : kind === 'python' ? 'langMenu.format.python' : 'langMenu.format.cpp'), command('format-code'), { accelerator: keys('format-code') })
