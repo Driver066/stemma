@@ -79,6 +79,8 @@ Each new terminal looks first in the folders of the Python, C and C++ compilers 
 
 ## Completion
 
+In [[Stats.java]], try typing `Math.sq` inside a method. Look for `sqrt` even while the Java language server is starting. Undo your edit before running the assignment.
+
 Python and C++ files are completed as you type:
 
 - Open `greet.py`, add `import math` at the end, press Enter, then type `math.sq`: `sqrt` is suggested, and typing `(` shows its parameters.
