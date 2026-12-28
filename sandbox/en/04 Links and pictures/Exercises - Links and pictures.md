@@ -1,111 +1,123 @@
-Each exercise says "To do" beside its title, and turns into "✓ Done" once you have done what it asks. The place to answer is right below each exercise. The Exercises button at the right of the status bar shows how far this note is done; click it to go to the next one.
-
-## Writing links
+## Link to a note or section and choose the link text
 
 > [!exercise] A link by completion %%re /\[{2}Momentum\]{2}/%%
-> On the line below, type `[[Mom`. When Momentum is highlighted, press Enter to complete the link.
+> Double brackets link to a note. Type `[[Mom` after the prompt below, select Momentum and press Enter.
 
 Conservation of momentum:
 
 > [!exercise] A link to a section %%re /\[{2}Newton's laws#Second law(\|[^\]]*)?\]{2}/%%
-> Write a link to the section Second law of Newton's laws: type `[[Newton's laws#` and pick "Second law" from the sections offered.
+> A `#` after the name points to a heading. Type `[[Newton's laws#` below and select “Second law”.
 
 F = ma:
 
 > [!exercise] Other text to show %%re /\[{2}Momentum\|[^\]]+\]{2}/%%
-> Write a link that shows other words: `[[Momentum|the definition of momentum]]`.
+> The text after `|` is what the reader sees. Type `[[Momentum|the definition of momentum]]`. Move the cursor away and compare the link with the first one.
 
 See:
 
-> [!exercise] Links typed with a Chinese input method %%re /\[{2}Newton's laws\]{2}/%%
+## Optional · Type links and create notes
+
+> [!exercise] Links typed with a Chinese input method %%re /\[{2}Newton's laws\]{2}/%% %%optional%%
 > If you type Chinese, switch to a Chinese input method and type `【` twice: it becomes `[[`. Write "Newton's laws" and type `】` twice to leave the link. Without one, type `[[Newton's laws]]`.
+> > [!tip]- Link to a single block
+> > On another line, type `[[Newton's laws#^` and select `^third-law`. Press Enter, then hold Cmd/Ctrl and hover to see how much text appears.
 
 The three laws:
 
-> [!exercise] Make a note by clicking %%file /A note made here.md%%
+> [!exercise] Make a note by clicking %%file /A note made here.md%% %%optional%%
 > Click the link below (Cmd/Ctrl-click in source mode) to create a note in the root of the sandbox.
 
 [[A note made here]]
 
-## Following links, back and forward
+## Optional · Follow a link and navigate back
 
-> [!exercise] Follow a link %%event link:here Newton's laws.md%%
-> Click the link below: this tab shows that note instead.
+> [!exercise] Follow a link %%event link:here Newton's laws.md%% %%optional%%
+> Click the link below to jump to a section in this tab. Remember how to get back with Cmd+Opt+← on Mac or Ctrl+Alt+← on Windows and Linux.
 
 [[Newton's laws#Third law]]
 
-> [!exercise] Back %%key navigate-back%%
+> [!exercise] Back %%key navigate-back%% %%optional%%
 > In Newton's laws, press Cmd+Opt+← (Ctrl+Alt+← on Windows and Linux) to come back here, with the cursor and scrolling as they were.
 
-> [!exercise] Forward %%key navigate-forward%%
+> [!exercise] Forward %%key navigate-forward%% %%optional%%
 > Press Cmd+Opt+→ (Ctrl+Alt+→) to go forward again, then come back.
 
-> [!exercise] Open in a new tab %%event link:tab Momentum.md%%
+> [!exercise] Open in a new tab %%event link:tab Momentum.md%% %%optional%%
 > Cmd/Ctrl-click the link below: Momentum opens in a new tab, and these exercises stay open.
+> > [!tip]- In source mode
+> > Cmd/Ctrl-click opens the link in this tab. Middle-click or right-click and choose Open Link in New Tab to keep both tabs.
 
 [[Momentum]]
 
-## Previews on hover
+## Optional · Preview without leaving your note
 
-> [!exercise] Preview a file tab %%event tab:preview Momentum.md%%
+> [!exercise] Preview a file tab %%event tab:preview Momentum.md%% %%optional%%
 > Come back to these exercises, hover over the Momentum tab at the top, then hold Cmd/Ctrl. Move the pointer into the preview and press Esc to dismiss it.
 
-> [!exercise] Preview a note from the file tree %%event tree:preview Momentum.md%%
+> [!exercise] Preview a note from the file tree %%event tree:preview Momentum.md%% %%optional%%
 > Expand “04 Links and pictures” in the file tree. Hold Cmd/Ctrl and hover over “Momentum.md”. Find the momentum formula and press Esc to dismiss the preview.
 
-> [!exercise] Preview a note %%event link-preview:note%%
-> Hold Cmd/Ctrl and rest the mouse on the link below: a preview of that section comes up. Click in it to edit right there; click outside or press Esc to close it.
+> [!exercise] Preview a note %%event link-preview:note%% %%optional%%
+> Hold Cmd/Ctrl over the link below. Edits inside the preview are saved to the original note. Keep it open for the next exercise.
 
 [[Newton's laws#Second law]]
 
-> [!exercise] A preview in a preview %%event link-preview-nested%%
-> In the preview of the last exercise, rest the mouse on the link to Momentum (still holding Cmd/Ctrl): another preview comes up over it.
+> [!exercise] A preview in a preview %%event link-preview-nested%% %%optional%%
+> In the preview of the last exercise, rest the mouse on the link to Momentum (still holding Cmd/Ctrl): another preview comes up over it. Press Esc to close the preview.
 
-> [!exercise] Preview as soon as the mouse rests %%setting linkPreview = "hover"%%
+> [!exercise] Preview as soon as the mouse rests %%setting linkPreview = "hover"%% %%optional%%
 > In Settings > General > Files and links, set Preview links to When the mouse rests on a link. Set it back afterwards if you like.
+> > [!tip]- Compare file previews
+> > Compare [[sample.pdf#page=2]] and [[sample.pdf#pages=2-3]]. Which lets you scroll to page 1?
+> > Compare [[geometry.py#triangle_area]], [[geometry.py#Polygon.area]] and [[geometry.py#L6-L7]]. Click the preview title to see which line opens.
+> > Hover over [[sample.ipynb#cell=3]], [[Caffeine.cdxml]] and [[Aspirin.mol]] to see a cell and two chemical structures.
 
-## Links follow a rename
+## Optional · Rename a note and embed images
 
-> [!exercise] The link follows the new name %%no-file A note to rename.md%% %%not-re /\[{2}A note to rename\]{2}/%% %%re /\[{2}[^\]]+\]{2}/%%
+> [!exercise] The link follows the new name %%no-file A note to rename.md%% %%not-re /\[{2}A note to rename\]{2}/%% %%re /\[{2}[^\]]+\]{2}/%% %%optional%%
 > In the file tree on the left, right-click "A note to rename", choose Rename, give it any new name and press Enter. Then see whether the link below changed with it.
 
 [[A note to rename]]
 
-## Pictures
-
-> [!exercise] Embed a picture %%re /!\[{2}projectile\.png(\|\d+)?\]{2}/%%
+> [!exercise] Embed a picture %%re /!\[{2}projectile\.png(\|\d+)?\]{2}/%% %%optional%%
 > Below, write `![[projectile.png]]` (typing `![[` completes file names): the picture shows in the text.
 
 Write here:
 
-> [!exercise] A picture of a given width %%re /!\[{2}projectile\.png\|200\]{2}|!\x5b[^\]]*\|200\]\([^)]*projectile\.png\)/%%
+> [!exercise] A picture of a given width %%re /!\[{2}projectile\.png\|200\]{2}|!\x5b[^\]]*\|200\]\([^)]*projectile\.png\)/%% %%optional%%
 > Embed it again, 200 pixels wide this time: `![[projectile.png|200]]`.
+> > [!tip]- Resize with the pointer
+> > Drag the blue corner at the bottom right of the first image. Find the new width in its source. Try Markdown too with `![Projectile|300](attachments/projectile.png)`.
 
 Write here:
 
-> [!exercise] Paste a screenshot %%re /!\[{2}(?!projectile)[^\]]+\.(png|jpe?g|gif|webp)(\|\d+)?\]{2}|!\x5b[^\]]*\]\((?![^)]*projectile)[^)]+\.(png|jpe?g|gif|webp)\)/%%
+> [!exercise] Paste a screenshot %%re /!\[{2}(?!projectile)[^\]]+\.(png|jpe?g|gif|webp)(\|\d+)?\]{2}|!\x5b[^\]]*\]\((?![^)]*projectile)[^)]+\.(png|jpe?g|gif|webp)\)/%% %%optional%%
 > Take a screenshot (Cmd+Ctrl+Shift+4 on macOS, Win+Shift+S on Windows), put the cursor below and press Cmd/Ctrl+V: the picture is saved in the attachments folder and linked.
 
 Paste here:
 
-> [!exercise] Open a picture on its own %%opened projectile.png%%
+> [!exercise] Open a picture on its own %%opened projectile.png%% %%optional%%
 > In the file tree, open the attachments folder and click `projectile.png`: it opens in a tab of its own.
 
-## The links panel
+## Optional · See which notes link here
 
-> [!exercise] Open the links panel %%event panel:links%%
-> Use View > Links (or the links icon at the top of the left bar) to show the links panel.
+> [!exercise] Open the links panel %%event panel:links%% %%optional%%
+> Use View > Links (or the links icon at the top of the left bar) to show the links panel. Linked mentions lead here. Outgoing links start here.
 
-> [!exercise] Preview a note in the Links panel %%event links:preview Momentum.md%% %%opened Newton's laws.md%%
+> [!exercise] Preview a note in the Links panel %%event links:preview Momentum.md%% %%opened Newton's laws.md%% %%optional%%
 > Open [[Newton's laws]]. Hold Cmd/Ctrl over the file name “Momentum” under Linked mentions. Look at the formulas in the preview, then press Esc to close it.
+> > [!tip]- Find the mention without a link
+> > Choose Show more context to read the paragraph around the formula. Search for “a block”, then press Esc. Why does Momentum also appear under Unlinked mentions?
 
-> [!exercise] Go there from a backlink %%event link:backlink Momentum.md%% %%opened Newton's laws.md%%
+> [!exercise] Go there from a backlink %%event link:backlink Momentum.md%% %%opened Newton's laws.md%% %%optional%%
 > Open [[Newton's laws]], and under Linked mentions in the Links panel click the place in Momentum: it opens with that link selected.
 
-## Dragging from the file tree
+## Optional · Drag files into panes and tabs
 
-> [!exercise] Split a pane at the edge %%event tree:split Momentum.md%%
+> [!exercise] Split a pane at the edge %%event tree:split Momentum.md%% %%optional%%
 > In the Files sidebar, expand “04 Links and pictures”. Drag `Momentum.md` to the right edge of these exercises. Drop it when the right half lights up. The exercises stay on the left and the momentum formula appears on the right. If nothing lights up, turn on “Drag files to open tabs and splits” under Settings > General > Files and links.
 
-> [!exercise] Open a tab in the center %%event tree:tab Newton's laws.md%%
+> [!exercise] Open a tab in the center %%event tree:tab Newton's laws.md%% %%optional%%
 > Drag `Newton's laws.md` from the file tree to the center of the Momentum pane. Drop it when the whole right pane lights up. Switch between the two tabs on the right and check that the exercises stay in place on the left.
+> > [!tip]- What if you drag in a picture?
+> > In Settings > General > Files and links, turn off “Drag files to open tabs and splits”. Drag `projectile.png` into this note and inspect the link. Restore your previous setting afterwards.

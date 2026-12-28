@@ -29,30 +29,43 @@ import { useProblemsAt } from '../problems/store'
 import { parsePlace, useStatusDetail } from '../statusDetails'
 import type { ImageDetail, NotebookDetail, PdfDetail } from '../statusDetails'
 import { viewerFor } from './FileViewers'
-import { exerciseStates } from '../editor/exercises'
+import { exerciseGroups } from '../../../shared/exercises'
+import type { ExerciseGroup } from '../../../shared/exercises'
+import { exerciseCount, exerciseStates } from '../editor/exercises'
 import { factChanges } from '../exercises/facts'
 
-/** How many exercises the note at `path` has and has done, and the line of the next one to do; null without any. */
-function useExercises(path: string | null): { done: number; total: number; next: number | null } | null {
-  const [found, setFound] = useState<{ done: number; total: number; next: number | null } | null>(null)
+interface ExerciseStatus {
+  kind: ExerciseGroup
+  done: number
+  total: number
+  next: number | null
+}
+
+/** Each count jumps to its own next unfinished exercise. */
+function useExercises(path: string | null): ExerciseStatus[] {
+  const [found, setFound] = useState<ExerciseStatus[]>([])
   useEffect(() => {
-    setFound(null)
+    setFound([])
     if (path === null || fileKind(path) !== 'markdown') return
     let timer: ReturnType<typeof setTimeout> | undefined
     const read = (): void => {
       const text = documentText(path)
       if (text === null) return
-      const states = exerciseStates(text, path)
-      if (states.length === 0) {
-        setFound(null)
-        return
-      }
-      const next = states.find(({ state }) => state !== 'done')
-      setFound({
-        done: states.filter(({ state }) => state === 'done').length,
-        total: states.length,
-        next: next ? text.slice(0, next.exercise.lineFrom).split('\n').length : null
-      })
+      const states = exerciseStates(text, path).map(({ exercise, state }) => ({
+        optional: exercise.optional,
+        // Prefer the prompt. A cursor on the title would reveal the answer checks.
+        from: exercise.lineTo + 1 < exercise.answerFrom ? exercise.lineTo + 1 : exercise.lineFrom,
+        done: state === 'done'
+      }))
+      setFound(exerciseGroups(states).map(({ kind, items }) => {
+        const next = items.find((item) => !item.done)
+        return {
+          kind,
+          done: items.filter((item) => item.done).length,
+          total: items.length,
+          next: next ? text.slice(0, next.from).split('\n').length : null
+        }
+      }))
     }
     const later = (): void => {
       clearTimeout(timer)
@@ -463,18 +476,24 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, 
                   )}
                   <ProblemCount path={activePath} onOpen={onOpenProblems} />
                   {focusButton}
-                  {exercises && (
-                    <button
-                      type="button"
-                      className="status-language status-exercises"
-                      data-done={exercises.done === exercises.total}
-                      title={exercises.next === null ? t('exercise.allDone', { total: String(exercises.total) }) : t('exercise.statusHint')}
-                      onClick={() => exercises.next !== null && onOpenAt(activePath, { line: exercises.next })}
-                    >
-                      {exercises.done === exercises.total ? '✓ ' : ''}
-                      {t('exercise.status', { done: String(exercises.done), total: String(exercises.total) })}
-                    </button>
-                  )}
+                  {exercises.map(({ kind, done, total, next }) => {
+                    const label = kind === 'all'
+                      ? t('exercise.status', { done: String(done), total: String(total) })
+                      : exerciseCount(kind, done, total)
+                    const completed = kind === 'all' ? t('exercise.allDone', { total: String(total) }) : `✓ ${label}`
+                    return (
+                      <button
+                        key={kind}
+                        type="button"
+                        className="status-language status-exercises"
+                        data-done={next === null}
+                        title={next !== null ? t('exercise.statusHint') : completed}
+                        onClick={() => next !== null && onOpenAt(activePath, { line: next })}
+                      >
+                        {next === null ? '✓ ' : ''}{label}
+                      </button>
+                    )
+                  })}
                   {sigfigs && (
                     <button
                       type="button"

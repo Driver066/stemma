@@ -1,5 +1,5 @@
-import { findExercises } from '../../../shared/exercises'
-import type { ExerciseFacts } from '../../../shared/exercises'
+import { exerciseGroups, findExercises } from '../../../shared/exercises'
+import type { ExerciseFacts, ExerciseGroup } from '../../../shared/exercises'
 import { SHORTCUTS, keysOf } from '../../../shared/shortcuts'
 import type { Key, Shortcut } from '../../../shared/shortcuts'
 import { createChannel } from '../events'
@@ -46,10 +46,15 @@ export function resetFacts(): void {
 
 // ------------------------------------------------------------ Files
 
+interface LinkedExercises {
+  kind: ExerciseGroup
+  titles: string[]
+}
+
 interface ExerciseFile {
   text: string
   /** Parsed only for notes linked from a progress list. */
-  titles?: string[]
+  linked?: LinkedExercises | null
 }
 
 /** Files read by checks and progress lists, by path. A failed read is cached as null. */
@@ -93,10 +98,14 @@ function exerciseFile(path: string): ExerciseFile | null | undefined {
 }
 
 /** Count the current exercises without checking answers or writing progress. */
-export function linkedExerciseTitles(path: string): readonly string[] {
+export function linkedExercises(path: string): LinkedExercises | null {
   const file = exerciseFile(path)
-  if (!file) return []
-  return (file.titles ??= findExercises(file.text).map((exercise) => exercise.title))
+  if (!file) return null
+  if (file.linked === undefined) {
+    const group = exerciseGroups(findExercises(file.text))[0]
+    file.linked = group ? { kind: group.kind, titles: group.items.map((item) => item.title) } : null
+  }
+  return file.linked
 }
 
 /** Everything the checks read, as it is now. */

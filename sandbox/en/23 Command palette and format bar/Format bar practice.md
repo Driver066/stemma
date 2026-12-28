@@ -1,7 +1,5 @@
-Follow Customizing the format bar in the [[Guide - Command palette and format bar|guide]] to put α at the top of the format bar, then put the cursor in the formula below and press it:
+After trying α in [[Exercises - Command palette and format bar]], try adding ≤ to the format bar. Insert the sign in each gap in the formula below.
 
 $$
-\omega = 2\pi f, \quad  = \omega t
+x_{\min}  x  x_{\max}
 $$
-
-The empty place after `\quad` is where α goes.

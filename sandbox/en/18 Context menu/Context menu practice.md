@@ -28,4 +28,4 @@ print(xs.mean())
 
 ## Link
 
-[[Guide - Context menu]]
+[[Exercises - Context menu]]

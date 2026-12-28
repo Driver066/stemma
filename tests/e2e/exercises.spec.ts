@@ -77,6 +77,49 @@ test('checks each exercise as it is done, and counts them in the status bar', as
   expect(stored[key ?? '']?.done).toHaveLength(4)
 })
 
+test('counts and navigates basics and optional work independently', async () => {
+  await fs.writeFile(path.join(workspace, 'practice.md'), [
+    '> [!exercise] Extra %%has more%% %%optional%%',
+    '',
+    'extra answer',
+    '',
+    '> [!exercise] Main %%has ready%%',
+    '> Write in the line below.',
+    '',
+    'main answer'
+  ].join('\n'))
+  await fs.writeFile(path.join(workspace, 'Index.md'), '[[practice]]\n\n%%exercise-progress%%')
+  await treeItem('practice.md').click()
+  await panel().getByText('main answer').click()
+  await expect(status()).toHaveText(['Basics 0/1', 'Optional 0/1'])
+  await expect(badges()).toHaveText(['Optional · ○ To do', '○ To do'])
+  await expect(panel()).not.toContainText('%%optional%%')
+  await status().first().click()
+  await expect(page.locator('.status-position')).toContainText('Ln 6,')
+  await expect(panel()).not.toContainText('%%has ready%%')
+  await panel().getByText('main answer').click()
+  await page.keyboard.press('End')
+  await page.keyboard.insertText(' ready')
+  await expect(status()).toHaveText(['✓ Basics 1/1', 'Optional 0/1'])
+  await treeItem('Index.md').click()
+  await expect(editor('Index.md').locator('.cm-exercise-progress')).toHaveText('✓ Basics 1/1')
+  await treeItem('practice.md').click()
+  await status().last().click()
+  await expect(page.locator('.status-position')).toContainText('Ln 1,')
+  await panel().getByText('extra answer').click()
+  await page.keyboard.press('End')
+  await page.keyboard.insertText(' more')
+  await expect(status()).toHaveText(['✓ Basics 1/1', '✓ Optional 1/1'])
+  await expect(badges()).toHaveText(['Optional · ✓ Done', '✓ Done'])
+  await page.evaluate(() => window.stemma.settings.update({ language: 'zh-CN' }))
+  await expect(status()).toHaveText(['✓ 基础 1/1', '✓ 选做 1/1'])
+  await expect(badges()).toHaveText(['选做 · ✓ 完成', '✓ 完成'])
+  await treeItem('Index.md').click()
+  await expect(editor('Index.md').locator('.cm-exercise-progress')).toHaveText('✓ 基础 1/1')
+  await page.evaluate(() => window.stemma.settings.update({ language: 'en' }))
+  await expect(editor('Index.md').locator('.cm-exercise-progress')).toHaveText('✓ Basics 1/1')
+})
+
 test('credits a corrected step when the missing term is added at the end', async () => {
   const note = [
     '> [!exercise] Fix a step %%step a = (b + c)^2%%',

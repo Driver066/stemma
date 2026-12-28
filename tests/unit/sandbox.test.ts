@@ -192,16 +192,20 @@ describe('the sandbox', () => {
 describe.each(LANGUAGES)('the samples in %s', (language) => {
   const root = path.join(SOURCE, language)
 
-  it('open on a note that exists, with a guide in every folder', async () => {
+  it('link from home to the learning path and from there to every exercise note once', async () => {
     const files = await filesIn(root)
-    expect(files).toContain(START_NOTE[language])
-    expect(files).toContain(LEARNING_PATH[language])
-    const folders = (await fs.readdir(root, { withFileTypes: true }))
-      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
-      .map((entry) => entry.name)
-    expect(folders.length).toBeGreaterThan(10)
-    const guide = (folder: string) => `${language === 'en' ? 'Guide' : '说明'} - ${folder.slice(3)}.md`
-    for (const folder of folders) expect(files, folder).toContain(`${folder}/${guide(folder)}`)
+    const home = START_NOTE[language]
+    const route = LEARNING_PATH[language]
+    const targets = (note: string, text: string) =>
+      findWikiLinks(text).map((link) => resolveWikiTarget(link.target, note, files))
+    const practices = files.filter((file) => /\/(Exercises|练习) - .*\.md$/.test(file))
+    expect(practices.length).toBeGreaterThan(30)
+    const links = targets(home, await fs.readFile(path.join(root, home), 'utf8'))
+    expect(links).toContain(route)
+    expect(links.some((target) => target && practices.includes(target))).toBe(true)
+    const text = await fs.readFile(path.join(root, route), 'utf8')
+    expect(text).toContain('%%exercise-progress%%')
+    expect(targets(route, text).sort()).toEqual(practices.sort())
   })
 
   it('have the same folders in both languages', async () => {

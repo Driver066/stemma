@@ -1,13 +1,13 @@
-Press Cmd/Ctrl+Shift+P to open the command palette, and follow the steps of the [[Guide - Command palette and format bar|guide]].
+Use Cmd/Ctrl+Shift+P, type `:9` and press Return to see where the cursor lands. Return to [[Exercises - Command palette and format bar]] when done.
 
 #physics/waves #review
 
-Put the cursor in this formula and find Work Out Result in the palette:
+Put the cursor in the formula below and try finding Work Out Result by typing `result`.
 
-$2 \cdot 3 + 4 =$
+$3 \cdot 4 + 5 =$
 
-Then put the cursor in this one and find Simplify:
+This is line 9. With SymPy installed, try finding Simplify in the palette.
 
 $$
-(x + 1)^2 - (x - 1)^2
+(x + 2)^2 - (x - 2)^2
 $$

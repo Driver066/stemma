@@ -87,7 +87,13 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
         ...facts
       })
     }
-    return { note, text, exercises, check }
+    function indexOf(en: string, zh: string): number {
+      const title = language === 'en' ? en : zh
+      const index = exercises.findIndex((exercise) => exercise.title === title)
+      expect(index, title).toBeGreaterThanOrEqual(0)
+      return index
+    }
+    return { note, text, exercises, check, indexOf }
   }
 
   it('waits for the requested program, input or error location in running-code exercises', async () => {
@@ -227,14 +233,15 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
   })
 
   it('leaves a middle line for block answers outside the exercise callout', async () => {
-    for (const [folder, index, block] of [
-      ['07', 3, '> [!formula] Energy\n> $E = mc^2$'],
-      ['18', 3, '> [!note]\n> Text'],
-      ['20', 1, '> [!theorem] Lagrange\n> Statement'],
-      ['20', 2, '> [!proof]\n> Proof'],
-      ['28', 2, '$$\nE_n = -13.6\n$$']
+    for (const [folder, en, zh, block] of [
+      ['07', 'A formula of your own', '自己的公式', '> [!formula] Energy\n> $E = mc^2$'],
+      ['18', 'Insert a callout', '插入 callout', '> [!note]\n> Text'],
+      ['20', 'A theorem from the formula library', '公式库里的定理', '> [!theorem] Lagrange\n> Statement'],
+      ['20', 'The ∎ at the end of a proof', '证明结尾的 ∎', '> [!proof]\n> Proof'],
+      ['28', 'Fix it, then insert it', '改好再插入', '$$\nE_n = -13.6\n$$']
     ] as const) {
-      const { text, exercises, check } = await practice(folder)
+      const { text, exercises, check, indexOf } = await practice(folder)
+      const index = indexOf(en, zh)
       const { answerFrom, answerTo } = exercises[index]
       expect(text.slice(answerFrom, answerTo), folder).toBe('\n\n')
       expect(check(index, { events: ['formula-ocr-insert'] }, '\n' + block + '\n'), folder).toBe(true)
@@ -254,14 +261,15 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
   })
 
   it('accepts compact plot lines and the powers and inequalities written by snippets', async () => {
-    const { check } = await practice('17')
+    const { check, indexOf } = await practice('17')
+    const intersection = indexOf('Two lines and where they meet', '两条线和交点')
     const block = (body: string) => '```plot\n' + body + '\n```\n'
     expect(check(0, {}, block('y=\\sin x'))).toBe(true)
     expect(check(0, {}, block('y='))).toBe(false)
     expect(check(1, {}, block('y = \\cos x\nx\\in[0,2\\pi]'))).toBe(true)
-    expect(check(2, {}, block('y = x^2\ny = x + 2'))).toBe(true)
-    expect(check(2, {}, block('y=x+2\ny=x^{2}'))).toBe(true)
-    expect(check(2, {}, block('y=x+2\ny=x^{3}'))).toBe(false)
+    expect(check(intersection, {}, block('y = x^2\ny = x + 2'))).toBe(true)
+    expect(check(intersection, {}, block('y=x+2\ny=x^{2}'))).toBe(true)
+    expect(check(intersection, {}, block('y=x+2\ny=x^{3}'))).toBe(false)
     expect(check(6, {}, block('x^2 + y^2 \\le 4'))).toBe(true)
     expect(check(6, {}, block('x^{2}+y^{2}\\leq 4'))).toBe(true)
     expect(check(6, {}, block('x^{2}+y^{2}<4'))).toBe(false)
@@ -361,11 +369,12 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
   })
 
   it('requires both the example and a LaTeX color change for the source color exercise', async () => {
-    const { check } = await practice('11')
+    const { check, indexOf } = await practice('11')
+    const color = indexOf('Try a source color', '试调源码颜色')
     const opened = ['example.tex']
-    expect(check(0, { opened })).toBe(false)
-    expect(check(0, { opened, events: ['settings:latex'] })).toBe(false)
-    expect(check(0, { opened, events: ['settings:latex-color'] })).toBe(true)
+    expect(check(color, { opened })).toBe(false)
+    expect(check(color, { opened, events: ['settings:latex'] })).toBe(false)
+    expect(check(color, { opened, events: ['settings:latex-color'] })).toBe(true)
   })
 
   it('accepts the comment the editor inserts and the error made by deleting just the percent sign', async () => {
@@ -377,7 +386,7 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     const tex = await practice('11')
     const file = path.posix.join(path.posix.dirname(tex.note), 'example.tex')
     const source = await fs.readFile(path.join(root, file), 'utf8')
-    expect(tex.check(2, { files: [file], file: () => source.replace('% The range', ' The range') })).toBe(true)
+    expect(tex.check(tex.indexOf('Errors on their lines', '错误标在行上'), { files: [file], file: () => source.replace('% The range', ' The range') })).toBe(true)
   })
 
   it('counts a new note at the root and distinguishes the route to each link target', async () => {
@@ -588,6 +597,15 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     for (const folder of folders) expect(notes.has(folder), folder).toBe(true)
   })
 
+  it('start with a short lesson followed by optional work, with shortcuts entirely optional', async () => {
+    for (const { note, exercises } of await exercisesOf(language)) {
+      const start = exercises.findIndex((exercise) => exercise.optional)
+      if (note.startsWith('24 ')) expect(start, note).toBe(0)
+      else expect(start, note).toBeGreaterThan(0)
+      expect(exercises.slice(start).every((exercise) => exercise.optional), note).toBe(true)
+    }
+  })
+
   it('press every shortcut of the table', async () => {
     const pressed = new Set<string>()
     for (const { exercises } of await exercisesOf(language)) {
@@ -599,14 +617,15 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
 })
 
 describe('the exercises in both languages', () => {
-  it('are the same exercises, folder by folder', async () => {
-    const counts = async (language: string): Promise<Record<string, number[]>> => {
-      const byFolder: Record<string, number[]> = {}
+  it('have matching basic and optional counts, folder by folder', async () => {
+    const counts = async (language: string): Promise<Record<string, string[]>> => {
+      const byFolder: Record<string, string[]> = {}
       for (const { note, exercises } of await exercisesOf(language)) {
         const folder = note.includes('/') ? note.slice(0, 2) : 'root'
-        ;(byFolder[folder] ??= []).push(exercises.length)
+        const basic = exercises.filter((item) => !item.optional).length
+        ;(byFolder[folder] ??= []).push(`${basic}/${exercises.length}`)
       }
-      for (const folder of Object.keys(byFolder)) byFolder[folder].sort((a, b) => a - b)
+      for (const folder of Object.keys(byFolder)) byFolder[folder].sort()
       return byFolder
     }
     expect(await counts('zh-CN')).toEqual(await counts('en'))
