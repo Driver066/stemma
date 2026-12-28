@@ -23,6 +23,7 @@ Drafts are shared across windows and survive a sandbox reset. Start with an empt
 > > Change 6 to 7 and click Run all. The second result becomes 49. With a JDK installed, try Program > Java, run `System.out.println(42);` and save a copy to find the generated main method.
 >
 > > [!tip]- Can you format a draft before saving it to a file?
+> > Python needs Ruff or Black. C++ needs clang-format.
 > > Choose Program. In an empty draft, type `x=6*7` in Python or `int x=6*7;` in C++. Click **Format Code**. Where did spaces appear? Press Cmd/Ctrl+Z once to see the original text again.
 
 > [!exercise] Draw a structure %%event panel:draft-chemistry%% %%optional%%
