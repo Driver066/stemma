@@ -11510,6 +11510,41 @@ mark.links-match {
   background: var(--danger);
 }
 
+.status-clock {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  white-space: nowrap;
+  margin-inline-end: -8px;
+}
+
+.status-clock-action {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.status-clock:is(:hover, :focus-within, [data-paused]) .status-clock-action {
+  opacity: 1;
+}
+
+.status-clock-action:is(:hover, :focus-visible) {
+  background: var(--hover);
+  color: var(--accent);
+}
+
+@media (hover: none) {
+  .status-clock-action { opacity: 1; }
+}
+
 .status-timer {
   display: inline-flex;
   align-items: center;

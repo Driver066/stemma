@@ -77,7 +77,13 @@ Ctrl+\` opens a terminal below, in the sandbox folder. You can keep several; col
 
 Each new terminal looks first in the folders of the Python, C and C++ compilers and JDK selected under Settings > Run. Open another terminal after changing a tool. The first terminal keeps its original environment.
 
+### Try two Python folders
+
+Create a script in each of two subfolders. Send the line `import os; print(os.getcwd())` from each script to Python. Compare the directories and switch back to the first script. For a one-time comparison use **Python > Send Selection or Line to Another Python Prompt…** and choose the other folder.
+
 ## Completion
+
+Turn off **Suggest completions while typing**. In `messy_format.py` type `kin` and press Ctrl+Space. Keep code language services on and try F12 on a call to `kinetic_energy`. Restore your settings afterwards.
 
 Python and C++ files are completed as you type:
 
@@ -95,6 +101,4 @@ Select both statements inside main in [[Steps.java]]. Choose **Run Line or Selec
 
 For a Python file, expand **Run code** on the welcome page and check the Python entry. Run [[greet.py]] and then edit the greeting. **Code changed · Previous output** stays visible after saving. Choose **Run again** to try the new greeting.
 
-### Try two Python folders
-
-Create a script in each of two subfolders. Send the line `import os; print(os.getcwd())` from each script to Python. Compare the directories and switch back to the first script. For a one-time comparison use **Python > Send Selection or Line to Another Python Prompt…** and choose the other folder.
+Try F2 on `kinetic_energy` in [[messy_format.py]]. Preview `motion_energy` and check both the definition and call. Close the preview to leave the exercise unchanged.

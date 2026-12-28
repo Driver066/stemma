@@ -13,7 +13,8 @@ The Timer tab of the right sidebar has three timers: a stopwatch, a countdown an
 
 - Stemma itself keeps the time, not a window: switching tabs, hiding the sidebar or closing the window does not stop a timer, and every window shows the same timers.
 - After quitting and opening Stemma again, the stopwatch goes on counting real time. A countdown or pomodoro phase that ended meanwhile shows as ended, without a chime.
-- The **status bar**, right after Manual, shows the timers that run: a stopwatch icon and "12:34" for the stopwatch, an hourglass for the countdown, and for the pomodoro a brain while you focus or a coffee cup, in green, during a break; a countdown that has run out shows "Time's up" in red. Click one to open the Timer tab on that timer.
+- The **status bar**, right after Manual, shows running and paused timers: a stopwatch icon and "12:34" for the stopwatch, an hourglass for the countdown, and for the pomodoro a brain while you focus or a coffee cup, in green, during a break; a countdown that has run out shows "Time's up" in red. Click one to open the Timer tab on that timer.
+- Hover over a time or focus it with Tab to reveal Pause. The time and Resume stay visible while paused, so you can resume without switching panels. Right-click a time to pause or resume, record a lap on a running stopwatch, or add a minute to a countdown.
 
 ## Stopwatch
 

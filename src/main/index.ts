@@ -255,6 +255,10 @@ async function changeSettings(change: unknown): Promise<Settings> {
   const before = settings
   settings = applyChange(settings, change)
   const stored = settings
+  // Notify every renderer before a server exit can trigger a reconnect.
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.webContents.send(IPC.settingsChanged, stored)
+  }
   // A server reads these when it starts, so it starts again with the new ones.
   if (stored.javaHome !== before.javaHome || stored.javaClasspath !== before.javaClasspath ||
       stored.javaServerPath !== before.javaServerPath || stored.javaRuntimeHome !== before.javaRuntimeHome) stopServer('java')
@@ -264,11 +268,8 @@ async function changeSettings(change: unknown): Promise<Settings> {
   if (stored.pythonPath !== before.pythonPath) stopServer('python')
   if (stored.cppCompiler !== before.cppCompiler || stored.cCompiler !== before.cCompiler ||
       stored.cppFlags !== before.cppFlags || stored.cFlags !== before.cFlags) stopServer('cpp')
-  if (stored.autoImport !== before.autoImport) stopServers()
+  if (stored.autoImport !== before.autoImport || (before.languageServices && !stored.languageServices)) stopServers()
   browserSettingsChanged(before, stored)
-  for (const window of BrowserWindow.getAllWindows()) {
-    window.webContents.send(IPC.settingsChanged, stored)
-  }
   followLocale()
   if (
     stored.theme !== before.theme ||
@@ -1518,7 +1519,7 @@ function registerIpc(): void {
     stopServer('java')
   })
   ipcMain.handle(IPC.lspStart, (event, language: unknown): Promise<ServerStatus> => {
-    if (language !== 'python' && language !== 'cpp' && language !== 'java') return Promise.resolve({ available: false, missing: '' })
+    if (!settings.languageServices || (language !== 'python' && language !== 'cpp' && language !== 'java')) return Promise.resolve({ available: false, missing: '' })
     const root = rootOf(event.sender)
     if (root === null) return Promise.resolve({ available: false, missing: '' })
     const page = event.sender

@@ -1,3 +1,5 @@
+import type { RenameFile } from '../../../shared/symbolRename'
+import { hasUnsavedChanges } from '../editor/registry'
 import type { TextMatch } from '../../../shared/api'
 import { applyReplacements, findInText, MAX_REPLACEMENTS_PER_FILE, searchPattern } from '../../../shared/textSearch'
 import type { FoundText, TextSearchOptions } from '../../../shared/textSearch'
@@ -282,4 +284,32 @@ async function undoAll(files: readonly ReplacedFile[]): Promise<string[]> {
 /** Saves the changed files that are open, so that a new search reads what they hold now. */
 async function saveOpen(files: readonly ReplacedFile[]): Promise<void> {
   await Promise.all(files.filter((file) => documentText(file.path) !== null).map((file) => flushDocument(file.path).catch(() => undefined)))
+}
+
+/**
+ * Use the same compare-before-write and shutdown barrier as folder replace.
+ * A preview is indivisible. Check all documents before the first write,
+ * then check again at each write and undo earlier files on a late failure.
+ */
+export function applySymbolRename(plan: RenameFile[], valid: () => boolean): Promise<string[]> {
+  return tracked(commitRename(plan, valid))
+}
+
+async function commitRename(plan: RenameFile[], valid: () => boolean): Promise<string[]> {
+  const started = folder
+  const written: ReplacedFile[] = []
+  for (const file of plan) {
+    if (folder !== started || !valid() || (await readText(file.path))?.text !== file.before) return [file.path]
+  }
+  for (const file of plan) {
+    const { path, before, after, changes } = file
+    if (folder !== started || !valid() || !(await writeText(path, before, after, changes))) {
+      return [path, ...await undoAll(written)]
+    }
+    written.push({ path, before, after, moves: [], folder: started })
+  }
+  await saveOpen(written)
+  const dirty = written.filter((file) => hasUnsavedChanges(file.path))
+  if (dirty.length) return [...new Set([...dirty.map((file) => file.path), ...await undoAll(written)])]
+  return []
 }

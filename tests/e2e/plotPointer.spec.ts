@@ -30,6 +30,8 @@ test('identifies the hovered member of a family and its legend, and removes the 
   await expect(plot.locator('.cm-plot-legend-item').first()).toHaveClass(/cm-plot-active/)
   await page.mouse.click(x, y)
   await expect(plot.locator('.cm-plot-label-pinned')).toHaveCount(1)
+  await expect(plot.getByRole('button', { name: 'Add to the block as a point' }).locator('svg')).toBeVisible()
+  await expect(plot.getByRole('button', { name: 'Remove pinned point' }).locator('svg')).toBeVisible()
   // The label and dot already present are picked, without another label beside them.
   await page.mouse.move(x, y + 10)
   await expect(plot.locator('.cm-plot-dot-target')).toHaveCount(1)
