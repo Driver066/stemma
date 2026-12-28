@@ -8,6 +8,9 @@
 > [!exercise] 只检查不运行 %%key check in keys_demo.py%%
 > 在 keys_demo.py 里按 Cmd+Shift+Enter（或 F6）只检查语法。
 
+> [!exercise] 在光标行暂停 %%key debug-line in keys_demo.py%%
+> 打开 [[keys_demo.py]]，把光标放到 `area` 的 `return width * height` 一行，按 F9。Python 暂停后查看局部变量，验证宽是 3、高是 4。
+
 > [!exercise] 停止 %%key stop-run%%
 > 按 Shift+F5 停止正在运行的程序（没在运行时按了也没关系）。
 
