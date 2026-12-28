@@ -63,7 +63,7 @@ Pictures from the web show as well: `![](https://...)`.
 > - Take a screenshot and paste it (Cmd/Ctrl+V) into this note: it is saved in this folder's `attachments` and linked.
 > - In Settings > General > Files and links, turn off “Drag files to open tabs and splits”. Drag a picture from the file tree into this note to embed it. Turn the switch back on when you finish.
 > - Click `projectile.png` in the file tree: it opens in a tab of its own.
-> - Point at the picture above: a blue corner shows at its bottom right. Drag it to make the picture wider or narrower; the width shows beside it. When you let go, the width is written into the source, as `![[projectile.png|240]]`, the way Obsidian writes it. For the Markdown picture, the `|300` changes. Cmd/Ctrl+Z undoes it.
+> - Point at the picture above: a blue corner shows at its bottom right. Drag it to make the picture wider or narrower; the width shows beside it. When you let go, the width is written into the source, as `![[projectile.png|240]]`, the way Obsidian writes it. For the Markdown picture, the `|300` changes. Click another paragraph and press Cmd/Ctrl+Shift+Backspace to return to the picture you resized. Cmd/Ctrl+Z undoes the resize.
 
 Where pasted pictures go is set by `.obsidian/app.json` at the root of the sandbox (`./attachments` is an `attachments` folder beside the note), the setting Obsidian reads.
 

@@ -47,7 +47,8 @@ function insertTarget(view: EditorView, completion: Completion, from: number, to
   view.dispatch({
     changes: { from, to: end, insert },
     selection: { anchor: cursor },
-    annotations: pickedCompletion.of(completion)
+    annotations: pickedCompletion.of(completion),
+    userEvent: 'input.complete'
   })
 }
 

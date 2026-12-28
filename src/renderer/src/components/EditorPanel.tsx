@@ -655,7 +655,9 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           edit: (change) => {
             if (view.state.readOnly) return
             const spec = change(view.state)
-            if (spec) view.dispatch(spec)
+            // Commands such as Insert into Note from a draft omit the event.
+            // Keep explicit events, including the formatter's format.save.
+            if (spec) view.dispatch(spec.changes && !spec.userEvent ? { ...spec, userEvent: 'input.command' } : spec)
             view.focus()
           },
           editInPlace: (change) => {

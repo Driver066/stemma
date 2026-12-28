@@ -40,7 +40,9 @@ export const editMarker: Extension = ViewPlugin.fromClass(class {
 
 export function revealEdit(view: EditorView, entry: EditPlace, cells?: HTMLElement | null): void {
   forgetKeptScroll(view)
-  const head = Math.min(entry.head, view.state.doc.length)
+  // After an external truncation the next press must continue from the caret we actually restored.
+  entry.head = Math.min(entry.head, view.state.doc.length)
+  const { head } = entry
   if (cells && entry.notebookTop !== undefined) cells.scrollTop = entry.notebookTop
   const saved = entry.scroll?.length === view.state.doc.length ? entry.scroll.snapshot : undefined
   view.dispatch({

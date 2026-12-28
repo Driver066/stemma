@@ -1,5 +1,7 @@
 import { EditorState, Transaction } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
+import { toggleBlockComment } from '@codemirror/commands'
+import { commentChange } from '../../src/renderer/src/editor/editorKeymap'
 import { mirrored } from '../../src/renderer/src/editor/docSync'
 import { languageSupport } from '../../src/renderer/src/editor/languages'
 import { EditTrail } from '../../src/renderer/src/navigation/editTrail'
@@ -38,6 +40,28 @@ describe('the edit trail of a window', () => {
     trail.track('x.py', 'python', append(state, 0, ' ', 'format.save'))
     expect(trail.previous(null)).toEqual({ path: 'n.md', head: 5 })
     expect(trail.previous('n.md', 5)).toBeNull()
+  })
+
+  it('records a task toggle at the checkbox without losing the last typed paragraph', async () => {
+    const trail = new EditTrail()
+    const state = EditorState.create({ doc: 'Text\n\n- [ ] Task', extensions: await languageSupport('markdown') })
+    const input = append(state, 4, '!')
+    trail.track('n.md', 'markdown', input)
+    const at = input.newDoc.toString().indexOf('[ ]') + 1
+    const toggle = input.state.update({ changes: { from: at, to: at + 1, insert: 'x' }, userEvent: 'input' })
+    expect(toggle.newSelection.main.head).toBe(5)
+    trail.track('n.md', 'markdown', toggle)
+    expect(trail.previous(null)?.head).toBe(at)
+    expect(trail.previous('n.md', at)?.head).toBe(5)
+  })
+
+  it('tracks block comments at the resulting selection', async () => {
+    const trail = new EditTrail()
+    const state = EditorState.create({ doc: 'int n;', selection: { anchor: 0, head: 5 }, extensions: await languageSupport('cpp') })
+    const tr = state.update(commentChange(state, toggleBlockComment)!)
+    expect(tr.newDoc.toString()).toContain('/* int n */')
+    trail.track('n.cpp', 'cpp', tr)
+    expect(trail.previous(null)?.head).toBe(tr.newSelection.main.head)
   })
 
   it('records deletions, table and formula insertions and separate notebook cells', () => {

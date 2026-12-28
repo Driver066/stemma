@@ -46,6 +46,14 @@ test('skips reading and scratch work, returning to saved edits across files in o
   await expect.poll(() => readFile('Work.md')).toBe('Before123!\n\nAfter456\n')
   expect(await readFile('Notes.md')).toBe('Text789\n')
   expect(await readFile('Read.md')).toBe('Reference\n')
+
+  // Writing in a draft left no stop. Inserting it into a note does.
+  await editor('Work.md').getByText('After456', { exact: true }).click()
+  await page.keyboard.press('End')
+  await page.locator('.draft-markdown').getByRole('button', { name: 'Insert into note' }).click()
+  await editor('Work.md').locator('.cm-line').first().click()
+  await jump()
+  await expect(marker()).toHaveText('After456scratch')
 })
 
 test('right-click works even with no Back history and recovers a line after scrolling', async () => {
@@ -106,4 +114,57 @@ test('reopens a renamed notebook at the edited cell and skips a deleted file', a
   await expect(marker()).toHaveText('two2')
   await expect(cell.locator('.cm-content')).toBeFocused()
   await expect(page.locator('.dv-tab')).toHaveText('Changed.ipynb')
+})
+
+test('continues to the previous edit after a closed file was shortened externally', async () => {
+  for (const name of ['Earlier.txt', 'Shortened.txt']) {
+    await write(name, name)
+    await treeItem(name).click()
+    await editor(name).locator('.cm-line').first().click()
+    await page.keyboard.press('End')
+    await page.keyboard.type('!')
+  }
+  await treeItem('README.md').click()
+  await expect(editor('README.md')).toBeVisible()
+  await expect(editor('Shortened.txt')).toHaveCount(0)
+  await expect.poll(() => readFile('Shortened.txt')).toBe('Shortened.txt!')
+  await write('Shortened.txt', 'X')
+  await jump()
+  await expect(marker()).toHaveText('X')
+  await jump()
+  await expect(marker()).toHaveText('Earlier.txt!')
+})
+
+test('records comments made with the keyboard and the language menu', async () => {
+  await write('Comments.py', 'alpha = 1\n\nbeta = 2')
+  await treeItem('Comments.py').click()
+  const code = editor('Comments.py')
+  const alpha = code.locator('.cm-line', { hasText: 'alpha' })
+  const beta = code.locator('.cm-line', { hasText: 'beta' })
+  await alpha.click()
+  await page.keyboard.press(`${modifier}+/`)
+  await expect(alpha).toHaveText('# alpha = 1')
+  await beta.click()
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'lang:toggle-comment'))
+  await expect(beta).toHaveText('# beta = 2')
+  await alpha.click()
+  await jump()
+  await expect(marker()).toHaveText('# beta = 2')
+  await jump()
+  await expect(marker()).toHaveText('# alpha = 1')
+})
+
+test('formatting on save moves the edit with its text without adding a stop', async () => {
+  await write('Spacing.md', '第1章\n\nFinal')
+  await treeItem('Spacing.md').click()
+  await page.evaluate(() => window.stemma.settings.update({ cjkSpacingOnSave: true }))
+  const note = editor('Spacing.md')
+  await note.getByText('Final', { exact: true }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('!')
+  await note.locator('.cm-line').first().click()
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'save'))
+  await expect.poll(() => readFile('Spacing.md')).toBe('第 1 章\n\nFinal!')
+  await jump()
+  await expect(marker()).toHaveText('Final!')
 })

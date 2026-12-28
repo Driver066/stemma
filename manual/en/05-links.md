@@ -48,8 +48,8 @@ After reading a PDF, checking other notes and using the calculator, press **Cmd+
 
 You can also choose View > Go to Last Edit, right-click the Back arrow ‹ on the tab bar or search the command palette for “last edit”.
 
-- This works in notes, code, LaTeX, text files and notebook cells. Consecutive edits in a paragraph leave one stop at the last cursor position. Pasting, deleting and inserting pictures or tables count too.
-- Moving the cursor, scrolling, searching, following links and working in a draft leave no stops. Neither do autosave and formatting on save.
+- This works in notes, code, LaTeX, text files and notebook cells. Consecutive edits in a paragraph leave one stop at the last cursor position. Pasting, deleting, commenting code and inserting pictures or tables count too. After resizing a picture or checking off a task, you return to its line.
+- Moving the cursor, scrolling, searching, following links and working in a draft leave no stops. Inserting the draft into a note counts as editing the note. Autosave, formatting on save and automatic table alignment leave no stops.
 - Each window remembers up to 100 places. Closing a tab leaves its edits in the list. Renaming or moving a file in Stemma updates its path. The list stays in memory until you change folders or close the window.
 
 ## Previews on hover

@@ -16,6 +16,26 @@ export interface EditPlace {
   notebookTop?: number
 }
 
+/**
+ * Some controls change text without disturbing the caret, e.g. a picture's
+ * resize handle or a task checkbox. Remember the edit, not the distant caret.
+ */
+function editHead(tr: Transaction): number {
+  const head = tr.newSelection.main.head
+  if (tr.selection || tr.isUserEvent('undo') || tr.isUserEvent('redo')) return head
+  let first: number | undefined
+  tr.changes.iterChanges((_from, _to, from, to, inserted) => {
+    if (first !== undefined) return
+    first = from
+    // An inserted table or plot can start with blank separator lines.
+    for (const line of inserted.iterLines()) {
+      if (line || first === to) break
+      first++
+    }
+  })
+  return first ?? head
+}
+
 /** One trail per window, independent of the Back and Forward lists of its tabs. */
 export class EditTrail {
   private places: EditPlace[] = []
@@ -27,7 +47,10 @@ export class EditTrail {
     const sameEditor = (entry: EditPlace): boolean => entry.path === path && entry.cellId === cellId
     for (const entry of this.places) {
       if (!sameEditor(entry)) continue
-      entry.head = tr.changes.mapPos(Math.min(entry.head, tr.startState.doc.length))
+      // Aligning a table replaces the whole block, but preserves the cursor's cell.
+      entry.head = tr.isUserEvent('format.table') && entry.head === tr.startState.selection.main.head
+        ? tr.newSelection.main.head
+        : tr.changes.mapPos(Math.min(entry.head, tr.startState.doc.length))
       // A file can also change while it is closed. A stale snapshot may point outside the new document.
       if (entry.scroll) {
         const mapped = entry.scroll.length === tr.startState.doc.length ? entry.scroll.snapshot.map(tr.changes) : undefined
@@ -37,14 +60,14 @@ export class EditTrail {
     if (tr.annotation(Transaction.addToHistory) === false || tr.annotation(Transaction.remote)) return null
     if (!['input', 'delete', 'move', 'undo', 'redo'].some((event) => tr.isUserEvent(event))) return null
 
-    const head = tr.newSelection.main.head
+    const head = editHead(tr)
     const previous = this.places.at(-1)
     if (previous && sameEditor(previous)) {
       // A wrapped paragraph is one stop. In source code a different line is often a separate edit.
       const line = tr.newDoc.lineAt(head)
       const sameLine = previous.head >= line.from && previous.head <= line.to
       const block = !sameLine && (kind === 'markdown' || kind === 'text' || kind === 'latex')
-        ? focusRange(tr.state, kind === 'markdown' ? 'markdown' : 'text', 'block')
+        ? focusRange(tr.state, kind === 'markdown' ? 'markdown' : 'text', 'block', undefined, head)
         : line
       if (previous.head >= block.from && previous.head <= block.to) this.places.pop()
     }
