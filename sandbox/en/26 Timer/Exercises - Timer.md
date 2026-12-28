@@ -32,3 +32,12 @@ The stopwatch measures elapsed time. A countdown shows time left. All three time
 >
 > > [!tip]- Try this next
 > > Finish a focus session and look for a new tree in today’s forest. Compare Week with 20 weeks. Skipped sessions do not count.
+
+## Optional · Time a task
+
+> [!exercise] Link a task %%event timer:task%% %%optional%%
+> The sandbox shares your task list. Add “Practice checking units” in To-Do. Open Timer and choose an idle, unlinked timer with no records you need to keep. Pick your new task under **Link a task**.
+> Start the timer and reset it after a few seconds. Is the total still visible in To-Do? Delete only this practice task when you finish.
+>
+> > [!tip]- What if you switch timers?
+> > You can also click the small clock beside the task and choose **Link Stopwatch**. Time a few seconds, pause and reset. Link an idle countdown to the same task and reset it partway through. How did the total change?

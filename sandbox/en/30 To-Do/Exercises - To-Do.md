@@ -28,5 +28,8 @@
 > [!exercise] Quick capture %%event tasks:capture%% %%optional%%
 > Click ⓘ beside To-Do to check your shortcut. From another app use Cmd+Opt+Shift+T (Ctrl+Alt+Shift+T on Windows and Linux) or your custom keys. Enter `Practice checking data #PracticeChemistry @fri` and press Return. File > Quick Capture… also works.
 
+> [!tip]- How long did this task take?
+> Click the clock beside a task to choose a timer. In [[Exercises - Timer#Optional · Time a task|Time a task]], switch timers and see what happens to the total.
+
 > [!tip] Clean up
 > Right-click and delete only the tasks you just added. Check the inbox and Done as well. Finally, right-click the practice group and choose Remove Group.

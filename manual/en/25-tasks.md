@@ -30,6 +30,12 @@ Click **ⓘ** beside To-Do for the group and date notation and your current quic
 - With a task selected: Space ticks it off, Return edits it, Delete removes it.
 - Drag a task to put it before another, or onto a group's name to move it there.
 
+## Time spent on a task
+
+Hover over an open task and click the small clock, or right-click and choose **Track time**. Pick a [timer](24-timer.md#timing-a-task) to link and open it. If it is stopped, press Start. Click the small clock again to unlink a timer.
+
+The total beside the task includes the stopwatch, countdown and Pomodoro focus time, including partial runs. Completing a task unlinks its timers. Expand Done to see its total. Deleting the task also deletes its time.
+
 ## Groups
 
 - The folder with a + at the top of the panel makes a group; type its name and press Return.
