@@ -1,3 +1,4 @@
+import { javaEntry, javaRoot, javaSource, javaSteps, javacArguments } from '../shared/java'
 import { isUtf8 } from 'node:buffer'
 import { spawn } from 'node:child_process'
 import { promises as fs } from 'node:fs'
@@ -14,6 +15,7 @@ import { checkSample, prepareSample, SampleLimitError } from './sampleFiles'
 interface SampleContext {
   /** The source file, already resolved inside the workspace. */
   file: string
+  chooseMain?(entries: string[]): Promise<string | null>
   settings: Settings
   signal: AbortSignal
   send(event: SampleEvent): void
@@ -209,7 +211,27 @@ export async function runSamples(request: SampleRequest, context: SampleContext)
     const env = await environment()
     const temp = await fs.realpath(os.tmpdir())
     build = await fs.mkdtemp(path.join(temp, 'stemma-build-'))
-    const steps = runSteps({
+    let steps: Step[]
+    if (language === 'java') {
+      const src = javaSource(await fs.readFile(file, 'utf8'))
+      const entry = src.entries.length > 1 && context.chooseMain
+        ? await context.chooseMain(src.entries) : javaEntry(src, file)
+      if (!entry) { report({ ...emptyResult(current), status: 'stopped' }); return }
+      signal.throwIfAborted()
+      // Resolve against the source, never against the case's input files.
+      const dir = path.dirname(file)
+      const root = javaRoot(source, src.packageName)
+      const sourcePath = path.resolve(dir, path.posix.relative(path.posix.dirname(source), root || '.'))
+      const libraries = settings.javaClasspath.trim().split(path.delimiter).filter(Boolean)
+        .map((lib) => path.resolve(dir, lib)).join(path.delimiter)
+      steps = javaSteps({
+        home: tool.path, file, out: build, sourcePath, windows: isWindows, action: 'run',
+        main: [src.packageName, entry].filter(Boolean).join('.'), libraries
+      })
+      const args = path.join(build, 'javac.args')
+      await fs.writeFile(args, javacArguments(steps[0].args), 'utf8')
+      steps[0].args = ['-J-Dfile.encoding=UTF-8', '-J-Dstderr.encoding=UTF-8', '@' + args]
+    } else steps = runSteps({
       language,
       action: 'run',
       tool: tool.path,

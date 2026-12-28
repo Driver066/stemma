@@ -23,12 +23,14 @@ Click a file name and line number in an error message to jump to the line.
 
 ## Check an assignment with samples
 
-Open a Python, C or C++ source file and click **Samples** beside Run, or open the Samples tab in the right sidebar. F5 still runs the program normally when you want to type input as it runs.
+Open a Python, Java, C or C++ source file and click **Samples** beside Run, or open the Samples tab in the right sidebar. F5 still runs the program normally when you want to type input as it runs.
 
 1. Add a sample for each test case in the assignment. Give each one a short name. Duplicate a similar sample to save typing.
 2. Paste the input into standard input and fill in the expected standard output. The program receives the input exactly as written, followed by end of file (EOF). Stemma adds no final newline.
 3. Click **Run selected**, then **Run all**. Select a failed sample to compare the expected and actual results in the bottom panel. Click the line and column number to jump to the first difference. Standard error and compiler messages appear separately from the answer.
 4. After editing the code, click **Rerun failed** to check your changes. Run the whole set again before handing in your work to make sure earlier successes still pass. For C and C++, Stemma compiles the current source file once per batch.
+
+For Java, select an entry class if prompted. Each batch compiles once with the course JDK and classpath. Each sample starts its own JVM in a fresh folder. JShell scripts are excluded.
 
 A set can contain up to 50 samples. Before closing the workspace, click **Save samples** to write the set beside the source file. For example, the samples for `main.cpp` go in `main.cpp.samples.json`. Stemma reads the set automatically the next time you open Samples for that file. Send both files to share the exercise.
 
