@@ -48,7 +48,7 @@ Plot Math preserves strict and inclusive boundaries. Try `x^2 < y \le 4`. The pa
 
 1. Write a line `a = 1` and a slider for a shows below the picture. The picture follows the slider as you drag it, and the new value is written into the block when you let go.
 2. Set the slider's range with `0 \le a \le 5`, or on the same line: `a = 1, \quad 0 \le a \le 5`.
-3. Press ▶ to play and again to pause. Choose a speed from 0.25× to 4×. Loop starts over, Once stops at the upper limit and Bounce reverses at each end. Click the value beside a slider to type a number. Enter confirms and Esc cancels. In Reading View you can try values without changing the note.
+3. Click the triangle to the right of the slider to play. Click it again to pause. Choose a speed from 0.25× to 4×. Loop starts over, Once stops at the upper limit and Bounce reverses at each end. Click the value beside a slider to type a number. Enter confirms and Esc cancels. In Reading View you can try values without changing the note.
 4. When a symbol has no value, an "Add a slider for k" button shows beside the red text: it adds `k = 1`.
 5. A symbol the note gave a value earlier, as `$g = 9.8$`, takes that value and gets no slider; the values taken are listed under the picture. Which earlier values count is set in Settings > Math > Checking > Values to use (this section, or the whole file).
 
@@ -85,7 +85,7 @@ A line that gives z, as `z = \sin x \cos y`, an equation in x, y and z, as `x^2 
 - In **Plot options**, turn **Snap to points** on or off, or raise **Significant digits** from 4 to as many as 15. Extra digits do not improve the accuracy of estimates. These settings apply to this plot only and leave the note unchanged.
 - Point to a curve to highlight its formula in the legend. A curve in a family also shows its parameter value. Fit results appear even with a single scatter series.
 
-- Drag the picture to move it; pinch on a trackpad (or scroll with ⌘ held) to zoom. ⟲ at the top goes back to the ranges written in the block. Moving and zooming never change the note.
+- Drag the picture to move it; pinch on a trackpad (or scroll with ⌘ held) to zoom. Click the curved arrow at the top right to restore the ranges in the block. Moving and zooming never change the note.
 - With the pointer over the picture, its coordinates show at the bottom right.
 - Double-click the picture, or press Edit at its top right, to edit the block.
 
