@@ -348,3 +348,12 @@ test('F12, diagnostics and manual completion stay available without automatic po
   await page.keyboard.press('Control+Space')
   await expect(suggestions('quiet.py')).toContainText('twice')
 })
+
+test('a stale renderer cannot restart disabled language services', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ languageServices: false }))
+  for (const language of ['python', 'java', 'cpp'] as const) {
+    expect(await page.evaluate((lang) => window.stemma.languageServer.start(lang), language)).toMatchObject({ available: false })
+  }
+  await page.evaluate(() => window.stemma.settings.update({ languageServices: true }))
+  expect(await page.evaluate(() => window.stemma.languageServer.start('python'))).toMatchObject({ available: true })
+})
