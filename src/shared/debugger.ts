@@ -8,7 +8,16 @@ export const debugCommands = {
 }
 
 /** Only offer shortcuts at a debugger prompt. The program may itself be waiting for input. */
-export function atDebugPrompt(tool: DebuggerName, tail: string): boolean {
-  if (tool === 'jdb') return /(?:^|\n)(?:[^\n]*\[\d+\]|>)\s*$/.test(tail)
+export function atDebugPrompt(tool: DebuggerName, tail: string, paused = false): boolean {
+  if (tool === 'jdb') return /[^\n]*\[\d+\]\s*$/.test(tail)
+  // Piped LLDB echoes commands but does not reliably emit an idle prompt.
+  // Inspection commands stay paused until a resume/step or process exit.
+  if (tool === 'lldb') {
+    for (const line of tail.split(/\r?\n/)) {
+      if (/^Process \d+ stopped|^Target \d+: .* stopped\./.test(line)) paused = true
+      if (/^Process \d+ (?:resuming|exited|launched)|^\(lldb\) (?:run|continue|step|next|finish|quit)\b/.test(line)) paused = false
+    }
+    return paused || tail.trimEnd().endsWith('(lldb)')
+  }
   return tail.trimEnd().endsWith(tool === 'pdb' ? '(Pdb)' : '(' + tool + ')')
 }

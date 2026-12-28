@@ -1362,8 +1362,8 @@ function registerIpc(): void {
     if (typeof id === 'number') stopRun(id)
   })
 
-  ipcMain.handle(IPC.runInput, (_event, id: unknown, text: unknown) => {
-    if (typeof id === 'number') sendInput(id, typeof text === 'string' ? text : null)
+  ipcMain.handle(IPC.runInput, (event, id: unknown, text: unknown, control: unknown) => {
+    if (typeof id === 'number') sendInput(id, typeof text === 'string' ? text : null, control === true, event.sender.id)
   })
 
   ipcMain.handle(IPC.runTools, () => findTools(settings, true))

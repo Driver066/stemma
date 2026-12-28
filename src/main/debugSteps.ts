@@ -6,6 +6,7 @@ interface DebugPlan {
   tool: DebuggerName
   steps: Step[]
   setup?: string
+  attach?: Step
 }
 
 /** Reuse the ordinary run's build, classpath, flags and working directory. No shell involved. */
@@ -14,7 +15,9 @@ export function debugSteps(language: RunLanguage, line: number, steps: Step[], f
   const run = steps.at(-1)
   if (!run) return null
   if (language === 'python') {
-    const setup = line === 1 ? [] : ['-c', 'break ' + line, '-c', 'continue']
+    // At startup pdb is already stopped on the first executable line.
+    // The runner looks at that location before deciding whether to continue.
+    const setup = ['-c', 'break ' + line]
     return { tool: 'pdb', steps: [{ command: run.command, args: ['-u', '-m', 'pdb', ...setup, './' + file] }] }
   }
   const compile = steps[0]
@@ -26,21 +29,29 @@ export function debugSteps(language: RunLanguage, line: number, steps: Step[], f
     const command = path.join(path.dirname(run.command), process.platform === 'win32' ? 'jdb.exe' : 'jdb')
     const source = compile.args.indexOf('-sourcepath')
     return {
-      tool: 'jdb', setup: `stop at ${main}:${line}\nrun\n`,
+      tool: 'jdb', setup: `stop at ${main}:${line}\ncont\n`,
+      // Keep System.in on the normal program pipe. The debugger connects
+      // separately to a loopback-only port chosen by the JVM.
+      attach: { command, args: source < 0 ? [] : ['-sourcepath', compile.args[source + 1]] },
       steps: [
         { ...compile, args: ['-g', ...compile.args] },
-        { command, args: ['-classpath', run.args[cp + 1], ...(source < 0 ? [] : ['-sourcepath', compile.args[source + 1]]), main] }
+        { command: run.command, args: ['-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:0,timeout=15000', ...run.args] }
       ]
     }
   }
   if (!native) return null
   const quoted = '"' + file.replace(/["\\]/g, '\\$&') + '"'
   const args = native.name === 'gdb'
-    ? ['--quiet', '--nx', '-iex', 'set auto-load off', '-ex', 'set pagination off', '-ex', 'set confirm off',
+    ? ['--quiet', '--nx', '-iex', 'set auto-load off', '-ex', 'set disable-randomization off', '-ex', 'set pagination off', '-ex', 'set confirm off',
        '-ex', `break -source ${quoted} -line ${line}`, '-ex', 'run', '--args', run.command]
-    : ['--no-lldbinit', '-o', `breakpoint set --file ${quoted} --line ${line}`, '-o', 'run', '--', run.command]
+    : ['--no-lldbinit', '-o', 'settings set target.disable-aslr false', '-o', `breakpoint set --file ${quoted} --line ${line}`, '-o', 'run', '--', run.command]
   return {
     tool: native.name,
     steps: [{ ...compile, args: [...compile.args, '-g', '-O0'] }, { command: native.path, args }]
   }
+}
+
+export function continueFromPdbStart(output: string, target: number): boolean {
+  const stop = /^> .*\((\d+)\)(?:<module>|[^\n(]+)\(/m.exec(output)
+  return !!stop && Number(stop[1]) < target && /^Breakpoint \d+ at /m.test(output)
 }

@@ -484,7 +484,7 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   menu.item(t('langMenu.runInTerminal'), command('lang:run-terminal'))
   menu.item(t('langMenu.runWithCommand'), command('lang:run-command'))
   if (target.tabId && !('script' in target && target.script)) {
-    menu.item(t('debug.line'), command('lang:debug-line'), { accelerator: 'F9' })
+    menu.item(t('debug.line'), command('lang:debug-line'), { accelerator: keys('debug-line') })
   }
   menu.separator()
   menu.item(t('langMenu.toggleComment'), command('lang:toggle-comment'), { accelerator: keys('toggle-comment') })

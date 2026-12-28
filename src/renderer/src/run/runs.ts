@@ -1,3 +1,4 @@
+import { atDebugPrompt } from '../../../shared/debugger'
 import { Text } from '@codemirror/state'
 import { useSyncExternalStore } from 'react'
 import type { RunAction, RunEvent, RunRequest } from '../../../shared/run'
@@ -37,6 +38,8 @@ export interface RunView {
   input: 'starting' | 'queued' | 'ready'
   inputEnded: boolean
   debugger?: import('../../../shared/debugger').DebuggerName
+  paused?: boolean
+  debugTail?: string
   hadInput: boolean
   code: number | null
   stopped: boolean
@@ -129,11 +132,14 @@ export function reduce(current: OutputState, event: RunEvent): OutputState {
           items: append(run.items, { kind: 'input', text: event.text })
         }
       }
-    case 'output':
-      return {
-        ...current,
-        run: { ...run, items: append(run.items, { kind: 'output', stream: event.stream, text: event.text }) }
-      }
+    case 'output': {
+      const items = append(run.items, { kind: 'output', stream: event.stream, text: event.text })
+      if (!run.debugger || event.stream !== 'stdout') return { ...current, run: { ...run, items } }
+      const text = (run.debugTail ?? '') + event.text
+      const paused = atDebugPrompt(run.debugger, text, run.paused)
+      const debugTail = text.slice(text.lastIndexOf('\n') + 1).slice(-256)
+      return { ...current, run: { ...run, items, paused, debugTail } }
+    }
     case 'note':
       return {
         ...current,
@@ -323,9 +329,19 @@ export function stopRun(): void {
 }
 
 /** Enter sends complete lines. EOF also accepts a final line with no newline. */
-export function sendInput(id: number, text: string, end = false): void {
+export function sendInput(id: number, text: string, end = false, command = false): void {
   const run = state.run
-  if (!run?.running || run.id !== id || run.inputEnded || run.request.action !== 'run') return
+  if (!run?.running || run.id !== id || run.request.action !== 'run') return
+  const control = run.debugger === 'jdb' && (command || (run.paused && !end))
+  if (run.inputEnded && !control) return
+  if (run.debugger && !end && text) {
+    const inspect = run.debugger === 'lldb' && /^(frame variable|thread backtrace)$/.test(text)
+    set({ ...state, run: { ...run, debugTail: '', paused: inspect && run.paused } })
+  }
+  if (control) {
+    void window.stemma.run.input(id, text + '\n', true)
+    return
+  }
   if (run.input !== 'ready' || end) {
     set({ ...state, run: { ...run, input: run.input === 'ready' ? 'ready' : 'queued', inputEnded: end } })
   }

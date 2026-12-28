@@ -69,6 +69,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | --- | --- |
 | Cmd+Enter or F5 | Run the file or code block |
 | Cmd+Shift+Enter or F6 | Only check, without running |
+| F9 | Debug to the cursor line |
 | Shift+F5 | Stop |
 | Cmd+J | Show or hide the output panel |
 | Ctrl+\` | Show or hide the terminal |
