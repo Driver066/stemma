@@ -23,12 +23,14 @@ Click a file name and line number in an error message to jump to the line.
 
 ## Check an assignment with samples
 
-Open a Python, C or C++ source file and click **Samples** beside Run, or open the Samples tab in the right sidebar. F5 still runs the program normally when you want to type input as it runs.
+Open a Python, Java, C or C++ source file and click **Samples** beside Run, or open the Samples tab in the right sidebar. F5 still runs the program normally when you want to type input as it runs.
 
 1. Add a sample for each test case in the assignment. Give each one a short name. Duplicate a similar sample to save typing.
 2. Paste the input into standard input and fill in the expected standard output. The program receives the input exactly as written, followed by end of file (EOF). Stemma adds no final newline.
 3. Click **Run selected**, then **Run all**. Select a failed sample to compare the expected and actual results in the bottom panel. Click the line and column number to jump to the first difference. Standard error and compiler messages appear separately from the answer.
 4. After editing the code, click **Rerun failed** to check your changes. Run the whole set again before handing in your work to make sure earlier successes still pass. For C and C++, Stemma compiles the current source file once per batch.
+
+For Java, select an entry class if prompted. Each batch compiles once with the course JDK and classpath. Each sample starts its own JVM in a fresh folder. JShell scripts are excluded.
 
 A set can contain up to 50 samples. Before closing the workspace, click **Save samples** to write the set beside the source file. For example, the samples for `main.cpp` go in `main.cpp.samples.json`. Stemma reads the set automatically the next time you open Samples for that file. Send both files to share the exercise.
 
@@ -60,6 +62,8 @@ Each build uses a fresh temporary directory. Keep assignments in separate folder
 For completion, diagnostics, F12, parameter help and formatting, choose **Install Java language tools** in Settings > Run. Stemma verifies Eclipse JDT LS and downloads a separate Temurin 25 runtime if needed. For offline setup, enter the unpacked JDT LS folder and a Java 25 or newer home. The course JDK still determines which APIs your assignment can use. Running and basic editing work without this service.
 
 Open a Java file, type `ArrayLis`, and pick `ArrayList`. Settings > Add imports for suggestions controls whether to add `import java.util.ArrayList;`. Each assignment folder opens separately, so F12 can find its own helper class.
+
+Basic suggestions include common members of Math, String and simple Scanner variables while JDT LS is unavailable. Install the language tools for type-aware suggestions and navigation.
 
 For a quick experiment, use **Java > Run Line or Selection in JShell** on a statement, an expression or a complete method. **Open JShell** returns to the same terminal for that folder, JDK and classpath. Use `/reset` to clear variables and `/exit` to close it. Send complete multi-line definitions together.
 
@@ -128,6 +132,12 @@ In code files and in the code of notes, notebooks and the scratchpad:
 - Typing `(` or `,` in a call shows its parameters, with the one being typed highlighted; Cmd+Shift+Space shows them again.
 
 Move the pointer into the card to select and copy text. Press Esc to close it. The definition link can appear a moment after the signature. In a split view, the card stays in the same pane when there is room.
+
+## Debug to a line
+
+In a source file, place the cursor on an executable line and press F9 or choose **Debug to Cursor Line**. Stemma saves the source and starts a new run with one breakpoint. Choose a line the program will reach. Debugging runs your program, including its file writes. When the debugger pauses, use **Local variables**, **Call stack**, **Step over**, **Step into** or **Continue** below the output. The line beside the debugger name is the requested breakpoint. The debugger prints the actual stop location. Use the input box for debugger commands when paused and program input while running. **Stop** ends the session.
+
+Python uses pdb. Java uses jdb from the selected JDK and sets the breakpoint in the chosen main class. C and C++ require GDB or LLDB on PATH. Use F5 for ordinary runs and sample checking for automated comparisons. F9 is for individual source files and does not remember breakpoints between sessions.
 
 ## Terminals
 

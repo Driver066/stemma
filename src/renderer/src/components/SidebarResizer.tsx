@@ -15,6 +15,9 @@ export function useWorkspaceWidth(): number {
   useEffect(() => {
     const fit = (): void => setWidth(window.innerWidth)
     window.addEventListener('resize', fit)
+    // On startup the OS can fit the window to the screen between the
+    // initial render and this subscription. Reconcile that missed resize.
+    fit()
     return () => window.removeEventListener('resize', fit)
   }, [])
   return width

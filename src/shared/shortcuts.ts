@@ -125,6 +125,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   // Running
   { id: 'run', group: 'running', label: 'menu.runCode', keys: [['Mod', 'Enter'], ['F5']], where: 'editor', menu: 1 },
   { id: 'check', group: 'running', label: 'menu.checkCode', keys: [['Shift', 'Mod', 'Enter'], ['F6']], where: 'editor', menu: 1 },
+  { id: 'debug-line', group: 'running', label: 'debug.line', keys: [['F9']], where: 'editor' },
   { id: 'stop-run', group: 'running', label: 'menu.stopRun', keys: [['Shift', 'F5']], where: 'app', menu: 0 },
   { id: 'toggle-output', group: 'running', label: 'menu.toggleOutput', keys: [['Mod', 'J']], where: 'app', menu: 0 },
   { id: 'toggle-terminal', group: 'running', label: 'menu.toggleTerminal', keys: [['Ctrl', '`']], where: 'app', menu: 0 },

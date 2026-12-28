@@ -17,7 +17,7 @@ Click **ⓘ** beside To-Do to see how to enter a group and a date and to check y
 
 1. Choose View > To-Do. The folder with a + at the top right of the panel is New group: click it, type `CHEM 1210` and press Return. Make another, `MATH 4181`. Each group has a color of its own.
 2. In the field at the top type `Lab report 7 #chem @tomorrow` and press Return: the task is in CHEM 1210, with "Tomorrow" at its right. After `#` comes a group's name without spaces, or its beginning; after `@` a day: `@today`, `@fri`, `@12/20`, `@明天` all work. While you type after `#`, the groups show in a list under the field: ↑ ↓ and Return pick one.
-3. Type `Email the TA @today` too: with no group it goes to the inbox; "Today" is orange, and a 1 shows on the tab.
+3. Type `Email the TA @today` too: with no group it goes to the inbox; "Today" is orange, and a 1 shows on the tab. Fold the inbox and click **Due** beside the panel title. Find "Email the TA" and its group. Click **Due** again and reopen the inbox.
 4. Click the circle before "Email the TA": the circle fills, a line runs through the words, and the task goes under "Done (1)" at the foot of the inbox. Click that to open it, and click the circle again to bring the task back.
 5. Double-click "Lab report 7" to change its words; right-click it and try Due > Pick a Date… and Move To > MATH 4181. A task can also be dragged onto another group's name.
 6. Point at a group's name: + and … show at its right. + adds a task to that group (after Return the field stays open for the next), and … has Rename, Clear Tasks Done and Remove Group. Drag MATH 4181 onto CHEM 1210 to put it first.

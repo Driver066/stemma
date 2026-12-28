@@ -140,7 +140,7 @@ const api: StemmaApi = {
   run: {
     start: (request) => ipcRenderer.invoke(IPC.runStart, request),
     stop: (id) => ipcRenderer.invoke(IPC.runStop, id),
-    input: (id, text) => ipcRenderer.invoke(IPC.runInput, id, text),
+    input: (id, text, control) => ipcRenderer.invoke(IPC.runInput, id, text, control),
     tools: () => ipcRenderer.invoke(IPC.runTools),
     choices: (language) => ipcRenderer.invoke(IPC.runChoices, language),
     onEvent(listener) {
