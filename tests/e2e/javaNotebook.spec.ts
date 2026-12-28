@@ -53,7 +53,7 @@ test('looks up Java API names from the selected notebook cell', async () => {
 test('Java notebook reports errors, interrupts a busy cell and restarts with fresh state', async () => {
   test.skip(!installed('jshell'), 'JDK required')
   test.setTimeout(120_000)
-  await open(true, 'int width = 6;', 'width * 7', '12 / 0', 'while (true) { }')
+  await open(true, 'int width = 6;', 'width * 7', '12 / 0', '{ System.out.println("Loop started"); while (true) { } }')
   await button('Run all').click()
   await expect(cell(1).locator('.nb-outputs')).toHaveText('42', { timeout: 60_000 })
   await expect(cell(2).locator('.nb-error')).toContainText('ArithmeticException')
@@ -61,6 +61,8 @@ test('Java notebook reports errors, interrupts a busy cell and restarts with fre
   await cell(3).locator('.cm-content').click()
   await page.keyboard.press('Shift+Enter')
   await expect(cell(3).locator('.nb-count')).toHaveText('[*]')
+  // JShell marks the cell busy before it compiles it. Interrupt the running loop.
+  await expect(cell(3).locator('.nb-stream')).toContainText('Loop started', { timeout: 15000 })
   await button('Interrupt').click()
   await expect(cell(3).locator('.nb-error')).toContainText('InterruptedException', { timeout: 15_000 })
   await button('Restart').click()
