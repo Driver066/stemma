@@ -1,6 +1,6 @@
 ## Run a cell and watch where the cursor lands
 
-Check Notebook under Help > Check Environment…. The selected Python needs `ipykernel` and `jupyter_client`. The first two exercises check the keys you press. Look below each cell for the actual result.
+The first two exercises check the keys you press. You can do them and the lab notes below without a kernel. For Python output, check that the selected environment has `ipykernel` and `jupyter_client` under Help > Check Environment….
 
 > [!exercise] Run cell by cell %%key cell-run-next in sample.ipynb%%
 > Open [[sample.ipynb]]. Click the first code cell and press Shift+Enter to run it and move down. Look for ✓ or ✗ beside `matplotlib` and `numpy`.
@@ -9,6 +9,24 @@ Check Notebook under Help > Check Environment…. The selected Python needs `ipy
 
 > [!exercise] Run and stay %%key cell-run in sample.ipynb%%
 > Press Cmd/Ctrl+Enter in the `x = 21` cell. Look for 42 in the output. Compare the cursor position with the previous exercise.
+
+## Optional · Write lab notes without a kernel
+
+> [!exercise] Keep the formatting and undo one edit %%key undo in sample.ipynb%% %%file sample.ipynb has **Lab results**%% %%file sample.ipynb has + 1 = 0%% %%optional%%
+> Double-click the text in the first cell of [[sample.ipynb]]. Select “Lab results” and press Cmd/Ctrl+B. Click the inline formula and change the final 0 to 2.
+> Press Esc to leave editing, then Enter to return. Press Cmd/Ctrl+Z to restore the 0. Save with Cmd/Ctrl+S. Is “Lab results” still bold?
+
+> [!exercise] Complete the table and check the distance %%file sample.ipynb re /\|\s*2\s*\|\s*19\.6\s*\|/%% %%file sample.ipynb has - [x] Checked the distance%% %%optional%%
+> Under Free fall, calculate the distance after 2 seconds. Click the question mark in the table and enter the number. Press Esc to leave the table. Expand “Check your answer” to see the value and the diagram. Tick the task and save.
+
+> [!exercise] Compare equations and a plot across cells %%key find in sample.ipynb%% %%file sample.ipynb has Take $g = 9.8$%% %%file sample.ipynb has $g = 1.6$%% %%optional%%
+> Click the equation number in the next cell. Which equation does it refer to? Return to the text above the curve, double-click and press Cmd/Ctrl+F to find `9.8`. Press Esc to close Find.
+> Find only searches this cell. Change `g = 9.8` to `g = 1.6` in the plot cell and save. Is the curve steeper or flatter? Has the value in the previous cell changed?
+
+> [!exercise] Save a screenshot %%file sample.ipynb has "attachments"%% %%file sample.ipynb has attachment:%% %%optional%%
+> Copy a screenshot of the curve to the clipboard. Start a new line in the first cell and press Cmd/Ctrl+V. When the image appears, save the notebook. The cell stores the picture with the text. Is it still there when you reopen the notebook?
+> > [!tip]- What else can you insert?
+> > Type `[[` in a Markdown cell to choose a note, or keep the cursor in the cell while inserting a formula from the library.
 
 ## Optional · Run the notebook and interrupt a cell
 
@@ -31,8 +49,8 @@ Check Notebook under Help > Check Environment…. The selected Python needs `ipy
 > [!exercise] Add a cell in command mode %%key cell-below in sample.ipynb%% %%optional%%
 > In sample.ipynb press Esc for command mode, then B to add a cell below.
 
-> [!exercise] Make it Markdown %%key cell-markdown in sample.ipynb%% %%optional%%
-> Select the new cell and press M in command mode to make it Markdown; press Enter for edit mode and write a heading.
+> [!exercise] Make it Markdown %%key cell-markdown in sample.ipynb%% %%file sample.ipynb has ## Lab notes%% %%optional%%
+> Select the new cell and press M in command mode to make it Markdown. Press Enter to edit, write `## Lab notes` and save.
 > > [!tip]- Try other cell types
 > > Watch the mode in the status bar. Press Esc for command mode. Y changes a cell to code, R to raw text and M back to Markdown.
 

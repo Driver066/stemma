@@ -1,6 +1,6 @@
 ## 运行一格，看看光标落在哪儿
 
-在「帮助 > 检查运行环境…」查看 Notebook。运行 Python 单元格需要所选环境里的 `ipykernel` 和 `jupyter_client`。前两题核对按键，运行结果要看单元格下方。
+前两题核对按键。没有内核也可以做，接着可以试试下方的「写实验记录」。要看 Python 输出，先在「帮助 > 检查运行环境…」确认所选环境装有 `ipykernel` 和 `jupyter_client`。
 
 > [!exercise] 一格一格运行 %%key cell-run-next in 示例.ipynb%%
 > 打开 [[示例.ipynb]]，点第一个代码格，按 Shift+Enter 运行并跳到下一格。看看 `matplotlib` 和 `numpy` 旁边是 ✓ 还是 ✗。
@@ -9,6 +9,24 @@
 
 > [!exercise] 运行并留在原地 %%key cell-run in 示例.ipynb%%
 > 在 `x = 21` 那一格按 Cmd/Ctrl+Enter。输出应该是 42。和上一题相比，光标还在原来的格子里吗？
+
+## 选做 · 写实验记录（无需内核）
+
+> [!exercise] 加粗并撤销一次修改 %%key undo in 示例.ipynb%% %%file 示例.ipynb has **实验结论**%% %%file 示例.ipynb has + 1 = 0%% %%optional%%
+> 双击 [[示例.ipynb]] 首格的文字，选中「实验结论」按 Cmd/Ctrl+B。点行内公式，把末尾的 0 换成 2。
+> 按 Esc 退出编辑，再按 Enter 回来。用 Cmd/Ctrl+Z 还原 0，按 Cmd/Ctrl+S 保存。「实验结论」还是粗体吗？
+
+> [!exercise] 填表并核对距离 %%file 示例.ipynb re /\|\s*2\s*\|\s*19\.6\s*\|/%% %%file 示例.ipynb has - [x] 已核对距离%% %%optional%%
+> 在「自由落体」里算出小球下落 2 秒的距离。点表格里的问号填入数字，按 Esc 离开表格。展开「查看答案」，看看数值和箭头，核对后勾选任务并保存。
+
+> [!exercise] 对照两格公式和曲线 %%key find in 示例.ipynb%% %%file 示例.ipynb has 取 $g = 9.8$%% %%file 示例.ipynb has $g = 1.6$%% %%optional%%
+> 点下一格的公式编号，看看它指向哪条公式。回到曲线上方的文字，双击后按 Cmd/Ctrl+F 查找 `9.8`，按 Esc 关闭查找栏。
+> 查找只看当前格。只把画图这格的 `g = 9.8` 改为 `g = 1.6`，保存。曲线变陡还是变平？上一格的数值变了吗？
+
+> [!exercise] 保存截图 %%file 示例.ipynb has "attachments"%% %%file 示例.ipynb has attachment:%% %%optional%%
+> 给曲线截个图，复制到剪贴板。在首格另起一行，按 Cmd/Ctrl+V 粘贴，等图片显示后保存。图片跟文字保存在同一个单元格里。关掉再打开，图片还在吗？
+> > [!tip]- 还可以插入什么？
+> > 在 Markdown 格里输入 `[[` 选一篇笔记，或让光标留在编辑中的格子里，从公式库插入一条公式。
 
 ## 选做 · 运行整本，处理中断
 
@@ -31,8 +49,8 @@
 > [!exercise] 命令模式下加一格 %%key cell-below in 示例.ipynb%% %%optional%%
 > 在示例.ipynb 里按 Esc 进命令模式，按 B 在下面加一格。
 
-> [!exercise] 改成 Markdown %%key cell-markdown in 示例.ipynb%% %%optional%%
-> 选中新加的那格，在命令模式里按 M 改成 Markdown，回车进编辑模式，写一个标题。
+> [!exercise] 改成 Markdown %%key cell-markdown in 示例.ipynb%% %%file 示例.ipynb has ## 实验记录%% %%optional%%
+> 选中新加的那格，在命令模式里按 M 改成 Markdown，回车进编辑模式，写 `## 实验记录` 并保存。
 > > [!tip]- 试试其他单元格类型
 > > 看状态栏里的当前模式。按 Esc 进命令模式，Y 切回代码，R 切到原始文本，M 切回 Markdown。
 

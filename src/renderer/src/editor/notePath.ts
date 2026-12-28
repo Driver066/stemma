@@ -35,6 +35,12 @@ export const noteCell = Facet.define<NoteCell, NoteCell | null>({
   combine: (values) => values[0] ?? null
 })
 
+/** A notebook Markdown cell can carry pictures of its own, including in tables. */
+type AttachmentResolver = (name: string) => string | null
+export const resolveAttachment = Facet.define<AttachmentResolver, AttachmentResolver | undefined>({
+  combine: (values) => values[0]
+})
+
 /**
  * The text of the whole note around the cell editor's `state`, with the
  * cell's text as it is in `state`. `length` is how long the cell's text is

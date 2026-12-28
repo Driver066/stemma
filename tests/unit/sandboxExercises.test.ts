@@ -96,6 +96,33 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     return { note, text, exercises, check, indexOf }
   }
 
+  it('checks the saved Markdown work in the actual notebook sample without running a kernel', async () => {
+    const { note, check, indexOf } = await practice('09')
+    const format = indexOf('Keep the formatting and undo one edit', '加粗并撤销一次修改')
+    const distance = indexOf('Complete the table and check the distance', '填表并核对距离')
+    const plot = indexOf('Compare equations and a plot across cells', '对照两格公式和曲线')
+    const image = indexOf('Save a screenshot', '保存截图')
+    const file = language === 'en' ? 'sample.ipynb' : '示例.ipynb'
+    const sample = path.posix.join(path.posix.dirname(note), file)
+    const original = await fs.readFile(path.join(root, sample), 'utf8')
+    const facts = (content: string) => ({
+      files: [sample], file: () => content, keys: ['undo', 'find'].map((id) => ({ id, file }))
+    })
+    for (const index of [format, distance, plot, image]) expect(check(index, facts(original))).toBe(false)
+    const text = language === 'en' ? 'Lab results' : '实验结论'
+    const bold = original.replace(text, `**${text}**`)
+    expect(check(format, facts(bold.replace('+ 1 = 0', '+ 1 = 2')))).toBe(false)
+    expect(check(format, facts(bold))).toBe(true)
+    const measured = original.replace('| 2 | ? |', '| 2 | 19.6 |')
+    expect(check(distance, facts(measured))).toBe(false)
+    expect(check(distance, facts(measured.replace('- [ ]', '- [x]')))).toBe(true)
+    expect(check(plot, facts(original.replace('g = 9.8', 'g = 1.6')))).toBe(false)
+    expect(check(plot, facts(original.replace('g = 9.8$ ', 'g = 1.6$ ')))).toBe(true)
+    const pasted = original.replace(text, '![plot](attachment:plot.png)')
+    expect(check(image, facts(pasted))).toBe(false)
+    expect(check(image, facts(pasted.replace('"metadata": {}', '"attachments": {"plot.png":{"image/png":"AAAA"}}')))).toBe(true)
+  })
+
   it('waits for the requested program, input or error location in running-code exercises', async () => {
     const { check } = await practice('08')
     const commands = ['greet.py', 'error_demo.py', 'primes.c', 'stats.cpp'].map((file) => ({ id: 'run', file }))

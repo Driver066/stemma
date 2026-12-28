@@ -367,6 +367,7 @@ const inlinePreviewField = StateField.define<InlinePreview | null>({
   update(value, transaction) {
     return transaction.docChanged ||
       transaction.selection ||
+      transaction.effects.some((effect) => effect.is(macrosChanged)) ||
       syntaxTree(transaction.startState) !== syntaxTree(transaction.state)
       ? inlinePreview(transaction.state, value)
       : value
