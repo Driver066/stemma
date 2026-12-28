@@ -164,6 +164,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'tasks:add',
   'tasks:done',
   'tasks:due',
+  'tasks:filter-due',
   'tasks:move',
   'tasks:group',
   'tasks:suggest',

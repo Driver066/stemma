@@ -17,7 +17,10 @@
 > > [!tip]- Try this next
 > > Use `#PracticeChemistry @fri` on the same line. You can also use a unique prefix of the group name.
 
-## Optional · Complete, move and capture tasks
+## Optional · Filter, complete, move and capture tasks
+
+> [!exercise] Find due tasks %%event tasks:filter-due%% %%optional%%
+> Change the date on “Practice lab report” to Today. Check the date color and the count on the tab. Fold the inbox and click **Due** beside the title. Can you find the task and its group name? Click **Due** again and reopen the inbox.
 
 > [!exercise] Tick one off %%event tasks:done%% %%optional%%
 > Tick “Practice review notes” in the practice group. Expand Done to find it. Click its circle again to restore it.
