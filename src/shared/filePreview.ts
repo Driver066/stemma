@@ -64,7 +64,7 @@ function linesOf(wanted: string): { first: number; last: number } | null {
 
 /** The function of `functions` called `wanted`: by its full name first, then by its name alone, then ignoring case. */
 export function functionNamed(functions: readonly FunctionEntry[], wanted: string): FunctionEntry | null {
-  const method = /^(.+?)\((.*)\)$/.exec(wanted)
+  const method = /^(.*\boperator\s*\(\))\((.*)\)$/.exec(wanted) ?? /^(.+?)\((.*)\)$/.exec(wanted)
   if (method) {
     const normalizeCpp = (value: string) => value.replace(/\s+/g, '')
     const cpp = functions.filter((f) => f.language === 'cpp' && (f.qualifiedName === method[1] || f.name === method[1]))
