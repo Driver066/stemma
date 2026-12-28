@@ -2,12 +2,12 @@ import { useSyncExternalStore } from 'react'
 import type { Text } from '@codemirror/state'
 import { DEFAULT_TIMEOUT, SampleDataError, parseSampleSet } from '../../../shared/samples'
 import type { SampleCase, SampleResult, SampleSet } from '../../../shared/samples'
-import { documentAt, flushDocument, hasUnsavedChanges, subscribeStatus } from '../editor/registry'
+import { documentAt, subscribeStatus } from '../editor/registry'
 import { describeError } from '../errors'
 import { notices } from '../fileOps'
 import { recordRun } from '../exercises/facts'
 import { t } from '../i18n'
-import { showPanel } from '../run/runs'
+import { saveForRun, showPanel } from '../run/runs'
 
 interface Outcome {
   result: SampleResult
@@ -216,9 +216,8 @@ export async function runCases(book: Book, which: 'one' | 'all' | 'failed'): Pro
   let log = ''
   let firstFailure: string | undefined
   try {
-    await flushDocument(path)
+    if (!await saveForRun(path)) return
     if (state.batch?.token !== token || state.batch.stage === 'stopping') return
-    if (hasUnsavedChanges(path)) throw new Error(t('run.unsaved'))
     const source = sourceOf(path)
     if (!source) throw new Error(t('samples.sourceError'))
     off = window.stemma.samples.onEvent((event) => {
