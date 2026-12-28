@@ -15,6 +15,14 @@ The Timer tab of the right sidebar has three timers: a stopwatch, a countdown an
 - After quitting and opening Stemma again, the stopwatch goes on counting real time. A countdown or pomodoro phase that ended meanwhile shows as ended, without a chime.
 - The **status bar**, right after Manual, shows the timers that run: a stopwatch icon and "12:34" for the stopwatch, an hourglass for the countdown, and for the pomodoro a brain while you focus or a coffee cup, in green, during a break; a countdown that has run out shows "Time's up" in red. Click one to open the Timer tab on that timer.
 
+## Timing a task
+
+With at least one open [task](25-tasks.md), choose Stopwatch, Countdown or Pomodoro, then pick a task under **Link a task**. A running timer counts from the moment you link it. Otherwise press Start when ready. The time beside the task is its total, with seconds at the end.
+
+- Pauses and Pomodoro breaks are excluded. Resetting, skipping a phase, changing phases or setting a new countdown keeps the time already spent. A skipped focus interval contributes its elapsed time to the task without growing a tree in the focus forest.
+- Each timer can have one task and stays linked after a reset. When timers overlap on the same task, that time counts once. For example, run the stopwatch for five minutes and stop it. Start a ten-minute countdown and reset it three minutes in. The task now shows eight minutes.
+- Choosing a different task, choosing **Unlink task** or completing the task stops tracking the old task. The timers themselves keep running. All windows share the links and totals, which survive a restart.
+
 ## Stopwatch
 
 - The big button starts, pauses and resumes; the left one sets it back to zero. By default the ring goes round once an hour, like a clock's minute hand.

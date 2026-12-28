@@ -11,6 +11,7 @@ import { useSettings } from '../settings'
 import { t, useLocale } from '../i18n'
 import { motionLevel } from '../motion'
 import { newId, taskAct, useTaskState } from '../tasks/store'
+import { chooseTaskTimer, taskTimerMenu, TaskTimer } from './TaskTime'
 import { GroupSuggestList, caretMoved, useGroupSuggest } from '../tasks/GroupSuggest'
 
 /**
@@ -529,6 +530,7 @@ function TaskRow({ task, state, today, settling, onFinish }: TaskRowProps) {
     const choice = await window.stemma.showContextMenu([
       { id: 'edit', label: t('tasks.edit') },
       { id: 'toggle', label: t(task.done ? 'tasks.markOpen' : 'tasks.markDone') },
+      ...(task.done ? [] : [{ label: t('tasks.timers'), items: taskTimerMenu(task.id) }]),
       {
         label: t('tasks.due'),
         items: [
@@ -551,6 +553,7 @@ function TaskRow({ task, state, today, settling, onFinish }: TaskRowProps) {
     if (choice === 'edit') setEditing(true)
     else if (choice === 'toggle') toggle()
     else if (choice === 'pick') setPicking(true)
+    else if (choice.startsWith('link:') || choice.startsWith('unlink:')) chooseTaskTimer(task.id, choice)
     else if (choice === 'remove') void taskAct({ type: 'remove', id: task.id })
     else if (choice.startsWith('due:')) void taskAct({ type: 'due', id: task.id, due: choice.slice(4) || null })
     else if (choice.startsWith('move:')) void taskAct({ type: 'move', id: task.id, group: choice.slice(5), before: null })
@@ -624,6 +627,7 @@ function TaskRow({ task, state, today, settling, onFinish }: TaskRowProps) {
           <span className="task-words">{task.text}</span>
         </span>
       )}
+      {!editing && !picking && <TaskTimer task={task} />}
       {picking && !editing && <DueField task={task} onClose={() => setPicking(false)} />}
       {task.due !== null && !editing && !picking && (
         <button type="button" className="task-due" data-due={task.done ? undefined : dueState(task.due, today)} title={task.due} onClick={() => setPicking(true)}>

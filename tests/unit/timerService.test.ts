@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TimerService } from '../../src/main/timer'
+import { TaskService } from '../../src/main/tasks'
 import type { TimerAlarm, TimerState } from '../../src/shared/timer'
 
 describe('the timers of the main process', () => {
@@ -72,6 +73,89 @@ describe('the timers of the main process', () => {
     service.act({ type: 'prefs', prefs: { focusMinutes: 1 } })
     expect(alarms).toEqual([{ kind: 'pomodoro', at: now - 30_000, finished: 'focus', next: 'short', started: false }])
     expect(service.get().pomodoro.phase).toBe('short')
+    service.dispose()
+  })
+
+  it('restores the same active link once and detaches on completion in any window', async () => {
+    const tasks = [{ id: 'a', done: false, doneAt: null as number | null }]
+    const changes: TimerState[] = []
+    const open = () => new TimerService(path.join(folder, 'timer.json'), {
+      tasks: () => tasks,
+      changed: (state) => changes.push(state),
+      alarm: vi.fn(),
+      now: () => now
+    })
+    const first = open()
+    await first.load()
+    first.act({ type: 'link-task', timer: 'stopwatch', id: 'a' })
+    first.act({ type: 'start', timer: 'stopwatch' })
+    now += 1100
+    first.act({ type: 'lap' })
+    await first.flush()
+    first.dispose()
+    now += 2100
+    const second = open()
+    await second.load()
+    expect(second.get().taskTime.totals.a).toBe(3200)
+    now += 1600
+    tasks[0].done = true
+    tasks[0].doneAt = now
+    second.syncTasks()
+    expect(changes.at(-1)?.taskTime).toEqual({ links: {}, through: now, totals: { a: 4800 } })
+    now += 1000
+    second.act({ type: 'link-task', timer: 'stopwatch', id: 'a' })
+    expect(second.get().taskTime.links).toEqual({})
+    second.act({ type: 'pause', timer: 'stopwatch' })
+    expect(second.get().taskTime.totals.a).toBe(4800)
+    tasks.pop()
+    second.syncTasks()
+    expect(second.get().taskTime.totals).toEqual({})
+    await second.flush()
+    second.dispose()
+  })
+
+  it('recovers a completion saved before the timer write, without counting the time away', async () => {
+    const file = path.join(folder, 'timer.json')
+    writeFileSync(file, JSON.stringify({
+      stopwatch: { run: { since: now - 10000, banked: 0 } },
+      taskTime: { links: { stopwatch: 'a' }, through: now - 10000, totals: { a: 500 } }
+    }))
+    const service = new TimerService(file, {
+      tasks: () => [{ id: 'a', done: true, doneAt: now - 7000 }],
+      changed: vi.fn(),
+      alarm: vi.fn(),
+      now: () => now
+    })
+    await service.load()
+    expect(service.get().taskTime.totals).toEqual({ a: 3500 })
+    expect(service.get().taskTime.links).toEqual({})
+    await service.flush()
+    expect(JSON.parse(readFileSync(file, 'utf8')).taskTime.totals).toEqual({ a: 3500 })
+    service.dispose()
+  })
+
+  it('does not erase saved time if the task file could not be read', async () => {
+    const file = path.join(folder, 'timer.json')
+    const taskFile = path.join(folder, 'tasks.json')
+    writeFileSync(taskFile, '{')
+    writeFileSync(file, JSON.stringify({ taskTime: { links: { stopwatch: 'a' }, through: now, totals: { a: 500 } } }))
+    const tasks = new TaskService(taskFile, vi.fn())
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await tasks.load()
+    } finally {
+      log.mockRestore()
+    }
+    const service = new TimerService(file, {
+      tasks: () => tasks.forTimers(),
+      changed: vi.fn(),
+      alarm: vi.fn(),
+      now: () => now
+    })
+    await service.load()
+    await service.flush()
+    expect(JSON.parse(readFileSync(file, 'utf8')).taskTime.totals).toEqual({ a: 500 })
+    expect(service.get().taskTime.links).toEqual({ stopwatch: 'a' })
     service.dispose()
   })
 

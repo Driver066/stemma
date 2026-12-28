@@ -35,6 +35,7 @@ import { RingParticles } from '../timer/RingParticles'
 import { useMotion } from '../motion'
 import { useSettings } from '../settings'
 import { TimerGarden } from './TimerGarden'
+import { TimerTaskPicker } from './TaskTime'
 
 /**
  * The timer panel: a stopwatch, a countdown and a pomodoro timer, one page
@@ -118,6 +119,7 @@ export function TimerPanel({ active }: TimerPanelProps) {
           )
         })}
       </div>
+      <TimerTaskPicker state={state} kind={kind} />
       {kind === 'stopwatch' && <Stopwatch state={state} active={active} />}
       {kind === 'countdown' && <Countdown state={state} active={active} />}
       {kind === 'pomodoro' && <Pomodoro state={state} active={active} />}

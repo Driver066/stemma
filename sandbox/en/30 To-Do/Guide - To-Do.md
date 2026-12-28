@@ -25,6 +25,10 @@ Click **ⓘ** beside To-Do to see how to enter a group and a date and to check y
 8. Settings > General > To-do list turns the key off or sets another.
 9. When done, delete these tasks and groups (right-click a group for Remove Group, a task for Delete).
 
+### Try tracking time
+
+Add a task named “Check units”. Click its small clock and choose Link Stopwatch. With an idle stopwatch, time a few seconds, pause and reset. Look at the total in To-Do. Link Countdown to the same task and reset it partway through to see the total grow. Delete the practice task afterwards.
+
 See the To-Do list chapter of the manual (F1) for more.
 
 When done, open [[Exercises - To-Do]]: each exercise checks itself.

@@ -11,6 +11,7 @@ import type { TaskState } from '../shared/tasks'
 export class TaskService {
   private state: TaskState = normalizeTaskState(null)
   private writing: Promise<void> = Promise.resolve()
+  private readable = false
 
   constructor(
     private readonly file: string,
@@ -20,10 +21,18 @@ export class TaskService {
 
   async load(): Promise<void> {
     try {
-      this.state = normalizeTaskState(JSON.parse(await fs.readFile(this.file, 'utf8')))
+      const raw = JSON.parse(await fs.readFile(this.file, 'utf8'))
+      this.state = normalizeTaskState(raw)
+      this.readable = Array.isArray(raw?.tasks)
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') console.error('Could not read the to-do list:', error)
+      this.readable = (error as NodeJS.ErrnoException).code === 'ENOENT'
+      if (!this.readable) console.error('Could not read the to-do list:', error)
     }
+  }
+
+  /** An unreadable file is not evidence that all tasks (and their recorded time) were deleted. */
+  forTimers(): TaskState['tasks'] | null {
+    return this.readable ? this.state.tasks : null
   }
 
   get(): TaskState {

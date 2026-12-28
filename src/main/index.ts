@@ -598,7 +598,8 @@ const shownNotifications = new Set<Notification>()
 function timerService(): TimerService {
   timers ??= new TimerService(path.join(app.getPath('userData'), 'timer.json'), {
     changed: (state) => sendToAll(IPC.timerChanged, state),
-    alarm: timerAlarm
+    alarm: timerAlarm,
+    tasks: () => taskService().forTimers()
   })
   return timers
 }
@@ -641,7 +642,10 @@ let tasks: TaskService | null = null
 
 /** The to-do list, which every window shares. */
 function taskService(): TaskService {
-  tasks ??= new TaskService(path.join(app.getPath('userData'), 'tasks.json'), (state) => sendToAll(IPC.tasksChanged, state))
+  tasks ??= new TaskService(path.join(app.getPath('userData'), 'tasks.json'), (state) => {
+    timers?.syncTasks()
+    sendToAll(IPC.tasksChanged, state)
+  })
   return tasks
 }
 
@@ -2649,7 +2653,7 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
       state.recoveryEnded = true
       state.holdClose?.()
       // Closing the last window can quit the app while a timer action is still being saved.
-      void Promise.all([endRecovery(state), timers?.flush()]).then(() => {
+      void Promise.all([endRecovery(state), timers?.flush(), tasks?.flush()]).then(() => {
         if (window.isDestroyed()) return
         finish()
       })
@@ -2873,8 +2877,8 @@ void app.whenReady().then(async () => {
   const folders = await startFolders()
   started = true
   serveFiles()
-  await timerService().load()
   await taskService().load()
+  await timerService().load()
   registerQuickCapture()
   registerIpc()
   setUpBrowser({ window: () => frontWindow()?.window ?? null, settings: () => settings, t: () => t })
