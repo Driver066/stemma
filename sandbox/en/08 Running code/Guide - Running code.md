@@ -94,3 +94,7 @@ Select both statements inside main in [[Steps.java]]. Choose **Run Line or Selec
 ## Reading previous output
 
 For a Python file, expand **Run code** on the welcome page and check the Python entry. Run [[greet.py]] and then edit the greeting. **Code changed · Previous output** stays visible after saving. Choose **Run again** to try the new greeting.
+
+### Try two Python folders
+
+Create a script in each of two subfolders. Send the line `import os; print(os.getcwd())` from each script to Python. Compare the directories and switch back to the first script. For a one-time comparison use **Python > Send Selection or Line to Another Python Prompt…** and choose the other folder.

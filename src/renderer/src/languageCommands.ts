@@ -246,30 +246,30 @@ async function waitFor(check: () => boolean, ms: number): Promise<boolean> {
   return check()
 }
 
-const atPythonPrompt = (id: number): boolean => /^(>>>|\.\.\.)/.test(cursorLine(id).trim())
-
-/**
- * Shows the terminal with a Python prompt, starting Python if needed.
- * Resolves to its id, or null if no Python prompt came up.
- */
-async function pythonPrompt(root: string, path: string, pythonPath: string): Promise<number | null> {
-  // Keep other interpreters' prompts open, with their variables, for switching back.
-  const tab = getTerminals().tabs.find(
+/** Each assignment starts in its own folder, even with a shared interpreter. */
+async function pythonPrompt(root: string, path: string, pythonPath: string, choose: boolean): Promise<number | null> {
+  const folder = parentDir(path)
+  const tabs = getTerminals().tabs.filter(
     (tab) => tab.exitCode === null && tab.repl?.root === root && tab.repl.pythonPath === pythonPath
   )
-  const id = tab ? tab.id : await newTerminal(parentDir(path), { root, pythonPath })
-  if (id === null) return null
-  if (tab) {
-    selectTerminal(id)
-    showPanel('terminal')
-    // Python may have been left with exit(), which leaves the shell.
-    if (atPythonPrompt(id)) return id
+  let tab = tabs.find((candidate) => candidate.repl?.folder === folder)
+  if (choose) {
+    if (!tabs.length) {
+      notices.publish(t('langMenu.python.noSession'))
+      return null
+    }
+    const choice = await window.stemma.showContextMenu(tabs.map(({ id, repl }) => ({
+      id: String(id), label: repl?.folder || '.', checked: id === tab?.id
+    })))
+    tab = tabs.find((candidate) => String(candidate.id) === choice)
+    if (!tab || !terminalAlive(tab.id)) return null
   }
-  typeInto(id, `${python(pythonPath)}\r`)
-  // Code sent anywhere else than to Python would go to the shell.
-  if (await waitFor(() => atPythonPrompt(id), 8000)) return id
-  notices.publish(t('langMenu.python.noPrompt'))
-  return null
+  if (tab) {
+    selectTerminal(tab.id)
+    showPanel('terminal')
+    return tab.id
+  }
+  return newTerminal(folder, { root, pythonPath, folder })
 }
 
 /** A dedicated PTY never falls back to a system shell after /exit. */
@@ -359,7 +359,7 @@ function nativeConsole(root: string | null, path: string, action: string, code?:
 }
 
 /** Sends the selected code, or the line at the cursor, to the language prompt. */
-async function runSelection(root: string | null, path: string): Promise<void> {
+async function runSelection(root: string | null, path: string, choose = false): Promise<void> {
   let code = ''
   editDocument(path, (state) => {
     const { from, to } = state.selection.main
@@ -372,16 +372,23 @@ async function runSelection(root: string | null, path: string): Promise<void> {
   const lines = code.split('\n')
   const indent = Math.min(...lines.filter((line) => line.trim()).map((line) => /^[ \t]*/.exec(line)?.[0].length ?? 0))
   const selected = lines.map((line) => line.slice(Number.isFinite(indent) ? indent : 0)).join('\n').replace(/\s+$/, '')
-  await openPythonPrompt(root, path, selected)
+  await openPythonPrompt(root, path, selected, choose)
 }
 
 /** Queue prompt requests in order, keeping the interpreter selected at the time of each command. */
-async function openPythonPrompt(root: string | null, path: string, code?: string): Promise<void> {
+async function openPythonPrompt(root: string | null, path: string, code?: string, choose = false): Promise<void> {
   if (!root || code === '') return
   const pythonPath = getSettings().pythonPath.trim()
   const send = pythonQueue.then(async () => {
-    const id = await pythonPrompt(root, path, pythonPath)
-    if (id !== null && code !== undefined) sendToPython(id, code)
+    const id = await pythonPrompt(root, path, pythonPath, choose)
+    if (id === null || code === undefined) return
+    const ready = (): boolean => {
+      const buffer = getTerminals().tabs.find((tab) => tab.id === id)?.terminal.buffer.active
+      return buffer?.cursorX === 4 && /^>>> ?$/.test(cursorLine(id))
+    }
+    await waitFor(() => ready() || !terminalAlive(id) || /^(?:\.\.\.|>>> \S)/.test(cursorLine(id)), 8000)
+    if (!terminalAlive(id) || !ready()) return notices.publish(t('langMenu.python.busy'))
+    sendToPython(id, code)
   })
   pythonQueue = send.catch(() => undefined)
   await send
@@ -810,6 +817,9 @@ async function run(command: string, target: CommandTarget): Promise<void> {
       return
     case 'pytest':
       await runInTerminal(target, path, `${python()} -m pytest ${quote(baseName(path))}`)
+      return
+    case 'python-choose-session':
+      if (language === 'python') await runSelection(target.root, path, true)
       return
     case 'run-selection':
       await runSelection(target.root, path)

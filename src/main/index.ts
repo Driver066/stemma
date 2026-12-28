@@ -25,7 +25,7 @@ import { baseName } from '../shared/paths'
 import { DEFAULT_SETTINGS, FOCUS_UNITS, nextFocusUnit } from '../shared/settings'
 import type { Settings } from '../shared/settings'
 import { lookColors, themesByLook } from '../shared/colorThemes'
-import { environment, findTools, sendInput, startRun, stopAllRuns, stopRun, stopRunsIn, stopRunsOf } from './runner'
+import { environment, findTool, findTools, sendInput, startRun, stopAllRuns, stopRun, stopRunsIn, stopRunsOf } from './runner'
 import { loadSamples, parseSampleRequest, sampleSource, saveSamples } from './sampleStore'
 import { runSamples } from './sampleRunner'
 import { AppStateStore, folderKey, withoutRecent, withRecent } from './appState'
@@ -1464,12 +1464,22 @@ function registerIpc(): void {
     if (root === null) throw new Error('No folder is open.')
     const cwd =
       typeof dir === 'string' && dir !== ''
-        ? await localized(() => resolveInside(root, dir)).catch(() => root)
+        ? await localized(() => resolveInside(root, dir)).catch((error) => {
+            if (mode && typeof mode === 'object' && 'pythonPath' in mode) throw error
+            return root
+          })
         : root
     const jdk = mode === 'jshell' ? (await findJdk(settings.javaHome, await environment())).path : null
     if (mode === 'jshell' && !jdk) throw new Error(t('java.missing'))
     let prompt
-    if (mode !== undefined && mode !== 'jshell') {
+    let python: string | undefined
+    if (mode && typeof mode === 'object' && 'pythonPath' in mode) {
+      const request = mode as Partial<import('../shared/terminal').PythonPrompt>
+      const selected = settings.pythonPath.trim()
+      if (request.root !== root || request.folder !== dir || request.pythonPath !== selected) throw new Error(t('langMenu.python.noPrompt'))
+      python = (await findTool('python', selected)).path ?? undefined
+      if (!python) throw new Error(t('langMenu.python.noPrompt'))
+    } else if (mode !== undefined && mode !== 'jshell') {
       const request = mode as Partial<import('../shared/terminal').NativeConsole> | null
       const runtime = await nativeRuntime(settings, await environment())
       if (!runtime || request?.root !== root || (request.language !== 'c' && request.language !== 'cpp')) {
@@ -1488,6 +1498,7 @@ function registerIpc(): void {
     return createTerminal({
       ...tools,
       console: prompt,
+      python,
       jshell: jdk ? { jdk, classpath: settings.javaClasspath.trim() } : undefined,
       cwd,
       cols: typeof cols === 'number' ? cols : 80,

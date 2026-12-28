@@ -299,6 +299,7 @@ function pythonMenu({ t, locale, settings, pythons, platform }: MenuInput): Menu
     item('lang:run-command', t('langMenu.runWithCommand')),
     item('lang:python-interactive', t('langMenu.python.interactive')),
     item('lang:run-selection', t('langMenu.python.runSelection')),
+    item('lang:python-choose-session', t('langMenu.python.chooseSession')),
     item('lang:pytest', t('langMenu.python.pytest')),
     shownItem('check', t(labels.check), 'check', platform),
     shownItem('stop-run', t('langMenu.stop'), 'stop-run', platform),

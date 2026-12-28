@@ -300,3 +300,27 @@ test('the LaTeX bar is arranged on its own', async () => {
   await expect(settings.locator('.format-bar-settings-top')).toBeInViewport()
   await expect(settings.getByRole('searchbox')).toHaveValue('')
 })
+
+test('keeps Python selections in their script folder unless another prompt is chosen', async () => {
+  test.setTimeout(60000)
+  const rows = page.locator('.output-panel .xterm-rows')
+  for (const folder of ['first', 'second']) {
+    await fs.mkdir(path.join(workspace, folder))
+    await fs.writeFile(path.join(workspace, folder, 'data.txt'), folder)
+    await fs.writeFile(path.join(workspace, folder, folder + '.py'),
+      'saved = open("data.txt").read(); print("from", saved)\nprint("reused", saved)\n')
+    await treeItem(folder).click()
+    await treeItem(folder + '.py').click()
+    await editor(folder + '/' + folder + '.py').locator('.cm-line').first().click({ position: { x: 3, y: 5 } })
+    await page.mouse.move(0, 0)
+    await menu('lang:run-selection')
+    await expect(rows).toContainText('from ' + folder, { timeout: 15000 })
+  }
+  await editor('second/second.py').locator('.cm-line').nth(1).click({ position: { x: 3, y: 5 } })
+  await chooseFromNextMenu('first')
+  await menu('lang:python-choose-session')
+  await expect(rows).toContainText('reused first')
+  await menu('lang:run-selection')
+  await expect(rows).toContainText('reused second')
+  await expect(page.locator('.terminal-tab')).toHaveCount(2)
+})

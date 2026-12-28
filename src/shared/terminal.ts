@@ -5,7 +5,13 @@ export interface NativeConsole {
   python: string
 }
 
-export type TerminalMode = 'jshell' | NativeConsole
+export interface PythonPrompt {
+  root: string
+  pythonPath: string
+  folder: string
+}
+
+export type TerminalMode = 'jshell' | NativeConsole | PythonPrompt
 
 /** What a terminal sends the page: what the shell printed, or that it ended. */
 export type TerminalEvent =
