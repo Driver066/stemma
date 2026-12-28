@@ -79,6 +79,11 @@ test('installs the Python documentation from a zip, finds a name and shows its p
   await python.getByRole('button', { name: 'From a zip file…' }).click()
   await expect(python).toContainText('Version 3.12.7', { timeout: 15000 })
 
+  const versions = await page.evaluate(async () => Promise.all(Array.from({ length: 3 }, async () =>
+    (await window.stemma.docs.list()).find((source) => source.id === 'python')?.installed?.version
+  )))
+  expect(versions).toEqual(['3.12.7', '3.12.7', '3.12.7'])
+
   await search().fill('sqrt')
   const hit = docs().getByRole('option').first()
   await expect(hit).toContainText('math.sqrt')

@@ -1,10 +1,20 @@
 `.ipynb` files open as cells that run in a Jupyter kernel or JShell, and are saved as Jupyter writes them.
 
-> [!warning] Python notebooks need ipykernel
-> By default the kernel uses the Python selected under Settings > Run, which needs `ipykernel` and `jupyter_client`. The plotting cell uses `matplotlib` and `numpy`, and the table cell uses `pandas`. The first cell checks which libraries you have. Skip any cells that need a missing library.
+## Try Markdown without a kernel
+
+Open [[sample.ipynb]] and double-click the text in the first cell. Select “Lab results” and press Cmd/Ctrl+B. Click the inline formula and change one digit. Press Esc, then Enter and Cmd/Ctrl+Z. Is the text still bold after the formula returns to its original form? Cmd/Ctrl+F only searches this cell.
+
+Under Free fall, work out the distance in the second row. Click the question mark in the table to enter your result, then tick “Checked the distance”. Expand “Check your answer” to see the value and diagram. The equation reference in the next cell takes you back to the first equation. Change gravity only in the cell containing the plot. Which parts change?
+
+In a Markdown cell, type `[[` to choose a note or insert a formula from the library. Try pasting a screenshot, saving and reopening. The picture and the text stay together in the same cell.
+
+## Run code
+
+> [!warning] Running Python code requires ipykernel
+> By default the kernel uses the Python selected under Settings > Run, which needs `ipykernel` and `jupyter_client`. The Python code that plots sine and cosine uses `matplotlib` and `numpy`. The code that creates a DataFrame uses `pandas`. The first code cell checks which libraries you have. Skip any cells that need a missing library.
 
 > [!example] Try it
-> 1. Open `sample.ipynb` and run it cell by cell with Shift+Enter. The first cell lists common libraries with a green ✓ or a red ✗.
+> 1. Open `sample.ipynb` and run it cell by cell with Shift+Enter. The first code cell lists common libraries with a green ✓ or a red ✗.
 > 2. A cell that calls `input()` shows a field below it to type in.
 > 3. The "Colors and progress bars" cell: the colors a program prints are shown, and the progress bar goes from 0% to 100% in place.
 > 4. The plotting cell would show Chinese in its labels too, instead of boxes; try `plt.title("三角函数")`.

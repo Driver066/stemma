@@ -61,7 +61,7 @@ export type CheckKind = ExerciseCheck['kind']
 // Link, preview and file drop exercises name the file as well as the action.
 export const LINK_EVENTS = ['link:here', 'link:tab', 'link:backlink', 'tab:preview', 'links:preview', 'tree:preview', 'tree:tab', 'tree:split'] as const
 /** Like a link, these events identify the file that the exercise names. */
-export const RUN_EVENTS = ['run:success', 'run:with-input', 'run:location', 'run:changed', 'samples:passed'] as const
+export const RUN_EVENTS = ['run:success', 'run:with-input', 'run:location', 'run:changed', 'run:jshell', 'samples:passed'] as const
 
 /** The events the app tells the exercises about, for `event` checks. */
 export const EXERCISE_EVENTS: readonly string[] = [
@@ -151,7 +151,10 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'timer:countdown',
   'timer:pomodoro',
   'timer:lap',
+  'timer:status-pause',
+  'timer:status-resume',
   'timer:countdown-end',
+  'timer:task',
   /**
    * In the to-do list: a task added, ticked off, given a day, moved; a group
    * made; a group picked from those a `#word` offers; a task jotted down

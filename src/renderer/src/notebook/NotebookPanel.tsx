@@ -1,5 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronDown, FastForward, Play, Plus, RotateCw, Square, X } from 'lucide-react'
 import { SaveConflict, SaveIssue } from '../components/SaveIssue'
+import { FormatBar } from '../components/FormatBar'
+import { applyFormatById } from '../editor/formatting'
 import { EditorView } from '@codemirror/view'
 import { recordCommand, recordKey } from '../exercises/facts'
 import type { IDockviewPanelProps } from 'dockview-react'
@@ -27,7 +29,7 @@ import type { NotebookAction } from '../../../shared/languageMenu'
 import { exportScript } from './export'
 import { showCellMenu } from '../editor/contextMenu'
 import { baseName } from '../../../shared/paths'
-import { registerDocument, updateStatus } from '../editor/registry'
+import { noteFocus, registerDocument, updateStatus } from '../editor/registry'
 import type { OpenDocument, RevealTarget } from '../editor/registry'
 import { DocumentSaver } from '../editor/saver'
 import type { SaveState } from '../editor/saver'
@@ -40,7 +42,10 @@ import { CellEditor } from './CellEditor'
 import { PrintExpression } from './PrintExpression'
 import { bindNotebook } from './commands'
 import type { CellKeys } from './CellEditor'
-import { drawStructures, renderMarkdown } from './markdown'
+import { notebookAttachments } from './attachments'
+import { MarkdownHistory } from './markdownHistory'
+import { useNotebookScience } from './markdownScience'
+import { followCellLink, MarkdownPreview, sourcePosition } from './MarkdownPreview'
 import { Outputs } from './outputs'
 import { beginExecution, freshMetadata, markPreviousKernel, outputWarnings, previousKernel, savedRuns } from './outputStatus'
 import type { CellRun } from './outputStatus'
@@ -177,6 +182,11 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const [editing, setEditing] = useState<string | null>(null)
   // Markdown cells being edited instead of shown.
   const [unrendered, setUnrendered] = useState<ReadonlySet<string>>(new Set())
+  const markdownHistory = useMemo(() => new MarkdownHistory(), [generation])
+  const markdownRevisions = useMemo(() => new Map<string, number>(), [generation])
+  const pending = useRef<{ id: string; position: number } | null>(null)
+  const editingRef = useRef(editing)
+  editingRef.current = editing
   const [running, setRunning] = useState<Readonly<Record<string, RunState>>>({})
   const [timing] = useState(() => new NotebookTiming())
   const [kernelState, setKernelState] = useState<KernelState | 'off'>('off')
@@ -264,8 +274,28 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     [changeCells]
   )
 
+  const science = useNotebookScience(cellsRef.current, views, (id, line) => {
+    const cell = cellsRef.current.findIndex((item) => item.id === id)
+    if (cell !== -1) revealRef.current({ cell, line })
+  })
+  // An open cell keeps its own attachment cache when a different cell opens or closes.
+  const extensions = useMemo(() => new Map<string, ReturnType<typeof notebookAttachments>>(), [generation])
+  const markdownExtensions = (id: string): ReturnType<typeof notebookAttachments> => {
+    if (!extensions.has(id)) {
+      extensions.set(id, [
+        science.editor(id),
+        notebookAttachments(
+          () => cellsRef.current.find((cell) => cell.id === id)?.rest.attachments,
+          (attachments) => changeCell(id, (cell) => ({ ...cell, rest: { ...cell.rest, attachments } }), false)
+        )
+      ])
+    }
+    return extensions.get(id)!
+  }
+
   /** Shows a notebook read from disk. */
   const show = (notebook: Notebook): void => {
+    pending.current = null
     resetInsertions()
     deleted.current = []
     lastRuns.current = savedRuns(notebook.cells)
@@ -331,6 +361,18 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           reveal: (target) => revealRef.current(target),
           runRequest: () => null,
           edit: () => undefined,
+          editMarkdownCell: (change) => {
+            const id = editingRef.current
+            if (!id || selectedRef.current !== id || cellsRef.current.find((cell) => cell.id === id)?.cell_type !== 'markdown') return false
+            const view = views.get(id)
+            if (!view || view.state.readOnly) return false
+            const spec = change(view.state)
+            if (spec) {
+              view.dispatch(spec)
+              view.focus()
+            }
+            return true
+          },
           view: () => views.get(selectedRef.current ?? ''),
           text: () => serializeNotebook(current()),
           setText: (text) => {
@@ -673,12 +715,13 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
 
   // -------------------------------------------------------------- Cells
 
-  const focusCell = (id: string, edit: boolean, at: 'start' | 'end' | 'keep' = 'keep'): void => {
+  const focusCell = (id: string, edit: boolean, at: 'start' | 'end' | 'keep' | number = 'keep'): void => {
     // A later request, such as Escape right after a new cell, wins over one still waiting for its cell.
     const request = ++focusRequest.current
     const current = (): boolean => request === focusRequest.current
     setSelected(id)
     const cell = cellsRef.current.find((value) => value.id === id)
+    pending.current = null
     if (!edit) {
       setEditing(null)
       // At once when the cell is there, so that the next key reaches it; a new cell after the next render.
@@ -693,7 +736,12 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         })
       return
     }
-    if (cell?.cell_type === 'markdown') setUnrendered((set) => (set.has(id) ? set : new Set(set).add(id)))
+    if (cell?.cell_type === 'markdown') {
+      if (!views.has(id) && at !== 'keep') {
+        pending.current = { id, position: typeof at === 'number' ? at : at === 'end' ? cell.source.length : 0 }
+      }
+      setUnrendered((set) => (set.has(id) ? set : new Set(set).add(id)))
+    }
     setEditing(id)
     // The editor of a Markdown cell may only appear with the next render.
     const focus = (tries: number): void => {
@@ -706,7 +754,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       // A new editor that took the keyboard itself may have keys typed into it already.
       if (view.hasFocus) return
       if (at !== 'keep') {
-        const position = at === 'start' ? 0 : view.state.doc.length
+        const position = typeof at === 'number' ? at : at === 'start' ? 0 : view.state.doc.length
         view.dispatch({ selection: { anchor: position } })
       }
       view.focus()
@@ -845,6 +893,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     if (!cell || cell.cell_type === type) return
     resetInsertions()
     lastRuns.current.delete(id)
+    markdownHistory.forget(id)
     changeCell(id, (value) => ({
       ...value,
       cell_type: type,
@@ -876,8 +925,16 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     return ids.slice(index)
   }
 
-  /** Puts `text` in a cell, through its editor when it has one so that the editor keeps it. */
+  /** Replace a cell's source when splitting or joining cells. */
   const setSource = (id: string, text: string): void => {
+    markdownHistory.forget(id)
+    // A split or merge redistributes pictures across cells. Start fresh so
+    // a text undo cannot restore a former cell's attachments into the new one.
+    if (cellsRef.current.find((cell) => cell.id === id)?.cell_type === 'markdown') {
+      markdownRevisions.set(id, (markdownRevisions.get(id) ?? 0) + 1)
+      changeCell(id, (cell) => ({ ...cell, source: text }))
+      return
+    }
     const view = views.get(id)
     if (view && view.state.doc.toString() !== text) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } })
     changeCell(id, (cell) => ({ ...cell, source: text }))
@@ -908,13 +965,20 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       return attachments ? { ...rest, attachments } : rest
     }
     const added = parts.slice(1).map((part) => {
-      const fresh = { ...newCell(cell.cell_type, part, taken), rest: cell.cell_type === 'markdown' ? withPictures(part) : {} }
+      const fresh = newCell(cell.cell_type, part, taken)
+      if (cell.cell_type === 'markdown') fresh.rest = withPictures(part)
+      else {
+        const attachments = attachmentsFor(part, cell)
+        if (attachments) fresh.rest.attachments = attachments
+      }
       taken.add(fresh.id)
       return fresh
     })
     resetInsertions()
+    if (cell.rest.attachments) {
+      changeCell(id, (value) => ({ ...value, rest: withPictures(parts[0]) }), false)
+    }
     setSource(id, parts[0])
-    if (cell.cell_type === 'markdown' && cell.rest.attachments) changeCell(id, (value) => ({ ...value, rest: withPictures(parts[0]) }))
     clearCellOutputs(id)
     changeCells((list) => {
       const index = list.findIndex((value) => value.id === id)
@@ -933,8 +997,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     const { source: lowerSource, attachments } = mergedAttachments(upper, lower)
     const text = [upper.source, lowerSource].filter((part) => part.trim()).join('\n\n')
     resetInsertions()
+    if (attachments) changeCell(upper.id, (cell) => ({ ...cell, rest: { ...cell.rest, attachments } }), false)
     setSource(upper.id, text)
-    if (attachments) changeCell(upper.id, (cell) => ({ ...cell, rest: { ...cell.rest, attachments } }))
     clearCellOutputs(upper.id)
     changeCells((list) => list.filter((value) => value.id !== lower.id))
     focusCell(upper.id, false)
@@ -1076,7 +1140,11 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     if (key === 'Enter' && event.shiftKey) keysFor(selected).run('next')
     else if (key === 'Enter' && mod) keysFor(selected).run('stay')
     else if (key === 'Enter' && event.altKey) keysFor(selected).run('insert')
-    else if (key === 'Enter') focusCell(selected, true, 'end')
+    else if (key === 'Enter') {
+      const cell = cellsRef.current[index]
+      const resume = cell?.cell_type === 'markdown' && markdownHistory.get(selected, cell.source)
+      focusCell(selected, true, resume ? 'keep' : 'end')
+    }
     else if ((key === 'ArrowUp' || key === 'k') && !mod) {
       if (index > 0) focusCell(cellsRef.current[index - 1].id, false)
     } else if ((key === 'ArrowDown' || key === 'j') && !mod) {
@@ -1098,16 +1166,53 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     if (handled) event.preventDefault()
   }
 
-  /** Links in cells and outputs open in the browser, not in the window. */
+  /** Local navigation and writes are confined to the authored Markdown body. */
   const onClick = (event: MouseEvent<HTMLDivElement>): void => {
-    const link = (event.target as HTMLElement).closest('a[href]')
-    if (!link) return
-    event.preventDefault()
-    const href = link.getAttribute('href') ?? ''
-    if (/^https?:\/\//i.test(href)) window.open(href)
+    const target = event.target as Element
+    const body = target.closest('.nb-body > .nb-markdown')
+    const link = target.closest<HTMLAnchorElement>('a[href]')
+    if (link) {
+      event.preventDefault()
+      if (event.button !== 0 && event.button !== 1) return
+      const href = link.getAttribute('href') ?? ''
+      if (/^https?:\/\//i.test(href)) window.open(href)
+      else if (body) followCellLink(event, link, currentPath())
+      return
+    }
+    if (!body || event.button !== 0) return
+    const label = target.closest<HTMLElement>('[data-equation-label]')?.dataset.equationLabel
+    if (label) {
+      science.follow(label)
+      return
+    }
+    const id = body.closest<HTMLElement>('.nb-cell')?.dataset.cell
+    const cell = cellsRef.current.find((item) => item.id === id)
+    if (!cell || cell.cell_type !== 'markdown') return
+    if (target instanceof HTMLInputElement && target.dataset.taskLine) {
+      const number = Number(target.dataset.taskLine)
+      const source = markdownHistory.toggle(cell.id, cell.source, number)
+      if (source === null) {
+        event.preventDefault()
+        return
+      }
+      undone.current = []
+      changeCell(cell.id, (item) => ({ ...item, source }))
+      // The refreshed checkbox replaces the old DOM node. Keep keyboard focus on it.
+      requestAnimationFrame(() => body.querySelector<HTMLInputElement>(`[data-task-line="${number}"]`)?.focus({ preventScroll: true }))
+    } else if (target.closest('td, th') && !window.getSelection()?.toString()) {
+      focusCell(cell.id, true, sourcePosition(cell.source, event) ?? 'keep')
+    }
   }
 
-  const { focusMode, focusUnit, typewriterScroll } = useSettings()
+  const onDoubleClick = (event: MouseEvent<HTMLDivElement>): void => {
+    const target = event.target as Element
+    if (!target.closest('.nb-body > .nb-markdown') || target.closest('a, button, summary, input')) return
+    const id = target.closest<HTMLElement>('.nb-cell')?.dataset.cell
+    const cell = cellsRef.current.find((item) => item.id === id)
+    if (cell?.cell_type === 'markdown') focusCell(cell.id, true, sourcePosition(cell.source, event) ?? 'keep')
+  }
+
+  const { focusMode, focusUnit, typewriterScroll, formatBar } = useSettings()
   const bySection = focusMode && focusUnit === 'section'
   // The text in cellsRef also includes edits made while focus mode was off.
   const headings = useMemo(() => bySection ? notebookOutline(cellsRef.current, false) : [], [bySection, cells])
@@ -1122,16 +1227,6 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   }
 
   const warnings = useMemo(() => outputWarnings(cells, lastRuns.current), [cells])
-  const markdownHtml = useMemo(() => {
-    const html = new Map<string, string>()
-    // From the cells as they are now: typing in a cell does not draw the notebook again.
-    for (const cell of cellsRef.current) {
-      if (cell.cell_type === 'markdown' && !unrendered.has(cell.id)) html.set(cell.id, renderMarkdown(cell.source, currentPath(), cell.rest.attachments ?? {}))
-    }
-    return html
-    // The path only matters for pictures, which follow the next change of a cell.
-  }, [cells, unrendered])
-
   const language = notebookLanguage(notebookRef.current)
   const kernelLabel =
     kernelInfo?.display ??
@@ -1187,7 +1282,16 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   }, [api])
 
   return (
-    <div className="notebook-panel editor-panel" data-path={path} data-save-state={saveState} data-kernel={kernelState} data-language={language}>
+    <div
+      className="notebook-panel editor-panel"
+      onFocusCapture={() => {
+        if (documentRef.current) noteFocus(documentRef.current)
+      }}
+      data-path={path}
+      data-save-state={saveState}
+      data-kernel={kernelState}
+      data-language={language}
+    >
       <div className="nb-toolbar" role="toolbar" aria-label={t('notebook.toolbar')}>
         <button type="button" onClick={() => runCells(cellsRef.current.map((cell) => cell.id), 'all')} title={t('notebook.runAll')}>
           <FastForward size={16} className="icon-filled" aria-hidden="true" /> <span>{t('notebook.runAll')}</span>
@@ -1254,173 +1358,195 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         </div>
       )}
       {load.kind === 'ready' && (
-        <div
-          className="nb-cells"
-          data-typewriter={(focusMode && typewriterScroll) || undefined}
-          ref={container}
-          tabIndex={-1}
-          onKeyDown={onKeyDown}
-          onClick={onClick}
-        >
-          {cells.map((cell, index) => {
-            const state = running[cell.id]
-            const lastRun = lastRuns.current.get(cell.id)
-            const warning = state !== 'running' && warnings.get(cell.id)
-            const warningAction = warning && !cell.source.trim() ? 'clear-cell' : warning === 'edited' || warning === 'kernel' ? 'run' : 'run-to-here'
-            const rendered = cell.cell_type === 'markdown' && !unrendered.has(cell.id)
-            const dim = section ? index < section.first || index > section.last : focusedIndex >= 0 && index !== focusedIndex
-            return (
-              <div
-                key={`${generation}:${cell.id}`}
-                className="nb-cell"
-                data-cell={cell.id}
-                data-type={cell.cell_type}
-                data-selected={selected === cell.id || undefined}
-                data-editing={editing === cell.id || undefined}
-                data-focus-dim={dim || undefined}
-                data-run={state}
-                tabIndex={-1}
-                onMouseDown={() => setSelected(cell.id)}
-                onContextMenu={(event) => {
-                  if (event.defaultPrevented || (event.target as Element).closest('input, textarea, .nb-output')) return
-                  event.preventDefault()
-                  setSelected(cell.id)
-                  const view = (event.target as Element).closest('.cm-editor') ? views.get(cell.id) : undefined
-                  showCellMenu(view, cell.cell_type, index, cells.length, (action) => {
-                    if (!cellsRef.current.some((item) => item.id === cell.id)) return
-                    recordCommand('lang:nb:' + action, currentPath())
-                    menuActionRef.current(action, cell.id)
-                  })
-                }}
-                onFocus={(event) => {
-                  if (event.target === event.currentTarget) setEditing(null)
-                }}
-              >
-                <div className="nb-gutter">
-                  {cell.cell_type === 'code' && (
-                    <>
-                      <button
-                        type="button"
-                        className="nb-run"
-                        aria-label={t('notebook.runCell')}
-                        title={t('notebook.runCell')}
-                        onClick={() => runCells([cell.id])}
-                      >
-                        <Play size={14} className="icon-filled" aria-hidden="true" />
-                      </button>
-                      <span className="nb-count">
-                        [{state === 'queued' || state === 'running' ? '*' : (cell.execution_count ?? ' ')}]
-                      </span>
-                    </>
-                  )}
-                </div>
-                <div className="nb-body">
-                  {rendered ? (
-                    <div
-                      className="nb-markdown"
-                      ref={drawStructures}
-                      onDoubleClick={() => focusCell(cell.id, true, 'end')}
-                      dangerouslySetInnerHTML={{ __html: markdownHtml.get(cell.id) ?? '' }}
-                    />
-                  ) : (
-                    <CellEditor
-                      type={cell.cell_type}
-                      initial={cellsRef.current.find((value) => value.id === cell.id)?.source ?? cell.source}
-                      placeholderText={t(cell.cell_type === 'markdown' ? 'notebook.markdownPlaceholder' : 'notebook.codePlaceholder')}
-                      onChange={(text) => {
-                        undone.current = []
-                        // Redraw when a warning or its action changes, including undo.
-                        const run = lastRuns.current.get(cell.id)
-                        const changed = run !== undefined &&
-                          ((cell.source === run.source) !== (text === run.source) || Boolean(cell.source.trim()) !== Boolean(text.trim()))
-                        const boundariesChanged = bySection && cell.cell_type === 'markdown' && headingsChanged(index, text)
-                        changeCell(cell.id, (value) => ({ ...value, source: text }), changed || boundariesChanged)
-                      }}
-                      onFocus={() => {
-                        setSelected(cell.id)
-                        setEditing(cell.id)
-                      }}
-                      onCursor={(line, column, selected) => {
-                        cursorRef.current = { cell: cell.id, line, column, selected }
-                        statusRef.current()
-                      }}
-                      keys={keysFor(cell.id)}
-                      autoFocus={editing === cell.id}
-                      focusUnit={index === focusedIndex && editing === cell.id ? focusUnit : undefined}
-                      language={language}
-                      kernelName={notebookRef.current ? kernelNameOf(notebookRef.current) : ''}
-                      code={() => ({
-                        language,
-                        kernelName: notebookRef.current ? kernelNameOf(notebookRef.current) : '',
-                        path: currentPath(),
-                        cellId: cell.id,
-                        cells: cellsRef.current
-                          .map((cell, index) => ({ id: cell.id, source: cell.source, index, code: cell.cell_type === 'code', identity: cell }))
-                          .filter((value) => value.code)
-                      })}
-                      onView={(view) => {
-                        if (view) views.set(cell.id, view)
-                        else views.delete(cell.id)
-                      }}
-                    />
-                  )}
-                  {cell.cell_type === 'code' && (state || lastRun?.timing) && (
-                    <CellDuration timing={lastRun?.timing} queued={state === 'queued'} edited={lastRun?.source !== cell.source} />
-                  )}
-                  {warning && (
-                    <div className="nb-output-warning">
-                      <span>{warning === 'kernel'
-                        ? t('notebook.output.kernel', { name: previousKernel(cell) ?? t('notebook.unknownKernel') })
-                        : t(`notebook.output.${warning}`)}</span>
-                      <button
-                        type="button"
-                        disabled={state === 'queued'}
-                        onClick={() => {
-                          recordCommand('lang:nb:' + warningAction, currentPath())
-                          menuAction(warningAction, cell.id)
+        <div className="editor-body">
+          <div
+            className="nb-cells"
+            data-typewriter={(focusMode && typewriterScroll) || undefined}
+            ref={container}
+            tabIndex={-1}
+            onKeyDown={onKeyDown}
+            onClick={onClick}
+            onAuxClick={onClick}
+            onDoubleClick={onDoubleClick}
+          >
+            {cells.map((cell, index) => {
+              const state = running[cell.id]
+              const lastRun = lastRuns.current.get(cell.id)
+              const warning = state !== 'running' && warnings.get(cell.id)
+              const warningAction = warning && !cell.source.trim() ? 'clear-cell' : warning === 'edited' || warning === 'kernel' ? 'run' : 'run-to-here'
+              const markdown = cell.cell_type === 'markdown'
+              const rendered = markdown && !unrendered.has(cell.id)
+              const revision = markdownRevisions.get(cell.id) ?? 0
+              const dim = section ? index < section.first || index > section.last : focusedIndex >= 0 && index !== focusedIndex
+              return (
+                <div
+                  key={`${generation}:${cell.id}`}
+                  className="nb-cell"
+                  data-cell={cell.id}
+                  data-type={cell.cell_type}
+                  data-selected={selected === cell.id || undefined}
+                  data-editing={editing === cell.id || undefined}
+                  data-focus-dim={dim || undefined}
+                  data-run={state}
+                  tabIndex={-1}
+                  onMouseDown={() => setSelected(cell.id)}
+                  onContextMenu={(event) => {
+                    if (event.defaultPrevented || (event.target as Element).closest('input, textarea, .nb-output')) return
+                    event.preventDefault()
+                    setSelected(cell.id)
+                    const view = (event.target as Element).closest('.cm-editor') ? views.get(cell.id) : undefined
+                    showCellMenu(view, cell.cell_type, index, cells.length, (action) => {
+                      if (!cellsRef.current.some((item) => item.id === cell.id)) return
+                      recordCommand('lang:nb:' + action, currentPath())
+                      menuActionRef.current(action, cell.id)
+                    })
+                  }}
+                  onFocus={(event) => {
+                    if (event.target === event.currentTarget || (event.target as Element).closest('.nb-markdown')) {
+                      setSelected(cell.id)
+                      setEditing(null)
+                    }
+                  }}
+                >
+                  <div className="nb-gutter">
+                    {cell.cell_type === 'code' && (
+                      <>
+                        <button
+                          type="button"
+                          className="nb-run"
+                          aria-label={t('notebook.runCell')}
+                          title={t('notebook.runCell')}
+                          onClick={() => runCells([cell.id])}
+                        >
+                          <Play size={14} className="icon-filled" aria-hidden="true" />
+                        </button>
+                        <span className="nb-count">
+                          [{state === 'queued' || state === 'running' ? '*' : (cell.execution_count ?? ' ')}]
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <div className="nb-body">
+                    {rendered ? (
+                      <MarkdownPreview cell={cellsRef.current[index]} path={path} context={science.context} />
+                    ) : (
+                      <CellEditor
+                        key={markdown ? revision : 'text'}
+                        type={cell.cell_type}
+                        path={path}
+                        markdownExtensions={markdown ? markdownExtensions(cell.id) : undefined}
+                        markdownState={markdown && !views.has(cell.id) ? markdownHistory.get(cell.id, cellsRef.current[index]?.source ?? cell.source) : undefined}
+                        pendingSelection={pending.current?.id === cell.id ? pending.current.position : undefined}
+                        onSaveState={(state) => {
+                          if ((markdownRevisions.get(cell.id) ?? 0) !== revision) return
+                          const latest = cellsRef.current.find((item) => item.id === cell.id)
+                          if (latest?.cell_type === 'markdown' && state.doc.toString() === latest.source.replace(/\r\n?/g, '\n')) markdownHistory.save(cell.id, state)
+                        }}
+                        initial={cellsRef.current.find((value) => value.id === cell.id)?.source ?? cell.source}
+                        placeholderText={t(cell.cell_type === 'markdown' ? 'notebook.markdownPlaceholder' : 'notebook.codePlaceholder')}
+                        onChange={(text) => {
+                          undone.current = []
+                          if (cell.cell_type === 'markdown') science.changed(cell.id, text)
+                          // Redraw when a warning or its action changes, including undo.
+                          const run = lastRuns.current.get(cell.id)
+                          const changed = run !== undefined &&
+                            ((cell.source === run.source) !== (text === run.source) || Boolean(cell.source.trim()) !== Boolean(text.trim()))
+                          const boundariesChanged = bySection && cell.cell_type === 'markdown' && headingsChanged(index, text)
+                          changeCell(cell.id, (value) => ({ ...value, source: text }), changed || boundariesChanged)
+                        }}
+                        onFocus={() => {
+                          setSelected(cell.id)
+                          setEditing(cell.id)
+                        }}
+                        onCursor={(line, column, selected) => {
+                          cursorRef.current = { cell: cell.id, line, column, selected }
+                          statusRef.current()
+                        }}
+                        keys={keysFor(cell.id)}
+                        autoFocus={editing === cell.id}
+                        focusUnit={index === focusedIndex && editing === cell.id ? focusUnit : undefined}
+                        language={language}
+                        kernelName={notebookRef.current ? kernelNameOf(notebookRef.current) : ''}
+                        code={() => ({
+                          language,
+                          kernelName: notebookRef.current ? kernelNameOf(notebookRef.current) : '',
+                          path: currentPath(),
+                          cellId: cell.id,
+                          cells: cellsRef.current
+                            .map((cell, index) => ({ id: cell.id, source: cell.source, index, code: cell.cell_type === 'code', identity: cell }))
+                            .filter((value) => value.code)
+                        })}
+                        onView={(view) => {
+                          if (view) {
+                            views.set(cell.id, view)
+                            if (pending.current?.id === cell.id) pending.current = null
+                          } else views.delete(cell.id)
+                        }}
+                      />
+                    )}
+                    {cell.cell_type === 'code' && (state || lastRun?.timing) && (
+                      <CellDuration timing={lastRun?.timing} queued={state === 'queued'} edited={lastRun?.source !== cell.source} />
+                    )}
+                    {warning && (
+                      <div className="nb-output-warning">
+                        <span>{warning === 'kernel'
+                          ? t('notebook.output.kernel', { name: previousKernel(cell) ?? t('notebook.unknownKernel') })
+                          : t(`notebook.output.${warning}`)}</span>
+                        <button
+                          type="button"
+                          disabled={state === 'queued'}
+                          onClick={() => {
+                            recordCommand('lang:nb:' + warningAction, currentPath())
+                            menuAction(warningAction, cell.id)
+                          }}
+                        >
+                          {t(`langMenu.nb.${warningAction}`)}
+                        </button>
+                      </div>
+                    )}
+                    <Outputs outputs={cell.outputs} />
+                    {inputRequest?.cell === cell.id && (
+                      <form
+                        className="nb-input"
+                        onSubmit={(event) => {
+                          event.preventDefault()
+                          const field = event.currentTarget.elements.namedItem('value') as HTMLInputElement
+                          sendInput(field.value)
                         }}
                       >
-                        {t(`langMenu.nb.${warningAction}`)}
-                      </button>
-                    </div>
-                  )}
-                  <Outputs outputs={cell.outputs} />
-                  {inputRequest?.cell === cell.id && (
-                    <form
-                      className="nb-input"
-                      onSubmit={(event) => {
-                        event.preventDefault()
-                        const field = event.currentTarget.elements.namedItem('value') as HTMLInputElement
-                        sendInput(field.value)
-                      }}
-                    >
-                      <label>
-                        <span>{inputRequest.prompt}</span>
-                        <input
-                          name="value"
-                          type={inputRequest.password ? 'password' : 'text'}
-                          autoFocus
-                          aria-label={t('notebook.input')}
-                        />
-                      </label>
-                    </form>
-                  )}
+                        <label>
+                          <span>{inputRequest.prompt}</span>
+                          <input
+                            name="value"
+                            type={inputRequest.password ? 'password' : 'text'}
+                            autoFocus
+                            aria-label={t('notebook.input')}
+                          />
+                        </label>
+                      </form>
+                    )}
+                  </div>
+                  <div className="nb-cell-tools">
+                    {language === 'cpp' && cell.cell_type === 'code' && <PrintExpression editor={() => views.get(cell.id)} />}
+                    <button type="button" title={t('notebook.moveUp')} aria-label={t('notebook.moveUp')} onClick={() => moveCell(cell.id, -1)}>
+                      <ArrowUp size={14} aria-hidden="true" />
+                    </button>
+                    <button type="button" title={t('notebook.moveDown')} aria-label={t('notebook.moveDown')} onClick={() => moveCell(cell.id, 1)}>
+                      <ArrowDown size={14} aria-hidden="true" />
+                    </button>
+                    <button type="button" title={t('notebook.deleteCell')} aria-label={t('notebook.deleteCell')} onClick={() => deleteCell(cell.id)}>
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
-                <div className="nb-cell-tools">
-                  {language === 'cpp' && cell.cell_type === 'code' && <PrintExpression editor={() => views.get(cell.id)} />}
-                  <button type="button" title={t('notebook.moveUp')} aria-label={t('notebook.moveUp')} onClick={() => moveCell(cell.id, -1)}>
-                    <ArrowUp size={14} aria-hidden="true" />
-                  </button>
-                  <button type="button" title={t('notebook.moveDown')} aria-label={t('notebook.moveDown')} onClick={() => moveCell(cell.id, 1)}>
-                    <ArrowDown size={14} aria-hidden="true" />
-                  </button>
-                  <button type="button" title={t('notebook.deleteCell')} aria-label={t('notebook.deleteCell')} onClick={() => deleteCell(cell.id)}>
-                    <X size={14} aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            )
-          })}
+              )
+            })}
+          </div>
+          {formatBar && editing && editing === selected && unrendered.has(editing) && cells.some((item) => item.id === editing && item.cell_type === 'markdown') && (
+            <FormatBar kind="markdown" onApply={(id) => {
+              if (editingRef.current === editing) documentRef.current?.editMarkdownCell?.((state) => applyFormatById(state, id, 'markdown'))
+            }} />
+          )}
         </div>
       )}
     </div>

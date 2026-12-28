@@ -52,7 +52,7 @@ import { scanFormulas } from './formulas'
 import { SEARCH_KINDS } from '../shared/fileSearch'
 import { scanFunctions } from './functionIndex'
 import { toolChoices } from './toolChoices'
-import { docsFile, inspectPackage, installDocs, listDocs, removeDocs, searchAllDocs, stopDocs } from './docs'
+import { docsFile, inspectPackage, installDocs, listDocs, pythonDocsRuntime, removeDocs, searchAllDocs, stopDocs } from './docs'
 import type { DocsHost } from './docs'
 import { DOCS_IDS, docsLanguageFor } from '../shared/docs'
 import type { DocsId } from '../shared/docs'
@@ -255,20 +255,26 @@ async function changeSettings(change: unknown): Promise<Settings> {
   const before = settings
   settings = applyChange(settings, change)
   const stored = settings
+  // Notify every renderer before a server exit can trigger a reconnect.
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.webContents.send(IPC.settingsChanged, stored)
+  }
   // A server reads these when it starts, so it starts again with the new ones.
   if (stored.javaHome !== before.javaHome || stored.javaClasspath !== before.javaClasspath ||
       stored.javaServerPath !== before.javaServerPath || stored.javaRuntimeHome !== before.javaRuntimeHome) stopServer('java')
   if (stored.javaHome !== before.javaHome) {
     void selectDocsJdk().then(() => sendToAll(IPC.docsEvent, { id: 'java', kind: 'done' }))
   }
-  if (stored.pythonPath !== before.pythonPath) stopServer('python')
+  if (stored.pythonPath !== before.pythonPath) {
+    stopServer('python')
+    docsPython = undefined
+    pythonSelection = undefined
+    void selectDocsPython().then(() => sendToAll(IPC.docsEvent, { id: 'python', kind: 'done' }))
+  }
   if (stored.cppCompiler !== before.cppCompiler || stored.cCompiler !== before.cCompiler ||
       stored.cppFlags !== before.cppFlags || stored.cFlags !== before.cFlags) stopServer('cpp')
-  if (stored.autoImport !== before.autoImport) stopServers()
+  if (stored.autoImport !== before.autoImport || (before.languageServices && !stored.languageServices)) stopServers()
   browserSettingsChanged(before, stored)
-  for (const window of BrowserWindow.getAllWindows()) {
-    window.webContents.send(IPC.settingsChanged, stored)
-  }
   followLocale()
   if (
     stored.theme !== before.theme ||
@@ -527,6 +533,21 @@ function followLocale(): void {
 }
 
 /** Where the documentation sets are kept, and how they reach the page. */
+let docsPython: DocsHost['pythonRuntime']
+/** All windows wait for the same runtime, even if preferences change during a probe. */
+let pythonSelection: Promise<void> | undefined
+async function selectDocsPython(): Promise<void> {
+  if (!pythonSelection) {
+    const probe: Promise<void> = pythonDocsRuntime(docsHost()).then((next) => {
+      if (pythonSelection === probe) docsPython = next
+    }).finally(() => {
+      if (pythonSelection === probe) pythonSelection = undefined
+    })
+    pythonSelection = probe
+  }
+  while (pythonSelection) await pythonSelection
+}
+
 let docsJdk: DocsHost['jdk']
 async function selectDocsJdk(): Promise<void> {
   const home = settings.javaHome
@@ -538,6 +559,7 @@ async function selectDocsJdk(): Promise<void> {
 function docsHost(): DocsHost {
   return {
     jdk: docsJdk,
+    pythonRuntime: docsPython,
     root: path.join(app.getPath('userData'), 'docs'),
     language: () => docsLanguageFor(locale),
     python: async () => (await findTools(settings)).python.path,
@@ -598,7 +620,8 @@ const shownNotifications = new Set<Notification>()
 function timerService(): TimerService {
   timers ??= new TimerService(path.join(app.getPath('userData'), 'timer.json'), {
     changed: (state) => sendToAll(IPC.timerChanged, state),
-    alarm: timerAlarm
+    alarm: timerAlarm,
+    tasks: () => taskService().forTimers()
   })
   return timers
 }
@@ -641,7 +664,10 @@ let tasks: TaskService | null = null
 
 /** The to-do list, which every window shares. */
 function taskService(): TaskService {
-  tasks ??= new TaskService(path.join(app.getPath('userData'), 'tasks.json'), (state) => sendToAll(IPC.tasksChanged, state))
+  tasks ??= new TaskService(path.join(app.getPath('userData'), 'tasks.json'), (state) => {
+    timers?.syncTasks()
+    sendToAll(IPC.tasksChanged, state)
+  })
   return tasks
 }
 
@@ -1255,10 +1281,11 @@ function registerIpc(): void {
     throw new Error('Unknown documentation.')
   }
   ipcMain.handle(IPC.docsList, async () => {
-    await selectDocsJdk()
+    await Promise.all([selectDocsJdk(), selectDocsPython()])
     return listDocs(docsHost())
   })
-  ipcMain.handle(IPC.docsInstall, (_event, id: unknown, language: unknown) => {
+  ipcMain.handle(IPC.docsInstall, async (_event, id: unknown, language: unknown) => {
+    if (id === 'python') await selectDocsPython()
     void installDocs(docsHost(), asDocsId(id), undefined, language === 'en' || language === 'zh' ? language : undefined)
   })
   ipcMain.handle(IPC.docsInstallFromFile, async (event, id: unknown) => {
@@ -1267,14 +1294,19 @@ function registerIpc(): void {
     const options = { properties: ['openFile' as const], filters: [{ name: 'Zip', extensions: ['zip'] }] }
     const picked = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options)
     if (picked.canceled || picked.filePaths.length === 0) return false
+    if (which === 'python') await selectDocsPython()
     void installDocs(docsHost(), which, picked.filePaths[0])
     return true
   })
   ipcMain.handle(IPC.docsStop, (_event, id: unknown) => stopDocs(asDocsId(id)))
-  ipcMain.handle(IPC.docsRemove, (_event, id: unknown) => removeDocs(docsHost(), asDocsId(id)))
-  ipcMain.handle(IPC.docsSearch, (_event, query: unknown, only: unknown) =>
-    searchAllDocs(docsHost(), asString(query).slice(0, 200), only === undefined || only === null ? undefined : asDocsId(only))
-  )
+  ipcMain.handle(IPC.docsRemove, async (_event, id: unknown) => {
+    if (id === 'python') await selectDocsPython()
+    return removeDocs(docsHost(), asDocsId(id))
+  })
+  ipcMain.handle(IPC.docsSearch, async (_event, query: unknown, only: unknown) => {
+    if (pythonSelection) await selectDocsPython()
+    return searchAllDocs(docsHost(), asString(query).slice(0, 200), only === undefined || only === null ? undefined : asDocsId(only))
+  })
   ipcMain.handle(IPC.docsInspect, async (_event, name: unknown) =>
     inspectPackage((await findTools(settings)).python.path, asString(name), await environment())
   )
@@ -1503,7 +1535,7 @@ function registerIpc(): void {
     stopServer('java')
   })
   ipcMain.handle(IPC.lspStart, (event, language: unknown): Promise<ServerStatus> => {
-    if (language !== 'python' && language !== 'cpp' && language !== 'java') return Promise.resolve({ available: false, missing: '' })
+    if (!settings.languageServices || (language !== 'python' && language !== 'cpp' && language !== 'java')) return Promise.resolve({ available: false, missing: '' })
     const root = rootOf(event.sender)
     if (root === null) return Promise.resolve({ available: false, missing: '' })
     const page = event.sender
@@ -2649,7 +2681,7 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
       state.recoveryEnded = true
       state.holdClose?.()
       // Closing the last window can quit the app while a timer action is still being saved.
-      void Promise.all([endRecovery(state), timers?.flush()]).then(() => {
+      void Promise.all([endRecovery(state), timers?.flush(), tasks?.flush()]).then(() => {
         if (window.isDestroyed()) return
         finish()
       })
@@ -2873,8 +2905,8 @@ void app.whenReady().then(async () => {
   const folders = await startFolders()
   started = true
   serveFiles()
-  await timerService().load()
   await taskService().load()
+  await timerService().load()
   registerQuickCapture()
   registerIpc()
   setUpBrowser({ window: () => frontWindow()?.window ?? null, settings: () => settings, t: () => t })

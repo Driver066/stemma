@@ -124,6 +124,11 @@ describe('review cases', () => {
     expect(withPictures).toContain('gone')
     expect(withPictures).not.toContain('attachment:gone.png')
     expect(render('![a plot](attachment:plot.png)')).not.toContain('<img')
+    const resized = renderNote('![a plot|96](attachment:plot.png)', {
+      ...context,
+      attachment: () => 'data:image/png;base64,AAAA'
+    })
+    expect(resized).toContain('<img src="data:image/png;base64,AAAA" alt="a plot" style="width:96px">')
   })
 
   it('ends a proof with ∎ unless it has one', () => {
@@ -188,6 +193,38 @@ describe('numbered equations in print', () => {
     expect(reference).toContain('katex')
     expect(text(reference)).not.toContain('\\textbf')
     expect(text(reference)).toContain('(A)')
+  })
+
+  it('numbers a folded notebook answer in source order and leaves print and outputs static', () => {
+    const source = '$$x$$\n\n> [!note]- $$y$$\n> See \\eqref{x}.'
+    const html = renderNote(source, {
+      ...context,
+      interactiveCell: true,
+      equationLabels: new Map([['x', '7']]),
+      equationDisplay: ['x \\tag{7}', 'y \\tag{8}']
+    })
+    expect(text(html)).toMatch(/x.*\(7\)[\s\S]*y.*\(8\)/)
+    expect(html).toContain('<details')
+    expect(html).toContain('<summary class="callout-title">')
+    expect(html).toContain('data-equation-label="x">(7)</button>')
+    expect(render(source)).not.toMatch(/<details|<summary|<button/)
+  })
+
+  it('explains missing values under both empty and partial notebook plots without changing print', () => {
+    const source = '~~~plot\ny = g x\n~~~\n\n~~~plot\ny = x\ny = k x\n~~~'
+    const html = renderNote(source, { ...context, interactiveCell: true })
+    expect(html).toContain('<pre>')
+    expect(html).toContain('Line 1: g has no value.')
+    expect(html).toContain('<figure class="plot">')
+    expect(html).toContain('Line 2: k has no value.')
+    expect(render(source)).not.toContain('nb-science-warning')
+  })
+
+  it('reports a repeated label as text only in the authored cell', () => {
+    const repeatedLabels = new Set(['a<b>'])
+    const html = renderNote('$$y$$', { ...context, interactiveCell: true, repeatedLabels })
+    expect(html).toContain('already has the label “a&lt;b&gt;”')
+    expect(renderNote('$$y$$', { ...context, repeatedLabels })).not.toContain('nb-science-warning')
   })
 
   it('uses the note’s numbers when given them, as a table of the note does', () => {

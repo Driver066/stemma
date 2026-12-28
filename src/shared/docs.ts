@@ -44,6 +44,7 @@ export interface InstalledDocs {
 }
 
 export interface DocsSource {
+  runtimeVersion?: string
   id: DocsId
   installed: InstalledDocs | null
   /** Set while it is downloaded. */
