@@ -42,7 +42,7 @@ import { bindNotebook } from './commands'
 import type { CellKeys } from './CellEditor'
 import { drawStructures, renderMarkdown } from './markdown'
 import { Outputs } from './outputs'
-import { beginExecution, outputWarnings, savedRuns } from './outputStatus'
+import { beginExecution, freshMetadata, markPreviousKernel, outputWarnings, previousKernel, savedRuns } from './outputStatus'
 import type { CellRun } from './outputStatus'
 import { NotebookTiming } from './timing'
 import type { RunScope } from './timing'
@@ -432,6 +432,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         if (first) {
           changeCell(run.cell, (value) => ({
             ...value,
+            metadata: freshMetadata(value),
             outputs: [],
             execution_count: event.type === 'count' ? event.count : null
           }))
@@ -655,6 +656,11 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         saverRef.current?.markChanged()
       }
     } else return
+    const nextSpec = notebookRef.current ? kernelNameOf(notebookRef.current) : ''
+    if (specName !== nextSpec || python !== chosenPython(currentPath())) {
+      const label = !kernelLabel || /[\\/]/.test(kernelLabel) ? t('notebook.unknownKernel') : kernelLabel
+      changeCells((cells) => markPreviousKernel(cells, label))
+    }
     switchKernel()
   }
 
@@ -840,6 +846,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     changeCell(id, (value) => ({
       ...value,
       cell_type: type,
+      metadata: freshMetadata(value),
       outputs: [],
       execution_count: null
     }))
@@ -850,7 +857,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     if (cell.cell_type !== 'code') return cell
     const run = lastRuns.current.get(cell.id)
     if (run?.timing?.end !== undefined) delete run.timing
-    return { ...cell, outputs: [], execution_count: null }
+    return { ...cell, metadata: freshMetadata(cell), outputs: [], execution_count: null }
   }
 
   const clearOutputs = (): void => changeCells((list) => list.map(clearResult))
@@ -1223,6 +1230,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       ) : (
         <div className="editor-banner nb-failure" role="alert">
           <span>{failure}</span>
+          <button type="button" disabled={lookingForKernels} onClick={() => void chooseKernel()}>{t('notebook.switch')}</button>
+          <button type="button" onClick={switchKernel}>{t('editor.retry')}</button>
         </div>
       ))}
       {saveState === 'conflict' && (
@@ -1255,7 +1264,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
             const state = running[cell.id]
             const lastRun = lastRuns.current.get(cell.id)
             const warning = state !== 'running' && warnings.get(cell.id)
-            const warningAction = warning && !cell.source.trim() ? 'clear-cell' : warning === 'edited' ? 'run' : 'run-to-here'
+            const warningAction = warning && !cell.source.trim() ? 'clear-cell' : warning === 'edited' || warning === 'kernel' ? 'run' : 'run-to-here'
             const rendered = cell.cell_type === 'markdown' && !unrendered.has(cell.id)
             const dim = section ? index < section.first || index > section.last : focusedIndex >= 0 && index !== focusedIndex
             return (
@@ -1358,7 +1367,9 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                   )}
                   {warning && (
                     <div className="nb-output-warning">
-                      <span>{t(`notebook.output.${warning}`)}</span>
+                      <span>{warning === 'kernel'
+                        ? t('notebook.output.kernel', { name: previousKernel(cell) ?? t('notebook.unknownKernel') })
+                        : t(`notebook.output.${warning}`)}</span>
                       <button
                         type="button"
                         disabled={state === 'queued'}

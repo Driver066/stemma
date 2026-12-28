@@ -58,6 +58,8 @@ When you edit a cell, its old output stays visible. Click **Run Cell** beside th
 
 A queued cell keeps its output and execution number until it starts running. If an earlier cell fails or the kernel cannot start, cells that never run keep their previous results. Empty cells are skipped. Choose **Clear This Cell’s Output** to remove an old result from an empty cell.
 
+Choosing another kernel or Python keeps existing output and marks the previous kernel. No cells run automatically. The notice stays when saved, even if a new kernel fails to start. Run or clear each affected cell to remove its notice.
+
 For example, run `v = 3` in the first cell and `print(v * 2)` in the second. The result is 6. Change the first cell to `v = 5` and run just that cell. The second cell still shows 6 until you run it again to get 10.
 
 Stemma uses edits and execution order to show these notices. It never reruns code automatically. When you reopen the file, Stemma can check the saved execution counts for ordering but cannot tell which edits were left unrun. Before handing in your work, choose **Restart Kernel and Run All** in the Jupyter menu to check your results from a fresh kernel.

@@ -134,3 +134,23 @@ test('interrupting System.in preserves the JShell state and another read can suc
   await input.press('Enter')
   await expect(cell(2).locator('.nb-outputs')).toHaveText('42')
 })
+
+test('keeps saved outputs marked after a kernel change until each cell runs', async () => {
+  test.skip(!installed('jshell'), 'JDK required')
+  test.setTimeout(90000)
+  const notebook = emptyNotebook()
+  notebook.cells = ['1 + 1', '2 + 2'].map((source, i) => ({
+    ...newCell('code', source), execution_count: i + 1,
+    outputs: [{ output_type: 'stream' as const, name: 'stdout', text: 'old result\n' }]
+  }))
+  await fs.writeFile(path.join(workspace, 'Steps.ipynb'), serializeNotebook(notebook))
+  await treeItem('Steps.ipynb').click()
+  await chooseFromNextMenu('Java (JShell) — JDK 17+')
+  await page.locator('.nb-kernel').click()
+  await expect(page.locator('.nb-output-warning')).toHaveCount(2)
+  await expect(cell(0).locator('.nb-output-warning')).toContainText('Previous output (Python')
+  await cell(0).locator('.nb-output-warning button').click()
+  await expect(cell(0).locator('.nb-output-warning')).toHaveCount(0, { timeout: 30000 })
+  await expect(cell(1).locator('.nb-output-warning')).toContainText('Previous output (Python')
+  await expect(cell(1)).toContainText('old result')
+})
