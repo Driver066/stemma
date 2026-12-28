@@ -122,6 +122,7 @@ In code files and in the code of notes, notebooks and the scratchpad:
 - What the language server finds wrong, such as a name that is not defined or a missing bracket, is underlined; rest the mouse on it to read why. The [problems panel](08-checking.md#the-problems-panel) lists it too.
 - Point at a function for its signature and documentation, or at a variable for its type. Click the definition location to go there. When **Details** appears, click it for the full declaration or more documentation. Scroll inside the card to read long entries. Click **Collapse** in the same spot to return to the summary. A static value from C/C++ analysis can come from an initializer. The variable may have changed at run time.
 - F12, or Cmd+click on a name, goes to its definition: in the same file, another cell, or another file of the folder. Press Cmd+Opt+Left to [go back](05-links.md#following-links-back-and-forward) to where you were.
+- Press Shift+F12 on a name to list its declaration and uses reported by the language server. Filter the list, then choose a location with the arrow keys and Enter. Escape closes it. Results depend on the files the server has indexed.
 - Typing `(` or `,` in a call shows its parameters, with the one being typed highlighted; Cmd+Shift+Space shows them again.
 
 Move the pointer into the card to select and copy text. Press Esc to close it. The definition link can appear a moment after the signature. In a split view, the card stays in the same pane when there is room.
