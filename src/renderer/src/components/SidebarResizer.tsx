@@ -15,6 +15,8 @@ export function useWorkspaceWidth(): number {
   useEffect(() => {
     const fit = (): void => setWidth(window.innerWidth)
     window.addEventListener('resize', fit)
+    // macOS may constrain a new window between the first render and subscription.
+    fit()
     return () => window.removeEventListener('resize', fit)
   }, [])
   return width
