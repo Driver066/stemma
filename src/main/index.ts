@@ -264,6 +264,7 @@ async function changeSettings(change: unknown): Promise<Settings> {
   if (stored.pythonPath !== before.pythonPath) {
     stopServer('python')
     docsPython = undefined
+    pythonSelection = undefined
     void selectDocsPython().then(() => sendToAll(IPC.docsEvent, { id: 'python', kind: 'done' }))
   }
   if (stored.cppCompiler !== before.cppCompiler || stored.cCompiler !== before.cCompiler ||
@@ -532,11 +533,18 @@ function followLocale(): void {
 
 /** Where the documentation sets are kept, and how they reach the page. */
 let docsPython: DocsHost['pythonRuntime']
-let pythonSelection = 0
+/** All windows wait for the same runtime, even if preferences change during a probe. */
+let pythonSelection: Promise<void> | undefined
 async function selectDocsPython(): Promise<void> {
-  const request = ++pythonSelection
-  const next = await pythonDocsRuntime(docsHost())
-  if (request === pythonSelection) docsPython = next
+  if (!pythonSelection) {
+    const probe: Promise<void> = pythonDocsRuntime(docsHost()).then((next) => {
+      if (pythonSelection === probe) docsPython = next
+    }).finally(() => {
+      if (pythonSelection === probe) pythonSelection = undefined
+    })
+    pythonSelection = probe
+  }
+  while (pythonSelection) await pythonSelection
 }
 
 let docsJdk: DocsHost['jdk']
@@ -1286,10 +1294,14 @@ function registerIpc(): void {
     return true
   })
   ipcMain.handle(IPC.docsStop, (_event, id: unknown) => stopDocs(asDocsId(id)))
-  ipcMain.handle(IPC.docsRemove, (_event, id: unknown) => removeDocs(docsHost(), asDocsId(id)))
-  ipcMain.handle(IPC.docsSearch, (_event, query: unknown, only: unknown) =>
-    searchAllDocs(docsHost(), asString(query).slice(0, 200), only === undefined || only === null ? undefined : asDocsId(only))
-  )
+  ipcMain.handle(IPC.docsRemove, async (_event, id: unknown) => {
+    if (id === 'python') await selectDocsPython()
+    return removeDocs(docsHost(), asDocsId(id))
+  })
+  ipcMain.handle(IPC.docsSearch, async (_event, query: unknown, only: unknown) => {
+    if (pythonSelection) await selectDocsPython()
+    return searchAllDocs(docsHost(), asString(query).slice(0, 200), only === undefined || only === null ? undefined : asDocsId(only))
+  })
   ipcMain.handle(IPC.docsInspect, async (_event, name: unknown) =>
     inspectPackage((await findTools(settings)).python.path, asString(name), await environment())
   )
