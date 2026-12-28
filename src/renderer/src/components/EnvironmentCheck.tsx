@@ -7,7 +7,8 @@ import { t, useLocale } from '../i18n'
 
 const tasks = [
   ['envCheck.code', ['python', 'c', 'cpp', 'java']],
-  ['envCheck.notebooks', ['python', 'jupyter', 'cNotebook', 'cppNotebook', 'java']],
+  ['envCheck.notebooks', ['python', 'jupyter', 'cNotebook', 'cppNotebook', 'javaNotebook']],
+  ['envCheck.editing', ['pyright', 'clangd', 'jdt', 'ruff', 'black', 'clangFormat']],
   ['envCheck.science', ['sympy', 'matplotlib', 'latex']],
   ['envCheck.showItems', []]
 ] as const satisfies readonly (readonly [MessageKey, readonly EnvironmentItem[]])[]
