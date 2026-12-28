@@ -434,7 +434,7 @@ async function formatFile(path: string, language: 'python' | 'cpp' | 'java', qui
  * where the formatter looks for its settings, such as pyproject.toml or
  * .clang-format. Quietly, a formatter that is not installed says nothing.
  */
-async function formatWith(
+export async function formatWith(
   language: 'python' | 'cpp' | 'java',
   text: string,
   path: string,
