@@ -16,6 +16,8 @@ If you’re already writing, click **Find a file to pin** beside the pin. Search
 
 The documentation it reads: Python docstrings in the Google, NumPy and reStructuredText styles, and Doxygen or Javadoc style comments (`/** ... */`) in C and C++.
 
+Right-click an undocumented C or C++ function definition and choose **Insert Doxygen Comment**. Fill in the brief description, named parameters and return value. Undo removes the template in one step.
+
 Separate search words with spaces to find functions that match all of them in any order. The list highlights matches in names, signatures, documentation and file paths. For a match deep in a description or example, the list shows the surrounding text.
 
 ## Java methods and overloads

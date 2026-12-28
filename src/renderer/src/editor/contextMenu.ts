@@ -28,7 +28,7 @@ import type { TableChange } from '../../../shared/tableFormat'
 import { getLocale, t } from '../i18n'
 import { docsNameAt, lookUpName } from '../languageCommands'
 import { createChannel } from '../events'
-import { javaDocStub } from '../../../shared/functions'
+import { doxygenStub, javaDocStub } from '../../../shared/functions'
 import { docTarget } from './docstring'
 import type { DocTarget } from './docstring'
 import { pageCommands } from '../pageCommands'
@@ -469,9 +469,10 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   }
   if (kind === 'cpp') menu.item(t('native.send'), command('lang:run-selection'))
   if (kind === 'java') menu.item(t('java.send'), command('lang:run-selection'))
-  if (kind === 'java' && !state.readOnly && javaDocStub(state.doc.toString(), state.selection.main.head)) {
-    menu.item(t('java.docStub'), edit(view, (now) => {
-      const stub = javaDocStub(now.doc.toString(), now.selection.main.head)
+  const makeStub = kind === 'cpp' ? doxygenStub : kind === 'java' ? javaDocStub : null
+  if (makeStub && !state.readOnly && makeStub(state.doc.toString(), state.selection.main.head)) {
+    menu.item(t(kind === 'cpp' ? 'cpp.doxygen' : 'java.docStub'), edit(view, (now) => {
+      const stub = makeStub(now.doc.toString(), now.selection.main.head)
       return stub ? { changes: { from: stub.from, insert: stub.insert }, selection: { anchor: stub.cursor }, userEvent: 'input' } : null
     }))
   }

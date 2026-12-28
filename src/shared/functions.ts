@@ -438,3 +438,39 @@ function oneLine(text: string): string {
     .replace(/:$/, '')
     .trim()
 }
+
+/** A skeleton for a C/C++ definition, directly above any template line. */
+export function doxygenStub(code: string, pos: number): { from: number; insert: string; cursor: number } | null {
+  let node: SyntaxNode | null = cppParser.parse(code).resolveInner(pos, 1)
+  while (node && node.name !== 'FunctionDefinition') node = node.parent
+  if (!node) return null
+  const outer = node.parent?.name === 'TemplateDeclaration' ? node.parent : node
+  const declarator = functionDeclarator(node)
+  if (!declarator || !nameOf(declarator) || commentAbove(outer, code)) return null
+  const from = code.lastIndexOf('\n', outer.from - 1) + 1
+  const indent = code.slice(from, outer.from)
+  if (indent.trim()) return null
+  const tags: string[] = []
+  for (const param of outer.getChild('TemplateParameterList')?.getChildren('TypeParameterDeclaration') ?? []) {
+    const name = param.getChild('TypeIdentifier')
+    if (name) tags.push('@tparam ' + code.slice(name.from, name.to))
+  }
+  const params = declarator.getChild('ParameterList')
+  for (let param = params?.firstChild; param; param = param.nextSibling) {
+    if (!param.name.endsWith('ParameterDeclaration')) continue
+    let part: SyntaxNode | null = param
+    while (part && !part.getChild('Identifier')) {
+      let child: SyntaxNode | null = part.firstChild
+      while (child && !child.name.endsWith('Declarator')) child = child.nextSibling
+      part = child
+    }
+    const name = part?.getChild('Identifier')
+    if (name) tags.push('@param ' + code.slice(name.from, name.to))
+  }
+  const result = code.slice(node.from, declarator.from).replace(/\b(?:static|inline|constexpr|virtual|explicit|friend|consteval)\b/g, '').trim()
+  const trailing = code.slice(params?.to ?? declarator.to, declarator.to)
+  if (result && result !== 'void' && !/->\s*void\s*$/.test(trailing)) tags.push('@return')
+  const head = indent + '/**\n' + indent + ' * @brief '
+  const insert = head + '\n' + tags.map((tag) => indent + ' * ' + tag + '\n').join('') + indent + ' */\n'
+  return { from, insert, cursor: from + head.length }
+}

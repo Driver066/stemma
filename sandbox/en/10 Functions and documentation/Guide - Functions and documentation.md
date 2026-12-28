@@ -21,6 +21,8 @@ Use `[[Lengths.java#Lengths.twice(double)]]` for the double overload. For a uniq
 
 Docstrings in the Google, NumPy and reStructuredText styles are read, and Doxygen comments in C and C++. `geometry.py` uses the Google and NumPy styles, `vectors.hpp` Doxygen.
 
+Open [[Describe.cpp]]. Right-click the function, insert a Doxygen comment and describe the units of both parameters. Read the result in the Functions panel.
+
 > [!tip] See why a function matched
 > In All files, search for `area` and look at the highlighted words in the three descriptions from `geometry.py`. Then search for `geometry.py negative`. The list highlights the file name and shows where the parameter description for `circle_area` says “negative”.
 
