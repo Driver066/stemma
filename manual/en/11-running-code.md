@@ -63,6 +63,8 @@ Open a Java file, type `ArrayLis`, and pick `ArrayList`. Settings > Add imports 
 
 For a quick experiment, use **Java > Run Line or Selection in JShell** on a statement, an expression or a complete method. **Open JShell** returns to the same terminal for that folder, JDK and classpath. Use `/reset` to clear variables and `/exit` to close it. Send complete multi-line definitions together.
 
+The sandbox records a successful run with input separately from following a stack frame. A JShell check mark records sending a selection. Compare the output yourself.
+
 ## Code blocks in notes
 
 Click **Run block alone** at the top right of a `` ```python ``, `` ```java ``, `` ```c `` or `` ```cpp `` block, or put the cursor in the block and press Cmd/Ctrl+Enter.

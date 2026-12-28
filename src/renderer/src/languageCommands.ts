@@ -1,3 +1,4 @@
+import { recordRun } from './exercises/facts'
 import { nativeLanguage } from '../../shared/nativeKernel'
 import { toggleComment } from '@codemirror/commands'
 import type { EditorState, Transaction, TransactionSpec } from '@codemirror/state'
@@ -298,6 +299,7 @@ function sendToJShell(root: string | null, path: string, code?: string): Promise
     // Keep the selection together, including multi-line statements and methods.
     // JLine's quoted-insert keeps tabs literal instead of requesting completion.
     typeInto(terminal, code.replace(/\t/g, '\x16\t').replace(/\r?\n/g, '\r') + '\r')
+    if (code.trim()) recordRun('run:jshell', path)
   })
   javaQueue = send.catch(() => undefined)
   return send
