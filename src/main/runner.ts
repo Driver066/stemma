@@ -523,7 +523,7 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
       }
       code = await spawnStep(run, actual, {
         cwd, env, rewrite,
-        interactive: last && action === 'run',
+        interactive: last && !script && action === 'run',
         linkingFile: !last && source.kind === 'file' && (language === 'c' || language === 'cpp')
       }, context)
       if (code !== 0) break

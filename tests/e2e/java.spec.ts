@@ -182,6 +182,7 @@ test('F5 runs exported .jsh files in JShell without javac', async () => {
   await expect(page.getByRole('button', { name: 'Run Script in JShell' })).toBeVisible()
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'run'))
   await expect(output().locator('.output-body')).toContainText(/^42$/m, { timeout: 30000 })
+  await expect(status()).toHaveAttribute('data-state', 'ok', { timeout: 15000 })
   await expect(output()).not.toContainText('javac')
   await expect(output()).toContainText('jshell')
 })
