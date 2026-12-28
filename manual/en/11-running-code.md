@@ -71,7 +71,7 @@ Completion can find names from earlier blocks. Python, C and C++ blocks run on t
 
 After adding or removing lines above the block, click **Run again** in the output panel to run the latest code in the same block. If Stemma cannot identify the original block, go back to the note and use the run or check button on the block you want.
 
-Use `java` after the opening fence. Each block can have its own `public class Main`, or just statements such as `System.out.println(6 * 7);`. Imports stay outside the generated main method. A later block can use a uniquely named helper class from an earlier block without a main method. Other programs and earlier statements do not run. Click a stack frame to return to the original line, including inside a callout.
+Use `java` after the opening fence. Each block can have its own `public class Main`, or just statements such as `System.out.println(6 * 7);`. Imports stay outside the generated main method. A later block can use a uniquely named helper class from an earlier block in the same package that contains only declarations and no main method. Other programs and earlier statements do not run. Click a stack frame to return to the original line, including inside a callout.
 
 ## Choosing Python and the compilers
 
