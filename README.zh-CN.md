@@ -43,7 +43,7 @@ Stemma 是一款免费开源的桌面编辑器。笔记、代码和 Notebook 都
 | 遇到算错或量纲不符的步骤，查看反例和提示。比如把 √(x²) 写成 x，取个负数试试，就知道少了什么条件。 | 用 mhchem 写反应式，核对原子数，一键填入配平系数。旁边还能画结构式和反应机理。 |
 
 - **做实验。** 每次改一个条件，记录读数，也能恢复之前的装置。把模拟数据插入 Markdown 表格，换算单位，求均值和标准不确定度。[试试滴定](docs/zh-CN/chemistry.md#一滴之差)。
-- **跑代码。** 在笔记旁运行 Python、Java、C 或 C++。用 Python、C 和 C++ 核对样例输出，在 Jupyter Notebook 里查看哪些结果可能已经过时。[用样例核对作业](docs/zh-CN/programming.md#用样例核对作业)。
+- **跑代码。** 在笔记旁运行 Python、Java、C 或 C++。用 Python、Java、C 和 C++ 核对样例输出，在 Jupyter Notebook 里查看哪些结果可能已经过时。[用样例核对作业](docs/zh-CN/programming.md#用样例核对作业)。
 - **查资料、改稿。** 框选 PDF 识别文字和公式，剪藏网页并保留来源。按段调整顺序，也能从文件历史里只恢复一处修改。[从材料写到初稿](docs/zh-CN/writing.md#写作)。
 - **交作业。** 导出 PDF 时让每道题另起一页，照着页码表在 Gradescope 选页。也能交带可编辑公式的 Word 文档或 LaTeX 源码。[选择交稿格式](docs/zh-CN/writing.md#交作业和报告)。
 

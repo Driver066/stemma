@@ -28,7 +28,9 @@ Try [[Main.java]] and [[Stats.java]]. Select your course JDK in Settings > Run. 
 
 ## Check standard output with samples
 
-Samples work with Python, C and C++ source files. Open [[stats.cpp]] and click **Samples** next to Run. Enter `3 1 2 3` as standard input and copy these three lines as the expected output. Include the prompt printed by the program.
+Try [[Main.java]] with input `21`. Include both lines in the expected output, `Enter a non-negative integer` followed by `42`. Change 42 to 41 to inspect the difference, then restore it and rerun failed cases.
+
+Samples work with Python, Java, C and C++ source files. Open [[stats.cpp]] and click **Samples** next to Run. Enter `3 1 2 3` as standard input and copy these three lines as the expected output. Include the prompt printed by the program.
 
 ```text
 How many numbers, then the numbers:
@@ -82,6 +84,8 @@ Each new terminal looks first in the folders of the Python, C and C++ compilers 
 ## Completion
 
 Turn off **Suggest completions while typing**. In `messy_format.py` type `kin` and press Ctrl+Space. Keep code language services on and try F12 on a call to `kinetic_energy`. Restore your settings afterwards.
+
+In [[Stats.java]], try typing `Math.sq` inside a method. Look for `sqrt` even while the Java language server is starting. Undo your edit before running the assignment.
 
 Python and C++ files are completed as you type:
 
