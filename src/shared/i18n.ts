@@ -728,6 +728,8 @@ const en = {
   'settings.codeCompletion': 'Suggest completions while typing',
   'settings.codeCompletion.hint':
     'Suggest names in Python, Java, C and C++ code and LaTeX commands after a backslash in math. Press Enter to accept a suggestion. In code files, Tab works too.',
+  'settings.languageServices': "Enable code language services",
+  'settings.languageServices.hint': "Keep diagnostics, hover, parameter help and F12 even without automatic suggestions. Turn this off to use basic completion only.",
   'settings.autoImport': 'Add imports for suggestions',
   'settings.autoImport.hint':
     'Taking a suggestion from a module or header not yet imported also writes its import or #include at the top, such as `from math import sqrt` or `#include <vector>`.',
@@ -4286,6 +4288,8 @@ const zhCN: Record<MessageKey, string> = {
   'settings.codeCompletion': '输入时提示补全',
   'settings.codeCompletion.hint':
     '补全 Python、Java、C 和 C++ 代码里的名字，以及公式里反斜杠后的 LaTeX 命令。按 Enter 选用，在代码文件里按 Tab 也可以。',
+  'settings.languageServices': "启用代码语言服务",
+  'settings.languageServices.hint': "关闭自动补全提示后，仍可使用诊断、悬停、参数提示和 F12。关闭此项只保留基础补全。",
   'settings.autoImport': '选用补全时自动导入',
   'settings.autoImport.hint': '选用还没导入的模块或头文件里的名字时，自动在开头写上 import 或 #include，比如 `from math import sqrt`、`#include <vector>`。',
   'settings.matchColor': '相同文字的高亮颜色',

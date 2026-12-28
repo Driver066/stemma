@@ -79,6 +79,8 @@ Each new terminal looks first in the folders of the Python, C and C++ compilers 
 
 ## Completion
 
+Turn off **Suggest completions while typing**. In `messy_format.py` type `kin` and press Ctrl+Space. Keep code language services on and try F12 on a call to `kinetic_energy`. Restore your settings afterwards.
+
 In [[Stats.java]], try typing `Math.sq` inside a method. Look for `sqrt` even while the Java language server is starting. Undo your edit before running the assignment.
 
 Python and C++ files are completed as you type:
