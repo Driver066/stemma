@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "positive",
+      "name": "正数求和",
+      "stdin": "",
+      "stdout": null,
+      "inputs": [
+        {
+          "path": "data.in",
+          "content": "1 2 3\n"
+        }
+      ],
+      "outputs": [
+        {
+          "path": "sum.txt",
+          "content": "6"
+        }
+      ]
+    },
+    {
+      "id": "negative",
+      "name": "含负数",
+      "stdin": "",
+      "stdout": null,
+      "inputs": [
+        {
+          "path": "data.in",
+          "content": "3 -2 1\n"
+        }
+      ],
+      "outputs": [
+        {
+          "path": "sum.txt",
+          "content": "6"
+        }
+      ]
+    },
+    {
+      "id": "empty",
+      "name": "空输入",
+      "stdin": "",
+      "stdout": null,
+      "inputs": [
+        {
+          "path": "data.in",
+          "content": ""
+        }
+      ],
+      "outputs": [
+        {
+          "path": "sum.txt",
+          "content": "0"
+        }
+      ]
+    }
+  ],
+  "timeoutMs": 5000
+}
