@@ -1,7 +1,11 @@
 import { useSyncExternalStore } from 'react'
-import type { EditingMode } from '../../../shared/settings'
+import { Facet } from '@codemirror/state'
+import type { EditingMode, EditingStyle } from '../../../shared/settings'
 import { getSettings, subscribeSettings } from '../settings'
 import { recordEvent } from '../exercises/facts'
+
+/** The style of a Markdown cell can be changed just for this edit, independently of the document's tabs. */
+export const cellStyle = Facet.define<{ style: EditingStyle; setStyle(style: EditingStyle): void }>()
 
 /**
  * The editing mode of each tab. A tab uses the default from the settings

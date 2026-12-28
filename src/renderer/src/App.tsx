@@ -109,7 +109,7 @@ import { TasksPanel } from './components/TasksPanel'
 import { begin as watchTasks } from './tasks/store'
 import { WebLayer, WebPanelSlot } from './components/WebPanel'
 import { playChime } from './timer/chime'
-import { begin as watchTimers, focusEnded, takeTimerState } from './timer/store'
+import { begin as watchTimers, focusEnded, showLinkedTimer, takeTimerState } from './timer/store'
 import { alarmText } from '../../shared/timer'
 import { ExerciseResetDialog } from './components/ExerciseResetDialog'
 import { recordCommand, recordEvent, resetFacts, setFrontFile, setProgressScope, watchExercises } from './exercises/store'
@@ -435,15 +435,18 @@ export function App() {
   useEffect(() => watchTimers(), [])
   // The to-do list, followed from the start, for the tab's count and the exercises.
   useEffect(() => watchTasks(), [])
-  // A timer's notification was clicked: show that timer.
-  useEffect(
-    () =>
-      window.stemma.timer.onShow((kind) => {
-        showTimerKind(kind)
-        showPanel('timer')
-      }),
-    [showPanel]
-  )
+  // A timer was chosen from the to-do list or from its notification.
+  useEffect(() => {
+    const off = window.stemma.timer.onShow((kind) => showLinkedTimer.publish(kind))
+    const unsubscribe = showLinkedTimer.subscribe((kind) => {
+      showTimerKind(kind)
+      showPanel('timer')
+    })
+    return () => {
+      off()
+      unsubscribe()
+    }
+  }, [showPanel])
   useEffect(
     () =>
       window.stemma.timer.onAlarm((alarm, state) => {

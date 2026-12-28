@@ -8,6 +8,7 @@ import type { Translate } from '../../../shared/i18n'
 import { typesetDefinitions } from '../../../shared/formulas/latex'
 import { isTexReference, planEquations, referenceText, resolveReferences } from '../../../shared/equations'
 import { isDrawing } from '../../../shared/drawing'
+import { attachmentFileName } from '../../../shared/notebook'
 import { imageSize, isImage, isStructureFile, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import { isSmilesFence, readSmilesBlock } from '../../../shared/chemistry/smiles'
 import { chemBlockHtml, chemBlockKind } from '../chemistry/chemBlocks'
@@ -17,9 +18,9 @@ import type { WikiLink } from '../../../shared/links'
 import { formatOf, noteParser, pageBreak, withoutHidden } from '../../../shared/noteMarkdown'
 import type { FormatTag } from '../../../shared/noteMarkdown'
 import { diagramHtml, isDiagramFence, readDiagram } from '../../../shared/diagram'
-import { AUTO_FENCE, isPlotFence, plotFence } from '../../../shared/plot/messages'
-import type { PlotFence } from '../../../shared/plot/messages'
+import { plotFence, plotProblemText } from '../../../shared/plot/messages'
 import { isStatItem, readPlot } from '../../../shared/plot/read'
+import type { PlotSpec } from '../../../shared/plot/read'
 import { buildScene, themedPlotColor } from '../../../shared/plot/scene'
 import { sceneSvg, valueTex } from '../../../shared/plot/svg'
 import { buildSolidScene } from '../../../shared/plot/solid'
@@ -44,6 +45,8 @@ export interface RenderContext {
   calloutTitle(kind: string): string
   /** Keep the targets of typeset links for hover previews in the editor. */
   previewLinks?: boolean
+  /** Source positions and controls belong only to user-authored Markdown cells. */
+  interactiveCell?: boolean
   /** The picture of an `attachment:` address, for a notebook's Markdown cell. */
   attachment?(name: string): string | null
   /**
@@ -60,6 +63,8 @@ export interface RenderContext {
   equationLabels?: ReadonlyMap<string, string>
   /** With those labels: the text's display formulas in order, numbered as in the note. */
   equationDisplay?: readonly string[]
+  /** Duplicate equation labels defined in this cell. The first definition wins. */
+  repeatedLabels?: ReadonlySet<string>
 }
 
 const escape = (text: string): string =>
@@ -116,12 +121,14 @@ function callouts(context: RenderContext) {
       const paragraph = tokens[index + 1]
       const inline = tokens[index + 2]
       if (paragraph?.type !== 'paragraph_open' || inline?.type !== 'inline') continue
-      const match = /^\[!([^\]|]+)(?:\|[^\]]*)?\][+-]?[ \t]*([^\n]*)/.exec(inline.content)
+      const match = /^\[!([^\]|]+)(?:\|[^\]]*)?\]([+-]?)[ \t]*([^\n]*)/.exec(inline.content)
       if (!match) continue
       const kind = match[1].trim().toLowerCase()
       const look = context.calloutLook(kind)
-      const title = match[2].trim() || context.calloutTitle(kind)
-      open.tag = 'div'
+      const title = match[3].trim() || context.calloutTitle(kind)
+      const fold = context.interactiveCell && match[2]
+      open.tag = fold ? 'details' : 'div'
+      if (fold === '+') open.attrSet('open', '')
       if (/^#[0-9a-f]{6}$/i.test(look.color)) {
         // A color of the user's own.
         open.attrSet('class', 'callout')
@@ -135,7 +142,7 @@ function callouts(context: RenderContext) {
       for (let close = index; close < tokens.length; close++) {
         if (tokens[close].type === 'blockquote_open') depth++
         else if (tokens[close].type === 'blockquote_close' && --depth === 0) {
-          tokens[close].tag = 'div'
+          tokens[close].tag = open.tag
           break
         }
       }
@@ -145,10 +152,11 @@ function callouts(context: RenderContext) {
         if (!endsWithQed(source)) open.attrJoin('class', 'callout-qed')
       }
       const heading = new state.Token('html_block', '', 0)
+      const tag = fold ? 'summary' : 'div'
       heading.content =
-        `<div class="callout-title"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">` +
+        `<${tag} class="callout-title"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">` +
         `<path d="${escape(look.icon)}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>` +
-        `<span>${state.md.renderInline(title, state.env)}</span></div>\n`
+        `<span>${state.md.renderInline(title, state.env)}</span></${tag}>\n`
       // What follows the title line stays as the first paragraph.
       const newline = inline.content.indexOf('\n')
       if (newline === -1) {
@@ -164,7 +172,7 @@ function callouts(context: RenderContext) {
 }
 
 /** `- [ ] task` and `- [x] done` as boxes. */
-function taskLists(state: StateCore): void {
+function taskLists(state: StateCore, sourceLines?: number[]): void {
   for (let index = 2; index < state.tokens.length; index++) {
     const inline = state.tokens[index]
     if (inline.type !== 'inline' || state.tokens[index - 2]?.type !== 'list_item_open') continue
@@ -173,7 +181,9 @@ function taskLists(state: StateCore): void {
     if (!match || !first || first.type !== 'text') continue
     first.content = first.content.slice(match[0].length)
     const box = new state.Token('html_inline', '', 0)
-    box.content = `<input type="checkbox" disabled${match[1] === ' ' ? '' : ' checked'}> `
+    const line = inline.map && sourceLines?.[inline.map[0]]
+    const attrs = line ? `data-task-line="${line}" aria-label="${escape(inline.content.slice(match[0].length))}"` : 'disabled'
+    box.content = `<input type="checkbox" ${attrs}${match[1] === ' ' ? '' : ' checked'}> `
     inline.children!.unshift(box)
     state.tokens[index - 2].attrSet('class', 'task')
   }
@@ -201,8 +211,7 @@ function obsidianRules(md: ReturnType<typeof noteParser>): void {
  * A ```plot block as its picture, with a legend when it draws more than one
  * thing or uses values: its sliders' and those `known` from the note.
  */
-export function plotFigure(source: string, known: ReadonlyMap<string, number> = new Map(), fence: PlotFence = AUTO_FENCE): string | null {
-  const spec = readPlot(source, known, fence)
+function plotFigure(spec: PlotSpec): string | null {
   // A block with nothing to draw stays its text.
   if (spec.items.length === 0 && spec.solids.length === 0) return null
   // In three dimensions, as first seen.
@@ -241,20 +250,29 @@ function labFigure(token: Token, t: Translate): string | null {
 export function renderNote(text: string, context: RenderContext): string {
   const md = noteParser()
   md.core.ruler.push('callouts', callouts(context))
-  md.core.ruler.push('task_lists', taskLists)
+  const sourceLines = context.interactiveCell ? [] as number[] : undefined
+  md.core.ruler.push('task_lists', (state) => taskLists(state, sourceLines))
   md.block.ruler.before('paragraph', 'page_break', pageBreak, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
   md.renderer.rules.page_break = () => '<div class="page-break"></div>\n'
 
+  const translate = context.translate ?? english
+  const warning = (message: string): string => `<div class="nb-science-warning">${escape(message)}</div>\n`
   const defaultFence = md.renderer.rules.fence!
-  md.renderer.rules.fence = (tokens, index, options, env, self) =>
-    (isPlotFence(tokens[index].info)
-      ? plotFigure(tokens[index].content, context.plotValues?.(tokens[index].content.replace(/\n$/, '')), plotFence(tokens[index].info) ?? AUTO_FENCE)
-      : null) ??
-    (isDiagramFence(tokens[index].info) ? `<figure class="diagram-figure">${diagramHtml(readDiagram(tokens[index].content), (latex) => tex(latex, false))}</figure>\n` : null) ??
-    (isSmilesFence(tokens[index].info) ? smilesFigure(tokens[index].content) : null) ??
-    chemFigure(tokens[index].info, tokens[index].content, context.translate ?? english) ??
-    labFigure(tokens[index], context.translate ?? english) ??
-    defaultFence(tokens, index, options, env, self)
+  md.renderer.rules.fence = (tokens, index, options, env, self) => {
+    const { info, content } = tokens[index]
+    const fence = plotFence(info)
+    if (fence) {
+      const spec = readPlot(content, context.plotValues?.(content.replace(/\n$/, '')), fence)
+      const figure = plotFigure(spec) ?? defaultFence(tokens, index, options, env, self)
+      if (!context.interactiveCell) return figure
+      // A partial plot can also have a line that could not be drawn.
+      return figure + spec.problems.map(({ line, problem }) => problem.kind === 'unknown'
+        ? warning(plotProblemText(translate, line, problem)) : '').join('')
+    }
+    if (isDiagramFence(info)) return `<figure class="diagram-figure">${diagramHtml(readDiagram(content), (latex) => tex(latex, false))}</figure>\n`
+    if (isSmilesFence(info)) return smilesFigure(content)
+    return chemFigure(info, content, translate) ?? labFigure(tokens[index], translate) ?? defaultFence(tokens, index, options, env, self)
+  }
   // Display math is numbered in the order the note has it, as the editor
   // numbers it (equations.ts). The note is parsed below, once links are
   // checked as they should be; until then formulas are only gathered.
@@ -266,12 +284,6 @@ export function renderNote(text: string, context: RenderContext): string {
   let shown = 0
   const labels = (): ReadonlyMap<string, string> => context.equationLabels ?? plan.labels
   const numbered = (content: string): string => {
-    if (context.equationLabels) {
-      // Part of a note (a table): its formulas in order, as the note numbers them.
-      const at = shown++
-      const given = context.equationDisplay
-      return given && given.length === display.length && given[at] !== undefined ? given[at] : resolveReferences(content, labels())
-    }
     if (prepared === null) {
       // A callout title, written out while the note is parsed.
       display.push(content)
@@ -288,11 +300,15 @@ export function renderNote(text: string, context: RenderContext): string {
     const shownText = referenceText(kind, name, labels())
     // A tag of its own may be TeX, typeset as the formula's number is.
     const shown = isTexReference(shownText) ? tex(`\\text{${shownText}}`, false) : escape(shownText)
+    if (context.interactiveCell && labels().has(name)) {
+      return `<button type="button" class="equation-ref" data-equation-label="${escape(name)}">${shown}</button>`
+    }
     return `<span class="equation-ref${labels().has(name) ? '' : ' equation-ref-missing'}">${shown}</span>`
   }
   const internalLink = (link: WikiLink, shown: string): string => {
     const target = context.previewLinks ? ` data-wiki-target="${escape(link.target)}"` : ''
     const heading = context.previewLinks && link.heading ? ` data-wiki-heading="${escape(link.heading)}"` : ''
+    if (context.interactiveCell) return `<a class="internal-link"${target}${heading} href="#">${escape(shown)}</a>`
     return `<span class="internal-link"${target}${heading}>${escape(shown)}</span>`
   }
   md.renderer.rules.wiki_link = (tokens, index) => {
@@ -321,19 +337,13 @@ export function renderNote(text: string, context: RenderContext): string {
   md.renderer.rules.image = (tokens: Token[], index, options, env, self) => {
     const token = tokens[index]
     const src = String(token.attrGet('src') ?? '')
-    if (context.attachment && /^attachment:/i.test(src)) {
-      let name = src.slice('attachment:'.length)
-      try {
-        name = decodeURIComponent(name)
-      } catch {
-        // Kept as written.
-      }
-      const url = context.attachment(name)
-      return url ? imageTag(url, token.content, null) : escape(token.content)
-    }
     const alt = token.content
     const size = imageSize(alt)
     const shownAlt = size ? alt.slice(0, alt.lastIndexOf('|')) : alt
+    if (context.attachment && /^attachment:/i.test(src)) {
+      const url = context.attachment(attachmentFileName(src))
+      return url ? imageTag(url, shownAlt, size ? alt : null) : escape(shownAlt)
+    }
     // A picture from the web keeps its address.
     if (/^https?:\/\//i.test(src)) return imageTag(src, shownAlt, size ? alt : null)
     const path = resolveMarkdownAddress(src, context.notePath, context.files)
@@ -349,7 +359,7 @@ export function renderNote(text: string, context: RenderContext): string {
     !/^[a-z][a-z0-9+.-]*:/i.test(url.trim())
   obsidianRules(md)
 
-  const source = withoutHidden(text)
+  const source = withoutHidden(text, sourceLines)
   let env = {}
   let tokens = md.parse(source, env)
   const titles = display.length
@@ -368,10 +378,13 @@ export function renderNote(text: string, context: RenderContext): string {
   }
   collect(tokens, null)
   const order = sourceOrder(source, display, lines)
-  plan = planEquations(order.map((at) => display[at]))
+  if (!context.equationLabels) plan = planEquations(order.map((at) => display[at]))
+  // Tables and notebook cells take their numbers from the whole document.
+  // Their callout titles are rendered out of order, as in a complete note.
+  const given = context.equationLabels ? context.equationDisplay : plan.display
   const ready: string[] = []
   order.forEach((at, index) => {
-    ready[at] = plan.display[index]
+    ready[at] = given?.length === display.length ? given[index] : resolveReferences(display[at], labels())
   })
   prepared = ready
   shown = 0
@@ -381,7 +394,14 @@ export function renderNote(text: string, context: RenderContext): string {
     env = {}
     tokens = md.parse(source, env)
   }
-  return md.renderer.render(tokens, md.options, env)
+  if (sourceLines) {
+    for (const token of tokens) {
+      if (token.nesting === 1 && token.map) token.attrSet('data-source-line', String(sourceLines[token.map[0]]))
+    }
+  }
+  const html = md.renderer.render(tokens, md.options, env)
+  if (!context.interactiveCell || !context.repeatedLabels?.size) return html
+  return html + Array.from(context.repeatedLabels, (name) => warning(translate('equations.repeated', { name }))).join('')
 }
 
 /**

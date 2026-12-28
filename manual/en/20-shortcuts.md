@@ -91,8 +91,15 @@ In the [output panel](11-running-code.md#giving-a-program-input), Shift+Enter st
 
 ## Notebooks
 
+In a [Markdown cell](12-notebooks.md#editing-markdown-cells), Enter with a modifier renders the cell and controls where you go next, even in tables. A visible completion list takes priority. Esc first dismisses suggestions, closes Find or leaves a table. Press it again to return to command mode.
+
 | Keys | Do |
 | --- | --- |
+| Enter | Start editing from command mode |
+| Cmd+B / Cmd+I | Apply bold or italics in a Markdown cell |
+| Cmd+F | Find text in the Markdown cell you are editing |
+| Cmd+V | Paste a screenshot into a Markdown cell and keep it with the cell |
+| Tab / Shift+Tab | Move to the next or previous table cell in Live Preview |
 | Shift+Enter | Run and move to the next cell |
 | Cmd+Enter | Run and stay |
 | Opt+Enter | Run and add a cell below |

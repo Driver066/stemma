@@ -122,6 +122,11 @@ export function newCell(type: CellType, source = '', taken?: ReadonlySet<string>
   return { id: newCellId(taken), cell_type: type, source, metadata: {}, execution_count: null, outputs: [], rest: {} }
 }
 
+// nbformat allows attachments on Markdown and raw cells only. When Y or
+// Shift+M turns a picture into part of a code cell, preserve its bundle in
+// cell metadata until the user turns the cell back into Markdown.
+const CODE_ATTACHMENTS = 'stemma.markdownAttachments'
+
 const CELL_KEYS = new Set(['id', 'cell_type', 'source', 'metadata', 'execution_count', 'outputs'])
 const NOTEBOOK_KEYS = new Set(['cells', 'metadata', 'nbformat', 'nbformat_minor'])
 
@@ -144,11 +149,18 @@ export function parseNotebook(text: string): Notebook {
     const id = typeof cell.id === 'string' && cell.id !== '' && !taken.has(cell.id) ? cell.id : newCellId(taken)
     taken.add(id)
     const rest = Object.fromEntries(Object.entries(cell).filter(([key]) => !CELL_KEYS.has(key)))
+    const metadata = isObject(cell.metadata) ? { ...cell.metadata } : {}
+    const saved = metadata[CODE_ATTACHMENTS]
+    if (!('attachments' in rest) && isObject(saved) && saved.version === 1 && isObject(saved.attachments)) {
+      rest.attachments = saved.attachments
+      if ('previous' in saved) metadata[CODE_ATTACHMENTS] = saved.previous
+      else delete metadata[CODE_ATTACHMENTS]
+    }
     return {
       id,
       cell_type: type,
       source: joinText(cell.source),
-      metadata: isObject(cell.metadata) ? cell.metadata : {},
+      metadata,
       execution_count: type === 'code' && typeof cell.execution_count === 'number' ? cell.execution_count : null,
       outputs: type === 'code' && Array.isArray(cell.outputs) ? cell.outputs.filter(isObject).map(readOutput) : [],
       rest
@@ -198,6 +210,11 @@ export function serializeNotebook(notebook: Notebook): string {
       source: splitLines(cell.source)
     }
     if (cell.cell_type === 'code') {
+      if ('attachments' in raw) {
+        const pictures = { version: 1, attachments: raw.attachments, previous: cell.metadata[CODE_ATTACHMENTS] }
+        raw.metadata = { ...cell.metadata, [CODE_ATTACHMENTS]: pictures }
+        delete raw.attachments
+      }
       raw.execution_count = cell.execution_count
       raw.outputs = cell.outputs.map(writeOutput)
     }
@@ -282,7 +299,17 @@ export function appendOutput(outputs: readonly NotebookOutput[], output: Noteboo
   return [...outputs, output]
 }
 
-const ATTACHMENT_IMAGES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
+const ATTACHMENT_IMAGES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp']
+
+/** The same attachment name in a Markdown editor and in the typeset cell. */
+export function attachmentFileName(address: string): string {
+  const name = address.slice('attachment:'.length)
+  try {
+    return decodeURIComponent(name)
+  } catch {
+    return name
+  }
+}
 
 /**
  * The picture a Markdown cell embeds as `attachment:name`, as a data URL, or
@@ -338,6 +365,15 @@ const attachmentsOf = (cell: Pick<NotebookCell, 'rest'>): Attachments | null => 
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Attachments) : null
 }
 
+/** Use the same collision policy when pasting pictures as when merging cells. */
+export function availableAttachmentName(name: string, taken: Attachments, reserved?: Attachments): string {
+  const dot = name.lastIndexOf('.')
+  const [stem, extension] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, '']
+  let given = name
+  for (let number = 2; given in taken || (reserved && given in reserved); number++) given = `${stem}-${number}${extension}`
+  return given
+}
+
 /**
  * The pictures that two Markdown cells carry in themselves (`attachment:name`
  * in their text), for the cell that merging them makes: the lower cell's
@@ -356,9 +392,7 @@ export function mergedAttachments(
   for (const [name, data] of Object.entries(below)) {
     let given = name
     if (name in attachments && JSON.stringify(attachments[name]) !== JSON.stringify(data)) {
-      const dot = name.lastIndexOf('.')
-      const [stem, extension] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, '']
-      for (let number = 2; given in attachments || given in below; number++) given = `${stem}-${number}${extension}`
+      given = availableAttachmentName(name, attachments, below)
       source = renameAttachment(source, name, given)
     }
     attachments[given] = data

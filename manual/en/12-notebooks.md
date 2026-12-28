@@ -2,8 +2,24 @@
 
 `.ipynb` files open as cells, run in a Jupyter kernel or JShell, and are saved in the format Jupyter writes.
 
-> [!warning] Python notebooks need ipykernel
-> By default the kernel uses the Python selected under Settings > Run. Install `ipykernel` and `jupyter_client` there with `python3 -m pip install ipykernel jupyter_client`. If Linux refuses that, use a virtual environment or `sudo apt install python3-ipykernel`. Help > Check Environment… shows the versions of both packages and the plotting libraries `matplotlib` and `numpy`, with installation steps for missing packages. The sandbox table example also needs `pandas`, which you install separately.
+## Editing Markdown cells
+
+You can write, typeset math and plot a curve without starting a kernel. Double-click the paragraph you want to change or select the cell and press Enter to resume editing. Press Esc to return to command mode. If you press Enter again, Cmd/Ctrl+Z can still undo your last edit. Shift+Enter renders the cell and selects the next one. Cmd/Ctrl+Enter renders it and stays there.
+
+- Cells follow the default mode in Settings > Editor. Live Preview hides the markers as the cursor moves away. Right-click and choose **Editing Mode for This Cell** to see the source temporarily.
+- Select text and press Cmd/Ctrl+B for bold or Cmd/Ctrl+I for italics. You can also use the format bar or the right-click menu. Cmd/Ctrl+F searches the current cell. Esc closes the search bar first.
+- Type `[[` to choose a workspace file. Both wiki links and relative links open files. Pasting a screenshot inserts an `attachment:` link and saves the image inside the cell. Splitting the cell keeps the picture with its reference. Merging cells renames different pictures that share a name. When you switch to a code cell, Stemma keeps the pictures in cell metadata until you switch back to Markdown.
+- In Live Preview, click a number in a table to edit it. Tab moves to the next column and Esc leaves the table. Ticking a task box changes the text. Click a foldable callout’s heading to see the answer. Expanding it only changes the current view.
+- While editing, click an inline formula to change its source and see a live preview above it. To insert a formula from the library, put the cursor in a Markdown cell first, then click the formula’s insert button.
+
+Labeled display equations are numbered in the order of the Markdown cells. Try writing `d = gt^2/2 \label{eq:fall}` in display math in one cell and `\eqref{eq:fall}` in the next. Moving cells updates the numbers. If a label is used twice, the later cell shows a warning and references point to the first definition. Code cells and outputs do not count.
+
+Put known values above the `plot` block in the same cell. For example, write `$g = 9.8$`, then put `y = g x^2 / 2` in the block. The plot reads values from earlier in that cell. If a value is missing, the warning gives its name and line number. Try the Free fall example in the sandbox’s **09 Notebooks** folder to see cross-cell references, a curve and a diagram with an arrow.
+
+## Running Python code
+
+> [!warning] Running Python code requires ipykernel
+> By default the kernel uses the Python selected under Settings > Run. Install `ipykernel` and `jupyter_client` there with `python3 -m pip install ipykernel jupyter_client`. If Linux refuses that, use a virtual environment or `sudo apt install python3-ipykernel`. Help > Check Environment… shows the versions of both packages and the plotting libraries `matplotlib` and `numpy`, with installation steps for missing packages. Install `pandas` separately to run the sandbox code cell that creates a DataFrame.
 
 When Jupyter packages are unavailable, choose **Choose Python** below the toolbar to select another interpreter. Expand **Python path and install command** to see which interpreter needs the packages. **Copy install command** only copies text. After installing the packages yourself, choose **Check Again**. This starts the kernel and preserves existing outputs. Run the cells when you are ready.
 
@@ -97,6 +113,7 @@ With a notebook in front, the menu bar has a **Jupyter** menu (clicking "Jupyter
 - The **Cell** submenu: insert a code or Markdown cell above or below; change it to code, Markdown or raw; **Split Cell at Cursor** (Ctrl+Shift+-, Ctrl on a Mac too; a selection splits it in three); **Merge with Cell Below / Above** (`Shift+M` merges with the one below; the merged cell keeps the upper cell's kind and loses its output); move up or down; delete, and undo a deletion (`Z`).
 - **Clear This Cell's Output** and **Clear All Outputs**.
 - **Export Script (.py or .jsh)** for Python writes a `.py` of the same name beside the notebook, each cell starting with `# %%` (as VS Code, PyCharm and Spyder read cells), Markdown cells as comments, and lines that only IPython understands, such as `%matplotlib` and `!pip`, commented out. Exporting again replaces the file it wrote before; a file of that name that it did not write is left alone.
+- For C and C++, **Export Source with Cell Markers** writes `.notebook.c` or `.notebook.cpp` beside the notebook. It preserves cell order, adds `// %%` markers and comments out prose. Add a main function or move declarations as needed before running. Rename the previous export to keep your edits before exporting again.
 - **Documentation** follows the selected kernel. Look up a Java name in the Java API, open the C or C++ reference, or browse Python's standard library, NumPy and the Jupyter notebook guide.
 
 ## Chinese in plots
@@ -138,7 +155,7 @@ After `A` or `B`, you can type in the new cell right away. Press `Cmd+Z` (`Ctrl+
 
 While editing a cell, Ctrl+Shift+- splits it at the cursor.
 
-Markdown cells typeset math and callouts as notes do. Headings use the same font while editing and reading. Click an inline formula to edit its source with a live preview above it.
+[Markdown cells](#editing-markdown-cells) use the chosen heading font while editing and reading.
 
 ### Missing or stopped kernels
 

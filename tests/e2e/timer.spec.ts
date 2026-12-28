@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { app, launch, page, showPanel, useWorkspace } from './harness'
+import { app, chooseFromNextMenu, launch, page, showPanel, useWorkspace } from './harness'
 
 useWorkspace()
 
@@ -27,7 +27,7 @@ test('times with a stopwatch, which goes on with the panel away and shows in the
   await expect(right().locator('.side-tab[data-panel="timer"] .side-tab-dot')).toBeVisible()
 
   await panel().getByRole('button', { name: 'Pause' }).click()
-  await expect(status('stopwatch')).toHaveCount(0)
+  await expect(status('stopwatch')).toBeVisible()
   const paused = await clock.textContent()
   await page.waitForTimeout(400)
   await expect(clock).toHaveText(paused ?? '')
@@ -39,6 +39,42 @@ test('times with a stopwatch, which goes on with the panel away and shows in the
   await page.keyboard.press('r')
   await expect(clock).toHaveText('0:00.0')
   await expect(panel().locator('.timer-laps')).toHaveCount(0)
+})
+
+test('controls the right timer in place while another panel stays open', async () => {
+  await showPanel('timer')
+  for (const name of ['Stopwatch', 'Countdown', 'Pomodoro']) {
+    await panel().getByRole('tab', { name, exact: true }).click()
+    await panel().getByRole('button', { name: 'Start' }).click()
+  }
+  await showPanel('tasks')
+  const capture = page.getByRole('textbox', { name: 'Add a task' })
+  await capture.fill('Still typing')
+  const action = (kind: string) => status(kind).locator('..').locator('.status-clock-action')
+  for (const kind of ['stopwatch', 'countdown', 'pomodoro']) {
+    await status(kind).hover()
+    await expect(action(kind)).toHaveCSS('opacity', '1')
+    await action(kind).click()
+    await expect(action(kind)).toHaveAccessibleName(/^Resume/)
+    await expect(capture).toBeFocused()
+  }
+  const frozen = await status('stopwatch').textContent()
+  await action('countdown').press('Enter')
+  await expect(action('countdown')).toHaveAccessibleName(/^Pause/)
+  await chooseFromNextMenu('Add a minute')
+  const before = await status('countdown').textContent()
+  await status('countdown').click({ button: 'right' })
+  await expect(status('countdown')).not.toHaveText(before!)
+  await expect(status('stopwatch')).toHaveText(frozen!)
+  await action('stopwatch').click()
+  await chooseFromNextMenu('Lap')
+  await status('stopwatch').click({ button: 'right' })
+  await expect(action('pomodoro')).toHaveAccessibleName(/^Resume/)
+  await expect(capture).toHaveValue('Still typing')
+  await status('stopwatch').click()
+  await expect(panel().locator('.timer-laps li')).toHaveCount(2)
+  await panel().getByRole('button', { name: 'Reset' }).click()
+  await expect(status('stopwatch')).toHaveCount(0)
 })
 
 test('sets how fast the stopwatch ring goes round, and hides tenths of a second', async () => {

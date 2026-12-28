@@ -14,7 +14,7 @@ import { markRenderedBold } from './boldHan'
 import { calloutLook, defaultTitle, frameAt } from './callouts'
 import { centerPairs } from './centerBlocks'
 import { equationField } from './equationNumbers'
-import { notePath } from './notePath'
+import { notePath, resolveAttachment } from './notePath'
 import { selectionTouches } from './reading'
 import { CellHost, cellTable, pressCell, tableCells } from './tableCells'
 import { gridControls, gridSources } from './tableControls'
@@ -59,28 +59,46 @@ class BulletWidget extends WidgetType {
 }
 
 class TaskWidget extends WidgetType {
-  constructor(readonly checked: boolean, readonly readOnly: boolean) {
+  constructor(readonly checked: boolean, readonly readOnly: boolean, readonly label: string) {
     super()
   }
 
   eq(other: TaskWidget): boolean {
-    return other.checked === this.checked && other.readOnly === this.readOnly
+    return other.checked === this.checked && other.readOnly === this.readOnly && other.label === this.label
   }
 
   toDOM(view: EditorView): HTMLElement {
     const box = document.createElement('input')
     box.type = 'checkbox'
     box.className = 'cm-task-box'
+    box.setAttribute('aria-label', this.label)
     box.checked = this.checked
     box.disabled = this.readOnly
-    box.addEventListener('mousedown', (event) => {
-      if (event.button !== 0) return
-      event.preventDefault()
+    const toggle = (): void => {
+      if (this.readOnly || view.state.readOnly) return
       // The marker `[ ]` starts where the box is.
       const at = view.posAtDOM(box)
       const mark = view.state.doc.sliceString(at, at + 3)
       if (!/^\[[ xX]\]$/.test(mark)) return
-      view.dispatch({ changes: { from: at + 1, to: at + 2, insert: this.checked ? ' ' : 'x' }, userEvent: 'input' })
+      view.dispatch({ changes: { from: at + 1, to: at + 2, insert: this.checked ? ' ' : 'x' }, userEvent: 'input.task' })
+    }
+    box.addEventListener('mousedown', (event) => {
+      if (event.button !== 0) return
+      event.preventDefault()
+      toggle()
+    })
+    box.addEventListener('keydown', (event) => {
+      if (event.isComposing || (event.key !== ' ' && event.key !== 'Enter')) return
+      event.preventDefault()
+      const at = view.posAtDOM(box)
+      toggle()
+      // The checked widget replaces the old one. Keep keyboard focus on this task.
+      for (const next of view.contentDOM.querySelectorAll<HTMLInputElement>('.cm-task-box')) {
+        if (view.posAtDOM(next) === at) {
+          next.focus({ preventScroll: true })
+          break
+        }
+      }
     })
     return box
   }
@@ -127,7 +145,8 @@ function buildMarks(view: EditorView): DecorationSet {
             if (touched(state, ref.from, marker.to)) return
             decorations.push(hidden.range(ref.from, marker.from))
             const checked = /[xX]/.test(state.doc.sliceString(marker.from + 1, marker.from + 2))
-            decorations.push(Decoration.replace({ widget: new TaskWidget(checked, state.readOnly) }).range(marker.from, marker.to))
+            const label = state.doc.sliceString(marker.to, state.doc.lineAt(marker.to).to).trim()
+            decorations.push(Decoration.replace({ widget: new TaskWidget(checked, state.readOnly, label) }).range(marker.from, marker.to))
             if (checked && task.to > marker.to + 1) decorations.push(taskDone.range(marker.to + 1, task.to))
             return
           }
@@ -223,6 +242,7 @@ class TableDom {
     const box = document.createElement('div')
     box.innerHTML = renderNote(this.widget.source, {
       notePath: this.widget.note,
+      attachment: this.view.state.facet(resolveAttachment),
       previewLinks: true,
       files: workspaceFiles(),
       calloutLook,
@@ -566,6 +586,8 @@ function buildBlocks(state: EditorState, marks: boolean): DecorationSet {
   blocks.iterate({
     enter(ref) {
       if (ref.name === 'FrontMatter') {
+        // A YAML fragment in a notebook cell does not describe the file.
+        if (/\.ipynb$/i.test(note)) return false
         if (touched(state, ref.from, ref.to)) return false
         const content = ref.node.firstChild?.nextSibling
         const yaml = content && content.name !== 'FrontMatterMark' ? doc.sliceString(content.from, content.to) : ''

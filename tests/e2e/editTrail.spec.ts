@@ -116,6 +116,32 @@ test('reopens a renamed notebook at the edited cell and skips a deleted file', a
   await expect(page.locator('.dv-tab')).toHaveText('Changed.ipynb')
 })
 
+test('returns to a rendered Markdown cell and keeps its own undo and task history', async () => {
+  const cells = [
+    { cell_type: 'markdown', id: 'one', metadata: {}, source: ['First paragraph\n\nWork here'] },
+    { cell_type: 'markdown', id: 'two', metadata: {}, source: ['- [ ] Finish'] }
+  ]
+  await write('Notes.ipynb', JSON.stringify({ cells, metadata: {}, nbformat: 4, nbformat_minor: 5 }))
+  await treeItem('Notes.ipynb').click()
+  const first = page.locator('.nb-cell[data-cell="one"]')
+  await first.getByText('Work here').dblclick()
+  await expect(first.locator('.cm-content')).toBeFocused()
+  await page.keyboard.press(modifier === 'Meta' ? 'Meta+ArrowRight' : 'End')
+  await page.keyboard.insertText('!')
+  await page.keyboard.press('Escape')
+  await expect(first.locator('.nb-markdown')).toContainText('Work here!')
+  const checkbox = page.locator('.nb-cell[data-cell="two"]').getByRole('checkbox', { name: 'Finish' })
+  await checkbox.click()
+  await expect(checkbox).toBeChecked()
+  await jump()
+  await expect(marker()).toContainText('Finish')
+  await jump()
+  await expect(marker()).toHaveText('Work here!')
+  await expect(first.locator('.cm-content')).toBeFocused()
+  await page.keyboard.press(`${modifier}+z`)
+  await expect(first.locator('.cm-content')).not.toContainText('!')
+})
+
 test('continues to the previous edit after a closed file was shortened externally', async () => {
   for (const name of ['Earlier.txt', 'Shortened.txt']) {
     await write(name, name)

@@ -1,0 +1,12 @@
+dialog.symbol-rename { width: min(640px, 92vw); }
+.symbol-rename > input {
+  display: block; width: 100%; margin-top: 14px; padding: 8px;
+  background: transparent; border: 1px solid var(--border); border-radius: 6px; color: inherit;
+}
+.symbol-rename > input:focus { outline: 2px solid var(--accent); }
+.symbol-rename > p { color: var(--text-muted); overflow-wrap: anywhere; }
+.symbol-rename > div { overflow: auto; max-height: 48vh; }
+.symbol-rename b { display: block; padding-block: 10px; overflow-wrap: anywhere; }
+.symbol-rename code { display: block; padding-block: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.symbol-rename del { background: #e0464826; }
+.symbol-rename ins { background: #35b56630; }

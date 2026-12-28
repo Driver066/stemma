@@ -31,6 +31,8 @@ export interface OpenDocument {
    * editor. Nothing happens if the change is null.
    */
   edit(change: (state: EditorState) => TransactionSpec | null): void
+  /** A notebook can accept a formula only in its active Markdown editor, never in the notebook JSON. */
+  editMarkdownCell?(change: (state: EditorState) => TransactionSpec | null): boolean
   /**
    * Makes the change as `edit` does, without taking the focus, for a
    * change made from elsewhere, such as replacing across files. Only
