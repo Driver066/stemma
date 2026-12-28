@@ -16,7 +16,7 @@ vi.mock('../../src/renderer/src/editor/languageServer', () => ({ serverSuggestio
 vi.mock('../../src/renderer/src/editor/codeIntelligence', () => ({ noteCodeIntelligence: () => [] }))
 vi.mock('../../src/renderer/src/editor/embeddedCode', () => ({ embeddedSuggestions: async () => null }))
 
-const { cppCompletion, latexFileCompletion, noteMathCompletion, pythonCompletion, pythonLocal } = await import(
+const { javaLocal, cppCompletion, latexFileCompletion, noteMathCompletion, pythonCompletion, pythonLocal } = await import(
   '../../src/renderer/src/editor/completion'
 )
 const { languageSupport } = await import('../../src/renderer/src/editor/languages')
@@ -201,4 +201,12 @@ describe('C++', () => {
     expect((await complete(cppCompletion, '```c\n#include <std|\n```', note))?.labels).toContain('stdio.h')
     expect((await complete(cppCompletion, '```cpp\n#include <cst|\n```', note))?.labels).toContain('cstdio')
   })
+})
+
+it('offers basic Java library members while JDT LS is unavailable', async () => {
+  const java = await languageSupport('java')
+  expect((await complete(javaLocal, 'Math.sq|', java))?.labels).toContain('sqrt')
+  expect((await complete(javaLocal, 'Scanner input = null;\ninput.ne|', java))?.labels).toContain('nextInt')
+  expect((await complete(javaLocal, 'String s = "ok"; s.ch|', java))?.labels).toContain('charAt')
+  expect(await complete(javaLocal, '// Math.sq|', java)).toBeNull()
 })
