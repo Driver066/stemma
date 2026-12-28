@@ -3,6 +3,7 @@ import type { Param } from '../../../shared/plot/read'
 import { plainName } from '../../../shared/plot/svg'
 import { symbolLatex } from '../../../shared/symbolic'
 import { t } from '../i18n'
+import { setPlotIcon } from './plotIcons'
 import katex from '../katex'
 
 type Mode = 'loop' | 'once' | 'bounce'
@@ -181,9 +182,8 @@ export function plotSliders(
       } else {
         running.delete(name)
       }
-      play.textContent = position === null ? '▶︎' : '❚❚'
-      play.title = t(position === null ? 'plot.play' : 'plot.pause', { name: label })
-      play.setAttribute('aria-label', play.title)
+      const paused = position === null
+      setPlotIcon(play, paused ? 'play' : 'pause', t(paused ? 'plot.play' : 'plot.pause', { name: label }))
     }
     ticks.set(name, (now) => {
       const delta = (Math.max(0, now - last) * settings.speed) / 4000

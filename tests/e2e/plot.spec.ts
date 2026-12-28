@@ -54,7 +54,7 @@ test('plots the formula at the cursor', async () => {
   await expect.poll(() => readFile('work.md')).toBe(
     'Work\n\n$$\nv = v_0 - g t\n$$\n\n```plot\nv = v_0 - g t\nv_{0} = 1\ng = 1\nt \\in [0, 10]\n```\n\nlast line'
   )
-  await expect(panel().locator('.cm-plot svg')).toHaveCount(1)
+  await expect(panel().locator('.cm-plot-figure > svg')).toHaveCount(1)
 })
 
 test('colors the plane by a complex function, and draws where it takes a grid', async () => {
@@ -79,7 +79,7 @@ test('uses the values the note gave before a plot, and draws plots in callouts',
   await expect(plots.nth(1).locator('.cm-plot-problem')).toContainText('k has no value.')
   await plots.nth(1).getByRole('button', { name: 'Add a slider for k' }).click()
   await expect.poll(() => readFile('work.md')).toContain('> ```plot\n> y = k x\n> k = 1\n> ```')
-  await expect(panel().locator('.cm-plot svg')).toHaveCount(2)
+  await expect(panel().locator('.cm-plot-figure > svg')).toHaveCount(2)
 })
 
 test('plots a formula with sliders only for what the note gave no value', async () => {
@@ -97,7 +97,7 @@ test('shows the point of a line under the pointer, snaps to where lines meet, an
   await expect.poll(async () => (await storedSettings()).pythonPath).toBe(python)
   await openNote('Plot\n\n```plot\ny = \\sin x\ny = \\cos x\nx \\in [0, 3]\n```\n\nlast line')
   const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
-  const svg = plot.locator('svg')
+  const svg = plot.locator('.cm-plot-figure > svg')
   await expect(svg).toHaveCount(1)
   await plot.scrollIntoViewIfNeeded()
   const box = (await svg.boundingBox())!
@@ -123,7 +123,7 @@ test('shows the point of a line under the pointer, snaps to where lines meet, an
   await page.keyboard.down('Control')
   await page.mouse.wheel(0, -40)
   await page.keyboard.up('Control')
-  await expect(plot.locator('.cm-plot-reset')).toBeVisible()
+  await expect(plot.getByRole('button', { name: 'Back to the view written in the block' }).locator('svg')).toBeVisible()
   // The reset button is on one line with the buttons beside it.
   const reset = (await plot.locator('.cm-plot-reset').boundingBox())!
   const copy = (await plot.locator('.cm-plot-copy').boundingBox())!
@@ -149,7 +149,7 @@ test('keeps a point on one of two blocks that draw the same plot, not on both', 
   await expect(plots).toHaveCount(2)
   const first = plots.first()
   await first.scrollIntoViewIfNeeded()
-  const box = (await first.locator('svg').boundingBox())!
+  const box = (await first.locator('.cm-plot-figure > svg').boundingBox())!
   const label = first.locator('.cm-plot-label')
   // Across the middle of the plot until the pointer is on the line.
   for (let y = box.y + 4; y < box.y + box.height && !(await label.count()); y += 5) {
@@ -163,7 +163,7 @@ test('keeps a point on one of two blocks that draw the same plot, not on both', 
   // Zooming the other one draws it again, still without the point.
   const second = plots.nth(1)
   await second.scrollIntoViewIfNeeded()
-  const other = (await second.locator('svg').boundingBox())!
+  const other = (await second.locator('.cm-plot-figure > svg').boundingBox())!
   await page.mouse.move(other.x + other.width / 2, other.y + 6)
   await page.keyboard.down('Control')
   await page.mouse.wheel(0, -40)
@@ -267,7 +267,7 @@ test('writes a slider once when both coordinates of the dragged point are it', a
 test('copies a plot as Wolfram Language, and exports the note as a Mathematica notebook', async () => {
   await openNote('# Homework\n\n```plot\ny = a\\sin x\na = 2\n```\n\nlast line')
   const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
-  await expect(plot.locator('svg')).toHaveCount(1)
+  await expect(plot.locator('.cm-plot-figure > svg')).toHaveCount(1)
   await plot.hover()
   await plot.locator('.cm-plot-copy').click()
   await expect(plot.locator('.cm-plot-copy')).toHaveText('Copied')
@@ -284,7 +284,7 @@ test('draws a block in three dimensions on a canvas, which dragging turns and th
   const plot = panel().locator('.cm-plot:not(.cm-plot-preview)')
   const canvas = plot.locator('canvas.cm-plot-canvas')
   await expect(canvas).toHaveCount(1)
-  await expect(plot.locator('svg')).toHaveCount(0)
+  await expect(plot.locator('.cm-plot-figure > svg')).toHaveCount(0)
   // Painted: something other than clear in the middle of it.
   const painted = (): Promise<number> =>
     canvas.evaluate((element: HTMLCanvasElement) => {
@@ -306,7 +306,8 @@ test('draws a block in three dimensions on a canvas, which dragging turns and th
   await page.mouse.down()
   await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2 + 20, { steps: 5 })
   await page.mouse.up()
-  await expect(reset).toBeVisible()
+  await expect(reset).toHaveAccessibleName('Back to the first view')
+  await expect(reset.locator('svg')).toBeVisible()
   await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL())).not.toBe(before)
   await reset.click()
   await expect(reset).toBeHidden()
