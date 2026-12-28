@@ -73,6 +73,11 @@ The calculator draft and its history carry over to your own folders.
 > > [!tip]- Can you mix units?
 > > Try `5 ft 11 in to cm`. Which unit do you get for `9.8 m/s^2 * 70 kg` without `to`?
 
+> [!exercise] Copy three significant figures %%re /29\.1 m\/s/u%% %%optional%%
+> Use the same `65 mph to m/s` result. Open the arrow beside Copy Result, choose 3 significant figures and paste the value with its unit below. Compare it with the number you inserted above.
+> > [!tip]- Check the precision
+> > You should see `29.1 m/s`. What happens when you choose 4 significant figures? The original value in history stays the same.
+
 > [!exercise] Convert a temperature difference %%re /10\\,\\Delta\{\}\^\{\\circ\}\\mathrm\{F\} \\approx 5\.555555556\\,\\Delta\{\}\^\{\\circ\}\\mathrm\{C\}/u%% %%optional%%
 > The temperature rose by 10 °F. How much did it rise in degrees Celsius? Type `10 degF to degC` for the reading, then `10 deltaF to deltaC` for the change. Press Enter and click TeX (Copy LaTeX) beside the result for the change. Paste between two `$` signs on the empty line below. Look for Δ and the approximation sign in the equation.
 

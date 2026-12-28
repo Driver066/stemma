@@ -103,6 +103,9 @@ Read the saved outputs first. To run the cells, check Python for C/C++ kernels u
 > Open [[BinarySearch.ipynb]]. Choose **Jupyter > Run All Cells** and check for index 2 and length 6. Replace the last cell with `a.size()`, click **≪** and run the cell. Will the length change if you run it again?
 > > [!tip]- Using clangd?
 > > In a new cell, type `#include <vector>` and `std::vector<int> values;` on separate lines. Before running it, type `values.pu` in the next cell and press Ctrl+Space. Do you see `push_back`?
+>
+> > [!tip]- Can you export the source without running the cells?
+> > Open [[BinarySearch.ipynb]] and choose **Jupyter > Export Source with Cell Markers**. Find the `// %%` boundaries. Decide which statements belong inside main. The export never executes the cells.
 
 > [!exercise] Share and release memory in C11 %%did lang:nb:run-all in Memory.ipynb%% %%optional%%
 > Open [[Memory.ipynb]]. Choose **Jupyter > Run All Cells** and check for 42 and 7. Run the read cell again after the release and check the null guard.

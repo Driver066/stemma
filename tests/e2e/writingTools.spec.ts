@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -173,6 +173,26 @@ test('previews examples, keeps the original math and copies either the equation 
   await expect(input).toHaveValue('sin(30) + Ans')
   await expect(entries.last().locator('.calc-entry-input annotation')).toHaveText('\\sin\\left(30^\\circ\\right) + \\left(\\frac{1}{2}\\right)')
   await expect(bar.locator('.calc-preview-expression annotation')).toHaveText('\\sin\\left(30\\right) + 1')
+})
+
+test('copies a rounded result with units without changing Copy Result or Ans', async () => {
+  await command('show-draft-calculator')
+  const bar = page.locator('.calculator-panel')
+  const input = bar.locator('.calc-input')
+  const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText())
+  await input.fill('65 mph to m/s')
+  await input.press('Enter')
+  await chooseFromNextMenu('3 significant figures · 29.1 m/s')
+  await bar.getByRole('button', { name: 'Copy with significant figures' }).click()
+  await expect.poll(clipboard).toBe('29.1 m/s')
+  const copy = bar.getByRole('button', { name: 'Copy Result', exact: true })
+  await chooseFromNextMenu('4 significant figures · 29.06 m/s')
+  await copy.click({ button: 'right' })
+  await expect.poll(clipboard).toBe('29.06 m/s')
+  await copy.click()
+  await expect.poll(clipboard).toBe('29.0576')
+  await input.fill('Ans * 10000')
+  await expect(bar.locator('.calc-preview-value')).toContainText('290576')
 })
 
 test('converts units in the calculator, US customary ones too', async () => {
