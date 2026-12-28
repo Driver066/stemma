@@ -18,7 +18,7 @@ import type { Extension } from '@codemirror/state'
 import type { ContextMenuItem, ContextMenuRole, MenuCommand } from '../../../shared/api'
 import { BACKGROUND_ENTRIES, calloutEntries, HTML_STYLES, formatEntry, labelIn, TEXT_COLOR_ENTRIES } from '../../../shared/formatting'
 import type { MessageKey } from '../../../shared/i18n'
-import { EDITING_MODES } from '../../../shared/settings'
+import { EDITING_MODES, editingStyle } from '../../../shared/settings'
 import type { NoteWidth } from '../../../shared/settings'
 import type { NotebookAction } from '../../../shared/languageMenu'
 import type { CellType } from '../../../shared/notebook'
@@ -40,8 +40,9 @@ import { cjkSpacePositions } from '../../../shared/cjkSpacing'
 import { applyFormatById, centeredBlockAt, clearFormatting, hasTextColor, isWrapped, removeTextColor, selectedTextColor, toggleWrap } from './formatting'
 import { isProse } from './languages'
 import type { FileKind } from './languages'
-import { modeOf, setMode } from './modes'
+import { cellStyle, modeOf, setMode } from './modes'
 import { contextAt } from './snippets/context'
+import { inMatrix, leaveEnvironment } from './snippets/mathKeys'
 import { inTableRow, tableEdit } from './tableCommands'
 import { countsSignificantFigures, FRONT_MATTER_READ } from '../../../shared/chemistry/sigfigs'
 import { followLinkAt, linkNodeAt } from './wikiLinks'
@@ -217,16 +218,19 @@ function paragraphs(menu: Menu, view: EditorView): void {
   menu.item(entryLabel('md.center'), apply('md.center'), { checked: centeredBlockAt(view.state) !== null, accelerator: keys('center') })
 }
 
-function inserts(menu: Menu, view: EditorView): void {
+function inserts(menu: Menu, view: EditorView, inNotebook = false): void {
   const apply = (id: string): (() => void) => edit(view, (state) => applyFormatById(state, id, 'markdown'))
-  for (const id of ['md.link', 'md.wikilink', 'md.embed', 'md.footnote', 'md.inlineFootnote', 'md.break', 'md.blockId', 'md.drawing']) menu.item(entryLabel(id), apply(id))
+  for (const id of ['md.link', 'md.wikilink', 'md.embed', 'md.footnote', 'md.inlineFootnote', 'md.break', 'md.blockId']) menu.item(entryLabel(id), apply(id))
+  if (!inNotebook) menu.item(entryLabel('md.drawing'), apply('md.drawing'))
   menu.separator()
   for (const id of ['md.table', 'md.hr', 'md.codeblock', 'md.blockMath']) menu.item(entryLabel(id), apply(id))
   menu.submenu('Callout', (callouts) => {
     for (const id of calloutEntries(getSettings().calloutTypes)) callouts.item(entryLabel(id), apply(id))
   })
-  menu.separator()
-  menu.item(t('menu.insertTemplate'), command('insert-template'))
+  if (!inNotebook) {
+    menu.separator()
+    menu.item(t('menu.insertTemplate'), command('insert-template'))
+  }
 }
 
 function tableChanges(menu: Menu, view: EditorView): void {
@@ -281,7 +285,7 @@ function matrixCommands(menu: Menu): void {
 }
 
 /** What fits the place clicked in a note: a link, math, a code block, a table. */
-function noteContext(menu: Menu, view: EditorView, inDraft: boolean): void {
+function noteContext(menu: Menu, view: EditorView, surface: 'note' | 'draft' | 'notebook'): void {
   const { state } = view
   const head = state.selection.main.head
   const link = linkNodeAt(view, head)
@@ -307,6 +311,11 @@ function noteContext(menu: Menu, view: EditorView, inDraft: boolean): void {
   const context = contextAt(state, head)
   if (context.math) {
     const { from, to } = context.math
+    // Shift+Enter belongs to the notebook. Matrix navigation still has a way out.
+    if (surface === 'notebook' && inMatrix(state, head, context.math)) {
+      const leave = leaveEnvironment(state, head, context.math)
+      if (leave) menu.item(t('shortcuts.leaveEnvironment'), edit(view, (now) => now.doc === state.doc ? leave : null))
+    }
     const latex = state.sliceDoc(from, to).replace(/\n[ \t]*(?:>[ \t]?)+/g, '\n').trim()
     const groups = chemGroups(state.sliceDoc(from, to)).filter((group) => group.command === 'ce')
     const group = groups.find((g) => head >= from + g.from && head <= from + g.to) ?? (groups.length === 1 ? groups[0] : null)
@@ -330,7 +339,7 @@ function noteContext(menu: Menu, view: EditorView, inDraft: boolean): void {
       })
       menu.separator()
     }
-    if (!state.readOnly) {
+    if (!state.readOnly && surface !== 'notebook') {
       menu.item(t('menu.evaluateMath'), command('evaluate-math'), { accelerator: keys('evaluate-math') })
       menu.item(t('menu.sigfigs'), command('toggle-sigfigs'), {
         checked: countsSignificantFigures(state.sliceDoc(0, Math.min(state.doc.length, FRONT_MATTER_READ)))
@@ -347,7 +356,7 @@ function noteContext(menu: Menu, view: EditorView, inDraft: boolean): void {
   const block = context.mode === 'code' ? codeBlockAt(state, head) : null
   if (block?.language) {
     const lang = block.language
-    if (!inDraft) {
+    if (surface === 'note') {
       menu.item(t('editorMenu.runBlock'), command('run'), { accelerator: toAccelerator(keysOf('run', platform)[0]) })
       menu.item(t('run.checkBlock'), command('check'))
     }
@@ -355,15 +364,14 @@ function noteContext(menu: Menu, view: EditorView, inDraft: boolean): void {
     const language = lang === 'c' ? 'cpp' : lang
     const name = docsNameAt(state, language)
     if (name) menu.item(t('editorMenu.lookUp', { name: shortName(name) }), () => lookUpName(name, lang, block.code))
-    if (!inDraft && !state.readOnly) menu.item(t('menu.formatCode'), command('format-code'), { accelerator: keys('format-code') })
+    if (surface === 'note' && !state.readOnly) menu.item(t('menu.formatCode'), command('format-code'), { accelerator: keys('format-code') })
   }
 
   if (!state.readOnly && !block && inTableRow(state)) menu.submenu(t('langMenu.md.table'), (inner) => tableChanges(inner, view))
 }
 
-function noteMenu(menu: Menu, target: EditorMenuTarget): void {
-  const { view } = target
-  noteContext(menu, view, target.tabId === null)
+function markdownItems(menu: Menu, view: EditorView, surface: 'note' | 'draft' | 'notebook'): void {
+  noteContext(menu, view, surface)
   menu.separator()
   const selected = !view.state.selection.main.empty
   if (!view.state.readOnly) {
@@ -376,9 +384,15 @@ function noteMenu(menu: Menu, target: EditorMenuTarget): void {
     }
     menu.separator()
     menu.submenu(t('editorMenu.paragraph'), (inner) => paragraphs(inner, view))
-    menu.submenu(t('editorMenu.insert'), (inner) => inserts(inner, view))
+    menu.submenu(t('editorMenu.insert'), (inner) => inserts(inner, view, surface === 'notebook'))
     menu.separator()
   }
+}
+
+function noteMenu(menu: Menu, target: EditorMenuTarget): void {
+  const { view } = target
+  markdownItems(menu, view, target.tabId === null ? 'draft' : 'note')
+  const selected = !view.state.selection.main.empty
   wordItems(menu, view, selected)
   menu.separator()
   clipboard(menu, view)
@@ -430,6 +444,20 @@ export function showCellMenu(view: EditorView | undefined, kind: CellType, index
   const add = (to: Menu, action: NotebookAction, enabled = true) =>
     to.item(t(`langMenu.nb.${action}`), () => run(action), { enabled })
   if (view && kind === 'code') docItem(menu, view)
+  if (view && kind === 'markdown') {
+    spelling(menu, view)
+    markdownItems(menu, view, 'notebook')
+    const mode = view.state.facet(cellStyle)[0]
+    if (mode) {
+      menu.submenu(t('notebook.cellStyle'), (inner) => {
+        for (const choice of EDITING_MODES) {
+          const style = editingStyle(choice)
+          if (style === choice) inner.item(t(`mode.${choice}`), () => mode.setStyle(style), { checked: mode.style === choice, radio: true })
+        }
+      })
+      menu.separator()
+    }
+  }
   add(menu, 'run')
   add(menu, 'run-above', index > 0)
   add(menu, 'run-to-here')
@@ -489,6 +517,9 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   menu.item(t(kind === 'java' ? 'java.check' : kind === 'python' ? 'langMenu.python.check' : 'langMenu.cpp.check'), command('check'), { accelerator: keys('check') })
   menu.item(t('langMenu.runInTerminal'), command('lang:run-terminal'))
   menu.item(t('langMenu.runWithCommand'), command('lang:run-command'))
+  if (target.tabId && !('script' in target && target.script)) {
+    menu.item(t('debug.line'), command('lang:debug-line'), { accelerator: keys('debug-line') })
+  }
   menu.separator()
   menu.item(t('langMenu.toggleComment'), command('lang:toggle-comment'), { accelerator: keys('toggle-comment') })
   menu.item(t(kind === 'java' ? 'java.format' : kind === 'python' ? 'langMenu.format.python' : 'langMenu.format.cpp'), command('format-code'), { accelerator: keys('format-code') })

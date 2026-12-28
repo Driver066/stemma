@@ -130,6 +130,12 @@ In code files and in the code of notes, notebooks and the scratchpad:
 
 Move the pointer into the card to select and copy text. Press Esc to close it. The definition link can appear a moment after the signature. In a split view, the card stays in the same pane when there is room.
 
+## Debug to a line
+
+In a source file, place the cursor on an executable line and press F9 or choose **Debug to Cursor Line**. Stemma saves the source and starts a new run with one breakpoint. Choose a line the program will reach. Debugging runs your program, including its file writes. When the debugger pauses, use **Local variables**, **Call stack**, **Step over**, **Step into** or **Continue** below the output. The line beside the debugger name is the requested breakpoint. The debugger prints the actual stop location. Use the input box for debugger commands when paused and program input while running. **Stop** ends the session.
+
+Python uses pdb. Java uses jdb from the selected JDK and sets the breakpoint in the chosen main class. C and C++ require GDB or LLDB on PATH. Use F5 for ordinary runs and sample checking for automated comparisons. F9 is for individual source files and does not remember breakpoints between sessions.
+
 ## Terminals
 
 New terminals look first in the folders of the Python, C and C++ compilers and JDK you selected in Settings > Run. When you switch tools, open a new terminal to use them. Existing terminals keep their environment. The Jupyter console uses the separate C/C++ kernel setting.

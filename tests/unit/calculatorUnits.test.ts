@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculate, CalcError, equationLatex } from '../../src/shared/calculator'
+import { calculate, CalcError, equationLatex, reportResult } from '../../src/shared/calculator'
 import type { AngleUnit, Context } from '../../src/shared/calculator'
 import { unitNamed } from '../../src/shared/units'
 
@@ -19,6 +19,49 @@ function failure(input: string): string {
   }
   return 'none'
 }
+
+describe('copying significant figures', () => {
+  it('preserves zeroes, units and the precision of the original result', () => {
+    const speed = outcome('65 mph to m/s')
+    expect(reportResult(speed, 3)).toBe('29.1 m/s')
+    expect(reportResult(speed, 4)).toBe('29.06 m/s')
+    expect(reportResult(speed, 6)).toBe('29.0576 m/s')
+    expect(speed.value).toBeCloseTo(29.0576, 10)
+    expect(reportResult(outcome('180 cm to ft in'), 4)).toBe('5.906 ft')
+    expect(reportResult(outcome('asin(1)'), 3)).toBe('90.0°')
+    expect(reportResult(outcome('10 deltaF to deltaC'), 3)).toBe('5.56 Δ°C')
+  })
+
+  it('rounds unit conversions at decimal halfway points without changing the stored value', () => {
+    const converted = outcome('1.005 m to cm')
+    const unrounded = converted.value
+    expect(reportResult(converted, 3)).toBe('101 cm')
+    expect(converted.value).toBe(unrounded)
+    expect(reportResult(outcome('-1.005 m to cm'), 3)).toBe('-101 cm')
+    expect(reportResult(outcome('1.005 km to m'), 3)).toBe('1.01e3 m')
+    expect(reportResult(outcome('10.065 m to cm'), 4)).toBe('1007 cm')
+    expect(reportResult(outcome('1000.185 m to cm'), 6)).toBe('100019 cm')
+    expect(reportResult(outcome('1.004999999999 m to cm'), 3)).toBe('1.00e2 cm')
+    expect(reportResult({ value: 100.49999999999999 }, 3)).toBe('1.00e2')
+  })
+
+  it('keeps exact zero and very small nonzero temperatures distinct', () => {
+    expect(reportResult(outcome('32 °F to °C'), 3)).toBe('0.00 °C')
+    expect(reportResult(outcome('0 °C to °F'), 4)).toBe('32.00 °F')
+    expect(value('32.00000000000001 °F to °C')).toBeGreaterThan(0)
+    expect(value('31.99999999999999 °F to °C')).toBeLessThan(0)
+    expect(reportResult(outcome('1e-20 °C to °C'), 3)).toBe('1.00e-20 °C')
+    expect(reportResult(outcome('1e-20 m to cm'), 3)).toBe('1.00e-18 cm')
+  })
+
+  it('keeps significant trailing zeroes unambiguous at decimal and exponent boundaries', () => {
+    expect(reportResult({ value: 1.005 }, 3)).toBe('1.01')
+    expect(reportResult({ value: 0 }, 3)).toBe('0.00')
+    expect(reportResult({ value: -0.0012 }, 4)).toBe('-0.001200')
+    expect(reportResult({ value: 999.9 }, 3)).toBe('1.00e3')
+    expect(reportResult({ value: 2e-9 }, 3)).toBe('2.00e-9')
+  })
+})
 
 describe('units in the calculator', () => {
   it('reads mixed numbers with customary units and in arithmetic', () => {

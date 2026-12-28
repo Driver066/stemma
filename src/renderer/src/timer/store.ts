@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { defaultTimerState } from '../../../shared/timer'
-import type { TimerAction, TimerState } from '../../../shared/timer'
+import type { TimerAction, TimerKind, TimerState } from '../../../shared/timer'
 import { recordEvent } from '../exercises/facts'
 import { createChannel } from '../events'
 
@@ -60,7 +60,10 @@ export function useTimerState(): TimerState {
 /** Sends an action to the main process; the change comes back to every window. */
 export function timerAct(action: TimerAction): void {
   begin()
-  void window.stemma.timer.act(action).then((next) => set(next))
+  void window.stemma.timer.act(action).then((next) => {
+    set(next)
+    if (action.type === 'link-task' && action.id && next.taskTime.links[action.timer] === action.id) recordEvent('timer:task')
+  })
 }
 
 /**
@@ -80,3 +83,6 @@ export function useNow(running: boolean, interval: number): number {
 
 /** A focus session has just ended in this window: the status bar marks it for a moment. */
 export const focusEnded = createChannel<undefined>()
+
+/** A task's timer was chosen from the to-do list. */
+export const showLinkedTimer = createChannel<TimerKind>()
