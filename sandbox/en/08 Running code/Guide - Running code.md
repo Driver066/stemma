@@ -44,6 +44,8 @@ Click **Run selected**. Duplicate the sample, change its input to `1 7`, the exp
 
 Open [[sum_files.py]] and click **Samples** next to Run. The program should read the integers in `data.in`, add their absolute values and write the total to `sum.txt`. For an empty input file, it should write `0`.
 
+Compare [[sum_files.cpp]], [[sum_files.py]] and [[SumFiles.java]] on the same inputs. All start with two bugs. The positive case passes, the negative case gives 2 instead of 6, and the empty case leaves no file. Fix your preferred version first.
+
 Three samples are ready to use. Click **Run all**, then select each sample to compare the files in the bottom panel.
 
 | Sample | data.in | Expected sum.txt | First run |
