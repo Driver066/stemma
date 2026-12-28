@@ -9392,6 +9392,11 @@ mark.links-match {
   opacity: 0;
 }
 
+.calc-entry-actions .calc-copy-digits {
+  width: 16px;
+  padding: 0;
+}
+
 .calc-copy-tex {
   font: 600 12px Georgia, serif;
 }

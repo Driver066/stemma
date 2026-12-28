@@ -1814,6 +1814,22 @@ function same(rounded: number, value: number): boolean {
   return Math.abs(rounded - value) <= Math.abs(value) * 1e-14
 }
 
+/**
+ * Clipboard text for a report. Keep significant zeroes and write a power
+ * of ten when an integer ending in zero would leave the precision unclear.
+ * For a split result, value is already in the first unit (feet for ft/in).
+ */
+export function reportResult(result: Pick<Outcome, 'value' | 'degrees' | 'quantity'>, digits: 3 | 4 | 6): string {
+  const { value, quantity, degrees } = result
+  const unit = quantity?.parts?.[0]?.unit ?? quantity?.unit ?? (degrees ? '°' : '')
+  const options = { useGrouping: false, minimumSignificantDigits: digits, maximumSignificantDigits: digits }
+  let text = value.toLocaleString('en-US', options)
+  if ((value !== 0 && Math.abs(value) < 1e-6) || (!text.includes('.') && text.endsWith('0'))) {
+    text = value.toLocaleString('en-US', { ...options, notation: 'scientific' }).replace('E', 'e')
+  }
+  return text + (unit && unit !== '°' ? ' ' : '') + unit
+}
+
 /** A result, to `DIGITS` significant digits; very large and small ones in powers of ten. */
 export function formatNumber(value: number, digits = DIGITS): Formatted {
   if (value === 0) return { plain: '0', shown: '0', latex: '0', whole: true }

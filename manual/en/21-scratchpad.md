@@ -44,7 +44,7 @@ Write the lines of a plot block, one thing to draw on each line, as in a note ([
 
 ## Calculator
 
-A scientific calculator: type a calculation and press Enter; it converts units too (`65 mph to m/s`, `350 °F to °C`). A calculation and its result go into the note in front as math from the list, and the variables given values stay with the draft. See [The scientific calculator](07-formulas.md#the-scientific-calculator).
+A scientific calculator: type a calculation and press Enter; it converts units too (`65 mph to m/s`, `350 °F to °C`). A calculation and its result go into the note in front as math from the list, and the variables given values stay with the draft. Use the arrow beside Copy Result to copy 3, 4 or 6 significant figures with units. See [The scientific calculator](07-formulas.md#the-scientific-calculator).
 
 ## Structure
 

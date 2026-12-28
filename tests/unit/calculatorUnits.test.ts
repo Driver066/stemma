@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculate, CalcError, equationLatex } from '../../src/shared/calculator'
+import { calculate, CalcError, equationLatex, reportResult } from '../../src/shared/calculator'
 import type { AngleUnit, Context } from '../../src/shared/calculator'
 import { unitNamed } from '../../src/shared/units'
 
@@ -19,6 +19,27 @@ function failure(input: string): string {
   }
   return 'none'
 }
+
+describe('copying significant figures', () => {
+  it('preserves zeroes, units and the precision of the original result', () => {
+    const speed = outcome('65 mph to m/s')
+    expect(reportResult(speed, 3)).toBe('29.1 m/s')
+    expect(reportResult(speed, 4)).toBe('29.06 m/s')
+    expect(reportResult(speed, 6)).toBe('29.0576 m/s')
+    expect(speed.value).toBeCloseTo(29.0576, 10)
+    expect(reportResult(outcome('180 cm to ft in'), 4)).toBe('5.906 ft')
+    expect(reportResult(outcome('asin(1)'), 3)).toBe('90.0°')
+    expect(reportResult(outcome('10 deltaF to deltaC'), 3)).toBe('5.56 Δ°C')
+  })
+
+  it('keeps significant trailing zeroes unambiguous at decimal and exponent boundaries', () => {
+    expect(reportResult({ value: 1.005 }, 3)).toBe('1.01')
+    expect(reportResult({ value: 0 }, 3)).toBe('0.00')
+    expect(reportResult({ value: -0.0012 }, 4)).toBe('-0.001200')
+    expect(reportResult({ value: 999.9 }, 3)).toBe('1.00e3')
+    expect(reportResult({ value: 2e-9 }, 3)).toBe('2.00e-9')
+  })
+})
 
 describe('units in the calculator', () => {
   it('reads mixed numbers with customary units and in arithmetic', () => {
