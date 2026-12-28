@@ -44,7 +44,7 @@ Click the kind of file at the right of the status bar (such as Python or Markdow
 
 ## The status bar
 
-The strip at the bottom of the window. On the left, Manual, the [timers](24-timer.md#they-keep-running) that run and whether the file is saved; on the right, what there is to know about the tab in front. When the window is too narrow for all of it, the items on the left go first.
+The strip at the bottom of the window. On the left, Manual, the running or paused [timers](24-timer.md#they-keep-running) and whether the file is saved; on the right, what there is to know about the tab in front. When the window is too narrow for all of it, the items on the left go first.
 
 - **Notes, code, LaTeX and plain text**: the errors and warnings (only when there are any; click to open the problems panel), the word count (notes and plain text), and the line and column of the cursor. With text selected, the position says "(120 selected)", or "(120 selected, 3 lines)" over several lines; with several cursors, "3 cursors" appears. **Click the position to go to a line**: type its number, or line:column (such as `42:7`), and press Return. Hovering over the position shows how many lines the file has.
   - The line ending: `LF` (as on macOS and Linux) or `CRLF` (a file from Windows), kept as it is when saving.

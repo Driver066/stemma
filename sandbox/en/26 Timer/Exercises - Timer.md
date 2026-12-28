@@ -17,6 +17,14 @@ The stopwatch measures elapsed time. A countdown shows time left. All three time
 > > [!tip]- Try this next
 > > A number alone means minutes. `1:30` means 90 seconds. After time runs out, +1 starts another minute.
 
+## Optional · Control a timer from the status bar
+
+> [!exercise] Pause and resume in place %%event timer:status-pause%% %%event timer:status-resume%% %%optional%%
+> Choose View > Timer, resume the stopwatch you paused earlier and switch to To-Do. Hover over the stopwatch time in the status bar. Click Pause and then Resume. Is your list still open? Pause the stopwatch when you finish.
+>
+> > [!tip]- More ways to use the time
+> > Press Tab to focus the time. Click it to return to that timer, or right-click to record a lap or add a minute to a countdown.
+
 ## Optional · Pomodoros and focus history
 
 > [!exercise] Start a pomodoro %%event timer:pomodoro%% %%optional%%
