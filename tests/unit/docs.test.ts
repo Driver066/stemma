@@ -74,6 +74,22 @@ describe('installing documentation', () => {
     await fs.rm(base, { recursive: true, force: true })
   })
 
+  it('keeps the Python reference and search index separate per interpreter series', async () => {
+    for (const series of ['3.10', '3.12']) {
+      const file = path.join(base, series + '.zip')
+      await fs.writeFile(file, pythonDocsZip(series))
+      host.pythonRuntime = { path: 'python', version: series + '.1', series }
+      await installDocs(host, 'python', file)
+      const source = (await listDocs(host)).find((s) => s.id === 'python')
+      expect(source?.installed?.version).toContain(series)
+      expect(source?.runtimeVersion).toBe(series + '.1')
+    }
+    await removeDocs(host, 'python')
+    host.pythonRuntime = { path: 'python', version: '3.10.1', series: '3.10' }
+    expect((await listDocs(host)).find((s) => s.id === 'python')?.installed?.version).toContain('3.10')
+    expect((await searchAllDocs(host, 'sqrt', 'python')).length).toBeGreaterThan(0)
+  })
+
   it('downloads the Python documentation, falls back to the short version, and indexes it', async () => {
     host.python = async () => process.execPath // Answers the version script with an error, so no version is known.
     const zip = pythonDocsZip('3.13')
