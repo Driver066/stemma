@@ -116,6 +116,8 @@ Explore without a progress check. Run `python3 -c "import sys; print(sys.executa
 
 > [!exercise] Point at a name %%key go-to-definition in messy_format.py%% %%optional%%
 > In messy_format.py point at the call to `kinetic_energy` to see its signature, then press F12 (or hold Cmd/Ctrl and click it) to go to its definition.
+> > [!tip]- Prefer suggestions only when you ask for them?
+> > Under **Settings > Editor**, turn off **Suggest completions while typing** and leave **Enable code language services** on. Type `kin` on a new last line and press Ctrl+Space. Delete that line, return to the call and try F12 again. Hover and diagnostics still work too. Restore your settings afterwards as they also apply to your own folders.
 
 ## Optional · Format Python code
 
