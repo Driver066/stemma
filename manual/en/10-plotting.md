@@ -164,7 +164,7 @@ z = \sin x \cos y
 - A line that gives z a number, as `z = 2`, is still a slider, as in the plane, and one that gives it a constant, as `z = 1/2` or `z = 2a`, a value; so is a value of z from the note. `y = z x` is then still a line in the plane. For the plane $z = 2$, write `z = 2 + 0x`, or make the block ` ```plot3d `.
 - Where the block is read the wrong way, say which: a ` ```plot3d ` block is always drawn in three dimensions, and z is always a coordinate (`z = 2` is a plane); a ` ```plot2d ` block is always drawn in the plane, and z is a symbol like any other. ` ```plot ` decides by the rules above.
 - Sliders, families (`c \in \{…\}`), `\color{…}`, the block's functions and values from the note all work as they do in the plane, and so do a curve's dashes and thickness.
-- Drag the picture to turn it; pinch, or scroll with Cmd/Ctrl held, to zoom; ⟲ at the top right goes back to the first view. With the pointer over a surface, curve or point, the bottom right shows its x, y and z.
+- Drag the picture to turn it; pinch, or scroll with Cmd/Ctrl held, to zoom. Click the curved arrow at the top right to restore the first view. With the pointer over a surface, curve or point, the bottom right shows its x, y and z.
 - Move near a grey dot to snap to a high or low point, an intercept or a marked point. You can also follow the curve where a surface meets $z = 0$.
 - With two or more surfaces, choose **Intersections** to fade the surfaces. Follow a highlighted intersection with the pointer to read its coordinates. Press again to return.
 - Once the parameters settle, Stemma uses SymPy in the Python selected under Settings > Run to find intersections of planes, quadrics and other supported surfaces. Where it succeeds, exact point coordinates or parametric equations of curves appear below the plot. For example, put `z = (x - 1/3)^2 + (y - 1/5)^2` and `z = 0` on separate lines in a `plot3d` block. SymPy finds the point of tangency $\left(\frac{1}{3}, \frac{1}{5}, 0\right)$ even when it lies between mesh vertices.
@@ -178,7 +178,7 @@ z = \sin x \cos y
 
 - A line `a = 1` puts a slider for a below the plot; the plot follows it, and the new value is written back into the block when you let go.
 - `0 \le a \le 5` sets the slider's range, also on the same line: `a = 1, \quad 0 \le a \le 5`.
-- Press ▶ to play and again to pause. Choose a speed from 0.25× to 4×. Loop starts over, Once stops at the upper limit and Bounce reverses at each end.
+- Click the triangle to the right of the slider to play. Click it again to pause. Choose a speed from 0.25× to 4×. Loop starts over, Once stops at the upper limit and Bounce reverses at each end.
 - Click the value beside a slider to type a number. Enter confirms and Esc cancels. In Reading View you can try values without changing the note.
 - A symbol without a value gets an Add a slider button beside the red note.
 - A point whose coordinates are sliders, as `A = (a, b)` with lines `a = 1` and `b = 2`, can be dragged: the pointer turns to a hand over it, the sliders and the plot follow the drag, and the new values are written into the block when you let go. `A = (a, f(a))` is dragged along the graph of f. A point stays within its sliders' ranges.
@@ -192,7 +192,7 @@ z = \sin x \cos y
 - In **Plot options**, turn **Snap to points** on or off, or raise **Significant digits** from 4 to as many as 15. Extra digits do not improve the accuracy of estimates. These settings apply to this plot only and leave the note unchanged.
 - Point to a curve to highlight its formula in the legend. A curve in a family also shows its parameter value. Fit results appear even with a single scatter series.
 
-- Drag to move the plot; pinch on a trackpad, or scroll with Cmd/Ctrl held, to zoom. ⟲ at the top right goes back to the ranges in the block. Moving and zooming do not change the note.
+- Drag to move the plot; pinch on a trackpad, or scroll with Cmd/Ctrl held, to zoom. Click the curved arrow at the top right to restore the ranges in the block. Moving and zooming do not change the note.
 - With the mouse on the plot, its coordinates show at the bottom right.
 - Double-click the plot, or click Edit at its top right, to put the cursor in the block.
 

@@ -21,7 +21,8 @@ y = \cos x
 > [!exercise] Drag a slider %%re /^a = (?!1\s*$)-?[\d.]+\s*$/m%%
 > The line `a = 1` creates a slider. In Live Preview, drag a to 4 and release. Which line changed? The vertical scale is fixed. How far apart are the peak and trough?
 > > [!tip]- Optional · Make the peak and trough 6 units apart
-> > Predict a, then click the slider value to enter your guess. The two distances from the axis are equal, so a should be 3. Try Bounce at 0.5×. In reading mode, changes stay out of the note.
+> > Predict a, then click the slider value, type your guess and press Enter. The two distances from the axis are equal, so a should be 3. In Reading View you can try values without changing the note.
+> > Choose 0.5× and Bounce. Click the triangle to the right of the slider to play. Which way does the slider move when it reaches the end? Click the button again to pause.
 
 ```plot
 y = a \sin x
@@ -38,7 +39,7 @@ y \in [-5, 5]
 > [!exercise] A point into the block %%re /^[A-Z] = \(0, ?-2\)/m%% %%optional%%
 > Click the lowest point of the parabola in the picture below, then the **+** on its label: a line with the point is added to the block.
 > > [!tip]- Missing markers?
-> > Enable Snap to points in Plot options. Hover near a gray dot to see a zero, extremum or intersection. Drag to pan and use ⟲ to reset the view.
+> > Enable Snap to points in Plot options. Hover near a gray dot to see a zero, extremum or intersection. Drag to pan, then click the curved arrow at the top right to restore the ranges in the block.
 
 ```plot
 y = x^2 - 2
@@ -79,7 +80,7 @@ y = e^{-x}
 ## Optional · Three dimensions
 
 > [!exercise] A surface %%re /^```plot\n[^`]*z *= *x\^(?:2|\{2\}) *- *y\^(?:2|\{2\})[^`]*\n```/m%% %%optional%%
-> Write a block below with one line `z = x^2 - y^2`: a saddle. Drag it to turn it.
+> Write a block below with the line `z = x^2 - y^2` to draw a saddle. Drag to rotate it, then click the curved arrow at the top right to restore the first view.
 
 > [!exercise] A helix %%re /\(\\cos t, ?\\sin t, ?t\)/%% %%optional%%
 > Add the line `(\cos t, \sin t, t)` to the block below: a helix rising from the circle.
