@@ -645,7 +645,8 @@ function notebookMenu({ t, platform, context }: MenuInput): MenuSpec[] {
     item(nb('clear-cell'), label('clear-cell')),
     item(nb('clear-all'), label('clear-all')),
     SEPARATOR,
-    ...(context.nativeNotebook ? [] : [item(nb('export-python'), label('export-python')), SEPARATOR]),
+    item(nb('export-python'), context.nativeNotebook ? t('notebook.nativeSource') : label('export-python')),
+    SEPARATOR,
     {
       kind: 'submenu',
       label: t('langMenu.docs'),
