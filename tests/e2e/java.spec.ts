@@ -171,3 +171,17 @@ test('runs a packaged assignment with input and jumps to the other source file',
   await expect(status()).toHaveAttribute('data-state', 'failed', { timeout: 30000 })
   await expect(output().locator('.output-link').filter({ hasText: 'Helper.java:2' }).first()).toBeVisible()
 })
+
+test('F5 runs exported .jsh files in JShell without javac', async () => {
+  test.skip(!installed('jshell'), 'Requires JShell')
+  test.setTimeout(60000)
+  const script = 'My steps.jsh'
+  await fs.writeFile(path.join(workspace, script), 'int width = 6;\nSystem.out.println(width * 7);\n')
+  await treeItem(script).click()
+  await expect(page.locator('.check-button')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Run Script in JShell' })).toBeVisible()
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'run'))
+  await expect(output().locator('.output-body')).toContainText(/^42$/m, { timeout: 30000 })
+  await expect(output()).not.toContainText('javac')
+  await expect(output()).toContainText('jshell')
+})

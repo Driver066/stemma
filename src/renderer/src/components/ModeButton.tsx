@@ -1,7 +1,7 @@
 import { ArrowRightToLine, BookOpen, Check, CodeXml, ListChecks, LockKeyhole, Play, Square } from 'lucide-react'
 import type { IDockviewHeaderActionsProps } from 'dockview-react'
 import { useEffect, useState } from 'react'
-import { runLanguageOfFile } from '../../../shared/run'
+import { isJShellScript, runLanguageOfFile } from '../../../shared/run'
 import { sampleLanguageOfFile } from '../../../shared/samples'
 import { EDITING_MODES, editingStyle, isReadingMode } from '../../../shared/settings'
 import type { EditingMode } from '../../../shared/settings'
@@ -25,7 +25,8 @@ const CHECK_KEY = showKeys(keysOf('check', platform)[0], platform)
 /** Actions for the runnable file in front. */
 function RunButtons({ path }: { path: string }) {
   useLocale()
-  const run = `${t('run.run')} (${RUN_KEY})`
+  const label = t(isJShellScript(path) ? 'java.script' : 'run.run')
+  const run = `${label} (${RUN_KEY})`
   const check = `${t('run.checkHint')} (${CHECK_KEY})`
   return (
     <>
@@ -40,7 +41,7 @@ function RunButtons({ path }: { path: string }) {
           <ListChecks />
         </button>
       )}
-      <button
+      {!isJShellScript(path) && <button
         type="button"
         className="icon-button check-button"
         title={check}
@@ -48,12 +49,12 @@ function RunButtons({ path }: { path: string }) {
         onClick={() => runActive(path, 'check')}
       >
         <Check />
-      </button>
+      </button>}
       <button
         type="button"
         className="icon-button run-button"
         title={run}
-        aria-label={t('run.run')}
+        aria-label={label}
         onClick={() => runActive(path, 'run')}
       >
         <Play className="icon-filled" />

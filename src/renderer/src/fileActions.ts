@@ -4,7 +4,7 @@ import { isDrawing, isTextNote } from '../../shared/drawing'
 import type { MessageKey } from '../../shared/i18n'
 import { isTexFile } from '../../shared/latex'
 import { isBinaryStructure, isImage, isStructureFile, wikiTargetFor } from '../../shared/links'
-import { runLanguageOfFile } from '../../shared/run'
+import { isJShellScript, runLanguageOfFile } from '../../shared/run'
 import { actions } from './actions'
 import type { Action } from './actions'
 import { documentAt, type RevealTarget } from './editor/registry'
@@ -73,8 +73,8 @@ export function fileActions(path: string, tab: boolean) {
     ] })
   } else if (code) {
     entries.push({ label: t('menu.run'), children: [
-      cmd(code === 'python' ? 'langMenu.run' : 'langMenu.cpp.run', 'run'),
-      cmd(code === 'java' ? 'java.check' : code === 'python' ? 'langMenu.python.check' : 'langMenu.cpp.check', 'check'),
+      cmd(isJShellScript(path) ? 'java.script' : code === 'python' ? 'langMenu.run' : 'langMenu.cpp.run', 'run'),
+      ...isJShellScript(path) ? [] : [cmd(code === 'java' ? 'java.check' : code === 'python' ? 'langMenu.python.check' : 'langMenu.cpp.check', 'check')],
       cmd('langMenu.runInTerminal', 'lang:run-terminal'), cmd('langMenu.runWithCommand', 'lang:run-command')
     ] })
   } else if (isTexFile(path)) {

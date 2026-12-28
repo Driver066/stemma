@@ -94,3 +94,10 @@ export function javaSteps(options: {
   if (action === 'run') steps.push({ command: executable('java'), args: ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-cp', cp, main] })
   return steps
 }
+
+export function jshellStep(home: string, file: string, libraries: string, windows: boolean): Step {
+  return {
+    command: home + (windows ? '\\bin\\jshell.exe' : '/bin/jshell'),
+    args: [...(libraries ? ['--class-path', libraries] : []), file]
+  }
+}

@@ -6,8 +6,8 @@ import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { findJdk } from './jdk'
 import { javaSnippet } from '../shared/javaSnippet'
-import { javacArguments, javaEntry, javaSource, javaRoot, javaSteps } from '../shared/java'
-import { BLOCK_FILE, DRAFT_FILE, runSteps, showCommand } from '../shared/run'
+import { javacArguments, javaEntry, javaSource, javaRoot, javaSteps, jshellStep } from '../shared/java'
+import { BLOCK_FILE, DRAFT_FILE, isJShellScript, runSteps, showCommand } from '../shared/run'
 import type { RunEvent, RunLanguage, RunRequest, RunTools, Step, ToolInfo } from '../shared/run'
 import type { Settings } from '../shared/settings'
 
@@ -464,7 +464,11 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
       env.PYTHONPATH = [cwd, env.PYTHONPATH].filter(Boolean).join(path.delimiter)
     }
     let steps: Step[]
-    if (language === 'java') {
+    const script = language === 'java' && source.kind === 'file' && isJShellScript(source.path)
+    if (script) {
+      if (action !== 'run') throw new Error('JShell scripts cannot be checked without executing them.')
+      steps = [jshellStep(tool.path, path.join(cwd, file), settings.javaClasspath.trim(), isWindows)]
+    } else if (language === 'java') {
       const absolute = source.kind === 'file' ? path.join(cwd, file) : file
       const src = javaSource(snippet?.text ?? await fs.readFile(absolute, 'utf8'))
       const root = source.kind === 'file' ? javaRoot(source.path, src.packageName) : ''
@@ -512,7 +516,7 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
       }
       send({ kind: 'step', id, command: rewrite(showCommand(displayStep(step, tool))) })
       let actual = step
-      if (language === 'java' && index === 0) {
+      if (language === 'java' && !script && index === 0) {
         const args = path.join(temp, 'javac.args')
         await fs.writeFile(args, javacArguments(step.args), 'utf8')
         actual = { command: step.command, args: ['-J-Dfile.encoding=UTF-8', '-J-Dstderr.encoding=UTF-8', '@' + args] }

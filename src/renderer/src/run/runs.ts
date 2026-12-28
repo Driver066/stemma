@@ -9,7 +9,7 @@ import { describeError } from '../errors'
 import { recordCommand, recordRun } from '../exercises/facts'
 import { notices } from '../fileOps'
 import { t } from '../i18n'
-import { runLanguageOfFile } from '../../../shared/run'
+import { isJShellScript, runLanguageOfFile } from '../../../shared/run'
 import { isTexFile } from '../../../shared/latex'
 import { buildTex } from '../latex/builds'
 
@@ -212,10 +212,10 @@ export async function javaFile(path: string) {
 /** Save dependencies of this assignment before javac reads them from disk. */
 export async function saveForRun(path: string): Promise<boolean> {
   const paths = new Set([path])
-  if (runLanguageOfFile(path) === 'java') {
+  if (runLanguageOfFile(path) === 'java' && !isJShellScript(path)) {
     const { root } = await javaFile(path)
     for (const other of unsavedDocuments()) {
-      if (runLanguageOfFile(other) === 'java' && (!root || other.startsWith(root + '/')) && (await javaFile(other)).root === root) paths.add(other)
+      if (runLanguageOfFile(other) === 'java' && !isJShellScript(other) && (!root || other.startsWith(root + '/')) && (await javaFile(other)).root === root) paths.add(other)
     }
   }
   await Promise.all([...paths].map(flushDocument))
@@ -229,8 +229,12 @@ export async function startRun(request: RunRequest): Promise<void> {
   let key: symbol | undefined
   if (request.source.kind === 'file') {
     const { path } = request.source
+    if (isJShellScript(path) && request.action === 'check') {
+      notices.publish(t('java.scriptCheck'))
+      return
+    }
     if (!await saveForRun(path)) return
-    if (request.language === 'java') request.javaRoot = (await javaFile(path)).root
+    if (request.language === 'java' && !isJShellScript(path)) request.javaRoot = (await javaFile(path)).root
   } else if (request.source.kind === 'block') {
     const { note, line, code } = request.source
     const view = documentAt(note)?.view?.()
