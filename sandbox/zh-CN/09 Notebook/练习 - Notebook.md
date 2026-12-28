@@ -80,3 +80,5 @@
 
 > [!exercise] 用 C11 共享和释放内存 %%did lang:nb:run-all in Memory.ipynb%%
 > 打开 [[Memory.ipynb]]，从 Jupyter 菜单运行全部单元格，核对 42 和 7。释放后再运行读取格，看看空指针保护如何处理。
+
+打开 [[BinarySearch.ipynb]]，选「Jupyter > 导出带单元格标记的源码」。找到 `// %%` 分隔线，想一想哪些语句需要放进 main。导出不会执行单元格。
