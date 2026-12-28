@@ -659,6 +659,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     const nextSpec = notebookRef.current ? kernelNameOf(notebookRef.current) : ''
     if (specName !== nextSpec || python !== chosenPython(currentPath())) {
       const label = !kernelLabel || /[\\/]/.test(kernelLabel) ? t('notebook.unknownKernel') : kernelLabel
+      // Undo Delete must not present a result from the old kernel as new.
+      for (const saved of deleted.current) saved.cell = markPreviousKernel([saved.cell], label)[0]
       changeCells((cells) => markPreviousKernel(cells, label))
     }
     switchKernel()
