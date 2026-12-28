@@ -380,15 +380,19 @@ async function openPythonPrompt(root: string | null, path: string, code?: string
   if (!root || code === '') return
   const pythonPath = getSettings().pythonPath.trim()
   const send = pythonQueue.then(async () => {
-    const id = await pythonPrompt(root, path, pythonPath, choose)
-    if (id === null || code === undefined) return
-    const ready = (): boolean => {
-      const buffer = getTerminals().tabs.find((tab) => tab.id === id)?.terminal.buffer.active
-      return buffer?.cursorX === 4 && /^>>> ?$/.test(cursorLine(id))
+    // ConPTY may report a submitted exit() after the next editor command.
+    // Retry only a finished default session, never an explicitly chosen one.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const id = await pythonPrompt(root, path, pythonPath, choose)
+      if (id === null || code === undefined) return
+      const tab = () => getTerminals().tabs.find((candidate) => candidate.id === id)
+      const ready = () => tab()?.terminal.buffer.active.cursorX === 4 && /^>>> ?$/.test(cursorLine(id))
+      const partial = () => /^(?:\.\.\.|>>> \S)/.test(cursorLine(id)) && !/^>>> (exit|quit)\(\)\s*$/.test(cursorLine(id))
+      await waitFor(() => ready() || !terminalAlive(id) || partial(), 8000)
+      if (terminalAlive(id) && ready()) return sendToPython(id, code)
+      if (choose || tab()?.exitCode == null) break
     }
-    await waitFor(() => ready() || !terminalAlive(id) || /^(?:\.\.\.|>>> \S)/.test(cursorLine(id)), 8000)
-    if (!terminalAlive(id) || !ready()) return notices.publish(t('langMenu.python.busy'))
-    sendToPython(id, code)
+    notices.publish(t('langMenu.python.busy'))
   })
   pythonQueue = send.catch(() => undefined)
   await send

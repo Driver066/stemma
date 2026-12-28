@@ -160,6 +160,7 @@ test('sends the line at the cursor to a Python prompt', async () => {
   await page.keyboard.press('End')
   await page.keyboard.type('  # again')
   await menu('lang:run-selection')
+  await expect(page.locator('.terminal-tab[data-exited=true]')).toHaveCount(1, { timeout: 15000 })
   // A new Python reads it: it knows nothing of the function from before.
   await expect(page.locator('.output-panel .xterm-rows')).toContainText('>>> print("double:", double(21))  # again', {
     timeout: 15000
