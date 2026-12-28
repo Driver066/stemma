@@ -11,7 +11,7 @@ Use the file named in each question. Shortcuts count even without Python or LaTe
 > [!exercise] Pause at the cursor %%key debug-line in keys_demo.py%% %%optional%%
 > In [[keys_demo.py]], place the cursor on `return width * height` in `area` and press F9. When Python pauses, check the local variables. The width should be 3 and the height 4.
 > > [!tip]- Same line, same values next time?
-> > Stop debugging and open [[messy_format.py]]. Press F9 on the `return` line in `kinetic_energy`. Inspect `m` and `v` in Locals and look at the call stack. Resume, compare the next pair and stop debugging.
+> > Stop debugging and open [[messy_format.py]]. Press F9 on the `return` line in `kinetic_energy`. Inspect `m` and `v` under **Local variables** and look at the **Call stack**. Click **Continue**, compare the next pair and stop debugging.
 
 > [!exercise] Stop %%key stop-run%% %%optional%%
 > Press Shift+F5 to stop a running program (pressing it when nothing runs is fine too).
