@@ -57,11 +57,41 @@ export function planRename(path: string, before: string, edits: SymbolEdit[], ol
   for (const end of before.matchAll(/\r\n?|\n/g)) starts.push(end.index + end[0].length)
   const changes: RenameFile['changes'] = []
   for (const { range: { start, end }, newText } of edits) {
-    const text = lines[start.line]
-    if (newText !== name || !Number.isInteger(start.line) || !Number.isInteger(start.character) ||
-        start.line !== end.line || text == null || start.character < 0 || end.character !== start.character + oldName.length ||
-        text.slice(start.character, end.character) !== oldName) return null
-    changes.push({ from: starts[start.line] + start.character, to: starts[start.line] + end.character, insert: name, line: start.line + 1, text })
+    const valid = (p: Position) => Number.isInteger(p.line) && Number.isInteger(p.character) &&
+      p.character >= 0 && lines[p.line] != null && p.character <= lines[p.line].length
+    if (!valid(start) || !valid(end) || start.line > end.line || typeof newText !== 'string') return null
+    // JDT LS can return one multi-line edit spanning several occurrences.
+    // Accept only exact identifier substitutions. Preserve intervening code,
+    // comments with the old spelling and the original line endings.
+    const replacement = newText.split(/\r\n?|\n/)
+    if (replacement.length !== end.line - start.line + 1) return null
+    const count = changes.length
+    for (let i = start.line; i <= end.line; i++) {
+      const text = lines[i]
+      const from = i === start.line ? start.character : 0
+      const to = i === end.line ? end.character : text.length
+      const next = replacement[i - start.line]
+      let previous = from
+      let cursor = 0
+      for (const token of text.matchAll(/[$_\p{ID_Start}][$\p{ID_Continue}]*/gu)) {
+        const column = token.index
+        if (column < from || column + token[0].length > to || token[0] !== oldName) continue
+        const gap = text.slice(previous, column)
+        if (!next.startsWith(gap, cursor)) return null
+        cursor += gap.length
+        previous = column + oldName.length
+        const matches = (value: string) => next.startsWith(value, cursor) &&
+          !/^[$\p{ID_Continue}]/u.test(next.slice(cursor + value.length))
+        if (matches(oldName)) cursor += oldName.length
+        else if (matches(name)) {
+          const offset = starts[i] + column
+          changes.push({ from: offset, to: offset + oldName.length, insert: name, line: i + 1, text })
+          cursor += name.length
+        } else return null
+      }
+      if (text.slice(previous, to) !== next.slice(cursor)) return null
+    }
+    if (count === changes.length) return null
   }
   changes.sort((a, b) => a.from - b.from)
   let after = ''

@@ -36,3 +36,25 @@ test('previews a semantic rename across Python files and never rewrites the same
   await page.keyboard.press(`${modifier}+z`)
   await expect(view.locator('.cm-content')).toContainText('print(area(2))')
 })
+
+test('previews two Java uses even if the server combines them into one edit', async () => {
+  test.skip(!process.env.JDTLS_HOME, 'Requires JDT LS')
+  test.setTimeout(120000)
+  const file = 'Check.java'
+  const source = 'class Check {\nstatic int area(int x){ return x*x; }\nstatic int n = area(2);\nstatic int marker = unknown_marker;\n}\n'
+  await fs.writeFile(path.join(workspace, file), source)
+  await treeItem(file).click()
+  const view = editor(file)
+  await view.locator('.cm-line', { hasText: 'area(2)' }).click()
+  await expect(view.locator('.cm-lintRange-error, .cm-lintRange-warning').first()).toBeVisible({ timeout: 65000 })
+  await page.keyboard.press('End')
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('F2')
+  const dialog = page.getByRole('dialog', { name: 'Rename symbol' })
+  await dialog.getByRole('textbox').fill('square')
+  await dialog.getByRole('button', { name: 'Preview changes' }).click()
+  await expect(dialog.locator('code')).toHaveCount(2, { timeout: 30000 })
+  await dialog.getByRole('button', { name: 'Apply changes' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(await fs.readFile(path.join(workspace, file), 'utf8')).toBe(source.replaceAll('area', 'square'))
+})

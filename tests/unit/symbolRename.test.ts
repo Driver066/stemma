@@ -43,3 +43,13 @@ it('rejects stale previews before writing and rolls back when a later file fails
     vi.unstubAllGlobals()
   }
 })
+
+it('expands JDT LS multi-line edits without accepting unrelated text changes', () => {
+  const original = 'int area(int x) { return x*x; }\r\n// area\r\nint n = area(2);'
+  const range = { start: { line: 0, character: 4 }, end: { line: 2, character: 12 } }
+  const newText = 'areaOf(int x) { return x*x; }\n// area\nint n = areaOf'
+  const plan = planRename('Check.java', original, [{ range, newText }], 'area', 'areaOf')
+  expect(plan?.changes.map((change) => change.line)).toEqual([1, 3])
+  expect(plan?.after).toBe(original.replaceAll('area(', 'areaOf('))
+  expect(planRename('Check.java', original, [{ range, newText: newText.replace('x*x', '42') }], 'area', 'areaOf')).toBeNull()
+})
