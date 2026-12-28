@@ -6,7 +6,8 @@ The Timer tab of the right sidebar has a stopwatch, a countdown and a pomodoro t
 | --- | --- |
 | View > Timer | Opens the Timer tab of the right sidebar |
 | The clock after Problems in the right sidebar | The same |
-| A running timer in the status bar | Opens the Timer tab on that timer |
+| Click a time in the status bar | Opens the Timer tab on that timer |
+| Hover over a time or focus it with Tab | Pause or resume in place. Right-click to record a lap or add a minute to a countdown |
 | In the timer panel: Space / L / R | Start or pause / take a lap (stopwatch) / reset |
 | Click the time in the countdown's ring | Type a length |
 
