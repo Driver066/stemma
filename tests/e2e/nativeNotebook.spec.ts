@@ -143,3 +143,17 @@ test('the cout action prints the search index and length of the same vector', as
   await page.locator('.nb-toolbar').getByRole('button', { name: 'Run all' }).click()
   await expect(page.locator('.nb-stream')).toHaveText(['2', '6'], { timeout: 30000 })
 })
+
+test('exports C++ cells as source without running or replacing edited code', async () => {
+  await open('xcpp20', 'cpp', ['int width = 6;', 'width * 7'])
+  const send = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'lang:nb:export-python'))
+  const file = path.join(workspace, 'Native.notebook.cpp')
+  await send()
+  await expect.poll(() => fs.readFile(file, 'utf8').catch(() => '')).toContain('// %%\nint width = 6;\n\n// %%\nwidth * 7')
+  await expect(page.locator('.output-body')).toHaveCount(0)
+  await treeItem('Native.ipynb').click()
+  await fs.writeFile(file, 'int main() {}')
+  await send()
+  await expect(page.getByText(/Native\.notebook\.cpp already exists/).first()).toBeVisible()
+  expect(await fs.readFile(file, 'utf8')).toBe('int main() {}')
+})

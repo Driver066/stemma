@@ -80,3 +80,5 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 
 > [!exercise] Share and release memory in C11 %%did lang:nb:run-all in Memory.ipynb%%
 > Open [[Memory.ipynb]]. Choose **Jupyter > Run All Cells** and check for 42 and 7. Run the read cell again after the release and check the null guard.
+
+Open [[BinarySearch.ipynb]] and choose **Jupyter > Export Source with Cell Markers**. Find the `// %%` boundaries. Decide which statements belong inside main. The export never executes the cells.
