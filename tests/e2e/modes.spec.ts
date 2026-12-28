@@ -461,7 +461,6 @@ test('opens the settings from the menu command and stores the language choice', 
 
   await settingsPage('General')
   await page.getByRole('combobox', { name: 'Language' }).selectOption('zh-CN')
-  await expect.poll(async () => (await storedSettings()).language).toBe('zh-CN')
   // The interface changes at once, the menus included, without a restart.
   await expect(page.getByRole('heading', { name: '设置', level: 1 })).toBeVisible()
   await expect(tab('设置')).toHaveCount(1)
@@ -471,10 +470,14 @@ test('opens the settings from the menu command and stores the language choice', 
     app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.map((item) => item.label) ?? [])
   await expect.poll(menuLabels).toContain('文件')
   expect(await page.evaluate(() => document.documentElement.lang)).toBe('zh-CN')
+  // Menus and the renderer change before the queued atomic write. On Windows
+  // the rename can also retry while another process has the file open.
+  await expect.poll(async () => (await storedSettings()).language, { timeout: 15000 }).toBe('zh-CN')
 
   await page.getByRole('combobox', { name: '语言' }).selectOption('en')
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
   await expect.poll(menuLabels).toContain('File')
+  await expect.poll(async () => (await storedSettings()).language, { timeout: 15000 }).toBe('en')
 })
 
 test('hides the address of a link that is written across several lines', async () => {
