@@ -5,7 +5,7 @@
  * the features that need it.
  */
 
-export const ENVIRONMENT_ITEMS = ['python', 'jupyter', 'sympy', 'matplotlib', 'cpp', 'c', 'cNotebook', 'cppNotebook', 'nativeConsole', 'latex', 'clangd', 'java', 'jdt'] as const
+export const ENVIRONMENT_ITEMS = ['python', 'jupyter', 'sympy', 'matplotlib', 'cpp', 'c', 'cNotebook', 'cppNotebook', 'nativeConsole', 'latex', 'clangd', 'java', 'javaNotebook', 'jdt', 'pyright', 'ruff', 'black', 'clangFormat'] as const
 export type EnvironmentItem = (typeof ENVIRONMENT_ITEMS)[number]
 
 /** What the check found of one item. */
@@ -119,6 +119,15 @@ export function installGuide(item: EnvironmentItem, report: Pick<EnvironmentRepo
         { text: 'nativeKernel', command: 'conda create -n stemma-cc --override-channels -c conda-forge python=3.12 xeus-cpp jupyter_client jupyter_console' },
         { text: 'nativePython', command: 'conda run -n stemma-cc python -c "import sys; print(sys.executable)"' }
       ]
+    case 'pyright':
+      return [{ text: 'pyright' }]
+    case 'black':
+    case 'ruff':
+      return report.python ? [{ text: 'pip', command: `${python} -m pip install ${item}` }] : [{ text: 'needPython' }]
+    case 'clangFormat':
+      return [{ text: 'clangFormat', url: 'https://clang.llvm.org/docs/ClangFormat.html' }]
+    case 'javaNotebook':
+      return [{ text: 'javaNotebook', url: 'https://adoptium.net/temurin/releases/' }]
     case 'jdt':
       return [{ text: 'jdt' }]
     case 'java':
