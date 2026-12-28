@@ -393,14 +393,24 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     }),
     file: Prec.high(
       keymap.of(
-        (['run', 'check'] as const).map((action) => ({
+        [{
+          key: 'F9',
+          run: (view) => {
+            const path = currentPath()
+            const language = runLanguageOfFile(path)
+            if (!language || /\.jsh$/i.test(path)) return false
+            const breakpoint = view.state.doc.lineAt(view.state.selection.main.head).number
+            void startRun({ language, action: 'run', source: { kind: 'file', path, breakpoint } })
+            return true
+          }
+        }, ...(['run', 'check'] as const).map((action) => ({
           key: action === 'run' ? 'Mod-Enter' : 'Shift-Mod-Enter',
           run: () => {
             const request = runRequest(action)
             if (request) void startRun(request)
             return request !== null
           }
-        }))
+        }))]
       )
     ),
     tex: [

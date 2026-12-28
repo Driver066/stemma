@@ -72,6 +72,8 @@ printf("%d\n", ++counter);
 
 ## Optional · Control a Python run and check output files
 
+What value does a variable hold at a particular line? Try [[Exercises - Running and LaTeX shortcuts#Optional · Running|debugging with F9]].
+
 > [!exercise] Stop a run %%did stop-run%% %%optional%%
 > Run [[greet.py]] again. Press Shift+F5 when it asks your name. Watch the output panel.
 

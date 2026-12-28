@@ -524,7 +524,7 @@ export interface StemmaApi {
     start(request: RunRequest): Promise<number>
     stop(id: number): Promise<void>
     /** Sends text to the input of a running program. Null ends its input. */
-    input(id: number, text: string | null): Promise<void>
+    input(id: number, text: string | null, control?: boolean): Promise<void>
     /** The Python and the C and C++ compilers that runs use with the current settings. */
     tools(): Promise<RunTools>
     /** Every installation of the language found on the computer, for the settings to offer. */
