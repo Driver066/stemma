@@ -16,6 +16,7 @@ import { plainName, sceneSvg, valueTex } from '../../../shared/plot/svg'
 import type { ValueScope } from '../../../shared/check/scope'
 import { symbolLatex } from '../../../shared/symbolic'
 import { t } from '../i18n'
+import { setPlotIcon } from './plotIcons'
 import { getSettings, subscribeSettings } from '../settings'
 import { frameAt } from './callouts'
 import { copyText, stripper } from './codeRun'
@@ -279,8 +280,7 @@ class PlotWidget extends WidgetType {
     const reset = document.createElement('button')
     reset.type = 'button'
     reset.className = 'cm-plot-reset'
-    reset.textContent = '⟲'
-    reset.title = t('plot.reset')
+    setPlotIcon(reset, 'reset', t('plot.reset'))
     reset.hidden = place === null
     const lock = document.createElement('button')
     lock.type = 'button'
@@ -511,8 +511,7 @@ class PlotWidget extends WidgetType {
     const reset = document.createElement('button')
     reset.type = 'button'
     reset.className = 'cm-plot-reset'
-    reset.textContent = '⟲'
-    reset.title = t('plot.reset3d')
+    setPlotIcon(reset, 'reset', t('plot.reset3d'))
     reset.hidden = !remembered.has(key)
     // See through every surface, so that what is inside a sphere shows.
     const clears = clearOf(view)
@@ -947,6 +946,7 @@ export const plotPreview: Extension = [
       boxShadow: '0 1px 4px rgba(0, 0, 0, 0.12)'
     },
     '.cm-plot-dot-target': { outline: '2px solid var(--accent)', outlineOffset: '2px' },
+    '.cm-plot button > svg': { display: 'block', margin: 'auto', pointerEvents: 'none' },
     '.cm-plot-label-actions': { display: 'inline-flex', whiteSpace: 'nowrap', verticalAlign: 'middle' },
     '.cm-plot-label-kind, .cm-plot-label-approx': { color: 'var(--text-muted)' },
     '.cm-plot-label .katex': { fontSize: '1.05em' },
@@ -959,9 +959,7 @@ export const plotPreview: Extension = [
       borderRadius: '4px',
       backgroundColor: 'var(--hover)',
       color: 'var(--text)',
-      fontSize: '11px',
-      lineHeight: '14px',
-      padding: '0 5px',
+      padding: '0 4px',
       cursor: 'pointer'
     },
     // Only the plot's own picture: a label's math is KaTeX, whose root sign and wide arrows are SVG too.
