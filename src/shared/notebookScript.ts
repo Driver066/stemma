@@ -133,3 +133,16 @@ export function notebookToScript(cells: readonly Pick<NotebookCell, 'cell_type' 
   }
   return `${parts.join('\n\n')}\n`
 }
+
+// Keep the original order. A notebook may mix declarations and statements,
+// so never infer a main function or automatically run the resulting source.
+export function notebookToNative(cells: readonly Pick<NotebookCell, 'cell_type' | 'source'>[], file: string): string {
+  const header = '// Source cells from ' + file.replace(/[\r\n]/g, ' ')
+  const sections = cells.map((cell) => {
+    if (cell.cell_type === 'code') return '// %%\n' + cell.source
+    // Prevent trailing backslashes in prose from splicing the following line.
+    const comments = cell.source.split(/\r?\n/).map((line) => '// ' + line.replace(/\\\s*$/, '\\ .')).join('\n')
+    return '// %% [' + cell.cell_type + ']\n' + comments
+  })
+  return [header, ...sections].join('\n\n') + '\n'
+}

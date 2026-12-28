@@ -80,7 +80,7 @@ export function fileActions(path: string, tab: boolean) {
   } else if (isTexFile(path)) {
     entries.push(cmd('langMenu.tex.build', 'run'), cmd('langMenu.tex.log', 'lang:tex-log'))
   } else if (/\.ipynb$/i.test(path)) {
-    entries.push(cmd('langMenu.nb.export-python', 'lang:nb:export-python'))
+    entries.push(cmd('notebook.exportAny', 'lang:nb:export-python'))
   }
   if (image) entries.push({ label: t('menu.ocr'), run: () => recognizeImage(workspaceFileUrl(path, fileVersion(path))) })
   if (tab && isToolFile(path)) entries.push({ label: t('tree.openInPdfTools'), run: () => openSavedPages([path]) })

@@ -304,7 +304,7 @@ export function editorTheme(prose: boolean): Extension {
 }
 
 /** The look of a Markdown note in each editing mode. */
-export function markdownTheme(mode: EditingStyle, readOnly: boolean): Extension {
+export function markdownTheme(mode: EditingStyle, readOnly: boolean, draggable = true): Extension {
   switch (mode) {
     case 'live':
       return [
@@ -328,7 +328,7 @@ export function markdownTheme(mode: EditingStyle, readOnly: boolean): Extension 
         wikiLinks({ hideMarks: true, images: true }),
         obsidianMarkup({ hideMarks: true, colored: true }),
         blockLabels(true),
-        readOnly ? [] : blockDrag
+        readOnly || !draggable ? [] : blockDrag
       ]
     case 'live-marks':
       return [
@@ -351,7 +351,7 @@ export function markdownTheme(mode: EditingStyle, readOnly: boolean): Extension 
         wikiLinks({ hideMarks: false, images: true }),
         obsidianMarkup({ hideMarks: false, colored: true }),
         blockLabels(false),
-        blockDrag
+        draggable ? blockDrag : []
       ]
     case 'source-highlight':
       return [
