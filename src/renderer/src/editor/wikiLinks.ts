@@ -8,6 +8,7 @@ import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { FILE_SCHEME, workspaceFileUrl } from '../../../shared/api'
 import { isDrawing } from '../../../shared/drawing'
+import { attachmentFileName } from '../../../shared/notebook'
 import {
   findMarkdownLinks,
   findWikiLinks,
@@ -22,7 +23,7 @@ import { fileListChanges, fileVersion, workspaceFiles } from '../links/fileIndex
 import { openMarkdownLink, openWikiLink } from '../links/openLink'
 import { StructureEmbedWidget } from './structurePreview'
 import { DrawingEmbedWidget } from './drawingPreview'
-import { notePath } from './notePath'
+import { noteCell, notePath, resolveAttachment } from './notePath'
 import { selectionTouches } from './reading'
 import { linkClick } from './linkClick'
 import { addResizeHandle, onResizeHandle } from './imageResize'
@@ -298,15 +299,30 @@ function build(view: EditorView, { hideMarks, images }: LinkOptions): Decoration
           const written = /^!\[([^\]\n]*)\]/.exec(text)?.[1] ?? ''
           const size = imageSize(written)
           const alt = size ? written.slice(0, written.lastIndexOf('|')) : written
+          if (images && ref.name === 'Image') {
+            const node = ref.node.getChild('URL')
+            const address = node && state.sliceDoc(node.from, node.to).replace(/^<|>$/g, '')
+            if (address && /^attachment:/i.test(address)) {
+              const resolve = (state.facet(noteCell)?.main.state ?? state).facet(resolveAttachment)
+              const url = resolve?.(attachmentFileName(address))
+              if (url) showImage(url, alt, size, ref.from, ref.to, rendered)
+              return false
+            }
+          }
           // A picture from the web, such as `![alt|300](https://…/a.svg)`.
           const web = ref.name === 'Image' ? webImageAddress(text) : null
           if (web !== null) {
             if (images) showImage(web, alt, size, ref.from, ref.to, rendered)
             return false
           }
-          const [link] = findMarkdownLinks(text)
+          const inNotebook = /\.ipynb$/i.test(from) && ref.name === 'Link'
+          const [link] = findMarkdownLinks(text, inNotebook)
           const resolved = link ? resolveMarkdownAddress(link.address, from, files) : null
-          if (resolved === null) return false
+          if (resolved === null) {
+            // Let the notebook resolve anchors or explain that a destination is missing.
+            if (inNotebook && link) decorations.push((rendered ? fileLinkMarkRendered : fileLinkMark).range(ref.from, ref.to))
+            return false
+          }
           if (images && ref.name === 'Image' && (isImage(resolved) || isStructureFile(resolved) || isDrawing(resolved))) {
             showImage(fileUrl(resolved), alt, size, ref.from, ref.to, rendered, isStructureFile(resolved) || isDrawing(resolved) ? resolved : null)
             if (rendered) return false
@@ -346,7 +362,7 @@ export function followLinkAt(view: EditorView, from: number, to: number, newTab 
     void openWikiLink(wiki.target, wiki.heading, notePathNow, newTab)
     return true
   }
-  const [markdown] = findMarkdownLinks(text)
+  const [markdown] = findMarkdownLinks(text, /\.ipynb$/i.test(notePathNow))
   if (markdown) {
     void openMarkdownLink(markdown.address, notePathNow, newTab)
     return true

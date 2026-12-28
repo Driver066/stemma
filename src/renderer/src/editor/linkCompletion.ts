@@ -7,6 +7,7 @@ import { keymap, type EditorView } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { blocksOf, headingsOf, isNote, resolveWikiTarget, suggestLinkTargets, wikiTargetFor } from '../../../shared/links'
 import { baseName, parentDir } from '../../../shared/paths'
+import { parseNotebook } from '../../../shared/notebook'
 import { fileExists, workspaceFiles } from '../links/fileIndex'
 import { shownCompletion } from './completionRanking'
 import { documentText } from './registry'
@@ -77,17 +78,27 @@ function fileOptions(query: string, from: string, start: number): Completion[] {
 async function subpathOptions(target: string, query: string, state: EditorState): Promise<Completion[]> {
   const from = state.facet(notePath)()
   const path = resolveWikiTarget(target, from, workspaceFiles())
-  if (path === null || !isNote(path)) return []
-  const text =
-    path === from
-      ? wholeNote(state)
-      : (documentText(path) ?? (await window.stemma.fs.read(path).then((file) => file.content, () => '')))
+  if (path === null) return []
+  const notebook = /\.ipynb$/i.test(path)
+  if (!isNote(path) && !notebook) return []
+  const text = path === from && !notebook
+    ? wholeNote(state)
+    : (documentText(path) ?? (await window.stemma.fs.read(path).then((file) => file.content, () => '')))
+  let sources = [text]
+  if (notebook) {
+    // Parse cells independently: a code cell or an unfinished fence cannot supply or swallow headings.
+    try {
+      sources = parseNotebook(text).cells.filter((cell) => cell.cell_type === 'markdown').map((cell) => cell.source)
+    } catch {
+      return []
+    }
+  }
   const wanted = query.toLowerCase()
   if (wanted.startsWith('^')) {
     const fragment = wanted.slice(1)
     const seen = new Set<string>()
     const options: Completion[] = []
-    for (const { id, line } of blocksOf(text)) {
+    for (const { id, line } of sources.flatMap((source) => blocksOf(source))) {
       const key = id.toLowerCase()
       if (!/^[A-Za-z0-9-]+$/.test(id) || !key.includes(fragment) || seen.has(key)) continue
       seen.add(key)
@@ -101,7 +112,7 @@ async function subpathOptions(target: string, query: string, state: EditorState)
     }
     return options
   }
-  return headingsOf(text)
+  return sources.flatMap((source) => headingsOf(source))
     .filter((heading) => heading.text.toLowerCase().includes(wanted))
     .map((heading) => ({
       label: heading.text,
