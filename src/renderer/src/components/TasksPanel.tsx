@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, FormEvent, KeyboardEvent, MouseEvent } from 'react'
 import { Calendar, ChevronRight, Ellipsis, FolderPlus, Inbox, Plus } from 'lucide-react'
 import type { ContextMenuItem } from '../../../shared/api'
-import { INBOX, addDays, dayOf, daysFrom, doneTasks, dueCount, isDay, openTasks, parseCapture } from '../../../shared/tasks'
+import { INBOX, addDays, dayOf, daysFrom, doneTasks, dueCount, isDay, isDue, openTasks, parseCapture } from '../../../shared/tasks'
 import type { Task, TaskGroup, TaskState } from '../../../shared/tasks'
 import type { MessageKey } from '../../../shared/i18n'
 import { acceleratorKeys, showKeys } from '../../../shared/shortcuts'
+import { recordEvent } from '../exercises/facts'
 import { PanelEmpty, PanelHeader } from '../panels/PanelHeader'
 import { useSettings } from '../settings'
 import { t, useLocale } from '../i18n'
@@ -186,6 +187,8 @@ export function TasksPanel({ active }: TasksPanelProps) {
   const [folded, toggleFolded] = useSavedSet(FOLDED_KEY)
   const [showDone, toggleShowDone] = useSavedSet(SHOW_DONE_KEY)
   const [settling, finish] = useSettling()
+  const [dueOnly, setDueOnly] = useState(false)
+  const count = dueCount(state, today)
   const [adding, setAdding] = useState<string | null>(null)
   const [naming, setNaming] = useState<string | null>(null)
   const [newGroup, setNewGroup] = useState(false)
@@ -200,6 +203,7 @@ export function TasksPanel({ active }: TasksPanelProps) {
   const add = (line: string, group?: string): boolean => {
     const parts = parseCapture(line, state.groups, today)
     if (parts.text === '') return false
+    if (!parts.due || parts.due > today) setDueOnly(false)
     void taskAct({ type: 'add', id: newId(), text: parts.text, group: parts.group ?? group ?? INBOX, due: parts.due })
     return true
   }
@@ -213,7 +217,19 @@ export function TasksPanel({ active }: TasksPanelProps) {
   return (
     <section className="tasks-panel" aria-label={t('tasks.title')}>
       <PanelHeader title={t('tasks.title')} help={t('tasks.help') + '\n\n' + capture}>
-        <button type="button" className="icon-button tasks-header-button" title={t('tasks.newGroup')} aria-label={t('tasks.newGroup')} onClick={() => setNewGroup(true)}>
+        <button
+          type="button"
+          className="tasks-due-filter"
+          title={t('tasks.badge', { count: String(count) })}
+          aria-pressed={dueOnly}
+          onClick={() => {
+            if (!dueOnly) recordEvent('tasks:filter-due')
+            setDueOnly(!dueOnly)
+          }}
+        >
+          {t('tasks.filterDue', { count: String(count) })}
+        </button>
+        <button type="button" className="icon-button tasks-header-button" title={t('tasks.newGroup')} aria-label={t('tasks.newGroup')} onClick={() => { setDueOnly(false); setNewGroup(true) }}>
           <FolderPlus size={14} />
         </button>
       </PanelHeader>
@@ -234,7 +250,9 @@ export function TasksPanel({ active }: TasksPanelProps) {
         <GroupSuggestList suggest={suggest} colorOf={(group) => groupColor(state, group)} />
       </form>
       <div className="tasks-groups">
-        {state.groups.map((group, index) => (
+        {dueOnly ? (
+          <DueTasks state={state} today={today} settling={settling} onFinish={finish} />
+        ) : state.groups.map((group, index) => (
           <GroupView
             key={group.id}
             color={GROUP_COLORS[index % GROUP_COLORS.length]}
@@ -266,7 +284,7 @@ export function TasksPanel({ active }: TasksPanelProps) {
           />
         )}
       </div>
-      {state.tasks.length === 0 && state.groups.length === 1 && (
+      {!dueOnly && state.tasks.length === 0 && state.groups.length === 1 && (
         <PanelEmpty>{t('tasks.empty')}</PanelEmpty>
       )}
     </section>
@@ -336,6 +354,41 @@ function NameField({
   )
 }
 
+interface DueTasksProps {
+  state: TaskState
+  today: string
+  settling: Set<string>
+  onFinish: (task: Task) => void
+}
+
+/** A temporary view across groups. Never reorder the underlying list or unfold a group. */
+function DueTasks({ state, today, settling, onFinish }: DueTasksProps) {
+  const groups = new Map(state.groups.map((group, index) => [
+    group.id, { name: groupName(group), color: GROUP_COLORS[index % GROUP_COLORS.length] }
+  ]))
+  const due = state.tasks.filter((task) => isDue(task, today, settling.has(task.id)))
+  if (!due.length) return <PanelEmpty>{t('tasks.noneDue')}</PanelEmpty>
+  const late = due.filter((task) => task.due !== today).sort((a, b) => a.due.localeCompare(b.due))
+  const current = due.filter((task) => task.due === today)
+  return (
+    <>
+      {[late, current].map((tasks, index) => tasks.length > 0 && (
+        <div className="tasks-list" key={index}>
+          <h3 className="tasks-due-section">{t(index === 0 ? 'tasks.overdue' : 'tasks.due.today')}</h3>
+          {tasks.map((task) => {
+            const group = groups.get(task.group)!
+            return (
+              <div key={task.id} style={{ '--group-color': group.color } as CSSProperties}>
+                <TaskRow task={task} sourceGroup={group.name} state={state} today={today} settling={settling.has(task.id)} onFinish={onFinish} />
+              </div>
+            )
+          })}
+        </div>
+      ))}
+    </>
+  )
+}
+
 interface GroupViewProps {
   group: TaskGroup
   /** The group's color, by its place, for its circles. */
@@ -363,7 +416,7 @@ function GroupView(props: GroupViewProps) {
   const shownDone = done.filter((task) => !settling.has(task.id))
   const [dropping, setDropping] = useState<'group' | 'before' | null>(null)
   const inbox = group.id === INBOX
-  const late = open.filter((task) => task.due !== null && task.due <= today).length
+  const late = open.some((task) => isDue(task, today))
 
   const menu = async (event: MouseEvent): Promise<void> => {
     event.preventDefault()
@@ -438,7 +491,7 @@ function GroupView(props: GroupViewProps) {
             {inbox && <Inbox size={13} aria-hidden="true" />}
             <span className="tasks-group-name">{groupName(group)}</span>
             {open.length > 0 && (
-              <span className="tasks-count" data-late={late > 0 || undefined}>
+              <span className="tasks-count" data-late={late || undefined}>
                 {open.length}
               </span>
             )}
@@ -504,13 +557,14 @@ function GroupView(props: GroupViewProps) {
 
 interface TaskRowProps {
   task: Task
+  sourceGroup?: string
   state: TaskState
   today: string
   settling: boolean
   onFinish: (task: Task) => void
 }
 
-function TaskRow({ task, state, today, settling, onFinish }: TaskRowProps) {
+function TaskRow({ task, state, today, settling, onFinish, sourceGroup }: TaskRowProps) {
   const [editing, setEditing] = useState(false)
   const [dropping, setDropping] = useState(false)
   const [picking, setPicking] = useState(false)
@@ -578,13 +632,13 @@ function TaskRow({ task, state, today, settling, onFinish }: TaskRowProps) {
       data-settling={settling || undefined}
       data-dropping={dropping || undefined}
       tabIndex={0}
-      draggable={!editing && !picking && !task.done}
+      draggable={!sourceGroup && !editing && !picking && !task.done}
       onDragStart={(event) => {
         event.dataTransfer.setData(TASK_TYPE, task.id)
         event.dataTransfer.effectAllowed = 'move'
       }}
       onDragOver={(event) => {
-        if (!event.dataTransfer.types.includes(TASK_TYPE) || task.done) return
+        if (sourceGroup || !event.dataTransfer.types.includes(TASK_TYPE) || task.done) return
         event.preventDefault()
         event.stopPropagation()
         setDropping(true)
@@ -593,7 +647,7 @@ function TaskRow({ task, state, today, settling, onFinish }: TaskRowProps) {
       onDrop={(event) => {
         setDropping(false)
         const moved = event.dataTransfer.getData(TASK_TYPE)
-        if (!moved || task.done) return
+        if (sourceGroup || !moved || task.done) return
         event.preventDefault()
         event.stopPropagation()
         if (moved !== task.id) void taskAct({ type: 'move', id: moved, group: task.group, before: task.id })
@@ -622,6 +676,7 @@ function TaskRow({ task, state, today, settling, onFinish }: TaskRowProps) {
       ) : (
         <span className="task-text" onDoubleClick={() => !task.done && setEditing(true)}>
           <span className="task-words">{task.text}</span>
+          {sourceGroup && <span className="task-source" title={sourceGroup}>{sourceGroup}</span>}
         </span>
       )}
       {picking && !editing && <DueField task={task} onClose={() => setPicking(false)} />}

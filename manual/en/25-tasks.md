@@ -6,6 +6,7 @@ The To-Do tab of the right sidebar is a small to-do list, so that homework, read
 
 - View > To-Do, or the tab with a list and ticks, after the timer. Like any tab, it can be dragged to the left sidebar or hidden: see [arranging the sidebar tabs](01-getting-started.md#arranging-the-sidebar-tabs).
 - The number on the tab is how many tasks are due today or late.
+- Click the **Due** count beside the panel title to see just those tasks. Overdue tasks come first, oldest due date first, then today’s. Each task shows its group. You can tick it off or change its date here. Click **Due** again to restore the group order and folds and to drag tasks.
 - The list is Stemma's, not a folder's: every window and every folder shows the same one, and it is kept after a quit.
 
 ## Adding tasks

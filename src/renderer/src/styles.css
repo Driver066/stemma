@@ -12635,6 +12635,39 @@ mark.links-match {
   padding-bottom: 16px;
 }
 
+.tasks-due-filter {
+  padding: 3px 7px;
+  margin-right: 4px;
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.tasks-due-filter:hover {
+  background: var(--hover);
+}
+
+.tasks-due-filter[aria-pressed='true'] {
+  background: var(--active);
+  color: var(--accent);
+}
+
+.tasks-due-section {
+  margin: 6px 10px 3px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.task-source {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
 .tasks-header-button {
   opacity: 0.7;
 }
