@@ -103,10 +103,20 @@ function dueState(due: string, today: string): 'late' | 'today' | 'later' {
   return due < today ? 'late' : due === today ? 'today' : 'later'
 }
 
-/** A date field in place of a task's due chip: picking or typing a whole date sets it, leaving the field closes it. */
+/** Keep the row in the filtered list until the whole date has been entered. */
 function DueField({ task, onClose }: { task: Task; onClose: () => void }) {
   const ref = useRef<HTMLInputElement>(null)
-  const typedAt = useRef(0)
+  const typedAt = useRef(-Infinity)
+  const closed = useRef(false)
+  const finish = (accept: boolean): void => {
+    if (closed.current) return
+    closed.current = true
+    const value = ref.current?.value
+    if (accept && value && isDay(value) && value >= '1970-01-01' && value !== task.due) {
+      void taskAct({ type: 'due', id: task.id, due: value })
+    }
+    onClose()
+  }
   useEffect(() => {
     const input = ref.current
     if (!input) return
@@ -126,22 +136,19 @@ function DueField({ task, onClose }: { task: Task; onClose: () => void }) {
       aria-label={t('tasks.due')}
       defaultValue={task.due ?? ''}
       onChange={(event) => {
-        // Typing a year runs through 0002, 0020, 0202 before 2026; only a believable date is kept.
-        const value = event.currentTarget.value
-        if (!isDay(value) || value < '1970-01-01') return
-        if (value !== task.due) void taskAct({ type: 'due', id: task.id, due: value })
-        // A day picked on the calendar is the answer; one being typed waits for Enter or leaving the field.
-        if (performance.now() - typedAt.current > 200) onClose()
+        // A calendar choice commits immediately. A partially typed year or
+        // month can already be a valid date, even one outside the filter.
+        if (performance.now() - typedAt.current > 200 && isDay(event.currentTarget.value)) finish(true)
       }}
       onKeyDown={(event) => {
         typedAt.current = performance.now()
         if (event.key === 'Enter' || event.key === 'Escape') {
           event.preventDefault()
           event.stopPropagation()
-          onClose()
+          finish(event.key === 'Enter')
         }
       }}
-      onBlur={onClose}
+      onBlur={() => finish(true)}
     />
   )
 }

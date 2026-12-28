@@ -116,6 +116,19 @@ test('filters across folded groups without changing them and updates the due cou
   await expect(row('Quiz')).toHaveAttribute('draggable', 'false')
   await row('Quiz').getByRole('checkbox').click()
   await expect(filter).toHaveText('Due 2')
+  // Typing a future year first must not unmount the field before editing month/day.
+  await row('Email').locator('.task-due').click()
+  const field = row('Email').locator('.task-due-field')
+  await field.evaluate((input, date) => {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }))
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    setter.call(input, date)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  }, day(365))
+  await expect(field).toHaveValue(day(365))
+  // Target the field itself even on platforms where the native picker takes the first Escape.
+  await field.dispatchEvent('keydown', { key: 'Escape', bubbles: true })
+  await expect(row('Email').locator('.task-due')).toHaveAttribute('title', day(0))
   await row('Email').locator('.task-due').click()
   await panel().locator('.task-due-field').fill(day(1))
   await expect(filter).toHaveText('Due 1')
