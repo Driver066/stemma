@@ -91,7 +91,8 @@ async function kindExtensions(type: CellType, language: RunLanguage, code: () =>
       await languageSupport(mode),
       rightClickPlacesCursor,
       language === 'python' && settings.mathSnippets ? mathSnippets(() => getActiveSnippets().compiled, getSettings, 'python') : [],
-      settings.codeCompletion ? [completion(mode), notebookCodeIntelligence(code)] : [],
+      completion(mode, settings.codeCompletion),
+      settings.languageServices ? notebookCodeIntelligence(code) : [],
       language === 'c' ? notePath.of(() => 'cell.c') : [],
       spellCheck(mode),
       editorTheme(false)
@@ -119,7 +120,7 @@ export function CellEditor({
   // The latest handlers, for the editor made once.
   const handlers = useRef({ type, onChange, onFocus, keys, code, onCursor, onSaveState })
   handlers.current = { type, onChange, onFocus, keys, code, onCursor, onSaveState }
-  const { codeCompletion, mathSnippets: snippetsOn, typewriterScroll, editingMode, checkSteps, checkUnits, checkChemistry, valueScope } = useSettings()
+  const { codeCompletion, languageServices, mathSnippets: snippetsOn, typewriterScroll, editingMode, checkSteps, checkUnits, checkChemistry, valueScope } = useSettings()
   const [override, setOverride] = useState<EditingStyle>()
   const style = type === 'markdown' ? override ?? editingStyle(editingMode) : 'live'
   const baseConfig = useMemo(() => [baseExtensions(type), placeholder(placeholderText)], [type, placeholderText])
@@ -247,7 +248,7 @@ export function CellEditor({
     return () => {
       current = false
     }
-  }, [type, language, kernelName, codeCompletion, snippetsOn, style, checkSteps, checkUnits, checkChemistry, valueScope])
+  }, [type, language, kernelName, codeCompletion, languageServices, snippetsOn, style, checkSteps, checkUnits, checkChemistry, valueScope])
 
   // Switching cells or focus units leaves the language, selection and undo history intact.
   useEffect(() => {

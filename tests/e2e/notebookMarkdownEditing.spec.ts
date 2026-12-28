@@ -78,6 +78,8 @@ test('find stays in the current Markdown cell and ignores keys that confirm IME 
 })
 
 test('full-width brackets complete files and notebook headings, and Escape dismisses a suggestion first', async () => {
+  // File links remain available with automatic code suggestions off.
+  await page.evaluate(() => window.stemma.settings.update({ codeCompletion: false }))
   await open('Links ')
   await editLast()
   await page.keyboard.insertText('【【')

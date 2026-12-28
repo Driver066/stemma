@@ -186,7 +186,8 @@ function kindExtensions(
     // header before Markdown continues the quote with just another '>'.
     kind === 'markdown' && !reading ? tableEditing : [],
     language,
-    settings.codeCompletion && !reading ? completion(kind, !inCell) : [],
+    // Notebook Markdown must not replace the code cells in their language server.
+    reading ? [] : completion(kind, settings.codeCompletion, settings.languageServices && !inCell),
     // Links are completed even without the rest of completion, as in Obsidian.
     kind === 'markdown' ? linkPreview : [],
     kind === 'markdown' && !reading ? [linkCompletion, calloutSuggestions, inCell ? [] : attachments, pasteLink] : [],
@@ -254,7 +255,7 @@ setCellExtensions((marks, main, start) => {
       ])
     ),
     formatKeys('markdown'),
-    settings.codeCompletion ? completion('markdown', main.state.facet(cellStyle).length === 0) : [],
+    completion('markdown', settings.codeCompletion, settings.languageServices && !main.state.facet(cellStyle).length),
     linkCompletion,
     linkPreview,
     cellAttachments(main, start),
@@ -263,7 +264,7 @@ setCellExtensions((marks, main, start) => {
   ]
 }, () => {
   const settings = getSettings()
-  return `${settings.mathSnippets} ${settings.codeCompletion}`
+  return `${settings.mathSnippets} ${settings.codeCompletion} ${settings.languageServices}`
 })
 
 export { baseExtensions as editorBaseExtensions }
@@ -312,6 +313,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     noteLineNumbers,
     mathSnippets: snippetsOn,
     codeCompletion,
+    languageServices,
     checkSteps,
     checkUnits,
     valueScope,
@@ -466,7 +468,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   /** Connects the editor to its language server, or disconnects it, when that changed. */
   const connectServer = (view: EditorView): void => {
     const kind = kindRef.current
-    const wanted = getSettings().codeCompletion && (kind === 'python' || kind === 'cpp' || kind === 'java')
+    const wanted = getSettings().languageServices && (kind === 'python' || kind === 'cpp' || kind === 'java')
     const { key, extension } = wanted ? serverExtension(kind, currentPath(), kind === 'java' ? view.state.doc.toString() : undefined) : { key: '', extension: [] }
     if (key === serverKey.current) return
     serverKey.current = key
@@ -863,7 +865,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   // Follow a switch of editing mode and the settings that change the editor.
   useEffect(() => {
     if (viewRef.current) configure(viewRef.current)
-  }, [mode, showTitle, mergeMatchingTitle, noteLineNumbers, snippetsOn, codeCompletion, checkSteps, checkUnits, valueScope, checkChemistry, showHeadingPath, focusOn, focusUnit, typewriterScroll])
+  }, [mode, showTitle, mergeMatchingTitle, noteLineNumbers, snippetsOn, codeCompletion, languageServices, checkSteps, checkUnits, valueScope, checkChemistry, showHeadingPath, focusOn, focusUnit, typewriterScroll])
 
   // A tab in the background is not in the page, so the language of its
   // buttons and labels is changed here.

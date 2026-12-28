@@ -601,26 +601,27 @@ const noteCodeScope = (context: CompletionContext): string => codeBlockAt(contex
  * C++ files the language server, once it runs, gives the suggestions, and
  * the editor's own stand in until then.
  */
-export function completion(kind: FileKind, includeNoteServer = true): Extension {
+export function completion(kind: FileKind, activateOnTyping = true, services = true): Extension {
+  const codeUI = { ...CODE_UI, activateOnTyping }
   switch (kind) {
     case 'markdown':
       return [
-        mathTypingCompletion(),
+        activateOnTyping ? mathTypingCompletion() : [autocompletion(), rankingSupport()],
         // Not ranked by what was picked before: the labels keep the order of the note.
-        sources(referenceCompletion),
-        sources(rankedSource(noteCodeCompletion, noteCodeScope)),
-        // Markdown in a notebook must not replace the kernel's code cells in their language server.
-        includeNoteServer ? noteCodeIntelligence((state: EditorState) => state.facet(notePath)()) : []
+        activateOnTyping ? sources(referenceCompletion) : [],
+        sources(rankedSource((ctx) => activateOnTyping || ctx.explicit ? noteCodeCompletion(ctx) : null, noteCodeScope)),
+        services ? noteCodeIntelligence((state: EditorState) => state.facet(notePath)()) : []
       ]
     case 'latex':
+      if (!activateOnTyping) return []
       return [autocompletion(MATH_UI), sources(rankedSource(latexFileCompletion, 'latex')), templateStops, rankingSupport()]
     case 'java':
-      return [autocompletion({ ...CODE_UI, override: [rankedSource(preferServer(javaLocal), 'java')] }), tabAccepts, rankingSupport(true)]
+      return [autocompletion({ ...codeUI, override: [rankedSource(preferServer(javaLocal), 'java')] }), tabAccepts, rankingSupport(true)]
     case 'python':
-      return [autocompletion({ ...CODE_UI, override: [rankedSource(preferServer(pythonLocal), 'python')] }), tabAccepts, rankingSupport(true)]
+      return [autocompletion({ ...codeUI, override: [rankedSource(preferServer(pythonLocal), 'python')] }), tabAccepts, rankingSupport(true)]
     case 'cpp':
       return [
-        autocompletion({ ...CODE_UI, override: [rankedSource(preferServer(cppLocal, inDirective, C_AND_CPP_COMMON), 'cpp')] }),
+        autocompletion({ ...codeUI, override: [rankedSource(preferServer(cppLocal, inDirective, C_AND_CPP_COMMON), 'cpp')] }),
         tabAccepts,
         rankingSupport(true)
       ]
