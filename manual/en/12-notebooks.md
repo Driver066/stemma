@@ -12,9 +12,9 @@ You can write, typeset math and plot a curve without starting a kernel. Double-c
 - In Live Preview, click a number in a table to edit it. Tab moves to the next column and Esc leaves the table. Ticking a task box changes the text. Click a foldable callout’s heading to see the answer. Expanding it only changes the current view.
 - While editing, click an inline formula to change its source and see a live preview above it. To insert a formula from the library, put the cursor in a Markdown cell first, then click the formula’s insert button.
 
-Labeled display equations are numbered in the order of the Markdown cells. Try writing `d = gt^2/2 \label{eq:fall}` in display math in one cell and `\eqref{eq:fall}` in the next. Moving cells updates the numbers. Code cells and outputs do not count.
+Labeled display equations are numbered in the order of the Markdown cells. Try writing `d = gt^2/2 \label{eq:fall}` in display math in one cell and `\eqref{eq:fall}` in the next. Moving cells updates the numbers. If a label is used twice, the later cell shows a warning and references point to the first definition. Code cells and outputs do not count.
 
-Put known values above the `plot` block in the same cell. For example, write `$g = 9.8$`, then put `y = g x^2 / 2` in the block. The plot reads values from earlier in that cell. Try the Free fall example in the sandbox’s **09 Notebooks** folder to see cross-cell references, a curve and a diagram with an arrow.
+Put known values above the `plot` block in the same cell. For example, write `$g = 9.8$`, then put `y = g x^2 / 2` in the block. The plot reads values from earlier in that cell. If a value is missing, the warning gives its name and line number. Try the Free fall example in the sandbox’s **09 Notebooks** folder to see cross-cell references, a curve and a diagram with an arrow.
 
 ## Running Python code
 

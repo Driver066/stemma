@@ -1,15 +1,17 @@
 import { ensureSyntaxTree } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
+import { showPanel } from '@codemirror/view'
 import type { EditorView } from '@codemirror/view'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { ValueScope } from '../../../shared/check/scope'
 import { labelsIn, planEquations } from '../../../shared/equations'
 import type { NotebookCell } from '../../../shared/notebook'
-import { displayFormulas, notebookEquations } from '../editor/equationNumbers'
+import { displayFormulas, equationField, notebookEquations } from '../editor/equationNumbers'
 import { languageSupport } from '../editor/languages'
 import { macrosChanged } from '../editor/noteMath'
 import { plotBlocks } from '../editor/plotPreview'
+import { t } from '../i18n'
 import { valuesInOrder } from '../print/plotValues'
 import type { RenderContext } from '../print/renderNote'
 import { useSettings } from '../settings'
@@ -43,7 +45,7 @@ function readCell(cell: NotebookCell, language: Extension, scope: ValueScope): C
 /** Parse cells separately so an unfinished fence never swallows the next
  * cell. Only display equations share a scope, never plot inputs or code. */
 function notebookMath(cells: readonly NotebookCell[], language: Extension | null, scope: ValueScope) {
-  const positions = new Map<string, { from: number; to: number; plots: CellMath['plots'] }>()
+  const positions = new Map<string, { from: number; to: number; plots: CellMath['plots']; repeated: Set<string> }>()
   const targets = new Map<string, { id: string; line: number }>()
   const formulas: CellMath['formulas'] = []
   const groups: [string, string[]][] = []
@@ -51,14 +53,16 @@ function notebookMath(cells: readonly NotebookCell[], language: Extension | null
     if (cell.cell_type !== 'markdown' || !language) continue
     const math = readCell(cell, language, scope)
     const from = formulas.length
+    const repeated = new Set<string>()
     if (math.formulas.length) groups.push([cell.id, math.formulas.map(({ tex }) => tex)])
     for (const formula of math.formulas) {
       formulas.push(formula)
       for (const label of labelsIn(formula.tex)) {
-        if (!targets.has(label)) targets.set(label, { id: cell.id, line: formula.line })
+        if (targets.has(label)) repeated.add(label)
+        else targets.set(label, { id: cell.id, line: formula.line })
       }
     }
-    positions.set(cell.id, { from, to: formulas.length, plots: math.plots })
+    positions.set(cell.id, { from, to: formulas.length, plots: math.plots, repeated })
   }
   // A new output, an edit to prose or even a new line before a formula can
   // change the cell array without changing the numbering in any other cell.
@@ -89,6 +93,7 @@ export function useNotebookScience(cells: readonly NotebookCell[], views: Readon
       ...(place && {
         equationLabels: plan.labels,
         equationDisplay: plan.display.slice(place.from, place.to),
+        repeatedLabels: place.repeated,
         plotValues: place.plots.length ? valuesInOrder(place.plots) : undefined
       })
     }
@@ -107,7 +112,7 @@ export function useNotebookScience(cells: readonly NotebookCell[], views: Readon
   const editor = useCallback((id: string): Extension => {
     let extension = extensions.get(id)
     if (!extension) {
-      extension = notebookEquations.of({
+      const context = notebookEquations.of({
         follow,
         around() {
           const { positions, formulas } = current.current.math
@@ -117,6 +122,19 @@ export function useNotebookScience(cells: readonly NotebookCell[], views: Readon
             : { before: [], after: [] }
         }
       })
+      // The source of a typeset formula is hidden, including any lint marks.
+      // Keep the same warning visible below the cell while editing it.
+      const warnings = showPanel.from(equationField, () => {
+        const repeated = current.current.math.positions.get(id)?.repeated
+        if (!repeated?.size) return null
+        return () => {
+          const dom = document.createElement('div')
+          dom.className = 'nb-science-warning'
+          dom.textContent = Array.from(repeated, (name) => t('equations.repeated', { name })).join('\n')
+          return { dom }
+        }
+      })
+      extension = [context, equationField, warnings]
       extensions.set(id, extension)
     }
     return extension

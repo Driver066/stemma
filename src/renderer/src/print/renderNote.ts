@@ -18,9 +18,9 @@ import type { WikiLink } from '../../../shared/links'
 import { formatOf, noteParser, pageBreak, withoutHidden } from '../../../shared/noteMarkdown'
 import type { FormatTag } from '../../../shared/noteMarkdown'
 import { diagramHtml, isDiagramFence, readDiagram } from '../../../shared/diagram'
-import { AUTO_FENCE, isPlotFence, plotFence } from '../../../shared/plot/messages'
-import type { PlotFence } from '../../../shared/plot/messages'
+import { plotFence, plotProblemText } from '../../../shared/plot/messages'
 import { isStatItem, readPlot } from '../../../shared/plot/read'
+import type { PlotSpec } from '../../../shared/plot/read'
 import { buildScene, themedPlotColor } from '../../../shared/plot/scene'
 import { sceneSvg, valueTex } from '../../../shared/plot/svg'
 import { buildSolidScene } from '../../../shared/plot/solid'
@@ -63,6 +63,8 @@ export interface RenderContext {
   equationLabels?: ReadonlyMap<string, string>
   /** With those labels: the text's display formulas in order, numbered as in the note. */
   equationDisplay?: readonly string[]
+  /** Duplicate equation labels defined in this cell. The first definition wins. */
+  repeatedLabels?: ReadonlySet<string>
 }
 
 const escape = (text: string): string =>
@@ -209,8 +211,7 @@ function obsidianRules(md: ReturnType<typeof noteParser>): void {
  * A ```plot block as its picture, with a legend when it draws more than one
  * thing or uses values: its sliders' and those `known` from the note.
  */
-export function plotFigure(source: string, known: ReadonlyMap<string, number> = new Map(), fence: PlotFence = AUTO_FENCE): string | null {
-  const spec = readPlot(source, known, fence)
+function plotFigure(spec: PlotSpec): string | null {
   // A block with nothing to draw stays its text.
   if (spec.items.length === 0 && spec.solids.length === 0) return null
   // In three dimensions, as first seen.
@@ -254,16 +255,24 @@ export function renderNote(text: string, context: RenderContext): string {
   md.block.ruler.before('paragraph', 'page_break', pageBreak, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
   md.renderer.rules.page_break = () => '<div class="page-break"></div>\n'
 
+  const translate = context.translate ?? english
+  const warning = (message: string): string => `<div class="nb-science-warning">${escape(message)}</div>\n`
   const defaultFence = md.renderer.rules.fence!
-  md.renderer.rules.fence = (tokens, index, options, env, self) =>
-    (isPlotFence(tokens[index].info)
-      ? plotFigure(tokens[index].content, context.plotValues?.(tokens[index].content.replace(/\n$/, '')), plotFence(tokens[index].info) ?? AUTO_FENCE)
-      : null) ??
-    (isDiagramFence(tokens[index].info) ? `<figure class="diagram-figure">${diagramHtml(readDiagram(tokens[index].content), (latex) => tex(latex, false))}</figure>\n` : null) ??
-    (isSmilesFence(tokens[index].info) ? smilesFigure(tokens[index].content) : null) ??
-    chemFigure(tokens[index].info, tokens[index].content, context.translate ?? english) ??
-    labFigure(tokens[index], context.translate ?? english) ??
-    defaultFence(tokens, index, options, env, self)
+  md.renderer.rules.fence = (tokens, index, options, env, self) => {
+    const { info, content } = tokens[index]
+    const fence = plotFence(info)
+    if (fence) {
+      const spec = readPlot(content, context.plotValues?.(content.replace(/\n$/, '')), fence)
+      const figure = plotFigure(spec) ?? defaultFence(tokens, index, options, env, self)
+      if (!context.interactiveCell) return figure
+      // A partial plot can also have a line that could not be drawn.
+      return figure + spec.problems.map(({ line, problem }) => problem.kind === 'unknown'
+        ? warning(plotProblemText(translate, line, problem)) : '').join('')
+    }
+    if (isDiagramFence(info)) return `<figure class="diagram-figure">${diagramHtml(readDiagram(content), (latex) => tex(latex, false))}</figure>\n`
+    if (isSmilesFence(info)) return smilesFigure(content)
+    return chemFigure(info, content, translate) ?? labFigure(tokens[index], translate) ?? defaultFence(tokens, index, options, env, self)
+  }
   // Display math is numbered in the order the note has it, as the editor
   // numbers it (equations.ts). The note is parsed below, once links are
   // checked as they should be; until then formulas are only gathered.
@@ -390,7 +399,9 @@ export function renderNote(text: string, context: RenderContext): string {
       if (token.nesting === 1 && token.map) token.attrSet('data-source-line', String(sourceLines[token.map[0]]))
     }
   }
-  return md.renderer.render(tokens, md.options, env)
+  const html = md.renderer.render(tokens, md.options, env)
+  if (!context.interactiveCell || !context.repeatedLabels?.size) return html
+  return html + Array.from(context.repeatedLabels, (name) => warning(translate('equations.repeated', { name }))).join('')
 }
 
 /**

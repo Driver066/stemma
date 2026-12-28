@@ -78,6 +78,7 @@ test('uses values from the same Markdown cell for a plot and lays out diagram ar
   })
   expect(fits).toBe(true)
   await expect(cell('other').locator('pre code')).toContainText('y = g x')
+  await expect(cell('other').locator('.nb-science-warning')).toContainText('g has no value.')
   const answer = cell('proof')
   const toggle = answer.locator('summary').first()
   await expect(answer.locator('.diagram')).toBeHidden()
@@ -89,4 +90,25 @@ test('uses values from the same Markdown cell for a plot and lays out diagram ar
   await expect(answer.locator('.diagram')).toBeHidden()
   await expect(answer.getByText('Visible')).toBeVisible()
   await expect(answer.locator('.nb-editor')).toHaveCount(0)
+})
+
+test('warns only on the later duplicate and clears it when its label changes', async () => {
+  await openNotebook(
+    markdown('first', '$$a \\label{energy}$$'),
+    markdown('again', 'Second law\n\n$$b \\label{energy}$$'),
+    markdown('refs', 'See \\eqref{energy}.')
+  )
+  const warning = '.nb-science-warning'
+  await expect(cell('again').locator(warning)).toContainText('already has the label “energy”')
+  await expect(cell('first').locator(warning)).toHaveCount(0)
+  await expect(cell('refs').locator('.equation-ref')).toHaveText('(1)')
+  await cell('again').getByText('Second law').dblclick()
+  await expect(cell('again').locator('.nb-editor ' + warning)).toContainText('already has the label “energy”')
+  await cell('again').locator('.cm-math-display').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.insertText('2')
+  await expect(cell('again').locator(warning)).toHaveCount(0)
 })

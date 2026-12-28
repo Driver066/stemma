@@ -84,7 +84,7 @@ test('inserts from the format bar and formula library only into an editing Markd
   await page.keyboard.press(`${modifier}+a`)
   const bold = page.locator('.notebook-panel .format-bar').getByRole('button', { name: 'Bold', exact: true })
   await bold.click()
-  await page.keyboard.press(`${modifier}+End`)
+  await page.keyboard.press('End')
   await page.keyboard.insertText(' = ')
   await showPanel('formulas')
   const library = page.locator('.formula-panel')

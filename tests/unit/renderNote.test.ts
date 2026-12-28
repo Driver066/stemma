@@ -210,6 +210,23 @@ describe('numbered equations in print', () => {
     expect(render(source)).not.toMatch(/<details|<summary|<button/)
   })
 
+  it('explains missing values under both empty and partial notebook plots without changing print', () => {
+    const source = '~~~plot\ny = g x\n~~~\n\n~~~plot\ny = x\ny = k x\n~~~'
+    const html = renderNote(source, { ...context, interactiveCell: true })
+    expect(html).toContain('<pre>')
+    expect(html).toContain('Line 1: g has no value.')
+    expect(html).toContain('<figure class="plot">')
+    expect(html).toContain('Line 2: k has no value.')
+    expect(render(source)).not.toContain('nb-science-warning')
+  })
+
+  it('reports a repeated label as text only in the authored cell', () => {
+    const repeatedLabels = new Set(['a<b>'])
+    const html = renderNote('$$y$$', { ...context, interactiveCell: true, repeatedLabels })
+    expect(html).toContain('already has the label “a&lt;b&gt;”')
+    expect(renderNote('$$y$$', { ...context, repeatedLabels })).not.toContain('nb-science-warning')
+  })
+
   it('uses the note’s numbers when given them, as a table of the note does', () => {
     const html = renderNote('| a | b |\n| --- | --- |\n| $$y$$ | \\eqref{x} |', {
       ...context,
