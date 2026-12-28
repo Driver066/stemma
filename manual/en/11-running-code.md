@@ -61,6 +61,8 @@ For completion, diagnostics, F12, parameter help and formatting, choose **Instal
 
 Open a Java file, type `ArrayLis`, and pick `ArrayList`. Settings > Add imports for suggestions controls whether to add `import java.util.ArrayList;`. Each assignment folder opens separately, so F12 can find its own helper class.
 
+Basic suggestions include common members of Math, String and simple Scanner variables while JDT LS is unavailable. Install the language tools for type-aware suggestions and navigation.
+
 For a quick experiment, use **Java > Run Line or Selection in JShell** on a statement, an expression or a complete method. **Open JShell** returns to the same terminal for that folder, JDK and classpath. Use `/reset` to clear variables and `/exit` to close it. Send complete multi-line definitions together.
 
 The sandbox records a successful run with input separately from following a stack frame. A JShell check mark records sending a selection. Compare the output yourself.

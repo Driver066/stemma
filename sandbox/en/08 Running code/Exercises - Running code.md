@@ -63,6 +63,8 @@ printf("%d\n", ++counter);
 
 > [!exercise] Compile a helper class %%did check in Stats.java%% %%optional%%
 > Open [[Stats.java]] and press F6 to check a class without a main method.
+> > [!tip]- Waiting for the Java language server?
+> > Type `Math.sq` inside a method and press Ctrl+Space. Can you find `sqrt`? Local suggestions cover common members while the server starts. Undo your edit before running the assignment.
 
 > [!exercise] Send a selection to JShell %%event run:jshell Steps.java%% %%optional%%
 > Open [[Steps.java]], select both statements inside main and choose Java > Run Line or Selection in JShell. The check mark means the code was sent. Does it print 42?
