@@ -264,7 +264,7 @@ async function changeSettings(change: unknown): Promise<Settings> {
   if (stored.pythonPath !== before.pythonPath) stopServer('python')
   if (stored.cppCompiler !== before.cppCompiler || stored.cCompiler !== before.cCompiler ||
       stored.cppFlags !== before.cppFlags || stored.cFlags !== before.cFlags) stopServer('cpp')
-  if (stored.autoImport !== before.autoImport) stopServers()
+  if (stored.autoImport !== before.autoImport || (before.languageServices && !stored.languageServices)) stopServers()
   browserSettingsChanged(before, stored)
   for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.send(IPC.settingsChanged, stored)
