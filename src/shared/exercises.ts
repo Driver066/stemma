@@ -72,6 +72,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'mode:read',
   'mode:read-source-highlight',
   'mode:read-source',
+  'focus:peek',
   /** A link's preview shown, and a preview inside a preview. */
   'link-preview',
   'link-preview-nested',

@@ -7,7 +7,10 @@ Do what each exercise says and it turns green. Cmd/Ctrl-click [[Focus practice]]
 > Press Cmd+Opt+Shift+F until the status bar says Focus: Section: everything under the cursor's heading stays bright, the smaller headings below it too.
 
 > [!exercise] Focus on a line, from the menu %%setting focusUnit = "line"%%
-> Choose View > Focus On > Line. (Clicking Focus: … in the status bar goes through the units as well.)
+> Right-click Focus in the status bar and choose Line. You can also press Shift+F10 on the button or choose View > Focus On > Line. In [[Focus practice]], select both lines of the first paragraph and check that both stay bright.
+
+> [!exercise] See the whole text briefly %%event focus:peek%%
+> Hold Focus in the status bar until the equation and other paragraphs light up. Let go and check that your selection and focus unit are intact. You can also hold Space with the button focused.
 
 > [!exercise] Typewriter scrolling %%setting typewriterScroll = true%%
 > Turn on View > Typewriter Scrolling, then press Enter a few times at the end of [[Focus practice]] and type: the line you type on stays in the middle.
