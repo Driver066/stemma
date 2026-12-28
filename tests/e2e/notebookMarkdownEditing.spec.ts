@@ -24,6 +24,9 @@ async function open(source: string): Promise<void> {
 async function editLast(): Promise<void> {
   await cell().locator('.nb-markdown p').last().dblclick()
   await expect(content()).toBeFocused()
+  // Focus is synchronous. The note language, line wrapping and completion
+  // sources are installed together by the subsequent Markdown configuration.
+  await expect(content()).toHaveClass(/\bcm-lineWrapping\b/)
   await page.keyboard.press('End')
 }
 
@@ -108,6 +111,9 @@ test('Shift+Enter renders Markdown and moves on even with a completion menu open
   await open('Links ')
   await editLast()
   await page.keyboard.type('[[hw')
+  // Exercise the run key with an explicitly opened list. The preceding
+  // scenario covers automatic suggestions as the user types.
+  await page.keyboard.press('Control+Space')
   await expect(cell().locator('.cm-tooltip-autocomplete').getByRole('option').first()).toContainText('hw1')
   await page.keyboard.press('Shift+Enter')
   await expect(cell('next')).toBeFocused()

@@ -45,7 +45,8 @@ test('a pasted image travels with its Markdown cell through undo, split, merge a
   await expect(note().locator('.cm-embed-image img')).toHaveCount(2)
   await page.keyboard.press(`${modifier}+z`)
   await expect.poll(async () => (await read()).cells).toEqual([old, code])
-  await page.keyboard.press(`${modifier}+Shift+z`)
+  // Redo inside CodeMirror follows the platform's text editing shortcut.
+  await page.keyboard.press(process.platform === 'win32' ? 'Control+y' : `${modifier}+Shift+z`)
   await expect.poll(async () => (await read()).cells[0].attachments).toEqual(all)
   await page.keyboard.press('Home')
   await page.keyboard.press('Control+Shift+Minus')
