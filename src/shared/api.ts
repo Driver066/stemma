@@ -287,6 +287,7 @@ export type MenuCommand =
   /** Back and forward in the tab in front: see `renderer/navigation`. */
   | 'navigate-back'
   | 'navigate-forward'
+  | 'navigate-last-edit'
   | 'new-browser-tab'
   | 'insert-template'
   | 'file-history'

@@ -27,6 +27,8 @@ import type { NotebookAction } from '../../../shared/languageMenu'
 import { exportScript } from './export'
 import { showCellMenu } from '../editor/contextMenu'
 import { baseName } from '../../../shared/paths'
+import { revealEdit } from '../navigation/editMarker'
+import { editTrail, trackEdits } from '../navigation/editTrail'
 import { registerDocument, updateStatus } from '../editor/registry'
 import type { OpenDocument, RevealTarget } from '../editor/registry'
 import { DocumentSaver } from '../editor/saver'
@@ -246,7 +248,11 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   /** Changes the cells; `show` also draws them again, which typing in a cell does not need. */
   const resyncTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const changeCells = useCallback((change: (cells: NotebookCell[]) => NotebookCell[], show = true): void => {
+    const count = cellsRef.current.length
     cellsRef.current = change(cellsRef.current)
+    if (cellsRef.current.length < count) {
+      editTrail.forget(currentPath(), new Set(cellsRef.current.map((cell) => cell.id)))
+    }
     if (show) {
       setCells(cellsRef.current)
       // Cells moved, added or deleted: pyright reads the code cells again, once the editors have caught up.
@@ -271,6 +277,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     lastRuns.current = savedRuns(notebook.cells)
     notebookRef.current = notebook
     cellsRef.current = notebook.cells
+    editTrail.forget(currentPath(), new Set(notebook.cells.map((cell) => cell.id)))
     setCells(notebook.cells)
     setGeneration((value) => value + 1)
     setUnrendered(new Set(notebook.cells.filter((cell) => cell.cell_type === 'markdown' && !cell.source.trim()).map((cell) => cell.id)))
@@ -709,7 +716,9 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
 
   /** Shows a line of a cell, from the function list or a link; without a cell, the notebook. */
   revealRef.current = (target: RevealTarget): void => {
-    const cell = target.cell === undefined ? undefined : cellsRef.current[target.cell]
+    const cell = target.edit
+      ? cellsRef.current.find((value) => value.id === target.edit?.cellId)
+      : target.cell === undefined ? undefined : cellsRef.current[target.cell]
     if (!cell) {
       container.current?.focus()
       return
@@ -724,6 +733,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         if (tries > 0) requestAnimationFrame(() => place(tries - 1))
         return
       }
+      if (target.edit) return revealEdit(view, target.edit, container.current)
       const line = view.state.doc.line(Math.min(Math.max(1, target.line), view.state.doc.lines))
       const from = Math.min(line.from + (target.column ?? 0), line.to)
       view.dispatch({
@@ -1316,7 +1326,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                       type={cell.cell_type}
                       initial={cellsRef.current.find((value) => value.id === cell.id)?.source ?? cell.source}
                       placeholderText={t(cell.cell_type === 'markdown' ? 'notebook.markdownPlaceholder' : 'notebook.codePlaceholder')}
-                      onChange={(text) => {
+                      onChange={(text, update) => {
+                        trackEdits(update, currentPath(), cell.cell_type === 'markdown' ? 'markdown' : 'text', cell.id, container.current)
                         undone.current = []
                         // Redraw when a warning or its action changes, including undo.
                         const run = lastRuns.current.get(cell.id)

@@ -29,6 +29,8 @@ As in Obsidian: a click on a link opens it in **the same tab** (in place of this
 > 5. Right-click a link: the menu has Open Link and Open Link in New Tab.
 > 6. Footnotes[^1] count as jumps too: click the number to go to the footnote at the end, then go back.
 
+To go straight back to where you typed, press Cmd+Shift+Backspace (Ctrl+Shift+Backspace on Windows and Linux) or right-click the Back arrow ‹ and choose Go to Last Edit. Press the shortcut again for earlier edits. Reading notes and PDFs or working in a draft leaves this list unchanged.
+
 ## Previews of other files
 
 In the file tree, expand “04 Links and pictures” and its “attachments” folder. Hold Cmd/Ctrl and move from “Momentum.md” to “projectile.png” to see the preview change from a note to a picture. This guide stays in front.

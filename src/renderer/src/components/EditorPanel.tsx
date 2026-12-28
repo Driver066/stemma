@@ -64,6 +64,8 @@ import { remeasureOnResize } from '../editor/remeasure'
 import { forgetKeptScroll, keepScroll } from '../editor/keepScroll'
 import { chemistryCheck, chemistryHover } from '../editor/chemistry'
 import { equationCheck } from '../editor/equationNumbers'
+import { editMarker, revealEdit } from '../navigation/editMarker'
+import { trackEdits } from '../navigation/editTrail'
 import { flashMarks } from '../editor/flash'
 import { stepCheck } from '../editor/stepCheck'
 import { exercises } from '../editor/exercises'
@@ -609,7 +611,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           panelId: api.id,
           view: () => view,
           syncWithDisk: () => void syncWithDisk(0),
-          reveal: ({ line, column = 0, length = 0, place, keepFocus = false }) => {
+          reveal: ({ line, column = 0, length = 0, place, edit, keepFocus = false }) => {
+            if (edit) return revealEdit(view, edit)
             const { doc } = view.state
             forgetKeptScroll(view)
             if (place) {
@@ -694,9 +697,11 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
               ),
               serverCompartment.of([]),
               notePath.of(() => openDocument.path),
+              editMarker,
               problemReporter(openDocument),
               EditorView.updateListener.of((update) => {
                 if (update.docChanged) {
+                  trackEdits(update, openDocument.path, kindRef.current)
                   fileEdited(openDocument.path)
                   if (ownSaver) ownSaver.markChanged()
                   else if (takingOver) takingOver.edited = true

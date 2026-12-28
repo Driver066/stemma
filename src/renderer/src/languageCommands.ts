@@ -425,7 +425,7 @@ async function formatFile(path: string, language: 'python' | 'cpp' | 'java', qui
   // Typing while the formatter ran would be lost.
   if (documentText(path) !== text) return
   // As an edit of the user's, so that Undo takes it back.
-  if (formatted.text !== text) editDocument(path, (state) => replaceChange(state, formatted.text))
+  if (formatted.text !== text) editDocument(path, (state) => replaceChange(state, formatted.text, quiet))
   if (!quiet) toasts.publish(t('langMenu.format.done', { tool: formatted.tool }))
 }
 
@@ -529,7 +529,7 @@ export async function beforeSave(path: string): Promise<void> {
 }
 
 /** The change that turns the editor's text into `next`, touching only the part that differs. */
-function replaceChange(state: EditorState, next: string): TransactionSpec | null {
+function replaceChange(state: EditorState, next: string, onSave: boolean): TransactionSpec | null {
   const current = state.doc.toString()
   if (current === next) return null
   let start = 0
@@ -543,7 +543,7 @@ function replaceChange(state: EditorState, next: string): TransactionSpec | null
   }
   return {
     changes: { from: start, to: currentEnd, insert: next.slice(start, nextEnd) },
-    userEvent: 'input.format'
+    userEvent: onSave ? 'format.save' : 'input.format'
   }
 }
 

@@ -107,7 +107,8 @@ export function CommandPalette({ onClose, onOpenManual, onOpenFile, hasFolder, a
       actions.set(entry.id, action)
     }
     for (const item of menu ?? []) {
-      add({ id: menuKey(item), kind: 'command', label: item.label, path: item.path, shortcut: item.shortcut }, { kind: 'menu', id: item.id })
+      const alias = item.label === t('nav.lastEdit') ? t('nav.lastEditAlias') : undefined
+      add({ id: menuKey(item), kind: 'command', label: item.label, path: item.path, shortcut: item.shortcut, alias }, { kind: 'menu', id: item.id })
     }
     if (hasFolder) {
       for (const page of SETTINGS_PAGES) {

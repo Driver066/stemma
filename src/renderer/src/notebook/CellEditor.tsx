@@ -6,6 +6,8 @@ import { Compartment, EditorState, Prec } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, placeholder } from '@codemirror/view'
 import { useEffect, useMemo, useRef } from 'react'
+import type { ViewUpdate } from '@codemirror/view'
+import { editMarker } from '../navigation/editMarker'
 import type { RunLanguage } from '../../../shared/run'
 import { editorKeymap } from '../editor/editorKeymap'
 import type { CellType } from '../../../shared/notebook'
@@ -46,7 +48,7 @@ interface Props {
   kernelName?: string
   initial: string
   placeholderText: string
-  onChange(text: string): void
+  onChange(text: string, update: ViewUpdate): void
   onFocus(): void
   keys: CellKeys
   /** Receives the editor once it exists, and null when it goes. */
@@ -148,6 +150,7 @@ export function CellEditor({ type, language = 'python', kernelName, initial, pla
         doc: initial,
         extensions: [
           keymaps,
+          editMarker,
           history(),
           drawSelection(),
           indentOnInput(),
@@ -166,7 +169,7 @@ export function CellEditor({ type, language = 'python', kernelName, initial, pla
           kind.of([]),
           focus.of(focusExtensions),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) handlers.current.onChange(update.state.doc.toString())
+            if (update.docChanged) handlers.current.onChange(update.state.doc.toString(), update)
             if (update.focusChanged && update.view.hasFocus) handlers.current.onFocus()
             if (update.view.hasFocus && (update.docChanged || update.selectionSet || update.focusChanged)) {
               const { state } = update
