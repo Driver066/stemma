@@ -63,6 +63,8 @@ Open a Java file, type `ArrayLis`, and pick `ArrayList`. Settings > Add imports 
 
 For a quick experiment, use **Java > Run Line or Selection in JShell** on a statement, an expression or a complete method. **Open JShell** returns to the same terminal for that folder, JDK and classpath. Use `/reset` to clear variables and `/exit` to close it. Send complete multi-line definitions together.
 
+The sandbox records a successful run with input separately from following a stack frame. A JShell check mark records sending a selection. Compare the output yourself.
+
 ## Code blocks in notes
 
 Click **Run block alone** at the top right of a `` ```python ``, `` ```java ``, `` ```c `` or `` ```cpp `` block, or put the cursor in the block and press Cmd/Ctrl+Enter.
@@ -113,7 +115,7 @@ Hover cards typeset math in function documentation. Use `$...$` for inline math 
 - The same servers read the code blocks of a note, the cells of a [notebook](12-notebooks.md) and the scratchpad's code, so library names are completed there too, and a block or cell knows what earlier ones define.
 - Taking a suggestion from a module or header not yet imported also writes its `import` or `#include` at the top (in a note, at the top of the code block). Turn this off under Settings > Editor > Add imports for suggestions.
 - Without a language server, built-in names, keywords and the file's own names are completed.
-- Turn off Suggest completions while typing under Settings > Editor if you do not want them.
+- Turn off Suggest completions while typing under Settings > Editor if you do not want them. Use Ctrl+Space for a list on demand. With code language services enabled, F12, hover, diagnostics and parameter help still work. Turn off **Enable code language services** separately to work with local names and keywords.
 
 ## Errors, definitions and parameters
 

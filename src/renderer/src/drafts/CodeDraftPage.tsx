@@ -27,7 +27,7 @@ import { PrintExpression } from '../notebook/PrintExpression'
 import type { CellKeys } from '../notebook/CellEditor'
 import { Outputs } from '../notebook/outputs'
 import { bindDraftCode, startRun, stopRun, useOutput } from '../run/runs'
-import { getSettings, useSettings } from '../settings'
+import { useSettings } from '../settings'
 import { revealCodeDraft } from '../pageCommands'
 import { codeDraft } from './codeDraft'
 import type { CodeDraftMode, CodeDraftState } from './codeDraft'
@@ -57,6 +57,7 @@ function CodeEditor(props: { language: RunLanguage; initial: string; generation:
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const kind = useRef(new Compartment()).current
+  const { codeCompletion, languageServices } = useSettings()
   const handlers = useRef(props)
   handlers.current = props
 
@@ -99,13 +100,13 @@ function CodeEditor(props: { language: RunLanguage; initial: string; generation:
     const language = props.language === 'c' ? 'cpp' : props.language
     void languageSupport(language).then((support) => {
       if (!current) return
-      const assist = getSettings().codeCompletion ? [completion(language), draftCodeIntelligence(props.language)] : []
+      const assist = [completion(language, codeCompletion), languageServices ? draftCodeIntelligence(props.language) : []]
       view.current?.dispatch({ effects: kind.reconfigure([support, assist]) })
     })
     return () => {
       current = false
     }
-  }, [props.language, props.generation])
+  }, [props.language, props.generation, codeCompletion, languageServices])
 
   return <div className="draft-code-editor" ref={host} />
 }

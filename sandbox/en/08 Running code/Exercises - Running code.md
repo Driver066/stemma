@@ -34,8 +34,11 @@ for k in range(1, 4):
 > [!exercise] Start a C program %%file hello.c has int main(void)%% %%event run:success hello.c%%
 > Click below the comment in [[hello.c]], choose C > Insert Code > Program and press F5. Look for `Hello, world!` in the output.
 
-> [!exercise] Run a Java assignment %%did run in Main.java%%
-> With a JDK installed, open [[Main.java]], press F5 and enter 21. The helper in a second file returns 42. Run again with a negative number and click the Stats.java line in the exception.
+> [!exercise] Run a Java assignment %%event run:with-input Main.java%%
+> With a JDK installed, open [[Main.java]], press F5 and enter 21. The helper in a second file returns 42.
+
+> [!exercise] Follow an exception to the helper %%event run:location Stats.java%%
+> Open [[Main.java]]. Run again with a negative number and click the Stats.java line in the exception.
 
 > [!exercise] Compile a helper class %%did check in Stats.java%%
 > Open [[Stats.java]] and press F6 to check a class without a main method.
@@ -91,8 +94,8 @@ Run `python3 -c "import sys; print(sys.executable)"` in the terminal (`python` o
 > [!exercise] Point at a name %%key go-to-definition in messy_format.py%%
 > In messy_format.py point at the call to `kinetic_energy` to see its signature, then press F12 (or hold Cmd and click it) to go to its definition.
 
-> [!exercise] Try two lines in JShell %%opened Steps.java%%
-> Open [[Steps.java]]. Send the line defining width to JShell, then send the next line. Look for 42.
+> [!exercise] Send a selection to JShell %%event run:jshell Steps.java%%
+> Select both statements inside main in [[Steps.java]] and send them to JShell together. Check for 42 yourself. The check mark records sending code, not the answer.
 
 ### Optional · Keep variables in a console
 
