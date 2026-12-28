@@ -601,7 +601,7 @@ const noteCodeScope = (context: CompletionContext): string => codeBlockAt(contex
  * C++ files the language server, once it runs, gives the suggestions, and
  * the editor's own stand in until then.
  */
-export function completion(kind: FileKind): Extension {
+export function completion(kind: FileKind, includeNoteServer = true): Extension {
   switch (kind) {
     case 'markdown':
       return [
@@ -609,7 +609,8 @@ export function completion(kind: FileKind): Extension {
         // Not ranked by what was picked before: the labels keep the order of the note.
         sources(referenceCompletion),
         sources(rankedSource(noteCodeCompletion, noteCodeScope)),
-        noteCodeIntelligence((state: EditorState) => state.facet(notePath)())
+        // Markdown in a notebook must not replace the kernel's code cells in their language server.
+        includeNoteServer ? noteCodeIntelligence((state: EditorState) => state.facet(notePath)()) : []
       ]
     case 'latex':
       return [autocompletion(MATH_UI), sources(rankedSource(latexFileCompletion, 'latex')), templateStops, rankingSupport()]

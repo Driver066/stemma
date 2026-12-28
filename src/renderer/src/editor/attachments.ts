@@ -1,4 +1,4 @@
-import { StateEffect, StateField } from '@codemirror/state'
+import { Facet, StateEffect, StateField } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { syntaxTree } from '@codemirror/language'
 import type { SyntaxNode } from '@lezer/common'
@@ -43,6 +43,14 @@ const IMAGE_EXTENSIONS: Record<string, string> = {
   'image/svg+xml': 'svg',
   'image/bmp': 'bmp'
 }
+
+/** When set, a picture belongs to the document itself, including in a table cell. */
+type EmbedPictures = (view: EditorView, files: { file: File; name: string }[], target: () => Place | null) => Promise<void>
+export const embedPictures = Facet.define<EmbedPictures, EmbedPictures | undefined>({ combine: (values) => values[0] })
+
+/** A copied picture file keeps its name. Give a screenshot a dated one. */
+const pictureName = (file: File, now: Date): string =>
+  file.name && file.name !== 'image.png' ? file.name : pastedImageName(now, IMAGE_EXTENSIONS[file.type])
 
 /** How a link to `path` is written in the note at `from`, embedded or not. */
 function linkTo(path: string, from: string, config: VaultConfig): string {
@@ -104,7 +112,8 @@ const places = StateField.define<Place[]>({
       ? value.map((place) => ({
           id: place.id,
           from: tr.changes.mapPos(place.from, -1),
-          to: tr.changes.mapPos(place.to, 1)
+          // Text typed while an image loads must not become a selection to replace.
+          to: tr.changes.mapPos(place.to, place.from === place.to ? -1 : 1)
         }))
       : value
     for (const effect of tr.effects) {
@@ -149,13 +158,33 @@ async function read(file: File, name: string): Promise<{ name: string; data: Uin
   return { name, data: new Uint8Array(await file.arrayBuffer()) }
 }
 
+function embed(view: EditorView, insert: EmbedPictures, files: File[], from: number, to: number): void {
+  const id = holdPlace(view, from, to)
+  const now = new Date()
+  const pictures = files.map((file) => ({ file, name: pictureName(file, now) }))
+  const target = (): Place | null => {
+    if (!view.dom.isConnected || view.state.readOnly || !view.state.facet(embedPictures)) return null
+    return view.state.field(places, false)?.find((place) => place.id === id) ?? null
+  }
+  void insert(view, pictures, target)
+    .catch((error) => notices.publish(describeError(error)))
+    .finally(() => {
+      if (view.dom.isConnected) view.dispatch({ effects: removePlace.of(id) })
+    })
+}
+
 function onPaste(event: ClipboardEvent, view: EditorView): boolean {
-  const pictures = [...(event.clipboardData?.files ?? [])].filter((file) => file.type in IMAGE_EXTENSIONS)
+  const pictures = [...(event.clipboardData?.files ?? [])].filter((file) => Object.hasOwn(IMAGE_EXTENSIONS, file.type))
   if (pictures.length === 0) return false
   event.preventDefault()
+  const { main } = view.state.selection
+  const insert = view.state.facet(embedPictures)
+  if (insert) {
+    embed(view, insert, pictures, main.from, main.to)
+    return true
+  }
   const from = view.state.facet(notePath)()
   const now = new Date()
-  const { main } = view.state.selection
   const id = holdPlace(view, main.from, main.to)
   void (async () => {
     const config = await vaultConfig()
@@ -166,12 +195,7 @@ function onPaste(event: ClipboardEvent, view: EditorView): boolean {
       insertLinks(view, await saveFiles([{ name: structureName(now, 'cdx'), data }], from, config), config, id)
       return
     }
-    // A copied picture file keeps its name; a screenshot gets a dated one.
-    const files = await Promise.all(
-      pictures.map((file) =>
-        read(file, file.name && file.name !== 'image.png' ? file.name : pastedImageName(now, IMAGE_EXTENSIONS[file.type]))
-      )
-    )
+    const files = await Promise.all(pictures.map((file) => read(file, pictureName(file, now))))
     insertLinks(view, await saveFiles(files, from, config), config, id)
   })()
   return true
@@ -200,6 +224,13 @@ function onDrop(
   }
   const dropped = [...transfer.files]
   if (dropped.length === 0) return false
+  const insert = view.state.facet(embedPictures)
+  if (insert) {
+    if (!dropped.every((file) => Object.hasOwn(IMAGE_EXTENSIONS, file.type))) return false
+    event.preventDefault()
+    embed(view, insert, dropped, pos, pos)
+    return true
+  }
   event.preventDefault()
   const from = view.state.facet(notePath)()
   const id = holdPlace(view, pos, pos)
@@ -266,7 +297,7 @@ export function cellAttachments(main: EditorView, start: () => number): Extensio
   })
 }
 
-/** Pasting and dropping files into a note. */
+/** Pasting and dropping files into a note or Markdown cell. */
 export const attachments: Extension = [places, EditorView.updateListener.of((update) => {
   for (const transaction of update.transactions) {
     // After this update: a new one may not start inside it.

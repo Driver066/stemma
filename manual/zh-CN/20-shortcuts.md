@@ -90,8 +90,15 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 
 ## Notebook
 
+在 [Markdown 格](12-notebooks.md#编辑-markdown-单元格)里，带修饰键的回车用于排版和移动单元格，表格中也一样。补全列表打开时先选词。按 Esc 会先关闭候选列表、查找栏或退出表格，再按可回到命令模式。
+
 | 快捷键 | 作用 |
 | --- | --- |
+| Enter | 在命令模式下进入编辑 |
+| Cmd+B / Cmd+I | 在 Markdown 格中加粗或设为斜体 |
+| Cmd+F | 在正在编辑的 Markdown 格中查找 |
+| Cmd+V | 在 Markdown 格里粘贴截图，图片随格保存 |
+| Tab / Shift+Tab | 在实时预览的表格中到下一格或上一格 |
 | Shift+Enter | 运行并跳到下一格 |
 | Cmd+Enter | 运行并留在这一格 |
 | Opt+Enter | 运行并在下面加一格 |

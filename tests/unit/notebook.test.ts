@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   appendOutput,
+  attachmentFileName,
   attachmentUrl,
+  availableAttachmentName,
   emptyNotebook,
   kernelNameOf,
   NotebookFormatError,
@@ -182,5 +184,18 @@ describe('attachmentUrl', () => {
     expect(attachmentUrl(attachments, 'bad.png')).toBeNull()
     expect(attachmentUrl(attachments, 'notes.txt')).toBeNull()
     expect(attachmentUrl(undefined, 'pic.png')).toBeNull()
+  })
+
+  it('decodes a Markdown destination only once, leaving invalid escapes alone', () => {
+    expect(attachmentFileName('attachment:plot%20one.png')).toBe('plot one.png')
+    expect(attachmentFileName('attachment:plot%2520one.png')).toBe('plot%20one.png')
+    expect(attachmentFileName('attachment:50%.png')).toBe('50%.png')
+  })
+
+  it('keeps duplicate names unique within each cell and clear of reserved names on merge', () => {
+    expect(availableAttachmentName('pic.png', {})).toBe('pic.png')
+    expect(availableAttachmentName('pic.png', attachments)).toBe('pic-2.png')
+    expect(availableAttachmentName('pic.png', attachments, { 'pic-2.png': {} })).toBe('pic-3.png')
+    expect(availableAttachmentName('toString', {})).toBe('toString-2')
   })
 })
