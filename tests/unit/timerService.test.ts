@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, promises as fs, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -156,6 +156,44 @@ describe('the timers of the main process', () => {
     await service.flush()
     expect(JSON.parse(readFileSync(file, 'utf8')).taskTime.totals).toEqual({ a: 500 })
     expect(service.get().taskTime.links).toEqual({ stopwatch: 'a' })
+    service.dispose()
+  })
+
+  it('restores task tracking only after a valid replacement has reached disk', async () => {
+    const file = path.join(folder, 'timer.json')
+    const taskFile = path.join(folder, 'tasks.json')
+    writeFileSync(taskFile, '{}')
+    writeFileSync(file, JSON.stringify({ taskTime: { links: { stopwatch: 'old' }, through: now, totals: { old: 500 } } }))
+    const tasks = new TaskService(taskFile, () => service.syncTasks())
+    const service = new TimerService(file, {
+      tasks: () => tasks.forTimers(),
+      changed: vi.fn(),
+      alarm: vi.fn(),
+      now: () => now
+    })
+    await tasks.load()
+    await service.load()
+
+    const rename = vi.spyOn(fs, 'rename').mockRejectedValueOnce(new Error('write failed'))
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      tasks.act({ type: 'add', id: 'a', text: 'Check units' })
+      await tasks.flush()
+    } finally {
+      rename.mockRestore()
+      log.mockRestore()
+    }
+    expect(tasks.forTimers()).toBeNull()
+    expect(service.get().taskTime.totals).toEqual({ old: 500 })
+
+    tasks.act({ type: 'add', id: 'b', text: 'Check results' })
+    await tasks.flush()
+    expect(JSON.parse(readFileSync(taskFile, 'utf8')).tasks).toHaveLength(2)
+    expect(service.get().taskTime.links).toEqual({})
+    expect(service.get().taskTime.totals).toEqual({})
+    service.act({ type: 'link-task', timer: 'stopwatch', id: 'b' })
+    expect(service.get().taskTime.links).toEqual({ stopwatch: 'b' })
+    await service.flush()
     service.dispose()
   })
 

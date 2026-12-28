@@ -64,6 +64,13 @@ export class TaskService {
         const temporary = `${file}.${process.pid}.tmp`
         await fs.writeFile(temporary, text, 'utf8')
         await fs.rename(temporary, file)
+        // The first successful replacement after a read error makes the list
+        // authoritative again. Reconcile the timers with the latest in-memory
+        // tasks, including edits queued while this write was in progress.
+        if (!this.readable) {
+          this.readable = true
+          this.changed(this.state)
+        }
       })
       .catch((error: unknown) => console.error('Could not keep the to-do list:', error))
   }

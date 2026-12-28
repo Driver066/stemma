@@ -151,8 +151,8 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'timer:countdown',
   'timer:pomodoro',
   'timer:lap',
-  'timer:task',
   'timer:countdown-end',
+  'timer:task',
   /**
    * In the to-do list: a task added, ticked off, given a day, moved; a group
    * made; a group picked from those a `#word` offers; a task jotted down
