@@ -1,3 +1,4 @@
+import { getSettings } from '../settings'
 import { LSPClient, LSPPlugin, serverCompletionSource, serverDiagnostics, signatureHelp } from '@codemirror/lsp-client'
 import type { Transport } from '@codemirror/lsp-client'
 import { forEachDiagnostic, setDiagnostics } from '@codemirror/lint'
@@ -195,7 +196,7 @@ function fileDiagnostics(): ReturnType<typeof serverDiagnostics> {
 
 /** Starts the server for a language unless it runs, is starting, or cannot run. */
 function ensure(language: ServerLanguage, path?: string, text = ''): void {
-  if (states.has(language) || root === null) return
+  if (!getSettings().languageServices || states.has(language) || root === null) return
   const folder = root
   const starting = { kind: 'starting' } as const
   states.set(language, starting)
@@ -203,6 +204,7 @@ function ensure(language: ServerLanguage, path?: string, text = ''): void {
     try {
       const status = await window.stemma.languageServer.start(language)
       if (root !== folder || states.get(language) !== starting) return
+      if (!getSettings().languageServices) { states.delete(language); return }
       if (!status.available) {
         states.set(language, { kind: 'unavailable', missing: status.missing })
         notify()
@@ -225,6 +227,7 @@ function ensure(language: ServerLanguage, path?: string, text = ''): void {
     } catch (error) {
       console.error(`The ${language} language server did not start:`, error)
       if (root === folder && states.get(language) === starting) {
+        if (!getSettings().languageServices) { states.delete(language); return }
         states.set(language, { kind: 'unavailable', missing: '' })
         notify()
       }

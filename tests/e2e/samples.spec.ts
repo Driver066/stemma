@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import type { SampleSet } from '../../src/shared/samples'
-import { app, editor, launch, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { app, editor, installed, launch, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -244,5 +244,13 @@ test('switches two named C++ profiles for the same entry in Run and Samples', as
   await expect(results()).toContainText('Plus')
   await profile('Double')
   await expect(rows().first()).toHaveAttribute('data-status', 'stale')
+  if (process.platform === 'linux' && installed('gdb')) {
+    await editor('score.cpp').locator('.cm-line').nth(2).click()
+    await page.keyboard.press('F9')
+    await expect(page.locator('.output-body')).toContainText('(gdb)', { timeout: 30000 })
+    await expect(page.locator('.output-name')).toContainText('Double')
+    await page.locator('.output-panel').getByRole('button', { name: 'Stop', exact: true }).click()
+    await expect(page.locator('.output-debug')).toHaveCount(0)
+  }
   await profile('Single file')
 })

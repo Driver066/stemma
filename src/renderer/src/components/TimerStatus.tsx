@@ -1,15 +1,16 @@
-import { Brain, Coffee, Hourglass, Timer } from 'lucide-react'
+import { Brain, Coffee, Hourglass, Pause, Play, Timer } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { countdownLeft, elapsed, formatClock, isRunning, pomodoroLeft, stopwatchClock } from '../../../shared/timer'
+import { countdownLeft, elapsed, formatClock, isActive, isRunning, pomodoroLeft, stopwatchClock } from '../../../shared/timer'
 import type { TimerKind } from '../../../shared/timer'
 import { t, useLocale } from '../i18n'
 import { motionLevel } from '../motion'
-import { focusEnded, useNow, useTimerState } from '../timer/store'
+import { recordEvent } from '../exercises/facts'
+import { focusEnded, getTimerState, timerAct, useNow, useTimerState } from '../timer/store'
 import { KIND_LABELS, PHASE_LABELS } from './TimerPanel'
 
 /**
- * The timers that run, in the status bar, so that they can be seen with the
+ * Running and paused timers in the status bar, so that they can be seen with the
  * timer panel away; a countdown that has run out stays until it is seen to.
  * A click shows the timer in its panel.
  */
@@ -35,10 +36,10 @@ export function TimerStatus({ onOpen }: { onOpen(kind: TimerKind): void }) {
     }
   }, [])
   const items: { kind: TimerKind; icon: ReactNode; time: string; label: string; ended?: boolean }[] = []
-  if (isRunning(stopwatch.run)) {
+  if (isActive(state, 'stopwatch')) {
     items.push({ kind: 'stopwatch', icon: <Timer size={12} />, time: stopwatchClock(elapsed(stopwatch.run, now), false), label: t(KIND_LABELS.stopwatch) })
   }
-  if (isRunning(countdown.run) || countdown.endedAt !== null) {
+  if (isActive(state, 'countdown')) {
     items.push({
       kind: 'countdown',
       icon: <Hourglass size={12} />,
@@ -47,7 +48,7 @@ export function TimerStatus({ onOpen }: { onOpen(kind: TimerKind): void }) {
       ended: countdown.endedAt !== null
     })
   }
-  if (isRunning(pomodoro.run) && !done) {
+  if (isActive(state, 'pomodoro') && !done) {
     items.push({
       kind: 'pomodoro',
       icon: pomodoro.phase === 'focus' ? <Brain size={12} /> : <Coffee size={12} />,
@@ -74,22 +75,69 @@ export function TimerStatus({ onOpen }: { onOpen(kind: TimerKind): void }) {
           <span>{t('timer.focusDone')}</span>
         </button>
       )}
-      {items.map((item) => (
-        <button
-          key={item.kind}
-          type="button"
-          className="status-timer"
-          data-kind={item.kind}
-          data-ended={item.ended || undefined}
-          data-phase={item.kind === 'pomodoro' ? pomodoro.phase : undefined}
-          title={`${item.label}${t('timer.statusHint')}`}
-          aria-label={`${item.label} ${item.time}`}
-          onClick={() => onOpen(item.kind)}
-        >
-          {item.icon}
-          <span>{item.time}</span>
-        </button>
-      ))}
+      {items.map((item) => {
+        const { kind, label, ended } = item
+        const running = isRunning(state[kind].run)
+        const action = t(running ? 'timer.pause' : 'timer.resume')
+        const toggle = (): void => {
+          // A different window might have reset or ended this timer while a menu was open.
+          const latest = getTimerState()
+          if (!isActive(latest, kind) || isRunning(latest[kind].run) !== running) return
+          if (kind === 'countdown' && latest.countdown.endedAt !== null) return
+          timerAct({ type: running ? 'pause' : 'start', timer: kind })
+          recordEvent(running ? 'timer:status-pause' : 'timer:status-resume')
+        }
+        const menu = async (): Promise<void> => {
+          const choice = await window.stemma.showContextMenu([
+            ...(!ended ? [{ id: 'toggle', label: action }] : []),
+            ...(kind === 'stopwatch' && running ? [{ id: 'lap', label: t('timer.lap') }] : []),
+            ...(kind === 'countdown' ? [{ id: 'minute', label: t('timer.addMinute') }] : [])
+          ])
+          if (choice === 'toggle') toggle()
+          if (choice === 'lap' && isRunning(getTimerState().stopwatch.run)) {
+            timerAct({ type: 'lap' })
+            recordEvent('timer:lap')
+          }
+          if (choice === 'minute' && isActive(getTimerState(), 'countdown')) timerAct({ type: 'add-time', ms: 60_000 })
+        }
+        return (
+          <span
+            key={kind}
+            className="status-clock"
+            data-paused={!running && !ended || undefined}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              void menu()
+            }}
+          >
+            <button
+              type="button"
+              className="status-timer"
+              data-kind={kind}
+              data-ended={ended || undefined}
+              data-phase={kind === 'pomodoro' ? pomodoro.phase : undefined}
+              title={label + t('timer.statusHint')}
+              aria-label={label + ' ' + item.time}
+              onClick={() => onOpen(kind)}
+            >
+              {item.icon}
+              <span>{item.time}</span>
+            </button>
+            {!ended && (
+              <button
+                type="button"
+                className="status-clock-action"
+                title={action + ' · ' + label}
+                aria-label={action + ' · ' + label}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={toggle}
+              >
+                {running ? <Pause size={12} /> : <Play size={12} fill="currentColor" />}
+              </button>
+            )}
+          </span>
+        )
+      })}
     </>
   )
 }

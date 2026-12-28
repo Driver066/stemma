@@ -1,3 +1,5 @@
+import { isolateHistory } from '@codemirror/commands'
+import { DRAFT_FILE } from '../../../shared/run'
 import { CodeXml, FastForward, Play, Plus, RotateCw, Square, X } from 'lucide-react'
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { history, historyKeymap, indentWithTab } from '@codemirror/commands'
@@ -27,7 +29,7 @@ import { PrintExpression } from '../notebook/PrintExpression'
 import type { CellKeys } from '../notebook/CellEditor'
 import { Outputs } from '../notebook/outputs'
 import { bindDraftCode, startRun, stopRun, useOutput } from '../run/runs'
-import { getSettings, useSettings } from '../settings'
+import { useSettings } from '../settings'
 import { revealCodeDraft } from '../pageCommands'
 import { codeDraft } from './codeDraft'
 import type { CodeDraftMode, CodeDraftState } from './codeDraft'
@@ -57,6 +59,7 @@ function CodeEditor(props: { language: RunLanguage; initial: string; generation:
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const kind = useRef(new Compartment()).current
+  const { codeCompletion, languageServices } = useSettings()
   const handlers = useRef(props)
   handlers.current = props
 
@@ -99,13 +102,13 @@ function CodeEditor(props: { language: RunLanguage; initial: string; generation:
     const language = props.language === 'c' ? 'cpp' : props.language
     void languageSupport(language).then((support) => {
       if (!current) return
-      const assist = getSettings().codeCompletion ? [completion(language), draftCodeIntelligence(props.language)] : []
+      const assist = [completion(language, codeCompletion), languageServices ? draftCodeIntelligence(props.language) : []]
       view.current?.dispatch({ effects: kind.reconfigure([support, assist]) })
     })
     return () => {
       current = false
     }
-  }, [props.language, props.generation])
+  }, [props.language, props.generation, codeCompletion, languageServices])
 
   return <div className="draft-code-editor" ref={host} />
 }
@@ -440,14 +443,17 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
     const view = codeView.current
     if (!view) return
     const doc = view.state.doc
-    const unit = javaSnippet(doc.toString().trimEnd(), 1, [], true)
+    const language = codeDraft.get().language
     try {
-      const { formatJava } = await import('../editor/javaFormatting')
-      const formatted = await formatJava(javaSnippetPath('FormatDraft', 1, unit.file), unit.text)
-      if (formatted === null) return void notices.publish(t('java.serverMissing'))
-      const text = unit.wrapped ? unwrapJava(formatted) : formatted
-      if (text !== null && codeView.current === view && view.state.doc === doc && text !== doc.toString()) {
-        view.dispatch({ changes: { from: 0, to: doc.length, insert: text }, userEvent: 'input.format' })
+      const { formatWith } = await import('../languageCommands')
+      const unit = language === 'java' ? javaSnippet(doc.toString().trimEnd(), 1, [], true) : null
+      const result = await formatWith(language === 'c' ? 'cpp' : language, unit?.text ?? doc.toString(),
+        unit ? javaSnippetPath('FormatDraft', 1, unit.file) : DRAFT_FILE[language], false)
+      if (!result || codeView.current !== view || view.state.doc !== doc || codeDraft.get().language !== language) return
+      const text = unit?.wrapped ? unwrapJava(result.text) : result.text
+      if (text !== null && text !== doc.toString()) {
+        view.dispatch({ changes: { from: 0, to: doc.length, insert: text }, userEvent: 'input.format', annotations: isolateHistory.of('full') })
+        view.focus()
       }
     } catch (error) {
       notices.publish(describeError(error))
@@ -521,8 +527,8 @@ const CodeDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function CodeD
                 </option>
               ))}
             </select>
-            {state.language === 'java' && <button type="button" className="draft-text-button" title={t('java.format')}
-              disabled={!state.code.trim()} onClick={() => void formatProgram()}>{t('menu.formatCode')}</button>}
+            <button type="button" className="draft-text-button draft-format" title={t('menu.formatCode')}
+              disabled={!state.code.trim()} onClick={() => void formatProgram()}>{t('menu.formatCode')}</button>
             {codeRunning ? (
               <button type="button" className="draft-text-button" onClick={stopRun}>
                 <Square size={14} className="icon-filled" aria-hidden="true" /> {t('drafts.code.stop')}

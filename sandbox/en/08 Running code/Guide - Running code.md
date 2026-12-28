@@ -75,11 +75,15 @@ Opt/Alt+Shift+F (Edit > Format Code) lays code out in one style: Python with ruf
 
 ## Terminals
 
+In [[messy_format.py]], place the cursor on the return statement in `kinetic_energy` and press F9. At the first pause check `m` and `v` in **Local variables**, then inspect the call stack. Continue to compare the next pair and stop the session.
+
 Ctrl+\` opens a terminal below, in the sandbox folder. You can keep several; colors and programs that ask for input work as in a terminal app. Try `python3 "08 Running code/greet.py"` (`python` on Windows).
 
 Each new terminal looks first in the folders of the Python, C and C++ compilers and JDK selected under Settings > Run. Open another terminal after changing a tool. The first terminal keeps its original environment.
 
 ## Completion
+
+Turn off **Suggest completions while typing**. In `messy_format.py` type `kin` and press Ctrl+Space. Keep code language services on and try F12 on a call to `kinetic_energy`. Restore your settings afterwards.
 
 Python and C++ files are completed as you type:
 
@@ -96,3 +100,5 @@ Select both statements inside main in [[Steps.java]]. Choose **Run Line or Selec
 ## Reading previous output
 
 For a Python file, expand **Run code** on the welcome page and check the Python entry. Run [[greet.py]] and then edit the greeting. **Code changed · Previous output** stays visible after saving. Choose **Run again** to try the new greeting.
+
+Try F2 on `kinetic_energy` in [[messy_format.py]]. Preview `motion_energy` and check both the definition and call. Close the preview to leave the exercise unchanged.

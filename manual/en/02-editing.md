@@ -2,6 +2,8 @@
 
 Notes are `.md` files, written as in Obsidian.
 
+Live Preview also works in [notebook Markdown cells](12-notebooks.md#editing-markdown-cells). Double-click text to edit it and press Esc to return to command mode. Find searches the current cell. Pasted pictures stay in that cell in the `.ipynb` file.
+
 ## Editing and reading modes
 
 The mode button at the top right of a note's tab bar switches that tab to another mode for now; which mode notes open in is chosen under Settings > Editor.

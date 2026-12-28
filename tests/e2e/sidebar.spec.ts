@@ -50,8 +50,10 @@ test('changes the width of the sidebar by its edge, and keeps it after a restart
 test('keeps room for the notes in a narrow window', async () => {
   await edge().focus()
   await page.keyboard.press('End')
-  const wide = await page.evaluate(() => window.innerWidth)
-  expect(await widthOf()).toBeCloseTo(Math.min(640, Math.round(wide * 0.6)), 0)
+  // The OS can resize a newly presented window. Compare the same layout frame.
+  await expect.poll(() => sidebar().evaluate((element) =>
+    element.getBoundingClientRect().width - Math.min(640, Math.round(window.innerWidth * 0.6), window.innerWidth - 360)
+  )).toBeCloseTo(0, 0)
   // The window's smallest width.
   await app.evaluate(({ BrowserWindow }) => {
     const [win] = BrowserWindow.getAllWindows()

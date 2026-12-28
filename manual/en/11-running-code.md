@@ -63,6 +63,8 @@ Open a Java file, type `ArrayLis`, and pick `ArrayList`. Settings > Add imports 
 
 For a quick experiment, use **Java > Run Line or Selection in JShell** on a statement, an expression or a complete method. **Open JShell** returns to the same terminal for that folder, JDK and classpath. Use `/reset` to clear variables and `/exit` to close it. Send complete multi-line definitions together.
 
+The sandbox records a successful run with input separately from following a stack frame. A JShell check mark records sending a selection. Compare the output yourself.
+
 ## Code blocks in notes
 
 Click **Run block alone** at the top right of a `` ```python ``, `` ```java ``, `` ```c `` or `` ```cpp `` block, or put the cursor in the block and press Cmd/Ctrl+Enter.
@@ -87,7 +89,7 @@ Click the language in the status bar to open the current file's menu. Use it to 
 
 F5 compiles only the current source file by default. If F6 passes but F5 reports an `undefined reference` or an `undefined symbol`, check that you are linking the source file or library that defines the function.
 
-In a C++ entry file, click **Single file > New profile…**. Name the profile and check only the additional implementations you need. **Save and use** selects it for F5, F6 (syntax only) and Samples. Create another profile for the same entry to compare versions. Select **Single file** to reset. Results show the name and become stale when you switch. Profiles stay on this computer, separately for each workspace and entry. Custom terminal commands are independent.
+In a C++ entry file, click **Single file > New profile…**. Name the profile and check only the additional implementations you need. **Save and use** selects it for F5, F6 (syntax only), F9 and Samples. Create another profile for the same entry to compare versions. Select **Single file** to reset. Results show the name and become stale when you switch. Profiles stay on this computer, separately for each workspace and entry. Custom terminal commands are independent.
 
 For example, suppose `main.cpp` includes `score.h` and the function is defined in `score.cpp` in the same folder. Open `main.cpp`, choose **C++ > Run with Command…** and add a space and `score.cpp` after `main.cpp` in the compiler command. Keep the rest of the command intact. Confirm to run it in the terminal. **Run with Command…** remembers that command for this file.
 
@@ -115,7 +117,7 @@ Hover cards typeset math in function documentation. Use `$...$` for inline math 
 - The same servers read the code blocks of a note, the cells of a [notebook](12-notebooks.md) and the scratchpad's code, so library names are completed there too, and a block or cell knows what earlier ones define.
 - Taking a suggestion from a module or header not yet imported also writes its `import` or `#include` at the top (in a note, at the top of the code block). Turn this off under Settings > Editor > Add imports for suggestions.
 - Without a language server, built-in names, keywords and the file's own names are completed.
-- Turn off Suggest completions while typing under Settings > Editor if you do not want them.
+- Turn off Suggest completions while typing under Settings > Editor if you do not want them. Use Ctrl+Space for a list on demand. With code language services enabled, F12, hover, diagnostics and parameter help still work. Turn off **Enable code language services** separately to work with local names and keywords.
 
 ## Errors, definitions and parameters
 
@@ -124,9 +126,16 @@ In code files and in the code of notes, notebooks and the scratchpad:
 - What the language server finds wrong, such as a name that is not defined or a missing bracket, is underlined; rest the mouse on it to read why. The [problems panel](08-checking.md#the-problems-panel) lists it too.
 - Point at a function for its signature and documentation, or at a variable for its type. Click the definition location to go there. When **Details** appears, click it for the full declaration or more documentation. Scroll inside the card to read long entries. Click **Collapse** in the same spot to return to the summary. A static value from C/C++ analysis can come from an initializer. The variable may have changed at run time.
 - F12, or Cmd+click on a name, goes to its definition: in the same file, another cell, or another file of the folder. Press Cmd+Opt+Left to [go back](05-links.md#following-links-back-and-forward) to where you were.
+- In a source file, press F2 on an identifier and preview its new name. Check the files and lines returned by the language service before applying and saving the changes. Only text edits within the current folder are supported. Renaming a file (for example a public Java class) is separate.
 - Typing `(` or `,` in a call shows its parameters, with the one being typed highlighted; Cmd+Shift+Space shows them again.
 
 Move the pointer into the card to select and copy text. Press Esc to close it. The definition link can appear a moment after the signature. In a split view, the card stays in the same pane when there is room.
+
+## Debug to a line
+
+In a source file, place the cursor on an executable line and press F9 or choose **Debug to Cursor Line**. Stemma saves the source and starts a new run with one breakpoint. Choose a line the program will reach. Debugging runs your program, including its file writes. When the debugger pauses, use **Local variables**, **Call stack**, **Step over**, **Step into** or **Continue** below the output. The line beside the debugger name is the requested breakpoint. The debugger prints the actual stop location. Use the input box for debugger commands when paused and program input while running. **Stop** ends the session.
+
+Python uses pdb. Java uses jdb from the selected JDK and sets the breakpoint in the chosen main class. C and C++ require GDB or LLDB on PATH. Use F5 for ordinary runs and sample checking for automated comparisons. F9 is for individual source files and does not remember breakpoints between sessions.
 
 ## Terminals
 
