@@ -54,6 +54,16 @@ test('keeps room for the notes in a narrow window', async () => {
   await expect.poll(() => sidebar().evaluate((element) =>
     element.getBoundingClientRect().width - Math.min(640, Math.round(window.innerWidth * 0.6), window.innerWidth - 360)
   )).toBeCloseTo(0, 0)
+  // A display can fit the initial 1280px window to 1024px on launch.
+  // Exercise that cap even on runners with more screen space.
+  await app.evaluate(({ BrowserWindow }) => {
+    const [win] = BrowserWindow.getAllWindows()
+    win.setContentSize(1024, win.getContentSize()[1])
+  })
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(1024)
+  await expect(edge()).toHaveAttribute('aria-valuemax', '614')
+  await edge().press('End')
+  await expect.poll(widthOf).toBe(614)
   // The window's smallest width.
   await app.evaluate(({ BrowserWindow }) => {
     const [win] = BrowserWindow.getAllWindows()

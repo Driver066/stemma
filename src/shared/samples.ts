@@ -1,8 +1,9 @@
 import { runLanguageOfFile } from './run'
 
-/** Only single-file runners with the sample working-directory contract. */
-export function sampleLanguageOfFile(path: string): 'python' | 'c' | 'cpp' | null {
+/** JShell scripts are interactive snippets, not Java entry classes. */
+export function sampleLanguageOfFile(path: string): 'python' | 'c' | 'cpp' | 'java' | null {
   const language = runLanguageOfFile(path)
+  if (language === 'java') return /\.java$/i.test(path) ? language : null
   return language === 'python' || language === 'c' || language === 'cpp' ? language : null
 }
 

@@ -43,7 +43,7 @@ Search more than 600 formulas, theorems and definitions. For a formula like [pro
 | See where a calculation fails or the units disagree. Can you replace √(x²) with x? Try a negative value first. | Type a reaction with mhchem, check the atom counts and apply the balanced coefficients. Draw the mechanism alongside it. |
 
 - **Run an experiment.** Vary one control at a time, record each trial and restore an earlier setup. Turn simulated readings into a Markdown table, compare units and calculate the mean and standard uncertainty. [Try a titration](docs/en/chemistry.md#one-drop-apart).
-- **Test a solution.** Run Python, Java, C or C++ beside a note. Compare sample outputs for Python, C and C++, or open a Jupyter notebook and see which outputs may be out of date. [Check assignment samples](docs/en/programming.md#check-assignment-samples).
+- **Test a solution.** Run Python, Java, C or C++ beside a note. Compare sample outputs for Python, Java, C and C++, or open a Jupyter notebook and see which outputs may be out of date. [Check assignment samples](docs/en/programming.md#check-assignment-samples).
 - **Write from sources.** Recognize text and math in a PDF selection, clip a web page with its source, rearrange paragraphs and restore a single change from file history. [Work through a draft](docs/en/writing.md#writing).
 - **Hand it in.** Start each problem on a new PDF page and get a page list for Gradescope. Export a Word document with editable equations or keep the LaTeX source. [Compare export options](docs/en/writing.md#handing-in-your-work).
 
