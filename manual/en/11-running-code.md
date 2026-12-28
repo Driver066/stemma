@@ -23,18 +23,20 @@ Click a file name and line number in an error message to jump to the line.
 
 ## Check an assignment with samples
 
-Open a Python, C or C++ source file and click **Samples** beside Run, or open the Samples tab in the right sidebar. F5 still runs the program normally when you want to type input as it runs.
+Open a Python, Java, C or C++ source file and click **Samples** beside Run, or open the Samples tab in the right sidebar. F5 still runs the program normally when you want to type input as it runs.
 
 1. Add a sample for each test case in the assignment. Give each one a short name. Duplicate a similar sample to save typing.
 2. Paste the input into standard input and fill in the expected standard output. The program receives the input exactly as written, followed by end of file (EOF). Stemma adds no final newline.
 3. Click **Run selected**, then **Run all**. Select a failed sample to compare the expected and actual results in the bottom panel. Click the line and column number to jump to the first difference. Standard error and compiler messages appear separately from the answer.
 4. After editing the code, click **Rerun failed** to check your changes. Run the whole set again before handing in your work to make sure earlier successes still pass. For C and C++, Stemma compiles the current source file once per batch.
 
+For Java, select an entry class if prompted. Each batch compiles once with the course JDK and classpath. Each sample starts its own JVM in a fresh folder. JShell scripts are excluded.
+
 A set can contain up to 50 samples. Before closing the workspace, click **Save samples** to write the set beside the source file. For example, the samples for `main.cpp` go in `main.cpp.samples.json`. Stemma reads the set automatically the next time you open Samples for that file. Send both files to share the exercise.
 
 ### File inputs and outputs
 
-Suppose your program reads `3 -2 1` from `data.in` and writes the sum of the absolute values to `sum.txt`. Add an input file named `data.in` containing `3 -2 1` and an expected file named `sum.txt` containing `6`. To try this exercise, open `sum_files.py` in the sandbox under **08 Running code**.
+Suppose your program reads `3 -2 1` from `data.in` and writes the sum of the absolute values to `sum.txt`. Add an input file named `data.in` containing `3 -2 1` and an expected file named `sum.txt` containing `6`. To try this exercise, open `sum_files.py` in the sandbox under **08 Running code**. The same exercise is available in `sum_files.cpp` and `SumFiles.java`. Choose any language. Each program has an independent copy of the same three cases.
 
 - If the assignment checks only files, turn off **Check standard output**. Leaving it on with an empty expected answer requires completely empty output. Even a newline would fail.
 - Use relative paths such as `out/sum.txt`. Use **Import file** to load an existing file. For expected files choose **Text** or **Binary** to compare the contents, or **Must exist** to check only for the file’s presence. To test changes to an existing file, use the same path for the input and expected file.
@@ -61,7 +63,11 @@ For completion, diagnostics, F12, parameter help and formatting, choose **Instal
 
 Open a Java file, type `ArrayLis`, and pick `ArrayList`. Settings > Add imports for suggestions controls whether to add `import java.util.ArrayList;`. Each assignment folder opens separately, so F12 can find its own helper class.
 
+Basic suggestions include common members of Math, String and simple Scanner variables while JDT LS is unavailable. Install the language tools for type-aware suggestions and navigation.
+
 For a quick experiment, use **Java > Run Line or Selection in JShell** on a statement, an expression or a complete method. **Open JShell** returns to the same terminal for that folder, JDK and classpath. Use `/reset` to clear variables and `/exit` to close it. Send complete multi-line definitions together.
+
+The sandbox records a successful run with input separately from following a stack frame. A JShell check mark records sending a selection. Compare the output yourself.
 
 ## Code blocks in notes
 
@@ -113,7 +119,7 @@ Hover cards typeset math in function documentation. Use `$...$` for inline math 
 - The same servers read the code blocks of a note, the cells of a [notebook](12-notebooks.md) and the scratchpad's code, so library names are completed there too, and a block or cell knows what earlier ones define.
 - Taking a suggestion from a module or header not yet imported also writes its `import` or `#include` at the top (in a note, at the top of the code block). Turn this off under Settings > Editor > Add imports for suggestions.
 - Without a language server, built-in names, keywords and the file's own names are completed.
-- Turn off Suggest completions while typing under Settings > Editor if you do not want them.
+- Turn off Suggest completions while typing under Settings > Editor if you do not want them. Use Ctrl+Space for a list on demand. With code language services enabled, F12, hover, diagnostics and parameter help still work. Turn off **Enable code language services** separately to work with local names and keywords.
 
 ## Errors, definitions and parameters
 
@@ -122,9 +128,16 @@ In code files and in the code of notes, notebooks and the scratchpad:
 - What the language server finds wrong, such as a name that is not defined or a missing bracket, is underlined; rest the mouse on it to read why. The [problems panel](08-checking.md#the-problems-panel) lists it too.
 - Point at a function for its signature and documentation, or at a variable for its type. Click the definition location to go there. When **Details** appears, click it for the full declaration or more documentation. Scroll inside the card to read long entries. Click **Collapse** in the same spot to return to the summary. A static value from C/C++ analysis can come from an initializer. The variable may have changed at run time.
 - F12, or Cmd+click on a name, goes to its definition: in the same file, another cell, or another file of the folder. Press Cmd+Opt+Left to [go back](05-links.md#following-links-back-and-forward) to where you were.
+- In a source file, press F2 on an identifier and preview its new name. Check the files and lines returned by the language service before applying and saving the changes. Only text edits within the current folder are supported. Renaming a file (for example a public Java class) is separate.
 - Typing `(` or `,` in a call shows its parameters, with the one being typed highlighted; Cmd+Shift+Space shows them again.
 
 Move the pointer into the card to select and copy text. Press Esc to close it. The definition link can appear a moment after the signature. In a split view, the card stays in the same pane when there is room.
+
+## Debug to a line
+
+In a source file, place the cursor on an executable line and press F9 or choose **Debug to Cursor Line**. Stemma saves the source and starts a new run with one breakpoint. Choose a line the program will reach. Debugging runs your program, including its file writes. When the debugger pauses, use **Local variables**, **Call stack**, **Step over**, **Step into** or **Continue** below the output. The line beside the debugger name is the requested breakpoint. The debugger prints the actual stop location. Use the input box for debugger commands when paused and program input while running. **Stop** ends the session.
+
+Python uses pdb. Java uses jdb from the selected JDK and sets the breakpoint in the chosen main class. C and C++ require GDB or LLDB on PATH. Use F5 for ordinary runs and sample checking for automated comparisons. F9 is for individual source files and does not remember breakpoints between sessions.
 
 ## Terminals
 

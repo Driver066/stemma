@@ -36,6 +36,8 @@ With math snippets on, type the dollars yourself in the dialog or in a docstring
 
 ## Offline documentation
 
+Python keeps separate offline copies for each major and minor version of the selected interpreter. Compare the interpreter and book versions when importing a ZIP. Removing a copy affects only that interpreter series.
+
 Open Documentation and choose **Build from JDK** under **Java API (Javadoc)**. Stemma uses the selected JDK’s `lib/src.zip` and `javadoc` to build the Java SE reference locally. This takes some time and disk space. If the JDK lacks sources, choose **From a zip file…** and import a Javadoc 11 or newer archive with search indexes. Stemma keeps a separate reference for each JDK major version.
 
 Search for packages, types or overloads such as `java.util`, `ArrayList` or `ArrayList.add(int,E)`. Right-clicking `list.add` in a Java file uses simple variable declarations to narrow the search. If the type is unclear, the panel lists candidates for `add`.

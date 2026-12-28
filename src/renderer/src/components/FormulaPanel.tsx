@@ -8,7 +8,7 @@ import { pick } from '../../../shared/formulas/model'
 import type { Formula, FormulaForm, VectorNotation } from '../../../shared/formulas/model'
 import { applyNotation } from '../../../shared/formulas/latex'
 import { searchFormulas } from '../../../shared/formulas/search'
-import { editDocument } from '../editor/registry'
+import { editDocument, focusedEditorAt } from '../editor/registry'
 import { formText, insertFormula, insertLatex, insertStatement } from '../formulas/insert'
 import { contextAt } from '../editor/snippets/context'
 import { FormulaCalculator } from './FormulaCalculator'
@@ -41,7 +41,13 @@ const ALL = 'all'
 const OWN = 'own'
 
 function isNote(path: string): boolean {
-  return /\.(md|markdown)$/i.test(path)
+  return /\.(md|markdown|ipynb)$/i.test(path)
+}
+
+/** Leave code, raw cells and rendered Markdown alone and use the usual clipboard fallback. */
+function editTarget(path: string, change: Parameters<typeof editDocument>[1]): boolean {
+  if (/\.ipynb$/i.test(path)) return focusedEditorAt(path)?.editMarkdownCell?.(change) ?? false
+  return editDocument(path, change)
 }
 
 export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(function FormulaPanel(
@@ -49,6 +55,7 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
   ref
 ) {
   const locale = useLocale()
+  const copied = t(activePath && /\.ipynb$/i.test(activePath) ? 'formulas.copiedForCell' : 'formulas.copied')
   const { vectorNotation } = useSettings()
   const library = useLibrary()
   const [query, setQuery] = useState('')
@@ -102,10 +109,10 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
     const statement = pick(formula.statement, locale)
     const name = pick(formula.name, locale)
     const inserted =
-      activePath !== null && isNote(activePath) && editDocument(activePath, (state) => insertStatement(state, kind, name, statement, vectorNotation))
+      activePath !== null && isNote(activePath) && editTarget(activePath, (state) => insertStatement(state, kind, name, statement, vectorNotation))
     if (!inserted) {
       void navigator.clipboard.writeText([`> [!${kind}] ${name}`, ...statement.split('\n').map((line) => `> ${line}`)].join('\n'))
-      setNotice(t('formulas.copied'))
+      setNotice(copied)
     }
   }
 
@@ -119,7 +126,7 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
       const inMath = (): boolean => {
         let math = false
         if (activePath !== null) {
-          editDocument(activePath, (state) => {
+          editTarget(activePath, (state) => {
             math = contextAt(state, state.selection.main.from).mode !== 'text'
             return null
           })
@@ -138,20 +145,20 @@ export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(fu
   const insertForm = (formula: Formula, form: FormulaForm): void => {
     const inserted =
       activePath !== null &&
-      editDocument(activePath, (state) => insertFormula(state, formula, form, vectorNotation, isNote(activePath)))
+      editTarget(activePath, (state) => insertFormula(state, formula, form, vectorNotation, isNote(activePath)))
     if (!inserted) {
       void navigator.clipboard.writeText(formText(form, vectorNotation))
-      setNotice(t('formulas.copied'))
+      setNotice(copied)
     }
   }
 
   /** Puts math worked out in the calculator into the note, or copies it. */
   const insertMath = (latex: string): void => {
     const inserted =
-      activePath !== null && editDocument(activePath, (state) => insertLatex(state, latex, [], isNote(activePath)))
+      activePath !== null && editTarget(activePath, (state) => insertLatex(state, latex, [], isNote(activePath)))
     if (!inserted) {
       void navigator.clipboard.writeText(latex)
-      setNotice(t('formulas.copied'))
+      setNotice(copied)
     }
   }
 

@@ -27,7 +27,7 @@ function referenceStart(sources: DocsSource[], part: 'c' | 'cpp'): Shown {
 function pageUrl(id: DocsId, page: string, revision: number): string {
   const [file, anchor] = page.split('#')
   const encoded = file.split('/').map(encodeURIComponent).join('/')
-  const query = id === 'java' ? '?set=' + revision : ''
+  const query = id === 'java' || id === 'python' ? '?set=' + revision : ''
   return `${FILE_SCHEME}://docs/${id}/${encoded}${query}${anchor ? `#${anchor}` : ''}`
 }
 
@@ -57,7 +57,12 @@ export function DocsPanel() {
   // Two JDKs can provide different versions of the very same page and anchor.
   const [javaRevision, setJavaRevision] = useState(0)
   useEffect(() => window.stemma.docs.onEvent((event) => {
-    if (event.id === 'java' && event.kind === 'done') setJavaRevision((version) => version + 1)
+    if (event.kind !== 'done') return
+    if (event.id === 'java' || event.id === 'python') setJavaRevision((version) => version + 1)
+    if (event.id === 'python') {
+      setView((old) => old.kind === 'package' || (old.kind === 'page' && old.id === 'python') ? { kind: 'none' } : old)
+      setPackageMissing(null)
+    }
   }), [])
   const hasJava = installed.some((source) => source.id === 'java')
   useEffect(() => {
@@ -240,6 +245,7 @@ function Source({ source, title, onOpen }: { source: DocsSource; title: string; 
   return (
     <div className="docs-source" data-source={id}>
       <div className="docs-source-title">{title}</div>
+      {source.runtimeVersion && <div className="docs-hit-kind">{t('docs.interpreter', { version: source.runtimeVersion })}</div>}
       {id === 'java' && !installed && !progress && <div className="docs-hit-kind">{t('docs.jdkHint')}</div>}
       {progress ? (
         <>

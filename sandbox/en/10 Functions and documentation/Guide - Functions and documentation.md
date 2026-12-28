@@ -30,6 +30,8 @@ Right-click `circle_area` in `geometry.py` and choose **Edit Docstring…**. Swi
 
 ## Offline documentation
 
+In Documentation, compare the selected Python version with the installed manual. If you switch between Python 3.10 and 3.12, each has its own copy. Switch back to find your original reference.
+
 Open Documentation and choose **Build from JDK** under **Java API (Javadoc)**. Stemma uses the selected JDK’s `lib/src.zip` and `javadoc` to build the Java SE reference locally. This takes some time and disk space. If the JDK lacks sources, choose **From a zip file…** and import a Javadoc 11 or newer archive with search indexes. Stemma keeps a separate reference for each JDK major version.
 
 Cmd/Ctrl+Shift+D (View > Documentation) opens the documentation pane:

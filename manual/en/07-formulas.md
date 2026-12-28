@@ -166,9 +166,9 @@ The Calculator tab of the [scratchpad](21-scratchpad.md) on the right (Ctrl+Opt+
   - In a line with units, the names of units come before variables: with m set, `2m` is still the variable times 2, but the m in `5 m to ft` is the meter; `h` is the hour, `g` the gram and `min` the minute. In a calculation without units they stay Planck's constant, standard gravity and the min function. `v = 65 mph to m/s` sets v to the number converted (29.06).
   - Insert into Note writes math such as $65\,\mathrm{mph} = 29.0576\,\mathrm{m}/\mathrm{s}$.
 - The history shows the angle mode and the value of `Ans` used at the time. Click an expression to edit the original input with the current settings and variables. Click a result to use the number in the input.
-- Three buttons appear beside the most recent calculation. Hover over an earlier entry or focus it with Tab to see the same buttons.
+- The most recent calculation shows its actions. Hover over an earlier entry or focus it with Tab to see the same buttons.
   - **Insert into Note** puts the calculation and result at the cursor as math.
-  - **Copy Result** copies the number at full precision for further calculations.
+  - **Copy Result** copies the number at full precision for further calculations. For a report, open the arrow next to it or right-click the button. Pick 3, 4 or 6 significant figures to copy the rounded result with its unit. For example, `65 mph to m/s` gives `29.1 m/s` at 3 figures. Split results use the first unit. History and Ans keep full precision.
   - **TeX** copies the full equation as LaTeX without surrounding `$` signs. A rounded result uses $\approx$.
 
 ## Physical constants

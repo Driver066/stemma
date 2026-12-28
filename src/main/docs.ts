@@ -19,6 +19,8 @@ import type { DocsEntrance, DocsEntry, DocsEvent, DocsHit, DocsId, DocsLanguage,
  */
 
 export interface DocsHost {
+  /** Frozen for the duration of a download, even if settings change. */
+  pythonRuntime?: { path: string; version: string; series: string; legacy?: boolean }
   jdk?: { path: string; version: string }
   /** The folder the sets are kept in. */
   root: string
@@ -60,6 +62,9 @@ const errors = new Map<DocsId, string>()
 const running = new Map<DocsId, AbortController>()
 
 function folder(host: DocsHost, id: DocsId): string {
+  if (id === 'python' && host.pythonRuntime && !host.pythonRuntime.legacy) {
+    return path.join(host.root, 'python-' + host.pythonRuntime.series)
+  }
   if (id === 'java') return path.join(host.root, id, host.jdk?.version.match(/\d+/)?.[0] ?? 'local')
   return path.join(host.root, id)
 }
@@ -84,6 +89,18 @@ async function index(host: DocsHost, id: DocsId): Promise<DocsEntry[]> {
   }
 }
 
+export async function pythonDocsRuntime(host: DocsHost): Promise<DocsHost['pythonRuntime']> {
+  const python = await host.python()
+  if (!python) return
+  const version = await pythonVersion({ ...host, python: async () => python })
+  const series = version?.match(/^\d+\.\d+/)?.[0]
+  if (!series || !version) return
+  // Pre-versioned installations remain usable in place, only for a matching series.
+  const old = await readManifest({ ...host, pythonRuntime: undefined }, 'python')
+  const legacy = old?.version.match(/\d+\.\d+/)?.[0] === series
+  return { path: python, version, series, legacy }
+}
+
 export async function listDocs(host: DocsHost): Promise<DocsSource[]> {
   return Promise.all(
     DOCS_IDS.map(async (id) => {
@@ -92,6 +109,7 @@ export async function listDocs(host: DocsHost): Promise<DocsSource[]> {
       const language = manifest ? (manifest.language ?? (await languageOf(files, id))) : 'en'
       return {
         id,
+        ...(id === 'python' && host.pythonRuntime ? { runtimeVersion: host.pythonRuntime.version } : {}),
         installed: manifest && {
           version: manifest.version,
           language,
@@ -231,7 +249,7 @@ async function downloadIn(host: DocsHost, id: DocsId, languages: DocsLanguage[],
 /** Where to download a set in a language from, the most fitting address first, and its version. */
 async function locate(host: DocsHost, id: DocsId, language: DocsLanguage, signal: AbortSignal): Promise<{ urls: string[]; version: string }> {
   if (id === 'python') {
-    const full = (await pythonVersion(host)) ?? '3.13'
+    const full = host.pythonRuntime?.version ?? (await pythonVersion(host)) ?? '3.13'
     const short = full.split('.').slice(0, 2).join('.')
     // The translations are published for each minor version only, as the English one is besides.
     if (language === 'zh') return { urls: [`https://docs.python.org/zh-cn/${short}/archives/python-${short}-docs-html.zip`], version: full }

@@ -216,8 +216,34 @@ const javaNames = completeFromList([
   ...words('String System Scanner Math Integer Double Arrays Object List ArrayList Map HashMap Set HashSet Exception StringBuilder').map((label) => ({ label, type: 'class' })),
   ...words('out println print printf main args length size nextInt nextLine').map((label) => ({ label }))
 ])
+const javaMembers = new Map([
+  ['Math', 'abs ceil floor round min max pow sqrt cbrt hypot sin cos tan exp log log10 random toDegrees toRadians PI E'],
+  ['String', 'valueOf format join copyValueOf'],
+  ['stringValue', 'length charAt substring contains startsWith endsWith trim strip isEmpty equals equalsIgnoreCase split indexOf replace toLowerCase toUpperCase'],
+  ['scannerValue', 'hasNext hasNextLine hasNextInt hasNextDouble next nextLine nextInt nextLong nextDouble close']
+])
+
+/** Basic suggestions before JDT LS is ready. Limit the declaration scan
+ * to simple local names. Full type resolution belongs to the server. */
+const javaMemberCompletion: CompletionSource = (context) => {
+  const typed = context.matchBefore(/[a-zA-Z_]\w*\.\w*$/)
+  if (!typed) return null
+  const [name, prefix] = typed.text.split('.')
+  let members = name === 'Math' || name === 'String' ? javaMembers.get(name) : undefined
+  if (!members) {
+    const before = context.state.sliceDoc(Math.max(0, typed.from - 8000), typed.from)
+    for (const match of before.matchAll(/\b(String|Scanner)\s+([a-zA-Z_]\w*)\b/g)) {
+      if (match[2] === name) members = javaMembers.get(match[1] === 'String' ? 'stringValue' : 'scannerValue')
+    }
+  }
+  if (!members) return null
+  return {
+    from: context.pos - prefix.length, validFor: /^\w*$/,
+    options: words(members).map((label) => ({ label, type: label === 'PI' || label === 'E' ? 'constant' : 'method' }))
+  }
+}
 export const javaLocal = ifNotIn(['StringLiteral', 'LineComment', 'BlockComment', 'CharacterLiteral', 'TextBlock'],
-  (context) => merged(context, [javaNames, completeAnyWord]))
+  (context) => javaMemberCompletion(context) ?? merged(context, [javaNames, completeAnyWord]))
 
 const pythonDontComplete = ['String', 'FormatString', 'Comment']
 
@@ -601,25 +627,27 @@ const noteCodeScope = (context: CompletionContext): string => codeBlockAt(contex
  * C++ files the language server, once it runs, gives the suggestions, and
  * the editor's own stand in until then.
  */
-export function completion(kind: FileKind): Extension {
+export function completion(kind: FileKind, activateOnTyping = true, services = true): Extension {
+  const codeUI = { ...CODE_UI, activateOnTyping }
   switch (kind) {
     case 'markdown':
       return [
-        mathTypingCompletion(),
+        activateOnTyping ? mathTypingCompletion() : [autocompletion(), rankingSupport()],
         // Not ranked by what was picked before: the labels keep the order of the note.
-        sources(referenceCompletion),
-        sources(rankedSource(noteCodeCompletion, noteCodeScope)),
-        noteCodeIntelligence((state: EditorState) => state.facet(notePath)())
+        activateOnTyping ? sources(referenceCompletion) : [],
+        sources(rankedSource((ctx) => activateOnTyping || ctx.explicit ? noteCodeCompletion(ctx) : null, noteCodeScope)),
+        services ? noteCodeIntelligence((state: EditorState) => state.facet(notePath)()) : []
       ]
     case 'latex':
+      if (!activateOnTyping) return []
       return [autocompletion(MATH_UI), sources(rankedSource(latexFileCompletion, 'latex')), templateStops, rankingSupport()]
     case 'java':
-      return [autocompletion({ ...CODE_UI, override: [rankedSource(preferServer(javaLocal), 'java')] }), tabAccepts, rankingSupport(true)]
+      return [autocompletion({ ...codeUI, override: [rankedSource(preferServer(javaLocal), 'java')] }), tabAccepts, rankingSupport(true)]
     case 'python':
-      return [autocompletion({ ...CODE_UI, override: [rankedSource(preferServer(pythonLocal), 'python')] }), tabAccepts, rankingSupport(true)]
+      return [autocompletion({ ...codeUI, override: [rankedSource(preferServer(pythonLocal), 'python')] }), tabAccepts, rankingSupport(true)]
     case 'cpp':
       return [
-        autocompletion({ ...CODE_UI, override: [rankedSource(preferServer(cppLocal, inDirective, C_AND_CPP_COMMON), 'cpp')] }),
+        autocompletion({ ...codeUI, override: [rankedSource(preferServer(cppLocal, inDirective, C_AND_CPP_COMMON), 'cpp')] }),
         tabAccepts,
         rankingSupport(true)
       ]

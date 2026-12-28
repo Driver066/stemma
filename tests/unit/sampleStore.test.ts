@@ -77,14 +77,15 @@ describe('sample sets beside a source file', () => {
     await expect(saveSamples(root, source, set, undefined)).rejects.toThrow('SAMPLES_INVALID')
   })
 
-  it('only accepts existing Python, C and C++ files within the chosen workspace', async () => {
+  it('only accepts existing Python, Java, C and C++ files within the chosen workspace', async () => {
     await fs.writeFile(path.join(base, 'outside.py'), 'outside')
     await fs.mkdir(path.join(root, 'folder.py'))
     await fs.writeFile(path.join(root, 'note.md'), 'not a program')
-    for (const name of [null, 'folder.py', 'note.md', '../outside.py', 'absent.c', path.join(root, source), '作业 1/../作业 1/count.py']) {
+    await fs.writeFile(path.join(root, 'steps.jsh'), 'int x = 0;')
+    for (const name of [null, 'steps.jsh', 'folder.py', 'note.md', '../outside.py', 'absent.c', path.join(root, source), '作业 1/../作业 1/count.py']) {
       await expect(sampleSource(root, name)).rejects.toThrow('SAMPLES_SOURCE')
     }
-    for (const name of ['main.c', 'main.cc', 'main.cpp', 'main.cxx']) {
+    for (const name of ['main.c', 'main.cc', 'main.cpp', 'main.cxx', 'Main.java']) {
       await fs.writeFile(path.join(root, name), 'int main() {}')
       expect(await sampleSource(root, name)).toBe(path.join(await fs.realpath(root), name))
     }

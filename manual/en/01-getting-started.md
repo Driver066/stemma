@@ -44,7 +44,7 @@ Click the kind of file at the right of the status bar (such as Python or Markdow
 
 ## The status bar
 
-The strip at the bottom of the window. On the left, Manual, the [timers](24-timer.md#they-keep-running) that run and whether the file is saved; on the right, what there is to know about the tab in front. When the window is too narrow for all of it, the items on the left go first.
+The strip at the bottom of the window. On the left, Manual, the running or paused [timers](24-timer.md#they-keep-running) and whether the file is saved; on the right, what there is to know about the tab in front. When the window is too narrow for all of it, the items on the left go first.
 
 - **Notes, code, LaTeX and plain text**: the errors and warnings (only when there are any; click to open the problems panel), the word count (notes and plain text), and the line and column of the cursor. With text selected, the position says "(120 selected)", or "(120 selected, 3 lines)" over several lines; with several cursors, "3 cursors" appears. **Click the position to go to a line**: type its number, or line:column (such as `42:7`), and press Return. Hovering over the position shows how many lines the file has.
   - The line ending: `LF` (as on macOS and Linux) or `CRLF` (a file from Windows), kept as it is when saving.
@@ -128,6 +128,8 @@ Both views can be edited. What you type in one shows in the other at once, and t
 To keep the files, choose **File > Save a Copy of the Sandbox…** and pick a folder outside the sandbox. Clicking Leave in the title bar, opening another folder or quitting Stemma deletes the practice files and their history. Your progress remains. Sidebar and format bar layouts are temporary in this window. Other settings, drafts and tasks are shared with your regular workspace.
 
 ## Checking what is installed
+
+Click the language in the status bar and choose **Check Environment…**. Check the compiler or interpreter, language tools, formatter and notebook kernel separately. A course JDK can compile code even when it is too old for the Java notebook (17+) or JDT LS runtime (25+). A missing formatter does not block Run.
 
 The welcome page shows what is ready to use. Expand the task you have in mind to see its tools and installation steps, or choose **Show each program** for the full list. Only install what your task needs.
 

@@ -1,8 +1,8 @@
-import { ArrowDownToLine, Copy, Delete } from 'lucide-react'
+import { ArrowDownToLine, ChevronDown, Copy, Delete } from 'lucide-react'
 import { forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { calculate, CalcError, CONSTANTS, exactForm, formatNumber, hintsFor } from '../../../shared/calculator'
+import { calculate, CalcError, CONSTANTS, exactForm, formatNumber, hintsFor, reportResult } from '../../../shared/calculator'
 import type { Hint, Outcome, Quantity } from '../../../shared/calculator'
 import type { MessageKey } from '../../../shared/i18n'
 import { macrosVersion } from '../../../shared/mathMacros'
@@ -255,6 +255,18 @@ function EntryRow(props: {
   onCopy(text: string): void
 }) {
   const { entry } = props
+  const copyRounded = async (): Promise<void> => {
+    const options = ([3, 4, 6] as const).map((digits) => ({
+      id: String(digits),
+      text: reportResult(entry, digits)
+    }))
+    const choice = await window.stemma.showContextMenu(options.map(({ id, text }) => ({
+      id,
+      label: t('calc.copyDigits', { digits: id, text })
+    })))
+    const selected = options.find(({ id }) => id === choice)
+    if (selected) props.onCopy(selected.text)
+  }
   return (
     <li className="calc-entry">
       <button type="button" className="calc-entry-input" aria-label={entry.shown} title={`${t('calc.edit')} · ${entry.input}`} onClick={props.onEdit}>
@@ -268,8 +280,28 @@ function EntryRow(props: {
           <button type="button" className="icon-button" title={t('calc.insert')} aria-label={t('calc.insert')} onClick={props.onInsert}>
             <ArrowDownToLine size={15} />
           </button>
-          <button type="button" className="icon-button" title={t('calc.copy')} aria-label={t('calc.copy')} onClick={() => props.onCopy(plainResult(entry))}>
+          <button
+            type="button"
+            className="icon-button"
+            title={t('calc.copy')}
+            aria-label={t('calc.copy')}
+            onClick={() => props.onCopy(plainResult(entry))}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              void copyRounded()
+            }}
+          >
             <Copy size={14} />
+          </button>
+          <button
+            type="button"
+            className="icon-button calc-copy-digits"
+            title={t('calc.copyRounded')}
+            aria-label={t('calc.copyRounded')}
+            aria-haspopup="menu"
+            onClick={() => void copyRounded()}
+          >
+            <ChevronDown size={12} />
           </button>
           <button type="button" className="icon-button calc-copy-tex" title={t('ctx.copyLatex')} aria-label={t('ctx.copyLatex')} onClick={() => props.onCopy(entry.latex)}>
             TeX

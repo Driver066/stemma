@@ -90,6 +90,29 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     return { note, text, exercises, check }
   }
 
+  it('checks the saved Markdown work in the actual notebook sample without running a kernel', async () => {
+    const { note, check } = await practice('09')
+    const file = language === 'en' ? 'sample.ipynb' : '示例.ipynb'
+    const sample = path.posix.join(path.posix.dirname(note), file)
+    const original = await fs.readFile(path.join(root, sample), 'utf8')
+    const facts = (content: string) => ({
+      files: [sample], file: () => content, keys: ['undo', 'find'].map((id) => ({ id, file }))
+    })
+    for (let index = 0; index < 4; index++) expect(check(index, facts(original))).toBe(false)
+    const text = language === 'en' ? 'Lab results' : '实验结论'
+    const bold = original.replace(text, `**${text}**`)
+    expect(check(0, facts(bold.replace('+ 1 = 0', '+ 1 = 2')))).toBe(false)
+    expect(check(0, facts(bold))).toBe(true)
+    const measured = original.replace('| 2 | ? |', '| 2 | 19.6 |')
+    expect(check(1, facts(measured))).toBe(false)
+    expect(check(1, facts(measured.replace('- [ ]', '- [x]')))).toBe(true)
+    expect(check(2, facts(original.replace('g = 9.8', 'g = 1.6')))).toBe(false)
+    expect(check(2, facts(original.replace('g = 9.8$ ', 'g = 1.6$ ')))).toBe(true)
+    const pasted = original.replace(text, '![plot](attachment:plot.png)')
+    expect(check(3, facts(pasted))).toBe(false)
+    expect(check(3, facts(pasted.replace('"metadata": {}', '"attachments": {"plot.png":{"image/png":"AAAA"}}')))).toBe(true)
+  })
+
   it('waits for the requested program, input or error location in running-code exercises', async () => {
     const { check } = await practice('08')
     const commands = ['greet.py', 'error_demo.py', 'primes.c', 'stats.cpp'].map((file) => ({ id: 'run', file }))
@@ -99,6 +122,16 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(check(3, { events: ['run:success primes.c'] })).toBe(true)
     expect(check(4, { events: ['run:success stats.cpp', 'run:with-input greet.py'] })).toBe(false)
     expect(check(4, { events: ['run:with-input stats.cpp'] })).toBe(true)
+  })
+
+  it('records Java input, following a helper and sending to JShell separately', async () => {
+    const { check, exercises } = await practice('08')
+    for (const event of ['run:with-input Main.java', 'run:location Stats.java', 'run:jshell Steps.java']) {
+      const index = exercises.findIndex((ex) => ex.checks.some((rule) => rule.kind === 'event' && rule.name === event))
+      expect(index).toBeGreaterThanOrEqual(0)
+      expect(check(index, { commands: [{ id: 'run', file: 'Main.java' }], opened: ['Steps.java'], events: ['run:success Main.java'] })).toBe(false)
+      expect(check(index, { events: [event] })).toBe(true)
+    }
   })
 
   it('ships three file-based samples and credits a passing set for the named program', async () => {
@@ -111,6 +144,13 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(check(index, { events: ['samples:passed sum_files.py'] })).toBe(true)
 
     const file = path.join(root, path.dirname(note), 'sum_files.py.samples.json')
+    for (const name of ['sum_files.cpp', 'SumFiles.java']) {
+      const item = exercises.findIndex((e) => e.checks.some((c) => c.kind === 'event' && c.name === 'samples:passed ' + name))
+      expect(item).toBeGreaterThanOrEqual(0)
+      expect(check(item, { events: ['samples:passed sum_files.py'] })).toBe(false)
+      expect(check(item, { events: ['samples:passed ' + name] })).toBe(true)
+      expect(await fs.readFile(path.join(root, path.dirname(note), name + '.samples.json'), 'utf8')).toBe(await fs.readFile(file, 'utf8'))
+    }
     const { cases } = parseSampleSet(JSON.parse(await fs.readFile(file, 'utf8')))
     expect(cases).toHaveLength(3)
     for (const [i, [data, answer]] of [['1 2 3\n', '6'], ['3 -2 1\n', '6'], ['', '0']].entries()) {
@@ -464,10 +504,13 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(math.check(5, { commands }, 'U = m g h = 9999')).toBe(false)
     expect(math.check(6, { commands }, 'v = \\sqrt{2 g h} \\approx 7.672')).toBe(true)
     const conversion = (input: string) => equationLatex(calculate(input, { angle: 'deg', ans: null, variables: new Map() }))
-    expect(math.check(13, {}, conversion('10 deltaF to deltaC'))).toBe(true)
-    expect(math.check(13, {}, conversion('10 degF to degC'))).toBe(false)
-    expect(math.check(16, {}, 'E = \\frac{h c}{\\lambda} \\approx 3.973 \\times 10^{-19}')).toBe(true)
-    expect(math.check(16, {}, 'E = \\frac{h c}{\\lambda} \\approx 3.973 \\times 10^{19}')).toBe(false)
+    expect(math.check(13, {}, '29.1 m/s')).toBe(true)
+    expect(math.check(13, {}, '29.06 m/s')).toBe(false)
+    expect(math.check(13, {}, '29.1')).toBe(false)
+    expect(math.check(14, {}, conversion('10 deltaF to deltaC'))).toBe(true)
+    expect(math.check(14, {}, conversion('10 degF to degC'))).toBe(false)
+    expect(math.check(17, {}, 'E = \\frac{h c}{\\lambda} \\approx 3.973 \\times 10^{-19}')).toBe(true)
+    expect(math.check(17, {}, 'E = \\frac{h c}{\\lambda} \\approx 3.973 \\times 10^{19}')).toBe(false)
     const step = await practice('15')
     expect(step.check(1, {}, 'v = 2.309')).toBe(true)
     expect(step.check(1, {}, 'v = 2.399')).toBe(false)

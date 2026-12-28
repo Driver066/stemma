@@ -34,8 +34,11 @@ for k in range(1, 4):
 > [!exercise] Start a C program %%file hello.c has int main(void)%% %%event run:success hello.c%%
 > Click below the comment in [[hello.c]], choose C > Insert Code > Program and press F5. Look for `Hello, world!` in the output.
 
-> [!exercise] Run a Java assignment %%did run in Main.java%%
-> With a JDK installed, open [[Main.java]], press F5 and enter 21. The helper in a second file returns 42. Run again with a negative number and click the Stats.java line in the exception.
+> [!exercise] Run a Java assignment %%event run:with-input Main.java%%
+> With a JDK installed, open [[Main.java]], press F5 and enter 21. The helper in a second file returns 42.
+
+> [!exercise] Follow an exception to the helper %%event run:location Stats.java%%
+> Open [[Main.java]]. Run again with a negative number and click the Stats.java line in the exception.
 
 > [!exercise] Compile a helper class %%did check in Stats.java%%
 > Open [[Stats.java]] and press F6 to check a class without a main method.
@@ -44,6 +47,12 @@ for k in range(1, 4):
 
 > [!exercise] Check an answer written to a file %%event samples:passed sum_files.py%%
 > Open [[sum_files.py]], click **Samples** next to Run and run all three samples. Select **Negative number** and **Empty file** to see why one gives the wrong total and the other leaves no file. Edit the program to write the sum of the absolute values in `data.in` to `sum.txt`. It should write `0` for an empty input file. Keep the supplied samples unchanged and run all three again to make sure they pass.
+
+> [!exercise] C++ · Check all three files %%event samples:passed sum_files.cpp%%
+> Open [[sum_files.cpp]]. Run all samples. Fix the sum for negative values and write `0` to `sum.txt` when `data.in` is empty. Rerun the failed cases, then run all three unchanged samples.
+
+> [!exercise] Java · Check all three files %%event samples:passed SumFiles.java%%
+> Open [[SumFiles.java]]. Run all samples. Fix the sum for negative values and write `0` to `sum.txt` when `data.in` is empty. Rerun the failed cases, then run all three unchanged samples.
 
 ## Formatting code
 
@@ -91,8 +100,8 @@ Run `python3 -c "import sys; print(sys.executable)"` in the terminal (`python` o
 > [!exercise] Point at a name %%key go-to-definition in messy_format.py%%
 > In messy_format.py point at the call to `kinetic_energy` to see its signature, then press F12 (or hold Cmd and click it) to go to its definition.
 
-> [!exercise] Try two lines in JShell %%opened Steps.java%%
-> Open [[Steps.java]]. Send the line defining width to JShell, then send the next line. Look for 42.
+> [!exercise] Send a selection to JShell %%event run:jshell Steps.java%%
+> Select both statements inside main in [[Steps.java]] and send them to JShell together. Check for 42 yourself. The check mark records sending code, not the answer.
 
 ### Optional · Keep variables in a console
 

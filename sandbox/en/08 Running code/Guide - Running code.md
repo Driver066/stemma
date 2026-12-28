@@ -28,7 +28,9 @@ Try [[Main.java]] and [[Stats.java]]. Select your course JDK in Settings > Run. 
 
 ## Check standard output with samples
 
-Samples work with Python, C and C++ source files. Open [[stats.cpp]] and click **Samples** next to Run. Enter `3 1 2 3` as standard input and copy these three lines as the expected output. Include the prompt printed by the program.
+Try [[Main.java]] with input `21`. Include both lines in the expected output, `Enter a non-negative integer` followed by `42`. Change 42 to 41 to inspect the difference, then restore it and rerun failed cases.
+
+Samples work with Python, Java, C and C++ source files. Open [[stats.cpp]] and click **Samples** next to Run. Enter `3 1 2 3` as standard input and copy these three lines as the expected output. Include the prompt printed by the program.
 
 ```text
 How many numbers, then the numbers:
@@ -41,6 +43,8 @@ Click **Run selected**. Duplicate the sample, change its input to `1 7`, the exp
 ## Check a file with samples
 
 Open [[sum_files.py]] and click **Samples** next to Run. The program should read the integers in `data.in`, add their absolute values and write the total to `sum.txt`. For an empty input file, it should write `0`.
+
+Compare [[sum_files.cpp]], [[sum_files.py]] and [[SumFiles.java]] on the same inputs. All start with two bugs. The positive case passes, the negative case gives 2 instead of 6, and the empty case leaves no file. Fix your preferred version first.
 
 Three samples are ready to use. Click **Run all**, then select each sample to compare the files in the bottom panel.
 
@@ -56,6 +60,8 @@ Each sample runs in a fresh temporary folder. The third sample cannot pick up a 
 > Look at how the sum handles negative numbers. Then check whether the program reaches the line that writes the file when there are no numbers. Rerun the failed samples after your edits, then run all three to make sure the first still passes.
 
 ## Formatting code
+
+With [[stats.cpp]] open, click C++ in the status bar and choose **Check Environment…**. Compare the compiler, clangd and clang-format. For Python, either Ruff or Black can format a file. Try **Check Again** after setup.
 
 Opt/Alt+Shift+F (Edit > Format Code) lays code out in one style: Python with ruff or black, C and C++ with clang-format, and Java with Eclipse JDT LS. Without them you are told how to install them (`pip install ruff`, `brew install clang-format`).
 
@@ -73,11 +79,17 @@ Opt/Alt+Shift+F (Edit > Format Code) lays code out in one style: Python with ruf
 
 ## Terminals
 
+In [[messy_format.py]], place the cursor on the return statement in `kinetic_energy` and press F9. At the first pause check `m` and `v` in **Local variables**, then inspect the call stack. Continue to compare the next pair and stop the session.
+
 Ctrl+\` opens a terminal below, in the sandbox folder. You can keep several; colors and programs that ask for input work as in a terminal app. Try `python3 "08 Running code/greet.py"` (`python` on Windows).
 
 Each new terminal looks first in the folders of the Python, C and C++ compilers and JDK selected under Settings > Run. Open another terminal after changing a tool. The first terminal keeps its original environment.
 
 ## Completion
+
+Turn off **Suggest completions while typing**. In `messy_format.py` type `kin` and press Ctrl+Space. Keep code language services on and try F12 on a call to `kinetic_energy`. Restore your settings afterwards.
+
+In [[Stats.java]], try typing `Math.sq` inside a method. Look for `sqrt` even while the Java language server is starting. Undo your edit before running the assignment.
 
 Python and C++ files are completed as you type:
 
@@ -94,3 +106,5 @@ Select both statements inside main in [[Steps.java]]. Choose **Run Line or Selec
 ## Reading previous output
 
 For a Python file, expand **Run code** on the welcome page and check the Python entry. Run [[greet.py]] and then edit the greeting. **Code changed · Previous output** stays visible after saving. Choose **Run again** to try the new greeting.
+
+Try F2 on `kinetic_energy` in [[messy_format.py]]. Preview `motion_energy` and check both the definition and call. Close the preview to leave the exercise unchanged.
