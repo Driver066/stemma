@@ -1814,6 +1814,29 @@ function same(rounded: number, value: number): boolean {
   return Math.abs(rounded - value) <= Math.abs(value) * 1e-14
 }
 
+/**
+ * Clipboard text for a report. Keep significant zeroes and write a power
+ * of ten when an integer ending in zero would leave the precision unclear.
+ * For a split result, value is already in the first unit (feet for ft/in).
+ */
+export function reportResult(result: Pick<Outcome, 'value' | 'degrees' | 'quantity'>, digits: 3 | 4 | 6): string {
+  const { quantity, degrees } = result
+  // Converting 1.005 m to cm can produce 100.49999999999999 instead of
+  // 100.5. Recover the guard digit only within floating point roundoff,
+  // without rounding the history, Ans, or a genuinely smaller number.
+  const guard = Number(result.value.toPrecision(digits + 1))
+  const value = quantity && Math.abs(guard - result.value) <= Math.abs(result.value) * Number.EPSILON
+    ? guard
+    : result.value
+  const unit = quantity?.parts?.[0]?.unit ?? quantity?.unit ?? (degrees ? '°' : '')
+  const options = { useGrouping: false, minimumSignificantDigits: digits, maximumSignificantDigits: digits }
+  let text = value.toLocaleString('en-US', options)
+  if ((value !== 0 && Math.abs(value) < 1e-6) || (!text.includes('.') && text.endsWith('0'))) {
+    text = value.toLocaleString('en-US', { ...options, notation: 'scientific' }).replace('E', 'e')
+  }
+  return text + (unit && unit !== '°' ? ' ' : '') + unit
+}
+
 /** A result, to `DIGITS` significant digits; very large and small ones in powers of ten. */
 export function formatNumber(value: number, digits = DIGITS): Formatted {
   if (value === 0) return { plain: '0', shown: '0', latex: '0', whole: true }
@@ -2458,12 +2481,17 @@ function turnFactor(source: { angle: number; cycles: number }, target: Node): nu
   return angles !== 0 && goal.cycles - source.cycles === angles ? (2 * Math.PI) ** angles : 1
 }
 
+interface TemperatureReading {
+  scale: Unit
+  number: number
+}
+
 /**
  * Whether a quantity is a reading on a temperature scale, as `350 °F` or
  * `-40 °C`: one unit with a zero of its own after a pure number. Its scale
  * and the number; null for anything else, which is a difference.
  */
-function readingOf(node: Node, context: Context): { scale: Unit; number: number } | null {
+function readingOf(node: Node, context: Context): TemperatureReading | null {
   const scaleOf = (inner: Node): Unit | null => {
     if (inner.kind !== 'name') return null
     const unit = unitNamed(inner.name)
@@ -2486,7 +2514,13 @@ function toKelvin(reading: number, scale: Unit): number {
   return (reading + (scale.offset ?? 0)) * scale.factor
 }
 
-function fromKelvin(kelvin: number, scale: Unit): number {
+function convertReading(reading: TemperatureReading, kelvin: number, scale: Unit): number {
+  // Avoid adding and subtracting the Kelvin offsets when the two scales
+  // share a known reference point. 32 °F is exactly 0 °C, while a reading
+  // a little above or below it must retain its sign and magnitude.
+  if (reading.scale === scale) return reading.number
+  if (reading.scale === unitNamed('degF') && scale === unitNamed('degC')) return (reading.number - 32) * reading.scale.factor
+  if (reading.scale === unitNamed('degC') && scale === unitNamed('degF')) return reading.number / scale.factor + 32
   return kelvin / scale.factor - (scale.offset ?? 0)
 }
 
@@ -2519,14 +2553,14 @@ function inParts(si: number, units: { unit: Unit; node: Node }[]): QuantityPart[
 }
 
 /** The same quantity in the other units of its dimension, but the one it is shown in. */
-function alternativesOf(si: number, dimension: Dimension, reading: boolean, shownIn: string, turns = { angle: 0, cycles: 0 }): QuantityPart[] {
+function alternativesOf(si: number, dimension: Dimension, reading: TemperatureReading | null, shownIn: string, turns = { angle: 0, cycles: 0 }): QuantityPart[] {
   const found: QuantityPart[] = []
-  for (const text of alternativesFor(dimension, reading)) {
+  for (const text of alternativesFor(dimension, reading !== null)) {
     const node = unitExpression(text)
     if (!node) continue
     const target = targetOf(node)
     if (target.unit === shownIn) continue
-    const value = reading && target.scale ? fromKelvin(si, target.scale) : si / target.factor / turnFactor(turns, node)
+    const value = reading && target.scale ? convertReading(reading, si, target.scale) : si / target.factor / turnFactor(turns, node)
     found.push({ value, unit: target.unit, unitLatex: target.unitLatex })
   }
   // Not 0.0000010 km for 1 mm: only units it reads well in, unless none does.
@@ -2603,7 +2637,7 @@ function convert(asked: Conversion, context: Context): Outcome {
       const goal = targetOf(node)
       if (!sameDimension(goal.dimension, dimension)) throw new CalcError('dimension', `${dimensionText(dimension)}|${dimensionText(goal.dimension)}`)
       asReading = reading !== null && goal.scale !== undefined
-      value = asReading ? fromKelvin(si, goal.scale!) : si / goal.factor / turnFactor(turns, node)
+      value = reading && goal.scale ? convertReading(reading, si, goal.scale) : si / goal.factor / turnFactor(turns, node)
       unit = { name: goal.unit, latex: goal.unitLatex }
     }
   } else if (reading) asReading = true
@@ -2627,7 +2661,7 @@ function convert(asked: Conversion, context: Context): Outcome {
       unitLatex: unit.latex,
       explicitTarget: target !== null || undefined,
       parts,
-      alternatives: alternativesOf(si, dimension, asReading, parts ? '' : unit.name, turns).filter(
+      alternatives: alternativesOf(si, dimension, asReading ? reading : null, parts ? '' : unit.name, turns).filter(
         (part) => part.unit !== given && !parts?.some((own) => own.unit === part.unit)
       ),
       reading: asReading || undefined,
