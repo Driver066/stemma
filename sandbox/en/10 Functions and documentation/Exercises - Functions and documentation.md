@@ -59,6 +59,7 @@ Open [[geometry.py]]. To preview a change, right-click `circle_area` and choose 
 > In geometry.py put the cursor on `pi` in `math.pi` and choose **Python > Documentation > Show Help for Name at Cursor (pydoc)** in the menu bar.
 > > [!tip]- Do you need a download?
 > > Installed Python packages have their own docstrings. To browse the official manual offline, download the matching Python version in Documentation.
+> > Compare the interpreter and manual versions in Documentation. Python 3.10 and 3.12 have separate copies. If you have both, note your original setting, switch versions and switch back. Can you find your original manual?
 
 > [!exercise] Look up a Java API %%did docs-lookup in Lengths.java%% %%optional%%
 > Build the Java API reference from your JDK or import a Javadoc zip in Documentation. In [[Lengths.java]] put the cursor on `Math.multiplyExact` and look it up from the Java menu. Compare the int and long versions.
