@@ -1,3 +1,4 @@
+import { activeProfile } from './cppProfiles'
 import { Text } from '@codemirror/state'
 import { useSyncExternalStore } from 'react'
 import type { RunAction, RunEvent, RunRequest } from '../../../shared/run'
@@ -210,8 +211,8 @@ export async function javaFile(path: string) {
 }
 
 /** Save dependencies of this assignment before javac reads them from disk. */
-export async function saveForRun(path: string): Promise<boolean> {
-  const paths = new Set([path])
+export async function saveForRun(path: string, sources: string[] = []): Promise<boolean> {
+  const paths = new Set([path, ...sources])
   if (runLanguageOfFile(path) === 'java') {
     const { root } = await javaFile(path)
     for (const other of unsavedDocuments()) {
@@ -229,7 +230,9 @@ export async function startRun(request: RunRequest): Promise<void> {
   let key: symbol | undefined
   if (request.source.kind === 'file') {
     const { path } = request.source
-    if (!await saveForRun(path)) return
+    const cppProfile = activeProfile(path)
+    if (!await saveForRun(path, cppProfile?.sources)) return
+    if (request.language === 'cpp') request = { ...request, cppProfile }
     if (request.language === 'java') request.javaRoot = (await javaFile(path)).root
   } else if (request.source.kind === 'block') {
     const { note, line, code } = request.source

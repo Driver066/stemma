@@ -1,15 +1,19 @@
+import { activeProfile, useProfiles } from '../run/cppProfiles'
+import { sameProfile } from '../../../shared/cppProfiles'
+import type { CppProfile } from '../../../shared/cppProfiles'
 import { useSyncExternalStore } from 'react'
 import type { Text } from '@codemirror/state'
 import { DEFAULT_TIMEOUT, SampleDataError, parseSampleSet } from '../../../shared/samples'
 import type { SampleCase, SampleResult, SampleSet } from '../../../shared/samples'
-import { documentAt, flushDocument, hasUnsavedChanges, subscribeStatus } from '../editor/registry'
+import { documentAt, subscribeStatus } from '../editor/registry'
 import { describeError } from '../errors'
 import { notices } from '../fileOps'
 import { recordRun } from '../exercises/facts'
 import { t } from '../i18n'
-import { showPanel } from '../run/runs'
+import { saveForRun, showPanel } from '../run/runs'
 
 interface Outcome {
+  profile?: CppProfile
   result: SampleResult
   source: Text | undefined
   log: string
@@ -65,12 +69,13 @@ function sourceOf(path?: string): Text | undefined {
 }
 
 export function useSource(path?: string): Text | undefined {
+  useProfiles(path ?? '')
   return useSyncExternalStore(subscribeStatus, () => sourceOf(path))
 }
 
 export function stale(book: Book, sample: SampleCase, source: Text | undefined): boolean {
   const saved = book.results.get(sample.id)
-  return !!saved && (saved.sample !== sample || saved.timeoutMs !== book.set.timeoutMs ||
+  return !!saved && (!sameProfile(saved.profile, activeProfile(book.path)) || saved.sample !== sample || saved.timeoutMs !== book.set.timeoutMs ||
     !saved.source || !source || !source.eq(saved.source))
 }
 
@@ -188,7 +193,9 @@ export async function confirmSamples(): Promise<boolean> {
 
 export function failedCases(book: Book): SampleCase[] {
   return book.set.cases.filter(({ id }) => {
-    const result = book.results.get(id)?.result
+    const outcome = book.results.get(id)
+    if (!sameProfile(outcome?.profile, activeProfile(book.path))) return false
+    const result = outcome?.result
     return result && result.status !== 'passed' && result.status !== 'stopped'
   })
 }
@@ -216,9 +223,9 @@ export async function runCases(book: Book, which: 'one' | 'all' | 'failed'): Pro
   let log = ''
   let firstFailure: string | undefined
   try {
-    await flushDocument(path)
+    const cppProfile = activeProfile(path)
+    if (!await saveForRun(path, cppProfile?.sources)) return
     if (state.batch?.token !== token || state.batch.stage === 'stopping') return
-    if (hasUnsavedChanges(path)) throw new Error(t('run.unsaved'))
     const source = sourceOf(path)
     if (!source) throw new Error(t('samples.sourceError'))
     off = window.stemma.samples.onEvent((event) => {
@@ -230,7 +237,7 @@ export async function runCases(book: Book, which: 'one' | 'all' | 'failed'): Pro
         const visible = state.books.get(path)
         if (!sample || !visible) return
         const results = new Map(visible.results)
-        results.set(result.id, { result, source, sample, log, timeoutMs: set.timeoutMs })
+        results.set(result.id, { result, profile: cppProfile, source, sample, log, timeoutMs: set.timeoutMs })
         const remaining = new Set(current.pending)
         remaining.delete(result.id)
         publish({ batch: { ...current, pending: remaining } })
@@ -242,9 +249,9 @@ export async function runCases(book: Book, which: 'one' | 'all' | 'failed'): Pro
         publish({ batch: { ...current, stage: event.kind, current: event.kind === 'running' ? event.id : first } })
       }
     })
-    await window.stemma.samples.run({ path, set, token })
+    await window.stemma.samples.run({ path, set, token, cppProfile })
     const updated = state.books.get(path)
-    if (which === 'all' && state.batch?.token === token && !state.batch.pending.size && updated && sourceOf(path)?.eq(source) &&
+    if (which === 'all' && sameProfile(cppProfile, activeProfile(path)) && state.batch?.token === token && !state.batch.pending.size && updated && sourceOf(path)?.eq(source) &&
       cases.every(({ id }) => updated.results.get(id)?.result.status === 'passed')) {
       recordRun('samples:passed', path)
     }

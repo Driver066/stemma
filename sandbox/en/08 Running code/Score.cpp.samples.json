@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "timeoutMs": 5000,
+  "cases": [
+    {
+      "id": "compare",
+      "name": "Double 21",
+      "stdin": "",
+      "stdout": "42",
+      "inputs": [],
+      "outputs": []
+    }
+  ]
+}

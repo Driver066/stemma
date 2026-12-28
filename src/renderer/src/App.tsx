@@ -1,3 +1,4 @@
+import { setProfileRoot } from './run/cppProfiles'
 import { alerts, resetNotifications } from './notifications'
 import { mathFeedback } from './formulas/feedback'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -266,6 +267,7 @@ export function App() {
   const rootRef = useRef<string | null>(null)
   rootRef.current = workspace?.root ?? null
   // The language servers read the open folder.
+  useEffect(() => setProfileRoot(workspace?.root ?? null), [workspace?.root])
   useEffect(() => setServerRoot(workspace?.root ?? null), [workspace?.root])
   useEffect(() => resetFiles(Boolean(workspace?.root)), [workspace?.root])
   // Kinds of callout of the vault's Callout Manager plugin and of the settings.

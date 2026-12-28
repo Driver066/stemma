@@ -431,7 +431,7 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
 
   const title =
     source.kind === 'file' ? path.basename(source.path) : source.kind === 'block' ? path.basename(source.note) : DRAFT_FILE[language]
-  send({ kind: 'start', id, request, title })
+  send({ kind: 'start', id, request, title: request.cppProfile ? title + ' · ' + request.cppProfile.name : title })
   try {
     const tool = await findTool(language, configuredTool(language, settings))
     if (!tool.path) {
@@ -486,6 +486,11 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
       tool: tool.path,
       file,
       shownName,
+      extraSources: await Promise.all((request.cppProfile?.sources ?? []).map(async (name) => {
+        const file = await context.resolve(name)
+        if (!(await fs.stat(file)).isFile()) throw new Error(name)
+        return file
+      })),
       binary: path.join(temp, isWindows ? 'program.exe' : 'program'),
       cppFlags: settings.cppFlags,
       cFlags: settings.cFlags,

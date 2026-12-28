@@ -1,3 +1,4 @@
+import { parseProfile } from '../shared/cppProfiles'
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, protocol, screen, shell, webContents } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import { chemDrawOnClipboard } from './chemdraw'
@@ -1301,7 +1302,9 @@ function registerIpc(): void {
     state.sampleRun = { token: request.token, controller }
     try {
       const file = await sampleSource(root, request.path)
+      const extraSources = await Promise.all((request.cppProfile?.sources ?? []).map((path) => sampleSource(root, path)))
       await runSamples(request, {
+        extraSources,
         file,
         settings,
         signal: controller.signal,
@@ -1735,7 +1738,9 @@ function parseRunRequest(value: unknown): RunRequest {
   if (!language || !action) throw new TypeError('Unknown language or action')
   if (source.kind === 'file') {
     const javaRoot = language === 'java' && typeof input.javaRoot === 'string' ? input.javaRoot : undefined
-    return { language, action, source: { kind: 'file', path: asString(source.path) }, javaRoot }
+    const path = asString(source.path)
+    const cppProfile = language === 'cpp' ? parseProfile(path, input.cppProfile) : undefined
+    return { language, action, source: { kind: 'file', path }, javaRoot, cppProfile }
   }
   if (source.kind === 'block' && typeof source.line === 'number') {
     return {
