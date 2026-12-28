@@ -4,6 +4,8 @@ import { constants, promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
+import { continueFromPdbStart, debugSteps, javaAttachArguments } from './debugSteps'
+import type { DebuggerName } from '../shared/debugger'
 import { findJdk } from './jdk'
 import { javaSnippet } from '../shared/javaSnippet'
 import { javacArguments, javaEntry, javaSource, javaRoot, javaSteps } from '../shared/java'
@@ -279,6 +281,7 @@ export interface RunContext {
   /** The interface language's words for Stemma's own messages. */
   messages: {
     notFound(language: RunLanguage, command: string): string
+    debugMissing?: string
     compiling: string
     checkPassed: string
     missingDefinition: string
@@ -297,6 +300,7 @@ interface ActiveRun {
   /** The window that started it. */
   owner: number | null
   child: ChildProcess | null
+  debuggerProcess?: ChildProcess
   /** Input belongs to this run, including while finding tools or compiling. */
   pendingInput: string[]
   inputEnded: boolean
@@ -379,6 +383,7 @@ async function begin(request: RunRequest, context: RunContext): Promise<number> 
     stop: () => {
       run.stopped = true
       if (run.child) killTree(run.child)
+      if (run.debuggerProcess) killTree(run.debuggerProcess)
       return done
     }
   }
@@ -413,8 +418,13 @@ export function stopRunsOf(owner: number): void {
 }
 
 /** Sends text to what the running program reads. Null ends its input. */
-export function sendInput(id: number, text: string | null): void {
+export function sendInput(id: number, text: string | null, control = false, owner?: number): void {
   const run = runWithId(id)
+  if (owner !== undefined && run?.owner !== owner) return
+  if (control) {
+    if (text && !run?.stopped && run?.debuggerProcess?.stdin?.writable) run.debuggerProcess.stdin.write(text)
+    return
+  }
   if (!run || run.stopped || run.inputEnded) return
   if (text === null) run.inputEnded = true
   if (run.writeInput) run.writeInput(text)
@@ -495,6 +505,27 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
       includeDir: source.kind !== 'file' ? cwd : undefined
     })
 
+    let debug: ReturnType<typeof debugSteps> = null
+    if (source.kind === 'file' && source.breakpoint !== undefined) {
+      let native: { name: 'gdb' | 'lldb'; path: string } | undefined
+      if (language === 'cpp' || language === 'c') {
+        const order: ('gdb' | 'lldb')[] = process.platform === 'darwin' ? ['lldb', 'gdb'] : ['gdb', 'lldb']
+        for (const name of order) {
+          const executable = await locate(name, env.PATH ?? '')
+          if (executable) {
+            native = { name, path: executable }
+            break
+          }
+        }
+      }
+      debug = debugSteps(language, source.breakpoint, steps, file, native)
+      if (!debug || (debug.attach && !await isExecutable(debug.attach.command))) {
+        send({ kind: 'note', id, tone: 'error', text: messages.debugMissing ?? 'Debugger unavailable' })
+        return
+      }
+      steps = debug.steps
+    }
+
     // Programs may name files by their real path, which differs from the
     // one Stemma knows where a folder on the way is a link, as /var is on macOS.
     const real = (dir: string): Promise<string> => fs.realpath(dir).catch(() => dir)
@@ -519,6 +550,10 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
       }
       code = await spawnStep(run, actual, {
         cwd, env, rewrite,
+        debugger: last ? debug?.tool : undefined,
+        setup: last ? debug?.setup : undefined,
+        attach: last ? debug?.attach : undefined,
+        breakpoint: source.kind === 'file' ? source.breakpoint : undefined,
         interactive: last && action === 'run',
         linkingFile: !last && source.kind === 'file' && (language === 'c' || language === 'cpp')
       }, context)
@@ -590,6 +625,10 @@ function spawnStep(
     cwd: string
     env: NodeJS.ProcessEnv
     rewrite: (text: string) => string
+    debugger?: DebuggerName
+    setup?: string
+    attach?: Step
+    breakpoint?: number
     interactive: boolean
     linkingFile: boolean
   },
@@ -621,7 +660,7 @@ function spawnStep(
       }
     }
     const take = (stream: 'stdout' | 'stderr', text: string): void => {
-      if (!text) return
+      if (!text || settled) return
       if (sent >= OUTPUT_LIMIT) {
         if (!warned) {
           warned = true
@@ -645,36 +684,89 @@ function spawnStep(
     }
     const out = new StringDecoder('utf8')
     const err = new StringDecoder('utf8')
-    child.stdout?.on('data', (chunk: Buffer) => take('stdout', out.write(chunk)))
+    // jdb normally consumes stdin itself, so start the JVM suspended and
+    // connect jdb only after the JVM reports the ephemeral local port.
+    let listening = !!options.attach
+    let greeting = ''
+    const attach = (port: number): void => {
+      const step = options.attach
+      if (!step || run.stopped || settled || !(port > 0 && port <= 65535)) return
+      const control = spawn(step.command, [...step.args, ...javaAttachArguments(port)], {
+        cwd: options.cwd, env: options.env, detached: !isWindows, windowsHide: true, stdio: 'pipe'
+      })
+      run.debuggerProcess = control
+      control.stdin.on('error', () => undefined)
+      control.stdout.setEncoding('utf8').on('data', (text: string) => take('stdout', text))
+      control.stderr.setEncoding('utf8').on('data', (text: string) => take('stderr', text))
+      control.once('spawn', () => {
+        if (!run.stopped && options.setup) control.stdin.write(options.setup)
+      })
+      control.once('error', (error) => {
+        take('stderr', messages.failedToStart(errorMessage(error)))
+        if (!settled) killTree(child)
+      })
+      control.once('close', () => {
+        if (run.debuggerProcess === control) run.debuggerProcess = undefined
+        if (!settled && child.exitCode === null) killTree(child)
+      })
+    }
+    let startingPdb = options.debugger === 'pdb'
+    let initialOutput = ''
+    const receive = (text: string): void => {
+      if (listening) {
+        greeting = (greeting + text).slice(-4096)
+        const port = /(?:^|\n)Listening for transport dt_socket at address: (\d+)\r?\n/.exec(greeting)
+        if (port) {
+          listening = false
+          attach(Number(port[1]))
+        }
+      }
+      if (startingPdb) {
+        initialOutput += text
+        if (!initialOutput.trimEnd().endsWith('(Pdb)') && initialOutput.length < 32768) return
+        startingPdb = false
+        text = initialOutput
+        if (options.breakpoint && continueFromPdbStart(initialOutput, options.breakpoint)) {
+          text = initialOutput.split('\n')[0] + '\n'
+          child.stdin?.write('continue\n')
+        }
+        deliverInput()
+      }
+      take('stdout', text)
+    }
+    child.stdout?.on('data', (chunk: Buffer) => receive(out.write(chunk)))
     child.stderr?.on('data', (chunk: Buffer) => take('stderr', err.write(chunk)))
     // A program that stops reading its input must not bring Stemma down.
     const stdin = child.stdin
+    const deliverInput = (): void => {
+      if (run.stopped || !stdin || run.writeInput) return
+      // Only the final step gets a pipe. Echo what made it into that pipe,
+      // never text queued for a program that failed to compile or start.
+      run.writeInput = (text) => {
+        if (!stdin.writable) return
+        if (text === null) stdin.end()
+        else stdin.write(text, (error) => {
+          if (!error) send({ kind: 'input', id, text })
+        })
+      }
+      for (const text of run.pendingInput) run.writeInput(text)
+      run.pendingInput = []
+      if (run.inputEnded) run.writeInput(null)
+      send({ kind: 'ready', id, ...(options.debugger && { debugger: options.debugger }) })
+    }
     if (options.interactive && stdin) {
       stdin.on('error', () => undefined)
-      child.once('spawn', () => {
-        if (run.stopped) return
-        // Only the final step gets a pipe. Echo what made it into that pipe,
-        // never text queued for a program that failed to compile or start.
-        run.writeInput = (text) => {
-          if (!stdin.writable) return
-          if (text === null) stdin.end()
-          else stdin.write(text, (error) => {
-            if (!error) send({ kind: 'input', id, text })
-          })
-        }
-        for (const text of run.pendingInput) run.writeInput(text)
-        run.pendingInput = []
-        if (run.inputEnded) run.writeInput(null)
-        send({ kind: 'ready', id })
-      })
+      child.once('spawn', () => { if (!startingPdb) deliverInput() })
     }
 
     let settled = false
     const finish = (code: number | null): void => {
       if (settled) return
-      settled = true
+      if (run.debuggerProcess) killTree(run.debuggerProcess)
+      if (startingPdb) take('stdout', initialOutput)
       take('stdout', out.end())
       take('stderr', err.end())
+      settled = true
       if (timer) clearTimeout(timer)
       flush()
       if (missing && code && !run.stopped) {

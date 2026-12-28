@@ -3975,6 +3975,13 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   }
 }
 
+.output-debug {
+  display: flex; align-items: center; gap: 6px; flex-shrink: 0; overflow-x: auto;
+  padding: 4px 10px; border-top: 1px solid var(--border); font-size: 12px; white-space: nowrap;
+}
+.output-debug strong { color: var(--accent); padding-inline-end: 8px; }
+.output-debug .output-button:disabled { opacity: .55; cursor: default; }
+
 .output-input-row {
   flex: none;
   display: flex;
