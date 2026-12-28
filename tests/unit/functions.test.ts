@@ -304,3 +304,10 @@ it('inserts Doxygen once for templates, pointers and simple methods', () => {
   expect(simple.insert).toContain('@param value')
   expect(simple.insert).not.toContain('@return')
 })
+
+it('documents named non-type template parameters and array references', () => {
+  const code = 'template <class T, int N, int M = 2>\nT sum(const T (&values)[N]) { return values[0]; }'
+  const stub = doxygenStub(code, code.indexOf('sum'))!
+  expect(stub.insert.match(/@tparam \w+/g)).toEqual(['@tparam T', '@tparam N', '@tparam M'])
+  expect(stub.insert.match(/@param \w+/g)).toEqual(['@param values'])
+})

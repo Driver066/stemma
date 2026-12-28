@@ -451,20 +451,23 @@ export function doxygenStub(code: string, pos: number): { from: number; insert: 
   const indent = code.slice(from, outer.from)
   if (indent.trim()) return null
   const tags: string[] = []
-  for (const param of outer.getChild('TemplateParameterList')?.getChildren('TypeParameterDeclaration') ?? []) {
-    const name = param.getChild('TypeIdentifier')
+  function parameterName(param: SyntaxNode): SyntaxNode | null {
+    for (let child = param.firstChild; child; child = child.nextSibling) {
+      if (child.name === 'Identifier') return child
+      if (child.name.endsWith('Declarator')) return parameterName(child)
+    }
+    return null
+  }
+  const templates = outer.getChild('TemplateParameterList')
+  for (let param = templates?.firstChild; param; param = param.nextSibling) {
+    if (!param.name.endsWith('ParameterDeclaration')) continue
+    const name = param.name.endsWith('TypeParameterDeclaration') ? param.getChild('TypeIdentifier') : parameterName(param)
     if (name) tags.push('@tparam ' + code.slice(name.from, name.to))
   }
   const params = declarator.getChild('ParameterList')
   for (let param = params?.firstChild; param; param = param.nextSibling) {
     if (!param.name.endsWith('ParameterDeclaration')) continue
-    let part: SyntaxNode | null = param
-    while (part && !part.getChild('Identifier')) {
-      let child: SyntaxNode | null = part.firstChild
-      while (child && !child.name.endsWith('Declarator')) child = child.nextSibling
-      part = child
-    }
-    const name = part?.getChild('Identifier')
+    const name = parameterName(param)
     if (name) tags.push('@param ' + code.slice(name.from, name.to))
   }
   const result = code.slice(node.from, declarator.from).replace(/\b(?:static|inline|constexpr|virtual|explicit|friend|consteval)\b/g, '').trim()
