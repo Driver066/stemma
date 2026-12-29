@@ -6,6 +6,8 @@ Open [[Lengths.java]] and compare both overloads in the list.
 
 Use `[[Lengths.java#Lengths.twice(double)]]` for the double overload. For a unique method, the shorter `[[Lengths.java#Lengths.twice]]` works too.
 
+Compare [[Overloads.cpp#twice(int)]] with [[Overloads.cpp#twice(double)]]. Hover to preview each definition and click to open it.
+
 > [!example] Try it
 > 1. Open [[geometry.py]] and select Functions in the right sidebar. Clear the search box and choose This file. The list shows only functions and methods defined in `geometry.py`, including `circle_area` and `triangle_area`.
 > 2. Switch to All files and leave the search box empty. Functions are now grouped by file. Find `dot` under `vectors.hpp`.
