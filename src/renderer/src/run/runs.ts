@@ -134,7 +134,10 @@ export function reduce(current: OutputState, event: RunEvent): OutputState {
       }
     case 'output': {
       const items = append(run.items, { kind: 'output', stream: event.stream, text: event.text })
-      if (!run.debugger || event.stream !== 'stdout') return { ...current, run: { ...run, items } }
+      // A Java program can print e.g. 'values[1]' while waiting for Scanner.
+      if (!run.debugger || event.stream !== 'stdout' || (run.debugger === 'jdb' && !event.fromJdb)) {
+        return { ...current, run: { ...run, items } }
+      }
       const text = (run.debugTail ?? '') + event.text
       const paused = atDebugPrompt(run.debugger, text, run.paused)
       const debugTail = text.slice(text.lastIndexOf('\n') + 1).slice(-256)
