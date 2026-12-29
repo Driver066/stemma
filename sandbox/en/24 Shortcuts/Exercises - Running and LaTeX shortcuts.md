@@ -12,7 +12,7 @@ Press the right keys and the exercise turns green. To really run and compile you
 > In [[keys_demo.py]], place the cursor on `return width * height` in `area` and press F9. When Python pauses, check the local variables. The width should be 3 and the height 4. Stop the session.
 
 > [!exercise] Stop at two functions %%key toggle-breakpoint in keys_demo.py%%
-> In [[keys_demo.py]], press Shift+F9 on the return statement in `area` and again on the return statement in `perimeter`. Press F9, inspect the first pause, then choose **Continue**. Verify that the second pause is in `perimeter`. Stop and clear the dots from the Python menu.
+> In [[keys_demo.py]], press Shift+F9 on the return statement in `area` and again on the return statement in `perimeter`. Press F9, inspect the first pause, then choose **Continue**. Verify that the second pause is in `perimeter`. Stop, close the file and reopen it. Both dots should return, even after restarting Stemma. Clear them from the Python menu and reopen the file to check that they stay cleared.
 
 > [!exercise] Stop %%key stop-run%%
 > Press Shift+F5 to stop a running program (pressing it when nothing runs is fine too).

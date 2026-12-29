@@ -149,6 +149,8 @@ Press F9 or choose **Debug at Breakpoints or Cursor**. Stemma saves the file and
 
 Python uses pdb. Java uses jdb from the selected JDK and sets the breakpoint in the chosen main class. If your program calls Scanner before that line, enter its input in the output panel. The debug controls become available when the program pauses. C and C++ require GDB or LLDB on PATH. Use F5 for ordinary runs and sample checking for automated comparisons. F9 uses the current source file. F5 and Samples ignore the dots.
 
+Stemma remembers marked lines on this device, separately for each workspace and file. Move or rename a file in Stemma to take the dots with it. Clearing them also removes the saved marks. Edits made outside Stemma while a file is closed may move the code, so check the lines after reopening it. A pause at the cursor alone leaves no saved mark.
+
 ## Terminals
 
 New terminals look first in the folders of the Python, C and C++ compilers and JDK you selected in Settings > Run. When you switch tools, open a new terminal to use them. Existing terminals keep their environment. The Jupyter console uses the separate C/C++ kernel setting.

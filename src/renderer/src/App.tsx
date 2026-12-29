@@ -262,8 +262,19 @@ export function App() {
   /** The folder open now, for a switch to tell whether it really leaves it. */
   const rootRef = useRef<string | null>(null)
   rootRef.current = workspace?.root ?? null
-  // The language servers read the open folder.
+  // Another window may have moved or cleared a breakpoint.
+  useEffect(() => {
+    const changed = (event: StorageEvent) => breakpoints.refresh(event.key)
+    window.addEventListener('storage', changed)
+    const off = breakpoints.storageFailed.subscribe(() => notices.publish(t('debug.storage')))
+    return () => {
+      window.removeEventListener('storage', changed)
+      off()
+    }
+  }, [])
+
   useEffect(() => setProfileRoot(workspace?.root ?? null), [workspace?.root])
+  // The language servers read the open folder.
   useEffect(() => setServerRoot(workspace?.root ?? null), [workspace?.root])
   useEffect(() => resetFiles(Boolean(workspace?.root)), [workspace?.root])
   // Kinds of callout of the vault's Callout Manager plugin and of the settings.

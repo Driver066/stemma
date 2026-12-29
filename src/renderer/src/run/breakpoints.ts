@@ -1,6 +1,6 @@
 import type { ChangeSet, Text } from '@codemirror/state'
 import { breakpointLines, MAX_BREAKPOINTS } from '../../../shared/debugger'
-import { isSameOrInside, pathAfterMove } from '../../../shared/paths'
+import { isSameOrInside, isValidName, pathAfterMove } from '../../../shared/paths'
 import { isJShellScript, runLanguageOfFile } from '../../../shared/run'
 import { createChannel } from '../events'
 
@@ -38,7 +38,50 @@ export function remapLines(lines: readonly number[], changes: ChangeSet, before:
   return [...mapped].sort((a, b) => a - b)
 }
 
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>
+
 export class Breakpoints {
+  constructor(private readonly storage?: () => Store) {}
+  readonly storageFailed = createChannel<void>()
+  private prefix = ''
+  private warned = false
+
+  private warn(): void {
+    if (!this.warned) this.storageFailed.publish()
+    this.warned = true
+  }
+
+  // A key per file prevents a mark in one window overwriting changes to
+  // another source file. Only paths and line numbers are stored.
+  private restore(store: Store, key: string): void {
+    const path = key.slice(this.prefix.length)
+    if (!debuggable(path) || !path.split('/').every(isValidName)) return
+    const value = store.getItem(key)
+    let lines: number[] | null = null
+    if (value) {
+      try { lines = breakpointLines(JSON.parse(value)) } catch { /* Ignore a damaged record. */ }
+    }
+    if (lines) this.files.set(path, lines)
+    else this.files.delete(path)
+  }
+
+  // Read the latest value, even if a later storage event is already queued.
+  refresh(key: string | null): void {
+    if (!this.root || !this.storage || (key !== null && !key.startsWith(this.prefix))) return
+    try {
+      const store = this.storage()
+      if (key !== null) this.restore(store, key)
+      else {
+        this.files.clear()
+        for (let i = 0; i < store.length; i++) {
+          const entry = store.key(i)
+          if (entry?.startsWith(this.prefix)) this.restore(store, entry)
+        }
+      }
+    } catch { this.warn() }
+    this.changed.publish(key === null ? null : key.slice(this.prefix.length))
+  }
+
   private root: string | null = null
   private files = new Map<string, number[]>()
   readonly changed = createChannel<string | null>()
@@ -46,8 +89,11 @@ export class Breakpoints {
   setRoot(root: string | null): void {
     if (root === this.root) return
     this.root = root
+    this.prefix = 'stemma.breakpoints.v1:' + JSON.stringify(root) + ':'
+    this.warned = false
     this.files.clear()
-    this.changed.publish(null)
+    if (root && this.storage) this.refresh(null)
+    else this.changed.publish(null)
   }
 
   lines(path: string): readonly number[] {
@@ -60,6 +106,12 @@ export class Breakpoints {
     if (next.length === previous.length && next.every((n, i) => n === previous[i])) return
     if (next.length) this.files.set(path, next)
     else this.files.delete(path)
+    if (this.root && this.storage) {
+      try {
+        if (next.length) this.storage().setItem(this.prefix + path, JSON.stringify(next))
+        else this.storage().removeItem(this.prefix + path)
+      } catch { this.warn() }
+    }
     this.changed.publish(path)
   }
 
@@ -81,4 +133,4 @@ export class Breakpoints {
   }
 }
 
-export const breakpoints = new Breakpoints()
+export const breakpoints = new Breakpoints(() => localStorage)
