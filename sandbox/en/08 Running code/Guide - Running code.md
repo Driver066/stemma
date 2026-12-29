@@ -105,8 +105,12 @@ Python uses pyright, which comes with the app; C and C++ need clangd (on a Mac i
 
 Select both statements inside main in [[Steps.java]]. Choose **Run Line or Selection in JShell** in the Java menu. Try a different expression in the same terminal.
 
+## Finding and renaming references
+
+In [[messy_format.py]], place the cursor on `kinetic_energy`. Press Shift+F12, filter for `print` and jump to the call. Use F12 to return to the definition.
+
+Try F2 on `kinetic_energy` in [[messy_format.py]]. Preview `motion_energy` and check both the definition and call. Close the preview to leave the exercise unchanged.
+
 ## Reading previous output
 
 For a Python file, expand **Run code** on the welcome page and check the Python entry. Run [[greet.py]] and then edit the greeting. **Code changed · Previous output** stays visible after saving. Choose **Run again** to try the new greeting.
-
-Try F2 on `kinetic_energy` in [[messy_format.py]]. Preview `motion_energy` and check both the definition and call. Close the preview to leave the exercise unchanged.

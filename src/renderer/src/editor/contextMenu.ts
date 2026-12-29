@@ -30,6 +30,7 @@ import { getLocale, t } from '../i18n'
 import { docsNameAt, lookUpName } from '../languageCommands'
 import { createChannel } from '../events'
 import { javaDocStub } from '../../../shared/functions'
+import { findReferences } from './codeIntelligence'
 import { docTarget } from './docstring'
 import type { DocTarget } from './docstring'
 import { pageCommands } from '../pageCommands'
@@ -492,6 +493,7 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   const { view, kind } = target
   const { state } = view
   const language = kind === 'python' ? 'python' : 'cpp'
+  if (!('script' in target && target.script)) menu.item(t('code.references'), () => void findReferences(view), { accelerator: 'Shift+F12' })
   const name = docsNameAt(state, kind === 'java' ? 'java' : language)
   if (name) {
     menu.item(t('editorMenu.lookUp', { name: shortName(name) }), command('docs-lookup'))
