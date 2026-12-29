@@ -9,6 +9,12 @@ import { isTextNote } from '../../../shared/drawing'
  * the note.
  */
 
+export interface PdfSource {
+  path: string
+  /** One-based page that supplied the pixels, which can differ from the toolbar's page. */
+  page: number
+}
+
 /** Where the picture comes from. */
 export type OcrSource =
   | { kind: 'screenshot' }
@@ -16,7 +22,7 @@ export type OcrSource =
   /** The dialog opens empty, for a picture to be pasted, dropped or chosen. */
   | { kind: 'empty' }
   /** A picture already had, with its MIME type when known, as an SVG's. */
-  | { kind: 'picture'; data: Uint8Array; type?: string; mode?: OcrMode }
+  | { kind: 'picture'; data: Uint8Array; type?: string; mode?: OcrMode; pdf?: PdfSource }
 
 export interface OcrRequest {
   source: OcrSource

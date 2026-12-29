@@ -83,3 +83,11 @@ This paragraph should be on a new page.
 > Open [[Word sample]] and temporarily change the picture path on line 5 to `missing.png`. Choose File > Export Word document (.docx)… and select the missing picture on line 5. Check where the cursor lands. Change the picture path to `homework-photo.jpg`, then reopen the dialog to check that the image notice is gone. After exporting, click the matrix in Word and change the top left entry from 1 to 2.
 > > [!tip]- What can you edit?
 > > Compare the matrix on line 7 with the LaTeX retained on line 11. With step checking enabled, find the error on line 9. In [[Export sample]], add `Another approach^[Interview notes, p. 2.]`. Export and try editing a footnote and a fraction.
+
+## Optional · Compare two pages
+
+> [!exercise] Read a whole page %%event pdf-read-page%% %%optional%%
+> Open [[Water temperature.pdf]]. Try selecting text on each page. Page 1 has selectable text and page 2 is a scan. On the second page choose **Read whole page**. Check the two temperatures against the enlarged image. Try the same command on page 1.
+>
+> > [!tip]- Check the readings
+> > The second experiment starts at 19.0 °C and ends at 20.5 °C. Text only needs RapidOCR. Use the install command in the recognizer if it is missing.
