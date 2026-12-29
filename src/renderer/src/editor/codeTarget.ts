@@ -4,7 +4,7 @@ import type { EditorView } from '@codemirror/view'
 import { isolateHistory } from '@codemirror/commands'
 import { embeddedCodeItems, type CodeContext } from '../../../shared/codeMenu'
 import type { MenuContext } from '../../../shared/languageMenu'
-import type { RunLanguage } from '../../../shared/run'
+import { isJShellScript, type RunLanguage } from '../../../shared/run'
 import { editingStyle, isReadingMode, type EditingMode } from '../../../shared/settings'
 import { parentDir } from '../../../shared/paths'
 import { javaSnippet, javaSnippetPath, unwrapJava } from '../../../shared/javaSnippet'
@@ -228,6 +228,7 @@ export function followMenu(path: string | null, tab: string | null, mode: Editin
     pending = false
     if (disposed) return
     const context: MenuContext = { language, mode: language === 'markdown' || language === 'notebook' ? mode : null }
+    if (language === 'java' && path) context.jshellScript = isJShellScript(path)
     if (tab && (language === 'markdown' || language === 'notebook')) {
       const doc = documentInPanel(tab)
       const view = doc?.view?.()

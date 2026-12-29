@@ -1861,6 +1861,7 @@ function asMenuContext(value: unknown): MenuContext {
     language: MENU_LANGUAGES.find((language) => language === input.language) ?? null,
     mode: EDITING_MODES.find((mode) => mode === input.mode) ?? null,
     nativeNotebook: input.language === 'notebook' && (input.nativeNotebook === 'c' || input.nativeNotebook === 'cpp') ? input.nativeNotebook : undefined,
+    jshellScript: input.language === 'java' && input.jshellScript === true,
     javaNotebook: input.language === 'notebook' && input.javaNotebook === true,
     onRunnableFence: input.language === 'markdown' && input.onRunnableFence === true,
     unknownKernel: input.language === 'notebook' && input.unknownKernel === true,
@@ -2219,7 +2220,7 @@ function buildMenu(front = frontWindow()): Menu {
         { role: 'paste', label: t('menu.paste') },
         { role: 'selectAll', label: t('menu.selectAll') },
         { type: 'separator' },
-        ...(!notebook && !note || canFormat ? [{
+        ...(!notebook && !note && !context.jshellScript || canFormat ? [{
           id: canFormat ? 'stemma:lang:code:format' : 'stemma:format-code',
           label: t(canFormat ? formatLabel : 'menu.formatCode'),
           enabled: !canFormat || context.code?.formatter === 'ready',
@@ -2407,11 +2408,11 @@ function buildMenu(front = frontWindow()): Menu {
       submenu: [
         ...(!canRun ? [] : [{
           id: 'stemma:' + (notebook ? 'lang:nb:run' : note ? 'lang:code:run' : 'run'),
-          label: t(notebook && context.cell === 'markdown' ? 'codeMenu.render' : runLabels(context.language).run),
+          label: t(context.jshellScript ? 'java.script' : notebook && context.cell === 'markdown' ? 'codeMenu.render' : runLabels(context.language).run),
           accelerator: keys('run'),
           click: () => sendMenuCommand('run')
         }]),
-        ...(!canRun || notebook ? [] : [{
+        ...(!canRun || notebook || context.jshellScript ? [] : [{
           id: 'stemma:' + (note ? 'lang:code:check' : 'check'),
           label: t(runLabels(context.language).check),
           accelerator: keys('check'),

@@ -78,3 +78,5 @@ In [[BinarySearch.ipynb]], select Java (JShell) and look for the previous kernel
 ## First run
 
 Expand **Notebooks** on the welcome page to check the tools. If [[energy.ipynb]] needs packages, choose **Choose Python** to switch interpreters, or check the path, copy the command and install them yourself. Choose **Check Again**, then run the cells when ready. Old output stays until execution begins.
+
+In [[Steps.ipynb]], change the last cell to `System.out.println(twice(value));`. Export Script, open `Steps.jsh` and press F5. Expect 42. Each run starts from scratch.

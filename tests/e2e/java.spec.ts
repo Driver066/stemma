@@ -173,3 +173,36 @@ test('runs a packaged assignment with input and jumps to the other source file',
   await expect(status()).toHaveAttribute('data-state', 'failed', { timeout: 30000 })
   await expect(output().locator('.output-link').filter({ hasText: 'Helper.java:2' }).first()).toBeVisible()
 })
+
+test('switching between Java and exported scripts updates the Java, Run and Edit menus', async () => {
+  await fs.writeFile(path.join(workspace, 'Demo.java'), 'class Demo {}')
+  await fs.writeFile(path.join(workspace, 'Steps.jsh'), 'int x = 1;')
+  const menus = () => app.evaluate(({ Menu }) => {
+    const items = Menu.getApplicationMenu()?.items ?? []
+    const has = (title: string, label: string) => !!items.find((i) => i.label === title)?.submenu?.items.some((i) => i.label === label)
+    return [
+      has('Java', 'Compile Only'), has('Run', 'Compile Only'), has('Edit', 'Format Code'),
+      has('Java', 'Run Script in JShell'), has('Run', 'Run Script in JShell')
+    ]
+  })
+  for (const file of ['Demo.java', 'Steps.jsh', 'Demo.java']) {
+    await treeItem(file).click()
+    const script = file.endsWith('.jsh')
+    await expect.poll(menus).toEqual([!script, !script, !script, script, script])
+  }
+})
+
+test('F5 runs exported .jsh files in JShell without javac', async () => {
+  test.skip(!installed('jshell'), 'Requires JShell')
+  test.setTimeout(60000)
+  const script = 'My steps.jsh'
+  await fs.writeFile(path.join(workspace, script), 'int width = 6;\nSystem.out.println(width * 7);\n')
+  await treeItem(script).click()
+  await expect(page.locator('.check-button')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Run Script in JShell' })).toBeVisible()
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'run'))
+  await expect(output().locator('.output-body')).toContainText(/^42$/m, { timeout: 30000 })
+  await expect(status()).toHaveAttribute('data-state', 'ok', { timeout: 15000 })
+  await expect(output()).not.toContainText('javac')
+  await expect(output()).toContainText('jshell')
+})
