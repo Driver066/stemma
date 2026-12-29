@@ -1,6 +1,6 @@
-import { history, isolateHistory } from '@codemirror/commands'
+import { history, isolateHistory, redoDepth, undoDepth } from '@codemirror/commands'
 import { EditorState, StateEffect } from '@codemirror/state'
-import type { Transaction } from '@codemirror/state'
+import type { Transaction, TransactionSpec } from '@codemirror/state'
 
 /**
  * Keep recent selections and undo stacks, never editor views, language
@@ -20,8 +20,19 @@ export class MarkdownHistory {
 
   save(id: string, state: EditorState): void {
     this.forget(id)
-    if (this.saved.size >= 48) this.forget(this.saved.keys().next().value!)
+    // Source views mount every Markdown cell. Untouched cells must not push
+    // an edited cell out of the cache when switching to reading view.
+    if (!state.selection.main.from && !state.selection.main.to && state.selection.ranges.length === 1 &&
+        !undoDepth(state) && !redoDepth(state)) return
     this.saved.set(id, state.update({ effects: StateEffect.reconfigure.of([history(), EditorState.allowMultipleSelections.of(true)]) }).state)
+  }
+
+  /** A replacement in the preview has the same undo boundary as a mounted editor. */
+  replace(id: string, source: string, spec: TransactionSpec): Transaction {
+    const state = this.get(id, source) ?? EditorState.create({ doc: source, extensions: history() })
+    const change = state.update(spec)
+    this.save(id, change.state)
+    return change
   }
 
   /** Ticking a task in a rendered cell participates in that cell's text undo. */

@@ -14,6 +14,8 @@ export interface NotebookDetail {
   language: import('../../shared/run').RunLanguage
   /** Typing in a cell, or moving between cells with single keys, as in Jupyter. */
   mode: 'edit' | 'command'
+  /** Presentation of the whole tab, independent of Jupyter's keyboard mode. */
+  notebookMode: import('../../shared/settings').EditingMode
   /** The selected cell, counted from 1, and how many there are; 0 when there are none. */
   cell: number
   cells: number

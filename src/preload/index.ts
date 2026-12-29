@@ -258,6 +258,7 @@ const api: StemmaApi = {
     showDefinition: () => ipcRenderer.invoke(IPC.dictionaryShowDefinition)
   },
   code: {
+    formatterAvailable: (language) => ipcRenderer.invoke(IPC.formatterAvailable, language),
     format: (language, text, file) => ipcRenderer.invoke(IPC.codeFormat, language, text, file),
     texdoc: (name) => ipcRenderer.invoke(IPC.codeTexdoc, name)
   },

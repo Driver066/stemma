@@ -130,7 +130,8 @@ test('runs cells in a kernel and saves their outputs as Jupyter does', async () 
   await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6')
   await expect(cell('calc').locator('.nb-output[data-type="execute_result"]')).toHaveText('19.6')
   await expect(page.locator('.nb-cell')).toHaveCount(4)
-  await page.keyboard.type('import math\nmath.sqrt(-1)')
+  // Insert the sample together so Enter cannot accept a completion for "math".
+  await page.keyboard.insertText('import math\nmath.sqrt(-1)')
   await page.keyboard.press(`${modifier}+Enter`)
   await expect(cellAt(3).locator('.nb-error')).toContainText('ValueError: math domain error')
 
@@ -307,8 +308,8 @@ test('edits cells with the keys of Jupyter', async () => {
   // Going on from the last cell adds a code cell to type in.
   await expect(page.locator('.nb-cell')).toHaveCount(5)
   await expect(cellAt(4).locator('.cm-content')).toBeFocused()
-  // D D deletes a cell, Z brings it back.
-  await cellAt(3).click()
+  // Select by the gutter (a click in the text edits it). D D deletes a cell, Z brings it back.
+  await cellAt(3).locator('.nb-gutter').click()
   await page.keyboard.press('d')
   await page.keyboard.press('d')
   await expect(page.locator('.nb-cell')).toHaveCount(4)

@@ -41,6 +41,14 @@ $2 \cdot 3 + 4 =$
 print("run from the right-click menu")
 ```
 
+> [!exercise] Comment out just one line %%re /^#\s*print\(6 \* 7\)\r?$/m%% %%re /^print\(42\)\r?$/m%%
+> Right-click the first line of code below and choose **Toggle Comment**. Only the first line should start with `#`. Compare the menu with the one you get by right-clicking the paragraph above the block.
+
+```python
+print(6 * 7)
+print(42)
+```
+
 ## In code files
 
 > [!exercise] Look up documentation %%did docs-lookup in menu_demo.py%%

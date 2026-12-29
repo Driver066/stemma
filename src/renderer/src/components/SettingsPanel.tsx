@@ -565,6 +565,19 @@ function EditorSettings() {
         </div>
       </Group>
 
+      <Group title={t('settings.notebookMode')} hint={t('settings.notebookMode.hint')} plain>
+        <select
+          className="settings-select"
+          aria-label={t('settings.notebookMode')}
+          value={settings.notebookMode}
+          onChange={(event) => void updateSettings({ notebookMode: event.target.value as typeof settings.notebookMode })}
+        >
+          {EDITING_MODES.map((mode) => (
+            <option key={mode} value={mode}>{t(`mode.${mode}`)}</option>
+          ))}
+        </select>
+      </Group>
+
       <Group title={t('settings.group.notes')}>
         <Setting label={t('settings.inlineTitle')} hint={t('settings.inlineTitle.hint')}>
           <Switch

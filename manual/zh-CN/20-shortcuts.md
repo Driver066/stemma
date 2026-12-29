@@ -42,7 +42,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Cmd+/ | 注释或取消注释，用于代码和 LaTeX |
 | Cmd+Opt+F | [专注模式](02-editing.md#专注模式)：开或关，其余文字变暗 |
 | Cmd+Opt+Shift+F | 切换专注范围：行、块、节 |
-| Opt+Shift+F | [格式化](11-running-code.md#格式化代码) Python、Java、C 或 C++ 文件，或笔记里光标所在的代码块 |
+| Opt+Shift+F | [格式化](11-running-code.md#格式化代码) Python、Java、C 或 C++ 文件、笔记里光标所在的代码块或 Notebook 当前代码格 |
 | Opt+拖动 | [选一列](02-editing.md#多光标和列选择)：每行一个光标，改矩阵的一列很方便 |
 | Cmd+Opt+Up / Cmd+Opt+Down | 在上一行 / 下一行加光标 |
 | Ctrl+Cmd+D（Windows 和 Linux：Alt+Shift+D） | [查词典](02-editing.md#查词典和同义词)：macOS 打开系统词典，其他系统显示 WordNet 释义卡片 |
@@ -98,7 +98,8 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | --- | --- |
 | Enter | 在命令模式下进入编辑 |
 | Cmd+B / Cmd+I | 在 Markdown 格中加粗或设为斜体 |
-| Cmd+F | 在正在编辑的 Markdown 格中查找 |
+| Cmd+F | [查找](12-notebooks.md#在-notebook-中查找)当前格，可以改为整本查找，也可以包含输出 |
+| 查找框内按 Enter / Shift+Enter | 下一处 / 上一处，不运行单元格 |
 | Cmd+V | 在 Markdown 格里粘贴截图，图片随格保存 |
 | Tab / Shift+Tab | 在实时预览的表格中到下一格或上一格 |
 | Shift+Enter | 运行并跳到下一格 |

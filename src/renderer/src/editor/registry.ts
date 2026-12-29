@@ -7,6 +7,17 @@ import type { RunAction, RunRequest } from '../../../shared/run'
 import type { ChangeListener } from './docSync'
 import type { DocumentSaver, SaveState } from './saver'
 
+/** The selected cell as it exists now. Keep the target tied to its tab and id, including async operations. */
+export interface NotebookMenuTarget {
+  language: import('../../../shared/run').RunLanguage | null
+  cell?: import('../../../shared/notebook').NotebookCell
+  index: number
+  editing: boolean
+  readOnly: boolean
+  precedingCode(): string
+  insert(code: string): void
+}
+
 /** A document that is open in an editor tab. */
 export interface OpenDocument {
   /** Workspace-relative path. It changes when the file is renamed or moved. */
@@ -54,6 +65,8 @@ export interface OpenDocument {
   mirror?(changes: ChangeSet, before: Text, after: Text): void
   /** The tab it is in, for the editor of a tab. */
   panelId?: string
+  active?(): boolean
+  notebookMenu?(id?: string): NotebookMenuTarget
   /** The text editor, or the notebook's selected cell when it has an editor. */
   view?(): EditorView | undefined
   /** Earlier code cells in document order, excluding prose and later cells. */
