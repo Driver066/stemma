@@ -43,6 +43,12 @@ Select the compiler for your language in Settings > Run. Source files work witho
 > > [!tip]- Have clangd installed?
 > > Find `std::sqrt(var)` in [[stats.cpp]]. Hover over `sqrt` and then `var` to see the signature, type and definition. Open Details to find the initial value.
 
+## Optional · Compare two versions of a C++ function
+
+Explore without a progress check. Open [[Score.cpp]]. Beside Run, create two build profiles. In **Double**, select only [[double.cpp]]. In **Plus**, select only [[plus.cpp]].
+
+Try F5 and Samples with each profile. Which version passes the sample that expects 42? Switch back to Double and check the profile name on the result that printed 22.
+
 ## Optional · Use C or C++ in the interactive console
 
 Explore without a progress check. For the interactive console, install Jupyter Console and the matching C or C++ kernel in the same environment.
