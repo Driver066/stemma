@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { COLOR_THEMES } from '../../src/shared/colorThemes'
-import { app, editor, page, showPanel, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseSettingsCategory, editor, page, showPanel, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 /** Color themes, note colors chosen one by one, and fonts. */
 
@@ -12,7 +12,7 @@ async function openAppearance(): Promise<void> {
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', 'settings')
   })
-  await page.getByRole('tab', { name: 'Appearance', exact: true }).click()
+  await chooseSettingsCategory('Appearance')
 }
 
 const variable = (name: string) =>

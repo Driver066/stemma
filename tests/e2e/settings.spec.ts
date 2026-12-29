@@ -102,6 +102,11 @@ test('reflows settings in the width left by the file sidebar', async () => {
   const resize = async (width: number) => {
     await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setContentSize(w, 620), width)
     await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width)
+    // Dockview resizes its panel after the window. Scrolling before that can
+    // leave Fonts several screens away once the rows have reflowed.
+    await expect.poll(() => panel.evaluate((el) =>
+      Math.abs(el.getBoundingClientRect().right - window.innerWidth)
+    )).toBeLessThanOrEqual(1)
   }
 
   await resize(820)
@@ -114,7 +119,7 @@ test('reflows settings in the width left by the file sidebar', async () => {
     await expect(font).toBeVisible()
     for (const width of [720, 820, 960]) {
       await resize(width)
-      await font.evaluate((select) => select.scrollIntoView({ block: 'center' }))
+      await font.scrollIntoViewIfNeeded()
       await expect.poll(() => content.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0)
       const label = panel.locator('.settings-row', { has: font }).locator('.settings-label')
       expect((await label.boundingBox())!.width).toBeGreaterThan(140)
