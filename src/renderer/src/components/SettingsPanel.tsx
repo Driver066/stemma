@@ -121,11 +121,21 @@ export function SettingsPanel() {
     const box = content.current
     if (!box) return
     let top = searchKey ? 0 : positions.current.get(category) ?? 0
-    box.scrollTop = top
+    // A freshly mounted page can be shorter until e.g. the environment
+    // report arrives. Keep the requested offset through any clamped scroll
+    // events, but stop retrying as soon as the user scrolls elsewhere.
+    let clamped: number | undefined
+    const restore = (): void => {
+      box.scrollTop = top
+      clamped = box.scrollTop < top ? box.scrollTop : undefined
+    }
+    restore()
     let hidden = box.clientHeight === 0
     const remember = (): void => {
       // Dockview detaches background tabs, resetting their scroll to zero.
       if (!box.isConnected || !box.clientHeight) return
+      if (box.scrollTop === clamped) return
+      clamped = undefined
       top = box.scrollTop
       if (!searchKey) positions.current.set(category, top)
     }
@@ -134,11 +144,13 @@ export function SettingsPanel() {
         hidden = true
         return
       }
-      if (hidden && box.scrollTop === 0) box.scrollTop = top
+      if ((hidden && box.scrollTop === 0) || box.scrollTop === clamped) restore()
       hidden = false
     })
     box.addEventListener('scroll', remember)
     observer.observe(box)
+    const page = box.querySelector('.settings-page')
+    if (page) observer.observe(page)
     return () => {
       observer.disconnect()
       box.removeEventListener('scroll', remember)

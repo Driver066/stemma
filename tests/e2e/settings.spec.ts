@@ -35,6 +35,27 @@ test('keeps the scroll position when switching away from the Settings tab and ba
   }
 })
 
+test('restores the bottom of General after the environment report arrives', async () => {
+  await openSettings()
+  const content = page.locator('.settings-scroll')
+  const general = page.getByRole('tab', { name: 'General', exact: true })
+  await general.click()
+  await expect(content.locator('.env-check-row').first()).toBeVisible({ timeout: 20000 })
+  const top = await content.evaluate((box) => {
+    box.scrollTop = box.scrollHeight
+    return box.scrollTop
+  })
+  await page.getByRole('tab', { name: 'Editor', exact: true }).click()
+
+  // Keep the initial empty state long enough for the browser's scroll event.
+  const delay = await page.addStyleTag({ content: '.env-check-row { display: none !important }' })
+  await general.click()
+  await expect(content.locator('.env-check[aria-busy="false"]')).toBeVisible({ timeout: 20000 })
+  await expect.poll(() => content.evaluate((box) => box.scrollTop)).toBeLessThan(top)
+  await delay.evaluate((el) => el.remove())
+  await expect.poll(() => content.evaluate((box, y) => Math.abs(box.scrollTop - y), top)).toBeLessThanOrEqual(1)
+})
+
 test('jumps to a group and keeps separate positions for pages and search results', async () => {
   await openSettings()
   const content = page.locator('.settings-scroll')
