@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { functionPreview, matchesFunction, parseDoc } from '../../src/shared/docstrings'
-import { cFunctions, changesFunctions, functionSourceOf, functionsOf, pythonFunctions } from '../../src/shared/functions'
+import { doxygenStub, cFunctions, changesFunctions, functionSourceOf, functionsOf, pythonFunctions } from '../../src/shared/functions'
 import { emptyNotebook, newCell, serializeNotebook } from '../../src/shared/notebook'
 
 describe('Python functions', () => {
@@ -288,4 +288,26 @@ describe('functionPreview', () => {
     const preview = functionPreview(doc, ['result', '面积', '(m²)', '>>>'])
     expect(preview).toBe('🎯' + 'a'.repeat(23) + '面积 (m²)' + 'b'.repeat(32) + ' … ' + 'b'.repeat(24) + 'Result. … >>> measure()')
   })
+})
+
+it('inserts Doxygen once for templates, pointers and simple methods', () => {
+  const code = '  template <class T>\n  T twice(const T& x, int n = 2) { return n*x; }'
+  const stub = doxygenStub(code, code.indexOf('twice'))!
+  expect(stub.insert).toContain('  * @brief ')
+  expect(stub.insert).toContain('@tparam T')
+  expect(stub.insert).toContain('@param x')
+  expect(stub.insert).toContain('@param n')
+  expect(stub.insert).toContain('@return')
+  const written = stub.insert + code
+  expect(doxygenStub(written, written.indexOf('twice'))).toBeNull()
+  const simple = doxygenStub('void show(int *value) {}', 6)!
+  expect(simple.insert).toContain('@param value')
+  expect(simple.insert).not.toContain('@return')
+})
+
+it('documents named non-type template parameters and array references', () => {
+  const code = 'template <class T, int N, int M = 2>\nT sum(const T (&values)[N]) { return values[0]; }'
+  const stub = doxygenStub(code, code.indexOf('sum'))!
+  expect(stub.insert.match(/@tparam \w+/g)).toEqual(['@tparam T', '@tparam N', '@tparam M'])
+  expect(stub.insert.match(/@param \w+/g)).toEqual(['@param values'])
 })

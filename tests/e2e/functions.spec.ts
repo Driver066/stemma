@@ -259,3 +259,15 @@ test('highlights the matching text in function results, including hits beyond th
   await expect(circle.locator('mark')).toHaveCount(0)
   await expect(summary).toHaveText('圆的面积。')
 })
+
+test('inserts a Doxygen comment into C++ as one undoable edit', async () => {
+  await write('score.cpp', 'int score(int value) { return 2 * value; }')
+  await treeItem('score.cpp').click()
+  const content = editor('score.cpp').locator('.cm-content')
+  await chooseFromNextMenu('Insert Doxygen Comment')
+  await content.locator('.cm-line').first().click({ button: 'right', position: { x: 42, y: 7 } })
+  await expect(content).toContainText('@param value')
+  await expect(content).toContainText('@return')
+  await page.keyboard.press(modifier + '+z')
+  await expect(content).not.toContainText('@brief')
+})
