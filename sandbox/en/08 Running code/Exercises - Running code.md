@@ -137,6 +137,11 @@ After editing the program, rerun the failed cases and then run all three origina
 
 Explore without a progress check. Run `python3 -c "import sys; print(sys.executable)"` in the terminal (`python` on Windows). Compare the path with the interpreter in **Settings > Run**. If you have two Python environments, note your original setting, choose the other environment and open a new terminal. Run the command in both terminals. Which one changed? Restore your original setting when you finish. The sandbox shares this setting with your own folders.
 
+> [!tip]- Same interpreter, same assignment folder?
+> Create a `.py` file in each of two subfolders. Write `import os; print(os.getcwd())` in both. Use **Python > Send Selection or Line to Python** in each file and compare the printed folders.
+>
+> Return to the first script. Choose **Send Selection or Line to Another Python Prompt…** and select the second folder. Send the line once more with the original command. Which run used the second folder?
+
 ## Optional · Complete Python names and jump to definitions
 
 > [!exercise] Complete a name of a module %%file greet.py re /math\.sqrt\(/%% %%optional%%

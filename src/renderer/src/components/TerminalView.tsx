@@ -8,13 +8,14 @@ import type { TerminalTab } from '../terminal/terminals'
 function tabName(tab: TerminalTab): string {
   if (!tab.repl) return tab.title
   const path = tab.repl.pythonPath
-  if (!path) return 'Python'
+  const label = tab.repl.folder ? 'Python · ' + tab.repl.folder : 'Python'
+  if (!path) return label
   const parts = path.split(/[\\/]/)
   const folder = parts.at(-3)
   const name = folder && /^(bin|Scripts)$/i.test(parts.at(-2) ?? '') && !/^(usr|local)$/i.test(folder)
     ? folder
     : parts.at(-1)
-  return `Python · ${name}`
+  return label + ' · ' + name
 }
 
 /** The terminals as tabs in the panel's header, with a button for a new one. */
@@ -28,7 +29,7 @@ export function TerminalTabs() {
           <button
             type="button"
             role="tab"
-            title={tab.repl ? tab.repl.pythonPath || t('langMenu.python.auto') : undefined}
+            title={tab.repl ? [tab.repl.folder, tab.repl.pythonPath || t('langMenu.python.auto')].filter(Boolean).join(' — ') : undefined}
             aria-selected={tab.id === active}
             onClick={() => selectTerminal(tab.id)}
           >
@@ -77,7 +78,9 @@ export function TerminalView() {
       observer.disconnect()
       tab.element.remove()
     }
-  }, [tab])
+    // Exit updates the tab record. The same xterm is still mounted and
+    // must not take focus back from a user already editing the next line.
+  }, [tab?.terminal])
 
   return (
     <div className="terminal-view" ref={host}>

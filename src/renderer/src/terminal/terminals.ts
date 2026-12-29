@@ -1,4 +1,4 @@
-import type { TerminalMode } from '../../../shared/terminal'
+import type { PythonPrompt, TerminalMode } from '../../../shared/terminal'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import type { ITheme } from '@xterm/xterm'
@@ -21,7 +21,7 @@ export interface TerminalTab {
   id: number
   title: string
   /** For prompts opened by Stemma. An empty pythonPath means automatic selection. */
-  repl?: { root: string; pythonPath: string }
+  repl?: PythonPrompt
   /** The shell's exit code once it has ended. */
   exitCode: number | null
   terminal: Terminal
@@ -146,9 +146,8 @@ function clipboardKeys(terminal: Terminal) {
  * Starts a new terminal in the open folder, or in its folder `cwd`, and
  * shows it. Resolves to its id, or null if it could not start.
  */
-export async function newTerminal(cwd?: string, prompt?: TerminalTab['repl'] | TerminalMode): Promise<number | null> {
-  const mode = prompt === 'jshell' || (prompt && 'kernel' in prompt) ? prompt : undefined
-  const repl = prompt && prompt !== 'jshell' && 'pythonPath' in prompt ? prompt : undefined
+export async function newTerminal(cwd?: string, mode?: TerminalMode): Promise<number | null> {
+  const repl = mode && mode !== 'jshell' && 'pythonPath' in mode ? mode : undefined
   showPanel('terminal')
   const style = getComputedStyle(document.documentElement)
   const terminal = new Terminal({
