@@ -343,7 +343,9 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
           return id
         }
         // A new tab in the old one's place: the old file's editor closes, saving what is left.
-        moveMode(old.id, id)
+        // Keep an override when navigating within one kind of document.
+        // Notebook and note tabs have independent defaults and read-only rules.
+        if ((old.api.component === 'notebook') === (component === 'notebook')) moveMode(old.id, id)
         navigationHistory.moveTab(old.id, id)
         api.addPanel({ ...panel, position: { referenceGroup: old.group, index: old.group.panels.indexOf(old) } })
         old.api.close()

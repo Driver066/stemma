@@ -292,9 +292,14 @@ export function renderNote(text: string, context: RenderContext): string {
     const at = shown++
     return display[at] === content && prepared[at] !== undefined ? prepared[at] : resolveReferences(content, labels())
   }
-  md.renderer.rules.math_inline = (tokens, index) => tex(resolveReferences(tokens[index].content, labels()), false)
-  md.renderer.rules.math_display = (tokens, index) => tex(numbered(tokens[index].content), true)
-  md.renderer.rules.math_block = (tokens, index) => `<div class="math-block">${tex(numbered(tokens[index].content), true)}</div>\n`
+  // Preserve the written TeX, before reference substitution and automatic numbering, for Copy LaTeX.
+  const formula = (source: string, display: boolean): string => {
+    const html = tex(display ? numbered(source) : resolveReferences(source, labels()), display)
+    return context.interactiveCell ? `<span data-cell-latex="${escape(source)}">${html}</span>` : html
+  }
+  md.renderer.rules.math_inline = (tokens, index) => formula(tokens[index].content, false)
+  md.renderer.rules.math_display = (tokens, index) => formula(tokens[index].content, true)
+  md.renderer.rules.math_block = (tokens, index) => `<div class="math-block">${formula(tokens[index].content, true)}</div>\n`
   md.renderer.rules.eq_ref = (tokens, index) => {
     const { kind, name } = tokens[index].meta as { kind: string; name: string }
     const shownText = referenceText(kind, name, labels())

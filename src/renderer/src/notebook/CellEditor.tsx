@@ -7,14 +7,16 @@ import type { Extension } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, placeholder } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
 import { editMarker } from '../navigation/editMarker'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import type { RunLanguage } from '../../../shared/run'
 import { editorKeymap } from '../editor/editorKeymap'
 import type { CellType } from '../../../shared/notebook'
-import { editingStyle, type EditingStyle, type FocusUnit } from '../../../shared/settings'
+import { readingMode } from '../editor/reading'
+import { editingStyle, isReadingMode, type EditingMode, type EditingStyle, type FocusUnit } from '../../../shared/settings'
 import { editorBaseExtensions, notebookMarkdownExtensions } from '../components/EditorPanel'
 import { cellFocus } from '../editor/focus'
+import { menuChanged } from '../editor/codeTarget'
 import { rightClickPlacesCursor } from '../editor/contextMenu'
 import { completion } from '../editor/completion'
 import { shownCompletion } from '../editor/completionRanking'
@@ -49,6 +51,8 @@ export interface CellKeys {
 
 interface Props {
   type: CellType
+  /** The tab's presentation. The shared code scratchpad always stays editable. */
+  mode?: EditingMode
   language?: RunLanguage
   kernelName?: string
   initial: string
@@ -75,7 +79,7 @@ interface Props {
   onCursor?(line: number, column: number, selected: number): void
 }
 
-/** Only Markdown cells get the note's find bar, multiple selections and math-aware brackets. */
+/** Markdown cells share the note’s multiple selections and math-aware brackets. Search belongs to the notebook. */
 function baseExtensions(type: CellType): Extension {
   if (type === 'markdown') return editorBaseExtensions(true)
   return [
@@ -85,22 +89,23 @@ function baseExtensions(type: CellType): Extension {
   ]
 }
 
-async function kindExtensions(type: CellType, language: RunLanguage, code: () => NotebookCode | null, style: EditingStyle): Promise<Extension> {
+async function kindExtensions(type: CellType, language: RunLanguage, code: () => NotebookCode | null, mode: EditingMode): Promise<Extension> {
   const settings = getSettings()
   if (type === 'code') {
-    const mode = language === 'c' ? 'cpp' : language
+    const reading = isReadingMode(mode)
+    const kind = language === 'c' ? 'cpp' : language
     return [
-      await languageSupport(mode),
+      await languageSupport(kind),
       rightClickPlacesCursor,
-      language === 'python' && settings.mathSnippets ? mathSnippets(() => getActiveSnippets().compiled, getSettings, 'python') : [],
-      completion(mode, settings.codeCompletion),
+      !reading && language === 'python' && settings.mathSnippets ? mathSnippets(() => getActiveSnippets().compiled, getSettings, 'python') : [],
+      reading ? [] : completion(kind, settings.codeCompletion),
       settings.languageServices ? notebookCodeIntelligence(code) : [],
       language === 'c' ? notePath.of(() => 'cell.c') : [],
-      spellCheck(mode),
+      reading ? [] : spellCheck(kind),
       editorTheme(false)
     ]
   }
-  if (type === 'markdown') return notebookMarkdownExtensions(await languageSupport('markdown'), style)
+  if (type === 'markdown') return notebookMarkdownExtensions(await languageSupport('markdown'), mode)
   return [EditorView.lineWrapping, editorTheme(true)]
 }
 
@@ -109,7 +114,7 @@ async function kindExtensions(type: CellType, language: RunLanguage, code: () =>
  * and undo history; the notebook reads the text through `onChange`.
  */
 export function CellEditor({
-  type, language = 'python', kernelName, initial, placeholderText, onChange, onFocus, keys, onView, autoFocus,
+  type, mode = 'live', language = 'python', kernelName, initial, placeholderText, onChange, onFocus, keys, onView, autoFocus,
   focusUnit, code, onCursor, path, markdownExtensions, markdownState, onSaveState, pendingSelection
 }: Props) {
   const host = useRef<HTMLDivElement>(null)
@@ -122,10 +127,18 @@ export function CellEditor({
   // The latest handlers, for the editor made once.
   const handlers = useRef({ type, onChange, onFocus, keys, code, onCursor, onSaveState })
   handlers.current = { type, onChange, onFocus, keys, code, onCursor, onSaveState }
-  const { codeCompletion, languageServices, mathSnippets: snippetsOn, typewriterScroll, editingMode, checkSteps, checkUnits, checkChemistry, valueScope } = useSettings()
+  const { codeCompletion, languageServices, mathSnippets: snippetsOn, typewriterScroll, checkSteps, checkUnits, checkChemistry, valueScope } = useSettings()
   const [override, setOverride] = useState<EditingStyle>()
-  const style = type === 'markdown' ? override ?? editingStyle(editingMode) : 'live'
-  const baseConfig = useMemo(() => [baseExtensions(type), placeholder(placeholderText)], [type, placeholderText])
+  const readOnly = isReadingMode(mode)
+  // A local override expires on leaving this cell, even in a persistent source view.
+  useLayoutEffect(() => setOverride(undefined), [mode, autoFocus])
+  const presentation = type === 'markdown'
+    ? readOnly ? mode : override ?? mode
+    : readOnly ? 'read' : 'live'
+  const style = editingStyle(presentation)
+  const baseConfig = useMemo(() => [
+    readOnly ? readingMode : [], baseExtensions(type), readOnly ? [] : placeholder(placeholderText)
+  ], [type, placeholderText, readOnly])
   const cellConfig = useMemo(() => type === 'markdown'
     ? [notePath.of(() => path ?? ''), cellStyle.of({ style, setStyle: setOverride }), markdownExtensions ?? []]
     : [], [type, path, style, markdownExtensions])
@@ -212,7 +225,9 @@ export function CellEditor({
     const view = new EditorView({ parent: host.current!, state })
     viewRef.current = view
     onView(view)
-    if (autoFocus) view.focus()
+    // Switching from reading to source can mount a cell underneath an active find bar.
+    const findBar = host.current?.closest('.notebook-panel')?.querySelector('.nb-find')
+    if (autoFocus && !findBar?.contains(document.activeElement)) view.focus()
     return () => {
       if (handlers.current.type === 'markdown') handlers.current.onSaveState?.(view.state)
       onView(null)
@@ -222,20 +237,24 @@ export function CellEditor({
     // Made once on purpose: see above.
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const view = viewRef.current
     if (!view) return
     if (base.get(view.state) !== baseConfig) view.dispatch({ effects: base.reconfigure(baseConfig) })
-    if (markdown.get(view.state) !== cellConfig) view.dispatch({ effects: markdown.reconfigure(cellConfig) })
+    if (markdown.get(view.state) !== cellConfig) {
+      view.dispatch({ effects: markdown.reconfigure(cellConfig) })
+      menuChanged()
+    }
   }, [baseConfig, cellConfig, base, markdown])
 
   // The language and the keys follow the kind of cell and the settings.
   useEffect(() => {
     let current = true
-    void kindExtensions(type, language, () => handlers.current.code?.() ?? null, style).then((extensions) => {
+    void kindExtensions(type, language, () => handlers.current.code?.() ?? null, presentation).then((extensions) => {
       const view = viewRef.current
       if (!current || !view) return
       view.dispatch({ effects: kind.reconfigure(extensions) })
+      if (view.hasFocus) menuChanged()
       if (type !== 'markdown') return
       refreshCells(view)
       // Open a pressed table cell as soon as the Markdown parser is ready, unless the user has moved on.
@@ -251,7 +270,7 @@ export function CellEditor({
     return () => {
       current = false
     }
-  }, [type, language, kernelName, codeCompletion, languageServices, snippetsOn, style, checkSteps, checkUnits, checkChemistry, valueScope])
+  }, [type, language, kernelName, codeCompletion, languageServices, snippetsOn, presentation, checkSteps, checkUnits, checkChemistry, valueScope])
 
   // Switching cells or focus units leaves the language, selection and undo history intact.
   useEffect(() => {

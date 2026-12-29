@@ -21,7 +21,7 @@ Each exercise says "To do" beside its title; once you have done what it asks, th
 > Run greet.py again, don't answer, and press Shift+F5 to stop it.
 
 > [!exercise] A code block in a note %%did run in Exercises - Running code.md%%
-> Put the cursor in the code block below and press Cmd+Enter (or click the run button at its top right).
+> Click the `print` line. Find **Python** beside **Markdown** and choose **Python > Run Code Block**. Move back to this paragraph. Which menu disappears?
 
 ```python
 for k in range(1, 4):
@@ -29,7 +29,7 @@ for k in range(1, 4):
 ```
 
 > [!exercise] See which interpreter is used %%event settings:run%%
-> Press Cmd+, for the settings and look at the Pythons and C/C++ compilers listed under Run (no need to change them). Check the result under **Python for C/C++ kernels**. Even if no kernel is found, you can still run source files with a compiler. The Python menu of the menu bar can switch interpreters too.
+> Press Cmd+, for the settings and look at the Pythons and C/C++ compilers listed under Run (no need to change them). Check the result under **Python for C/C++ kernels**. Even if no kernel is found, you can still run source files with a compiler. In a standalone `.py` file, the Python menu also lets you switch interpreters.
 
 > [!exercise] Start a C program %%file hello.c has int main(void)%% %%event run:success hello.c%%
 > Click below the comment in [[hello.c]], choose C > Insert Code > Program and press F5. Look for `Hello, world!` in the output.

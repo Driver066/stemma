@@ -42,7 +42,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | Cmd+/ | Comment or uncomment, in code and LaTeX |
 | Cmd+Opt+F | [Focus mode](02-editing.md#focus-mode): on or off, dimming the rest of the text |
 | Cmd+Opt+Shift+F | Next focus unit: line, block, section |
-| Opt+Shift+F | [Format](11-running-code.md#formatting-code) a Python, Java, C or C++ file or the code block at the cursor in a note |
+| Opt+Shift+F | [Format](11-running-code.md#formatting-code) a Python, Java, C or C++ file, the current code block in a note or the current code cell in a notebook |
 | Opt+drag | [Select a column](02-editing.md#several-cursors-and-column-selection): a cursor on each line, as for one column of a matrix |
 | Cmd+Opt+Up / Cmd+Opt+Down | Add a cursor on the line above / below |
 | Ctrl+Cmd+D (Windows and Linux: Alt+Shift+D) | [Look up](02-editing.md#dictionary-and-synonyms): the macOS dictionary on a Mac, a WordNet card elsewhere |
@@ -99,7 +99,8 @@ In a [Markdown cell](12-notebooks.md#editing-markdown-cells), Enter with a modif
 | --- | --- |
 | Enter | Start editing from command mode |
 | Cmd+B / Cmd+I | Apply bold or italics in a Markdown cell |
-| Cmd+F | Find text in the Markdown cell you are editing |
+| Cmd+F | [Find](12-notebooks.md#find-in-a-notebook) in the current cell, with options to search the whole notebook and include outputs |
+| Enter / Shift+Enter in Find | Go to the next / previous match without running a cell |
 | Cmd+V | Paste a screenshot into a Markdown cell and keep it with the cell |
 | Tab / Shift+Tab | Move to the next or previous table cell in Live Preview |
 | Shift+Enter | Run and move to the next cell |

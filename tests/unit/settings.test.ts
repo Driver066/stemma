@@ -17,6 +17,7 @@ describe('normalizeSettings', () => {
   it('keeps valid values', () => {
     const settings = {
       editingMode: 'source-highlight',
+      notebookMode: 'read-source',
       language: 'zh-CN',
       theme: 'dark',
       sidebarIllustration: false,
@@ -190,6 +191,7 @@ describe('normalizeSettings', () => {
     expect(
       normalizeSettings({
         editingMode: 'wysiwyg',
+        notebookMode: 'json',
         language: 'fr',
         fontSize: '18',
         inlineTitle: 'yes',

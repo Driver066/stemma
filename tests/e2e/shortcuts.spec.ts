@@ -113,7 +113,8 @@ test('Search in Files looks only at the text of the files', async () => {
 })
 
 test('the Run menu and the Markdown menu name things as the note does', async () => {
-  await openNote('note.md', 'Some $1+2$ math\n')
+  await openNote('note.md', 'Some $1+2$ math\n\n```python\nprint(42)\n```\n')
+  await editor('note.md').locator('.cm-line', { hasText: 'print(42)' }).click()
   await expect
     .poll(async () => (await menuItems('Run')).slice(0, 2).map((item) => item.label))
     .toEqual(['Run Code Block', 'Check Code Block'])

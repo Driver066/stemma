@@ -2,11 +2,23 @@
 
 ## Try Markdown without a kernel
 
-Open [[sample.ipynb]] and double-click the text in the first cell. Select “Lab results” and press Cmd/Ctrl+B. Click the inline formula and change one digit. Press Esc, then Enter and Cmd/Ctrl+Z. Is the text still bold after the formula returns to its original form? Cmd/Ctrl+F only searches this cell.
+Open [[sample.ipynb]] and click the text in the first cell. Select “Lab results” and press Cmd/Ctrl+B. Click the inline formula and change one digit. Press Esc, then Enter and Cmd/Ctrl+Z. Is the text still bold after the formula returns to its original form?
 
 Under Free fall, work out the distance in the second row. Click the question mark in the table to enter your result, then tick “Checked the distance”. Expand “Check your answer” to see the value and diagram. The equation reference in the next cell takes you back to the first equation. Change gravity only in the cell containing the plot. Which parts change?
 
 In a Markdown cell, type `[[` to choose a note or insert a formula from the library. Try pasting a screenshot, saving and reopening. The picture and the text stay together in the same cell.
+
+## Switch views and find saved output
+
+Open [[Memory.ipynb]]. Choose **Source with Highlighting** at the top right of the tab bar. Look for the `#` before the first heading. Switch to **Reading View** and compare the heading with the code and saved results below it.
+
+Click the cell containing `int *p = NULL;` and press Cmd/Ctrl+F. Look for `printf` in **Current cell**, then switch to **Entire notebook**. Use Enter and Shift+Enter in the box to move between the two calls. Change the query to `42` and turn on **Include outputs**. Which call produced that number? Press Esc, then switch back to **Live Preview**.
+
+## Compare menus
+
+In [[energy.ipynb]], click the first paragraph, then click the `print` line in that Markdown cell. Watch **Python** appear beside **Jupyter** and **Markdown**. Press Cmd/Ctrl+Enter to render the example. It produces no output.
+
+Click the last code cell. Choose **Python > Toggle Comment** and use the right-click menu to undo the comment. Right-click the gutter to see the cell operations. All these steps work without a kernel.
 
 ## Run code
 

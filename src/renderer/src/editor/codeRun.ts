@@ -118,6 +118,21 @@ export function codeBlockAt(state: EditorState, pos: number): CodeBlock | null {
   return codeBlocksIn(state, pos, pos).find((block) => block.from <= pos && pos <= block.to) ?? null
 }
 
+/** The content of one fenced block, excluding markers and selections spanning two regions. */
+export function selectedBlock(state: EditorState, allowFenceCaret = false): CodeBlock | null {
+  if (state.selection.ranges.length !== 1) return null
+  const { from, to } = state.selection.main
+  const block = codeBlockAt(state, from)
+  // Keep the existing keyboard shortcut when the caret is on the fence itself.
+  if (allowFenceCaret && from === to) return block
+  if (!block || block.codeLine > state.doc.lines || from < state.doc.line(block.codeLine).from) return null
+  const end = block.close === null ? block.to : state.doc.lineAt(block.close).from - 1
+  if (to > end) return null
+  const line = state.doc.lineAt(from)
+  if (from < line.to - stripper(block.prefix)(line.text).length) return null
+  return block
+}
+
 /** The code block whose first line of code is line `codeLine`. */
 export function codeBlockStartingAt(state: EditorState, codeLine: number): CodeBlock | null {
   if (codeLine < 2 || codeLine - 1 > state.doc.lines) return null
@@ -284,7 +299,7 @@ function build(view: EditorView, handlers: CodeRunHandlers): DecorationSet {
  */
 export function codeRun(handlers: CodeRunHandlers): Extension {
   const atCursor = (action: RunAction) => (view: EditorView): boolean => {
-    const block = codeBlockAt(view.state, view.state.selection.main.head)
+    const block = selectedBlock(view.state, true)
     if (!block?.language) return false
     handlers.run(block, action)
     return true

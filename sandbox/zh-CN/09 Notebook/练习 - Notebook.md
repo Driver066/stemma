@@ -1,18 +1,26 @@
-每道题标题旁边写着「待做」，照着做完会变成「✓ 完成」。前四题只需要 Markdown。运行 Python 代码需要安装 `ipykernel`，详见「帮助 > 检查运行环境…」。只核对按键或菜单的题目在没有内核时也能完成。快捷键按 Mac 写，Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt。
+每道题标题旁边写着「待做」，照着做完会变成「✓ 完成」。前两节不需要启动内核。运行 Python 代码需要安装 `ipykernel`，详见「帮助 > 检查运行环境…」。只核对按键或菜单的题目在没有内核时也能完成。快捷键按 Mac 写，Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt。
 
 ## 写实验记录（无需内核）
 
 > [!exercise] 加粗并撤销一次修改 %%key undo in 示例.ipynb%% %%file 示例.ipynb has **实验结论**%% %%file 示例.ipynb has + 1 = 0%%
-> 双击 [[示例.ipynb]] 首格的文字，选中「实验结论」按 Cmd+B。点行内公式，把末尾的 0 换成 2。按 Esc 回到命令模式，按 Enter 回到编辑，再按 Cmd+Z 还原 0。按 Cmd+S 保存，确认「实验结论」仍是粗体。
+> 单击 [[示例.ipynb]] 首格的文字，选中「实验结论」按 Cmd+B。点行内公式，把末尾的 0 换成 2。按 Esc 回到命令模式，按 Enter 回到编辑，再按 Cmd+Z 还原 0。按 Cmd+S 保存，确认「实验结论」仍是粗体。
 
 > [!exercise] 填表并核对距离 %%file 示例.ipynb re /\|\s*2\s*\|\s*19\.6\s*\|/%% %%file 示例.ipynb has - [x] 已核对距离%%
 > 在「自由落体」里，算出小球下落 2 秒的距离，点表格里的问号填入数字。按 Esc 离开表格，展开「查看答案」，核对后勾选任务并保存。
 
 > [!exercise] 对照两格公式和曲线 %%key find in 示例.ipynb%% %%file 示例.ipynb has 取 $g = 9.8$%% %%file 示例.ipynb has $g = 1.6$%%
-> 看下一格的引用编号是否对应距离公式。双击曲线上方的文字，按 Cmd+F 查找 `9.8`，按 Esc 关闭查找栏。只把画图这一格的 `g = 9.8` 改为 `g = 1.6`，保存。曲线变陡还是变平？上一格的数值变了吗？
+> 看下一格的引用编号是否对应距离公式。单击曲线上方的文字，按 Cmd+F 查找 `9.8`，把「当前单元格」切到「整个 Notebook」。回到曲线上方的匹配处，按 Esc 关闭查找栏。只把画图这一格的 `g = 9.8` 改为 `g = 1.6`，保存。曲线变陡还是变平？上一格的数值变了吗？
 
 > [!exercise] 保存截图 %%file 示例.ipynb has "attachments"%% %%file 示例.ipynb has attachment:%%
 > 给曲线截个图，复制到剪贴板。在首格另起一行，按 Cmd+V 粘贴，等图片显示后保存。关闭并重新打开，确认图片还在。
+
+## 不运行代码也能试
+
+> [!exercise] 在阅读模式中找到运行结果 %%event mode:source-highlight%% %%event mode:read%% %%key find in Memory.ipynb%% %%event notebook-find-output%%
+> 打开 [[Memory.ipynb]]，在标签栏先选「源码（带高亮）」，再选「阅读模式」。在首格按 Cmd+F 查找 `42`，切到「整个 Notebook」，勾选「包含输出」，跳到保存的结果。程序在 40 上加了多少？按 Esc 关闭查找栏，切回「实时预览」。
+
+> [!exercise] 把示例复制到代码格 %%file 动能.ipynb has ```python%% %%file 动能.ipynb re /"cell_type":\s*"code"(?:(?!"cell_type").)*?"source":\s*\[\s*"print\(0\.5 \* 2 \* 3\*\*2\)/s%%
+> 打开 [[动能.ipynb]]，点首格里的 `print` 行，在 Jupyter 和 Markdown 旁找到 Python 菜单。右键点示例，选「复制为下方代码格」，按 Cmd+S 保存。点进新格，看看还剩哪两个菜单。新格应该没有输出。
 
 ## 运行
 

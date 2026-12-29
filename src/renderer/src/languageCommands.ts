@@ -3,11 +3,13 @@ import { parser as pythonParser } from '@lezer/python'
 import { nativeLanguage } from '../../shared/nativeKernel'
 import { commentChange } from './editor/editorKeymap'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
+import type { EditorView } from '@codemirror/view'
+import { isolateHistory } from '@codemirror/commands'
 import { useSyncExternalStore } from 'react'
 import { COMPILER_STANDARDS, compilerStandard, isNotebookAction, withCompilerStandard } from '../../shared/languageMenu'
 import type { MenuLanguage } from '../../shared/languageMenu'
 import { baseName, parentDir, splitExtension } from '../../shared/paths'
-import { EDITING_MODES } from '../../shared/settings'
+import { EDITING_MODES, editingStyle, isReadingMode } from '../../shared/settings'
 import type { EditingMode } from '../../shared/settings'
 import { TABLE_CHANGES } from '../../shared/tableFormat'
 import type { TableChange } from '../../shared/tableFormat'
@@ -24,9 +26,10 @@ import { codeBlockAt, continuationPrefix } from './editor/codeRun'
 import type { CodeBlock } from './editor/codeRun'
 import { cjkSpacingChange } from './editor/cjkSpacing'
 import { fileKind } from './editor/languages'
-import { setMode } from './editor/modes'
+import { cellStyle, setMode } from './editor/modes'
 import { inTableRow, tableEdit } from './editor/tableCommands'
 import {
+  documentInPanel,
   documentText,
   editDocument,
   editorViewAt,
@@ -488,17 +491,12 @@ export async function formatWith(
   return null
 }
 
-/**
- * Formats the code block of a note that holds the cursor, if it is Python,
- * C++ or C, keeping the quote marks or list indentation its lines have.
- */
-async function formatBlock(path: string): Promise<void> {
-  let block: CodeBlock | null = null
-  editDocument(path, (state) => {
-    block = codeBlockAt(state, state.selection.main.head)
-    return null
-  })
-  const found = block as CodeBlock | null
+/** Keep quote/list prefixes, and apply an asynchronous format to exactly the editor that requested it. */
+export async function formatBlock(path: string, target?: { view: EditorView; block: CodeBlock; current(): boolean }): Promise<void> {
+  const view = target?.view ?? editorViewAt(path)
+  if (!view || view.state.readOnly) return
+  const { doc, selection } = view.state
+  const found = target?.block ?? codeBlockAt(view.state, selection.main.head)
   if (found === null || found.language === null) {
     toasts.publish(t('format.noBlock'))
     return
@@ -508,28 +506,26 @@ async function formatBlock(path: string): Promise<void> {
   const dir = parentDir(path)
   // A name beside the note, so that the formatter finds the settings of its folder.
   const place = `${dir === '' ? '' : `${dir}/`}stemma-code-block.${extension}`
-  const before = documentText(path)
   const unit = language === 'java' ? javaSnippet(found.code.trimEnd()) : null
   const result = await formatWith(language, unit?.text ?? found.code, unit ? javaSnippetPath(path + '.format', found.codeLine, unit.file) : place, false)
-  if (result === null || documentText(path) !== before) return
+  if (!result || !view.dom.isConnected || view.state.readOnly || view.state.doc !== doc ||
+      !view.state.selection.eq(selection) || (target ? !target.current() : view !== editorViewAt(path))) return
   const code = unit?.wrapped ? unwrapJava(result.text) : result.text.replace(/\n+$/, '')
   if (code === null) return
   if (`${code}\n` === found.code) {
     toasts.publish(t('langMenu.format.done', { tool: result.tool }))
     return
   }
-  editDocument(path, (state) => {
-    const fence = state.doc.line(found.fenceLine)
-    const continued = continuationPrefix(found.prefix)
-    const lines = code.split('\n').map((line) => (line === '' ? continued.trimEnd() : continued + line))
-    const lastCode = found.codeLine + found.code.replace(/\n$/, '').split('\n').length - 1
-    const hasCode = found.code !== ''
-    const from = hasCode ? state.doc.line(found.codeLine).from : fence.to
-    const to = hasCode ? state.doc.line(Math.min(lastCode, state.doc.lines)).to : fence.to
-    return {
-      changes: { from, to, insert: (hasCode ? '' : '\n') + lines.join('\n') },
-      userEvent: 'input.format'
-    }
+  const fence = doc.line(found.fenceLine)
+  const continued = continuationPrefix(found.prefix)
+  const lines = code.split('\n').map((line) => (line === '' ? continued.trimEnd() : continued + line))
+  const lastCode = found.codeLine + found.code.replace(/\n$/, '').split('\n').length - 1
+  const hasCode = found.code !== ''
+  const from = hasCode ? doc.line(found.codeLine).from : fence.to
+  const to = hasCode ? doc.line(Math.min(lastCode, doc.lines)).to : fence.to
+  view.dispatch({
+    changes: { from, to, insert: (hasCode ? '' : '\n') + lines.join('\n') },
+    annotations: isolateHistory.of('full'), userEvent: 'input.format'
   })
   toasts.publish(t('langMenu.format.done', { tool: result.tool }))
 }
@@ -718,7 +714,7 @@ async function texdoc(name: string): Promise<void> {
   if (!opened) openUrl(`https://texdoc.org/serve/${encodeURIComponent(name)}/0`)
 }
 
-function openDocs(language: MenuLanguage): void {
+export function openDocs(language: MenuLanguage): void {
   // Python, Java, C and C++ have their documentation offline; Markdown and LaTeX on the web.
   if (language === 'python' || language === 'notebook') return openOffline({ language: 'python' })
   if (language === 'java' || language === 'cpp' || language === 'c') return openOffline({ language })
@@ -793,6 +789,21 @@ async function run(command: string, target: CommandTarget): Promise<void> {
   }
 
   if (path === null || language === null) return
+  if (language === 'notebook' && (action === 'insert' || action === 'table' || action === 'cell-style')) {
+    const document = target.tabId ? documentInPanel(target.tabId) : undefined
+    if (!document || document.path !== path || !document.active?.()) return
+    document.editMarkdownCell?.((state) => {
+      if (action === 'insert' && argument !== 'md.drawing') return applyFormatById(state, argument, 'markdown')
+      if (action === 'table' && (TABLE_CHANGES as readonly string[]).includes(argument)) {
+        if (!inTableRow(state)) notices.publish(t('langMenu.md.table.none'))
+        return tableEdit(state, argument as TableChange)
+      }
+      const mode = EDITING_MODES.find((choice) => choice === argument)
+      if (action === 'cell-style' && mode && !isReadingMode(mode)) state.facet(cellStyle)[0]?.setStyle(editingStyle(mode))
+      return null
+    })
+    return
+  }
   switch (action) {
     case 'nb':
       if (isNotebookAction(argument) && !notebookCommand(argument, target.tabId, path)) {

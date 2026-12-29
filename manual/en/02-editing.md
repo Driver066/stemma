@@ -2,7 +2,7 @@
 
 Notes are `.md` files, written as in Obsidian.
 
-Live Preview also works in [notebook Markdown cells](12-notebooks.md#editing-markdown-cells). Double-click text to edit it and press Esc to return to command mode. Find searches the current cell. Pasted pictures stay in that cell in the `.ipynb` file.
+In a [notebook Markdown cell](12-notebooks.md#editing-markdown-cells), click text to edit it in Live Preview and press Esc for command mode. Pasted pictures stay in that cell in the `.ipynb` file. The [view button](12-notebooks.md#notebook-views) changes the whole notebook.
 
 ## Editing and reading modes
 
@@ -79,7 +79,7 @@ Right-click in the editor and the menu offers what fits the place you clicked: f
 | A line of text | Paragraph turns it into a heading, list, task or quote; Insert adds links, footnotes, tables, callouts, a divider, code and math blocks, templates |
 | Math | Work Out Result, Significant Figures in This Note, Symbolic Math, Plot Math |
 | A table cell | Table: insert, delete and move rows and columns, align them |
-| A code block | Run Code Block; on a name, Look Up |
+| A [supported code block](11-running-code.md#code-blocks-in-notes) | Run or check this block, toggle a comment, look up a name |
 | A wiki link | Open Link |
 | An English word or English selected | Look Up “…” and Synonyms of “…”; Read Aloud From Here, or Read Selection Aloud with a selection (see [Dictionary and synonyms](#dictionary-and-synonyms) and [Reading aloud to proofread](#reading-aloud-to-proofread)) |
 | An English word marked for spelling or grammar | Its suggestions first, then Add "…" to Dictionary or Turn Off Suggestions Like This (see [English spelling and grammar](08-checking.md#english-spelling-and-grammar)) |
@@ -177,7 +177,7 @@ Tables show as a grid in Live Preview, and you edit them right in their cells, a
 
 ## Find and replace
 
-Cmd/Ctrl+F finds in the file in front. The find bar can match case, whole words or a regular expression, and replace. To search many files, see [Organizing notes](16-organizing.md#search); to replace in many files, see [Replace in files](16-organizing.md#replace-in-files).
+Cmd/Ctrl+F finds in the file in front. In [notebooks](12-notebooks.md#find-in-a-notebook) it starts in the current cell and can also search every cell and include outputs. The find bar can match case, whole words or a regular expression, and replace. To search many files, see [Organizing notes](16-organizing.md#search); to replace in many files, see [Replace in files](16-organizing.md#replace-in-files).
 
 ## Spaces between Chinese and English
 

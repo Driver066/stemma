@@ -139,8 +139,9 @@ export function ModeButton({ activePanel }: IDockviewHeaderActionsProps) {
   }, [activePanel])
 
   const tabId = activePanel?.id ?? ''
-  const mode = useMode(tabId)
   const path = (activePanel?.params as { path?: unknown } | undefined)?.path
+  const notebook = typeof path === 'string' && /\.ipynb$/i.test(path)
+  const mode = useMode(tabId, notebook)
   if (!activePanel || typeof path !== 'string') return null
   const note = fileKind(path) === 'markdown'
   if (isTexFile(path)) {
@@ -150,7 +151,7 @@ export function ModeButton({ activePanel }: IDockviewHeaderActionsProps) {
       </div>
     )
   }
-  if (!note) {
+  if (!note && !notebook) {
     return runLanguageOfFile(path) ? (
       <div className="tab-bar-actions">
         <RunButtons path={path} />
@@ -186,6 +187,10 @@ export function ModeButton({ activePanel }: IDockviewHeaderActionsProps) {
         title={label}
         aria-label={label}
         aria-haspopup="menu"
+        onMouseDown={(event) => {
+          // A notebook may have an active search field or a selection in a cell.
+          if (notebook) event.preventDefault()
+        }}
         onClick={() => void choose()}
       >
         {preview ? (

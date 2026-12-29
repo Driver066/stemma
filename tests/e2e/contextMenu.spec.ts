@@ -58,6 +58,160 @@ async function rightClick(target: Locator, choose: string[] = [], position?: { x
 
 const labels = (menu: Shown[]): string[] => menu.map((item) => item.label)
 
+/** Languages appear beside the document menu, in nesting order. */
+const languages = () => app.evaluate(({ Menu }) => (Menu.getApplicationMenu()?.items ?? [])
+  .filter((item) => ['Markdown', 'Jupyter', 'Python', 'Java', 'C++', 'C'].includes(item.label))
+  .map((item) => item.label))
+
+async function chooseLanguage(...labels: string[]): Promise<void> {
+  await app.evaluate(({ Menu }, labels) => {
+    let list = Menu.getApplicationMenu()?.items ?? []
+    for (const [index, label] of labels.entries()) {
+      const item = list.find((entry) => entry.label === label)
+      if (!item || !item.enabled) throw new Error('Missing or disabled: ' + label)
+      if (index === labels.length - 1) item.click()
+      else list = item.submenu?.items ?? []
+    }
+  }, labels)
+}
+
+const example = ['Details', '', '```py', 'print(42)', '```', '', 'End'].join('\n')
+const notebookFixture = (language = 'python') => JSON.stringify({
+  cells: [
+    { cell_type: 'markdown', id: 'prose', metadata: {}, source: [example] },
+    { cell_type: 'code', execution_count: null, id: 'first', metadata: {}, outputs: [], source: ['answer=42'] },
+    { cell_type: 'code', execution_count: null, id: 'second', metadata: {}, outputs: [], source: ['print(answer)'] }
+  ],
+  metadata: { kernelspec: { language, name: language, display_name: language } },
+  nbformat: 4, nbformat_minor: 5
+})
+
+test('embedded menu follows a note fence, filters mixed selections and comments only code', async () => {
+  await open('block.md', example)
+  const panel = editor('block.md')
+  const line = panel.locator('.cm-line', { hasText: 'print(42)' })
+  await line.click({ position: await pointAt(line, 'print') })
+  await expect.poll(languages).toEqual(['Markdown', 'Python'])
+  const popup = await rightClick(line, [], await pointAt(line, 'print'))
+  expect(labels(popup)).toEqual(expect.arrayContaining(['Look Up “print”', 'Run Code Block', 'Check Code Block', 'Copy Code Block', 'View']))
+  expect(labels(popup)).not.toContain('Paragraph')
+  expect(labels(popup)).not.toContain('Run File')
+  const entries = await page.evaluate(() => window.stemma.menu.entries())
+  expect(entries.filter((item) => item.label === 'Run Code Block')).toHaveLength(1)
+  await chooseLanguage('Python', 'Toggle Comment')
+  await expect.poll(() => readFile('block.md')).toBe(example.replace('print', '# print'))
+  await page.keyboard.press('Shift+ArrowUp')
+  await expect.poll(languages).toEqual(['Markdown'])
+  const mixed = await page.evaluate(() => window.stemma.menu.entries())
+  expect(mixed.filter((item) => /^(Run|Check) Code Block$/.test(item.label))).toHaveLength(0)
+  await panel.locator('.cm-line', { hasText: 'print(42)' }).click()
+  await expect.poll(languages).toEqual(['Markdown', 'Python'])
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'show-draft-markdown'))
+  const draft = page.locator('.draft-markdown .cm-content')
+  await draft.click()
+  await expect.poll(languages).toEqual(['Markdown'])
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'lang:code:comment'))
+  await page.keyboard.insertText('Draft')
+  await expect(draft).toHaveText('Draft')
+  await expect(panel.locator('.cm-content')).toContainText('# print(42)')
+  await panel.locator('.cm-line', { hasText: 'End' }).click()
+  await expect.poll(languages).toEqual(['Markdown'])
+})
+
+test('embedded menu keeps Jupyter and Markdown while copying an example into a new cell without running it', async () => {
+  await open('example.ipynb', notebookFixture())
+  const panel = editor('example.ipynb')
+  const first = panel.locator('.nb-cell').first()
+  const preview = first.locator('.nb-markdown p').first()
+  const rendered = await rightClick(preview, ['Edit This Cell'])
+  expect(labels(rendered)).toEqual(expect.arrayContaining(['Copy Cell Markdown', 'Jupyter Cell Actions']))
+  await expect.poll(languages).toEqual(['Jupyter', 'Markdown'])
+  const line = first.locator('.cm-line', { hasText: 'print(42)' })
+  await line.click({ position: await pointAt(line, 'print') })
+  await expect.poll(languages).toEqual(['Jupyter', 'Markdown', 'Python'])
+  const popup = await rightClick(line, [], await pointAt(line, 'print'))
+  expect(labels(popup)).toContain('Render Current Cell')
+  expect(labels(popup)).not.toContain('Run Code Block')
+  expect(labels(popup)).not.toContain('Paragraph')
+  await chooseLanguage('Python', 'Copy to New Code Cell Below')
+  await expect(panel.locator('.nb-cell')).toHaveCount(4)
+  await expect(panel.locator('.nb-cell').nth(1).locator('.cm-content')).toHaveText('print(42)')
+  await expect.poll(languages).toEqual(['Jupyter', 'Python'])
+  await expect(panel).toHaveAttribute('data-kernel', 'off')
+  await expect.poll(async () => JSON.parse((await readFile('example.ipynb'))!).cells[0].source.join('')).toBe(example)
+})
+
+test('embedded menu acts on the clicked code cell and keeps read-only notebooks safe', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ languageServices: false }))
+  await open('code.ipynb', notebookFixture())
+  const panel = editor('code.ipynb')
+  const first = panel.locator('.nb-cell[data-cell=first] .cm-line').first()
+  const second = panel.locator('.nb-cell[data-cell=second] .cm-line').first()
+  await first.click()
+  const popup = await rightClick(second, ['Toggle Comment'], await pointAt(second, 'print'))
+  expect(labels(popup)).toEqual(expect.arrayContaining(['Look Up “print”', 'Run Cell', 'Jupyter Cell Actions']))
+  expect(popup.find((item) => item.label.startsWith('Find references'))?.enabled).toBe(false)
+  await expect(second).toHaveText('# print(answer)')
+  await expect(first).toHaveText('answer=42')
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z')
+  await expect(second).toHaveText('print(answer)')
+  await chooseLanguage('Jupyter', 'Notebook View', 'Reading View')
+  await expect(panel).toHaveAttribute('data-read-only', 'true')
+  const reading = await rightClick(second, ['Find in this cell'], await pointAt(second, 'print'))
+  expect(labels(reading)).toContain('Look Up “print”')
+  expect(labels(reading)).not.toContain('Toggle Comment')
+  expect(labels(reading)).not.toContain('Run Cell')
+  expect(labels(reading)).not.toContain('Jupyter Cell Actions')
+  const bar = panel.getByRole('search')
+  await bar.getByRole('textbox').first().fill('answer')
+  await expect(bar.locator('.find-count')).toHaveText('1/1')
+  await expect(bar.locator('.nb-find-place')).toHaveText('Cell 3 · Line 1')
+  await expect(panel).toHaveAttribute('data-kernel', 'off')
+})
+
+test('embedded menu formats one code cell in one undo step and skips kernel commands', async () => {
+  // Every test has its own Electron process. Keep this independent of what is installed on PATH.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('code:formatterAvailable')
+    ipcMain.handle('code:formatterAvailable', () => true)
+    ipcMain.removeHandler('code:format')
+    ipcMain.handle('code:format', (_event, language, text) => {
+      if (language !== 'python' || text !== 'answer=42') throw new Error('Wrong formatter input')
+      return { ok: true, text: 'answer = 42\n', tool: 'ruff' }
+    })
+  })
+  await open('format.ipynb', notebookFixture().replace('print(answer)', '%time print(answer)'))
+  const panel = editor('format.ipynb')
+  const first = panel.locator('.nb-cell[data-cell=first] .cm-line').first()
+  const second = panel.locator('.nb-cell[data-cell=second] .cm-line').first()
+  await first.click()
+  await expect.poll(async () => page.evaluate(async () =>
+    (await window.stemma.menu.entries()).filter((item) => item.label === 'Format Current Cell').length
+  )).toBe(1)
+  await chooseLanguage('Python', 'Format Current Cell')
+  await expect(first).toHaveText('answer = 42')
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z')
+  await expect(first).toHaveText('answer=42')
+  const menu = await rightClick(second, [], await pointAt(second, 'print'))
+  expect(menu.find((item) => item.label === 'Format Current Cell (contains kernel commands)')?.enabled).toBe(false)
+  await expect(second).toHaveText('%time print(answer)')
+  await expect(panel).toHaveAttribute('data-kernel', 'off')
+})
+
+test('embedded menu does not assume Python when the kernel is unknown', async () => {
+  await open('other.ipynb', notebookFixture('julia'))
+  const panel = editor('other.ipynb')
+  await panel.locator('.nb-cell[data-cell=first] .cm-line').first().click()
+  await expect.poll(languages).toEqual(['Jupyter'])
+  await panel.locator('.nb-markdown p').first().dblclick()
+  const line = panel.locator('.cm-line', { hasText: 'print(42)' })
+  await line.click()
+  await expect.poll(languages).toEqual(['Jupyter', 'Markdown', 'Python'])
+  const popup = await rightClick(line)
+  expect(labels(popup)).not.toContain('Copy to New Code Cell Below')
+  expect(labels(popup)).not.toContain('Run Code Block')
+})
+
 async function open(name: string, content: string): Promise<void> {
   await fs.writeFile(path.join(workspace, name), content)
   await treeItem(name).click()

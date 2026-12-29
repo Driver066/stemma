@@ -11,12 +11,13 @@ import { BROWSER_IPC } from '../shared/browser'
 import { FILE_SCHEME, IPC } from '../shared/api'
 import type { ContextMenuItem, MenuCommand, RecentFolder, RecoveredFile, UnsavedChoice, WorkspaceInfo } from '../shared/api'
 import { isRecoveredFile, RecoveryStore } from './recovery'
-import { languageMenu, MATRIX_MENU, MENU_LANGUAGES, runLabels, symbolicEntry } from '../shared/languageMenu'
+import { parseCodeContext } from '../shared/codeMenu'
+import { languageMenus, MATRIX_MENU, MENU_LANGUAGES, runLabels, symbolicEntry } from '../shared/languageMenu'
 import { accelerator, shortcutOfAccelerator } from '../shared/shortcuts'
 import { menuEntries, titleCommand, titleMenu } from './menuEntries'
 import type { MenuItemLike } from './menuEntries'
 import type { MenuContext, MenuSpec, PythonChoice } from '../shared/languageMenu'
-import { EDITING_MODES } from '../shared/settings'
+import { EDITING_MODES, isReadingMode } from '../shared/settings'
 import { findPythons, formatCode, openTexdoc } from './codeTools'
 import { lookUpWord } from './dictionary'
 import type { RunEvent, RunRequest } from '../shared/run'
@@ -84,7 +85,7 @@ import { watchWorkspace } from './watcher'
 import { BacklinkIndex } from './backlinks'
 import { DEFAULT_HISTORY, FileHistory } from './history'
 import { historyKindOf } from '../shared/historyKinds'
-import { checkEnvironment } from './environmentCheck'
+import { checkEnvironment, hasFormatter } from './environmentCheck'
 import { copySandbox, createSandbox, isSandbox, removeLeftSandboxes, removeSandbox, sandboxLanguage, sandboxStart } from './sandbox'
 import { checkWordNote, exportNoteToWord } from './wordExport'
 import { exportNoteToPdf, renderNotePdf } from './pdfExport'
@@ -1640,15 +1641,17 @@ function registerIpc(): void {
     if (!state) return
     const next = asMenuContext(context)
     const before = state.menuContext
-    if (next.language === before.language && next.mode === before.mode && next.jshellScript === before.jshellScript && next.javaNotebook === before.javaNotebook && next.nativeNotebook === before.nativeNotebook) return
+    if (JSON.stringify(next) === JSON.stringify(before)) return
     state.menuContext = next
     if (next.language === 'python' && !pythonsFound.has(pythonKey(state.root))) lookForPythons(state.root)
     refreshWindowMenu(state)
   })
   ipcMain.on(IPC.menuPopupLanguage, (event) => {
     const state = stateOf(event.sender)
-    const menu = state ? currentLanguageMenu(state) : null
-    if (state && menu) Menu.buildFromTemplate(menuTemplate(menu.items, state)).popup({ window: state.window })
+    if (!state) return
+    const menus = currentLanguageMenus(state)
+    const items = menus.length === 1 ? menus[0].items : menus.map(({ label, items }): MenuSpec => ({ kind: 'submenu', label, items }))
+    if (items.length) Menu.buildFromTemplate(menuTemplate(items, state)).popup({ window: state.window })
   })
   ipcMain.on(IPC.menuBar, (event) => {
     const state = stateOf(event.sender)
@@ -1671,6 +1674,10 @@ function registerIpc(): void {
     const item = paletteItems.get(event.sender.id)?.get(asString(id)) as Electron.MenuItem | undefined
     const window = BrowserWindow.fromWebContents(event.sender)
     if (item && window) chooseMenuItem(item, window)
+  })
+  ipcMain.handle(IPC.formatterAvailable, (_event, language: unknown) => {
+    if (language !== 'python' && language !== 'cpp') return false
+    return hasFormatter(language, settings)
   })
   ipcMain.handle(IPC.codeFormat, async (event, language: unknown, text: unknown, file: unknown) => {
     if (language !== 'python' && language !== 'cpp') throw new TypeError('Unknown language')
@@ -1870,7 +1877,13 @@ function asMenuContext(value: unknown): MenuContext {
     mode: EDITING_MODES.find((mode) => mode === input.mode) ?? null,
     nativeNotebook: input.language === 'notebook' && (input.nativeNotebook === 'c' || input.nativeNotebook === 'cpp') ? input.nativeNotebook : undefined,
     jshellScript: input.language === 'java' && input.jshellScript === true,
-    javaNotebook: input.language === 'notebook' && input.javaNotebook === true
+    javaNotebook: input.language === 'notebook' && input.javaNotebook === true,
+    onRunnableFence: input.language === 'markdown' && input.onRunnableFence === true,
+    unknownKernel: input.language === 'notebook' && input.unknownKernel === true,
+    cell: input.cell === 'markdown' || input.cell === 'raw' || input.cell === 'code' ? input.cell : undefined,
+    cellStyle: EDITING_MODES.find((mode) => mode === input.cellStyle && !isReadingMode(mode)),
+    target: typeof input.target === 'number' ? input.target : undefined,
+    code: parseCodeContext(input.code)
   }
 }
 
@@ -1980,13 +1993,14 @@ function refreshMenu(): void {
     const menu = buildMenu()
     Menu.setApplicationMenu(menu)
     const front = frontWindow()
-    if (!isMac && front) sendTo(front, IPC.menuBar, titleMenu(menu.items))
+    // The palette follows availability changes too, including on macOS with its native title bar.
+    if (front) sendTo(front, IPC.menuBar, isMac ? [] : titleMenu(menu.items))
   })
 }
 
 /** The language menu of a window: of the language of the file in front in it. */
-function currentLanguageMenu(state: WindowState | null): ReturnType<typeof languageMenu> {
-  return languageMenu({
+function currentLanguageMenus(state: WindowState | null): ReturnType<typeof languageMenus> {
+  return languageMenus({
     context: state?.menuContext ?? NO_MENU_CONTEXT,
     settings,
     t,
@@ -2003,10 +2017,12 @@ const NO_MENU_CONTEXT: MenuContext = { language: null, mode: null }
  * whose commands go to `target`, or else to the window in front.
  */
 function menuTemplate(items: MenuSpec[], target?: WindowState): MenuItemConstructorOptions[] {
+  const context = target?.menuContext
   return items.map((spec): MenuItemConstructorOptions => {
     if (spec.kind === 'separator') return { type: 'separator' }
     if (spec.kind === 'submenu') return { label: spec.label, submenu: menuTemplate(spec.items, target) }
     return {
+      id: 'stemma:' + spec.command,
       label: spec.label,
       type: spec.type,
       checked: spec.checked,
@@ -2016,6 +2032,7 @@ function menuTemplate(items: MenuSpec[], target?: WindowState): MenuItemConstruc
       registerAccelerator: spec.shownOnly ? false : undefined,
       click: () => {
         const state = target ?? frontWindow()
+        if (target && (target.menuContext !== context || frontWindow() !== target)) return
         if (spec.command === 'lang:python-refresh') {
           const root = state?.root ?? null
           pythonsFound.delete(pythonKey(root))
@@ -2057,6 +2074,13 @@ function shortPath(folder: string): string {
 }
 
 function buildMenu(front = frontWindow()): Menu {
+  const context = front?.menuContext ?? NO_MENU_CONTEXT
+  const notebook = context.language === 'notebook'
+  const note = context.language === 'markdown'
+  const reading = (note || notebook) && context.mode !== null && isReadingMode(context.mode)
+  const canRun = !reading && (!note || context.code?.scope === 'block' || context.onRunnableFence) && (!notebook || context.cell !== 'raw')
+  const canFormat = context.code && !context.code.readOnly && context.code.scope !== 'example' && !reading
+  const formatLabel = context.code?.scope === 'cell' ? 'codeMenu.formatCell' : 'codeMenu.formatBlock'
   const inSandbox = isSandbox(front?.root ?? null)
   const settingsItem: MenuItemConstructorOptions = {
     label: t('menu.settings'),
@@ -2211,15 +2235,14 @@ function buildMenu(front = frontWindow()): Menu {
         { role: 'paste', label: t('menu.paste') },
         { role: 'selectAll', label: t('menu.selectAll') },
         { type: 'separator' },
-        {
-          label: t('menu.formatCode'),
+        ...(!notebook && !note && !context.jshellScript || canFormat ? [{
+          id: canFormat ? 'stemma:lang:code:format' : 'stemma:format-code',
+          label: t(canFormat ? formatLabel : 'menu.formatCode'),
+          enabled: !canFormat || context.code?.formatter === 'ready',
           accelerator: keys('format-code'),
           click: () => sendMenuCommand('format-code')
-        },
-        {
-          label: t('menu.cjkSpacing'),
-          click: () => sendMenuCommand('cjk-spacing')
-        },
+        }] : []),
+        ...(!notebook && !reading ? [{ label: t('menu.cjkSpacing'), click: () => sendMenuCommand('cjk-spacing') }] : []),
         { type: 'separator' },
         { label: t('menu.lookUp'), accelerator: keys('look-up'), click: () => sendMenuCommand('look-up') },
         { label: t('menu.synonyms'), accelerator: keys('synonyms'), click: () => sendMenuCommand('show-synonyms') },
@@ -2274,10 +2297,7 @@ function buildMenu(front = frontWindow()): Menu {
             { label: t('menu.ocr.open'), click: () => sendMenuCommand('ocr-open') }
           ]
         },
-        {
-          label: t('menu.insertTemplate'),
-          click: () => sendMenuCommand('insert-template')
-        }
+        ...(!notebook && !reading ? [{ label: t('menu.insertTemplate'), click: () => sendMenuCommand('insert-template') }] : [])
       ]
     },
     {
@@ -2397,23 +2417,22 @@ function buildMenu(front = frontWindow()): Menu {
             ] as MenuItemConstructorOptions[]))
       ]
     },
-    ...((): MenuItemConstructorOptions[] => {
-      const menu = currentLanguageMenu(front)
-      return menu ? [{ label: menu.label, submenu: menuTemplate(menu.items) }] : []
-    })(),
+    ...currentLanguageMenus(front).map((menu) => ({ label: menu.label, submenu: menuTemplate(menu.items, front ?? undefined) })),
     {
       label: t('menu.run'),
       submenu: [
-        {
-          label: t(runLabels(front?.menuContext.language ?? null).run),
+        ...(!canRun ? [] : [{
+          id: 'stemma:' + (notebook ? 'lang:nb:run' : note ? 'lang:code:run' : 'run'),
+          label: t(context.jshellScript ? 'java.script' : notebook && context.cell === 'markdown' ? 'codeMenu.render' : runLabels(context.language).run),
           accelerator: keys('run'),
           click: () => sendMenuCommand('run')
-        },
-        {
-          label: t(runLabels(front?.menuContext.language ?? null).check),
+        }]),
+        ...(!canRun || notebook || context.jshellScript ? [] : [{
+          id: 'stemma:' + (note ? 'lang:code:check' : 'check'),
+          label: t(runLabels(context.language).check),
           accelerator: keys('check'),
           click: () => sendMenuCommand('check')
-        },
+        }]),
         {
           label: t('menu.stopRun'),
           accelerator: keys('stop-run'),
