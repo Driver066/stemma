@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { app, page, storedSettings, useWorkspace } from './harness'
+import { app, page, storedSettings, treeItem, useWorkspace } from './harness'
 
 /** The settings screen: its pages, and the search over all of them. */
 
@@ -14,6 +14,26 @@ async function openSettings(): Promise<void> {
 
 const search = () => page.getByRole('searchbox', { name: 'Search settings' })
 const shown = (name: string) => page.locator('.settings-results .settings-row:not([hidden])', { hasText: name })
+
+test('keeps the scroll position when switching away from the Settings tab and back', async () => {
+  await treeItem('README.md').click()
+  await openSettings()
+  await page.getByRole('tab', { name: 'Appearance', exact: true }).click()
+  const content = page.locator('.settings-scroll')
+  const settings = page.locator('.dv-tab', { hasText: 'Settings' })
+  const note = page.locator('.dv-tab', { hasText: 'README.md' })
+
+  for (const top of [480, 240, 0]) {
+    await content.evaluate((element, offset) => {
+      element.scrollTop = offset
+    }, top)
+    await expect(content).toHaveJSProperty('scrollTop', top)
+    await note.click()
+    await expect(content).toBeHidden()
+    await settings.click()
+    await expect(content).toHaveJSProperty('scrollTop', top)
+  }
+})
 
 test('keeps what happens on Save together, and spelling on a page of its own', async () => {
   await openSettings()

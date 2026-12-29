@@ -111,6 +111,33 @@ export function SettingsPanel() {
   const [category, setCategory] = useState<Category>(savedCategory)
   const [query, setQuery] = useState('')
   const searching = searchTerms(query).length > 0
+  const content = useRef<HTMLDivElement>(null)
+
+  // Dockview detaches a background tab, which resets its scroll. Restore it
+  // only when the same page or search comes back into view.
+  useLayoutEffect(() => {
+    const box = content.current
+    if (!box) return
+    let top = box.scrollTop
+    let hidden = false
+    const remember = (): void => {
+      if (box.isConnected && box.clientHeight > 0) top = box.scrollTop
+    }
+    const observer = new ResizeObserver(() => {
+      if (box.clientHeight === 0) {
+        hidden = true
+        return
+      }
+      if (hidden && box.scrollTop === 0) box.scrollTop = top
+      hidden = false
+    })
+    box.addEventListener('scroll', remember)
+    observer.observe(box)
+    return () => {
+      observer.disconnect()
+      box.removeEventListener('scroll', remember)
+    }
+  }, [category, query])
 
   useEffect(() => {
     if (!searching && (category === 'run' || category === 'latex')) recordEvent(`settings:${category}`)
@@ -182,7 +209,7 @@ export function SettingsPanel() {
           ))}
         </ul>
       </nav>
-      <div className="settings-scroll">
+      <div className="settings-scroll" ref={content}>
         {searching ? (
           <SearchResults query={query} onOpen={choose} />
         ) : (
