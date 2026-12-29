@@ -31,8 +31,7 @@ const exists = (folder: string): Promise<boolean> =>
     () => false
   )
 
-test('opens the sandbox on its guide, and deletes it when it is left', async () => {
-  // A small screen, as on CI's Macs, shows only the top of the guide.
+test('links straight from the sandbox home to practice, and deletes it when it is left', async () => {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1024, 640))
   const root = await openSandbox()
   expect(path.basename(root)).toBe('Stemma Sandbox')
@@ -43,15 +42,10 @@ test('opens the sandbox on its guide, and deletes it when it is left', async () 
   // The samples are files of a folder, like any other.
   expect(await fs.readFile(path.join(root, '08 Running code', 'greet.py'), 'utf8')).toContain('input(')
 
-  // A link in the guide leads to a folder's guide. The editor draws only
-  // the lines in view, so the list of guides is scrolled into view first.
-  const link = editor('Start here.md').getByText('03 Callouts', { exact: true })
-  await expect(async () => {
-    await editor('Start here.md').locator('.cm-scroller').evaluate((scroller) => scroller.scrollBy(0, 200))
-    await expect(link).toBeVisible({ timeout: 500 })
-  }).toPass()
-  await link.click()
-  await expect(editor('03 Callouts/Guide - Callouts.md')).toContainText('Callouts are written as in Obsidian')
+  await editor('Start here.md').getByText('Edit a note', { exact: true }).click()
+  const practice = editor('01 Editing modes and live preview/Exercises - Editing modes and live preview.md')
+  await expect(practice).toContainText('Newton')
+  await expect(page.locator('.status-exercises').first()).toHaveText(/^Basics 0\/[1-9]/)
 
   await page.locator('.sandbox-badge').getByRole('button', { name: 'Leave' }).click()
   await expect(page.locator('.sandbox-badge')).toHaveCount(0)
@@ -67,8 +61,10 @@ test('counts current and unvisited exercises on the learning path before opening
   const file = path.join(root, tables + '.md')
   const text = await fs.readFile(file, 'utf8')
   const exercises = findExercises(text)
-  // The previous version had four fewer exercises, all completed.
-  const done = exercises.slice(0, -4).map((exercise) => exercise.title)
+  const basics = exercises.filter((item) => !item.optional)
+  // The previous version counted all exercises together. A new basic exercise
+  // increases the denominator, while completed optional work stays in history.
+  const done = exercises.filter((item) => item !== basics.at(-1)).map((exercise) => exercise.title)
   const saved = JSON.stringify({ ['sandbox|' + tables]: { total: done.length, done } })
   await page.evaluate((value) => localStorage.setItem('stemma.exercises', value), saved)
 
@@ -77,7 +73,7 @@ test('counts current and unvisited exercises on the learning path before opening
   const row = (name: string) => route.locator('.cm-line').filter({ hasText: name })
   // CodeMirror renders only the lines near the viewport. The introduction wraps
   // differently on small screens, so scroll until the link itself is rendered.
-  const tablesRow = row('Exercises - Tables')
+  const tablesRow = row('Tables')
   await expect(async () => {
     if (!(await tablesRow.isVisible())) {
       await route.locator('.cm-scroller').evaluate((el) => el.scrollBy(0, el.clientHeight / 2))
@@ -86,17 +82,17 @@ test('counts current and unvisited exercises on the learning path before opening
   }).toPass({ timeout: 10_000 })
   await tablesRow.scrollIntoViewIfNeeded()
   const count = (name: string) => row(name).locator('.cm-exercise-progress')
-  await expect(count('Exercises - Tables')).toHaveText(`${done.length}/${exercises.length}`)
-  await expect(count('Exercises - Callouts')).toHaveText(/^0\/[1-9]\d*$/)
+  await expect(count('Tables')).toHaveText(`Basics ${basics.length - 1}/${basics.length}`)
+  await expect(count('Callouts')).toHaveText(/^Basics 0\/[1-9]\d*$/)
   expect(await page.evaluate(() => localStorage.getItem('stemma.exercises'))).toBe(saved)
 
   // Removing a completed exercise changes both counts while the path is open.
-  await fs.writeFile(file, text.slice(exercises[1].lineFrom))
-  await expect(count('Exercises - Tables')).toHaveText(`${done.length - 1}/${exercises.length - 1}`)
+  await fs.writeFile(file, text.slice(basics[1].lineFrom))
+  await expect(count('Tables')).toHaveText(`Basics ${basics.length - 2}/${basics.length - 1}`)
 
   await command('reset-exercises')
   await page.getByRole('button', { name: 'Reset sandbox progress' }).click()
-  await expect(count('Exercises - Tables')).toHaveText(`0/${exercises.length - 1}`)
+  await expect(count('Tables')).toHaveText(`Basics 0/${basics.length - 1}`)
 })
 
 test('returns to the same sandbox and preserves a copy before an explicit reset', async () => {

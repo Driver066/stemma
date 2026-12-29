@@ -1,4 +1,4 @@
-This note has a few English spelling and grammar mistakes on purpose, to try the [[Guide - Checking working#English spelling and grammar|spelling and grammar check]].
+This note has a few English spelling and grammar mistakes on purpose, to try the [[Exercises - Checking working#Optional · English spelling and grammar|spelling and grammar check]].
 
 ## A paragraph in English
 

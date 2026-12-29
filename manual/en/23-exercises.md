@@ -8,7 +8,7 @@ While no folder is open, the welcome page shows a getting-started guide of four 
 
 1. **Choose how Stemma looks**: the interface language and the theme, chosen right there, and All Settings… for the rest. Settings open even with no folder open, with ← Back to return.
 2. **See what this computer has**: the same check as Help > Check Environment… (see [Checking what is installed](01-getting-started.md#checking-what-is-installed)). It tells you whether everything is installed; open Show each program for each item and how to install it. Choose Python and Compilers… opens Settings > Run, and Choose LaTeX… opens Settings > LaTeX.
-3. **Learn by doing, in the sandbox**: Start the Learning Path opens the sandbox at its learning path. The count here includes only sandbox exercises.
+3. **Learn by doing, in the sandbox**: Start the Learning Path opens the sandbox at its learning path. The count here includes all sandbox exercises you’ve completed, including optional ones.
 4. **Open your own folder**: a folder of notes, or an Obsidian vault, as it is.
 
 Hide closes the guide until you click Show the getting-started guide, which takes its place.
@@ -21,11 +21,14 @@ File > Return to Sandbox Home and Show Learning Path keep your work. To keep a c
 
 Symbolic links between practice files point to the saved copies. Links to external files still point to the originals, which stay outside the copy.
 
-Each sandbox topic has a guide and one or more exercise notes. Learning path at the top of the sandbox lists the Exercises in the order we suggest, with the number completed out of the current total. A page with 16 exercises shows 0/16 even before you open it. If you finished all 12 exercises in an earlier version and an update adds four, the learning path shows 12/16 right away. The folder 24 Shortcuts has an exercise for each shortcut of [Keyboard shortcuts](20-shortcuts.md), in groups: practise a group when you get to its feature.
+Pick a topic in **Learning path**. Each note explains one idea at a time. Try it right away below the exercise or in the sample it names. Once you finish the basics, you can move on and come back to the optional exercises later.
+
+- The learning path shows how many of the basics you’ve ever completed in each note. **✓ Basics 3/3** stays complete even with optional exercises left. Exercises with the same title in the same note keep their history across updates.
+- The five groups in **24 Shortcuts** are entirely optional. The learning path shows each group’s own progress. See [Keyboard shortcuts](20-shortcuts.md) for the full list.
 
 - Each exercise is a box with To do beside its title. Do what it asks just below it, in the note, or in the app: once every check holds, the box turns green and says ✓ Done.
 - The exercises that ask for keys check that the keys were pressed, and, where they name a file, that this file was in front. Keys of the menus count too, and so does doing the same from the menus or the command palette where the exercise asks for a command.
-- Exercises at the right of the status bar shows how many of the note in front are done. Click it to go to the next one not done.
+- The **Basics** and **Optional** counts in the status bar remember each exercise you’ve completed. Click a count to go to the next unfinished exercise in that group. Switching from section to line focus, for example, keeps credit for the section exercise.
 - Done means your answer passed this time. Done before means it passed earlier. Help > Reset Exercise Progress… clears history only for the selected folder, initially the sandbox. Notes and answers stay in place. Check the full path and completed count before selecting a personal folder. Correct answers may count again.
 - Hover over a link with Cmd or Ctrl held down to see the last result beside each exercise. Previewing a note does not run its checks or update its progress.
 - A few exercises have a Hint folded below them: click it to open it.
@@ -41,6 +44,7 @@ An exercise is a callout of the kind `exercise` with one or more checks on its t
 This sentence is important.
 ```
 
+- Add a separate `%%optional%%` comment on the title line, as in `> [!exercise] Bold a word %%has **important**%% %%optional%%`. The exercise is checked and remembered but counts only toward optional work. The marker alone is not a check. Without any optional exercises the single Exercises count still shows how many pass now. Use distinct titles within a note, as history depends on the note’s path and each title.
 - The answer is the text after the callout up to the next exercise or the next heading of level one or two. Leave an empty line between the callout and the answer, or the answer becomes part of the callout.
 - Live preview and hover previews hide the checks. Put the cursor on the title line to see and edit them. Like any comment, they are left out of reading view and of exports.
 - Regular expressions are written between slashes, `/…/`, and may end with `i` to ignore case.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkHolds, exerciseDone, filesRead, findExercises, nameMatches, parseCheck } from '../../src/shared/exercises'
+import { checkHolds, exerciseDone, exerciseGroups, filesRead, findExercises, nameMatches, parseCheck } from '../../src/shared/exercises'
 import type { ExerciseFacts } from '../../src/shared/exercises'
 import { shortcutOfAccelerator } from '../../src/shared/shortcuts'
 
@@ -81,6 +81,31 @@ describe('finding exercises', () => {
     expect(found[0].comments).toHaveLength(2)
     // A comment that is not a check is neither hidden nor checked.
     expect(found[1].comments).toHaveLength(1)
+  })
+
+  it('separates optional work without making the marker a check or changing history titles', () => {
+    const text = [
+      '> [!exercise] Extra %%optional%% %%has hello%%',
+      '',
+      'hello',
+      '> [!exercise] First %%has world%%',
+      '> [!exercise] Just a callout %%optional%%',
+      '> [!exercise] More %%key bold%% %% optional %%'
+    ].join('\r\n')
+    const list = findExercises(text)
+    expect(list.map((item) => item.title)).toEqual(['Extra', 'First', 'More'])
+    const [extra, first, more] = list
+    expect(extra.comments).toHaveLength(2)
+    expect(extra.checks).toHaveLength(1)
+    expect(exerciseDone(extra, text, 'a.md', facts())).toBe(true)
+    expect(exerciseDone(more, text, 'a.md', facts())).toBe(false)
+    expect(exerciseGroups(list)).toEqual([
+      { kind: 'basic', items: [first] },
+      { kind: 'optional', items: [extra, more] }
+    ])
+    expect(exerciseGroups([extra])).toEqual([{ kind: 'optional', items: [extra] }])
+    expect(exerciseGroups([first])).toEqual([{ kind: 'all', items: [first] }])
+    expect(exerciseGroups([])).toEqual([])
   })
 
   it('checks the text after the callout up to the next exercise or heading of level one or two', () => {

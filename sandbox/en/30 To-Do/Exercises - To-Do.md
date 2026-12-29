@@ -1,25 +1,38 @@
-Each exercise turns green once done. Shortcuts are written for a Mac; on Windows and Linux, Cmd is Ctrl.
+## Make two reminders for a course
+
+**Your personal task list is shared with the sandbox.** Tasks remain after you leave. Use a new practice group. When you finish, delete the test tasks first, then the group.
 
 > [!exercise] Open the to-do list %%event panel:tasks%%
 > Choose View > To-Do, or click the list with ticks after the timer in the right sidebar.
 
 > [!exercise] Make a group %%event tasks:group%%
-> Click the folder with a + at the top right of the panel, type the name of a course and press Return.
+> Click the folder with a + at the top right, enter `Practice Chemistry` and press Return. Look for the colored dot beside the new group.
 
 > [!exercise] Add a task with a day due %%event tasks:add%% %%event tasks:due%%
-> Type something to do in the field at the top, with `@tomorrow` (or `@fri`) after it, and press Return. Without a day, right-click the task once added and choose Due.
-
-> [!exercise] Find due tasks %%event tasks:filter-due%%
-> Set your practice task to Today and fold its group. Click Due by the title to find the task, then click again to return to groups. After practicing, remove only your own examples.
+> Enter `Practice lab report @tomorrow` at the top and press Return. The `@` sets a due date. With no group, the task goes to the inbox.
 
 > [!exercise] Pick a group from the list %%event tasks:suggest%%
-> In the field at the top type something to do, then `#`: the groups show under the field. Choose one with ↓ and press Return (or click it), then Return again to add the task.
+> Enter `Practice review notes #`. Select the new group with ↓ and press Return to confirm, then Return again to add the task. Where did each task land?
+>
+> > [!tip]- Try this next
+> > Use `#PracticeChemistry @fri` on the same line. You can also use a unique prefix of the group name.
 
-> [!exercise] Tick one off %%event tasks:done%%
-> Click the circle before a task, and watch it get a line through it and go under Done.
+## Optional · Filter, complete, move and capture tasks
 
-> [!exercise] Change its group %%event tasks:move%%
-> Drag a task onto another group's name, or right-click it and choose Move To.
+> [!exercise] Find due tasks %%event tasks:filter-due%% %%optional%%
+> Change the date on “Practice lab report” to Today. Check the date color and the count on the tab. Fold the inbox and click **Due** beside the title. Can you find the task and its group name? Click **Due** again and reopen the inbox.
 
-> [!exercise] Quick capture %%event tasks:capture%%
-> In another app press Cmd+Opt+Shift+T (or choose File > Quick Capture…), type something to do and press Return.
+> [!exercise] Tick one off %%event tasks:done%% %%optional%%
+> Tick “Practice review notes” in the practice group. Expand Done to find it. Click its circle again to restore it.
+
+> [!exercise] Change its group %%event tasks:move%% %%optional%%
+> Drag the practice lab report from the inbox onto the name of the practice group. Did its due date change?
+
+> [!exercise] Quick capture %%event tasks:capture%% %%optional%%
+> Click ⓘ beside To-Do to check your shortcut. From another app use Cmd+Opt+Shift+T (Ctrl+Alt+Shift+T on Windows and Linux) or your custom keys. Enter `Practice checking data #PracticeChemistry @fri` and press Return. File > Quick Capture… also works.
+
+> [!tip]- How long did this task take?
+> Click the clock beside a task to choose a timer. In [[Exercises - Timer#Optional · Time a task|Time a task]], switch timers and see what happens to the total.
+
+> [!tip] Clean up
+> Right-click and delete only the tasks you just added. Check the inbox and Done as well. Finally, right-click the practice group and choose Remove Group.

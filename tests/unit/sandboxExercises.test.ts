@@ -88,53 +88,65 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
         ...facts
       })
     }
-    return { note, text, exercises, check }
+    function indexOf(en: string, zh: string): number {
+      const title = language === 'en' ? en : zh
+      const index = exercises.findIndex((exercise) => exercise.title === title)
+      expect(index, title).toBeGreaterThanOrEqual(0)
+      return index
+    }
+    return { note, text, exercises, check, indexOf }
   }
 
   it('checks the saved Markdown work in the actual notebook sample without running a kernel', async () => {
-    const { note, check } = await practice('09')
+    const { note, check, indexOf } = await practice('09')
+    const format = indexOf('Keep the formatting and undo one edit', '加粗并撤销一次修改')
+    const distance = indexOf('Complete the table and check the distance', '填表并核对距离')
+    const plot = indexOf('Compare equations and a plot across cells', '对照两格公式和曲线')
+    const image = indexOf('Save a screenshot', '保存截图')
     const file = language === 'en' ? 'sample.ipynb' : '示例.ipynb'
     const sample = path.posix.join(path.posix.dirname(note), file)
     const original = await fs.readFile(path.join(root, sample), 'utf8')
     const facts = (content: string) => ({
       files: [sample], file: () => content, keys: ['undo', 'find'].map((id) => ({ id, file }))
     })
-    for (let index = 0; index < 4; index++) expect(check(index, facts(original))).toBe(false)
+    for (const index of [format, distance, plot, image]) expect(check(index, facts(original))).toBe(false)
     const text = language === 'en' ? 'Lab results' : '实验结论'
     const bold = original.replace(text, `**${text}**`)
-    expect(check(0, facts(bold.replace('+ 1 = 0', '+ 1 = 2')))).toBe(false)
-    expect(check(0, facts(bold))).toBe(true)
+    expect(check(format, facts(bold.replace('+ 1 = 0', '+ 1 = 2')))).toBe(false)
+    expect(check(format, facts(bold))).toBe(true)
     const measured = original.replace('| 2 | ? |', '| 2 | 19.6 |')
-    expect(check(1, facts(measured))).toBe(false)
-    expect(check(1, facts(measured.replace('- [ ]', '- [x]')))).toBe(true)
-    expect(check(2, facts(original.replace('g = 9.8', 'g = 1.6')))).toBe(false)
-    expect(check(2, facts(original.replace('g = 9.8$ ', 'g = 1.6$ ')))).toBe(true)
+    expect(check(distance, facts(measured))).toBe(false)
+    expect(check(distance, facts(measured.replace('- [ ]', '- [x]')))).toBe(true)
+    expect(check(plot, facts(original.replace('g = 9.8', 'g = 1.6')))).toBe(false)
+    expect(check(plot, facts(original.replace('g = 9.8$ ', 'g = 1.6$ ')))).toBe(true)
     const pasted = original.replace(text, '![plot](attachment:plot.png)')
-    expect(check(3, facts(pasted))).toBe(false)
-    expect(check(3, facts(pasted.replace('"metadata": {}', '"attachments": {"plot.png":{"image/png":"AAAA"}}')))).toBe(true)
+    expect(check(image, facts(pasted))).toBe(false)
+    expect(check(image, facts(pasted.replace('"metadata": {}', '"attachments": {"plot.png":{"image/png":"AAAA"}}')))).toBe(true)
   })
 
   it('requires finding a saved output in addition to opening Find and changing views', async () => {
-    const { check, note } = await practice('09')
+    const { check, note, indexOf } = await practice('09')
+    const index = indexOf('Find a result in Reading View', '在阅读模式中找到运行结果')
     const file = 'Memory.ipynb'
     const memory = parseNotebook(await fs.readFile(path.join(root, path.dirname(note), file), 'utf8'))
     expect(memory.cells.some((cell) => cell.source.includes('42'))).toBe(false)
     expect(memory.cells.flatMap((cell) => cell.outputs)).toContainEqual(expect.objectContaining({ text: '42\n' }))
     const events = ['mode:source-highlight', 'mode:read', 'notebook-find-output']
     const keys = [{ id: 'find', file }]
-    expect(check(4, { keys, events: events.slice(0, 2) })).toBe(false)
-    expect(check(4, { keys, events: ['notebook-find-output'] })).toBe(false)
-    expect(check(4, { keys: [{ id: 'find', file: 'other.ipynb' }], events })).toBe(false)
-    expect(check(4, { keys, events })).toBe(true)
+    expect(check(index, { keys, events: events.slice(0, 2) })).toBe(false)
+    expect(check(index, { keys, events: ['notebook-find-output'] })).toBe(false)
+    expect(check(index, { keys: [{ id: 'find', file: 'other.ipynb' }], events })).toBe(false)
+    expect(check(index, { keys, events })).toBe(true)
   })
 
   it('checks the example in its new cell and leaves the original Markdown intact', async () => {
-    const { note, check } = await practice('09')
+    const { note, check, indexOf } = await practice('09')
+    const index = indexOf('Copy an example into a code cell', '把示例复制到代码格')
     const file = language === 'en' ? 'energy.ipynb' : '动能.ipynb'
     const sample = path.posix.join(path.posix.dirname(note), file)
     const notebook = parseNotebook(await fs.readFile(path.join(root, sample), 'utf8'))
     const code = /```python\n([^\n]+)\n```/.exec(notebook.cells[0].source)![1]
-    const done = () => check(5, { files: [sample], file: () => serializeNotebook(notebook) })
+    const done = () => check(index, { files: [sample], file: () => serializeNotebook(notebook) })
     expect(done()).toBe(false)
     notebook.cells.splice(1, 0, newCell('markdown', code))
     expect(done()).toBe(false)
@@ -145,8 +157,9 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
   })
 
   it('checks which line was commented in the context menu exercise', async () => {
-    const { check } = await practice('18')
-    const block = (source: string) => check(7, {}, '```python\n' + source + '\n```\n')
+    const { check, indexOf } = await practice('18')
+    const index = indexOf('Comment out just one line', '只注释一行')
+    const block = (source: string) => check(index, {}, '```python\n' + source + '\n```\n')
     expect(block('print(6 * 7)\n# print(42)')).toBe(false)
     expect(block('# print(6 * 7)\n# print(42)')).toBe(false)
     expect(block('# print(6 * 7)\nprint(42)')).toBe(true)
@@ -306,14 +319,15 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
   })
 
   it('leaves a middle line for block answers outside the exercise callout', async () => {
-    for (const [folder, index, block] of [
-      ['07', 3, '> [!formula] Energy\n> $E = mc^2$'],
-      ['18', 3, '> [!note]\n> Text'],
-      ['20', 1, '> [!theorem] Lagrange\n> Statement'],
-      ['20', 2, '> [!proof]\n> Proof'],
-      ['28', 2, '$$\nE_n = -13.6\n$$']
+    for (const [folder, en, zh, block] of [
+      ['07', 'A formula of your own', '自己的公式', '> [!formula] Energy\n> $E = mc^2$'],
+      ['18', 'Insert a callout', '插入 callout', '> [!note]\n> Text'],
+      ['20', 'A theorem from the formula library', '公式库里的定理', '> [!theorem] Lagrange\n> Statement'],
+      ['20', 'The ∎ at the end of a proof', '证明结尾的 ∎', '> [!proof]\n> Proof'],
+      ['28', 'Fix it, then insert it', '改好再插入', '$$\nE_n = -13.6\n$$']
     ] as const) {
-      const { text, exercises, check } = await practice(folder)
+      const { text, exercises, check, indexOf } = await practice(folder)
+      const index = indexOf(en, zh)
       const { answerFrom, answerTo } = exercises[index]
       expect(text.slice(answerFrom, answerTo), folder).toBe('\n\n')
       expect(check(index, { events: ['formula-ocr-insert'] }, '\n' + block + '\n'), folder).toBe(true)
@@ -333,14 +347,15 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
   })
 
   it('accepts compact plot lines and the powers and inequalities written by snippets', async () => {
-    const { check } = await practice('17')
+    const { check, indexOf } = await practice('17')
+    const intersection = indexOf('Two lines and where they meet', '两条线和交点')
     const block = (body: string) => '```plot\n' + body + '\n```\n'
     expect(check(0, {}, block('y=\\sin x'))).toBe(true)
     expect(check(0, {}, block('y='))).toBe(false)
     expect(check(1, {}, block('y = \\cos x\nx\\in[0,2\\pi]'))).toBe(true)
-    expect(check(2, {}, block('y = x^2\ny = x + 2'))).toBe(true)
-    expect(check(2, {}, block('y=x+2\ny=x^{2}'))).toBe(true)
-    expect(check(2, {}, block('y=x+2\ny=x^{3}'))).toBe(false)
+    expect(check(intersection, {}, block('y = x^2\ny = x + 2'))).toBe(true)
+    expect(check(intersection, {}, block('y=x+2\ny=x^{2}'))).toBe(true)
+    expect(check(intersection, {}, block('y=x+2\ny=x^{3}'))).toBe(false)
     expect(check(6, {}, block('x^2 + y^2 \\le 4'))).toBe(true)
     expect(check(6, {}, block('x^{2}+y^{2}\\leq 4'))).toBe(true)
     expect(check(6, {}, block('x^{2}+y^{2}<4'))).toBe(false)
@@ -440,11 +455,12 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
   })
 
   it('requires both the example and a LaTeX color change for the source color exercise', async () => {
-    const { check } = await practice('11')
+    const { check, indexOf } = await practice('11')
+    const color = indexOf('Try a source color', '试调源码颜色')
     const opened = ['example.tex']
-    expect(check(0, { opened })).toBe(false)
-    expect(check(0, { opened, events: ['settings:latex'] })).toBe(false)
-    expect(check(0, { opened, events: ['settings:latex-color'] })).toBe(true)
+    expect(check(color, { opened })).toBe(false)
+    expect(check(color, { opened, events: ['settings:latex'] })).toBe(false)
+    expect(check(color, { opened, events: ['settings:latex-color'] })).toBe(true)
   })
 
   it('accepts the comment the editor inserts and the error made by deleting just the percent sign', async () => {
@@ -456,33 +472,49 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     const tex = await practice('11')
     const file = path.posix.join(path.posix.dirname(tex.note), 'example.tex')
     const source = await fs.readFile(path.join(root, file), 'utf8')
-    expect(tex.check(2, { files: [file], file: () => source.replace('% The range', ' The range') })).toBe(true)
+    expect(tex.check(tex.indexOf('Errors on their lines', '错误标在行上'), { files: [file], file: () => source.replace('% The range', ' The range') })).toBe(true)
   })
 
   it('counts a new note at the root and distinguishes the route to each link target', async () => {
-    const { check } = await practice('04')
+    const { check, indexOf } = await practice('04')
     const name = language === 'en' ? 'A note made here.md' : '练习新建的笔记.md'
     const laws = language === 'en' ? "Newton's laws.md" : '牛顿运动定律.md'
     const momentum = language === 'en' ? 'Momentum.md' : '动量.md'
-    expect(check(4, { files: [name] })).toBe(true)
+    const create = indexOf('Make a note by clicking', '点链接新建笔记')
+    expect(check(create, { files: [name] })).toBe(true)
     const opened = [laws, momentum]
-    expect(check(5, { opened })).toBe(false)
-    expect(check(5, { events: ['link:tab ' + laws] })).toBe(false)
-    expect(check(5, { events: ['link:here ' + laws] })).toBe(true)
-    expect(check(8, { events: ['link:tab ' + momentum] })).toBe(true)
-    expect(check(9, { events: ['link-preview:note', 'tab:preview ' + laws, 'tree:preview ' + momentum] })).toBe(false)
-    expect(check(9, { events: ['tab:preview ' + momentum] })).toBe(true)
-    expect(check(10, { events: ['tab:preview ' + momentum, 'links:preview ' + momentum, 'tree:preview ' + laws] })).toBe(false)
-    expect(check(10, { events: ['tree:preview ' + momentum] })).toBe(true)
-    expect(check(11, { events: ['tab:preview ' + momentum, 'tree:preview ' + momentum] })).toBe(false)
-    expect(check(20, { opened, events: ['tab:preview ' + momentum, 'tree:preview ' + momentum, 'links:preview ' + laws, 'link:backlink ' + momentum] })).toBe(false)
-    expect(check(20, { opened, events: ['links:preview ' + momentum] })).toBe(true)
-    expect(check(21, { opened, events: ['links:preview ' + momentum] })).toBe(false)
-    expect(check(21, { opened, events: ['link:backlink ' + momentum] })).toBe(true)
-    expect(check(22, { opened, events: ['tree:tab ' + momentum] })).toBe(false)
-    expect(check(22, { events: ['tree:split ' + momentum] })).toBe(true)
-    expect(check(23, { opened, events: ['tree:split ' + laws] })).toBe(false)
-    expect(check(23, { events: ['tree:tab ' + laws] })).toBe(true)
+    const follow = indexOf('Follow a link', '单击跳过去')
+    expect(check(follow, { opened })).toBe(false)
+    expect(check(follow, { events: ['link:tab ' + laws] })).toBe(false)
+    expect(check(follow, { events: ['link:here ' + laws] })).toBe(true)
+    const lastEdit = indexOf('Go to Last Edit', '回到上次编辑处')
+    const keys = [{ id: 'navigate-last-edit', file: laws }]
+    const answer = language === 'en' ? 'Answer = 6\n\n' : '答案为6\n\n'
+    expect(check(lastEdit, { keys })).toBe(false)
+    expect(check(lastEdit, {}, answer)).toBe(false)
+    expect(check(lastEdit, { keys }, answer)).toBe(true)
+    const newTab = indexOf('Open in a new tab', '在新标签页打开')
+    expect(check(newTab, { events: ['link:tab ' + momentum] })).toBe(true)
+    const tabPreview = indexOf('Preview a file tab', '预览文件标签页')
+    expect(check(tabPreview, { events: ['link-preview:note', 'tab:preview ' + laws, 'tree:preview ' + momentum] })).toBe(false)
+    expect(check(tabPreview, { events: ['tab:preview ' + momentum] })).toBe(true)
+    const treePreview = indexOf('Preview a note from the file tree', '从文件树预览笔记')
+    expect(check(treePreview, { events: ['tab:preview ' + momentum, 'links:preview ' + momentum, 'tree:preview ' + laws] })).toBe(false)
+    expect(check(treePreview, { events: ['tree:preview ' + momentum] })).toBe(true)
+    const linkPreview = indexOf('Preview a note', '预览一篇笔记')
+    expect(check(linkPreview, { events: ['tab:preview ' + momentum, 'tree:preview ' + momentum] })).toBe(false)
+    const panelPreview = indexOf('Preview a note in the Links panel', '在链接面板里预览笔记')
+    expect(check(panelPreview, { opened, events: ['tab:preview ' + momentum, 'tree:preview ' + momentum, 'links:preview ' + laws, 'link:backlink ' + momentum] })).toBe(false)
+    expect(check(panelPreview, { opened, events: ['links:preview ' + momentum] })).toBe(true)
+    const backlink = indexOf('Go there from a backlink', '从反向链接跳过去')
+    expect(check(backlink, { opened, events: ['links:preview ' + momentum] })).toBe(false)
+    expect(check(backlink, { opened, events: ['link:backlink ' + momentum] })).toBe(true)
+    const split = indexOf('Split a pane at the edge', '拖到边缘分屏')
+    expect(check(split, { opened, events: ['tree:tab ' + momentum] })).toBe(false)
+    expect(check(split, { events: ['tree:split ' + momentum] })).toBe(true)
+    const center = indexOf('Open a tab in the center', '拖到中间打开标签页')
+    expect(check(center, { opened, events: ['tree:split ' + laws] })).toBe(false)
+    expect(check(center, { events: ['tree:tab ' + laws] })).toBe(true)
   })
 
   it('checks the actual expansion in Fix a step, in any term order', async () => {
@@ -670,6 +702,15 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     for (const folder of folders) expect(notes.has(folder), folder).toBe(true)
   })
 
+  it('start with a short lesson followed by optional work, with shortcuts entirely optional', async () => {
+    for (const { note, exercises } of await exercisesOf(language)) {
+      const start = exercises.findIndex((exercise) => exercise.optional)
+      if (note.startsWith('24 ')) expect(start, note).toBe(0)
+      else expect(start, note).toBeGreaterThan(0)
+      expect(exercises.slice(start).every((exercise) => exercise.optional), note).toBe(true)
+    }
+  })
+
   it('press every shortcut of the table', async () => {
     const pressed = new Set<string>()
     for (const { exercises } of await exercisesOf(language)) {
@@ -681,14 +722,15 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
 })
 
 describe('the exercises in both languages', () => {
-  it('are the same exercises, folder by folder', async () => {
-    const counts = async (language: string): Promise<Record<string, number[]>> => {
-      const byFolder: Record<string, number[]> = {}
+  it('have matching basic and optional counts, folder by folder', async () => {
+    const counts = async (language: string): Promise<Record<string, string[]>> => {
+      const byFolder: Record<string, string[]> = {}
       for (const { note, exercises } of await exercisesOf(language)) {
         const folder = note.includes('/') ? note.slice(0, 2) : 'root'
-        ;(byFolder[folder] ??= []).push(exercises.length)
+        const basic = exercises.filter((item) => !item.optional).length
+        ;(byFolder[folder] ??= []).push(`${basic}/${exercises.length}`)
       }
-      for (const folder of Object.keys(byFolder)) byFolder[folder].sort((a, b) => a - b)
+      for (const folder of Object.keys(byFolder)) byFolder[folder].sort()
       return byFolder
     }
     expect(await counts('zh-CN')).toEqual(await counts('en'))

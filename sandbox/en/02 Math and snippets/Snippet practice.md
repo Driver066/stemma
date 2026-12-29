@@ -1,4 +1,4 @@
-Try one snippet on each line, following the table in the [[Guide - Math and snippets]]. Cmd/Ctrl+Z undoes a mistake.
+Try one snippet per line. Use Cmd/Ctrl+Z to undo or open [[Exercises - Math and snippets]] for automatic checks.
 
 1. At the end of this line type mk, then x^2:
 2. In math, try sr and cb:

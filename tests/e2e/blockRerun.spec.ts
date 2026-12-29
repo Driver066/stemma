@@ -12,6 +12,9 @@ const rerun = () => page.locator('.output-panel').getByRole('button', { name: 'R
 async function runBlock(): Promise<void> {
   await fs.writeFile(path.join(workspace, 'example.md'), note)
   await treeItem('example.md').click()
+  // Wait for document registration and the toolbar's final position, as in run.spec.ts.
+  await expect(panel().locator('.cm-content')).toBeFocused()
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
   await panel().getByRole('button', { name: 'Run block alone', exact: true }).click()
   await expect(page.locator('.output-body')).toContainText('111', { timeout: 15000 })
   await expect(rerun()).toBeVisible()

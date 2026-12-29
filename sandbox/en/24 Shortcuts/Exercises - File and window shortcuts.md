@@ -1,69 +1,69 @@
-Press the right keys and the exercise turns green. The keys are a Mac's; on Windows and Linux use Ctrl for Cmd and Alt for Opt, and where the keys differ they are written out.
+Pick a group to try. See Settings > Shortcuts for the keys on your system. On Mac, Cmd means ⌘ and Opt means ⌥. On Windows and Linux use Ctrl for Cmd and Alt for Opt unless a question gives other keys.
 
-## Finding things
+## Optional · Finding things
 
-> [!exercise] Command palette %%key command-palette%%
+> [!exercise] Command palette %%key command-palette%% %%optional%%
 > Press Cmd+Shift+P for the command palette, type `save`, see that Save is at the top, and press Esc.
 
-> [!exercise] Go to file %%key quick-open%%
+> [!exercise] Go to file %%key quick-open%% %%optional%%
 > Press Cmd+P, type `keys`, press Enter to open keys_demo.py, then come back here.
 
-> [!exercise] Search the contents %%key search-contents%%
+> [!exercise] Search the contents %%key search-contents%% %%optional%%
 > Press Cmd+Shift+F and type "shortcut" to see which files have that word. Press Esc.
 
-> [!exercise] Replace in files %%key replace-in-files%%
+> [!exercise] Replace in files %%key replace-in-files%% %%optional%%
 > Press Cmd+Shift+H for the replace box, have a look, and press Esc (no need to replace anything).
 
-> [!exercise] Search the formula library %%key formulas%%
+> [!exercise] Search the formula library %%key formulas%% %%optional%%
 > Press Cmd+Shift+M: the formula library opens (on the right by default), with the cursor in its search box. Type "kinetic".
 
-> [!exercise] Offline documentation %%key docs-open%%
+> [!exercise] Offline documentation %%key docs-open%% %%optional%%
 > Press Cmd+Shift+D for the offline documentation.
 
-> [!exercise] The manual %%key open-manual%%
+> [!exercise] The manual %%key open-manual%% %%optional%%
 > Press F1 for the manual (on a Mac you may need Fn+F1).
 
-## Files
+## Optional · Files
 
-> [!exercise] New file %%key new-file%%
+> [!exercise] New file %%key new-file%% %%optional%%
 > Press Cmd+N: a box comes up in the file tree. Type a name and press Enter (or Esc to give up).
 
-> [!exercise] Save %%key save%%
+> [!exercise] Save %%key save%% %%optional%%
 > Change a letter of this note and press Cmd+S. With saving by itself turned off, a tab not saved shows a dot.
 
-> [!exercise] Open folder %%key open-folder%%
+> [!exercise] Open folder %%key open-folder%% %%optional%%
 > Press Cmd+O, and when the dialog for choosing a folder comes up, **click Cancel**: opening another folder leaves the sandbox, which is then deleted.
 
-> [!exercise] New window %%key new-window%%
+> [!exercise] New window %%key new-window%% %%optional%%
 > Press Cmd+Shift+N for a new window, then close it.
 
-> [!exercise] Settings %%key settings%%
+> [!exercise] Settings %%key settings%% %%optional%%
 > Press Cmd+, for the settings, and look at the list on the Shortcuts page.
 
-## Side bars and views
+## Optional · Side bars and views
 
-> [!exercise] Show or hide the left bar %%key toggle-sidebar%%
+> [!exercise] Show or hide the left bar %%key toggle-sidebar%% %%optional%%
 > Press Cmd+\ to hide the left bar, and again to show it.
 
-> [!exercise] Another tab of the left bar %%key sidebar-panel%%
+> [!exercise] Another tab of the left bar %%key sidebar-panel%% %%optional%%
 > Press Ctrl+Cmd+2 (Ctrl+Shift+2 on Windows and Linux) for the outline, then Ctrl+Cmd+1 for the files again.
 
-> [!exercise] Show or hide the right bar %%key toggle-drafts%%
+> [!exercise] Show or hide the right bar %%key toggle-drafts%% %%optional%%
 > Click in this line, then press Cmd+Opt+\ to show the scratchpad on the right. Press it again to hide it. The crosshair you see while holding Opt is a hint for column selection. No dragging is needed here.
 
-> [!exercise] Open a draft %%key draft-tab%%
+> [!exercise] Open a draft %%key draft-tab%% %%optional%%
 > Press Ctrl+Opt+2 (Ctrl+Alt+Shift+2 on Windows and Linux) for the calculator draft; press it again to hide it.
 
-> [!exercise] The same file side by side %%key open-view%%
+> [!exercise] The same file side by side %%key open-view%% %%optional%%
 > Press Cmd+Opt+S: another view of this note opens on the right, and edits in either show in both. Close the one on the right afterwards.
 
-> [!exercise] New browser tab %%key new-browser-tab%%
+> [!exercise] New browser tab %%key new-browser-tab%% %%optional%%
 > Press Cmd+T for a browser tab, then close it.
 
-## Back and forward
+## Optional · Back and forward
 
-> [!exercise] Back %%key navigate-back%%
-> Click [[Guide - Shortcuts]] to go there, then press Cmd+Opt+← (Ctrl+Alt+← on Windows and Linux) to come back here.
+> [!exercise] Back %%key navigate-back%% %%optional%%
+> Click [[Exercises - Editing and math shortcuts]] to go there, then press Cmd+Opt+← (Ctrl+Alt+← on Windows and Linux) to come back here.
 
-> [!exercise] Forward %%key navigate-forward%%
-> Press Cmd+Opt+→ (Ctrl+Alt+→) to go forward to the guide, then come back.
+> [!exercise] Forward %%key navigate-forward%% %%optional%%
+> Press Cmd+Opt+→ (Ctrl+Alt+→) to go forward to the editing exercises, then come back.

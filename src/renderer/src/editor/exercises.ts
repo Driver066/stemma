@@ -3,14 +3,14 @@ import type { Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { exerciseDone, findExercises } from '../../../shared/exercises'
-import type { Exercise } from '../../../shared/exercises'
+import type { Exercise, ExerciseGroup } from '../../../shared/exercises'
 import { findWikiLinks, isNote, resolveWikiTarget } from '../../../shared/links'
 import { splitExtension } from '../../../shared/paths'
 import {
-  allProgress, currentFacts, factChanges, keepProgress, lastDone, linkedExerciseTitles,
+  allProgress, currentFacts, factChanges, keepProgress, lastDone, linkedExercises,
   noteProgress, progressChanges, progressScope
 } from '../exercises/store'
-import { t } from '../i18n'
+import { getLocale, onLocaleChange, t } from '../i18n'
 import { workspaceFiles } from '../links/fileIndex'
 import { notePath } from './notePath'
 import { selectionTouches } from './reading'
@@ -27,6 +27,7 @@ import { selectionTouches } from './reading'
 export const PROGRESS_MARKER = '%%exercise-progress%%'
 
 const recheck = StateEffect.define<null>()
+const refreshHistory = StateEffect.define<null>()
 
 export type ExerciseState = 'done' | 'before' | 'open'
 
@@ -41,14 +42,14 @@ export function progressName(path: string): string {
 }
 
 /** Each exercise of a note with whether it is done now, was done before, or not yet. */
-export function exerciseStates(text: string, path: string, preview = false): { exercise: Exercise; state: ExerciseState }[] {
+export function exerciseStates(text: string, path: string, readOnly = false): { exercise: Exercise; state: ExerciseState }[] {
   const exercises = findExercises(text)
   if (exercises.length === 0) return []
   const name = progressName(path)
   let now: boolean[]
-  if (preview) {
-    // A preview only displays the last result. Even a check that already
-    // matches the text waits until the note is opened in a tab.
+  if (readOnly) {
+    // A preview or a history update from another window only displays the
+    // last local result. Never write it back over the other window's work.
     const last = lastDone(name)
     now = exercises.map((exercise, index) => last[index] === exercise.title)
   } else {
@@ -68,15 +69,18 @@ export function exerciseStates(text: string, path: string, preview = false): { e
 }
 
 class BadgeWidget extends WidgetType {
+  private readonly locale = getLocale()
+
   constructor(
     private readonly state: ExerciseState,
-    private readonly broken: boolean
+    private readonly broken: boolean,
+    private readonly optional: boolean
   ) {
     super()
   }
 
   eq(other: BadgeWidget): boolean {
-    return other.state === this.state && other.broken === this.broken
+    return other.locale === this.locale && other.state === this.state && other.broken === this.broken && other.optional === this.optional
   }
 
   toDOM(): HTMLElement {
@@ -90,6 +94,7 @@ class BadgeWidget extends WidgetType {
         : this.state === 'before'
           ? `✓ ${t('exercise.doneBefore')}`
           : `○ ${t('exercise.open')}`
+    if (this.optional) badge.textContent = `${t('exercise.optional')} · ${badge.textContent}`
     badge.title = t(this.broken ? 'exercise.brokenHint' : this.state === 'before' ? 'exercise.doneBeforeHint' : 'exercise.hint')
     return badge
   }
@@ -100,7 +105,10 @@ class BadgeWidget extends WidgetType {
 }
 
 class ProgressWidget extends WidgetType {
+  private readonly locale = getLocale()
+
   constructor(
+    private readonly kind: ExerciseGroup,
     private readonly done: number,
     private readonly total: number
   ) {
@@ -108,29 +116,37 @@ class ProgressWidget extends WidgetType {
   }
 
   eq(other: ProgressWidget): boolean {
-    return other.done === this.done && other.total === this.total
+    return other.locale === this.locale && other.kind === this.kind && other.done === this.done && other.total === this.total
   }
 
   toDOM(): HTMLElement {
     const badge = document.createElement('span')
     badge.className = 'cm-exercise-progress'
     badge.dataset.state = this.done === this.total ? 'done' : this.done > 0 ? 'started' : 'open'
-    badge.textContent = this.done === this.total ? `✓ ${this.done}/${this.total}` : `${this.done}/${this.total}`
-    badge.title = t('exercise.progressHint', { done: String(this.done), total: String(this.total) })
+    const count = exerciseCount(this.kind, this.done, this.total)
+    badge.textContent = this.done === this.total ? `✓ ${count}` : count
+    badge.title = this.kind === 'all'
+      ? t('exercise.progressHint', { done: String(this.done), total: String(this.total) })
+      : count
     return badge
   }
 }
 
+export function exerciseCount(kind: ExerciseGroup, done: number, total: number): string {
+  const label = kind === 'all' ? '' : t(kind === 'basic' ? 'exercise.basic' : 'exercise.optional') + ' '
+  return `${label}${done}/${total}`
+}
+
 type ExerciseMode = 'live' | 'source' | 'preview'
 
-function build(view: EditorView, mode: ExerciseMode): DecorationSet {
+function build(view: EditorView, mode: ExerciseMode, historyOnly = false): DecorationSet {
   const hide = mode !== 'source'
   const { state } = view
   const text = state.doc.toString()
   if (!text.includes('%%')) return Decoration.none
   const path = state.facet(notePath)()
   const decorations: Range<Decoration>[] = []
-  const states = exerciseStates(text, path, mode === 'preview')
+  const states = exerciseStates(text, path, mode === 'preview' || historyOnly)
   // Keep tracking progress without adding badges to the raw source.
   if (mode === 'source' && state.readOnly) return Decoration.none
   for (const { exercise, state: done } of states) {
@@ -152,7 +168,7 @@ function build(view: EditorView, mode: ExerciseMode): DecorationSet {
       }
     }
     decorations.push(
-      Decoration.widget({ widget: new BadgeWidget(done, exercise.broken.length > 0), side: 2 }).range(exercise.lineTo)
+      Decoration.widget({ widget: new BadgeWidget(done, exercise.broken.length > 0, exercise.optional), side: 2 }).range(exercise.lineTo)
     )
   }
   if (text.includes(PROGRESS_MARKER)) {
@@ -166,11 +182,11 @@ function build(view: EditorView, mode: ExerciseMode): DecorationSet {
       const link = findWikiLinks(line.text)[0]
       const target = link ? resolveWikiTarget(link.target, path, workspaceFiles()) : null
       if (target === null || !isNote(target)) continue
-      const titles = linkedExerciseTitles(target)
-      if (titles.length === 0) continue
-      const done = history[progressName(target)]?.done.filter((title) => titles.includes(title)) ?? []
+      const group = linkedExercises(target)
+      if (!group) continue
+      const done = history[progressName(target)]?.done.filter((title) => group.titles.includes(title)) ?? []
       decorations.push(
-        Decoration.widget({ widget: new ProgressWidget(done.length, titles.length), side: 2 }).range(line.to)
+        Decoration.widget({ widget: new ProgressWidget(group.kind, done.length, group.titles.length), side: 2 }).range(line.to)
       )
     }
   }
@@ -233,15 +249,16 @@ export function exercises(mode: ExerciseMode): Extension {
           }
           const showsProgress = (): boolean => view.state.doc.toString().includes(PROGRESS_MARKER)
           this.stops = [
+            onLocaleChange(again),
             factChanges.subscribe(() => {
               // A preview only needs file reads for its linked exercise counts.
               if (mode !== 'preview' || showsProgress()) again()
             }),
             progressChanges.subscribe((kind) => {
-              // A note draws again when the progress is forgotten; otherwise only a
-              // note that shows the progress of others does, as its own changes come
-              // from drawing itself.
-              if (mode === 'preview' || kind === 'reset' || showsProgress()) again()
+              // Storage events arrive outside editor updates. Local checks can
+              // publish while this view is drawing, so defer their effects.
+              if (kind === 'external') view.dispatch({ effects: refreshHistory.of(null) })
+              else if (mode === 'preview' || kind === 'reset' || showsProgress()) again()
             })
           ]
         }
@@ -253,6 +270,8 @@ export function exercises(mode: ExerciseMode): Extension {
             update.transactions.some((transaction) => transaction.effects.some((effect) => effect.is(recheck)))
           ) {
             this.decorations = build(update.view, mode)
+          } else if (update.transactions.some((transaction) => transaction.effects.some((effect) => effect.is(refreshHistory)))) {
+            this.decorations = build(update.view, mode, true)
           }
         }
 
