@@ -52,8 +52,9 @@ test('a pasted image travels with its Markdown cell through undo, split, merge a
   await page.keyboard.press('Control+Shift+Minus')
   await expect.poll(async () => (await read()).cells.map((cell: typeof old) => cell.attachments))
     .toEqual([old.attachments, { 'plot-2.png': added }, undefined])
-  await note().locator('.cm-line').first().click()
-  await page.keyboard.press('Escape')
+  // The newly split cell owns the editor. Select the rendered upper half to merge it.
+  await expect(note().locator('.nb-markdown img')).toHaveCount(1)
+  await note().locator('.nb-gutter').click()
   await expect(note()).toBeFocused()
   await page.keyboard.press('Shift+M')
   await expect.poll(async () => (await read()).cells).toEqual([

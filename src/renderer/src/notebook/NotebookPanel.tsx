@@ -192,8 +192,12 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const selectedRef = useRef(selected)
   selectedRef.current = selected
   const [editing, setEditing] = useState<string | null>(null)
-  // Markdown cells being edited instead of shown.
-  const [unrendered, setUnrendered] = useState<ReadonlySet<string>>(new Set())
+  // In Live Preview only the cell being edited owns a Markdown editor.
+  // Moving to Find, a menu or the formula library must preserve that target.
+  const selectCell = (id: string | null): void => {
+    setSelected(id)
+    setEditing((current) => current === id ? current : null)
+  }
   const markdownHistory = useMemo(() => new MarkdownHistory(), [generation])
   const markdownRevisions = useMemo(() => new Map<string, number>(), [generation])
   const pending = useRef<{ id: string; position: number } | null>(null)
@@ -321,7 +325,6 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     editTrail.forget(currentPath(), new Set(notebook.cells.map((cell) => cell.id)))
     setCells(notebook.cells)
     setGeneration((value) => value + 1)
-    setUnrendered(new Set(notebook.cells.filter((cell) => cell.cell_type === 'markdown' && !cell.source.trim()).map((cell) => cell.id)))
     setSelected((id) => (id && notebook.cells.some((cell) => cell.id === id) ? id : (notebook.cells[0]?.id ?? null)))
     setEditing(null)
     checkSpelling()
@@ -655,15 +658,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     for (const id of ids) {
       const cell = cellsRef.current.find((value) => value.id === id)
       if (!cell) continue
-      if (cell.cell_type === 'markdown') {
-        setUnrendered((set) => {
-          if (!set.has(id) || !cell.source.trim()) return set
-          const next = new Set(set)
-          next.delete(id)
-          return next
-        })
-        continue
-      }
+      // A batch run also renders the active Markdown cell without involving the kernel.
+      if (cell.cell_type === 'markdown' && mode === 'live' && id === editingRef.current) setEditing(null)
       // Empty cells have no kernel request. Keep any old output until explicitly cleared.
       if (cell.cell_type !== 'code' || !cell.source.trim()) continue
       execCounter.current += 1
@@ -790,11 +786,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         })
       return
     }
-    if (cell?.cell_type === 'markdown') {
-      if (!views.has(id) && at !== 'keep') {
-        pending.current = { id, position: typeof at === 'number' ? at : at === 'end' ? cell.source.length : 0 }
-      }
-      setUnrendered((set) => (set.has(id) ? set : new Set(set).add(id)))
+    if (cell?.cell_type === 'markdown' && !views.has(id) && at !== 'keep') {
+      pending.current = { id, position: typeof at === 'number' ? at : at === 'end' ? cell.source.length : 0 }
     }
     setEditing(id)
     // The editor of a Markdown cell may only appear with the next render.
@@ -831,7 +824,6 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       return
     }
     setSelected(cell.id)
-    if (cell.cell_type === 'markdown') setUnrendered((set) => (set.has(cell.id) ? set : new Set(set).add(cell.id)))
     setEditing(cell.id)
     // The cell's editor may only be there after a few renders when the notebook has just opened.
     const place = (tries: number): void => {
@@ -926,7 +918,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     changeCells((list) => list.filter((cell) => cell.id !== id))
     const next = cellsRef.current[Math.min(index, cellsRef.current.length - 1)]
     if (next) focusCell(next.id, false)
-    else setSelected(null)
+    else selectCell(null)
   }
 
   const undoDelete = (): void => {
@@ -962,7 +954,6 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       outputs: [],
       execution_count: null
     }))
-    if (type === 'markdown') setUnrendered((set) => new Set(set).add(id))
   }
 
   const clearResult = (cell: NotebookCell): NotebookCell => {
@@ -1045,7 +1036,6 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       const index = list.findIndex((value) => value.id === id)
       return [...list.slice(0, index + 1), ...added, ...list.slice(index + 1)]
     })
-    if (cell.cell_type === 'markdown') setUnrendered((set) => new Set([...set, ...added.map((value) => value.id)]))
     focusCell(added[0].id, true, 'start')
   }
 
@@ -1159,11 +1149,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       }
       focusCell(cellsRef.current[index + 1].id, false)
     },
-    leave() {
-      const cell = cellsRef.current.find((value) => value.id === id)
-      if (cell?.cell_type === 'markdown' && cell.source.trim()) runCells([id])
-      focusCell(id, false)
-    },
+    leave: () => focusCell(id, false),
     move(direction) {
       const index = cellsRef.current.findIndex((cell) => cell.id === id)
       const next = cellsRef.current[index + direction]
@@ -1297,6 +1283,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   }
 
   const { focusMode, focusUnit, typewriterScroll, formatBar } = useSettings()
+  const reserveFormatBar = formatBar && !readOnly && cells.some((cell) => cell.cell_type === 'markdown')
   const bySection = focusMode && focusUnit === 'section'
   // The text in cellsRef also includes edits made while focus mode was off.
   const headings = useMemo(() => bySection ? notebookOutline(cellsRef.current, false) : [], [bySection, cells])
@@ -1432,10 +1419,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           cells={cellsRef}
           changes={outlineChanges}
           selected={selected}
-          select={(id) => {
-            setSelected(id)
-            if (id !== editing) setEditing(null)
-          }}
+          select={selectCell}
           mode={mode}
           readOnly={readOnly}
           replacePreview={(cell, spec) => {
@@ -1478,12 +1462,16 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         <div className="editor-body">
           <div
             className="nb-cells"
+            data-format-space={reserveFormatBar || undefined}
             data-typewriter={(focusMode && typewriterScroll) || undefined}
             ref={container}
             tabIndex={-1}
             onKeyDown={onKeyDown}
             onClick={onClick}
             onAuxClick={onClick}
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setEditing(null)
+            }}
             onMouseDownCapture={guardSecondClick}
             onClickCapture={guardSecondClick}
             onDoubleClickCapture={guardSecondClick}
@@ -1497,8 +1485,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
               const markdown = cell.cell_type === 'markdown'
               // In source and marker views every Markdown cell keeps its editor,
               // including after Escape or a run. Reading always uses the rendered body.
-              const rendered = markdown && (mode === 'read' ||
-                (mode === 'live' && editing !== cell.id && !unrendered.has(cell.id)))
+              const rendered = markdown && (mode === 'read' || (mode === 'live' && editing !== cell.id))
               const revision = markdownRevisions.get(cell.id) ?? 0
               const dim = section ? index < section.first || index > section.last : focusedIndex >= 0 && index !== focusedIndex
               return (
@@ -1513,7 +1500,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                   data-run={state}
                   tabIndex={-1}
                   onMouseDown={(event) => {
-                    setSelected(cell.id)
+                    selectCell(cell.id)
                     if ((event.target as Element).closest('.nb-gutter') && !(event.target as Element).closest('button')) {
                       event.preventDefault()
                       focusCell(cell.id, false)
@@ -1526,7 +1513,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                     if (!item?.cell) return
                     event.preventDefault()
                     api.setActive()
-                    setSelected(cell.id)
+                    selectCell(cell.id)
                     const view = target.closest('.cm-editor') ? views.get(cell.id) : undefined
                     const preview = target.closest('.nb-markdown') ? target : undefined
                     const position = preview ? sourcePosition(item.cell.source, event) : undefined
@@ -1688,7 +1675,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
             })}
             <NotebookViewport container={container} mode={mode} />
           </div>
-          {formatBar && !readOnly && editing && editing === selected && cells.some((item) => item.id === editing && item.cell_type === 'markdown') && (
+          {reserveFormatBar && editing && editing === selected && cells.some((item) => item.id === editing && item.cell_type === 'markdown') && (
             <FormatBar kind="markdown" onApply={(id) => {
               if (editingRef.current === editing) documentRef.current?.editMarkdownCell?.((state) => applyFormatById(state, id, 'markdown'))
             }} />

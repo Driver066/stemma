@@ -75,6 +75,7 @@ test('find stays in the current Markdown cell and ignores keys that confirm IME 
   await page.keyboard.press('End')
   await page.keyboard.press('ArrowDown')
   await expect(cell('next').locator('.cm-content')).toBeFocused()
+  await expect(cell().locator('.nb-markdown')).toHaveText('distance and distance')
   await page.keyboard.press(`${modifier}+Enter`)
   await expect(cell('next')).toBeFocused()
   await expect(page.locator('.notebook-panel')).toHaveAttribute('data-kernel', 'off')

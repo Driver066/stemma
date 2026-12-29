@@ -12,6 +12,8 @@ The first two exercises check the keys you press. You can do them and the lab no
 
 ## Optional · Write lab notes without a kernel
 
+In Live Preview, open [[sample.ipynb]]. Click the Input heading, then Math output, then the code cell below it. Watch where the `##` appears and how each heading looks when you move on. There’s no need to run the code.
+
 > [!exercise] Keep the formatting and undo one edit %%key undo in sample.ipynb%% %%file sample.ipynb has **Lab results**%% %%file sample.ipynb has + 1 = 0%% %%optional%%
 > Click the text in the first cell of [[sample.ipynb]]. Select “Lab results” and press Cmd/Ctrl+B. Click the inline formula and change the final 0 to 2.
 > Press Esc to leave editing, then Enter to return. Press Cmd/Ctrl+Z to restore the 0. Save with Cmd/Ctrl+S. Is “Lab results” still bold?

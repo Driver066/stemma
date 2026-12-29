@@ -209,6 +209,14 @@
   background-position: 0 0.22em;
   background-size: 1em;
 }
+/* The editor's line is in body text units, unlike a rendered heading. */
+.nb-editor [data-hidden-heading='1'] { --heading-size: 1.6em; }
+.nb-editor [data-hidden-heading='2'] { --heading-size: 1.35em; }
+.nb-editor [data-hidden-heading='3'] { --heading-size: 1.15em; }
+:root[data-theme-headings='true'] .nb-editor .cm-line[data-hidden-heading] {
+  padding-inline-start: calc(var(--editor-inline-padding) + 1.42 * var(--heading-size));
+  background: var(--art-symbol) var(--editor-inline-padding) calc(0.22 * var(--heading-size)) / var(--heading-size) no-repeat;
+}
 /* Keep ornaments inside the measured line. A syntax highlight can arrive
    after the split editor has cached the heights used by Home and End. */
 :root[data-theme-headings='true'][data-focus-mode='false'] .editor-host .cm-line:not(.cm-callout, .cm-quote-line):has(.cm-note-heading-1) {

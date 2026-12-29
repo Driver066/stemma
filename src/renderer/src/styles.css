@@ -4758,6 +4758,12 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   overflow: auto;
   padding: 12px 16px 40vh 4px;
   outline: none;
+  scrollbar-gutter: stable;
+}
+
+/* Toggling the Markdown tools must not rewrap this or any other cell. */
+.nb-cells[data-format-space]:not(:has(+ .format-bar)) {
+  padding-right: calc(16px + var(--format-bar-width));
 }
 
 .nb-cell {
@@ -4854,8 +4860,17 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   font-size: calc(var(--editor-font-size) * 0.875);
 }
 
+/* Both forms of a Markdown cell use the notebook column. Only a standalone
+   note gets the narrower, centered text column from the user's settings. */
 .nb-cell[data-type='markdown'] .nb-editor > .cm-editor {
+  --note-width: 100%;
+  --editor-inline-padding: 9px; /* plus the editor's 1px border */
   font-size: var(--editor-font-size);
+}
+
+.nb-cell .nb-markdown[data-placeholder]::before {
+  content: attr(data-placeholder);
+  color: var(--text-faint);
 }
 
 .notebook-panel:not([data-read-only]) .nb-body > .nb-markdown {
@@ -4931,6 +4946,24 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 .nb-markdown h3 {
   line-height: 1.3;
 }
+
+/* Match the editor's inset, type scale and blank line between paragraphs.
+   Kernel outputs, link previews and the manual keep their own layout. */
+.nb-cell[data-type='markdown'] > .nb-body > .nb-markdown {
+  padding-block: 7px;
+  line-height: 1.7;
+}
+
+.nb-body > .nb-markdown > :is(p, h1, h2, h3, h4, h5, h6) {
+  margin-block: calc(1.7 * var(--editor-font-size));
+}
+
+.nb-body > .nb-markdown > :first-child { margin-top: 0; }
+.nb-body > .nb-markdown > :last-child { margin-bottom: 0; }
+.nb-body > .nb-markdown > h1 { font-size: 1.6em; line-height: 1.35; }
+.nb-body > .nb-markdown > h2 { font-size: 1.35em; line-height: 1.38; }
+.nb-body > .nb-markdown > h3 { font-size: 1.15em; line-height: 1.5; }
+.nb-body > .nb-markdown > :is(h4, h5, h6) { font-size: 1em; }
 
 .nb-markdown code {
   font-family: var(--font-mono);
@@ -5203,8 +5236,8 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 }
 
 .nb-cell-tools:focus-within,
-.nb-cell:hover .nb-cell-tools,
-.nb-cell[data-selected] .nb-cell-tools {
+.nb-cells:not(:has(.nb-cell-tools:focus-within)) > .nb-cell:hover > .nb-cell-tools,
+.nb-cells:not(:has(.nb-cell-tools:focus-within, > .nb-cell:hover)) > .nb-cell[data-selected] > .nb-cell-tools {
   display: flex;
 }
 
@@ -5429,6 +5462,7 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 /* ---- Format bar --------------------------------------------------------- */
 
 .editor-body {
+  --format-bar-width: 34px;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -5445,7 +5479,7 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 
 .format-bar {
   flex: none;
-  width: 34px;
+  width: var(--format-bar-width, 34px);
   display: flex;
   flex-direction: column;
   align-items: center;

@@ -48,7 +48,7 @@ const baseRules = EditorView.theme({
     padding: 'var(--editor-top-padding) 0 40vh',
     caretColor: 'var(--accent)'
   },
-  '.cm-line': { padding: '0 24px' },
+  '.cm-line': { padding: '0 var(--editor-inline-padding, 24px)' },
   '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--accent)', borderLeftWidth: '2px' },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection':
     { backgroundColor: 'var(--selection)' },
