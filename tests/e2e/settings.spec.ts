@@ -40,8 +40,11 @@ test('keeps what happens on Save together, and spelling on a page of its own', a
   await page.getByRole('tab', { name: 'General', exact: true }).click()
   const saving = page.locator('.settings-group', { has: page.getByRole('heading', { name: 'Saving' }) })
   await expect(saving.getByRole('switch', { name: 'Save automatically' })).toBeVisible()
-  await expect(saving.getByRole('switch', { name: 'Space Chinese and English when pressing Save' })).toBeVisible()
-  await expect(saving.getByRole('switch', { name: 'Format code when pressing Save' })).toBeVisible()
+  await expect(saving.getByRole('switch')).toHaveCount(1)
+  const manual = page.locator('.settings-group', { has: page.getByRole('heading', { name: /Only when pressing Save/ }) })
+  await expect(manual.locator('h3')).toContainText(process.platform === 'darwin' ? '⌘S' : 'Ctrl+S')
+  await expect(manual.getByRole('switch', { name: 'Space Chinese and English' })).toBeVisible()
+  await expect(manual.getByRole('switch', { name: 'Format code' })).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Preview links' })).toBeVisible()
 
   await page.getByRole('tab', { name: 'Spelling and grammar' }).click()
@@ -51,16 +54,27 @@ test('keeps what happens on Save together, and spelling on a page of its own', a
   await expect(page.getByRole('switch', { name: 'Show the format bar' })).toBeVisible()
 })
 
+test('links to the Python formatter from the saving options and search results', async () => {
+  await openSettings()
+  await page.getByRole('tab', { name: 'General', exact: true }).click()
+  for (const query of ['', 'pressing save']) {
+    await search().fill(query)
+    await page.getByRole('button', { name: 'Choose Python formatter' }).click()
+    await expect(search()).toHaveValue('')
+    await expect(page.getByRole('combobox', { name: 'Python formatter' })).toBeFocused()
+  }
+})
+
 test('finds settings on every page, and they can be changed right there', async () => {
   await openSettings()
   await search().fill('pressing save')
-  await expect(shown('Space Chinese and English when pressing Save')).toHaveCount(1)
-  await expect(shown('Format code when pressing Save')).toHaveCount(1)
+  await expect(shown('Space Chinese and English')).toHaveCount(1)
+  await expect(shown('Format code')).toHaveCount(1)
   await expect(shown('Preview links')).toHaveCount(0)
   // No page is chosen while searching.
   await expect(page.locator('.settings-nav-item[aria-selected="true"]')).toHaveCount(0)
 
-  await page.getByRole('switch', { name: 'Format code when pressing Save' }).check()
+  await page.getByRole('switch', { name: 'Format code' }).check()
   // The switch updates before the queued settings write. Allow for the
   // Windows rename retries, as in the language change test in modes.spec.ts.
   await expect.poll(async () => (await storedSettings()).formatOnSave, { timeout: 15000 }).toBe(true)
