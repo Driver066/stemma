@@ -179,6 +179,19 @@ test('reads the math in a box drawn on a PDF page', async () => {
   // The box was drawn again sharply: wider than it was on the screen.
   const width = await dialog.locator('.ocr-picture img').evaluate((image) => (image as HTMLImageElement).naturalWidth)
   expect(width).toBeGreaterThan(text.width)
+
+  const link = dialog.getByRole('checkbox', { name: 'Include source link on insert · formulas.pdf, page 1' })
+  await expect(link).not.toBeChecked()
+  await link.check()
+  await dialog.getByRole('button', { name: 'Text and math', exact: true }).click()
+  await expect(link).toBeChecked()
+  await dialog.getByRole('button', { name: 'Copy', exact: true }).click()
+  await expect.poll(() => app.evaluate(async ({ clipboard }) => (await clipboard.readText()).replace(/\r\n/g, '\n'))).toBe('Given $x=3$, we have\n\n$$x^2=9$$')
+  // Replacing the PDF crop with an unrelated image removes the source.
+  await dialog.locator('input[type="file"]').setInputFiles({ name: 'other.png', mimeType: 'image/png', buffer: await picture() })
+  await expect(link).toHaveCount(0)
+  await expect(dialog.getByRole('textbox')).toHaveValue(/Given/)
+  await expect(dialog.getByRole('checkbox', { name: /Include source link/ })).toHaveCount(0)
 })
 
 test('reads the same picture as text and math and inserts edited Markdown without extra dollars', async () => {
@@ -332,4 +345,33 @@ test('never falls back to a text reader when mixed recognition fails', async () 
     await fs.rm(pix, { force: true })
     await fs.rm(rapid, { force: true })
   }
+})
+
+test('inserts the captured PDF page link outside the formula in one edit', async () => {
+  await fs.writeFile(path.join(workspace, 'citation.md'), 'Notes\n\n')
+  await fs.writeFile(path.join(workspace, 'lab.pdf'), pdf(['First page', 'Second page']))
+  await treeItem('citation.md').click()
+  await editor('citation.md').locator('.cm-content').click()
+  await page.keyboard.press(modifier + '+End')
+  await treeItem('lab.pdf').click({ modifiers: [modifier] })
+  const viewer = page.locator('.pdf-panel[data-path="lab.pdf"]')
+  await expect(viewer.locator('.textLayer').first()).toContainText('First page', { timeout: 10000 })
+  const field = viewer.locator('.pdf-page-input')
+  await field.fill('2')
+  await field.press('Enter')
+  const part = viewer.locator('.textLayer span', { hasText: 'Second page' }).first()
+  await expect(part).toBeInViewport()
+  await viewer.getByRole('button', { name: 'Read selection' }).click()
+  const box = (await part.boundingBox())!
+  await page.mouse.move(box.x - 4, box.y - 4)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width + 4, box.y + box.height + 4)
+  await page.mouse.up()
+  const dialog = page.getByRole('dialog', { name: 'Recognize text and math' })
+  const link = dialog.getByRole('checkbox', { name: 'Include source link on insert · lab.pdf, page 2' })
+  await expect(link).toBeVisible({ timeout: 30000 })
+  await link.check()
+  await dialog.getByRole('textbox').fill('x=2')
+  await dialog.getByRole('button', { name: 'Insert' }).click()
+  await expect.poll(() => readFile('citation.md')).toBe('Notes\n\n$$\nx=2\n$$\n[[lab.pdf#page=2]]')
 })

@@ -1136,7 +1136,7 @@ export function PdfPanel(props: ViewerProps) {
               setPicking(false)
               if (picture) {
                 recordEvent('pdf-pick-formula')
-                recognizeFormula({ kind: 'picture', data: picture, mode: picking })
+                recognizeFormula({ kind: 'picture', data: picture.data, mode: picking, pdf: { path: pathNow(), page: picture.page } })
               }
             }}
           />

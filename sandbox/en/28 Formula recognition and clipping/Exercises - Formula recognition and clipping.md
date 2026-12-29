@@ -39,6 +39,11 @@ At $t=2$, the distance is $d=3t=6$.
 > > [!tip]- Model selection
 > > Automatic prefers TexTeller for math alone and Pix2Text for mixed text and math.
 
+> [!exercise] Return to the source page %%event pdf-ocr-link%% %%optional%%
+> Place the cursor on a blank line here. Open [[formulas.pdf]] in another tab and read a formula. Check “Include source link on insert” and insert. Follow the link below the result to return to the same page.
+
+
+
 ## Optional · Read printed text
 
 > [!exercise] Copy printed words %%event text-ocr%% %%optional%%

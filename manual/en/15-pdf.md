@@ -12,6 +12,8 @@ Click a PDF in the file tree to open it in a tab.
 - The half-dark Invert colors button at the right of the toolbar turns white paper dark and black text light, colors keeping their hue. Only what is shown changes: marks work as before, exports and printing are not affected, and previews of PDF pages from links follow the setting below. With "Invert PDFs in the dark look" on under Settings > Appearance, PDFs open inverted while the app is dark.
 - Click Read selection in the toolbar and draw a box around text or a formula. The adjacent arrow lets you choose Text only, Math only or Text and math for this selection. On both scans and selectable PDFs, Stemma reads a fresh rendering of the page, ignoring the embedded text. [Recognition and setup](03-math.md#recognizing-text-and-math-in-pictures). Press Esc to cancel the selection.
 
+To keep the source, open your Markdown note and put the cursor in prose before opening the PDF. In the recognizer, check **Include source link on insert**. Insert adds a link such as `[[formulas.pdf#page=2]]` after the result. Follow it to return to that page. Copy leaves the link out. Switching modes keeps the source. Choosing another image clears it.
+
 ## Marking PDFs
 
 Pick a tool in the toolbar. Press Esc or click the active tool again to return to reading.
