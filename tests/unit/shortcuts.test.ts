@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { accelerator, keysOf, manualKeys, SHORTCUT_GROUPS, SHORTCUTS, showKeys, toAccelerator } from '../../src/shared/shortcuts'
+import { accelerator, keysOf, manualKeys, shortcutAliases, SHORTCUT_GROUPS, SHORTCUTS, showKeys, toAccelerator } from '../../src/shared/shortcuts'
 import type { Key } from '../../src/shared/shortcuts'
 
 const PLATFORMS = ['darwin', 'win32', 'linux']
@@ -47,6 +47,16 @@ describe('the table of shortcuts', () => {
         })
       }
     }
+  })
+
+  it('finds literal backticks and individual digits without changing the displayed range', () => {
+    expect(shortcutAliases(['Ctrl', 'Shift', '`'], 'darwin')).toContain('Ctrl+Shift+`')
+    expect(shortcutAliases(['Ctrl', '`'], 'darwin')).toContain('Ctrl+`')
+    expect(shortcutAliases(['Mod', 'Alt', '1–6'], 'linux')).toContain('Ctrl+Alt+3')
+    expect(shortcutAliases(['Mod', 'Alt', '1–6'], 'win32')).not.toContain('Ctrl+Alt+7')
+    const mac = keysOf('sidebar-panel', 'darwin')[0]
+    expect(shortcutAliases(mac, 'darwin')).toEqual(expect.arrayContaining(['Ctrl+Cmd+4', '⌃⌘4']))
+    expect(showKeys(mac, 'darwin')).toBe('⌃⌘1–9')
   })
 
   it('writes them for menus and for people', () => {

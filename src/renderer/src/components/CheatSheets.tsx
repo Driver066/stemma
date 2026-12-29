@@ -1,7 +1,8 @@
 import katex from '../katex'
 import 'katex/dist/katex.min.css'
 import { useMemo, useState } from 'react'
-import { keysOf, SHORTCUT_GROUPS, SHORTCUTS, showKeys, TITLE_MENU_KEY } from '../../../shared/shortcuts'
+import { settingMatches } from '../../../shared/settingsSearch'
+import { keysOf, shortcutAliases, SHORTCUT_GROUPS, SHORTCUTS, showKeys, TITLE_MENU_KEY } from '../../../shared/shortcuts'
 import type { MessageKey } from '../../../shared/i18n'
 import type { Key } from '../../../shared/shortcuts'
 import { cheatSheet } from '../editor/snippets/cheatSheet'
@@ -17,36 +18,59 @@ export function formatKeys(keys: readonly Key[]): string {
   return showKeys(keys, platform, t('tex.click'), t('shortcuts.drag'))
 }
 
-export function ShortcutList() {
+interface ShortcutRow {
+  id: string
+  group: string
+  name: string
+  keys: string[]
+}
+
+/** Share the displayed keys and labels between the reference and settings search. */
+export function shortcutRows(terms: readonly string[] = []): ShortcutRow[] {
+  const rows: ShortcutRow[] = []
+  const add = (row: ShortcutRow, aliases: string[] = []): void => {
+    if (settingMatches(terms, row.name, [...row.keys, ...aliases, t('settings.shortcuts')])) rows.push(row)
+  }
+  if (platform !== 'darwin') {
+    add({ id: 'title-menu', group: 'files', name: t('titleBar.menu'), keys: [TITLE_MENU_KEY] })
+  }
+  for (const item of SHORTCUTS) {
+    const keys = keysOf(item, platform)
+    const aliases = terms.length ? keys.flatMap((chord) => shortcutAliases(chord, platform)) : []
+    add({ id: item.id, group: item.group, name: t(item.label), keys: keys.map(formatKeys) }, aliases)
+  }
+  return rows
+}
+
+export function ShortcutList({ rows }: { rows?: ShortcutRow[] }) {
   useLocale()
+  const entries = rows ?? shortcutRows()
   return (
     <div className="cheat-sheet">
-      {SHORTCUT_GROUPS.map(({ group, label }) => (
-        <div key={group} className="cheat-group">
-          <h3>{t(label)}</h3>
-          <dl>
-            {group === 'files' && platform !== 'darwin' && (
-              <div className="cheat-row">
-                <dt>{t('titleBar.menu')}</dt>
-                <dd><kbd>{TITLE_MENU_KEY}</kbd></dd>
-              </div>
-            )}
-            {SHORTCUTS.filter((item) => item.group === group).map((item) => (
-              <div key={item.id} className="cheat-row">
-                <dt>{t(item.label)}</dt>
-                <dd>
-                  {keysOf(item, platform).map((keys, index) => (
-                    <span key={index}>
-                      {index > 0 && <span className="cheat-or">{t('shortcuts.or')}</span>}
-                      <kbd>{formatKeys(keys)}</kbd>
-                    </span>
-                  ))}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      ))}
+      {SHORTCUT_GROUPS.map(({ group, label }) => {
+        const matches = entries.filter((item) => item.group === group)
+        if (!matches.length) return null
+        return (
+          <div key={group} className="cheat-group">
+            <h3>{t(label)}</h3>
+            <dl>
+              {matches.map((item) => (
+                <div key={item.id} className="cheat-row">
+                  <dt>{item.name}</dt>
+                  <dd>
+                    {item.keys.map((keys, index) => (
+                      <span key={index}>
+                        {index > 0 && <span className="cheat-or">{t('shortcuts.or')}</span>}
+                        <kbd>{keys}</kbd>
+                      </span>
+                    ))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )
+      })}
     </div>
   )
 }

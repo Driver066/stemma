@@ -43,7 +43,7 @@ import { acceleratorKeys, mainKeys, showKeys } from '../../../shared/shortcuts'
 import { settingMatches } from '../../../shared/settingsSearch'
 import { searchTerms, termRanges } from '../../../shared/searchTerms'
 import { t, useLocale } from '../i18n'
-import { ShortcutList, SnippetList } from './CheatSheets'
+import { ShortcutList, shortcutRows, SnippetList } from './CheatSheets'
 import { SnippetEditor } from './SnippetEditor'
 import { SpellingSettings } from './SpellingSettings'
 import { WORD_COUNT_SKIPS } from '../../../shared/settings'
@@ -102,7 +102,7 @@ function savedCategory(): Category {
   return CATEGORIES.includes(saved as Category) ? (saved as Category) : 'general'
 }
 
-/** The pages the search looks through: the shortcuts have a list and a filter of their own. */
+/** Editable results use the controls below. Read-only shortcuts have their own list. */
 const SEARCHED = CATEGORIES.filter((name) => name !== 'shortcuts')
 
 /** The settings screen: a list of pages on the left. Every change is stored and applied at once. */
@@ -236,6 +236,8 @@ export function SettingsPanel() {
 function SearchResults({ query, onOpen }: { query: string; onOpen(page: Category): void }) {
   const root = useRef<HTMLDivElement>(null)
   const [found, setFound] = useState(true)
+  const locale = useLocale()
+  const shortcuts = useMemo(() => shortcutRows(searchTerms(query)), [query, locale])
   useLayoutEffect(() => {
     const element = root.current
     if (!element) return
@@ -268,7 +270,25 @@ function SearchResults({ query, onOpen }: { query: string; onOpen(page: Category
           <CategoryPage category={page} />
         </section>
       ))}
-      {!found && <p className="settings-search-none">{t('settings.search.none', { query: query.trim() })}</p>}
+      {shortcuts.length > 0 ? (
+        <section className="settings-shortcut-results">
+          <h2 className="settings-result-title">
+            <Keyboard size={16} aria-hidden />
+            <span>{t('settings.shortcuts')}</span>
+            <button type="button" className="settings-link" onClick={() => onOpen('shortcuts')}>
+              {t('settings.search.shortcuts')}
+            </button>
+          </h2>
+          <ShortcutList rows={shortcuts} />
+        </section>
+      ) : !found && (
+        <div className="settings-search-none">
+          <p>{t('settings.search.none', { query: query.trim() })}</p>
+          <button type="button" className="settings-link" onClick={() => onOpen('shortcuts')}>
+            {t('settings.search.shortcuts')}
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -321,7 +341,7 @@ const SEARCH_HIGHLIGHT = 'settings-search'
 function markMatches(root: HTMLElement, terms: readonly string[]): void {
   if (!CSS.highlights) return
   const highlight = new Highlight()
-  const places = root.querySelectorAll<HTMLElement>('.settings-group > h3, .settings-label, .settings-option-name, .settings-option .settings-hint')
+  const places = root.querySelectorAll<HTMLElement>('.settings-group > h3, .settings-label, .settings-option-name, .settings-option .settings-hint, .cheat-row dt, .cheat-row kbd')
   for (const place of places) {
     if (place.closest('[hidden]')) continue
     const walker = document.createTreeWalker(place, NodeFilter.SHOW_TEXT)

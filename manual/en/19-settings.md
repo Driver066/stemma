@@ -95,6 +95,8 @@ For **Pomodoro picture**, choose the [focus forest](24-timer.md#the-focus-forest
 
 The box above the list of sections searches all of them at once. Every word typed has to be found, in the name of a setting, in its explanation, or in the title of its group or section ("save" lists everything that happens on Save, "dark" everything about the dark look). Chinese names are also found by the first letters of their pinyin. The settings found can be changed right there; Open this page beside a section goes to the whole section, and Escape clears the search.
 
+Search settings also looks up commands and their keys on this computer. Try `New File` or type `Ctrl+N` (on a Mac, `⌘N` or `Cmd+N`). The shortcut results are for reference. Choose **View all shortcuts** to open the full list.
+
 ## Where settings are kept
 
 Settings are shared across folders on this computer. In the sandbox, Appearance > Sidebar tabs and Editor > Format bar buttons (including format bar visibility) are temporary. Restore my layout or leave the sandbox to return to your personal settings. Restore Default Layout uses the factory order. To keep your choices, confirm Apply to my settings… for that group only. A vault's own settings (where attachments go, the templates folder, Callout Manager) are read from its `.obsidian/` folder and never changed.
