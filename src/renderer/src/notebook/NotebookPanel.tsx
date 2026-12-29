@@ -29,6 +29,8 @@ import type { NotebookAction } from '../../../shared/languageMenu'
 import { exportScript } from './export'
 import { showCellMenu } from '../editor/contextMenu'
 import { baseName } from '../../../shared/paths'
+import { revealEdit } from '../navigation/editMarker'
+import { editTrail, trackEdits } from '../navigation/editTrail'
 import { noteFocus, registerDocument, updateStatus } from '../editor/registry'
 import type { OpenDocument, RevealTarget } from '../editor/registry'
 import { DocumentSaver } from '../editor/saver'
@@ -47,7 +49,7 @@ import { MarkdownHistory } from './markdownHistory'
 import { useNotebookScience } from './markdownScience'
 import { followCellLink, MarkdownPreview, sourcePosition } from './MarkdownPreview'
 import { Outputs } from './outputs'
-import { beginExecution, outputWarnings, savedRuns } from './outputStatus'
+import { beginExecution, freshMetadata, markPreviousKernel, outputWarnings, previousKernel, savedRuns } from './outputStatus'
 import type { CellRun } from './outputStatus'
 import { NotebookTiming } from './timing'
 import type { RunScope } from './timing'
@@ -256,7 +258,11 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   /** Changes the cells; `show` also draws them again, which typing in a cell does not need. */
   const resyncTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const changeCells = useCallback((change: (cells: NotebookCell[]) => NotebookCell[], show = true): void => {
+    const count = cellsRef.current.length
     cellsRef.current = change(cellsRef.current)
+    if (cellsRef.current.length < count) {
+      editTrail.forget(currentPath(), new Set(cellsRef.current.map((cell) => cell.id)))
+    }
     if (show) {
       setCells(cellsRef.current)
       // Cells moved, added or deleted: pyright reads the code cells again, once the editors have caught up.
@@ -301,6 +307,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     lastRuns.current = savedRuns(notebook.cells)
     notebookRef.current = notebook
     cellsRef.current = notebook.cells
+    editTrail.forget(currentPath(), new Set(notebook.cells.map((cell) => cell.id)))
     setCells(notebook.cells)
     setGeneration((value) => value + 1)
     setUnrendered(new Set(notebook.cells.filter((cell) => cell.cell_type === 'markdown' && !cell.source.trim()).map((cell) => cell.id)))
@@ -374,6 +381,11 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
             return true
           },
           view: () => views.get(selectedRef.current ?? ''),
+          precedingCode: () => {
+            const index = cellsRef.current.findIndex((cell) => cell.id === selectedRef.current)
+            return cellsRef.current.slice(0, Math.max(0, index)).filter((c) => c.cell_type === 'code')
+              .map((c) => views.get(c.id)?.state.doc.toString() ?? c.source).join('\n')
+          },
           text: () => serializeNotebook(current()),
           setText: (text) => {
             try {
@@ -474,6 +486,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         if (first) {
           changeCell(run.cell, (value) => ({
             ...value,
+            metadata: freshMetadata(value),
             outputs: [],
             execution_count: event.type === 'count' ? event.count : null
           }))
@@ -697,6 +710,13 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         saverRef.current?.markChanged()
       }
     } else return
+    const nextSpec = notebookRef.current ? kernelNameOf(notebookRef.current) : ''
+    if (specName !== nextSpec || python !== chosenPython(currentPath())) {
+      const label = !kernelLabel || /[\\/]/.test(kernelLabel) ? t('notebook.unknownKernel') : kernelLabel
+      // Undo Delete must not present a result from the old kernel as new.
+      for (const saved of deleted.current) saved.cell = markPreviousKernel([saved.cell], label)[0]
+      changeCells((cells) => markPreviousKernel(cells, label))
+    }
     switchKernel()
   }
 
@@ -757,7 +777,9 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
 
   /** Shows a line of a cell, from the function list or a link; without a cell, the notebook. */
   revealRef.current = (target: RevealTarget): void => {
-    const cell = target.cell === undefined ? undefined : cellsRef.current[target.cell]
+    const cell = target.edit
+      ? cellsRef.current.find((value) => value.id === target.edit?.cellId)
+      : target.cell === undefined ? undefined : cellsRef.current[target.cell]
     if (!cell) {
       container.current?.focus()
       return
@@ -772,6 +794,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         if (tries > 0) requestAnimationFrame(() => place(tries - 1))
         return
       }
+      if (target.edit) return revealEdit(view, target.edit, container.current)
       const line = view.state.doc.line(Math.min(Math.max(1, target.line), view.state.doc.lines))
       const from = Math.min(line.from + (target.column ?? 0), line.to)
       view.dispatch({
@@ -889,6 +912,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     changeCell(id, (value) => ({
       ...value,
       cell_type: type,
+      metadata: freshMetadata(value),
       outputs: [],
       execution_count: null
     }))
@@ -899,7 +923,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     if (cell.cell_type !== 'code') return cell
     const run = lastRuns.current.get(cell.id)
     if (run?.timing?.end !== undefined) delete run.timing
-    return { ...cell, outputs: [], execution_count: null }
+    return { ...cell, metadata: freshMetadata(cell), outputs: [], execution_count: null }
   }
 
   const clearOutputs = (): void => changeCells((list) => list.map(clearResult))
@@ -1181,7 +1205,11 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     if (!cell || cell.cell_type !== 'markdown') return
     if (target instanceof HTMLInputElement && target.dataset.taskLine) {
       const number = Number(target.dataset.taskLine)
-      const source = markdownHistory.toggle(cell.id, cell.source, number)
+      const source = markdownHistory.toggle(cell.id, cell.source, number, (change) => {
+        // A rendered checkbox changes the text without mounting a cell editor.
+        const place = editTrail.track(currentPath(), 'markdown', change, cell.id)
+        if (place) place.notebookTop = container.current?.scrollTop
+      })
       if (source === null) {
         event.preventDefault()
         return
@@ -1327,6 +1355,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       ) : (
         <div className="editor-banner nb-failure" role="alert">
           <span>{failure}</span>
+          <button type="button" disabled={lookingForKernels} onClick={() => void chooseKernel()}>{t('notebook.switch')}</button>
+          <button type="button" onClick={switchKernel}>{t('editor.retry')}</button>
         </div>
       ))}
       {saveState === 'conflict' && (
@@ -1362,7 +1392,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
               const state = running[cell.id]
               const lastRun = lastRuns.current.get(cell.id)
               const warning = state !== 'running' && warnings.get(cell.id)
-              const warningAction = warning && !cell.source.trim() ? 'clear-cell' : warning === 'edited' ? 'run' : 'run-to-here'
+              const warningAction = warning && !cell.source.trim() ? 'clear-cell' : warning === 'edited' || warning === 'kernel' ? 'run' : 'run-to-here'
               const markdown = cell.cell_type === 'markdown'
               const rendered = markdown && !unrendered.has(cell.id)
               const revision = markdownRevisions.get(cell.id) ?? 0
@@ -1433,7 +1463,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                         }}
                         initial={cellsRef.current.find((value) => value.id === cell.id)?.source ?? cell.source}
                         placeholderText={t(cell.cell_type === 'markdown' ? 'notebook.markdownPlaceholder' : 'notebook.codePlaceholder')}
-                        onChange={(text) => {
+                        onChange={(text, update) => {
+                          trackEdits(update, currentPath(), cell.cell_type === 'markdown' ? 'markdown' : 'text', cell.id, container.current)
                           undone.current = []
                           if (cell.cell_type === 'markdown') science.changed(cell.id, text)
                           // Redraw when a warning or its action changes, including undo.
@@ -1478,7 +1509,9 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                     )}
                     {warning && (
                       <div className="nb-output-warning">
-                        <span>{t(`notebook.output.${warning}`)}</span>
+                        <span>{warning === 'kernel'
+                          ? t('notebook.output.kernel', { name: previousKernel(cell) ?? t('notebook.unknownKernel') })
+                          : t(`notebook.output.${warning}`)}</span>
                         <button
                           type="button"
                           disabled={state === 'queued'}

@@ -1,3 +1,4 @@
+import { parseProfile } from '../shared/cppProfiles'
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, protocol, screen, shell, webContents } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import { chemDrawOnClipboard } from './chemdraw'
@@ -1342,7 +1343,9 @@ function registerIpc(): void {
     state.sampleRun = { token: request.token, controller }
     try {
       const file = await sampleSource(root, request.path)
+      const extraSources = await Promise.all((request.cppProfile?.sources ?? []).map((path) => sampleSource(root, path)))
       await runSamples(request, {
+        extraSources,
         file,
         chooseMain: (entries) => chooseMain(event.sender, entries),
         settings,
@@ -1776,7 +1779,9 @@ function parseRunRequest(value: unknown): RunRequest {
       throw new TypeError('Invalid source breakpoint')
     }
     const javaRoot = language === 'java' && typeof input.javaRoot === 'string' ? input.javaRoot : undefined
-    return { language, action, source: { kind: 'file', path: asString(source.path), breakpoint }, javaRoot }
+    const path = asString(source.path)
+    const cppProfile = language === 'cpp' ? parseProfile(path, input.cppProfile) : undefined
+    return { language, action, source: { kind: 'file', path, breakpoint }, javaRoot, cppProfile }
   }
   if (source.kind === 'block' && typeof source.line === 'number') {
     return {
@@ -2277,6 +2282,11 @@ function buildMenu(front = frontWindow()): Menu {
           label: t('nav.forward'),
           accelerator: keys('navigate-forward'),
           click: () => sendMenuCommand('navigate-forward')
+        },
+        {
+          label: t('nav.lastEdit'),
+          accelerator: keys('navigate-last-edit'),
+          click: () => sendMenuCommand('navigate-last-edit')
         },
         { type: 'separator' },
         {

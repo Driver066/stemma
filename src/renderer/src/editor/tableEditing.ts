@@ -183,7 +183,8 @@ function lineUp(view: EditorView, onlyCursor: boolean): void {
   const row = rowAt(line)
   if (!row || !inTable(state, line.from + row.prefix.length) || inMath(state, main.head)) return
   const edit = tableEdit(state, 'format')
-  if (edit) view.dispatch(edit)
+  // Automatic alignment while navigating cells is separate from a manual Format Table.
+  if (edit) view.dispatch({ ...edit, userEvent: 'format.table' })
 }
 
 const formatted =

@@ -77,7 +77,8 @@ export function calloutCompletion(context: CompletionContext): CompletionResult 
         const insert = `${name}] `
         view.dispatch({
           changes: { from: start, to: end, insert },
-          selection: { anchor: start + insert.length }
+          selection: { anchor: start + insert.length },
+          userEvent: 'input.complete'
         })
       }
     })

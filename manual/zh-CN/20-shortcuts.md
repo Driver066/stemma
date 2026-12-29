@@ -27,6 +27,7 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | Cmd+Shift+D | 离线文档 |
 | Cmd+T | 新建浏览器标签页 |
 | F1 | 使用手册 |
+| Cmd+Shift+Backspace（Windows 和 Linux 用 Ctrl+Shift+Backspace） | [回到上次编辑处](05-links.md#回到上次编辑处)，再按一次回到更早一处 |
 | Cmd+Opt+Left / Cmd+Opt+Right | [后退 / 前进](05-links.md#打开链接前进和后退)：回到点链接、跳到定义之前的位置 |
 
 ## 编辑

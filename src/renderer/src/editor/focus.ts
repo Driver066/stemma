@@ -269,9 +269,10 @@ function codeBetween(doc: Text, tree: Tree, line: number): FocusRange {
 // ---- The part in focus ----------------------------------------------------
 
 /** The part of the file that focus mode leaves bright, around the main cursor. */
-export function focusRange(state: EditorState, kind: FileKind, unit: FocusUnit, tree: Tree = syntaxTree(state)): FocusRange {
+export function focusRange(
+  state: EditorState, kind: FileKind, unit: FocusUnit, tree: Tree = syntaxTree(state), head = state.selection.main.head
+): FocusRange {
   const doc = state.doc
-  const head = state.selection.main.head
   const line = doc.lineAt(head)
   if (unit === 'line') return { from: line.from, to: line.to }
   const at = textStart(doc, line.number)

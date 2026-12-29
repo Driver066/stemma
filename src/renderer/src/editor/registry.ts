@@ -1,6 +1,7 @@
 import type { ChangeSet, EditorState, Text, TransactionSpec } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import { isSameOrInside, pathAfterMove } from '../../../shared/paths'
+import type { EditPlace } from '../navigation/editTrail'
 import type { ViewerAutosave } from './viewerAutosave'
 import type { RunAction, RunRequest } from '../../../shared/run'
 import type { ChangeListener } from './docSync'
@@ -55,6 +56,8 @@ export interface OpenDocument {
   panelId?: string
   /** The text editor, or the notebook's selected cell when it has an editor. */
   view?(): EditorView | undefined
+  /** Earlier code cells in document order, excluding prose and later cells. */
+  precedingCode?(): string
   /**
    * True while it is a second view of a file that another tab has open:
    * it follows that tab's editor, which saves the file. Such an editor is
@@ -84,6 +87,8 @@ export interface RevealTarget {
    * `line` and `column`, by editors that have it.
    */
   place?: EditorPlace
+  /** The last user edit, with the editor's scroll snapshot when available. */
+  edit?: EditPlace
   /**
    * Leaves the keyboard where it is, for a look at the place while
    * something else is typed, as the command palette's `:` does.

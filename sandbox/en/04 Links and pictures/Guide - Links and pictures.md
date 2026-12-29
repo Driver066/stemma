@@ -29,6 +29,8 @@ As in Obsidian: a click on a link opens it in **the same tab** (in place of this
 > 5. Right-click a link: the menu has Open Link and Open Link in New Tab.
 > 6. Footnotes[^1] count as jumps too: click the number to go to the footnote at the end, then go back.
 
+To go straight back to where you typed, press Cmd+Shift+Backspace (Ctrl+Shift+Backspace on Windows and Linux) or right-click the Back arrow ‹ and choose Go to Last Edit. Press the shortcut again for earlier edits. Reading notes and PDFs or working in a draft leaves this list unchanged.
+
 ## Previews of other files
 
 In the file tree, expand “04 Links and pictures” and its “attachments” folder. Hold Cmd/Ctrl and move from “Momentum.md” to “projectile.png” to see the preview change from a note to a picture. This guide stays in front.
@@ -61,7 +63,7 @@ Pictures from the web show as well: `![](https://...)`.
 > - Take a screenshot and paste it (Cmd/Ctrl+V) into this note: it is saved in this folder's `attachments` and linked.
 > - In Settings > General > Files and links, turn off “Drag files to open tabs and splits”. Drag a picture from the file tree into this note to embed it. Turn the switch back on when you finish.
 > - Click `projectile.png` in the file tree: it opens in a tab of its own.
-> - Point at the picture above: a blue corner shows at its bottom right. Drag it to make the picture wider or narrower; the width shows beside it. When you let go, the width is written into the source, as `![[projectile.png|240]]`, the way Obsidian writes it. For the Markdown picture, the `|300` changes. Cmd/Ctrl+Z undoes it.
+> - Point at the picture above: a blue corner shows at its bottom right. Drag it to make the picture wider or narrower; the width shows beside it. When you let go, the width is written into the source, as `![[projectile.png|240]]`, the way Obsidian writes it. For the Markdown picture, the `|300` changes. Click another paragraph and press Cmd/Ctrl+Shift+Backspace to return to the picture you resized. Cmd/Ctrl+Z undoes the resize.
 
 Where pasted pictures go is set by `.obsidian/app.json` at the root of the sandbox (`./attachments` is an `attachments` folder beside the note), the setting Obsidian reads.
 

@@ -235,6 +235,7 @@ const CODES: Record<string, string> = {
   Minus: '-',
   Enter: 'Enter',
   NumpadEnter: 'Enter',
+  Backspace: 'Backspace',
   Tab: 'Tab',
   Escape: 'Esc',
   ArrowLeft: 'Left',

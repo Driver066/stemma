@@ -77,7 +77,7 @@ Completion can find names from earlier blocks. Python, C and C++ blocks run on t
 
 After adding or removing lines above the block, click **Run again** in the output panel to run the latest code in the same block. If Stemma cannot identify the original block, go back to the note and use the run or check button on the block you want.
 
-Use `java` after the opening fence. Each block can have its own `public class Main`, or just statements such as `System.out.println(6 * 7);`. Imports stay outside the generated main method. A later block can use a uniquely named helper class from an earlier block without a main method. Other programs and earlier statements do not run. Click a stack frame to return to the original line, including inside a callout.
+Use `java` after the opening fence. Each block can have its own `public class Main`, or just statements such as `System.out.println(6 * 7);`. Imports stay outside the generated main method. A later block can use a uniquely named helper class from an earlier block in the same package that contains only declarations and no main method. Other programs and earlier statements do not run. Click a stack frame to return to the original line, including inside a callout.
 
 ## Choosing Python and the compilers
 
@@ -92,6 +92,8 @@ Click the language in the status bar to open the current file's menu. Use it to 
 ## Compiling and linking C and C++
 
 F5 compiles only the current source file by default. If F6 passes but F5 reports an `undefined reference` or an `undefined symbol`, check that you are linking the source file or library that defines the function.
+
+In a C++ entry file, click **Single file > New profile…**. Name the profile and check only the additional implementations you need. **Save and use** selects it for F5, F6 (syntax only), F9 and Samples. Create another profile for the same entry to compare versions. Select **Single file** to reset. Results show the name and become stale when you switch. Profiles stay on this computer, separately for each workspace and entry. Custom terminal commands are independent.
 
 For example, suppose `main.cpp` includes `score.h` and the function is defined in `score.cpp` in the same folder. Open `main.cpp`, choose **C++ > Run with Command…** and add a space and `score.cpp` after `main.cpp` in the compiler command. Keep the rest of the command intact. Confirm to run it in the terminal. **Run with Command…** remembers that command for this file.
 
@@ -128,6 +130,7 @@ In code files and in the code of notes, notebooks and the scratchpad:
 - What the language server finds wrong, such as a name that is not defined or a missing bracket, is underlined; rest the mouse on it to read why. The [problems panel](08-checking.md#the-problems-panel) lists it too.
 - Point at a function for its signature and documentation, or at a variable for its type. Click the definition location to go there. When **Details** appears, click it for the full declaration or more documentation. Scroll inside the card to read long entries. Click **Collapse** in the same spot to return to the summary. A static value from C/C++ analysis can come from an initializer. The variable may have changed at run time.
 - F12, or Cmd+click on a name, goes to its definition: in the same file, another cell, or another file of the folder. Press Cmd+Opt+Left to [go back](05-links.md#following-links-back-and-forward) to where you were.
+- Press Shift+F12 on a name to list its declaration and uses reported by the language server. Filter the list, then choose a location with the arrow keys and Enter. Escape closes it. Results depend on the files the server has indexed.
 - In a source file, press F2 on an identifier and preview its new name. Check the files and lines returned by the language service before applying and saving the changes. Only text edits within the current folder are supported. Renaming a file (for example a public Java class) is separate.
 - Typing `(` or `,` in a call shows its parameters, with the one being typed highlighted; Cmd+Shift+Space shows them again.
 
@@ -137,7 +140,7 @@ Move the pointer into the card to select and copy text. Press Esc to close it. T
 
 In a source file, place the cursor on an executable line and press F9 or choose **Debug to Cursor Line**. Stemma saves the source and starts a new run with one breakpoint. Choose a line the program will reach. Debugging runs your program, including its file writes. When the debugger pauses, use **Local variables**, **Call stack**, **Step over**, **Step into** or **Continue** below the output. The line beside the debugger name is the requested breakpoint. The debugger prints the actual stop location. Use the input box for debugger commands when paused and program input while running. **Stop** ends the session.
 
-Python uses pdb. Java uses jdb from the selected JDK and sets the breakpoint in the chosen main class. C and C++ require GDB or LLDB on PATH. Use F5 for ordinary runs and sample checking for automated comparisons. F9 is for individual source files and does not remember breakpoints between sessions.
+Python uses pdb. Java uses jdb from the selected JDK and sets the breakpoint in the chosen main class. If your program calls Scanner before that line, enter its input in the output panel. The debug controls become available when the program pauses. C and C++ require GDB or LLDB on PATH. Use F5 for ordinary runs and sample checking for automated comparisons. F9 is for individual source files and does not remember breakpoints between sessions.
 
 ## Terminals
 
