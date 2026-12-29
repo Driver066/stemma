@@ -147,6 +147,8 @@ test('shows the file of a tab in the file sidebar, opening its folders', async (
   // Opened by search, so the tree has not opened its folders.
   await page.getByRole('button', { name: 'Search in coursework' }).click()
   await searchBox().fill('ode')
+  // The file watcher may still be indexing this new subfolder on Windows.
+  await expect(page.getByRole('option').first()).toContainText(/ode\.md\s*notes\/week 2/, { timeout: 15000 })
   await page.keyboard.press('Enter')
   await expect(editor('notes/week 2/ode.md')).toBeVisible()
   await expect(treeItem('ode.md')).toHaveCount(0)

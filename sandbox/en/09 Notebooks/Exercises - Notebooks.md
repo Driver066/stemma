@@ -58,6 +58,8 @@ The first two exercises check the keys you press. You can do them and the lab no
 
 > [!exercise] Write a cell and save %%file sample.ipynb has my first cell%% %%optional%%
 > Add a code cell at the end, write `print("my first cell")`, run it, and press Cmd/Ctrl+S to save.
+> > [!tip]- Can you look up a name before running the cells?
+> > Add two code cells. Write `import numpy as np` in the first and `np.linspace(0, 1, 5)` in the second. Without running either cell, place the cursor on `linspace` and choose **Jupyter > Documentation**. Does the search box show the full name `numpy.linspace`?
 
 ## Optional · Choose which cells to run
 

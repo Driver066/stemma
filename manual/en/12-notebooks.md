@@ -116,7 +116,7 @@ With a notebook in front, the menu bar has a **Jupyter** menu (clicking "Jupyter
 - **Clear This Cell's Output** and **Clear All Outputs**.
 - **Export Script (.py or .jsh)** for Python writes a `.py` of the same name beside the notebook, each cell starting with `# %%` (as VS Code, PyCharm and Spyder read cells), Markdown cells as comments, and lines that only IPython understands, such as `%matplotlib` and `!pip`, commented out. Exporting again replaces the file it wrote before; a file of that name that it did not write is left alone.
 - For C and C++, **Export Source with Cell Markers** writes `.notebook.c` or `.notebook.cpp` beside the notebook. It preserves cell order, adds `// %%` markers and comments out prose. Add a main function or move declarations as needed before running. Rename the previous export to keep your edits before exporting again.
-- **Documentation** follows the selected kernel. Look up a Java name in the Java API, open the C or C++ reference, or browse Python's standard library, NumPy and the Jupyter notebook guide.
+- **Documentation** follows the selected kernel. Look up a Java name in the Java API, open the C or C++ reference, or browse Python's standard library, NumPy and the Jupyter notebook guide. In a Python code cell, place the cursor on a name and look it up from **Jupyter > Documentation**. Imports in this cell and earlier code cells can expand aliases, such as `np.linspace` to `numpy.linspace`. No cell needs to run.
 
 ## Chinese in plots
 

@@ -1,4 +1,5 @@
 import { recordRun } from './exercises/facts'
+import { parser as pythonParser } from '@lezer/python'
 import { nativeLanguage } from '../../shared/nativeKernel'
 import { toggleComment } from '@codemirror/commands'
 import type { EditorState, Transaction, TransactionSpec } from '@codemirror/state'
@@ -27,6 +28,7 @@ import {
   documentText,
   editDocument,
   editorViewAt,
+  focusedEditorAt,
   statusOf
 } from './editor/registry'
 import { lookUpDocs as lookUpOffline, openDocs as openOffline } from './docs/docs'
@@ -627,13 +629,22 @@ export function lookUpName(name: string, language: 'python' | 'c' | 'cpp' | 'jav
 /** A name with the alias of its module spelled out, as `np.linspace` gives `numpy.linspace`. */
 export function resolvePythonName(name: string, code: string): string {
   const [head, ...rest] = name.split('.')
-  for (const match of code.matchAll(/^[ \t]*import[ \t]+([\w.]+)[ \t]+as[ \t]+(\w+)/gm)) {
-    if (match[2] === head) return [match[1], ...rest].join('.')
-  }
-  for (const match of code.matchAll(/^[ \t]*from[ \t]+([\w.]+)[ \t]+import[ \t]+([^\n#]+)/gm)) {
-    for (const part of match[2].replace(/[()]/g, '').split(',')) {
-      const [original, alias] = part.trim().split(/[ \t]+as[ \t]+/)
-      if ((alias ?? original) === head && original) return [`${match[1]}.${original}`, ...rest].join('.')
+  // Later imports in this document shadow earlier aliases.
+  const imports: string[] = []
+  pythonParser.parse(code).iterate({ enter(node) {
+    if (node.name === 'ImportStatement') {
+      imports.push(code.slice(node.from, node.to).replace(/#[^\n]*/g, '').replace(/\\?\r?\n/g, ' '))
+      return false
+    }
+  } })
+  for (const line of imports.reverse()) {
+    const match = /^\s*(?:from\s+([\w.]+)\s+)?import\s+([^#]+)/.exec(line)
+    if (!match) continue
+    for (const part of match[2].replace(/[()]/g, '').split(',').reverse()) {
+      const [original, alias] = part.trim().split(/\s+as\s+/)
+      if ((alias ?? original) === head && /^[\w.]+$/.test(original)) {
+        return [match[1], original, ...rest].filter(Boolean).join('.')
+      }
     }
   }
   return name
@@ -666,7 +677,12 @@ async function lookUpDocs(path: string, language: MenuLanguage): Promise<void> {
     case 'notebook': {
       const current = activeNotebookLanguage(path)
       const state = editorViewAt(path)?.state
-      if (!state || current === 'python') return openDocs(current)
+      if (!state) return openDocs(current)
+      if (current === 'python') {
+        const before = focusedEditorAt(path)?.precedingCode?.() ?? ''
+        const code = before + '\n' + state.sliceDoc(0, state.selection.main.to)
+        return lookUpName(docsNameAt(state, 'python'), 'python', code)
+      }
       lookUpName(docsNameAt(state, current === 'c' ? 'cpp' : current), current, state.doc.toString())
       return
     }

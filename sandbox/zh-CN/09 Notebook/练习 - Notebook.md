@@ -58,6 +58,8 @@
 
 > [!exercise] 写一格并保存 %%file 示例.ipynb has 我的第一格%% %%optional%%
 > 在最后加一个代码格，写 `print("我的第一格")`，运行它，再按 Cmd/Ctrl+S 保存。
+> > [!tip]- 不运行也能查到文档吗？
+> > 再加两个代码格，第一格写 `import numpy as np`，第二格写 `np.linspace(0, 1, 5)`。先别运行，把光标放到 `linspace` 上，选「Jupyter > 文档」。搜索框里出现完整名称 `numpy.linspace` 了吗？
 
 ## 选做 · 选择要运行的范围
 

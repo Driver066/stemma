@@ -374,6 +374,11 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
             return true
           },
           view: () => views.get(selectedRef.current ?? ''),
+          precedingCode: () => {
+            const index = cellsRef.current.findIndex((cell) => cell.id === selectedRef.current)
+            return cellsRef.current.slice(0, Math.max(0, index)).filter((c) => c.cell_type === 'code')
+              .map((c) => views.get(c.id)?.state.doc.toString() ?? c.source).join('\n')
+          },
           text: () => serializeNotebook(current()),
           setText: (text) => {
             try {
