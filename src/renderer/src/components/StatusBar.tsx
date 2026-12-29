@@ -75,14 +75,20 @@ function useExercises(path: string | null): ExerciseStatus[] {
       timer = setTimeout(read, 200)
     }
     read()
+    let active = true
     const stops = [
       subscribeStatus(later),
       factChanges.subscribe(later),
       progressChanges.subscribe((kind) => {
-        if (kind === 'external') read(true)
+        // An edit can change the answer without moving the cursor. Wait for
+        // the editor update to finish and reuse its results without grading.
+        if (kind !== 'reset') queueMicrotask(() => {
+          if (active) read(true)
+        })
       })
     ]
     return () => {
+      active = false
       clearTimeout(timer)
       stops.forEach((stop) => stop())
     }
