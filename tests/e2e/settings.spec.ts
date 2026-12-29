@@ -52,7 +52,7 @@ test('restores the bottom of General after the environment report arrives', asyn
   await general.click()
   await expect(content.locator('.env-check[aria-busy="false"]')).toBeVisible({ timeout: 20000 })
   await expect.poll(() => content.evaluate((box) => box.scrollTop)).toBeLessThan(top)
-  await delay.evaluate((el) => el.remove())
+  await delay.evaluate((el) => el.parentNode?.removeChild(el))
   await expect.poll(() => content.evaluate((box, y) => Math.abs(box.scrollTop - y), top)).toBeLessThanOrEqual(1)
 })
 
