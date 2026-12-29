@@ -132,6 +132,9 @@ export const EXERCISE_EVENTS: readonly string[] = [
   /** A web page, or what was selected in it, clipped into a note. */
   'web-clip',
   'web-clip-selection',
+  /** A cropped copy applied to an embed, or a selection sent directly to the recognizer. */
+  'image-crop',
+  'image-pick-formula',
   /** Math recognized in a picture; put into a note; a box drawn round math on a PDF page. */
   'formula-ocr',
   'formula-ocr-screenshot',

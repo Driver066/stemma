@@ -80,6 +80,7 @@ import { notebookCommand } from './notebook/commands'
 import { DocstringDialog } from './components/DocstringDialog'
 import { CommandPromptDialog } from './components/CommandPromptDialog'
 import { FormulaOcrDialog } from './components/FormulaOcrDialog'
+import { ImageEditDialog } from './components/ImageEditDialog'
 import { followMathTarget, leaveFolderForRecognizer, mathTarget, recognizeFormula } from './formulaOcr/request'
 import { clipFrontTab } from './browser/clip'
 import { SymbolPicker } from './components/SymbolPicker'
@@ -1313,6 +1314,7 @@ export function App() {
       <DocstringDialog />
       <CommandPromptDialog />
       <SymbolPicker />
+      {workspace && <ImageEditDialog key={'image-edit:' + workspace.root} />}
       <FormulaOcrDialog />
     </div>
   )

@@ -103,6 +103,13 @@ Write here:
 
 Paste here:
 
+> [!exercise] Crop only the second picture %%event image-crop%% %%optional%%
+> Both pictures below link to the same file. Right-click the second one, choose **Edit Image…**, draw a box around the peak and dashed line, then click **Save copy and replace here**. Check that the first picture still shows the whole path. How wide is the second one now?
+> > [!tip]- Restore the link
+> > Press Cmd/Ctrl+Z. Both pictures should show the full path again. Look in the attachment folder for the cropped PNG copy.
+
+![[projectile.png|240]]  ![[projectile.png|240]]
+
 > [!exercise] Open a picture on its own %%opened projectile.png%% %%optional%%
 > In the file tree, open the attachments folder and click `projectile.png`: it opens in a tab of its own.
 

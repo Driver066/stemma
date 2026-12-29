@@ -120,7 +120,7 @@ export function ImagePanel(props: ViewerProps) {
   }, [props.api])
 
   return (
-    <div className="image-panel" onContextMenu={(event) => pictureMenu(event, path, false)} data-path={path} data-actual-size={actualSize || undefined}>
+    <div className="image-panel" onContextMenu={(event) => pictureMenu(event, path)} data-path={path} data-actual-size={actualSize || undefined}>
       {failed ? (
         <p className="muted" role="alert">
           {t('viewer.cannotShow', { file: baseName(path) })}

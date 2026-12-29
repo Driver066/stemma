@@ -587,6 +587,17 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(step.check(1, {}, 'v = 2.399')).toBe(false)
   })
 
+  it('distinguishes cropping a picture from sending a region for recognition', async () => {
+    const links = await practice('04')
+    const crop = links.indexOf('Crop only the second picture', '只裁第二张图')
+    expect(links.check(crop, { events: ['image-pick-formula'] })).toBe(false)
+    expect(links.check(crop, { events: ['image-crop'] })).toBe(true)
+    const ocr = await practice('28')
+    const region = ocr.indexOf('Send just the selection to the recognizer', '只把选区送去识别')
+    expect(ocr.check(region, { events: ['image-crop', 'formula-ocr'] })).toBe(false)
+    expect(ocr.check(region, { events: ['image-pick-formula'] })).toBe(true)
+  })
+
   it('credits a whole page clipped to any folder, but not a selection or an existing note', async () => {
     const { check, indexOf } = await practice('28')
     const index = indexOf('Clip a whole page', '剪藏整篇')

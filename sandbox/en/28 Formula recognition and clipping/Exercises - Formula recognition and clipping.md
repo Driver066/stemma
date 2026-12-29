@@ -21,13 +21,16 @@ Recognition runs locally with the Python interpreter in Settings > Run. The firs
 
 
 
-## Optional · Capture part of the screen or a PDF
+## Optional · Select part of the screen, a PDF or a picture
 
 > [!exercise] From a screenshot %%key ocr-screenshot%% %%event formula-ocr-screenshot%% %%optional%%
 > Press Cmd+Opt+O (Ctrl+Alt+O on Windows and Linux) and draw a box round any math on screen, such as this: $\nabla \times \mathbf{B} = \mu_0 \mathbf{J} + \mu_0 \varepsilon_0 \frac{\partial \mathbf{E}}{\partial t}$
 
 > [!exercise] Draw a box on a PDF %%event pdf-pick-formula%% %%optional%%
 > Open [[formulas.pdf]], click "Read selection" in the toolbar and drag a box round a formula.
+
+> [!exercise] Send just the selection to the recognizer %%event image-pick-formula%% %%optional%%
+> Right-click the picture at the top of this note and choose **Edit Image…**. Drag a box around the formula, leaving the blank margins outside. Click **Recognize math in selection**, check the picture in the recognizer, then press Esc and check the original in the note. You can practise selecting even without a model.
 
 ## Optional · Read text and math together
 
