@@ -5,6 +5,7 @@ import type { PanelId, Side } from '../../../shared/panels'
 import { t } from '../i18n'
 import { updateSettings, useSettings } from '../settings'
 import { Group, Setting, Switch } from '../components/SettingsPanel'
+import { SettingsLocation } from '../components/SettingsLocation'
 import { hasPanel, panelInfo } from './panels'
 
 /**
@@ -53,6 +54,7 @@ export function PanelSettings() {
       <div className="settings-row">
         <div className="settings-label">
           <span className="settings-hint">{t('settings.panels.dragHint')}</span>
+          <SettingsLocation name={t('settings.panels.dragHint')} />
         </div>
         <div className="settings-control">
           <button type="button" className="settings-button" disabled={sameLayout(layout, DEFAULT_PANEL_LAYOUT)} onClick={() => void reset()}>

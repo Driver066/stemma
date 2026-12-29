@@ -4,6 +4,7 @@ import { installGuide } from '../../../shared/environment'
 import type { EnvironmentItem, EnvironmentReport, EnvironmentStatus, GuideStep } from '../../../shared/environment'
 import type { MessageKey } from '../../../shared/i18n'
 import { t, useLocale } from '../i18n'
+import { SettingsLocation } from './SettingsLocation'
 
 const tasks = [
   ['envCheck.code', ['python', 'c', 'cpp', 'java']],
@@ -94,6 +95,7 @@ export function EnvironmentCheck({ inGuide = false }: { inGuide?: boolean }) {
     <section className="settings-group" id={ENVIRONMENT_CHECK_ID}>
       <h3>{t('envCheck.title')}</h3>
       <p className="settings-hint settings-group-hint">{t('envCheck.hint')}</p>
+      <SettingsLocation title={t('envCheck.title')} />
       {card}
     </section>
   )

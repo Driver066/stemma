@@ -93,7 +93,7 @@ For **Pomodoro picture**, choose the [focus forest](24-timer.md#the-focus-forest
 
 ## Searching the settings
 
-The box above the list of sections searches all of them at once. Every word typed has to be found, in the name of a setting, in its explanation, or in the title of its group or section ("save" lists everything that happens on Save, "dark" everything about the dark look). Chinese names are also found by the first letters of their pinyin. The settings found can be changed right there; Open this page beside a section goes to the whole section, and Escape clears the search.
+The box above the list of sections searches all of them at once. Every word typed has to be found, in the name of a setting, in its explanation, or in the title of its group or section ("save" lists everything that happens on Save, "dark" everything about the dark look). Chinese names are also found by the first letters of their pinyin. Change a setting right in the results, or follow **Show in context** beside its path to focus it on the full page. Use **Back to results** to return to the same place in your search. Escape in the search field clears it.
 
 ## Where settings are kept
 

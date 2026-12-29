@@ -3211,6 +3211,64 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   text-decoration: underline;
 }
 
+.settings-location {
+  display: block;
+  align-self: flex-start;
+  margin: 4px 0 0;
+  font-size: 12px;
+  text-align: left;
+}
+
+.settings-location span {
+  color: var(--text-muted);
+  margin-right: 6px;
+}
+
+.settings-group > .settings-location {
+  margin: 0 4px 8px;
+}
+
+.settings-choice > .settings-location {
+  margin: 0 10px 8px;
+}
+
+/* Groups without named rows (such as the notebook view) have one link. */
+.settings-group:has(.settings-row, .settings-choice) > .settings-location {
+  display: none;
+}
+
+.settings-search-back {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--chrome);
+}
+
+.settings-search-back button {
+  display: block;
+  max-width: 100%;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settings-scroll:has(.settings-search-back) {
+  scroll-padding-top: 40px;
+}
+
+.settings-located {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 7px;
+}
+
+.settings-row.settings-located {
+  outline-offset: 4px;
+}
+
 .settings-search-none {
   margin: 40px 0;
   color: var(--text-muted);
