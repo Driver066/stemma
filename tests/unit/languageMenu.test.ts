@@ -140,7 +140,8 @@ describe('language menus', () => {
         'lang:nb:split',
         'lang:nb:merge-below',
         'lang:nb:clear-all',
-        'lang:nb:export-python'
+        'lang:nb:export-python',
+        'docs-lookup'
       ])
     )
     for (const command of commands.filter((each) => each.startsWith('lang:nb:'))) {
