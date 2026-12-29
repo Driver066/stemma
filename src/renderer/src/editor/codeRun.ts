@@ -217,7 +217,9 @@ class ActionsWidget extends WidgetType {
       return codeBlockAt(view.state, line.to)
     }
     if (this.language) {
-      const run = button('run', 'run.blockAlone', this.language === 'python' ? 'run.pythonBlockHint' : 'run.blockHint')
+      const run = button('run', 'run.blockAlone', this.language === 'java'
+        ? 'run.javaBlockHint'
+        : this.language === 'python' ? 'run.pythonBlockHint' : 'run.blockHint')
       run.addEventListener('click', () => {
         const block = current()
         if (block) this.handlers.run(block, 'run')

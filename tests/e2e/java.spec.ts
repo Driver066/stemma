@@ -57,6 +57,8 @@ test('runs independent Java fences and maps errors through an implicit main in a
   await treeItem('programs.md').click()
   const buttons = editor('programs.md').locator('.cm-code-action-run')
   await expect(buttons).toHaveCount(4)
+  await expect(buttons.last()).toHaveAttribute('title', /helper classes.*same package.*Earlier statements do not run/)
+  await expect(buttons.last()).not.toHaveAttribute('title', /headers/)
   await buttons.nth(1).click()
   await expect(status()).toHaveAttribute('data-state', 'ok', { timeout: 30000 })
   await expect(output()).toContainText('second')

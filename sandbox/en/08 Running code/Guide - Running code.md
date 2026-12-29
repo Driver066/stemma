@@ -44,6 +44,8 @@ Click **Run selected**. Duplicate the sample, change its input to `1 7`, the exp
 
 Open [[sum_files.py]] and click **Samples** next to Run. The program should read the integers in `data.in`, add their absolute values and write the total to `sum.txt`. For an empty input file, it should write `0`.
 
+Compare [[sum_files.cpp]], [[sum_files.py]] and [[SumFiles.java]] on the same inputs. All start with two bugs. The positive case passes, the negative case gives 2 instead of 6, and the empty case leaves no file. Fix your preferred version first.
+
 Three samples are ready to use. Click **Run all**, then select each sample to compare the files in the bottom panel.
 
 | Sample | data.in | Expected sum.txt | First run |
@@ -58,6 +60,8 @@ Each sample runs in a fresh temporary folder. The third sample cannot pick up a 
 > Look at how the sum handles negative numbers. Then check whether the program reaches the line that writes the file when there are no numbers. Rerun the failed samples after your edits, then run all three to make sure the first still passes.
 
 ## Formatting code
+
+With [[stats.cpp]] open, click C++ in the status bar and choose **Check Environment…**. Compare the compiler, clangd and clang-format. For Python, either Ruff or Black can format a file. Try **Check Again** after setup.
 
 Opt/Alt+Shift+F (Edit > Format Code) lays code out in one style: Python with ruff or black, C and C++ with clang-format, and Java with Eclipse JDT LS. Without them you are told how to install them (`pip install ruff`, `brew install clang-format`).
 

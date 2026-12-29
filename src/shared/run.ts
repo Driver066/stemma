@@ -67,7 +67,7 @@ export type RunEvent =
   | { kind: 'ready'; id: number; debugger?: import('./debugger').DebuggerName }
   /** Text successfully written to the program's stdin, including any line breaks. */
   | { kind: 'input'; id: number; text: string }
-  | { kind: 'output'; id: number; stream: 'stdout' | 'stderr'; text: string }
+  | { kind: 'output'; id: number; stream: 'stdout' | 'stderr'; text: string; fromJdb?: boolean }
   /** A message from Stemma itself about the run, already in the interface language. */
   | { kind: 'note'; id: number; text: string; tone: 'info' | 'success' | 'error' }
   /**

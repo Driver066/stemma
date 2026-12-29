@@ -678,7 +678,8 @@ function notebookMenu({ t, platform, context }: MenuInput): MenuSpec[] {
 export function languageMenu(input: MenuInput): LanguageMenu | null {
   const { language } = input.context
   if (language === null) return null
-  if (language === 'java') return { label: MENU_TITLES.java, items: javaMenu(input) }
+  const tools = [SEPARATOR, item('check-environment', input.t('menu.checkEnvironment'))]
+  if (language === 'java') return { label: MENU_TITLES.java, items: [...javaMenu(input), ...tools] }
   const items =
     language === 'python'
       ? pythonMenu(input)
@@ -689,5 +690,6 @@ export function languageMenu(input: MenuInput): LanguageMenu | null {
           : language === 'notebook'
             ? notebookMenu(input)
             : latexMenu(input)
+  if (language !== 'markdown' && language !== 'latex') items.push(...tools)
   return { label: MENU_TITLES[language], items }
 }
