@@ -1,3 +1,4 @@
+import { ensureSyntaxTree } from '@codemirror/language'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { EditorState } from '@codemirror/state'
 import { readFileSync } from 'node:fs'
@@ -14,7 +15,10 @@ import { checkUnits } from '../../src/shared/check/units'
 import { positiveBefore } from '../../src/shared/symbolic'
 
 function stateOf(doc: string, head = 0): EditorState {
-  return EditorState.create({ doc, selection: { anchor: head }, extensions: markdown({ base: markdownLanguage, extensions: [mathSyntax, obsidianSyntax] }) })
+  const state = EditorState.create({ doc, selection: { anchor: head }, extensions: markdown({ base: markdownLanguage, extensions: [mathSyntax, obsidianSyntax] }) })
+  // A standalone state has no editor view to finish parsing a long lesson.
+  ensureSyntaxTree(state, state.doc.length, 5000)
+  return state
 }
 
 const first = '> [!exercise] First %%has one%%'
