@@ -117,6 +117,7 @@ These events distinguish actions that can otherwise look alike.
 - `event samples:passed sum_files.py` checks that **Run all** passed every [assignment sample](11-running-code.md#check-an-assignment-with-samples) for the named file.
 - `pdf-title-header` checks that a PDF was saved with `{title}` in its header. Changing the settings or putting the file name only in the footer does not count.
 - `web-clip` checks that a whole page was saved in the chosen clipping location. `formula-ocr-screenshot` checks that recognition returned content from a screenshot.
+- `text-ocr-joined` checks whether wrapped lines were joined when copying or inserting printed text.
 - `image-crop` checks that a cropped copy was saved and its link applied. `image-pick-formula` checks that part of an image was sent to the recognizer. This step works even without an installed model.
 - Undoing or redoing a cell insertion counts in both notebook edit mode and command mode.
 - `key next-stop` and `key previous-stop` check movement between placeholders. `key next-cell`, `key next-row` and `key leave-environment` check moving to another cell or row and leaving a math environment. Tab and Enter in ordinary text do not count.

@@ -208,6 +208,14 @@
   outline-offset: -1px;
 }
 
+.ocr-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  font-size: 13px;
+}
+
 .ocr-preview {
   min-height: 40px;
   padding: 6px 8px;

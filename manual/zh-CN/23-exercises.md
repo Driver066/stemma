@@ -116,6 +116,7 @@ $y = a\sqrt{x^2} = ax$
 - `event samples:passed sum_files.py` 核对指定文件的[作业样例](11-running-code.md#用样例核对作业)在一次「运行全部」中全部通过。
 - `pdf-title-header` 核对成功导出的 PDF 页眉里是否用了 `{title}`。只改设置或把文件名放在页脚都不算。
 - `web-clip` 核对是否成功剪藏整篇网页，笔记可以保存在任意剪藏位置。`formula-ocr-screenshot` 核对截屏是否识别出了内容。
+- `text-ocr-joined` 核对复制或插入识别文字时是否合并了段内换行。
 - `image-crop` 核对是否裁了图片、保存副本并替换了链接。`image-pick-formula` 核对是否把图片中的局部送到识别窗口，即使没有安装识别模型也可以完成。
 - 在 Notebook 里撤销或重做插入单元格时，编辑模式和命令模式都算。
 - `key next-stop` 和 `key previous-stop` 核对占位符之间的跳转。`key next-cell`、`key next-row` 和 `key leave-environment` 核对公式里的换格、换行和跳出环境。正文里按 Tab 或回车不会完成这些练习。

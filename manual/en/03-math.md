@@ -120,6 +120,8 @@ Choose a mode in the recognizer. Switching modes reads the same picture again, s
 - **Text and math** reads a paragraph as Markdown. Include the words around the formulas. Check the reading order and the boundaries of inline `$…$` and display `$$…$$` math, especially on pages with several columns.
 - **Text only** reads printed Chinese and English with RapidOCR. Install `rapidocr_onnxruntime` in the recognition Python with `python -m pip install rapidocr_onnxruntime`. The package includes the models and works offline without PyTorch or a math model. Check digits, spacing and units. Copy gives plain text. In Markdown notes, Insert escapes backslashes and dollar signs to keep prices literal.
 
+For a multi-line Text only result, **Join wrapped lines** changes the preview, clipboard and inserted text. The editor keeps every line and correction. Blank lines separate paragraphs. Uncheck the option for poetry, addresses or a list with no markers.
+
 All three modes work with every picture source.
 
 - Screenshot: Cmd/Ctrl+Opt/Alt+O (Edit > Recognize Text and Math in a Picture > From a Screenshot…), then draw a box round a formula or paragraph on screen.

@@ -22,6 +22,7 @@ import { toasts } from '../fileOps'
 import { closeRecognizer, useOcrRequest } from '../formulaOcr/request'
 import type { OcrRequest, PdfSource } from '../formulaOcr/request'
 import { preparePicture } from '../formulaOcr/picture'
+import { joinTextLines } from '../formulaOcr/text'
 import type { PreparedPicture } from '../formulaOcr/picture'
 import { openSettingsPage } from '../browser/tabs'
 import { newTerminal, typeInto } from '../terminal/terminals'
@@ -63,6 +64,7 @@ function Recognizer({ request }: { request: OcrRequest }) {
   const mixed = mode === 'mixed'
   const plain = mode === 'text'
   const [result, setResult] = useState('')
+  const [joinLines, setJoinLines] = useState(true)
   const [now, setNow] = useState(Date.now())
   const textRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -207,7 +209,9 @@ function Recognizer({ request }: { request: OcrRequest }) {
     closeRecognizer()
   }
 
-  const text = result.trim()
+  const raw = result.trim()
+  const multiline = plain && raw.includes('\n')
+  const text = multiline && joinLines ? joinTextLines(raw) : raw
   const format = plain ? t('ocr.plain') : mixed ? 'Markdown' : 'LaTeX'
   const target = request.target
   const pdf = picture?.pdf
@@ -228,6 +232,7 @@ function Recognizer({ request }: { request: OcrRequest }) {
     })) {
       if (linked) recordEvent('pdf-ocr-link')
       recordEvent('formula-ocr-insert')
+      if (text !== raw) recordEvent('text-ocr-joined')
       closeRecognizer()
       return
     }
@@ -237,8 +242,10 @@ function Recognizer({ request }: { request: OcrRequest }) {
   }
   const copy = (): void => {
     if (!text) return
-    void navigator.clipboard.writeText(text)
-    toasts.publish(t('ocr.copied', { format }))
+    void navigator.clipboard.writeText(text).then(() => {
+      if (text !== raw) recordEvent('text-ocr-joined')
+      toasts.publish(t('ocr.copied', { format }))
+    })
   }
 
   const takeFiles = (files: FileList | null | undefined): boolean => {
@@ -401,6 +408,12 @@ function Recognizer({ request }: { request: OcrRequest }) {
               rows={Math.min(8, Math.max(2, result.split('\n').length + 1))}
               onChange={(event) => setResult(event.target.value)}
             />
+            {multiline && (
+              <label className="ocr-option">
+                <input type="checkbox" checked={joinLines} onChange={(event) => setJoinLines(event.target.checked)} />
+                {t('ocr.joinLines')}
+              </label>
+            )}
             <div className="ocr-preview" aria-label={t('ocr.preview')}>
               {!text ? (
                 <span className="muted">{t('ocr.emptyResult')}</span>
