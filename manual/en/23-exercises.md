@@ -118,14 +118,17 @@ These events distinguish actions that can otherwise look alike.
 - `pdf-title-header` checks that a PDF was saved with `{title}` in its header. Changing the settings or putting the file name only in the footer does not count.
 - `web-clip` checks that a whole page was saved in the chosen clipping location. `formula-ocr-screenshot` checks that recognition returned content from a screenshot.
 - `text-ocr-joined` checks whether wrapped lines were joined when copying or inserting printed text.
+- `image-crop` checks that a cropped copy was saved and its link applied. `image-pick-formula` checks that part of an image was sent to the recognizer. This step works even without an installed model.
 - Undoing or redoing a cell insertion counts in both notebook edit mode and command mode.
 - `key next-stop` and `key previous-stop` check movement between placeholders. `key next-cell`, `key next-row` and `key leave-environment` check moving to another cell or row and leaving a math environment. Tab and Enter in ordinary text do not count.
 - `link:here filename` and `link:tab filename` check a wiki link followed in the current tab or a new tab. `link:backlink filename` checks a jump from a backlink. Include the extension, as in `event link:tab Momentum.md`.
 - `links:preview filename` checks a preview of that file from the Links panel, as in `event links:preview Momentum.md`.
 - `tab:preview filename` checks a preview of that file from the tab bar, as in `event tab:preview Momentum.md`.
+- `pdf-read-page` checks that a full PDF page was captured for recognition.
 - `tree:preview filename` checks a preview of that file from the file tree, as in `event tree:preview Momentum.md`.
 - `link-preview:note` and `link-preview:drawing` check for a note or drawing preview. `link-preview:footnote` checks for a preview of the footnote text and `link-preview:footnote-reference` for the line that cites it. `link:web` checks a web link clicked in a note and `browser-address` an address or search submitted in the browser.
 - `outline:pdf-bookmark` checks a bookmark chosen in a PDF outline and `tab:show-in-tree` a file shown in the tree from its tab.
+- `pdf-ocr-link` checks that an OCR result was inserted with its PDF page link.
 - `settings:run` and `settings:latex` check which settings page was opened. `panel-hidden:functions` checks hiding Functions from its tab menu. `panels:reset` and `format-bar:reset` check restoring the default sidebar layout and the default buttons for notes.
 - `panels:overflow` checks that you chose a tab from **…** in either sidebar. Opening the list or switching tabs with a shortcut does not count.
 - `panels:expand` checks expanding a right sidebar tool across the editor. `manual:last-result` checks pressing Enter on the last of several manual search results.

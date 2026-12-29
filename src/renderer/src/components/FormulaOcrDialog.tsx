@@ -11,13 +11,16 @@ import { baseName } from '../../../shared/paths'
 import { describeError } from '../errors'
 import { getSettings } from '../settings'
 import { mathSyntax } from '../editor/mathSyntax'
-import { editDocument } from '../editor/registry'
+import { editDocument, editorViewAt } from '../editor/registry'
+import { contextAt } from '../editor/snippets/context'
+import { workspaceFiles } from '../links/fileIndex'
+import { vaultConfig } from '../links/obsidianConfig'
 import { recordEvent } from '../exercises/facts'
-import { plainTextForNote } from '../formulaOcr/insert'
+import { pdfSourceLink, plainTextForNote } from '../formulaOcr/insert'
 import { insertLatex } from '../formulas/insert'
 import { toasts } from '../fileOps'
 import { closeRecognizer, useOcrRequest } from '../formulaOcr/request'
-import type { OcrRequest } from '../formulaOcr/request'
+import type { OcrRequest, PdfSource } from '../formulaOcr/request'
 import { preparePicture } from '../formulaOcr/picture'
 import { joinTextLines } from '../formulaOcr/text'
 import type { PreparedPicture } from '../formulaOcr/picture'
@@ -47,11 +50,12 @@ type Phase =
   | { kind: 'error'; message: string }
 
 // Keep the source with the picture so retries and mode changes count the right input.
-type Picture = PreparedPicture & { screenshot: boolean }
+type Picture = PreparedPicture & { screenshot: boolean; pdf?: PdfSource; markdownLinks: boolean }
 
 function Recognizer({ request }: { request: OcrRequest }) {
   useLocale()
   const [picture, setPicture] = useState<Picture | null>(null)
+  const [cite, setCite] = useState(false)
   const [phase, setPhase] = useState<Phase>({ kind: 'waiting' })
   const [mode, setMode] = useState(() =>
     request.source.kind === 'picture' && request.source.mode ? request.source.mode : getSettings().formulaOcrMode
@@ -120,15 +124,17 @@ function Recognizer({ request }: { request: OcrRequest }) {
   }, [])
 
   const takePicture = useCallback(
-    async (data: Uint8Array | Blob, { type, screenshot = false }: { type?: string; screenshot?: boolean } = {}) => {
+    async (data: Uint8Array | Blob, { type, screenshot = false, pdf }: { type?: string; screenshot?: boolean; pdf?: PdfSource } = {}) => {
       // Counted before it is prepared: a picture given later wins, whichever is ready first.
       const mine = ++given.current
       try {
-        const prepared = { ...(await preparePicture(data, type)), screenshot }
+        const markdownLinks = pdf ? (await vaultConfig()).useMarkdownLinks : false
+        const prepared = { ...(await preparePicture(data, type)), screenshot, pdf, markdownLinks }
         if (!alive.current || given.current !== mine) {
           URL.revokeObjectURL(prepared.url)
           return
         }
+        setCite(false)
         setPicture((old) => {
           if (old) URL.revokeObjectURL(old.url)
           return prepared
@@ -178,7 +184,7 @@ function Recognizer({ request }: { request: OcrRequest }) {
     const { source } = request
     if (source.kind === 'screenshot') void fromScreen()
     else if (source.kind === 'clipboard') void fromClipboard()
-    else if (source.kind === 'picture') void takePicture(source.data, { type: source.type })
+    else if (source.kind === 'picture') void takePicture(source.data, { type: source.type, pdf: source.pdf })
     // Once, for the request the dialog opened with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -208,12 +214,23 @@ function Recognizer({ request }: { request: OcrRequest }) {
   const text = multiline && joinLines ? joinTextLines(raw) : raw
   const format = plain ? t('ocr.plain') : mixed ? 'Markdown' : 'LaTeX'
   const target = request.target
+  const pdf = picture?.pdf
+  const note = pdf && target && isNote(target) && phase.kind === 'done' ? editorViewAt(target)?.state : undefined
+  const canCite = note && contextAt(note, note.selection.main.from).mode === 'text'
   const insert = (): void => {
     if (!text) return
+    let linked = false
     if (target && editDocument(target, (state) => {
       const value = plain && isNote(target) ? plainTextForNote(state, text) : text
-      return insertLatex(state, value, [], mode === 'formula' && isNote(target))
+      const link = cite && canCite && pdf && contextAt(state, state.selection.main.from).mode === 'text'
+        ? pdfSourceLink(pdf, target, workspaceFiles(), picture.markdownLinks)
+        : null
+      linked = !!link
+      const end = state.selection.main.to
+      const separator = end === state.doc.lineAt(end).to ? '\n' : ' '
+      return insertLatex(state, value, [], mode === 'formula' && isNote(target), link ? separator + link : '')
     })) {
+      if (linked) recordEvent('pdf-ocr-link')
       recordEvent('formula-ocr-insert')
       if (text !== raw) recordEvent('text-ocr-joined')
       closeRecognizer()
@@ -331,7 +348,7 @@ function Recognizer({ request }: { request: OcrRequest }) {
         </div>
         <div className="ocr-picture" data-empty={picture === null || undefined}>
           {picture ? (
-            <img src={picture.url} alt={t('ocr.picture')} draggable={false} />
+            <PicturePreview key={picture.url} picture={picture} />
           ) : (
             <span className="muted">{phase.kind === 'capturing' ? t('ocr.capturing') : t('ocr.dropHere')}</span>
           )}
@@ -408,6 +425,12 @@ function Recognizer({ request }: { request: OcrRequest }) {
                 <Tex latex={text} display />
               )}
             </div>
+            {pdf && canCite && (
+              <label className="ocr-source-option">
+                <input type="checkbox" checked={cite} onChange={(event) => setCite(event.target.checked)} />
+                {t('ocr.linkPage', { file: baseName(pdf.path), page: String(pdf.page) })}
+              </label>
+            )}
           </>
         )}
 
@@ -437,6 +460,24 @@ function Recognizer({ request }: { request: OcrRequest }) {
         </div>
       </div>
     </div>
+  )
+}
+
+/** A full page fits at first. Enlarge it without changing the image sent to OCR. */
+function PicturePreview({ picture }: { picture: PreparedPicture }) {
+  const [large, setLarge] = useState(false)
+  const label = t(large ? 'ocr.fitImage' : 'ocr.zoomImage')
+  return (
+    <button
+      type="button"
+      className="ocr-image-zoom"
+      aria-label={label}
+      title={label}
+      aria-pressed={large}
+      onClick={() => setLarge(!large)}
+    >
+      <img src={picture.url} alt={t('ocr.picture')} draggable={false} />
+    </button>
   )
 }
 

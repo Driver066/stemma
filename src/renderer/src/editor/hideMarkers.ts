@@ -3,6 +3,7 @@ import type { Range } from '@codemirror/state'
 import { Decoration, ViewPlugin } from '@codemirror/view'
 import type { DecorationSet, EditorView, ViewUpdate } from '@codemirror/view'
 import { IterMode, type SyntaxNode } from '@lezer/common'
+import { cellStyle } from './modes'
 import { selectionTouches } from './reading'
 
 /**
@@ -94,6 +95,10 @@ function build(view: EditorView): DecorationSet {
         } else if (/^ATXHeading[1-6]$/.test(name)) {
           const line = state.doc.lineAt(from)
           if (touched(line.from, line.to)) return
+          // Keep the notebook's heading ornament in place until the marks themselves are visible.
+          if (from === line.from && state.facet(cellStyle).length && /^ATXHeading[1-3]$/.test(name)) {
+            decorations.push(Decoration.line({ attributes: { 'data-hidden-heading': name.slice(-1) } }).range(from))
+          }
           const marks = children(ref.node).filter((child) => child.name === 'HeaderMark')
           if (marks.length > 0) hideRange(marks[0].from, withSpaceAfter(marks[0].to, to))
           // Closing marks, as in "# Title #".

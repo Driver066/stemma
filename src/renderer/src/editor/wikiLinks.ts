@@ -122,7 +122,7 @@ class ImageWidget extends WidgetType {
     image.draggable = false
     image.addEventListener('contextmenu', (event) => {
       const url = new URL(image.src)
-      if (url.protocol === FILE_SCHEME + ':') pictureMenu(event, decodeURIComponent(url.pathname.slice(1)), true)
+      if (url.protocol === FILE_SCHEME + ':') pictureMenu(event, decodeURIComponent(url.pathname.slice(1)), { view, wrap })
     })
     // The line's height changes once the picture is there.
     image.addEventListener('load', () => view.requestMeasure())

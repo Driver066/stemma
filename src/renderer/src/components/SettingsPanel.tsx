@@ -45,6 +45,8 @@ import { searchTerms, termRanges } from '../../../shared/searchTerms'
 import { t, useLocale } from '../i18n'
 import { ShortcutList, shortcutRows, SnippetList } from './CheatSheets'
 import { SnippetEditor } from './SnippetEditor'
+import { SearchGroup, SearchPage, SettingsLocation } from './SettingsLocation'
+import type { SettingLocation } from './SettingsLocation'
 import { SpellingSettings } from './SpellingSettings'
 import { WORD_COUNT_SKIPS } from '../../../shared/settings'
 import { FontSettingsGroup, LatexColorSettings, StyleColorSettings, ThemePicker, splitColorThemes, themeDescription } from './ThemeSettings'
@@ -113,37 +115,96 @@ export function SettingsPanel() {
   const searching = searchTerms(query).length > 0
   const content = useRef<HTMLDivElement>(null)
 
-  // Dockview detaches a background tab, which resets its scroll. Restore it
-  // only when the same page or search comes back into view.
+  // The scroll box is shared. Keep a position per page for the life of this
+  // tab, but do not let results overwrite the page that started the search.
+  const positions = useRef(new Map<Category, number>())
+  const searchKey = searching ? query : ''
   useLayoutEffect(() => {
     const box = content.current
     if (!box) return
-    let top = box.scrollTop
-    let hidden = false
+    let top = searchKey ? 0 : positions.current.get(category) ?? 0
+    // A freshly mounted page can be shorter until e.g. the environment
+    // report arrives. Keep the requested offset through any clamped scroll
+    // events, but stop retrying as soon as the user scrolls elsewhere.
+    let clamped: number | undefined
+    const restore = (): void => {
+      box.scrollTop = top
+      clamped = box.scrollTop < top ? box.scrollTop : undefined
+    }
+    restore()
+    let hidden = box.clientHeight === 0
     const remember = (): void => {
-      if (box.isConnected && box.clientHeight > 0) top = box.scrollTop
+      // Dockview detaches background tabs, resetting their scroll to zero.
+      if (!box.isConnected || !box.clientHeight) return
+      if (box.scrollTop === clamped) return
+      clamped = undefined
+      top = box.scrollTop
+      if (!searchKey) positions.current.set(category, top)
     }
     const observer = new ResizeObserver(() => {
       if (box.clientHeight === 0) {
         hidden = true
         return
       }
-      if (hidden && box.scrollTop === 0) box.scrollTop = top
+      if ((hidden && box.scrollTop === 0) || box.scrollTop === clamped) restore()
       hidden = false
     })
     box.addEventListener('scroll', remember)
     observer.observe(box)
+    const page = box.querySelector('.settings-page')
+    if (page) observer.observe(page)
     return () => {
       observer.disconnect()
       box.removeEventListener('scroll', remember)
     }
-  }, [category, query])
+  }, [category, searchKey])
 
   useEffect(() => {
     if (!searching && (category === 'run' || category === 'latex')) recordEvent(`settings:${category}`)
   }, [category, searching])
 
-  const choose = (next: Category): void => {
+  const [origin, setOrigin] = useState<{
+    page: Category
+    target: SettingLocation
+    query: string
+    top: number
+  } | null>(null)
+  // Explicit navigation takes precedence over the page's usual scroll position.
+  useLayoutEffect(() => {
+    const box = content.current
+    if (!box || !origin) return
+    if (searching) {
+      const page = box.querySelector<HTMLElement>(`[data-page="${origin.page}"]`)
+      const target = page && findSetting(page, origin.target)
+      box.scrollTop = origin.top
+      const link = target?.querySelector<HTMLElement>('.settings-location')
+      if (link?.getClientRects().length) link.focus({ preventScroll: true })
+      else box.closest('.settings')?.querySelector<HTMLInputElement>('.settings-search input')?.focus()
+      setOrigin(null)
+      return
+    }
+    const target = findSetting(box, origin.target)
+    if (!target) return
+    const controls = target.querySelector(':scope > .settings-control') ?? target
+    const control = controls.querySelector<HTMLElement>('input[type="radio"]:checked:enabled')
+      ?? controls.querySelector<HTMLElement>('input:enabled:not([type="hidden"]), select:enabled, textarea:enabled, button:enabled')
+    const focus = control ?? target
+    if (!control) target.tabIndex = -1
+    focus.focus({ preventScroll: true })
+    // Large groups such as the environment report may span several screens.
+    if (target.offsetHeight > box.clientHeight - 40) focus.scrollIntoView({ block: 'start' })
+    else target.scrollIntoView({ block: 'center' })
+    target.classList.add('settings-located')
+    const clear = (): void => target.classList.remove('settings-located')
+    const timer = window.setTimeout(clear, 1800)
+    return () => {
+      window.clearTimeout(timer)
+      clear()
+    }
+  }, [origin, searching])
+
+  const choose = (next: Category, target?: SettingLocation): void => {
+    setOrigin(target ? { page: next, target, query, top: content.current?.scrollTop ?? 0 } : null)
     setCategory(next)
     setQuery('')
     localStorage.setItem(CATEGORY_KEY, next)
@@ -154,6 +215,7 @@ export function SettingsPanel() {
     () =>
       settingsPageRequests.subscribe((next) => {
         if (!CATEGORIES.includes(next as Category)) return
+        setOrigin(null)
         setCategory(next as Category)
         setQuery('')
       }),
@@ -172,7 +234,10 @@ export function SettingsPanel() {
             placeholder={t('settings.search')}
             value={query}
             spellCheck={false}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setOrigin(null)
+              setQuery(event.target.value)
+            }}
             onKeyDown={(event) => {
               if (event.key === 'Escape' && query !== '') {
                 event.preventDefault()
@@ -182,6 +247,15 @@ export function SettingsPanel() {
             }}
           />
         </label>
+        <select
+          className="settings-category-picker"
+          aria-label={t('settings.category')}
+          value={searching ? '' : category}
+          onChange={(event) => choose(event.target.value as Category)}
+        >
+          <option value="" disabled>{t('settings.category')}</option>
+          {CATEGORIES.map((name) => <option value={name} key={name}>{t(CATEGORY_TITLES[name])}</option>)}
+        </select>
         <ul role="tablist" aria-orientation="vertical">
           {CATEGORIES.map((name) => (
             <li key={name}>
@@ -210,6 +284,13 @@ export function SettingsPanel() {
         </ul>
       </nav>
       <div className="settings-scroll" ref={content}>
+        {origin && !searching && (
+          <div className="settings-search-back">
+            <button type="button" className="settings-link" onClick={() => setQuery(origin.query)}>
+              ← {t('settings.search.back', { query: origin.query.trim() })}
+            </button>
+          </div>
+        )}
         {searching ? (
           <SearchResults query={query} onOpen={choose} />
         ) : (
@@ -220,7 +301,7 @@ export function SettingsPanel() {
             aria-labelledby={`settings-tab-${category}`}
             data-category={category}
           >
-            <h2 className="settings-page-title">{t(CATEGORY_TITLES[category])}</h2>
+            <PageHeading category={category} />
             <CategoryPage category={category} />
           </div>
         )}
@@ -229,11 +310,42 @@ export function SettingsPanel() {
   )
 }
 
+/** Read the same headings as the page, including the shortcut sheet, in display order. */
+function PageHeading({ category }: { category: Category }) {
+  const locale = useLocale()
+  const header = useRef<HTMLDivElement>(null)
+  const [groups, setGroups] = useState<HTMLElement[]>([])
+  useLayoutEffect(() => {
+    const page = header.current?.parentElement
+    if (page) setGroups([...page.querySelectorAll<HTMLElement>('.settings-group > h3, .cheat-group > h3')])
+  }, [category, locale])
+
+  return (
+    <div className="settings-page-header" ref={header}>
+      <h2 className="settings-page-title">{t(CATEGORY_TITLES[category])}</h2>
+      <select
+        aria-label={t('settings.jump')}
+        value=""
+        onChange={(event) => {
+          const heading = groups[Number(event.target.value)]
+          if (!heading) return
+          heading.tabIndex = -1
+          heading.focus({ preventScroll: true })
+          heading.scrollIntoView({ block: 'start' })
+        }}
+      >
+        <option value="" disabled>{t('settings.jump')}</option>
+        {groups.map((group, index) => <option key={index} value={index}>{group.textContent}</option>)}
+      </select>
+    </div>
+  )
+}
+
 /**
  * Every page at once, with only the settings that match the search left
  * showing. They are the settings themselves, so they can be changed here.
  */
-function SearchResults({ query, onOpen }: { query: string; onOpen(page: Category): void }) {
+function SearchResults({ query, onOpen }: { query: string; onOpen(page: Category, target?: SettingLocation): void }) {
   const root = useRef<HTMLDivElement>(null)
   const [found, setFound] = useState(true)
   const locale = useLocale()
@@ -263,11 +375,10 @@ function SearchResults({ query, onOpen }: { query: string; onOpen(page: Category
           <h2 className="settings-result-title">
             {createElement(ICONS[page], { size: 16 })}
             <span>{t(CATEGORY_TITLES[page])}</span>
-            <button type="button" className="settings-link" onClick={() => onOpen(page)}>
-              {t('settings.search.open')}
-            </button>
           </h2>
-          <CategoryPage category={page} />
+          <SearchPage.Provider value={{ title: t(CATEGORY_TITLES[page]), open: (target) => onOpen(page, target) }}>
+            <CategoryPage category={page} />
+          </SearchPage.Provider>
         </section>
       ))}
       {shortcuts.length > 0 ? (
@@ -293,7 +404,20 @@ function SearchResults({ query, onOpen }: { query: string; onOpen(page: Category
   )
 }
 
-const ROW = '.settings-row, .settings-option'
+const ROW = '.settings-row, .settings-choice'
+
+function settingName(row: Element): string {
+  return row.querySelector('.settings-label > span:first-child, .settings-option-name')?.textContent ?? ''
+}
+
+/** Use the same names as search, independent of which other rows are currently present. */
+function findSetting(page: HTMLElement, { group, name }: SettingLocation): HTMLElement | undefined {
+  const section = [...page.querySelectorAll<HTMLElement>('.settings-group')].find(
+    (item) => (item.querySelector(':scope > h3')?.textContent ?? '') === group
+  )
+  if (!section || name === undefined) return section
+  return [...section.querySelectorAll<HTMLElement>(ROW)].find((row) => settingName(row) === name)
+}
 
 /**
  * Hides the settings, groups and pages under `root` that do not match. A
@@ -313,8 +437,8 @@ function filterSettings(root: HTMLElement, terms: readonly string[]): boolean {
       for (const row of group.querySelectorAll<HTMLElement>(ROW)) {
         // A setting inside another goes with it.
         if (row.parentElement?.closest(ROW)) continue
-        const name = row.querySelector('.settings-label > span:first-child, .settings-option-name')?.textContent ?? ''
-        const text = row.querySelector('.settings-label')?.textContent ?? row.textContent ?? ''
+        const name = settingName(row)
+        const text = row.querySelector('.settings-label > .settings-hint, .settings-option .settings-hint')?.textContent ?? ''
         const motion = row.querySelector<HTMLElement>('.illustration-choice[title]')?.title ?? ''
         const shown = whole || settingMatches(terms, name, [text, motion, title, pageTitle])
         row.hidden = !shown
@@ -346,6 +470,7 @@ function markMatches(root: HTMLElement, terms: readonly string[]): void {
     if (place.closest('[hidden]')) continue
     const walker = document.createTreeWalker(place, NodeFilter.SHOW_TEXT)
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.parentElement?.closest('.settings-location')) continue
       for (const [start, end] of termRanges(node.textContent ?? '', terms)) {
         const range = new Range()
         range.setStart(node, start)
@@ -624,18 +749,21 @@ function EditorSettings() {
       <Group title={t('settings.editingMode')} hint={t('settings.editingMode.hint')}>
         <div className="settings-options" role="radiogroup" aria-label={t('settings.editingMode')}>
           {EDITING_MODES.map((mode) => (
-            <label key={mode} className="settings-option">
-              <input
-                type="radio"
-                name="editing-mode"
-                checked={settings.editingMode === mode}
-                onChange={() => void updateSettings({ editingMode: mode })}
-              />
-              <span>
-                <span className="settings-option-name">{t(`mode.${mode}`)}</span>
-                <span className="settings-hint">{t(`mode.${mode}.hint`)}</span>
-              </span>
-            </label>
+            <div key={mode} className="settings-choice">
+              <label className="settings-option">
+                <input
+                  type="radio"
+                  name="editing-mode"
+                  checked={settings.editingMode === mode}
+                  onChange={() => void updateSettings({ editingMode: mode })}
+                />
+                <span>
+                  <span className="settings-option-name">{t(`mode.${mode}`)}</span>
+                  <span className="settings-hint">{t(`mode.${mode}.hint`)}</span>
+                </span>
+              </label>
+              <SettingsLocation name={t(`mode.${mode}`)} />
+            </div>
           ))}
         </div>
       </Group>
@@ -894,17 +1022,20 @@ function AppearanceSettings() {
       <Group title={t('settings.group.decorations')} hint={t('settings.group.decorations.hint')}>
         <div className="settings-options theme-decorations">
           {THEME_DECORATIONS.map((key) => (
-            <label key={key} className="settings-option">
-              <span className="settings-label">
-                <span>{t(`settings.${key}`)}</span>
-                <span className="settings-hint">{t(`settings.${key}.hint`)}</span>
-              </span>
-              <Switch
-                label={t(`settings.${key}`)}
-                checked={settings[key]}
-                onChange={(value) => void updateSettings({ [key]: value })}
-              />
-            </label>
+            <div key={key} className="settings-choice">
+              <label className="settings-option">
+                <span className="settings-label">
+                  <span>{t(`settings.${key}`)}</span>
+                  <span className="settings-hint">{t(`settings.${key}.hint`)}</span>
+                </span>
+                <Switch
+                  label={t(`settings.${key}`)}
+                  checked={settings[key]}
+                  onChange={(value) => void updateSettings({ [key]: value })}
+                />
+              </label>
+              <SettingsLocation name={t(`settings.${key}`)} />
+            </div>
           ))}
         </div>
       </Group>
@@ -1816,7 +1947,10 @@ export function Group({
     <section className="settings-group">
       {title && <h3>{title}</h3>}
       {hint && <p className="settings-hint settings-group-hint">{hint}</p>}
-      <div className={plain ? 'settings-group-plain' : 'settings-card'}>{children}</div>
+      <SearchGroup.Provider value={title ?? ''}>
+        <SettingsLocation />
+        <div className={plain ? 'settings-group-plain' : 'settings-card'}>{children}</div>
+      </SearchGroup.Provider>
     </section>
   )
 }
@@ -1849,6 +1983,7 @@ export function Setting({ label, hint, stacked, children }: SettingProps) {
       <div className="settings-label">
         <span>{label}</span>
         <span className="settings-hint">{hint}</span>
+        <SettingsLocation name={label} />
       </div>
       <div className="settings-control">{children}</div>
     </div>

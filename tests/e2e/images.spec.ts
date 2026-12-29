@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { chooseFromNextMenu, editor, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -159,6 +159,96 @@ test('leaves a time such as 10:56:06 as plain text', async () => {
   await expect(line).toHaveText('10:56:06 的照片；新的出现在 11:02:39 的照片中。')
   // Plain text has no span of its own for a highlighting style.
   expect(await line.locator('span').count()).toBe(0)
+})
+
+test('crops, turns and scans one occurrence, preserving its caption and undoing just the link', async () => {
+  const bytes = Buffer.from(PNG, 'base64')
+  await write('.obsidian/app.json', JSON.stringify({ attachmentFolderPath: './my assets' }))
+  await write('graph.png', bytes)
+  await write('my assets/graph-edited.png', bytes)
+  const first = 'Before\n\n![[graph.png|100]]\n\n'
+  const original = first + '![Chart|120](graph.png "Figure")\n\nEnd\n'
+  await write('Lab.md', original)
+  await open('Lab.md')
+  const note = editor('Lab.md')
+  await note.locator('.cm-line').last().click()
+  await chooseFromNextMenu('Edit Image…')
+  await note.locator('.cm-embed-image img').last().click({ button: 'right' })
+  const dialog = page.getByRole('dialog', { name: 'Edit image' })
+  const area = dialog.locator('.image-edit-source')
+  await expect(area).toBeVisible()
+  const save = dialog.getByRole('button', { name: 'Save copy and replace here' })
+  await expect(save).toBeDisabled()
+  const box = (await area.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.8, { steps: 4 })
+  await page.mouse.up()
+  await expect(dialog.locator('output')).toHaveText('20 × 12 px')
+  await dialog.getByRole('button', { name: 'Turn right' }).click()
+  await expect(dialog.locator('output')).toHaveText('12 × 20 px')
+  await dialog.getByRole('checkbox', { name: 'Scan look' }).check()
+  await save.click()
+  await expect(dialog).toBeHidden()
+  await expect.poll(() => readFile('Lab.md')).toBe(first + '![Chart|120](my%20assets/graph-edited%201.png "Figure")\n\nEnd\n')
+  await expect.poll(() => shownWidths('Lab.md')).toEqual([100, 120])
+  const copy = await fs.readFile(path.join(workspace, 'my assets/graph-edited 1.png'))
+  expect([copy.readUInt32BE(16), copy.readUInt32BE(20)]).toEqual([12, 20])
+  const [r, g, b] = await page.evaluate(async (encoded) => {
+    const img = new Image()
+    img.src = 'data:image/png;base64,' + encoded
+    await img.decode()
+    const ctx = document.createElement('canvas').getContext('2d')!
+    ctx.drawImage(img, 0, 0)
+    return Array.from(ctx.getImageData(5, 5, 1, 1).data)
+  }, copy.toString('base64'))
+  expect([r, g]).toEqual([g, b])
+  expect(await fs.readFile(path.join(workspace, 'graph.png'))).toEqual(bytes)
+  expect(await fs.readFile(path.join(workspace, 'my assets/graph-edited.png'))).toEqual(bytes)
+  await page.keyboard.press(modifier + '+z')
+  await expect.poll(() => readFile('Lab.md')).toBe(original)
+  expect(await fs.readFile(path.join(workspace, 'my assets/graph-edited 1.png'))).toEqual(copy)
+})
+
+test('edits a wiki image with the keyboard, cancels cleanly and keeps the wiki width', async () => {
+  const source = 'Original\n\n![[graph.png|160]]\n\nLast\n'
+  await write('graph.png', Buffer.from(PNG, 'base64'))
+  await write('Wiki.md', source)
+  await open('Wiki.md')
+  const dialog = page.getByRole('dialog', { name: 'Edit image' })
+  for (const cancel of [true, false]) {
+    await chooseFromNextMenu('Edit Image…')
+    await editor('Wiki.md').locator('.cm-embed-image img').click({ button: 'right' })
+    await dialog.locator('.image-edit-source').press('Shift+ArrowLeft')
+    await expect(dialog.locator('output')).toHaveText('39 × 20 px')
+    if (cancel) {
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+      expect(await readFile('Wiki.md')).toBe(source)
+      expect(await readFile('graph-edited.png')).toBeNull()
+    } else {
+      await dialog.getByRole('button', { name: 'Save copy and replace here' }).click()
+      await expect.poll(() => readFile('Wiki.md')).toBe(source.replace('graph.png', 'graph-edited.png'))
+    }
+  }
+})
+
+test('does not apply a pending crop to a reloaded note', async () => {
+  await write('graph.png', Buffer.from(PNG, 'base64'))
+  await write('Reload.md', 'Picture\n\n![[graph.png]]\n')
+  await open('Reload.md')
+  const note = editor('Reload.md')
+  await chooseFromNextMenu('Edit Image…')
+  await note.locator('.cm-embed-image img').click({ button: 'right' })
+  const dialog = page.getByRole('dialog', { name: 'Edit image' })
+  await dialog.getByRole('button', { name: 'Turn left' }).click()
+  const replacement = 'New paragraph\n\n![[graph.png]]\n'
+  await write('Reload.md', replacement)
+  await expect(note.locator('.cm-content')).toContainText('New paragraph')
+  await dialog.getByRole('button', { name: 'Save copy and replace here' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('The note changed')
+  expect(await readFile('Reload.md')).toBe(replacement)
+  expect(await readFile('graph-edited.png')).toBeNull()
 })
 
 test('resizes a picture with the handle at its corner, writing the width into its source', async () => {

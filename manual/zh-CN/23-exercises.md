@@ -117,14 +117,17 @@ $y = a\sqrt{x^2} = ax$
 - `pdf-title-header` 核对成功导出的 PDF 页眉里是否用了 `{title}`。只改设置或把文件名放在页脚都不算。
 - `web-clip` 核对是否成功剪藏整篇网页，笔记可以保存在任意剪藏位置。`formula-ocr-screenshot` 核对截屏是否识别出了内容。
 - `text-ocr-joined` 核对复制或插入识别文字时是否合并了段内换行。
+- `image-crop` 核对是否裁了图片、保存副本并替换了链接。`image-pick-formula` 核对是否把图片中的局部送到识别窗口，即使没有安装识别模型也可以完成。
 - 在 Notebook 里撤销或重做插入单元格时，编辑模式和命令模式都算。
 - `key next-stop` 和 `key previous-stop` 核对占位符之间的跳转。`key next-cell`、`key next-row` 和 `key leave-environment` 核对公式里的换格、换行和跳出环境。正文里按 Tab 或回车不会完成这些练习。
 - `link:here 文件名`、`link:tab 文件名`、`link:backlink 文件名` 分别表示在当前标签、在新标签跟随双链、从反向链接定位。文件名带扩展名，如 `event link:tab 动量.md`。
 - `links:preview 文件名` 核对从链接面板预览指定文件的操作，例如 `event links:preview 动量.md`。
 - `tab:preview 文件名` 核对从顶部标签栏预览指定文件的操作，例如 `event tab:preview 动量.md`。
+- `pdf-read-page` 核对是否已截取完整的 PDF 页面用于识别。
 - `tree:preview 文件名` 核对从文件树预览指定文件的操作，例如 `event tree:preview 动量.md`。
 - `link-preview:note`、`link-preview:footnote`、`link-preview:footnote-reference`、`link-preview:drawing` 分别核对笔记、脚注内容、脚注引用处、画板的预览。`link:web` 核对点击笔记里的网页链接，`browser-address` 核对在地址栏提交网址或搜索词。
 - `outline:pdf-bookmark` 核对点击 PDF 大纲书签，`tab:show-in-tree` 核对从标签页定位文件。
+- `pdf-ocr-link` 核对插入识别结果时是否附上 PDF 原页链接。
 - `settings:run`、`settings:latex` 核对进入对应设置页，`panel-hidden:functions` 核对从页签菜单隐藏函数，`panels:reset` 和 `format-bar:reset` 核对恢复侧栏布局和笔记格式栏按钮。
 - `panels:overflow` 核对从任一侧栏的 **…** 列表中选中页签。只展开列表或用快捷键切换页签都不计入。
 - `panels:expand` 核对点击右侧栏的斜向双箭头进入全屏。`manual:last-result` 核对手册搜索有多项结果时按回车打开最后一项。

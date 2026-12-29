@@ -676,7 +676,7 @@ const theme = EditorView.baseTheme({
   },
   // As far in as the text of the lines around it.
   // Padding rather than margins, which the editor would not measure.
-  '.cm-table-preview': { padding: '6px 24px', overflowX: 'auto', cursor: 'text' },
+  '.cm-table-preview': { padding: '6px var(--editor-inline-padding, 24px)', overflowX: 'auto', cursor: 'text' },
   '.cm-callout-frame > .cm-table-preview, .cm-quote-frame > .cm-table-preview': { padding: '2px 0 0' },
   '.cm-table-preview table': { borderCollapse: 'collapse', margin: '0' },
   '.cm-table-centered table': { marginLeft: 'auto', marginRight: 'auto' },

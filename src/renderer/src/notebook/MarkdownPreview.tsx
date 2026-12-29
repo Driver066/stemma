@@ -1,6 +1,7 @@
 import { Text } from '@codemirror/state'
 import { memo, useLayoutEffect, useRef } from 'react'
 import type { MouseEvent } from 'react'
+import { t } from '../i18n'
 import { cellOfTable } from '../editor/tablePlaces'
 import { openMarkdownLink, openWikiLink } from '../links/openLink'
 import type { NotebookCell } from '../../../shared/notebook'
@@ -24,7 +25,8 @@ export const MarkdownPreview = memo(function MarkdownPreview({ cell, path, readO
       box.disabled = readOnly
     }
   }, [html, readOnly])
-  return <div className="nb-markdown" ref={host} dangerouslySetInnerHTML={{ __html: html }} />
+  const placeholder = !readOnly && !cell.source.trim() ? t('notebook.markdownPlaceholder') : undefined
+  return <div className="nb-markdown" ref={host} data-placeholder={placeholder} dangerouslySetInnerHTML={{ __html: html }} />
 })
 
 /** Only the cell's own Markdown can navigate in the workspace, never kernel output. */

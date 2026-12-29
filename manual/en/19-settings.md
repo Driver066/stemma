@@ -2,7 +2,7 @@
 
 Cmd/Ctrl+, (or the gear at the right of the title bar) opens the settings in a tab; while no folder is open, they take the place of the welcome page, with ← Back to return. Changes take effect at once and are saved on their own.
 
-Switch to a note and back to the Settings tab to pick up where you left off on the page.
+Use **Jump to group** beside a page title to go straight to a section such as Appearance → Text. Each page starts at the top and remembers its own position while the Settings tab is open. Clearing a search or returning from a note brings you back to where you left off.
 
 | Section | Has |
 | --- | --- |
@@ -15,6 +15,8 @@ Switch to a note and back to the Settings tab to pick up where you left off on t
 | LaTeX | Building: the build tool (latexmk or Tectonic), the TeX engine, building again on save; the profiles for export from Markdown |
 | Browser | Search engine, home page, opening web links in Stemma, clearing browsing data, the ad blocker, extensions; [clipping](17-browser.md#clipping-pages): the folder for clipped pages, saving pictures with the note |
 | Keyboard shortcuts | A list of the keys |
+
+When the Settings pane is narrow, use the category menu beside the search box. Wider controls move below their descriptions. Widen the pane to see the category list again.
 
 ## Color themes, note colors and fonts
 
@@ -93,7 +95,11 @@ For **Pomodoro picture**, choose the [focus forest](24-timer.md#the-focus-forest
 
 ## Searching the settings
 
-The box above the list of sections searches all of them at once. Every word typed has to be found, in the name of a setting, in its explanation, or in the title of its group or section ("save" lists everything that happens on Save, "dark" everything about the dark look). Chinese names are also found by the first letters of their pinyin. The settings found can be changed right there; Open this page beside a section goes to the whole section, and Escape clears the search.
+The box above the list of sections searches all of them at once. Every word typed has to be found, in the name of a setting, in its explanation, or in the title of its group or section ("save" lists everything that happens on Save, "dark" everything about the dark look). Chinese names are also found by the first letters of their pinyin. Change a setting right in the results, or follow **Show in context** beside its path to focus it on the full page. Use **Back to results** to return to the same place in your search. Escape in the search field clears it.
+
+Search settings also looks up commands and their keys on this computer. Try `New File` or type `Ctrl+N` (on a Mac, `⌘N` or `Cmd+N`). The shortcut results are for reference. Choose **View all shortcuts** to open the full list.
+
+Search settings also looks up commands and their keys on this computer. Try `New File` or type `Ctrl+N` (on a Mac, `⌘N` or `Cmd+N`). The shortcut results are for reference. Choose **View all shortcuts** to open the full list.
 
 Search settings also looks up commands and their keys on this computer. Try `New File` or type `Ctrl+N` (on a Mac, `⌘N` or `Cmd+N`). The shortcut results are for reference. Choose **View all shortcuts** to open the full list.
 

@@ -1,3 +1,4 @@
+import type { EditorView } from '@codemirror/view'
 import { workspaceFileUrl } from '../../../shared/api'
 import { showActions } from '../actions'
 import { formulaPicture } from '../drawing/formulaPicture'
@@ -8,6 +9,7 @@ import { t } from '../i18n'
 import { fileVersion } from '../links/fileIndex'
 import { isToolFile } from '../pdfTools/images'
 import { openPdfTools } from '../pdfTools/open'
+import { imageEditAction } from './imageEdit'
 
 async function copyPicture(url: string, scale = 1): Promise<void> {
   const image = new Image()
@@ -30,9 +32,10 @@ export function copyFormula(latex: string): void {
     .catch((error) => notices.publish(describeError(error)))
 }
 
-export function pictureMenu(event: Pick<Event, 'preventDefault' | 'stopPropagation'>, path: string, embedded: boolean): void {
+export function pictureMenu(event: Pick<Event, 'preventDefault' | 'stopPropagation'>, path: string, embedded?: { view: EditorView; wrap: HTMLElement }): void {
   const url = workspaceFileUrl(path, fileVersion(path))
   void showActions(event, [
+    embedded ? imageEditAction(embedded.view, embedded.wrap, path, url) : null,
     { label: t('menu.ocr'), run: () => recognizeImage(url) },
     { label: t('browser.copyImage'), run: () => copyPicture(url) },
     embedded ? { label: t('tree.openInNewTab'), run: () => openPath(path) } : null,

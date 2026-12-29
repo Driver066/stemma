@@ -71,6 +71,8 @@ This paragraph should be on a new page.
 
 > [!exercise] Save a PDF from the toolbox %%event pdf-tools-saved%% %%optional%%
 > In the toolbar of [[sample.pdf]], click Edit pages. Drag in `homework-photo.jpg` and check that Problem 3 is upright. Try Scan look, reorder thumbnails, remove a page and choose Save as PDF… to create a separate file.
+> > [!tip]- Keep one problem in the note
+> > Write `![[homework-photo.jpg]]` on the blank line below. Right-click the picture, choose **Edit Image…**, select the calculation and turn on **Scan look**. Compare it with **Show original** and try turning it left and right. Save the copy. Check that the note shows just the selection and the PDF still has the full photo.
 
 > [!exercise] Split a PDF %%event pdf-tools-split%% %%optional%%
 > Open [[sample.pdf]] in the toolbox, select "Split…" and "Each page", then choose "Suggest from PDF". Check which titles come from bookmarks and apply a suggestion. Try a numbering rule or paste a list of names. Check the names and choose "Split and save…".
@@ -83,3 +85,11 @@ This paragraph should be on a new page.
 > Open [[Word sample]] and temporarily change the picture path on line 5 to `missing.png`. Choose File > Export Word document (.docx)… and select the missing picture on line 5. Check where the cursor lands. Change the picture path to `homework-photo.jpg`, then reopen the dialog to check that the image notice is gone. After exporting, click the matrix in Word and change the top left entry from 1 to 2.
 > > [!tip]- What can you edit?
 > > Compare the matrix on line 7 with the LaTeX retained on line 11. With step checking enabled, find the error on line 9. In [[Export sample]], add `Another approach^[Interview notes, p. 2.]`. Export and try editing a footnote and a fraction.
+
+## Optional · Compare two pages
+
+> [!exercise] Read a whole page %%event pdf-read-page%% %%optional%%
+> Open [[Water temperature.pdf]]. Try selecting text on each page. Page 1 has selectable text and page 2 is a scan. On the second page choose **Read whole page**. Check the two temperatures against the enlarged image. Try the same command on page 1.
+>
+> > [!tip]- Check the readings
+> > The second experiment starts at 19.0 °C and ends at 20.5 °C. Text only needs RapidOCR. Use the install command in the recognizer if it is missing.

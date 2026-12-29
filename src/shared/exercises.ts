@@ -125,12 +125,16 @@ export const EXERCISE_EVENTS: readonly string[] = [
   /** A PDF saved from the PDF toolbox; one split into several files. */
   'pdf-tools-saved',
   'pdf-tools-split',
+  'pdf-read-page',
   /** A web page opened in the built-in browser, or shown inverted. */
   'browser-page',
   'browser-invert',
   /** A web page, or what was selected in it, clipped into a note. */
   'web-clip',
   'web-clip-selection',
+  /** A cropped copy applied to an embed, or a selection sent directly to the recognizer. */
+  'image-crop',
+  'image-pick-formula',
   /** Math recognized in a picture; put into a note; a box drawn round math on a PDF page. */
   'formula-ocr',
   'formula-ocr-screenshot',
@@ -139,6 +143,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'text-ocr-joined',
   'formula-ocr-insert',
   'pdf-pick-formula',
+  'pdf-ocr-link',
   /** A page of the settings, or a section of the manual, opened from the command palette. */
   'palette:setting',
   'palette:manual',

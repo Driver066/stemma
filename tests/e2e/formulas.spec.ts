@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, editor, modifier, page, showPanel, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseSettingsCategory, editor, modifier, page, showPanel, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -138,10 +138,13 @@ test('puts a formula on lines of its own on an empty line, in the chosen vector 
   await result('physics-2/magnetic-force').getByRole('button', { name: 'Insert this form: Lorentz force' }).click()
   expect(await saved()).toBe('Work\n\n$$\n\\vec{F} = q (\\vec{E} + \\vec{v} \\times \\vec{B})\n$$')
 
+  // Keep both sidebars open while changing the notation in a narrow pane.
   await app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'settings')
+    const window = BrowserWindow.getAllWindows()[0]
+    window.setContentSize(1120, 720)
+    window.webContents.send('menu:command', 'settings')
   })
-  await page.getByRole('tab', { name: 'Math' }).click()
+  await chooseSettingsCategory('Math')
   await page.getByRole('radiogroup', { name: 'Vectors' }).getByText('Bold').click()
   await page.getByRole('tab', { name: 'work.md' }).click()
   await content().click()
@@ -296,7 +299,7 @@ test('takes the values of the section, or of the whole file when the settings sa
     await app.evaluate(({ BrowserWindow }) => {
       BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'settings')
     })
-    await page.getByRole('tab', { name: 'Math' }).click()
+    await chooseSettingsCategory('Math')
     await page.getByRole('radiogroup', { name: 'Values to use' }).getByText(choice).click()
     await page.getByRole('tab', { name: 'work.md' }).click()
   }

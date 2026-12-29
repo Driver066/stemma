@@ -3,7 +3,7 @@
 Look to the right of a result for its menu or shortcut.
 
 > [!exercise] Open the command palette %%did command-palette%%
-> Press Cmd/Ctrl+Shift+P or choose View > Command Palette…. Use the arrows to move, Return to run and Esc to close. On Windows and Linux you can press F10 and move right to View.
+> Press Cmd/Ctrl+Shift+P or choose View > Command Palette…. Use the arrows to move, Return to run and Esc to close. On Windows and Linux, press F10 and move right to View. In a narrow window, look under **…** for any menus that don’t fit.
 
 > [!exercise] Find a command by its first letters %%re /2 \\cdot 3 \+ 4 = 10/%% %%did evaluate-math%%
 > Put the cursor in the formula below, open the command palette, type `wkout` (the first letters of the words of Work Out Result) and press Return: 10 appears after the equals sign.
@@ -16,10 +16,10 @@ $2 \cdot 3 + 4 =$
 > [!exercise] Open a page of the settings %%event palette:setting%%
 > Open the command palette and type `appearance`. Select the row marked Settings and press Enter to open Appearance.
 > > [!tip]- Does Settings remember your place?
-> > Scroll down to Fonts, switch back to this note, then return to the Settings tab. Is Fonts still in the same place?
+> > Use **Jump to group** to go to Fonts. Switch to Editor and back to Appearance, then switch to this note and back to Settings. Check that Fonts stays in view both times.
 >
 > > [!tip]- Find a single setting
-> > To find a single setting, try `save` or `dark pdf` in Search settings. Every word must match. Press Esc to clear the search.
+> > Search settings for `note width`. Choose Show in context next to Appearance › Text. Check that Note width is focused, then return to the results. Press Esc in the search field to clear it.
 
 > [!exercise] Open a chapter of the manual %%event palette:manual%%
 > Open the command palette and type `keyboard`: choose the Keyboard shortcuts chapter of the manual, which opens in a tab.

@@ -157,6 +157,7 @@ These settings carry over to your own folders. Note your choices so you can rest
 ## Optional · Fonts, themes and illustrations
 
 > [!exercise] Try WenKai bold %%event settings:wenkai-stroke%% %%optional%%
+> Narrow the window with the file sidebar open. Use the category menu beside the search box to find Appearance, then widen the window again.
 > In Settings > Appearance > Fonts, choose LXGW WenKai for Chinese text. Drag the LXGW WenKai bold stroke slider while watching 角动量 and L in the sample. Try 0 for the original bold. Settings persist outside the sandbox, so you can click Reset to return to 0.025 em and switch back to your previous font.
 
 Compare 角动量 L with **角动量 L**. Watch the Chinese characters and the Latin letter.

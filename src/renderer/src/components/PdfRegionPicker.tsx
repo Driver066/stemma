@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
+import type { PDFPageProxy } from 'pdfjs-dist'
 import { t } from '../i18n'
 
 /**
@@ -12,16 +13,7 @@ import { t } from '../i18n'
 export interface RegionPageView {
   div: HTMLElement
   viewport: { scale: number; rotation: number }
-  pdfPage?: {
-    getViewport(options: { scale: number; rotation: number }): { width: number; height: number }
-    render(options: {
-      canvas: HTMLCanvasElement | null
-      canvasContext: CanvasRenderingContext2D
-      viewport: unknown
-      transform?: number[]
-      background?: string
-    }): { promise: Promise<void> }
-  }
+  pdfPage?: PDFPageProxy
 }
 
 /** How many pixels a PDF point is drawn with: enough for small print to be read. */
@@ -41,7 +33,7 @@ function boxOf(from: { x: number; y: number }, to: { x: number; y: number }): Bo
 }
 
 /** Draws the part `box` (in the page's CSS pixels, inside its border) of a page again, sharply, as a PNG. */
-async function drawPart(view: RegionPageView, box: Box): Promise<Uint8Array | null> {
+async function drawPart(view: Omit<RegionPageView, 'div'>, box: Box, signal?: AbortSignal): Promise<Uint8Array | null> {
   const page = view.pdfPage
   if (!page) return null
   const shownScale = view.viewport.scale
@@ -56,15 +48,29 @@ async function drawPart(view: RegionPageView, box: Box): Promise<Uint8Array | nu
   if (!context) return null
   context.fillStyle = '#fff'
   context.fillRect(0, 0, canvas.width, canvas.height)
-  await page.render({
+  signal?.throwIfAborted()
+  const render = page.render({
     canvas: null,
     canvasContext: context,
     viewport,
     transform: [1, 0, 0, 1, -box.x * factor, -box.y * factor],
     background: '#fff'
-  }).promise
+  })
+  const cancel = (): void => render.cancel()
+  signal?.addEventListener('abort', cancel, { once: true })
+  try {
+    await render.promise
+  } finally {
+    signal?.removeEventListener('abort', cancel)
+  }
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
   return blob ? new Uint8Array(await blob.arrayBuffer()) : null
+}
+
+/** Use the whole rotated page in PDF coordinates, independent of zoom and text layers. */
+export async function drawWholePage(page: PDFPageProxy, rotation: number, signal: AbortSignal): Promise<Uint8Array | null> {
+  const viewport = page.getViewport({ scale: 1, rotation: (page.rotate + rotation) % 360 })
+  return drawPart({ pdfPage: page, viewport }, { x: 0, y: 0, width: viewport.width, height: viewport.height }, signal)
 }
 
 /**
@@ -74,7 +80,7 @@ async function drawPart(view: RegionPageView, box: Box): Promise<Uint8Array | nu
  */
 export function PdfRegionPicker(props: {
   pageView(pageNumber: number): RegionPageView | undefined
-  onPicked(picture: Uint8Array | null): void
+  onPicked(selection: { data: Uint8Array; page: number } | null): void
 }) {
   const [start, setStart] = useState<{ x: number; y: number } | null>(null)
   const [end, setEnd] = useState<{ x: number; y: number } | null>(null)
@@ -98,7 +104,8 @@ export function PdfRegionPicker(props: {
       const r = div.getBoundingClientRect()
       return middle.x >= r.left && middle.x <= r.right && middle.y >= r.top && middle.y <= r.bottom
     })
-    const view = page ? props.pageView(Number(page.dataset.pageNumber)) : undefined
+    const pageNumber = Number(page?.dataset.pageNumber)
+    const view = page ? props.pageView(pageNumber) : undefined
     if (!page || !view) return props.onPicked(null)
     const pageBox = page.getBoundingClientRect()
     const left = pageBox.left + page.clientLeft
@@ -109,7 +116,8 @@ export function PdfRegionPicker(props: {
     const x1 = Math.min(page.clientWidth, rect.left + box.x + box.width - left)
     const y1 = Math.min(page.clientHeight, rect.top + box.y + box.height - top)
     if (x1 - x0 < 4 || y1 - y0 < 4) return props.onPicked(null)
-    props.onPicked(await drawPart(view, { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }).catch(() => null))
+    const data = await drawPart(view, { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }).catch(() => null)
+    if (layer.current) props.onPicked(data ? { data, page: pageNumber } : null)
   }
 
   const shown = start && end ? boxOf(start, end) : null

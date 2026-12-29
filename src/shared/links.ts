@@ -207,6 +207,25 @@ export function withImageWidth(source: string, width: number, inTable = false): 
   return null
 }
 
+/** Retarget one image, keeping its link syntax, caption, width, and optional title.
+ * After cropping or turning, an explicit height would stretch it back out of shape. */
+export function withImagePath(source: string, path: string, note: string, files: readonly string[], reshape: boolean): string | null {
+  const [wiki] = findWikiLinks(source)
+  const [markdown] = findMarkdownLinks(source)
+  let text: string
+  let size: ReturnType<typeof imageSize>
+  if (wiki?.embed && wiki.from === 0 && wiki.to === source.length) {
+    text = source.slice(0, wiki.targetFrom) + wikiTargetFor(path, files) + source.slice(wiki.targetTo)
+    size = imageSize(wiki.alias)
+  } else if (source.startsWith('![') && markdown?.start === 0 && markdown.end === source.length) {
+    const address = markdownAddressFor(path, note).replace(/\(/g, '%28').replace(/\)/g, '%29')
+    const anchor = markdown.address.match(/#.*/)?.[0] ?? ''
+    text = source.slice(0, markdown.from) + address + anchor + source.slice(markdown.to)
+    size = imageSize(source.slice(2, source.indexOf(']')))
+  } else return null
+  return reshape && size?.height != null ? withImageWidth(text, size.width) : text
+}
+
 /** True for a note: a Markdown file. */
 export function isNote(path: string): boolean {
   return /\.(md|markdown)$/i.test(path)

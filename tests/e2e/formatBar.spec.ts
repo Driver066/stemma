@@ -203,6 +203,18 @@ test('a Python prompt exiting in the background leaves focus in the editor', asy
   await expect(content).toContainText('value')
 })
 
+// Finish both prompts before closing Electron. Simultaneous teardown of
+// two live terminals can stall the Windows worker after the assertions.
+async function exitPythonPrompts(): Promise<void> {
+  for (const tab of await page.locator('.terminal-tab').all()) {
+    await tab.getByRole('tab').click()
+    await page.locator('.output-panel .xterm').click()
+    await page.keyboard.type('exit()')
+    await page.keyboard.press('Enter')
+    await expect(tab).toHaveAttribute('data-exited', 'true', { timeout: 10000 })
+  }
+}
+
 test('sends selections to the chosen Python and keeps the previous prompt for switching back', async () => {
   test.setTimeout(60000)
   const windows = process.platform === 'win32'
@@ -237,6 +249,7 @@ test('sends selections to the chosen Python and keeps the previous prompt for sw
   await menu('lang:run-selection')
   await expect(rows).toContainText('resumed 42', { timeout: 15000 })
   await expect(prompts).toHaveCount(2)
+  await exitPythonPrompts()
 })
 
 test('formats Python with the formatter that is installed, and Undo takes it back', async () => {
@@ -358,4 +371,5 @@ test('keeps Python selections in their script folder unless another prompt is ch
   await menu('lang:run-selection')
   await expect(rows).toContainText('reused second')
   await expect(page.locator('.terminal-tab')).toHaveCount(2)
+  await exitPythonPrompts()
 })

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import type { Locator } from '@playwright/test'
-import { app, editor, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, editor, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -418,5 +418,18 @@ test('a local picture in a note has image actions and opens in its own tab', asy
   const img = editor('pic.md').locator('.cm-embed-image img')
   const menu = await rightClick(img, ['Open in New Tab'])
   expect(labels(menu)).toContain('Copy Image')
+  expect(labels(menu)).not.toContain('Edit Image…')
   await expect(page.locator('.image-panel[data-path="figure.svg"]')).toBeVisible()
+})
+
+test('reading view offers copying a PNG but not replacing it', async () => {
+  const data = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1])
+  await fs.writeFile(path.join(workspace, 'figure.png'), Buffer.from(data, 'base64'))
+  await open('pic.md', 'Picture\n\n![[figure.png]]\n')
+  await chooseFromNextMenu('Reading View')
+  await page.locator('.mode-button').click()
+  await expect(editor('pic.md')).toHaveAttribute('data-mode', 'read')
+  const menu = labels(await rightClick(editor('pic.md').locator('.cm-embed-image img')))
+  expect(menu).toContain('Copy Image')
+  expect(menu).not.toContain('Edit Image…')
 })

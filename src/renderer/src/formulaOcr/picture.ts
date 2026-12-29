@@ -6,7 +6,7 @@
  */
 
 /** The longest side a picture keeps: the models shrink pictures anyway. */
-const MAX_SIDE = 2400
+export const OCR_MAX_SIDE = 2400
 /** A picture smaller than this is enlarged: the models read small print badly. */
 const MIN_HEIGHT = 48
 const MARGIN = 12
@@ -61,7 +61,7 @@ export async function preparePicture(data: Uint8Array | Blob, type = ''): Promis
   const blob = data instanceof Blob ? data : new Blob([data as BlobPart], type ? { type } : {})
   const bitmap = await decode(blob)
   try {
-    let scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
+    let scale = Math.min(1, OCR_MAX_SIDE / Math.max(bitmap.width, bitmap.height))
     if (bitmap.height * scale < MIN_HEIGHT) scale = MIN_HEIGHT / bitmap.height
     const width = Math.max(1, Math.round(bitmap.width * scale))
     const height = Math.max(1, Math.round(bitmap.height * scale))
