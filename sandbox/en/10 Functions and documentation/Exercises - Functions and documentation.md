@@ -15,6 +15,8 @@
 
 > [!exercise] C++ functions %%opened vectors.hpp%% %%optional%%
 > Open [[vectors.hpp]] and switch Functions back to This file. Click `dot` to find the parameters and return value from its Doxygen comment. Open [[use_vectors.cpp]] to see the call.
+> > [!tip]- Same name, different parameters
+> > Hover over [[Overloads.cpp#twice(int)]] and [[Overloads.cpp#twice(double)]]. Which parameter type does each preview show? Click the links to compare the definitions.
 
 > [!exercise] Find a Java overload %%opened Lengths.java%% %%optional%%
 > Open [[Lengths.java]], search for twice in Functions and expand the double overload to see its formula. Return and hover over [[Lengths.java#Lengths.twice(double)]] to check its signature.
