@@ -129,6 +129,8 @@ To keep the files, choose **File > Save a Copy of the Sandbox…** and pick a fo
 
 ## Checking what is installed
 
+Click the language in the status bar and choose **Check Environment…**. Check the compiler or interpreter, language tools, formatter and notebook kernel separately. A course JDK can compile code even when it is too old for the Java notebook (17+) or JDT LS runtime (25+). A missing formatter does not block Run.
+
 The welcome page shows what is ready to use. Expand the task you have in mind to see its tools and installation steps, or choose **Show each program** for the full list. Only install what your task needs.
 
 Notes, math, plots and PDF export need nothing else installed. Running code, notebooks, symbolic math and building LaTeX use programs on your computer, and Stemma does not take for granted that they are there. Help > Check Environment… (the same as Settings > General > Environment) checks each one:

@@ -64,3 +64,10 @@ describe('packageVersions', () => {
     expect(await packageVersions('/no/such/python', ['json'], process.env)).toEqual({ json: null })
   })
 })
+
+it('shows how to activate a formatter installed as a module', () => {
+  for (const name of ['ruff', 'black'] as const) {
+    const guide = installGuide(name, { platform: 'linux', python: '/course/python', texTool: 'latexmk' })
+    expect(guide.map((s) => s.text)).toEqual(['pip', 'selectFormatPython'])
+  }
+})

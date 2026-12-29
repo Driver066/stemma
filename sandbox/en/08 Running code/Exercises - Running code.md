@@ -24,6 +24,8 @@ Select the compiler for your language in Settings > Run. Source files work witho
 
 > [!exercise] Send numbers to a C++ program %%event run:with-input stats.cpp%% %%optional%%
 > Run [[stats.cpp]], type `3 1 2 3` and press Enter. If it is still compiling, the input waits for the program to start. The exercise completes on a successful exit. Check that the mean is 2 and the standard deviation is about 0.816497.
+> > [!tip]- Why can I run the program but not format it?
+> > With [[stats.cpp]] open, click C++ in the status bar and choose **Check Environment…** to see which tools are installed. Look for the compiler, clangd for code suggestions and clang-format for formatting. Click Check Again after setup.
 > > [!tip]- Check standard output with samples
 > > Samples work with Python, Java, C and C++. Click Samples beside Run and enter `3 1 2 3`. Include the prompt in the expected output.
 > > ```text
@@ -145,7 +147,7 @@ Explore without a progress check. Run `python3 -c "import sys; print(sys.executa
 
 ## Optional · Format Python code
 
-Use ruff or black for these exercises.
+Either Ruff or Black will do. Click Python in the status bar and choose **Check Environment…** to see which is available.
 
 > [!exercise] Format a Python file %%did format-code in messy_format.py%% %%file messy_format.py re /def kinetic_energy\(m, v\):/%% %%optional%%
 > Open [[messy_format.py]] and press Opt/Alt+Shift+F (Edit > Format Code): indents, spaces and brackets are tidied.
