@@ -216,8 +216,34 @@ const javaNames = completeFromList([
   ...words('String System Scanner Math Integer Double Arrays Object List ArrayList Map HashMap Set HashSet Exception StringBuilder').map((label) => ({ label, type: 'class' })),
   ...words('out println print printf main args length size nextInt nextLine').map((label) => ({ label }))
 ])
+const javaMembers = new Map([
+  ['Math', 'abs ceil floor round min max pow sqrt cbrt hypot sin cos tan exp log log10 random toDegrees toRadians PI E'],
+  ['String', 'valueOf format join copyValueOf'],
+  ['stringValue', 'length charAt substring contains startsWith endsWith trim strip isEmpty equals equalsIgnoreCase split indexOf replace toLowerCase toUpperCase'],
+  ['scannerValue', 'hasNext hasNextLine hasNextInt hasNextDouble next nextLine nextInt nextLong nextDouble close']
+])
+
+/** Basic suggestions before JDT LS is ready. Limit the declaration scan
+ * to simple local names. Full type resolution belongs to the server. */
+const javaMemberCompletion: CompletionSource = (context) => {
+  const typed = context.matchBefore(/[a-zA-Z_]\w*\.\w*$/)
+  if (!typed) return null
+  const [name, prefix] = typed.text.split('.')
+  let members = name === 'Math' || name === 'String' ? javaMembers.get(name) : undefined
+  if (!members) {
+    const before = context.state.sliceDoc(Math.max(0, typed.from - 8000), typed.from)
+    for (const match of before.matchAll(/\b(String|Scanner)\s+([a-zA-Z_]\w*)\b/g)) {
+      if (match[2] === name) members = javaMembers.get(match[1] === 'String' ? 'stringValue' : 'scannerValue')
+    }
+  }
+  if (!members) return null
+  return {
+    from: context.pos - prefix.length, validFor: /^\w*$/,
+    options: words(members).map((label) => ({ label, type: label === 'PI' || label === 'E' ? 'constant' : 'method' }))
+  }
+}
 export const javaLocal = ifNotIn(['StringLiteral', 'LineComment', 'BlockComment', 'CharacterLiteral', 'TextBlock'],
-  (context) => merged(context, [javaNames, completeAnyWord]))
+  (context) => javaMemberCompletion(context) ?? merged(context, [javaNames, completeAnyWord]))
 
 const pythonDontComplete = ['String', 'FormatString', 'Comment']
 

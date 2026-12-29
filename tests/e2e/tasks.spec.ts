@@ -95,6 +95,51 @@ test('adds tasks to groups with a day due, ticks them off, edits them, and keeps
   await expect(group('CHEM 1210')).toBeVisible()
 })
 
+test('filters across folded groups without changing them and updates the due count', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ motion: 'off' }))
+  await showPanel('tasks')
+  await panel().getByRole('button', { name: 'New group' }).click()
+  await page.keyboard.type('Math')
+  await page.keyboard.press('Enter')
+  const add = panel().getByRole('textbox', { name: 'Add a task' })
+  for (const title of ['Email @today', 'Read #math @tomorrow', 'Quiz #math @' + day(-1), 'Notes @' + day(-3)]) {
+    await add.fill(title)
+    await add.press('Enter')
+  }
+  await group('Math').locator('.tasks-group-toggle').click()
+  const filter = panel().locator('.tasks-due-filter')
+  await expect(filter).toHaveText('Due 3')
+  await filter.click()
+  await expect(filter).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel().locator('.task-words')).toHaveText(['Notes', 'Quiz', 'Email'])
+  await expect(row('Quiz').locator('.task-source')).toHaveText('Math')
+  await expect(row('Quiz')).toHaveAttribute('draggable', 'false')
+  await row('Quiz').getByRole('checkbox').click()
+  await expect(filter).toHaveText('Due 2')
+  // Typing a future year first must not unmount the field before editing month/day.
+  await row('Email').locator('.task-due').click()
+  const field = row('Email').locator('.task-due-field')
+  await field.evaluate((input, date) => {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }))
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    setter.call(input, date)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  }, day(365))
+  await expect(field).toHaveValue(day(365))
+  // Target the field itself even on platforms where the native picker takes the first Escape.
+  await field.dispatchEvent('keydown', { key: 'Escape', bubbles: true })
+  await expect(row('Email').locator('.task-due')).toHaveAttribute('title', day(0))
+  await row('Email').locator('.task-due').click()
+  await panel().locator('.task-due-field').fill(day(1))
+  await expect(filter).toHaveText('Due 1')
+  await row('Notes').press('Space')
+  await expect(panel().locator('.panel-empty')).toContainText('Nothing due')
+  await filter.click()
+  await expect(group('Math').locator('.tasks-group-toggle')).toHaveAttribute('aria-expanded', 'false')
+  await group('Math').locator('.tasks-group-toggle').click()
+  await expect(group('Math').locator('.task-words')).toHaveText(['Read'])
+})
+
 test('ticks a task off with a pop and a line through it before it moves', async () => {
   await app.close()
   await fs.mkdir(path.join(base, 'user-data'), { recursive: true })

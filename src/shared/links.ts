@@ -125,14 +125,14 @@ export interface MarkdownLink {
 /** `[text](address)` and `![text](address)`, with the address in angle brackets or not. */
 const MARKDOWN_LINK = /!?\[[^\]\n]*\]\((<[^>\n]*>|[^)\s]*)(?:\s+"[^"\n]*")?\)/dg
 
-/** Markdown links to files of the workspace: not to web pages, mail or places in the same note. */
-export function findMarkdownLinks(text: string): MarkdownLink[] {
+/** Markdown links to workspace files. Notebook navigation also follows local heading anchors. */
+export function findMarkdownLinks(text: string, includeAnchors = false): MarkdownLink[] {
   const links: MarkdownLink[] = []
   for (const match of maskCode(text).matchAll(MARKDOWN_LINK)) {
     const written = match[1]
     const bracketed = written.startsWith('<')
     const address = bracketed ? written.slice(1, -1) : written
-    if (address === '' || address.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(address)) continue
+    if (address === '' || (!includeAnchors && address.startsWith('#')) || /^[a-z][a-z0-9+.-]*:/i.test(address)) continue
     const from = (match.indices as [number, number][])[1][0] + (bracketed ? 1 : 0)
     links.push({ from, to: from + address.length, start: match.index, end: match.index + match[0].length, address })
   }

@@ -134,3 +134,32 @@ test('interrupting System.in preserves the JShell state and another read can suc
   await input.press('Enter')
   await expect(cell(2).locator('.nb-outputs')).toHaveText('42')
 })
+
+test('keeps saved outputs marked after a kernel change until each cell runs', async () => {
+  test.skip(!installed('jshell'), 'JDK required')
+  test.setTimeout(90000)
+  const notebook = emptyNotebook()
+  notebook.cells = ['1 + 1', '2 + 2'].map((source, i) => ({
+    ...newCell('code', source), execution_count: i + 1,
+    outputs: [{ output_type: 'stream' as const, name: 'stdout', text: 'old result\n' }]
+  }))
+  await fs.writeFile(path.join(workspace, 'Steps.ipynb'), serializeNotebook(notebook))
+  await treeItem('Steps.ipynb').click()
+  await cell(1).locator('.cm-content').click()
+  const command = (name: string) => app.evaluate(({ BrowserWindow }, action) => BrowserWindow.getAllWindows()[0]?.webContents.send('menu:command', action), name)
+  await command('lang:nb:delete')
+  await expect(page.locator('.nb-cell')).toHaveCount(1)
+  await chooseFromNextMenu('Java (JShell) — JDK 17+')
+  await page.locator('.nb-kernel').click()
+  await command('lang:nb:undo-delete')
+  await expect(page.locator('.nb-output-warning')).toHaveCount(2)
+  await expect(cell(0).locator('.nb-output-warning')).toContainText('Previous output (Python')
+  await cell(0).locator('.nb-output-warning button').click()
+  // A running cell hides its old warning before the kernel has produced its replacement.
+  await expect(cell(0).locator('.nb-outputs')).toHaveText('2', { timeout: 60000 })
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-kernel', 'idle')
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-save-state', 'saved', { timeout: 10000 })
+  await expect(cell(0).locator('.nb-output-warning')).toHaveCount(0)
+  await expect(cell(1).locator('.nb-output-warning')).toContainText('Previous output (Python')
+  await expect(cell(1)).toContainText('old result')
+})

@@ -138,6 +138,8 @@ export function useWorkspace(): void {
   test.afterEach(async () => {
     // A test may already have closed the app.
     await app.close().catch(() => undefined)
-    await fs.rm(base, { recursive: true, force: true })
+    // Chromium may briefly hold the profile's DIPS database open on Windows
+    // after app.close(). Retry transient locks, but still report a lasting one.
+    await fs.rm(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   })
 }

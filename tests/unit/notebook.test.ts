@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   appendOutput,
+  attachmentFileName,
   attachmentUrl,
+  availableAttachmentName,
   emptyNotebook,
   kernelNameOf,
   NotebookFormatError,
@@ -111,6 +113,26 @@ describe('notebooks', () => {
     expect(serializeNotebook(parseNotebook(JUPYTER))).toBe(JUPYTER)
   })
 
+  it('keeps a picture through changing cell types and reopening without putting attachments on code cells', () => {
+    const book = parseNotebook(JUPYTER)
+    const cell = book.cells[2]
+    const metadata = { ...cell.metadata, 'stemma.markdownAttachments': { unknown: true }, tags: ['keep'] }
+    cell.metadata = metadata
+    const original = serializeNotebook(book)
+    cell.cell_type = 'code'
+    const saved = serializeNotebook(book)
+    const code = JSON.parse(saved).cells[2]
+    expect(code).not.toHaveProperty('attachments')
+    expect(code.metadata.tags).toEqual(['keep'])
+    expect(cell.rest.attachments).toEqual({ 'pic.png': { 'image/png': 'AAAA' } })
+    const again = parseNotebook(saved)
+    expect(serializeNotebook(again)).toBe(saved)
+    again.cells[2].cell_type = 'markdown'
+    expect(serializeNotebook(again)).toBe(original)
+    again.cells[2].cell_type = 'raw'
+    expect(JSON.parse(serializeNotebook(again)).cells[2].attachments).toEqual(cell.rest.attachments)
+  })
+
   it('writes changes as Jupyter would', () => {
     const notebook = parseNotebook(JUPYTER)
     notebook.cells[1].source = 'x = 1\ny = 2\n'
@@ -182,5 +204,18 @@ describe('attachmentUrl', () => {
     expect(attachmentUrl(attachments, 'bad.png')).toBeNull()
     expect(attachmentUrl(attachments, 'notes.txt')).toBeNull()
     expect(attachmentUrl(undefined, 'pic.png')).toBeNull()
+  })
+
+  it('decodes a Markdown destination only once, leaving invalid escapes alone', () => {
+    expect(attachmentFileName('attachment:plot%20one.png')).toBe('plot one.png')
+    expect(attachmentFileName('attachment:plot%2520one.png')).toBe('plot%20one.png')
+    expect(attachmentFileName('attachment:50%.png')).toBe('50%.png')
+  })
+
+  it('keeps duplicate names unique within each cell and clear of reserved names on merge', () => {
+    expect(availableAttachmentName('pic.png', {})).toBe('pic.png')
+    expect(availableAttachmentName('pic.png', attachments)).toBe('pic-2.png')
+    expect(availableAttachmentName('pic.png', attachments, { 'pic-2.png': {} })).toBe('pic-3.png')
+    expect(availableAttachmentName('toString', {})).toBe('toString-2')
   })
 })

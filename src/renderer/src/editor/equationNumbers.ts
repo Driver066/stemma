@@ -1,5 +1,5 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
-import { StateField } from '@codemirror/state'
+import { Facet, StateField } from '@codemirror/state'
 import type { EditorState, Range } from '@codemirror/state'
 import { linter } from '@codemirror/lint'
 import type { Diagnostic } from '@codemirror/lint'
@@ -50,12 +50,24 @@ interface Numbers {
   places: Map<string, number>
   /** The display formulas' TeX and where each starts, in order. */
   formulas: { tex: string; from: number }[]
-  /** In a table cell's editor: the labels of formulas outside the cell, in the note. */
-  away: Set<string>
+  /** Each label outside this editor and its index in the whole plan. */
+  away: Map<string, number>
 }
 
+type Surroundings = { before: Numbers['formulas']; after: Numbers['formulas'] }
+
+/** A notebook's other Markdown cells, excluding code, raw cells and kernel output. */
+interface OtherCells {
+  around(): Surroundings
+  follow(label: string): boolean
+}
+
+export const notebookEquations = Facet.define<OtherCells, OtherCells | null>({
+  combine: (values) => values[0] ?? null
+})
+
 /** The display formulas of `state`'s own text, in order. */
-function displayFormulas(state: EditorState): { tex: string; from: number }[] {
+export function displayFormulas(state: EditorState): { tex: string; from: number }[] {
   // All of the note, so that the numbers count every formula before; a long
   // note still being parsed is numbered again when its tree is complete.
   const tree = ensureSyntaxTree(state, state.doc.length, 40) ?? syntaxTree(state)
@@ -76,37 +88,37 @@ function displayFormulas(state: EditorState): { tex: string; from: number }[] {
  * the cell, from the note's own numbers. The note has yet to get the cell's
  * latest edit, but the bar after the cell is where its old text ends.
  */
-function aroundCell(state: EditorState): { before: Numbers['formulas']; after: Numbers['formulas'] } | null {
+function aroundCell(state: EditorState): Surroundings {
   const cell = state.facet(noteCell)
+  const outer = (cell?.main.state ?? state).facet(notebookEquations)?.around() ?? { before: [], after: [] }
   const numbers = cell?.main.state.field(equationField, false)
-  if (!cell || !numbers) return null
+  if (!cell || !numbers) return outer
   const start = cell.start()
   const line = cell.main.state.doc.lineAt(start)
   const bar = cellBars(line.text).find((at) => line.from + at >= start)
   const end = bar === undefined ? line.to : line.from + bar
   return {
-    before: numbers.formulas.filter((formula) => formula.from < start),
-    after: numbers.formulas.filter((formula) => formula.from >= end)
+    before: [...outer.before, ...numbers.formulas.filter((formula) => formula.from < start)],
+    after: [...numbers.formulas.filter((formula) => formula.from >= end), ...outer.after]
   }
 }
 
 function numbersOf(state: EditorState): Numbers {
   const own = displayFormulas(state)
   // In a table cell's editor the numbers go on from the note's formulas before the cell.
-  const around = aroundCell(state)
-  const before = around?.before ?? []
-  const formulas = [...before, ...own, ...(around?.after ?? [])]
+  const { before, after } = aroundCell(state)
+  const formulas = [...before, ...own, ...after]
   const plan = planEquations(formulas.map((formula) => formula.tex))
   const index = new Map<number, number>()
   own.forEach((formula, at) => index.set(formula.from, before.length + at))
   const places = new Map<string, number>()
-  const away = new Set<string>()
+  const away = new Map<string, number>()
   formulas.forEach((formula, at) => {
     const mine = at >= before.length && at < before.length + own.length
     for (const name of labelsIn(formula.tex)) {
       if (places.has(name) || away.has(name)) continue
       if (mine) places.set(name, formula.from)
-      else away.add(name)
+      else away.set(name, at)
     }
   })
   return { plan, index, places, formulas: own, away }
@@ -145,6 +157,8 @@ export interface LabeledFormula {
   tex: string
   /** Where it starts, in the note (around a table cell's editor, in that note). */
   from: number
+  /** In a different notebook cell: reveal that cell instead of moving this editor's cursor. */
+  reveal?: () => void
   /** The headings it is under, as written, outermost first. */
   headings: string[]
 }
@@ -153,23 +167,28 @@ export interface LabeledFormula {
 export function labeledFormulas(state: EditorState): LabeledFormula[] {
   const home = state.facet(noteCell)?.main.state ?? state
   const numbers = home.field(equationField, false)
-  if (!numbers || numbers.places.size === 0) return []
+  if (!numbers || (!numbers.places.size && !numbers.away.size)) return []
   const outline = outlineOf(home.facet(notePath)(), home.doc.toString())
   const labels = numbers.plan.labels
-  const result: LabeledFormula[] = []
+  const ordered: { label: string; at: number; from?: number }[] = []
   for (const [label, from] of numbers.places) {
     const at = numbers.index.get(from)
-    if (at === undefined) continue
-    result.push({
-      label,
-      eqref: referenceText('eqref', label, labels),
-      ref: referenceText('ref', label, labels),
-      tex: numbers.plan.display[at] ?? numbers.formulas[at].tex,
-      from,
-      headings: headingPathAt(outline, home.doc.lineAt(from).number).map((heading) => heading.markup)
-    })
+    if (at !== undefined) ordered.push({ label, at, from })
   }
-  return result
+  const others = home.facet(notebookEquations)
+  if (others) {
+    for (const [label, at] of numbers.away) ordered.push({ label, at })
+    ordered.sort((a, b) => a.at - b.at)
+  }
+  return ordered.map(({ label, at, from }) => ({
+    label,
+    eqref: referenceText('eqref', label, labels),
+    ref: referenceText('ref', label, labels),
+    tex: numbers.plan.display[at],
+    from: from ?? 0,
+    reveal: from === undefined ? () => others?.follow(label) : undefined,
+    headings: from === undefined ? [] : headingPathAt(outline, home.doc.lineAt(from).number).map((heading) => heading.markup)
+  }))
 }
 
 /** What `\eqref{…}` or `\ref{…}` in the text shows, and where its formula is. */
@@ -205,12 +224,16 @@ class ReferenceWidget extends WidgetType {
       if (event.button !== 0) return
       event.preventDefault()
       const cell = this.away === null ? null : view.state.facet(noteCell)
-      if (cell) {
+      const target = cell?.main.state.field(equationField, false)?.places.get(this.label)
+      if (cell && target !== undefined) {
         // A formula outside the table cell: in the note, which leaves the table.
-        const target = cell.main.state.field(equationField, false)?.places.get(this.away!)
-        if (target === undefined) return
         cell.main.dispatch({ selection: { anchor: target }, userEvent: 'select.reveal', effects: EditorView.scrollIntoView(target, { y: 'center' }) })
         cell.main.focus()
+      } else if (this.away !== null) {
+        const home = cell?.main.state ?? view.state
+        // The notebook's mousedown handler would reselect the cell we just left.
+        if (home.facet(notebookEquations)?.follow(this.away)) event.stopPropagation()
+        return
       } else if (this.target === null) {
         // Nowhere to go: the source shows, to be put right.
         view.dispatch({ selection: { anchor: view.posAtDOM(span) + 1 } })

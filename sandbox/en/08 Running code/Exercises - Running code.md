@@ -48,6 +48,12 @@ for k in range(1, 4):
 > [!exercise] Check an answer written to a file %%event samples:passed sum_files.py%%
 > Open [[sum_files.py]], click **Samples** next to Run and run all three samples. Select **Negative number** and **Empty file** to see why one gives the wrong total and the other leaves no file. Edit the program to write the sum of the absolute values in `data.in` to `sum.txt`. It should write `0` for an empty input file. Keep the supplied samples unchanged and run all three again to make sure they pass.
 
+> [!exercise] C++ · Check all three files %%event samples:passed sum_files.cpp%%
+> Open [[sum_files.cpp]]. Run all samples. Fix the sum for negative values and write `0` to `sum.txt` when `data.in` is empty. Rerun the failed cases, then run all three unchanged samples.
+
+> [!exercise] Java · Check all three files %%event samples:passed SumFiles.java%%
+> Open [[SumFiles.java]]. Run all samples. Fix the sum for negative values and write `0` to `sum.txt` when `data.in` is empty. Rerun the failed cases, then run all three unchanged samples.
+
 ## Formatting code
 
 > [!exercise] Format a Java file %%did format-code in Main.java%%

@@ -14,7 +14,7 @@ export type RunAction = 'run' | 'check'
 
 export type RunSource =
   /** A file of the workspace, run from the folder it is in. */
-  | { kind: 'file'; path: string }
+  | { kind: 'file'; path: string; breakpoint?: number }
   /**
    * A code block of a note, run from the note's folder. `line` is the line
    * of the note, counted from 1, that holds the block's first line of code.
@@ -64,7 +64,7 @@ export type RunEvent =
   /** A step of the run, such as compiling, as the command line it runs. */
   | { kind: 'step'; id: number; command: string }
   /** The program itself has started and can receive input. */
-  | { kind: 'ready'; id: number }
+  | { kind: 'ready'; id: number; debugger?: import('./debugger').DebuggerName }
   /** Text successfully written to the program's stdin, including any line breaks. */
   | { kind: 'input'; id: number; text: string }
   | { kind: 'output'; id: number; stream: 'stdout' | 'stderr'; text: string }

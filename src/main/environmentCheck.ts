@@ -6,7 +6,7 @@ import { nativeLanguage } from '../shared/nativeKernel'
 import { nativeRuntime, listSpecs } from './kernels'
 import { findServer } from './languageServers'
 import { findTexEngine, findTexTool } from './latex'
-import { environment, findTools } from './runner'
+import { environment, findTools, locate } from './runner'
 
 /**
  * Looks for what each item of the environment check needs, with the
@@ -47,6 +47,24 @@ function status(id: EnvironmentItem, path: string | null, version: string | null
   return { id, found: path !== null && missing.length === 0, path, version, missing }
 }
 
+async function probe(command: string, args: string[], env: NodeJS.ProcessEnv): Promise<string | null> {
+  return new Promise((resolve) => {
+    execFile(command, args, { env, timeout: 5000, encoding: 'utf8', windowsHide: true }, (error, out, err) =>
+      resolve(error ? null : ((out || err).trim().split('\n')[0] || null)))
+  })
+}
+
+async function formatter(id: 'clangFormat' | 'ruff' | 'black', python: string | null, env: NodeJS.ProcessEnv): Promise<EnvironmentStatus> {
+  const command = await locate(id === 'clangFormat' ? 'clang-format' : id, env.PATH ?? '')
+  const version = command && await probe(command, ['--version'], env)
+  if (version) return status(id, command, version)
+  if (id !== 'clangFormat' && python) {
+    const module = await probe(python, ['-m', id, '--version'], env)
+    if (module) return status(id, python, module)
+  }
+  return status(id, null, null)
+}
+
 export async function checkEnvironment(settings: Settings): Promise<EnvironmentReport> {
   const [tools, tex, engine, clangd, jdt, env] = await Promise.all([
     findTools(settings, true),
@@ -57,6 +75,12 @@ export async function checkEnvironment(settings: Settings): Promise<EnvironmentR
     environment()
   ])
   const python = tools.python.path
+  const [ruff, black, clangFormat, pyright] = await Promise.all([
+    formatter('ruff', settings.pythonPath.trim() ? python : null, env),
+    formatter('black', settings.pythonPath.trim() ? python : null, env),
+    formatter('clangFormat', null, env),
+    findServer('python').catch(() => null)
+  ])
   const runtime = await nativeRuntime(settings, env)
   const specs = runtime ? await listSpecs(runtime.program, runtime.env) : []
   const consoleVersion = runtime ? (await packageVersions(runtime.program, ['jupyter_console'], runtime.env)).jupyter_console : null
@@ -78,6 +102,14 @@ export async function checkEnvironment(settings: Settings): Promise<EnvironmentR
     switch (id) {
       case 'python':
         return status(id, python, tools.python.version)
+      case 'ruff': return ruff
+      case 'black': return black
+      case 'clangFormat': return clangFormat
+      case 'pyright': return status(id, pyright, null)
+      case 'javaNotebook': {
+        const { path, version } = tools.java
+        return status(id, path, version, Number(version?.match(/\d+/)?.[0] ?? 0) >= 17 ? [] : ['JDK 17+'])
+      }
       case 'jdt':
         return status(id, jdt, null)
       case 'java':

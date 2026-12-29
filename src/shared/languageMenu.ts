@@ -297,6 +297,7 @@ function pythonMenu({ t, locale, settings, pythons, platform }: MenuInput): Menu
     shownItem('run', t(labels.run), 'run', platform),
     item('lang:run-terminal', t('langMenu.runInTerminal')),
     item('lang:run-command', t('langMenu.runWithCommand')),
+    editorItem('lang:debug-line', t('debug.line'), 'debug-line', platform),
     item('lang:python-interactive', t('langMenu.python.interactive')),
     item('lang:run-selection', t('langMenu.python.runSelection')),
     item('lang:python-choose-session', t('langMenu.python.chooseSession')),
@@ -331,6 +332,7 @@ function javaMenu({ t, locale, platform }: MenuInput): MenuSpec[] {
     shownItem('run', t(labels.run), 'run', platform),
     item('lang:run-terminal', t('langMenu.cpp.runInTerminal')),
     item('lang:run-command', t('langMenu.runWithCommand')),
+    editorItem('lang:debug-line', t('debug.line'), 'debug-line', platform),
     shownItem('check', t(labels.check), 'check', platform),
     shownItem('stop-run', t('langMenu.stop'), 'stop-run', platform),
     SEPARATOR,
@@ -357,6 +359,7 @@ function compilerMenu(language: 'c' | 'cpp', { t, locale, settings, platform }: 
     shownItem('run', t(labels.run), 'run', platform),
     item('lang:run-terminal', t('langMenu.cpp.runInTerminal')),
     item('lang:run-command', t('langMenu.runWithCommand')),
+    editorItem('lang:debug-line', t('debug.line'), 'debug-line', platform),
     item('lang:native-open', t('native.open')),
     item('lang:run-selection', t('native.send')),
     item('lang:native-choose', t('native.choose')),
@@ -646,7 +649,8 @@ function notebookMenu({ t, platform, context }: MenuInput): MenuSpec[] {
     item(nb('clear-cell'), label('clear-cell')),
     item(nb('clear-all'), label('clear-all')),
     SEPARATOR,
-    ...(context.nativeNotebook ? [] : [item(nb('export-python'), label('export-python')), SEPARATOR]),
+    item(nb('export-python'), context.nativeNotebook ? t('notebook.nativeSource') : label('export-python')),
+    SEPARATOR,
     {
       kind: 'submenu',
       label: t('langMenu.docs'),
@@ -672,7 +676,8 @@ function notebookMenu({ t, platform, context }: MenuInput): MenuSpec[] {
 export function languageMenu(input: MenuInput): LanguageMenu | null {
   const { language } = input.context
   if (language === null) return null
-  if (language === 'java') return { label: MENU_TITLES.java, items: javaMenu(input) }
+  const tools = [SEPARATOR, item('check-environment', input.t('menu.checkEnvironment'))]
+  if (language === 'java') return { label: MENU_TITLES.java, items: [...javaMenu(input), ...tools] }
   const items =
     language === 'python'
       ? pythonMenu(input)
@@ -683,5 +688,6 @@ export function languageMenu(input: MenuInput): LanguageMenu | null {
           : language === 'notebook'
             ? notebookMenu(input)
             : latexMenu(input)
+  if (language !== 'markdown' && language !== 'latex') items.push(...tools)
   return { label: MENU_TITLES[language], items }
 }
