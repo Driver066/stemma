@@ -65,7 +65,7 @@ While a note is in front, the menu bar has a Markdown menu (clicking Markdown in
 
 ## The context menu
 
-- Right-click a wiki link to copy it, open it beside the note or find its file in the sidebar. Right-click a local picture in a note to copy it, recognize math or open it in a new tab. For a PNG or JPEG in an editable note, choose [Edit Image…](05-links.md#editing-a-picture) to crop, turn or recognize math in a selection.
+- Right-click a wiki link to copy it, open it beside the note or find its file in the sidebar. Right-click a local picture in a note to copy it, recognize text and math or open it in a new tab. For a PNG or JPEG in an editable note, choose [Edit Image…](05-links.md#editing-a-picture) to crop, turn or recognize math in a selection.
 - Right-click math to copy LaTeX or an image, or send it to the calculator or plot draft. Check the calculator input before running it. Complex LaTeX may need editing. For chemistry, choose a molar mass to copy it or balance an unbalanced equation when a solution is available.
 - Check a code block or send it to the code draft. Code in the same language goes after the existing code. Right-click the margin or open View to toggle focus mode and typewriter scrolling.
 - Right-click a formula in the sidebar to calculate or plot it, a constant to copy its value with or without units, a variable to copy its definition or send it to the calculator, or a function to copy its signature, see its documentation or insert a call. Right-click a problem to jump to it, copy the message or ignore a grammar rule where available. Right-click a draft tab to save or clear it.
@@ -188,7 +188,7 @@ Edit > Add Spaces Between Chinese and English (also in the Markdown menu) puts a
 - Marks of bold, italic, highlight and strikethrough are stepped over, and the space goes outside them: 这是**bold**文字 becomes 这是 **bold** 文字.
 - Code, math (`$...$`, `$$...$$`), link addresses, wikilinks, tags, HTML tags, comments and the properties at the top (front matter) are left as they are.
 - One Cmd/Ctrl+Z takes all of it back.
-- To have it done each time you save, turn on Space Chinese and English when pressing Save in Settings > General > Saving. Only pressing Cmd/Ctrl+S does it; the saving that follows typing never changes your words.
+- Turn on Space Chinese and English under Settings > General > Only when pressing Save. This adds spaces when you press Cmd/Ctrl+S. Automatic saves leave the text alone.
 
 ## Heading path
 

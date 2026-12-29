@@ -185,4 +185,4 @@ print(area( 2 ))
 ```
 
 > [!exercise] Format on save %%setting formatOnSave = true%% %%optional%%
-> Turn on Format code when pressing Save under Settings > General > Saving. You may turn it off afterwards: the exercise is remembered.
+> Turn on Format code under Settings > General > Only when pressing Save. Automatic saves skip formatting. You may turn it off afterwards: the exercise is remembered.

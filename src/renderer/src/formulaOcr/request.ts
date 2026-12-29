@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { OcrMode } from '../../../shared/formulaOcr'
 import { isTextNote } from '../../../shared/drawing'
 
 /**
@@ -15,7 +16,7 @@ export type OcrSource =
   /** The dialog opens empty, for a picture to be pasted, dropped or chosen. */
   | { kind: 'empty' }
   /** A picture already had, with its MIME type when known, as an SVG's. */
-  | { kind: 'picture'; data: Uint8Array; type?: string }
+  | { kind: 'picture'; data: Uint8Array; type?: string; mode?: OcrMode }
 
 export interface OcrRequest {
   source: OcrSource

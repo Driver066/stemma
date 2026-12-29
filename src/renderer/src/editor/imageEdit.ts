@@ -51,7 +51,7 @@ export function imageEditAction(editor: EditorView, wrap: HTMLElement, path: str
     // If the cursor is in the image source, Insert must not break or replace the embed.
     const selection = view.state.selection.main
     if (selection.from < to && selection.to > from) view.dispatch({ selection: { anchor: to } })
-    recognizeFormula({ kind: 'picture', data, type: 'image/png' }, note)
+    recognizeFormula({ kind: 'picture', data, type: 'image/png', mode: 'formula' }, note)
   }
   const save = async (data: Uint8Array, reshape: boolean): Promise<void> => {
     check()

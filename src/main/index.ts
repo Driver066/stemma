@@ -1266,7 +1266,8 @@ function registerIpc(): void {
   ipcMain.handle(IPC.formulasOcrStatus, () => formulaOcrStatus(settings))
   ipcMain.handle(IPC.formulasRecognize, (event, png: unknown, mode: unknown) => {
     if (!(png instanceof Uint8Array)) throw new Error('A picture is needed.')
-    return recognizeFormula(png, mode === 'mixed' ? 'mixed' : 'formula', settings, progressTo(event.sender, IPC.formulasRecognizeProgress), event.sender.id)
+    const recognizedMode = mode === 'mixed' || mode === 'text' ? mode : 'formula'
+    return recognizeFormula(png, recognizedMode, settings, progressTo(event.sender, IPC.formulasRecognizeProgress), event.sender.id)
   })
   // A window stops only what it asked for itself.
   ipcMain.on(IPC.formulasRecognizeCancel, (event) => cancelFormulaOcr(event.sender.id))

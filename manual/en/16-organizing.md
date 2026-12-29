@@ -2,7 +2,7 @@
 
 ## Search
 
-Click the search box in the middle of the title bar, or press Cmd/Ctrl+P:
+Click the search box in the middle of the title bar or press Cmd/Ctrl+P. On Windows and Linux, look for a magnifying glass if there isn't room for the box.
 
 - File names and what files say are searched together: file names first, then the lines that match.
 - Below the box you can keep to one kind: notes, PDFs, pictures or code. These all search files only.
@@ -90,7 +90,7 @@ Stemma takes snapshots of changes on save, normally one every 5 minutes. It keep
 - File > File History… shows an earlier version beside the current one, line by line, and can bring it back. Brought back into an open file, it is an edit that Cmd/Ctrl+Z takes back.
 - In notes and other plain text files, choose **Restore this change** beside a group of changed lines to bring back just that part. The file opens in the editor. Undo with Cmd/Ctrl+Z. **Put this version back** still restores the whole file.
 - Deleted files can be brought back from the file history too.
-- Only notes (Markdown) have a history unless you pick more under Settings > General > Saving > Keep history of: LaTeX, code, notebooks, drawings, structures (.ket, .mol, .cdxml and so on) and other text files. Files that are not text, such as PDFs, pictures and .cdx files, have none.
+- Only notes (Markdown) have a history unless you pick more under Settings > General > History > Keep history of: LaTeX, code, notebooks, drawings, structures (.ket, .mol, .cdxml and so on) and other text files. Files that are not text, such as PDFs, pictures and .cdx files, have none.
 - File history can be turned off there too.
 
 ## Save conflicts

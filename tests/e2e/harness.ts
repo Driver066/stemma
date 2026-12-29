@@ -74,6 +74,15 @@ export async function showPanel(panel: string): Promise<void> {
   }, panel)
 }
 
+/** With both sidebars open, Settings may use its compact category menu. */
+export async function chooseSettingsCategory(name: string): Promise<void> {
+  const nav = page.locator('.settings-nav')
+  await nav.waitFor()
+  const picker = nav.getByRole('combobox', { name: 'Settings category' })
+  if (await picker.isVisible()) await picker.selectOption({ label: name })
+  else await nav.getByRole('tab', { name, exact: true }).click()
+}
+
 export function editor(file: string) {
   return page.locator(`.editor-panel[data-path="${file}"]`)
 }

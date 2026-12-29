@@ -103,7 +103,7 @@ To keep just one problem from a page, right-click a local PNG or JPEG displayed 
 2. **Turn left** and **Turn right** rotate the picture and the box together by 90°. For a photo of a page, try **Scan look**. As in the [PDF toolbox](15-pdf.md#the-pdf-toolbox), it removes colour and increases contrast. Click **Show original** to check faint pencil marks, then click it again to return to the preview.
 3. Choose **Save copy and replace here**. Stemma saves the selection as a PNG in the attachment folder and updates just this link. The original and other references stay intact. The link keeps its wiki or Markdown syntax, caption and specified width. If the aspect ratio changes, Stemma drops any explicit height to avoid stretching the picture.
 
-Press Esc to cancel. After saving, Cmd/Ctrl+Z in the note restores the old link and leaves the copy in the attachment folder. To get just the formula, click [Recognize math in selection](03-math.md#recognizing-math-in-pictures) without saving a copy.
+Press Esc to cancel. After saving, Cmd/Ctrl+Z in the note restores the old link and leaves the copy in the attachment folder. To get just the formula, click [Recognize math in selection](03-math.md#recognizing-text-and-math-in-pictures) without saving a copy.
 
 ## The links panel
 

@@ -112,31 +112,32 @@ C \arrow[r, "k"'] & D
 
 Cells are split by `&` and rows by `\\`. `\arrow[r]` (or `\ar[r]`, `\rar`) points by letters: `r`, `l`, `u`, `d`, and `dr` and the like for diagonals. Labels are in quotes; `'` puts one on the other side, and `description` on the arrow. Arrows can be `hook`, `two heads`, `tail`, `mapsto`, `dashed`, `dotted`, `equal`, `Rightarrow`, `bend left` or `bend right` (with `=30` for an angle), and `shift left` or `shift right`; `phantom` draws no arrow and only its label, as for a pullback corner. `row sep` and `column sep` space it out. Clicking the diagram opens its source; while it is edited the drawing shows below, with anything it cannot read listed in red. It is printed and exported to PDF as drawn, and to LaTeX as `\begin{tikzcd}`.
 
-## Recognizing math in pictures
+## Recognizing text and math in pictures
 
 Choose a mode in the recognizer. Switching modes reads the same picture again, so you only need to capture it once.
 
 - **Math only** (default) reads one formula as LaTeX. Keep surrounding text outside the box.
 - **Text and math** reads a paragraph as Markdown. Include the words around the formulas. Check the reading order and the boundaries of inline `$…$` and display `$$…$$` math, especially on pages with several columns.
+- **Text only** reads printed Chinese and English with RapidOCR. Install `rapidocr_onnxruntime` in the recognition Python with `python -m pip install rapidocr_onnxruntime`. The package includes the models and works offline without PyTorch or a math model. Check digits, spacing and units. Copy gives plain text. In Markdown notes, Insert escapes backslashes and dollar signs to keep prices literal.
 
-You can use either mode with any picture source.
+All three modes work with every picture source.
 
-- Screenshot: Cmd/Ctrl+Opt/Alt+O (Edit > Recognize Math in a Picture > From a Screenshot…), then draw a box round a formula or paragraph on screen.
-- Clipboard: Edit > Recognize Math in a Picture > From the Picture on the Clipboard, or Cmd/Ctrl+V in the recognizer.
+- Screenshot: Cmd/Ctrl+Opt/Alt+O (Edit > Recognize Text and Math in a Picture > From a Screenshot…), then draw a box round a formula or paragraph on screen.
+- Clipboard: Edit > Recognize Text and Math in a Picture > From the Picture on the Clipboard, or Cmd/Ctrl+V in the recognizer.
 - Picture file: "Picture file…" in the recognizer, or drag a picture in from the file tree or the Finder.
-- Part of a picture in a note: right-click a local PNG or JPEG, choose [Edit Image…](05-links.md#editing-a-picture), draw a box and click **Recognize math in selection**. Only the selection, with any turns and scan effect applied, goes to the recognizer. Review the result before inserting it. No attachment is created and the image link stays the same.
-- PDF: "Read math" in the toolbar, then drag a box on the page; see [PDF](15-pdf.md#reading-pdfs).
-- In the built-in browser, right-click a picture and choose Recognize Math in Image.
+- To read part of a picture in a note, right-click a local PNG or JPEG, choose [Edit Image…](05-links.md#editing-a-picture), draw a box and click **Recognize math in selection**. This uses **Math only** for this selection without changing your default mode. Only the selection, with any turns and scan effect applied, goes to the recognizer. Review the result before inserting it. No attachment is created and the image link stays the same.
+- PDF: "Read selection" in the toolbar, then drag a box on the page; see [PDF](15-pdf.md#reading-pdfs).
+- In the built-in browser, right-click a picture and choose Recognize Text and Math in Image.
 
 Edit the result and check the preview. Insert (Cmd/Ctrl+Enter) puts it at the cursor in the current note or `.tex` file. In a note, a single formula goes in as display math on an empty line or inline within a sentence. Text and math goes in as written, with no extra dollar signs. Copy works even without an open note.
 
-Under Settings > Math > Recognizing math in pictures, click Check to see which models your Python has. You can change Default recognition model and Default recognition mode after installation. Choose Pix2Text to use it for the next reading in either mode. Automatic prefers TexTeller for formulas alone and Pix2Text for text and math.
+Under Settings > Math > Recognizing text and math in pictures, click Check to see which models your Python has. You can change Default recognition model and Default recognition mode after installation. The model setting applies to Math only and Text and math. Automatic prefers TexTeller for formulas alone and Pix2Text for text and math.
 
 Text and math works best on a single column. Install Pix2Text in the same Python to locate formulas and read the surrounding words. Your chosen model reads each formula, and Stemma puts the pieces back in order as Markdown. To use TexTeller or pix2tex for the formulas, install it alongside Pix2Text and select it explicitly. TexTeller alone can still use its own paragraph reader. Stemma also uses Tesseract for English text when the command and English data are available.
 
 If segmentation fails, Stemma tries padding and paragraph recognition. Automatic may also try another installed model. Check punctuation, short variables and formula boundaries before inserting.
 
-The math is read by a model on your own computer: pictures are not sent anywhere. The model runs in the Python of Settings > Run, or in one of its own set under Settings > Math > Recognizing math in pictures (such as the Python of a virtual environment), where you also choose the model:
+Recognition runs on your own computer. Pictures stay on your computer. The model runs in the Python of Settings > Run, or in one of its own set under Settings > Math > Recognizing text and math in pictures (such as the Python of a virtual environment), where you also choose the model:
 
 | Model | Install | Notes |
 | --- | --- | --- |

@@ -11,7 +11,7 @@ interface OpenMenu {
 }
 
 /** The title bar and its dropdown share one copy of the focused window's application menu. */
-export function TitleMenu() {
+export function TitleMenu({ onWidth }: { onWidth(width: number): void }) {
   useLocale()
   const [menus, setMenus] = useState<TitleMenuItem[]>([])
   const [count, setCount] = useState(0)
@@ -41,6 +41,8 @@ export function TitleMenu() {
       const available = row.getBoundingClientRect().width
       const widths = buttons.map((button) => button.getBoundingClientRect().width)
       let width = widths.reduce((sum, value) => sum + value, 0)
+      // Allow the search field to yield space before folding the last menus.
+      onWidth(Math.ceil(width))
       let fit = widths.length
       if (width > available) {
         width += more.getBoundingClientRect().width
@@ -52,7 +54,7 @@ export function TitleMenu() {
     const observer = new ResizeObserver(measure)
     for (const node of [row, ...buttons, more]) observer.observe(node)
     return () => observer.disconnect()
-  }, [menus])
+  }, [menus, onWidth])
 
   const overflow = count < menus.length
   const total = count + Number(overflow)

@@ -1,12 +1,15 @@
 import { alerts } from '../notifications'
 import { pictureMenu } from '../editor/pictures'
 import type { IDockviewPanelProps } from 'dockview-react'
-import { ArrowDown, ArrowUp, Eraser, Files, Minus, MousePointer2, Plus, ScanText } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, Eraser, Files, Minus, MousePointer2, Plus, ScanText } from 'lucide-react'
 import type { AnnotationEditorUIManager } from 'pdfjs-dist'
 import { openPdfTools, registerPdfFlush } from '../pdfTools/open'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { workspaceFileUrl } from '../../../shared/api'
+import { OCR_MODES } from '../../../shared/formulaOcr'
+import type { OcrMode } from '../../../shared/formulaOcr'
+import { getSettings } from '../settings'
 import { isDrawing } from '../../../shared/drawing'
 import { isImage, isStructureFile } from '../../../shared/links'
 import { baseName } from '../../../shared/paths'
@@ -316,7 +319,7 @@ export function PdfPanel(props: ViewerProps) {
   const [pageText, setPageText] = useState<string | null>(null)
   const [tool, setTool] = useState<Tool>('none')
   /** While a box is being drawn round math, to recognize it. */
-  const [picking, setPicking] = useState(false)
+  const [picking, setPicking] = useState<OcrMode | false>(false)
   /** While bookmarks are written into the file, until it loads anew: no marking then, as the marks would be lost. */
   const [rewriting, setRewriting] = useState(false)
   const [highlightColor, setHighlightColor] = useState<string>(HIGHLIGHT_COLORS[0][1])
@@ -1011,21 +1014,43 @@ export function PdfPanel(props: ViewerProps) {
             })}
           </span>
         </div>
-        <button
-          type="button"
-          className="pdf-button pdf-tool pdf-pick-formula"
-          aria-pressed={picking}
-          disabled={page.pages === 0}
-          aria-label={t('viewer.pickFormula')}
-          title={t('viewer.pickFormula.hint')}
-          onClick={() => {
-            setPicking((current) => !current)
-            setTool('none')
-          }}
-        >
-          <ScanText aria-hidden="true" />
-          <span>{t('viewer.pickFormula')}</span>
-        </button>
+        <span className="pdf-ocr-tools">
+          <button
+            type="button"
+            className="pdf-button pdf-tool pdf-pick-formula"
+            aria-pressed={!!picking}
+            disabled={page.pages === 0}
+            aria-label={t('viewer.pickFormula')}
+            title={t('viewer.pickFormula.hint')}
+            onClick={() => {
+              setPicking(picking ? false : getSettings().formulaOcrMode)
+              setTool('none')
+            }}
+          >
+            <ScanText aria-hidden="true" />
+            <span>{t('viewer.pickFormula')}</span>
+          </button>
+          <button
+            type="button"
+            className="pdf-button"
+            aria-haspopup="menu"
+            disabled={page.pages === 0}
+            aria-label={t('viewer.pickMode')}
+            title={t('viewer.pickMode')}
+            onClick={async () => {
+              const choice = await window.stemma.showContextMenu(
+                OCR_MODES.map((id) => ({ id, label: t(`ocr.mode.${id}`) }))
+              )
+              const mode = OCR_MODES.find((id) => id === choice)
+              if (mode) {
+                setTool('none')
+                setPicking(mode)
+              }
+            }}
+          >
+            <ChevronDown size={13} aria-hidden="true" />
+          </button>
+        </span>
         <span className="pdf-spacer" />
         {page.pages > 0 && (
           <span className="pdf-page">
@@ -1111,7 +1136,7 @@ export function PdfPanel(props: ViewerProps) {
               setPicking(false)
               if (picture) {
                 recordEvent('pdf-pick-formula')
-                recognizeFormula({ kind: 'picture', data: picture })
+                recognizeFormula({ kind: 'picture', data: picture, mode: picking })
               }
             }}
           />

@@ -6,7 +6,7 @@ Use Stemma for STEM notes, homework and lab reports. Write LaTeX math in Markdow
 > Manual at the left end of the status bar opens this manual at any time, and so do Help > Stemma Manual and F1. The search box on the left searches every chapter. To try things out, use File > Open Sandbox: it has samples you can change and run for every feature.
 > Type a word, then use ↑ or ↓ to cycle through the results and Enter to read the selected section. Esc clears the search and its highlights while keeping your place.
 
-On Windows and Linux, **File**, **Edit** and **View** are at the top left of the window. If a menu is missing, look under **…** at the end of the row. Press F10 to open the first menu, use the arrow keys to move, Enter to choose and Esc to return to your work. On macOS, use the menu bar at the top of the screen.
+On Windows and Linux, the left sidebar button is at the far left of the title bar, followed by **File**, **Edit**, **View** and the other menus. If a menu is missing, look under **…** at the end of the row. Press F10 to open the first menu, use the arrow keys to move, Enter to choose and Esc to return to your work. On macOS, use the menu bar at the top of the screen.
 
 ## Opening a folder
 
@@ -33,7 +33,7 @@ Stemma works on a folder. Until one is open, the welcome page has a [getting-sta
 
 | Where | What |
 | --- | --- |
-| Title bar | The folder's name, the search box in the middle (Cmd/Ctrl+P), the left sidebar switch, the right sidebar switch and the settings button |
+| Title bar | The left sidebar button, the search box showing the folder name in the middle (Cmd/Ctrl+P), the right sidebar button, the palette and the settings button |
 | Left sidebar | The tabs for finding your way: Files, Outline and Links. Cmd/Ctrl+\\ shows or hides it; drag its right edge to widen it |
 | Tabs | Notes, code, PDFs, pictures, web pages and the settings open in tabs. Drag a tab to one side to see two side by side |
 | Right sidebar | Formulas, Constants, Chemistry, Functions, Variables and Assumptions, [Problems](08-checking.md#the-problems-panel), [Timer](24-timer.md) (stopwatch, countdown, pomodoro), [To-Do](25-tasks.md), [Web Page](17-browser.md#the-web-panel-of-the-side-bars) and [Samples](11-running-code.md#check-an-assignment-with-samples) for checking programs. The [scratchpad](21-scratchpad.md) tabs after them keep plots, calculations, structures, code and Markdown across restarts. Cmd/Ctrl+Opt/Alt+\\ shows or hides the sidebar. Drag its left edge to widen it |
@@ -105,7 +105,7 @@ Right-click a tab:
 - A file's tab also has Rename… (type the new name in the tab itself, Enter to keep it, Esc to give up; links to the file change with it), Show in File Sidebar (opens the sidebar and the folders above the file, and selects it), Reveal in Finder, Copy Path, Copy Relative Path and Move to Trash.
 - Right-click a file tab or a single file in the tree to see its [history](16-organizing.md#file-history), copy a wiki link (an embed link for pictures, drawings, structures and PDFs), or choose Duplicate Saved File. The copy goes beside the original. Stemma adds a number if the name is taken. Choose Save first to include pending edits.
 - Export a note as PDF, LaTeX, LaTeX with a PDF build, or a Mathematica notebook. Run or check a program, run it in a terminal, build a LaTeX file, view build messages or export a notebook as a Python or JShell script.
-- Open a PDF or supported picture in the PDF toolbox, or recognize math in a local picture.
+- Open a PDF or supported picture in the PDF toolbox, or recognize text and math in a local picture.
 - Right-click a web page's tab to reload, mute, clip the page to a note or copy its address.
 
 Right-click empty space on the tab bar or the empty workspace after closing the last tab to create a file, open a browser tab or reopen a closed file or page. Right-click a folder in the file tree to search that folder and its subfolders or start a terminal there.
@@ -125,7 +125,7 @@ Both views can be edited. What you type in one shows in the other at once, and t
 
 **File > Open Sandbox** opens a temporary set of examples. Pick a topic on the [learning path](23-exercises.md) and try each step as you read. You can move on after the basics. Optional exercises have a separate count. To reproduce the launch in the README, try the first exercise in **33 Motion, fields and waves** and compare 30° with 60°.
 
-To keep the files, choose **File > Save a Copy of the Sandbox…** and pick a folder outside the sandbox. Clicking Leave in the title bar, opening another folder or quitting Stemma deletes the practice files and their history. Your progress remains. Sidebar and format bar layouts are temporary in this window. Other settings, drafts and tasks are shared with your regular workspace.
+To keep the files, choose **File > Save a Copy of the Sandbox…** and pick a folder outside the sandbox. On Windows and Linux, the Sandbox label and Leave button are on the right of the title bar. In a narrow window a flask icon replaces the label. Clicking Leave in the title bar, opening another folder or quitting Stemma deletes the practice files and their history. Your progress remains. Sidebar and format bar layouts are temporary in this window. Other settings, drafts and tasks are shared with your regular workspace.
 
 ## Checking what is installed
 
