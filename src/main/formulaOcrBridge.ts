@@ -9,7 +9,7 @@ import regions from './formulaOcrRegions.py?raw'
  *
  * In:  {"id": 1, "op": "installed"}
  *      {"id": 1, "op": "recognize", "image": "/tmp/…/1.png",
- *       "mode": "formula" | "mixed", "engine": "auto" | "texteller" | "pix2text" | "pix2tex"}
+ *       "mode": "formula" | "mixed" | "text", "engine": "auto" | "texteller" | "pix2text" | "pix2tex"}
  * Out: {"type": "started", "installed": ["pix2text"], "python": "3.12.4"}
  *      {"type": "loading", "id": 1, "engine": "pix2text"}  before a model is loaded
  *      {"type": "loaded", "id": 1, "engine": "pix2text"}  once it is
@@ -39,9 +39,10 @@ ORDER = ["texteller", "pix2text", "pix2tex"]
 
 def installed():
     found = []
-    for name in ORDER:
+    for name in ORDER + ["rapidocr"]:
         try:
-            if importlib.util.find_spec(name) is not None:
+            module = "rapidocr_onnxruntime" if name == "rapidocr" else name
+            if importlib.util.find_spec(module) is not None:
                 found.append(name)
         except Exception:
             pass
@@ -171,7 +172,16 @@ def load_pix2tex(mixed, helper=False):
             return model(image.convert("RGB"))
     return run
 
-LOADERS = {"texteller": load_texteller, "pix2text": load_pix2text, "pix2tex": load_pix2tex}
+def load_text(mixed, helper=False):
+    # The ONNX package contains its own detector and Chinese/English reader.
+    from rapidocr_onnxruntime import RapidOCR
+    reader = RapidOCR(intra_op_num_threads=2, inter_op_num_threads=1)
+    def run(path):
+        results, _ = reader(path)
+        return plain_text_rows(results or [])
+    return run
+
+LOADERS = {"texteller": load_texteller, "pix2text": load_pix2text, "pix2tex": load_pix2tex, "rapidocr": load_text}
 loaded = {}
 
 send({"type": "started", "installed": installed(), "python": sys.version.split()[0]})
@@ -191,7 +201,10 @@ for line in sys.stdin:
         continue
     wanted = request.get("engine") or "auto"
     have = installed()
-    choices = have if wanted == "auto" else [wanted] if wanted in have else []
+    if request.get("mode") == "text":
+        choices = ["rapidocr"] if "rapidocr" in have else []
+    else:
+        choices = [name for name in ORDER if name in have and wanted in ("auto", name)]
     if not choices:
         send({"id": ident, "ok": False, "reason": "missing"})
         continue

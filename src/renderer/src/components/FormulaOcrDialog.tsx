@@ -2,7 +2,7 @@ import { parser } from '@lezer/markdown'
 import { ClipboardPaste, Copy, ImageUp, RotateCw, ScanLine } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode, ClipboardEvent as ReactClipboardEvent, DragEvent as ReactDragEvent } from 'react'
-import { OCR_ENGINE_INFO, OCR_ENGINES, OCR_MODES, installCommand, tidyRecognized } from '../../../shared/formulaOcr'
+import { FORMULA_ENGINES, OCR_ENGINE_INFO, OCR_MODES, installCommand, tidyRecognized } from '../../../shared/formulaOcr'
 import type { OcrEngine, OcrProgress } from '../../../shared/formulaOcr'
 import { workspaceFileUrl } from '../../../shared/api'
 import { isImage, isNote } from '../../../shared/links'
@@ -51,9 +51,12 @@ function Recognizer({ request }: { request: OcrRequest }) {
   useLocale()
   const [picture, setPicture] = useState<Picture | null>(null)
   const [phase, setPhase] = useState<Phase>({ kind: 'waiting' })
-  const [mode, setMode] = useState(() => getSettings().formulaOcrMode)
+  const [mode, setMode] = useState(() =>
+    request.source.kind === 'picture' && request.source.mode ? request.source.mode : getSettings().formulaOcrMode
+  )
   const currentMode = useRef(mode)
   const mixed = mode === 'mixed'
+  const plain = mode === 'text'
   const [result, setResult] = useState('')
   const [now, setNow] = useState(Date.now())
   const textRef = useRef<HTMLTextAreaElement>(null)
@@ -83,10 +86,10 @@ function Recognizer({ request }: { request: OcrRequest }) {
       const answer = await window.stemma.formulas.recognize(prepared.png, mode)
       if (!alive.current || attempt.current !== mine) return
       if (answer.ok) {
-        setResult(mode === 'mixed' ? answer.text.trim() : tidyRecognized(answer.text))
+        setResult(mode === 'formula' ? tidyRecognized(answer.text) : answer.text.trim())
         setPhase({ kind: 'done', engine: answer.engine, seconds: answer.seconds })
         if (answer.text.trim()) {
-          recordEvent('formula-ocr')
+          recordEvent(mode === 'text' ? 'text-ocr' : 'formula-ocr')
           if (prepared.screenshot) recordEvent('formula-ocr-screenshot')
           if (mode === 'mixed') recordEvent('formula-ocr-mixed')
         }
@@ -198,11 +201,13 @@ function Recognizer({ request }: { request: OcrRequest }) {
   }
 
   const text = result.trim()
-  const format = mixed ? 'Markdown' : 'LaTeX'
+  const format = plain ? t('ocr.plain') : mixed ? 'Markdown' : 'LaTeX'
   const target = request.target
   const insert = (): void => {
     if (!text) return
-    if (target && editDocument(target, (state) => insertLatex(state, text, [], !mixed && isNote(target)))) {
+    // Copy plain text literally. Only a Markdown note needs literal dollar signs escaped.
+    const value = plain && target && isNote(target) ? text.replace(/[\\$]/g, '\\$&') : text
+    if (target && editDocument(target, (state) => insertLatex(state, value, [], mode === 'formula' && isNote(target)))) {
       recordEvent('formula-ocr-insert')
       closeRecognizer()
       return
@@ -313,7 +318,7 @@ function Recognizer({ request }: { request: OcrRequest }) {
               {t(`ocr.mode.${choice}`)}
             </button>
           ))}
-          <span className="settings-hint">{t(mixed ? 'ocr.mixedHint' : 'ocr.formulaHint')}</span>
+          <span className="settings-hint">{t(plain ? 'ocr.textHint' : mixed ? 'ocr.mixedHint' : 'ocr.formulaHint')}</span>
         </div>
         <div className="ocr-picture" data-empty={picture === null || undefined}>
           {picture ? (
@@ -328,7 +333,7 @@ function Recognizer({ request }: { request: OcrRequest }) {
             <span className="ocr-spinner" aria-hidden="true" />
             <span>
               {phase.progress?.state === 'loading'
-                ? t('ocr.loading', { engine: OCR_ENGINE_INFO[phase.progress.engine].name })
+                ? t(phase.progress.engine === 'rapidocr' ? 'ocr.loadingText' : 'ocr.loading', { engine: OCR_ENGINE_INFO[phase.progress.engine].name })
                 : phase.progress
                   ? t('ocr.recognizingWith', { engine: OCR_ENGINE_INFO[phase.progress.engine].name })
                   : t('ocr.recognizing')}
@@ -354,6 +359,7 @@ function Recognizer({ request }: { request: OcrRequest }) {
             python={phase.python}
             installed={phase.installed}
             helper={phase.helper}
+            plain={plain}
             onRetry={() => {
               if (picture) void recognize(picture)
             }}
@@ -364,7 +370,7 @@ function Recognizer({ request }: { request: OcrRequest }) {
         {phase.kind === 'done' && (
           <>
             <label className="ocr-label" htmlFor="ocr-latex">
-              {t(mixed ? 'ocr.markdown' : 'ocr.latex')}
+              {t(plain ? 'ocr.text' : mixed ? 'ocr.markdown' : 'ocr.latex')}
               <span className="muted">{t('ocr.readBy', { engine: OCR_ENGINE_INFO[phase.engine].name, seconds: phase.seconds.toFixed(1) })}</span>
             </label>
             <textarea
@@ -377,7 +383,15 @@ function Recognizer({ request }: { request: OcrRequest }) {
               onChange={(event) => setResult(event.target.value)}
             />
             <div className="ocr-preview" aria-label={t('ocr.preview')}>
-              {!text ? <span className="muted">{t('ocr.emptyResult')}</span> : mixed ? <Paragraph text={text} /> : <Tex latex={text} display />}
+              {!text ? (
+                <span className="muted">{t('ocr.emptyResult')}</span>
+              ) : plain ? (
+                <div className="ocr-paragraph">{text}</div>
+              ) : mixed ? (
+                <Paragraph text={text} />
+              ) : (
+                <Tex latex={text} display />
+              )}
             </div>
           </>
         )}
@@ -432,17 +446,19 @@ function Paragraph({ text }: { text: string }) {
 }
 
 /** What to install, when the Python has no model, with each command to copy or run. */
-function MissingModel(props: { helper?: boolean; python: string; installed: OcrEngine[]; onRetry(): void; onClose(): void }) {
-  const engines: readonly OcrEngine[] = props.helper ? ['pix2text'] : OCR_ENGINES
+function MissingModel(props: { plain: boolean; helper?: boolean; python: string; installed: OcrEngine[]; onRetry(): void; onClose(): void }) {
+  const engines: readonly OcrEngine[] = props.plain ? ['rapidocr'] : props.helper ? ['pix2text'] : FORMULA_ENGINES
   const [copied, setCopied] = useState<OcrEngine | null>(null)
   return (
     <div className="ocr-missing" role="alert">
       <p>
-        {props.helper
-          ? t('ocr.missingHelper', { python: props.python })
-          : props.installed.length > 0
-            ? t('ocr.missingChosen', { python: props.python, installed: props.installed.map((engine) => OCR_ENGINE_INFO[engine].name).join(', ') })
-            : t('ocr.missing', { python: props.python })}
+        {props.plain
+          ? t('ocr.missingText', { python: props.python })
+          : props.helper
+            ? t('ocr.missingHelper', { python: props.python })
+            : props.installed.length > 0
+              ? t('ocr.missingChosen', { python: props.python, installed: props.installed.map((engine) => OCR_ENGINE_INFO[engine].name).join(', ') })
+              : t('ocr.missing', { python: props.python })}
       </p>
       <ul className="ocr-engines">
         {engines.map((engine) => {
@@ -486,7 +502,7 @@ function MissingModel(props: { helper?: boolean; python: string; installed: OcrE
           )
         })}
       </ul>
-      <p className="settings-hint">{t('ocr.missingHint')}</p>
+      {!props.plain && <p className="settings-hint">{t('ocr.missingHint')}</p>}
       <div className="ocr-missing-actions">
         <button type="button" className="settings-button" onClick={props.onRetry}>
           {t('ocr.checkAgain')}

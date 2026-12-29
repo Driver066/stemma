@@ -22,6 +22,18 @@ def reader(detections, words, formulas):
     )
 
 
+class PrintedText(unittest.TestCase):
+    def test_groups_pieces_in_reading_order_without_markdown(self):
+        results = [
+            (box(2, 44, 35, 54)["box"], "下一段", .97),
+            (box(50, 0, 72, 10)["box"], "$5", .96),
+            (box(2, 1, 35, 12)["box"], "Cost", .93),
+            (box(2, 15, 35, 26)["box"], "12 g", .94),
+        ]
+        self.assertEqual(regions.plain_text_rows(results), "Cost $5\n12 g\n\n下一段")
+        self.assertEqual(regions.plain_text_rows([]), "")
+
+
 class MixedRecognition(unittest.TestCase):
     def setUp(self):
         self.image = Image.new("RGB", (180, 100), "white")

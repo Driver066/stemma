@@ -1,20 +1,21 @@
 /**
- * Recognizing math in a picture, such as a screenshot or a box drawn on a
+ * Recognizing text or math in a picture, such as a screenshot or a box drawn on a
  * PDF page: a model that runs on this computer, in the Python of the
- * settings, turns the picture into LaTeX or Markdown, which is shown to be checked and
+ * settings, turns the picture into text, LaTeX or Markdown, which is shown to be checked and
  * changed before it goes into a note. Shared by the main process, which
  * runs the model, and the page, which shows the result.
  */
 
 /** Automatic order for formulas alone. Mixed recognition prefers Pix2Text. */
-export const OCR_ENGINES = ['texteller', 'pix2text', 'pix2tex'] as const
+export const FORMULA_ENGINES = ['texteller', 'pix2text', 'pix2tex'] as const
+export const OCR_ENGINES = [...FORMULA_ENGINES, 'rapidocr'] as const
 export type OcrEngine = (typeof OCR_ENGINES)[number]
 
-export const OCR_MODES = ['formula', 'mixed'] as const
+export const OCR_MODES = ['formula', 'mixed', 'text'] as const
 export type OcrMode = (typeof OCR_MODES)[number]
 
 /** Which model to use: one of them, or automatic selection by mode. */
-export const OCR_ENGINE_CHOICES = ['auto', ...OCR_ENGINES] as const
+export const OCR_ENGINE_CHOICES = ['auto', ...FORMULA_ENGINES] as const
 export type OcrEngineChoice = (typeof OCR_ENGINE_CHOICES)[number]
 
 export interface OcrEngineInfo {
@@ -26,6 +27,7 @@ export interface OcrEngineInfo {
 }
 
 export const OCR_ENGINE_INFO: Record<OcrEngine, OcrEngineInfo> = {
+  rapidocr: { name: 'RapidOCR', pip: 'rapidocr_onnxruntime', license: 'Apache-2.0', url: 'https://github.com/RapidAI/RapidOCR' },
   texteller: { name: 'TexTeller', pip: 'texteller', license: 'Apache-2.0', url: 'https://github.com/OleehyO/TexTeller' },
   pix2text: { name: 'Pix2Text', pip: 'pix2text', license: 'MIT', url: 'https://github.com/breezedeus/Pix2Text' },
   pix2tex: { name: 'pix2tex (LaTeX-OCR)', pip: 'pix2tex', license: 'MIT', url: 'https://github.com/lukas-blecher/LaTeX-OCR' }

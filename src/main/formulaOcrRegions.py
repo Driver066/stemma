@@ -106,6 +106,29 @@ def text_chunk(image, gray, bounds, unit, reader):
     return "text", text.strip(), crop
 
 
+def plain_text_rows(results):
+    """Group adjacent pieces on a line. Keep large vertical gaps as paragraph breaks."""
+    lines = []
+    boxes = []
+    for points, text, _ in results:
+        if text.strip():
+            ys = [p[1] for p in points]
+            boxes.append((min(ys), max(ys), min(p[0] for p in points), text.strip()))
+    for top, bottom, left, text in sorted(boxes):
+        height = max(1, bottom - top)
+        if lines and lines[-1][1] - top >= .5 * min(height, lines[-1][1] - lines[-1][0]):
+            lines[-1][1] = max(lines[-1][1], bottom)
+            lines[-1][2].append((left, text))
+        else:
+            lines.append([top, bottom, [(left, text)]])
+    output = []
+    for i, (top, bottom, parts) in enumerate(lines):
+        if i and top - lines[i - 1][1] > .9 * (bottom - top):
+            output.append("")
+        output.append(" ".join(text for _, text in sorted(parts)))
+    return "\n".join(output)
+
+
 def markdown_rows(rows):
     has_han = any(re.search(r"[\u3400-\u9fff]", text) for row in rows
                   for kind, text, _ in row if kind == "text")

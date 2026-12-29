@@ -92,7 +92,7 @@ test('credits screenshot recognition only for a successful read of the captured 
     })
   }, [...png])
   await command('ocr-open')
-  const dialog = page.getByRole('dialog', { name: 'Recognize math' })
+  const dialog = page.getByRole('dialog', { name: 'Recognize text and math' })
   await dialog.locator('input[type="file"]').setInputFiles({ name: 'formula.png', mimeType: 'image/png', buffer: png })
   await expect(badges).toHaveText(['✓ Done', '○ To do'], { timeout: 30000 })
   const capture = dialog.getByRole('button', { name: 'Screenshot' })
@@ -110,7 +110,7 @@ test('reads the math of a picture, shows it to be changed, and puts it into the 
   await page.keyboard.press(`${modifier}+End`)
 
   await command('ocr-open')
-  const dialog = page.getByRole('dialog', { name: 'Recognize math' })
+  const dialog = page.getByRole('dialog', { name: 'Recognize text and math' })
   await expect(dialog).toBeVisible()
   await dialog.locator('input[type="file"]').setInputFiles({ name: 'formula.png', mimeType: 'image/png', buffer: await picture() })
 
@@ -134,7 +134,7 @@ test('says how to install a model when the Python has none', async () => {
   await page.evaluate(() => window.stemma.settings.update({ formulaOcrEngine: 'pix2tex' }))
   await expect.poll(async () => (await storedSettings()).formulaOcrEngine).toBe('pix2tex')
   await command('ocr-open')
-  const dialog = page.getByRole('dialog', { name: 'Recognize math' })
+  const dialog = page.getByRole('dialog', { name: 'Recognize text and math' })
   await dialog.locator('input[type="file"]').setInputFiles({ name: 'formula.png', mimeType: 'image/png', buffer: await picture() })
   const missing = dialog.locator('.ocr-missing')
   await expect(missing).toBeVisible({ timeout: 30_000 })
@@ -161,7 +161,7 @@ test('reads the math in a box drawn on a PDF page', async () => {
   const viewer = page.locator('.pdf-panel[data-path="notes/formulas.pdf"]')
   await expect(viewer.locator('.textLayer').first()).toContainText('E = m c 2', { timeout: 10_000 })
 
-  await viewer.getByRole('button', { name: 'Read math' }).click()
+  await viewer.getByRole('button', { name: 'Read selection' }).click()
   const picker = viewer.locator('.pdf-region-picker')
   await expect(picker).toBeVisible()
   const text = (await viewer.locator('.textLayer span', { hasText: 'E = m c 2' }).first().boundingBox())!
@@ -171,7 +171,7 @@ test('reads the math in a box drawn on a PDF page', async () => {
   await page.mouse.up()
   await expect(picker).toBeHidden()
 
-  const dialog = page.getByRole('dialog', { name: 'Recognize math' })
+  const dialog = page.getByRole('dialog', { name: 'Recognize text and math' })
   await expect(dialog.locator('.ocr-picture img')).toBeVisible()
   await expect(dialog.getByRole('textbox')).toHaveValue('x^{2}+ \\frac{a}{b}', { timeout: 30_000 })
   // The math goes into the note that was in front before the PDF.
@@ -187,7 +187,7 @@ test('reads the same picture as text and math and inserts edited Markdown withou
   await editor('mixed.md').locator('.cm-content').click()
   await page.keyboard.press(`${modifier}+End`)
   await command('ocr-open')
-  const dialog = page.getByRole('dialog', { name: 'Recognize math' })
+  const dialog = page.getByRole('dialog', { name: 'Recognize text and math' })
   await dialog.locator('input[type="file"]').setInputFiles({ name: 'mixed.png', mimeType: 'image/png', buffer: await picture() })
   await expect(dialog.getByRole('textbox')).toHaveValue(/frac/, { timeout: 30_000 })
   await dialog.getByRole('button', { name: 'Text and math' }).click()
@@ -217,7 +217,7 @@ class LatexOCR:
 `)
     await page.evaluate(() => window.stemma.settings.update({ formulaOcrEngine: 'pix2tex', formulaOcrMode: 'mixed' }))
     await command('ocr-open')
-    const dialog = page.getByRole('dialog', { name: 'Recognize math' })
+    const dialog = page.getByRole('dialog', { name: 'Recognize text and math' })
     await expect(dialog.getByRole('button', { name: 'Text and math' })).toHaveAttribute('aria-pressed', 'true')
     await dialog.locator('input[type="file"]').setInputFiles({ name: 'mixed.png', mimeType: 'image/png', buffer: await picture() })
     await expect(dialog.locator('.ocr-missing code')).toHaveText(/-m pip install pix2text$/, { timeout: 30_000 })
@@ -266,5 +266,53 @@ class TextFormulaOCR:
   } finally {
     await fs.rm(pix2tex, { recursive: true, force: true })
     await fs.rm(pix2text, { force: true })
+  }
+})
+
+test('reads printed text from a native PDF image even when its text layer and formula preference disagree', async () => {
+  const rapid = path.join(fakes, 'rapidocr_onnxruntime.py')
+  await fs.writeFile(rapid, String.raw`
+class RapidOCR:
+    def __init__(self, **options): pass
+    def __call__(self, path):
+        with open(path, "rb") as picture:
+            assert picture.read(8) == b"\x89PNG\r\n\x1a\n"
+        return [([[0,0],[20,0],[20,10],[0,10]], "样品 $5", .99)], None
+`)
+  try {
+    await fs.writeFile(path.join(workspace, 'text.md'), 'Notes\n\n')
+    await fs.writeFile(path.join(workspace, 'sheet.pdf'), pdf(['Do not extract this text']))
+    await treeItem('text.md').click()
+    await editor('text.md').locator('.cm-content').click()
+    await page.keyboard.press(`${modifier}+End`)
+    await treeItem('sheet.pdf').click({ modifiers: [modifier] })
+    const viewer = page.locator('.pdf-panel[data-path="sheet.pdf"]')
+    const span = viewer.locator('.textLayer span', { hasText: 'Do not extract' }).first()
+    await expect(span).toBeVisible({ timeout: 10000 })
+    await page.evaluate(() => window.stemma.settings.update({ formulaOcrEngine: 'pix2tex' }))
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('ui:context-menu')
+      ipcMain.handle('ui:context-menu', (_, items: { id: string; label: string }[]) => items.find(item => item.label === 'Text only')?.id)
+    })
+    await viewer.getByRole('button', { name: 'Choose mode for this selection' }).click()
+    await expect(viewer.locator('.pdf-region-picker')).toBeVisible()
+    const box = (await span.boundingBox())!
+    await page.mouse.move(box.x - 4, box.y - 4)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width + 4, box.y + box.height + 4)
+    await page.mouse.up()
+
+    const dialog = page.getByRole('dialog', { name: 'Recognize text and math' })
+    const result = dialog.getByRole('textbox', { name: /Plain text/ })
+    await expect(result).toHaveValue('样品 $5', { timeout: 30000 })
+    await expect(dialog).toContainText('RapidOCR')
+    await expect(dialog.locator('.katex')).toHaveCount(0)
+    await result.fill('Sample $5 + $2')
+    await dialog.getByRole('button', { name: 'Copy', exact: true }).click()
+    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('Sample $5 + $2')
+    await dialog.getByRole('button', { name: 'Insert', exact: true }).click()
+    await expect.poll(() => readFile('text.md')).toBe('Notes\n\nSample \\$5 + \\$2')
+  } finally {
+    await fs.rm(rapid, { force: true })
   }
 })
