@@ -43,6 +43,8 @@
 
 > [!exercise] 换一个内核 %%did lang:nb:choose-kernel in 示例.ipynb%% %%optional%%
 > 选 **Jupyter > 选择内核…**（或点工具栏上的内核名），看看有哪些可选（不用换）。
+> > [!tip]- 切换内核会重新计算吗？
+> > 打开另一份样例 [[BinarySearch.ipynb]]，切换到 Java (JShell)。看看已保存的结果旁标的是哪个内核。切换时不会自动执行单元格，运行 C++ 代码前记得切回 C++ 内核。
 
 ## 选做 · 切换命令模式和编辑模式
 

@@ -43,6 +43,8 @@ The first two exercises check the keys you press. You can do them and the lab no
 
 > [!exercise] Another kernel %%did lang:nb:choose-kernel in sample.ipynb%% %%optional%%
 > Choose **Jupyter > Choose Kernel…** (or click the kernel's name on the toolbar) and see what can be chosen (no need to change it).
+> > [!tip]- Does switching kernels rerun the cells?
+> > Open a different example, [[BinarySearch.ipynb]], and switch to Java (JShell). Which kernel is named beside the saved results? Switching kernels never runs the cells for you. Switch back to the C++ kernel before running C++ code.
 
 ## Optional · Switch between command and edit modes
 
