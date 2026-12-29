@@ -588,11 +588,12 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
   })
 
   it('credits a whole page clipped to any folder, but not a selection or an existing note', async () => {
-    const { check } = await practice('28')
+    const { check, indexOf } = await practice('28')
+    const index = indexOf('Clip a whole page', '剪藏整篇')
     for (const path of ['Clippings/page.md', 'Reading/Physics/page.md', 'page.md']) {
-      expect(check(6, { files: [path], events: ['web-clip'] }), path).toBe(true)
-      expect(check(6, { files: [path], events: ['web-clip-selection'] }), path).toBe(false)
-      expect(check(6, { files: [path] }), path).toBe(false)
+      expect(check(index, { files: [path], events: ['web-clip'] }), path).toBe(true)
+      expect(check(index, { files: [path], events: ['web-clip-selection'] }), path).toBe(false)
+      expect(check(index, { files: [path] }), path).toBe(false)
     }
   })
 

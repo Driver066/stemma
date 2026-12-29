@@ -38,7 +38,7 @@ The page you are reading can become a Markdown note: click the scissors in the t
 - Pictures are downloaded into the attachments folder, with the browser's own sign-ins, and linked as `![[picture]]`; tables, code blocks (with their language), task lists, strikethrough and highlights come across too.
 - The note's properties hold the title, the address it came from, the author, the date it was published, the date it was clipped and a summary, tagged `clippings`.
 
-Notes go into the folder "Clippings" of the open folder, named for the page's title, with a number added when the name is taken. Settings > Browser > Clipping changes the folder (empty puts notes at the top) or keeps pictures as links to the web. Right-clicking a picture on a page also offers Recognize Math in Image; see [Recognizing math in pictures](03-math.md#recognizing-math-in-pictures).
+Notes go into the folder "Clippings" of the open folder, named for the page's title, with a number added when the name is taken. Settings > Browser > Clipping changes the folder (empty puts notes at the top) or keeps pictures as links to the web. Right-clicking a picture on a page also offers Recognize Text and Math in Image; see [Recognizing text and math in pictures](03-math.md#recognizing-text-and-math-in-pictures).
 
 ## Blocking ads
 
