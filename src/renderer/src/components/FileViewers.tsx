@@ -1097,7 +1097,7 @@ export function PdfPanel(props: ViewerProps) {
           disabled={page.pages === 0 || rewriting || capturingPage}
           onClick={() => void readPage()}
         >
-          {capturingPage ? <span className="ocr-spinner" /> : <FileScan size={14} aria-hidden="true" />}
+          {capturingPage ? <i className="ocr-spinner" aria-hidden="true" /> : <FileScan size={14} aria-hidden="true" />}
           <span>{t('viewer.readPage')}</span>
         </button>
         <span className="pdf-spacer" />
