@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { recordEvent } from '../exercises/facts'
 import { t } from '../i18n'
+import { SettingsLocation } from './SettingsLocation'
 import { describeError } from '../errors'
 import { notices, toasts } from '../notifications'
 import { applyLayout, layoutChanged, practisingLayout, restoreLayout, useSettings } from '../settings'
@@ -30,6 +31,7 @@ export function LayoutPractice({ kind }: { kind: PracticeLayout }) {
       <div className="settings-label">
         <span>{t('sandbox.layoutTitle')}</span>
         <span className="settings-hint" role="status">{t(confirming ? 'sandbox.applyDetail' : 'sandbox.layoutHint')}</span>
+        <SettingsLocation name={t('sandbox.layoutTitle')} />
       </div>
       <div className="settings-control">
         <button type="button" className="settings-button" disabled={busy || (!changed && !confirming)} onClick={() => {

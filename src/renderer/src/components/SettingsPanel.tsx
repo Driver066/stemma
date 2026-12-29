@@ -45,6 +45,8 @@ import { searchTerms, termRanges } from '../../../shared/searchTerms'
 import { t, useLocale } from '../i18n'
 import { ShortcutList, shortcutRows, SnippetList } from './CheatSheets'
 import { SnippetEditor } from './SnippetEditor'
+import { SearchGroup, SearchPage, SettingsLocation } from './SettingsLocation'
+import type { SettingLocation } from './SettingsLocation'
 import { SpellingSettings } from './SpellingSettings'
 import { WORD_COUNT_SKIPS } from '../../../shared/settings'
 import { FontSettingsGroup, LatexColorSettings, StyleColorSettings, ThemePicker, splitColorThemes, themeDescription } from './ThemeSettings'
@@ -161,7 +163,48 @@ export function SettingsPanel() {
     if (!searching && (category === 'run' || category === 'latex')) recordEvent(`settings:${category}`)
   }, [category, searching])
 
-  const choose = (next: Category): void => {
+  const [origin, setOrigin] = useState<{
+    page: Category
+    target: SettingLocation
+    query: string
+    top: number
+  } | null>(null)
+  // Explicit navigation takes precedence over the page's usual scroll position.
+  useLayoutEffect(() => {
+    const box = content.current
+    if (!box || !origin) return
+    if (searching) {
+      const page = box.querySelector<HTMLElement>(`[data-page="${origin.page}"]`)
+      const target = page && findSetting(page, origin.target)
+      box.scrollTop = origin.top
+      const link = target?.querySelector<HTMLElement>('.settings-location')
+      if (link?.getClientRects().length) link.focus({ preventScroll: true })
+      else box.closest('.settings')?.querySelector<HTMLInputElement>('.settings-search input')?.focus()
+      setOrigin(null)
+      return
+    }
+    const target = findSetting(box, origin.target)
+    if (!target) return
+    const controls = target.querySelector(':scope > .settings-control') ?? target
+    const control = controls.querySelector<HTMLElement>('input[type="radio"]:checked:enabled')
+      ?? controls.querySelector<HTMLElement>('input:enabled:not([type="hidden"]), select:enabled, textarea:enabled, button:enabled')
+    const focus = control ?? target
+    if (!control) target.tabIndex = -1
+    focus.focus({ preventScroll: true })
+    // Large groups such as the environment report may span several screens.
+    if (target.offsetHeight > box.clientHeight - 40) focus.scrollIntoView({ block: 'start' })
+    else target.scrollIntoView({ block: 'center' })
+    target.classList.add('settings-located')
+    const clear = (): void => target.classList.remove('settings-located')
+    const timer = window.setTimeout(clear, 1800)
+    return () => {
+      window.clearTimeout(timer)
+      clear()
+    }
+  }, [origin, searching])
+
+  const choose = (next: Category, target?: SettingLocation): void => {
+    setOrigin(target ? { page: next, target, query, top: content.current?.scrollTop ?? 0 } : null)
     setCategory(next)
     setQuery('')
     localStorage.setItem(CATEGORY_KEY, next)
@@ -172,6 +215,7 @@ export function SettingsPanel() {
     () =>
       settingsPageRequests.subscribe((next) => {
         if (!CATEGORIES.includes(next as Category)) return
+        setOrigin(null)
         setCategory(next as Category)
         setQuery('')
       }),
@@ -190,7 +234,10 @@ export function SettingsPanel() {
             placeholder={t('settings.search')}
             value={query}
             spellCheck={false}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setOrigin(null)
+              setQuery(event.target.value)
+            }}
             onKeyDown={(event) => {
               if (event.key === 'Escape' && query !== '') {
                 event.preventDefault()
@@ -237,6 +284,13 @@ export function SettingsPanel() {
         </ul>
       </nav>
       <div className="settings-scroll" ref={content}>
+        {origin && !searching && (
+          <div className="settings-search-back">
+            <button type="button" className="settings-link" onClick={() => setQuery(origin.query)}>
+              ← {t('settings.search.back', { query: origin.query.trim() })}
+            </button>
+          </div>
+        )}
         {searching ? (
           <SearchResults query={query} onOpen={choose} />
         ) : (
@@ -291,7 +345,7 @@ function PageHeading({ category }: { category: Category }) {
  * Every page at once, with only the settings that match the search left
  * showing. They are the settings themselves, so they can be changed here.
  */
-function SearchResults({ query, onOpen }: { query: string; onOpen(page: Category): void }) {
+function SearchResults({ query, onOpen }: { query: string; onOpen(page: Category, target?: SettingLocation): void }) {
   const root = useRef<HTMLDivElement>(null)
   const [found, setFound] = useState(true)
   const locale = useLocale()
@@ -321,11 +375,10 @@ function SearchResults({ query, onOpen }: { query: string; onOpen(page: Category
           <h2 className="settings-result-title">
             {createElement(ICONS[page], { size: 16 })}
             <span>{t(CATEGORY_TITLES[page])}</span>
-            <button type="button" className="settings-link" onClick={() => onOpen(page)}>
-              {t('settings.search.open')}
-            </button>
           </h2>
-          <CategoryPage category={page} />
+          <SearchPage.Provider value={{ title: t(CATEGORY_TITLES[page]), open: (target) => onOpen(page, target) }}>
+            <CategoryPage category={page} />
+          </SearchPage.Provider>
         </section>
       ))}
       {shortcuts.length > 0 ? (
@@ -351,7 +404,20 @@ function SearchResults({ query, onOpen }: { query: string; onOpen(page: Category
   )
 }
 
-const ROW = '.settings-row, .settings-option'
+const ROW = '.settings-row, .settings-choice'
+
+function settingName(row: Element): string {
+  return row.querySelector('.settings-label > span:first-child, .settings-option-name')?.textContent ?? ''
+}
+
+/** Use the same names as search, independent of which other rows are currently present. */
+function findSetting(page: HTMLElement, { group, name }: SettingLocation): HTMLElement | undefined {
+  const section = [...page.querySelectorAll<HTMLElement>('.settings-group')].find(
+    (item) => (item.querySelector(':scope > h3')?.textContent ?? '') === group
+  )
+  if (!section || name === undefined) return section
+  return [...section.querySelectorAll<HTMLElement>(ROW)].find((row) => settingName(row) === name)
+}
 
 /**
  * Hides the settings, groups and pages under `root` that do not match. A
@@ -371,8 +437,8 @@ function filterSettings(root: HTMLElement, terms: readonly string[]): boolean {
       for (const row of group.querySelectorAll<HTMLElement>(ROW)) {
         // A setting inside another goes with it.
         if (row.parentElement?.closest(ROW)) continue
-        const name = row.querySelector('.settings-label > span:first-child, .settings-option-name')?.textContent ?? ''
-        const text = row.querySelector('.settings-label')?.textContent ?? row.textContent ?? ''
+        const name = settingName(row)
+        const text = row.querySelector('.settings-label > .settings-hint, .settings-option .settings-hint')?.textContent ?? ''
         const motion = row.querySelector<HTMLElement>('.illustration-choice[title]')?.title ?? ''
         const shown = whole || settingMatches(terms, name, [text, motion, title, pageTitle])
         row.hidden = !shown
@@ -404,6 +470,7 @@ function markMatches(root: HTMLElement, terms: readonly string[]): void {
     if (place.closest('[hidden]')) continue
     const walker = document.createTreeWalker(place, NodeFilter.SHOW_TEXT)
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.parentElement?.closest('.settings-location')) continue
       for (const [start, end] of termRanges(node.textContent ?? '', terms)) {
         const range = new Range()
         range.setStart(node, start)
@@ -682,18 +749,21 @@ function EditorSettings() {
       <Group title={t('settings.editingMode')} hint={t('settings.editingMode.hint')}>
         <div className="settings-options" role="radiogroup" aria-label={t('settings.editingMode')}>
           {EDITING_MODES.map((mode) => (
-            <label key={mode} className="settings-option">
-              <input
-                type="radio"
-                name="editing-mode"
-                checked={settings.editingMode === mode}
-                onChange={() => void updateSettings({ editingMode: mode })}
-              />
-              <span>
-                <span className="settings-option-name">{t(`mode.${mode}`)}</span>
-                <span className="settings-hint">{t(`mode.${mode}.hint`)}</span>
-              </span>
-            </label>
+            <div key={mode} className="settings-choice">
+              <label className="settings-option">
+                <input
+                  type="radio"
+                  name="editing-mode"
+                  checked={settings.editingMode === mode}
+                  onChange={() => void updateSettings({ editingMode: mode })}
+                />
+                <span>
+                  <span className="settings-option-name">{t(`mode.${mode}`)}</span>
+                  <span className="settings-hint">{t(`mode.${mode}.hint`)}</span>
+                </span>
+              </label>
+              <SettingsLocation name={t(`mode.${mode}`)} />
+            </div>
           ))}
         </div>
       </Group>
@@ -952,17 +1022,20 @@ function AppearanceSettings() {
       <Group title={t('settings.group.decorations')} hint={t('settings.group.decorations.hint')}>
         <div className="settings-options theme-decorations">
           {THEME_DECORATIONS.map((key) => (
-            <label key={key} className="settings-option">
-              <span className="settings-label">
-                <span>{t(`settings.${key}`)}</span>
-                <span className="settings-hint">{t(`settings.${key}.hint`)}</span>
-              </span>
-              <Switch
-                label={t(`settings.${key}`)}
-                checked={settings[key]}
-                onChange={(value) => void updateSettings({ [key]: value })}
-              />
-            </label>
+            <div key={key} className="settings-choice">
+              <label className="settings-option">
+                <span className="settings-label">
+                  <span>{t(`settings.${key}`)}</span>
+                  <span className="settings-hint">{t(`settings.${key}.hint`)}</span>
+                </span>
+                <Switch
+                  label={t(`settings.${key}`)}
+                  checked={settings[key]}
+                  onChange={(value) => void updateSettings({ [key]: value })}
+                />
+              </label>
+              <SettingsLocation name={t(`settings.${key}`)} />
+            </div>
           ))}
         </div>
       </Group>
@@ -1874,7 +1947,10 @@ export function Group({
     <section className="settings-group">
       {title && <h3>{title}</h3>}
       {hint && <p className="settings-hint settings-group-hint">{hint}</p>}
-      <div className={plain ? 'settings-group-plain' : 'settings-card'}>{children}</div>
+      <SearchGroup.Provider value={title ?? ''}>
+        <SettingsLocation />
+        <div className={plain ? 'settings-group-plain' : 'settings-card'}>{children}</div>
+      </SearchGroup.Provider>
     </section>
   )
 }
@@ -1907,6 +1983,7 @@ export function Setting({ label, hint, stacked, children }: SettingProps) {
       <div className="settings-label">
         <span>{label}</span>
         <span className="settings-hint">{hint}</span>
+        <SettingsLocation name={label} />
       </div>
       <div className="settings-control">{children}</div>
     </div>
