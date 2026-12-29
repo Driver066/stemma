@@ -93,6 +93,8 @@ Click the language in the status bar to open the current file's menu. Use it to 
 
 F5 compiles only the current source file by default. If F6 passes but F5 reports an `undefined reference` or an `undefined symbol`, check that you are linking the source file or library that defines the function.
 
+In a C++ entry file, click **Single file > New profile…**. Name the profile and check only the additional implementations you need. **Save and use** selects it for F5, F6 (syntax only), F9 and Samples. Create another profile for the same entry to compare versions. Select **Single file** to reset. Results show the name and become stale when you switch. Profiles stay on this computer, separately for each workspace and entry. Custom terminal commands are independent.
+
 For example, suppose `main.cpp` includes `score.h` and the function is defined in `score.cpp` in the same folder. Open `main.cpp`, choose **C++ > Run with Command…** and add a space and `score.cpp` after `main.cpp` in the compiler command. Keep the rest of the command intact. Confirm to run it in the terminal. **Run with Command…** remembers that command for this file.
 
 On macOS and Linux, choose **Run with Memory Checks (Sanitizers)** to catch errors such as out-of-bounds access if your compiler supports it. On Windows, **Compile and Run a Debug Build** adds `-g -O0`. Memory checks are off by default.

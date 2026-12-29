@@ -1,3 +1,4 @@
+import { parseProfile } from '../shared/cppProfiles'
 import { createHash, randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
@@ -14,7 +15,8 @@ export function parseSampleRequest(raw: unknown): SampleRequest {
   }
   const checked = parseSampleSet(set)
   if (!checked.cases.length) throw new Error('SAMPLES_INVALID')
-  return { token, path, set: checked }
+  const cppProfile = parseProfile(path, (raw as SampleRequest).cppProfile)
+  return { token, path, set: checked, ...(cppProfile && { cppProfile }) }
 }
 
 /** Follow the chosen root itself, but no links on the way to a source or its samples. */

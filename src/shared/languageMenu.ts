@@ -664,6 +664,7 @@ function notebookMenu({ t, platform, context }: MenuInput): MenuSpec[] {
           item('docs-lookup', t('java.lookup')),
           item('docs-open', t('docs.java'))
         ] : [
+          item('docs-lookup', t('langMenu.python.docsLookup')),
           item('docs-open', t('langMenu.python.docsOpen')),
           item('lang:open-url:https://docs.python.org/3/library/index.html', t('langMenu.python.docsLibrary')),
           item('lang:open-url:https://numpy.org/doc/stable/reference/index.html', t('langMenu.python.docsNumpy'))

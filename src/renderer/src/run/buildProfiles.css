@@ -1,0 +1,43 @@
+button.cpp-profile {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 125px;
+  padding: 3px 7px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-size: 12px;
+  cursor: pointer;
+}
+button.cpp-profile:hover { border-color: var(--accent); }
+.cpp-profile span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cpp-profile svg { flex-shrink: 0; }
+.samples-panel .cpp-profile { margin: 0 12px 8px; max-width: calc(100% - 24px); }
+dialog.build-profiles {
+  width: min(480px, 88vw);
+  max-height: 85vh;
+  padding: 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  overflow: auto;
+}
+.build-profiles::backdrop { background: rgb(0 0 0 / 30%); }
+.build-profiles[open] { display: flex; flex-direction: column; gap: 12px; }
+.build-profiles h3, .build-profiles p { margin: 0; }
+.build-profiles p { line-height: 1.5; font-size: 13px; }
+.build-profiles code { color: var(--accent); overflow-wrap: anywhere; }
+.build-profiles select, .build-profiles input:not([type=checkbox]) {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  padding: 7px;
+}
+.build-profiles section { overflow: auto; max-height: 32vh; min-height: 60px; }
+.build-profiles label { display: flex; align-items: center; gap: 6px; padding: 6px; overflow-wrap: anywhere; }
+.build-profiles footer { display: flex; justify-content: flex-end; gap: 8px; }

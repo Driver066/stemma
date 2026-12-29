@@ -1,3 +1,5 @@
+import { useProfiles, activeProfile } from '../run/cppProfiles'
+import { sameProfile } from '../../../shared/cppProfiles'
 import { debugCommands } from '../../../shared/debugger'
 import { X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -160,7 +162,9 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
   const pending = batch?.path === inspected && sample && batch?.pending.has(sample.id)
   const outcome = !pending && sample ? samples?.results.get(sample.id) : undefined
   const source = useSource(view === 'samples' ? inspected : undefined)
-  const changed = view === 'output' && run?.changed
+  const entry = run?.request.source.kind === 'file' ? run.request.source.path : ''
+  useProfiles(entry)
+  const changed = view === 'output' && (run?.changed || !sameProfile(run?.request.cppProfile, activeProfile(entry)))
   const [height, setHeight] = useState(storedHeight)
   const [input, setInput] = useState('')
   const body = useRef<HTMLPreElement>(null)
@@ -273,7 +277,7 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
         samples && sample ? (
           <SampleResults
             key={sample.id}
-            name={sample.name}
+            name={outcome?.profile ? sample.name + ' · ' + outcome.profile.name : sample.name}
             path={samples.path}
             result={outcome?.result ?? null}
             log={outcome?.log ?? ''}

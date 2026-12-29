@@ -1,3 +1,4 @@
+import { BuildProfiles } from '../run/BuildProfiles'
 import { ArrowRightToLine, BookOpen, Check, CodeXml, ListChecks, LockKeyhole, Play, Square } from 'lucide-react'
 import type { IDockviewHeaderActionsProps } from 'dockview-react'
 import { useEffect, useState } from 'react'
@@ -30,6 +31,7 @@ function RunButtons({ path }: { path: string }) {
   const check = `${t('run.checkHint')} (${CHECK_KEY})`
   return (
     <>
+      <BuildProfiles path={path} />
       {sampleLanguageOfFile(path) && (
         <button
           type="button"
