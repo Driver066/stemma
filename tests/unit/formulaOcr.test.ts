@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { installCommand, tidyRecognized } from '../../src/shared/formulaOcr'
+import { joinTextLines } from '../../src/renderer/src/formulaOcr/text'
+
+describe('joinTextLines', () => {
+  it('joins Chinese lines without spaces and English words with one space', () => {
+    expect(joinTextLines('倒入试管，\n静置十\n分钟。')).toBe('倒入试管，静置十分钟。')
+    expect(joinTextLines('Measure 5.0 \r\n mL of water\n.')).toBe('Measure 5.0 mL of water.')
+    expect(joinTextLines('high-\nquality')).toBe('high-quality')
+  })
+
+  it('keeps paragraphs, list boundaries, punctuation and amounts', () => {
+    const input = 'Cost:\n1. Water\n$5\n2. Filter\n$3\n\n试验\n步骤\n一、加水\n二、静置'
+    expect(joinTextLines(input)).toBe('Cost:\n1. Water $5\n2. Filter $3\n\n试验步骤\n一、加水\n二、静置')
+    expect(joinTextLines('A\n\n\nB\n• C\n• D')).toBe('A\n\n\nB\n• C\n• D')
+  })
+})
 
 describe('tidyRecognized', () => {
   it('takes away the spaces some models put between tokens', () => {

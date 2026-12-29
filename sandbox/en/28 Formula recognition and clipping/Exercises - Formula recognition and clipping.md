@@ -47,6 +47,9 @@ At $t=2$, the distance is $d=3t=6$.
 > > [!tip]- Install the text reader
 > > If RapidOCR is missing, use the install command shown in the recognizer. No formula model is needed.
 
+> [!exercise] Join two printed lines %%event text-ocr-joined%% %%optional%%
+> Read both lines of the lab instructions together in Text only. Compare the preview with “Join wrapped lines” off and on. Leave it on and copy the sentence.
+
 ## Optional · Clip web pages
 
 These exercises need an internet connection. You can skip model setup for clipping. Settings > Browser > Clipping lets you change the default `Clippings` folder and picture downloads.

@@ -136,6 +136,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'formula-ocr-screenshot',
   'formula-ocr-mixed',
   'text-ocr',
+  'text-ocr-joined',
   'formula-ocr-insert',
   'pdf-pick-formula',
   /** A page of the settings, or a section of the manual, opened from the command palette. */
