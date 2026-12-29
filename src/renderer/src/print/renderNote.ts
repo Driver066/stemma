@@ -400,8 +400,16 @@ export function renderNote(text: string, context: RenderContext): string {
     tokens = md.parse(source, env)
   }
   if (sourceLines) {
+    let previousEnd = -1
     for (const token of tokens) {
-      if (token.nesting === 1 && token.map) token.attrSet('data-source-line', String(sourceLines[token.map[0]]))
+      if (token.nesting !== 1 || !token.map) continue
+      const [start, end] = token.map
+      token.attrSet('data-source-line', String(sourceLines[start]))
+      // Preserve the absence of a blank line between consecutive notebook blocks.
+      if (token.level === 0) {
+        if (start === previousEnd) token.attrSet('data-adjacent', '')
+        previousEnd = end
+      }
     }
   }
   const html = md.renderer.render(tokens, md.options, env)

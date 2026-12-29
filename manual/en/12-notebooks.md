@@ -6,7 +6,7 @@
 
 Use the mode button at the top right of the tab bar to change the view for the whole notebook. Set **Default notebook view** under Settings > Editor. The [same seven views as in notes](02-editing.md#editing-and-reading-modes) keep cell boundaries, code and outputs in place.
 
-- **Live Preview** is the default. Click text to edit it. Click the gutter to select the cell. Choose **Live Preview with Markers** to keep Markdown markers visible.
+- **Live Preview** is the default. Click text to edit it in place. Click the gutter to select the cell. When you move to another cell or press Esc, the previous Markdown cell shows your formatted edits without running any code. Choose **Live Preview with Markers** to keep Markdown markers visible.
 - **Source with Highlighting** and **Plain Source** show the Markdown in every cell, even after you press Esc or move to another cell. You can still run code cells.
 - **Reading View**, **Read-Only Source with Highlighting** and **Read-Only Plain Source** let you find, select and copy text. Switch back to an editing view to make changes, start a run or clear output. Cells already running can finish. You can still answer a prompt or interrupt the kernel.
 

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Locator } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { app, chooseFromNextMenu, editor, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
@@ -13,7 +13,7 @@ const source = JSON.stringify({
   nbformat: 4, nbformat_minor: 5, metadata: {},
   cells: [
     { id: 'first', cell_type: 'markdown', source: ['## **Speed**\n', '\n', 'Edit this line'], metadata: {} },
-    { id: 'second', cell_type: 'markdown', source: ['- [ ] Done'], metadata: {} },
+    { id: 'second', cell_type: 'markdown', source: ['## Results\n', '\n', '- [ ] Done'], metadata: {} },
     { id: 'code', cell_type: 'code', source: ['print(4)'], metadata: {}, execution_count: 3,
       outputs: [{ output_type: 'stream', name: 'stdout', text: ['4\n'] }] },
     { id: 'raw', cell_type: 'raw', source: ['Raw data'], metadata: {} }
@@ -31,6 +31,82 @@ async function view(name: string, mode: string): Promise<void> {
   await page.locator('.mode-button').click()
   await expect(panel()).toHaveAttribute('data-mode', mode)
 }
+
+test('Live Preview edits in place and releases the previous cell when switching cells', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ noteWidth: 40, colorTheme: 'orchard', themeHeadings: true, formatBar: true }))
+  await open()
+  const paragraph = cell('first').locator('.nb-markdown p')
+  const heading = cell('first').locator('.nb-markdown h2')
+  const editors = panel().locator('.nb-cell[data-type="markdown"] .nb-editor')
+  const left = (element: Locator) => element.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return range.getBoundingClientRect().left
+  })
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  const x = await left(paragraph)
+  const titleX = await left(heading)
+  const width = () => cell('code').evaluate((el) => el.getBoundingClientRect().width)
+  const before = await width()
+  await paragraph.click()
+  await expect(content('first')).toBeFocused()
+  await expect(content('first')).not.toContainText('##')
+  const lines = content('first').locator('.cm-line')
+  expect(Math.abs(await left(lines.last()) - x)).toBeLessThan(1)
+  expect(Math.abs(await left(lines.first()) - titleX)).toBeLessThan(1)
+  expect(await width()).toBe(before)
+  await page.keyboard.press('End')
+  await page.keyboard.insertText('!')
+  await page.keyboard.press('Shift+ArrowLeft')
+
+  const second = cell('second').locator('.nb-markdown h2')
+  await second.hover()
+  await expect(panel().locator('.nb-cell-tools:visible')).toHaveCount(1)
+  await second.click()
+  await expect(content('second')).toBeFocused()
+  await expect(content('second')).toContainText('## Results')
+  await expect(editors).toHaveCount(1)
+  await expect(heading).toHaveText('Speed')
+  await expect(paragraph).toHaveText('Edit this line!')
+  expect(await left(paragraph)).toBe(x)
+  await content('code').click()
+  await expect(content('code')).toBeFocused()
+  await expect(second).toHaveText('Results')
+  await expect(editors).toHaveCount(0)
+  expect(await width()).toBe(before)
+
+  // Returning by keyboard restores the selection, and undo still spans visits.
+  await cell('first').locator('.nb-gutter').click()
+  await page.keyboard.press('Enter')
+  await expect(content('first')).toBeFocused()
+  await page.keyboard.insertText('?')
+  await expect(content('first')).toContainText('line?')
+  await page.keyboard.press(`${modifier}+z`)
+  await expect(content('first')).toContainText('line!')
+  await page.keyboard.press(`${modifier}+z`)
+  await expect(content('first')).not.toContainText('line!')
+  await expect(panel()).toHaveAttribute('data-kernel', 'off')
+})
+
+test('a shrinking Markdown preview cannot move the next click off a task or heading', async () => {
+  await open()
+  const first = cell('first')
+  await first.locator('.nb-markdown p').click()
+  await expect(content('first')).toBeFocused()
+  await page.keyboard.press(`${modifier}+a`)
+  await page.keyboard.insertText('## Tight\nNo blank line\n\n%%\nHidden\nnotes\n%%')
+  const task = cell('second').getByRole('checkbox')
+  await task.click()
+  await expect(task).toBeChecked()
+  await expect(first.locator('.nb-markdown p')).toHaveCSS('margin-top', '0px')
+  await expect(first.locator('.nb-markdown')).not.toContainText('Hidden')
+  await first.locator('.nb-markdown p').click()
+  await expect(content('first')).toContainText('Hidden')
+  await cell('second').locator('.nb-markdown h2').click()
+  await expect(content('second')).toBeFocused()
+  await expect(content('second')).toContainText('## Results')
+  await expect(panel()).toHaveAttribute('data-kernel', 'off')
+})
 
 test('single-click edits Markdown and all cells follow the view without losing history or changing the kernel', async () => {
   await open()
