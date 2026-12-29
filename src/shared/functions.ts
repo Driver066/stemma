@@ -481,3 +481,42 @@ function oneLine(text: string): string {
     .replace(/:$/, '')
     .trim()
 }
+
+/** A skeleton for a C/C++ definition, directly above any template line. */
+export function doxygenStub(code: string, pos: number): { from: number; insert: string; cursor: number } | null {
+  let node: SyntaxNode | null = cppParser.parse(code).resolveInner(pos, 1)
+  while (node && node.name !== 'FunctionDefinition') node = node.parent
+  if (!node) return null
+  const outer = node.parent?.name === 'TemplateDeclaration' ? node.parent : node
+  const declarator = functionDeclarator(node)
+  if (!declarator || !nameOf(declarator) || commentAbove(outer, code)) return null
+  const from = code.lastIndexOf('\n', outer.from - 1) + 1
+  const indent = code.slice(from, outer.from)
+  if (indent.trim()) return null
+  const tags: string[] = []
+  function parameterName(param: SyntaxNode): SyntaxNode | null {
+    for (let child = param.firstChild; child; child = child.nextSibling) {
+      if (child.name === 'Identifier') return child
+      if (child.name.endsWith('Declarator')) return parameterName(child)
+    }
+    return null
+  }
+  const templates = outer.getChild('TemplateParameterList')
+  for (let param = templates?.firstChild; param; param = param.nextSibling) {
+    if (!param.name.endsWith('ParameterDeclaration')) continue
+    const name = param.name.endsWith('TypeParameterDeclaration') ? param.getChild('TypeIdentifier') : parameterName(param)
+    if (name) tags.push('@tparam ' + code.slice(name.from, name.to))
+  }
+  const params = declarator.getChild('ParameterList')
+  for (let param = params?.firstChild; param; param = param.nextSibling) {
+    if (!param.name.endsWith('ParameterDeclaration')) continue
+    const name = parameterName(param)
+    if (name) tags.push('@param ' + code.slice(name.from, name.to))
+  }
+  const result = code.slice(node.from, declarator.from).replace(/\b(?:static|inline|constexpr|virtual|explicit|friend|consteval)\b/g, '').trim()
+  const trailing = code.slice(params?.to ?? declarator.to, declarator.to)
+  if (result && result !== 'void' && !/->\s*void\s*$/.test(trailing)) tags.push('@return')
+  const head = indent + '/**\n' + indent + ' * @brief '
+  const insert = head + '\n' + tags.map((tag) => indent + ' * ' + tag + '\n').join('') + indent + ' */\n'
+  return { from, insert, cursor: from + head.length }
+}

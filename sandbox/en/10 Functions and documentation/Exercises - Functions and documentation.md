@@ -15,6 +15,9 @@
 
 > [!exercise] C++ functions %%opened vectors.hpp%% %%optional%%
 > Open [[vectors.hpp]] and switch Functions back to This file. Click `dot` to find the parameters and return value from its Doxygen comment. Open [[use_vectors.cpp]] to see the call.
+> > [!tip]- Write your own usage card
+> > Open [[Describe.cpp]], right-click `distance` and choose **Insert Doxygen Comment**. Give `speed` a unit of metres per second and `seconds` a unit of seconds. Can you find both units on the card in Functions?
+>
 > > [!tip]- Same name, different parameters
 > > Hover over [[Overloads.cpp#twice(int)]] and [[Overloads.cpp#twice(double)]]. Which parameter type does each preview show? Click the links to compare the definitions.
 
