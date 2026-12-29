@@ -4586,6 +4586,84 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   min-height: 0;
 }
 
+.nb-find {
+  flex: none;
+  border-bottom: 1px solid var(--border);
+  background: var(--chrome);
+}
+
+.nb-find .find-rows {
+  flex: 1;
+  min-width: 0;
+}
+
+.nb-find .find-row {
+  flex-wrap: wrap;
+}
+
+.nb-find .find-field {
+  max-width: 100%;
+}
+
+.nb-find-navigation,
+.nb-find-scope,
+.nb-find label {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.nb-find label {
+  padding-inline: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+
+.nb-find-scope {
+  padding: 1px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.nb-find-scope .find-toggle {
+  padding-inline: 7px;
+}
+
+.nb-find-place {
+  font-size: 12px;
+  padding-inline: 6px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.nb-find-snippet {
+  white-space: pre;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font: 12px var(--font-mono);
+  color: var(--text-muted);
+}
+
+.nb-find-snippet mark,
+::highlight(nb-find-current) {
+  color: var(--text);
+  background-color: var(--search-match-active);
+  text-decoration: underline;
+}
+
+::highlight(nb-find) {
+  background-color: var(--search-match);
+}
+
+.nb-folded-outputs > summary {
+  cursor: pointer;
+  margin: 3px 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 .nb-toolbar {
   flex: none;
   display: flex;
@@ -4778,6 +4856,18 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 
 .nb-cell[data-type='markdown'] .nb-editor > .cm-editor {
   font-size: var(--editor-font-size);
+}
+
+.notebook-panel:not([data-read-only]) .nb-body > .nb-markdown {
+  cursor: text;
+}
+
+.notebook-panel[data-read-only] .nb-run {
+  visibility: hidden;
+}
+
+.notebook-panel[data-read-only] .nb-body > .nb-markdown :is(input:disabled, td, th) {
+  cursor: text;
 }
 
 .nb-cell .nb-markdown :is(a, [data-task-line], td, th) {

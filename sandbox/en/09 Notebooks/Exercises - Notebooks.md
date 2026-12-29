@@ -1,18 +1,26 @@
-“To do” changes to “✓ Done” when you complete an exercise. The first four need only Markdown. To run Python code, open Help > Check Environment… for instructions on installing `ipykernel`. Exercises that only check your keys or menu choices also work without a kernel. On Windows and Linux use Ctrl for Cmd and Alt for Opt.
+“To do” changes to “✓ Done” when you complete an exercise. The first two sections work without a kernel. To run Python code, open Help > Check Environment… for instructions on installing `ipykernel`. Exercises that only check your keys or menu choices also work without a kernel. On Windows and Linux use Ctrl for Cmd and Alt for Opt.
 
 ## Write lab notes without a kernel
 
 > [!exercise] Keep the formatting and undo one edit %%key undo in sample.ipynb%% %%file sample.ipynb has **Lab results**%% %%file sample.ipynb has + 1 = 0%%
-> Double-click the text in the first cell of [[sample.ipynb]]. Select “Lab results” and press Cmd+B. Click the inline formula and change the final 0 to 2. Press Esc, then Enter and Cmd+Z to restore the 0. Press Cmd+S to save. Check that “Lab results” is still bold.
+> Click the text in the first cell of [[sample.ipynb]]. Select “Lab results” and press Cmd+B. Click the inline formula and change the final 0 to 2. Press Esc, then Enter and Cmd+Z to restore the 0. Press Cmd+S to save. Check that “Lab results” is still bold.
 
 > [!exercise] Complete the table and check the distance %%file sample.ipynb re /\|\s*2\s*\|\s*19\.6\s*\|/%% %%file sample.ipynb has - [x] Checked the distance%%
 > Under Free fall, calculate the distance after 2 seconds. Click the question mark in the table and enter the number. Press Esc to leave the table, expand “Check your answer”, tick the task and save.
 
 > [!exercise] Compare equations and a plot across cells %%key find in sample.ipynb%% %%file sample.ipynb has Take $g = 9.8$%% %%file sample.ipynb has $g = 1.6$%%
-> Check that the next cell refers to the distance equation by its number. Double-click the text above the curve, press Cmd+F to find `9.8` and press Esc to close Find. Change `g = 9.8` to `g = 1.6` only in the cell with the plot. Save. Does the curve get steeper or flatter? What happened to the value in the previous cell?
+> Check that the next cell refers to the distance equation by its number. Click the text above the curve and press Cmd+F to find `9.8`. Change **Current cell** to **Entire notebook**. Go back to the match above the plot and press Esc. Change `g = 9.8` to `g = 1.6` only in the cell with the plot. Save. Does the curve get steeper or flatter? What happened to the value in the previous cell?
 
 > [!exercise] Save a screenshot %%file sample.ipynb has "attachments"%% %%file sample.ipynb has attachment:%%
 > Copy a screenshot of the curve to the clipboard. Start a new line in the first cell and press Cmd+V. Wait for the image to appear, then save. Close and reopen the notebook to check that the picture is there.
+
+## Explore without running code
+
+> [!exercise] Find a result in Reading View %%event mode:source-highlight%% %%event mode:read%% %%key find in Memory.ipynb%% %%event notebook-find-output%%
+> Open [[Memory.ipynb]]. Use the button on the tab bar to try **Source with Highlighting** and then **Reading View**. In the first cell, press Cmd+F and search for `42`. Switch to **Entire notebook** and turn on **Include outputs**. Go to the saved result. What did the program add to 40? Press Esc and return to **Live Preview**.
+
+> [!exercise] Copy an example into a code cell %%file energy.ipynb has ```python%% %%file energy.ipynb re /"cell_type":\s*"code"(?:(?!"cell_type").)*?"source":\s*\[\s*"print\(0\.5 \* 2 \* 3\*\*2\)/s%%
+> In the first cell of [[energy.ipynb]], click the `print` line. Find **Python** beside **Jupyter** and **Markdown**. Right-click the example and choose **Copy to New Code Cell Below**. Save with Cmd+S. Click the copy and check which two menus remain. The new cell should have no output.
 
 ## Running
 

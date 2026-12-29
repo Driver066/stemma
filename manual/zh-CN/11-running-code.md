@@ -73,6 +73,10 @@ Java 语言服务未就绪时，也能提示 Math、String 和简单 Scanner 变
 
 笔记里 `` ```python ``、`` ```java ``、`` ```c ``、`` ```cpp `` 代码块右上角有「单独运行」按钮。光标放在块里按 Cmd/Ctrl+Enter 也能运行。
 
+编辑代码时，菜单栏保留 **Markdown**，旁边会出现对应的语言菜单。例如点进 Python 块里的一行，选「Python > 切换注释」，再右键这一行取消注释。运行、检查和格式化都只针对当前块。要运行整份脚本，请打开脚本文件。
+
+[Notebook 的 Markdown 格](12-notebooks.md#jupyter-菜单)里的代码示例属于说明文字。要交给内核运行，请先把示例放到代码格里。
+
 补全能找到前面代码块里的定义。Python、C 和 C++ 每次只执行当前块，需要的导入和定义都要放在这一块里。要在几段 Python 之间共享变量，可以用 [Notebook](12-notebooks.md)。
 
 在上方增删文字后，点输出面板的「再运行一次」会用原来那一块的最新代码。找不到原块时，回到笔记，直接点要运行或检查的代码块上的按钮。
@@ -107,6 +111,7 @@ Opt+Shift+F（Windows 和 Linux：Alt+Shift+F），或「编辑 > 格式化代�
 - Python 用 ruff，没装就用 black；C++ 和 C 用 clang-format。都没装时会提示安装（比如 `pip install ruff`、`brew install clang-format`）。「设置 > 运行 > Python」的「Python 格式化工具」可以指定只用 ruff 或只用 black。
 - 工具会读文件所在文件夹的设置：`pyproject.toml`、`ruff.toml`、`.clang-format`。
 - 笔记里光标在 ` ```python `、` ```java `、` ```cpp `、` ```c ` 代码块中时，格式化的是这个代码块；callout 或列表里的代码块，`>` 和缩进会保留。
+- 在 Notebook 中只格式化当前代码格。遇到含 `%time` 或 `!pip` 等 IPython 命令的 Python 格会跳过整格。
 - 格式化是一次普通的编辑，Cmd/Ctrl+Z 撤销。
 - 想按保存时自动格式化，在「设置 > 通用 > 保存」里打开「按保存时格式化代码」。只有按 Cmd/Ctrl+S 时才格式化，打字后的自动保存不会。
 

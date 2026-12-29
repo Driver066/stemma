@@ -651,6 +651,7 @@ export interface StemmaApi {
     showDefinition(): Promise<boolean>
   }
   code: {
+    formatterAvailable(language: 'python' | 'cpp'): Promise<boolean>
     /** Formats code of the file at `path` with the formatter that is installed. */
     format(language: 'python' | 'cpp', text: string, path: string): Promise<FormatResult>
     /** Opens the documentation of a TeX package with texdoc. False if it could not. */
@@ -851,6 +852,7 @@ export const IPC = {
   menuChoose: 'menu:choose',
   menuEntries: 'menu:entries',
   menuRun: 'menu:run',
+  formatterAvailable: 'code:formatterAvailable',
   codeFormat: 'code:format',
   codeTexdoc: 'code:texdoc',
   dictionaryLookUp: 'dictionary:look-up',

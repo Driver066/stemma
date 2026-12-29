@@ -172,6 +172,8 @@ export const THEME_DECORATIONS = [
 export interface Settings {
   /** The mode a note opens in. Switching mode in a tab is not remembered. */
   editingMode: EditingMode
+  /** Independent from the default for Markdown files. */
+  notebookMode: EditingMode
   /** Interface language; `system` follows the first preferred system language. */
   language: LanguageChoice
   /** Light or dark look; `system` follows the system's appearance. */
@@ -436,6 +438,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   editingMode: 'live',
+  notebookMode: 'live',
   language: 'system',
   theme: 'system',
   sidebarIllustration: true,
@@ -614,6 +617,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     input.texExportProfiles === undefined ? base.texExportProfiles : normalizeTexProfiles(input.texExportProfiles)
   return {
     editingMode: oneOf(EDITING_MODES, input.editingMode, base.editingMode),
+    notebookMode: oneOf(EDITING_MODES, input.notebookMode, base.notebookMode),
     language: oneOf(LANGUAGE_CHOICES, input.language, base.language),
     theme: oneOf(THEME_CHOICES, input.theme, base.theme),
     sidebarIllustration: typeof input.sidebarIllustration === 'boolean' ? input.sidebarIllustration : base.sidebarIllustration,

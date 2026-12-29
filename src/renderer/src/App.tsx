@@ -1,8 +1,8 @@
 import { setProfileRoot } from './run/cppProfiles'
 import { alerts, resetNotifications } from './notifications'
 import { mathFeedback } from './formulas/feedback'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { activeNotebookLanguage, subscribeDetails } from './statusDetails'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { followMenu, runEmbeddedCommand } from './editor/codeTarget'
 import type { ReactNode } from 'react'
 import type { MenuCommand, PdfExportResult, WorkspaceInfo } from '../../shared/api'
 import { pageCommands, fileCommands, showDraft } from './pageCommands'
@@ -227,14 +227,8 @@ async function exportPdf(path: string, options: PdfExportOptions): Promise<PdfEx
 
 /** Tells the menu bar what is in front, so that it shows the menu for its language. */
 function useLanguageMenu(path: string | null, tabId: string | null): void {
-  const mode = useMode(tabId ?? '')
-  const language = menuLanguageOf(path)
-  const notebook = useSyncExternalStore(subscribeDetails, () => language === 'notebook' ? activeNotebookLanguage(path) : null)
-  const javaNotebook = notebook === 'java'
-  const nativeNotebook = notebook === 'c' || notebook === 'cpp' ? notebook : undefined
-  useEffect(() => {
-    window.stemma.menu.setContext({ language, mode: language === 'markdown' ? mode : null, javaNotebook, nativeNotebook })
-  }, [language, mode, javaNotebook, nativeNotebook])
+  const mode = useMode(tabId ?? '', menuLanguageOf(path) === 'notebook')
+  useEffect(() => followMenu(path, tabId, mode), [path, tabId, mode])
 }
 
 /**
@@ -706,7 +700,8 @@ export function App() {
           break
         }
         case 'format-code':
-          formatCodeIn(workspaceRef.current?.activeFile() ?? null)
+          if (menuLanguageOf(target()) === 'notebook') runEmbeddedCommand(activeTabRef.current, target(), 'lang:code:format')
+          else formatCodeIn(target())
           break
         case 'cjk-spacing': {
           const path = noteTarget()
@@ -948,6 +943,10 @@ export function App() {
           // The menu for the language of the file in front, and its documentation.
           if (command.startsWith('lang:') || command === 'docs-lookup') {
             const active = target()
+            if (command.startsWith('lang:code:')) {
+              runEmbeddedCommand(activeTabRef.current, active, command)
+              break
+            }
             // The Markdown menu's formatting, headings and tables go to the draft while it has the focus.
             const toDraft = /^lang:(insert|table):/.test(command) && menuLanguageOf(active) === 'markdown' && draftIsInFront()
             languageCommand(command, {

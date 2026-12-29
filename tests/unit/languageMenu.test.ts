@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { formatEntry } from '../../src/shared/formatting'
 import { createTranslator } from '../../src/shared/i18n'
-import { compilerStandard, isNotebookAction, languageMenu, MENU_LANGUAGES, runLabels, withCompilerStandard } from '../../src/shared/languageMenu'
-import type { MenuInput, MenuSpec } from '../../src/shared/languageMenu'
+import { parseCodeContext, type CodeContext } from '../../src/shared/codeMenu'
+import { notebookMenuLanguage, parseNotebook } from '../../src/shared/notebook'
+import { compilerStandard, isNotebookAction, languageMenu, languageMenus, MENU_TITLES, MENU_LANGUAGES, runLabels, withCompilerStandard } from '../../src/shared/languageMenu'
+import type { MenuContext, MenuInput, MenuSpec } from '../../src/shared/languageMenu'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 
 function input(change: Partial<MenuInput> = {}): MenuInput {
@@ -20,6 +22,75 @@ function input(change: Partial<MenuInput> = {}): MenuInput {
 function items(specs: MenuSpec[]): Extract<MenuSpec, { kind: 'item' }>[] {
   return specs.flatMap((spec) => (spec.kind === 'item' ? [spec] : spec.kind === 'submenu' ? items(spec.items) : []))
 }
+
+describe('menus inside notes and notebooks', () => {
+  const code: CodeContext = {
+    scope: 'block', language: 'python', symbol: true, definition: false, references: false,
+    formatter: 'ready', canInsert: false, readOnly: false
+  }
+  const menus = (change: Partial<MenuContext>) => languageMenus(input({ context: { language: 'notebook', mode: 'live', ...change } }))
+  const commands = (menu: MenuSpec[]) => items(menu).map((item) => item.command)
+
+  it('keeps file-only commands off the menus of blocks and cells of every supported language', () => {
+    for (const language of ['python', 'java', 'c', 'cpp'] as const) {
+      const note = menus({ language: 'markdown', code: { ...code, language } })
+      expect(note.map((menu) => menu.label)).toEqual(['Markdown', MENU_TITLES[language]])
+      const block = commands(note[1].items)
+      expect(block).toEqual(expect.arrayContaining(['lang:code:run', 'lang:code:check', 'lang:code:format', 'lang:code:copy']))
+      expect(items(note[1].items).filter((item) => item.accelerator).every((item) => item.shownOnly)).toBe(true)
+      const notebook = menus({ cell: 'code', code: { ...code, scope: 'cell', language } })
+      expect(notebook.map((menu) => menu.label)).toEqual(['Jupyter', MENU_TITLES[language]])
+      const cell = commands(notebook[1].items)
+      expect(cell).toContain('lang:code:format')
+      expect(cell).not.toContain('lang:code:run')
+      for (const list of [block, cell]) {
+        expect(list).toContain('lang:code:comment')
+        expect(list.join(' ')).not.toMatch(/run-selection|run-terminal|pytest|debug|rename|pip-install/)
+      }
+    }
+  })
+
+  it('keeps cell Markdown editing local and separates examples from execution', () => {
+    const example: CodeContext = { ...code, scope: 'example' }
+    const mixed = menus({ cell: 'markdown', cellStyle: 'source', code: example })
+    expect(mixed.map((menu) => menu.label)).toEqual(['Jupyter', 'Markdown', 'Python'])
+    expect(commands(mixed[1].items)).toEqual(expect.arrayContaining(['lang:insert:md.bold', 'lang:cell-style:source', 'lang:table:format']))
+    expect(commands(mixed[1].items).join(' ')).not.toMatch(/export|template|drawing|evaluate-math/)
+    expect(commands(mixed[2].items)).toEqual(['lang:code:lookup', 'lang:code:comment', 'lang:code:copy', 'lang:code:send'])
+    expect(commands(menus({ cell: 'markdown', cellStyle: 'source', code: { ...example, canInsert: true } })[2].items)).toContain('lang:code:insert')
+    expect(menus({ cell: 'markdown' })).toHaveLength(1)
+  })
+
+  it('hides writes, execution and structural changes in all three read-only views', () => {
+    for (const mode of ['read', 'read-source', 'read-source-highlight'] as const) {
+      const groups = menus({ cell: 'code', mode, code: { ...code, scope: 'cell', readOnly: true } })
+      const all = commands(groups.flatMap((menu) => menu.items))
+      expect(all.filter((c) => c.startsWith('lang:nb:'))).toEqual(['lang:nb:find', 'lang:nb:interrupt'])
+      expect(all.filter((c) => c.startsWith('lang:mode:'))).toHaveLength(7)
+      expect(all).not.toContain('lang:code:comment')
+      expect(all).not.toContain('lang:code:format')
+      expect(all).toContain('lang:code:lookup')
+    }
+  })
+
+  it('gates tools independently and does not turn unrecognized kernels into Python', () => {
+    const unavailable = items(menus({ code: { ...code, scope: 'cell', formatter: 'magic' } })[1].items)
+    for (const id of ['definition', 'references', 'format']) {
+      expect(unavailable.find((entry) => entry.command === 'lang:code:' + id)?.enabled).toBe(false)
+    }
+    expect(unavailable.find((entry) => entry.command === 'lang:code:lookup')?.enabled).toBe(true)
+    const unknown = commands(menus({ unknownKernel: true })[0].items)
+    expect(unknown).not.toContain('docs-lookup')
+    expect(unknown.join(' ')).not.toMatch(/python\.org|numpy\.org/)
+    expect(parseCodeContext({ ...code, language: 'ruby' })).toBeUndefined()
+    const kernel = (language: string) => parseNotebook(JSON.stringify({
+      cells: [], metadata: { kernelspec: { language, name: language } }, nbformat: 4, nbformat_minor: 5
+    }))
+    for (const [name, language] of [['julia', null], ['c++17', 'cpp'], ['C', 'c'], ['Python', 'python'], ['java', 'java']]) {
+      expect(notebookMenuLanguage(kernel(name!))).toBe(language)
+    }
+  })
+})
 
 describe('language menus', () => {
   it('has none for plain text', () => {

@@ -84,17 +84,19 @@ export function CommandPalette({ onClose, onOpenManual, onOpenFile, hasFolder, a
   const before = useRef<Element | null>(returnFocus ?? document.activeElement)
 
   useEffect(() => {
-    let current = true
-    void window.stemma.menu.entries().then(
-      (entries) => {
-        if (current) setMenu(entries)
-      },
-      () => {
-        if (current) setMenu([])
-      }
-    )
+    let ticket = 0
+    const refresh = (): void => {
+      const latest = ++ticket
+      void window.stemma.menu.entries().then(
+        (entries) => { if (ticket === latest) setMenu(entries) },
+        () => { if (ticket === latest) setMenu([]) }
+      )
+    }
+    refresh()
+    const stop = window.stemma.menu.onBar(refresh)
     return () => {
-      current = false
+      ticket++
+      stop()
     }
   }, [locale])
 

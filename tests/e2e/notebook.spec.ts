@@ -307,8 +307,8 @@ test('edits cells with the keys of Jupyter', async () => {
   // Going on from the last cell adds a code cell to type in.
   await expect(page.locator('.nb-cell')).toHaveCount(5)
   await expect(cellAt(4).locator('.cm-content')).toBeFocused()
-  // D D deletes a cell, Z brings it back.
-  await cellAt(3).click()
+  // Select by the gutter (a click in the text edits it). D D deletes a cell, Z brings it back.
+  await cellAt(3).locator('.nb-gutter').click()
   await page.keyboard.press('d')
   await page.keyboard.press('d')
   await expect(page.locator('.nb-cell')).toHaveCount(4)

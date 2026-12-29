@@ -10,7 +10,7 @@ A right-click outside the selection first moves the cursor to where you clicked,
 4. Right-click a line > Paragraph turns it into a heading, list, task or quote; Insert has links, footnotes, tables, callouts, a divider, code and math blocks, and templates.
 5. Right-click a formula: Work Out Result, Significant Figures in This Note, Symbolic Math and Plot Math appear, the same as in Markdown > Math, acting on that formula.
 6. Right-click a cell of the table: a Table submenu inserts, deletes and moves rows and columns, or aligns them.
-7. Right-click `linspace` in the Python code block: Run Code Block and Look Up "np.linspace".
+7. Click `linspace` in the Python code block. **Python** appears beside **Markdown**. Right-click the name and look for **Run Code Block** and **Look Up "np.linspace"**. Compare the menu with a right-click in a paragraph.
 8. Right-click a wiki link: Open Link.
 
 ## Beside the text

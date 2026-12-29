@@ -123,7 +123,7 @@ function baseExtensions(inCell = false): Extension[] {
     bracketMatchingOutsideMath(),
     closeBrackets(),
     highlightSelectionMatches(),
-    findBar(inCell ? 'notebook.findInCell' : 'find.placeholder'),
+    inCell ? [] : findBar(),
     rightClickPlacesCursor,
     remeasureOnResize,
     inCell ? [] : keepScroll,
@@ -133,7 +133,8 @@ function baseExtensions(inCell = false): Extension[] {
       ...closeBracketsKeymap,
       ...editorKeymap,
       ...historyKeymap,
-      ...searchKeymap,
+      // The notebook owns its search panel. Keep selection and go-to-line commands.
+      ...(inCell ? searchKeymap.filter((binding) => !binding.scope?.includes('search-panel')) : searchKeymap),
       indentWithTab
     ])
   ]
@@ -158,11 +159,12 @@ function kindExtensions(
   const settings = getSettings()
   const style = editingStyle(mode)
   // A scratchpad draft stays editable even when notes open for reading.
-  const reading = kind === 'markdown' && !inPreview && isReadingMode(mode)
+  const reading = kind === 'markdown' && surface !== 'preview' && isReadingMode(mode)
   const readingSource = reading && style !== 'live'
   const numbered = [lineNumbers(), highlightActiveLineGutter()]
   return [
-    reading ? readingMode : [],
+    // Cells install this synchronously, even while their language is loading.
+    reading && !inCell ? readingMode : [],
     // First, so that its keys come before the ones for Markdown lists and quotes.
     reading ? [] : (kind === 'markdown' || kind === 'python') && settings.mathSnippets
       ? mathSnippets(() => getActiveSnippets().compiled, () => getSettings(), kind === 'python' ? kind : undefined)
@@ -629,6 +631,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             return (ownSaver ?? source?.saver ?? borrowed) as DocumentSaver
           },
           panelId: api.id,
+          active: () => api.isActive,
           view: () => view,
           syncWithDisk: () => void syncWithDisk(0),
           reveal: ({ line, column = 0, length = 0, place, edit, keepFocus = false }) => {

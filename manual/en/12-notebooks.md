@@ -2,12 +2,29 @@
 
 `.ipynb` files open as cells, run in a Jupyter kernel or JShell, and are saved in the format Jupyter writes.
 
+## Notebook views
+
+Use the mode button at the top right of the tab bar to change the view for the whole notebook. Set **Default notebook view** under Settings > Editor. The [same seven views as in notes](02-editing.md#editing-and-reading-modes) keep cell boundaries, code and outputs in place.
+
+- **Live Preview** is the default. Click text to edit it. Click the gutter to select the cell. Choose **Live Preview with Markers** to keep Markdown markers visible.
+- **Source with Highlighting** and **Plain Source** show the Markdown in every cell, even after you press Esc or move to another cell. You can still run code cells.
+- **Reading View**, **Read-Only Source with Highlighting** and **Read-Only Plain Source** let you find, select and copy text. Switch back to an editing view to make changes, start a run or clear output. Cells already running can finish. You can still answer a prompt or interrupt the kernel.
+
+Changing the view leaves the file and kernel alone. Esc and Enter still switch between Jupyter command and edit mode within an editable view.
+
+## Find in a notebook
+
+Press Cmd/Ctrl+F to search the **Current cell**. Choose **Entire notebook** to search Markdown, code and raw cells, including unsaved edits. Turn on **Include outputs** in either scope to find printed text, error messages and text or Markdown results. Pictures and attachments are skipped.
+
+- In the Find box, Enter and Shift+Enter go to the next and previous match without running a cell. Esc closes Find. Pressing Cmd/Ctrl+F while the bar is open returns to the query.
+- To replace text, choose **Current cell** in an editing view and turn off **Include outputs**. Searching the whole notebook or including outputs only finds matches.
+
 ## Editing Markdown cells
 
-You can write, typeset math and plot a curve without starting a kernel. Double-click the paragraph you want to change or select the cell and press Enter to resume editing. Press Esc to return to command mode. If you press Enter again, Cmd/Ctrl+Z can still undo your last edit. Shift+Enter renders the cell and selects the next one. Cmd/Ctrl+Enter renders it and stays there.
+You can write, typeset math and plot a curve without starting a kernel. Click a paragraph or select its cell and press Enter. Press Esc for command mode, then Enter and Cmd/Ctrl+Z to undo your last edit. Shift+Enter renders the cell and selects the next one. Cmd/Ctrl+Enter renders it and stays there. In a source view you keep seeing the source.
 
-- Cells follow the default mode in Settings > Editor. Live Preview hides the markers as the cursor moves away. Right-click and choose **Editing Mode for This Cell** to see the source temporarily.
-- Select text and press Cmd/Ctrl+B for bold or Cmd/Ctrl+I for italics. You can also use the format bar or the right-click menu. Cmd/Ctrl+F searches the current cell. Esc closes the search bar first.
+- Right-click and choose **Editing Mode for This Cell** to change just this cell until you leave it.
+- Select text and press Cmd/Ctrl+B for bold or Cmd/Ctrl+I for italics. You can also use the Markdown menu, format bar or right-click menu.
 - Type `[[` to choose a workspace file. Both wiki links and relative links open files. Pasting a screenshot inserts an `attachment:` link and saves the image inside the cell. Splitting the cell keeps the picture with its reference. Merging cells renames different pictures that share a name. When you switch to a code cell, Stemma keeps the pictures in cell metadata until you switch back to Markdown.
 - In Live Preview, click a number in a table to edit it. Tab moves to the next column and Esc leaves the table. Ticking a task box changes the text. Click a foldable callout’s heading to see the answer. Expanding it only changes the current view.
 - While editing, click an inline formula to change its source and see a live preview above it. To insert a formula from the library, put the cursor in a Markdown cell first, then click the formula’s insert button.
@@ -106,9 +123,12 @@ With a notebook in front, the status bar at the bottom of the window shows, from
 
 ## The Jupyter menu
 
-Right-click a cell or its gutter to run through that cell, run the cells above it or run from it to the end. You can also insert, move, merge, change type, clear output or delete. To split a cell, right-click where you want the split in its editor. The menu acts on the cell you clicked.
+**Jupyter** stays in the menu bar. Its commands use the selected cell, marked by a colored bar. The menu beside it follows the cursor.
 
-With a notebook in front, the menu bar has a **Jupyter** menu (clicking "Jupyter Notebook" in the status bar at the bottom right opens the same menu). "This cell" is the selected one, with the colored bar at its left.
+- In a Markdown cell, **Markdown** offers formatting and insertion. In a Python example inside that cell you also get **Python**. The run keys still render the Markdown. If the example matches the kernel language, you can copy it into a new code cell below and run that separately.
+- In a code cell, **Python**, **Java**, **C** or **C++** offers commands for the current cell. Try toggling a comment, looking up a name or formatting just that cell with a compatible formatter. Jupyter still runs the cell in the current kernel.
+
+Right-click to act on the cell you clicked. Right-click its gutter for cell operations such as moving it or running a range. To split a cell, right-click at the split point in its editor.
 
 - **Running**: Run Cell (F5), Run Cell and Select Next (Shift+Enter), Run Cell and Insert Below (Opt/Alt+Enter); Run All Cells, **Run All Above** (without this cell), **Run Up to This Cell** (with it), **Run This Cell and Below**.
 - **The kernel**: Interrupt (`II`, or Shift+F5), Restart (`00`), **Restart Kernel and Clear Outputs**, **Restart Kernel and Run All**, Choose Kernel.

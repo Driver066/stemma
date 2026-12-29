@@ -5,7 +5,9 @@ import type { CSSProperties } from 'react'
 import type { AnsiColor, AnsiRun } from '../../../shared/ansi'
 import { ansiRuns } from '../../../shared/ansi'
 import type { NotebookOutput } from '../../../shared/notebook'
-import { joinText } from '../../../shared/notebook'
+import { joinText as textOf } from '../../../shared/notebook'
+import { displayMime, errorText } from './outputText'
+import { t, useLocale } from '../i18n'
 import { drawStructures, renderMarkdown } from './markdown'
 
 /**
@@ -14,24 +16,7 @@ import { drawStructures, renderMarkdown } from './markdown'
  * cleaned of scripts and anything that could act on the page.
  */
 
-/** The kinds of data a display can carry, best first. */
-const PREFERRED = [
-  'text/html',
-  'image/svg+xml',
-  'image/png',
-  'image/jpeg',
-  'image/gif',
-  'text/markdown',
-  'text/latex',
-  'application/json',
-  'text/plain'
-] as const
-
 type Bundle = Record<string, unknown>
-
-function textOf(value: unknown): string {
-  return typeof value === 'string' || Array.isArray(value) ? joinText(value) : ''
-}
 
 /** Formulas as a kernel sends them: `$$…$$`, `$…$`, `\[…\]` or a bare environment. */
 function latexHtml(source: string): string {
@@ -104,7 +89,7 @@ function shownWidth(metadata: unknown, mime: string): number | undefined {
 }
 
 function Data({ data, metadata }: { data: Bundle; metadata?: unknown }) {
-  const mime = PREFERRED.find((type) => type in data) ?? Object.keys(data).find((type) => type.startsWith('image/'))
+  const mime = displayMime(data)
   const html = useMemo(() => {
     if (mime === 'text/html') return cleanHtml(textOf(data[mime]))
     if (mime === 'text/markdown') return renderMarkdown(textOf(data[mime]))
@@ -149,10 +134,9 @@ function Output({ output }: { output: NotebookOutput }) {
         </pre>
       )
     case 'error': {
-      const traceback = Array.isArray(output.traceback) ? output.traceback.map(String).join('\n') : ''
       return (
         <pre className="nb-text nb-error" role="alert">
-          <TerminalText text={traceback || `${String(output.ename ?? '')}: ${String(output.evalue ?? '')}`} />
+          <TerminalText text={errorText(output)} />
         </pre>
       )
     }
@@ -164,9 +148,13 @@ function Output({ output }: { output: NotebookOutput }) {
   }
 }
 
-export const Outputs = memo(function Outputs({ outputs }: { outputs: readonly NotebookOutput[] }) {
+export const Outputs = memo(function Outputs({ outputs, metadata }: {
+  outputs: readonly NotebookOutput[]
+  metadata?: Record<string, unknown>
+}) {
+  useLocale()
   if (outputs.length === 0) return null
-  return (
+  const content = (
     <div className="nb-outputs">
       {outputs.map((output, index) => (
         <div className="nb-output" data-type={output.output_type} key={index}>
@@ -174,5 +162,14 @@ export const Outputs = memo(function Outputs({ outputs }: { outputs: readonly No
         </div>
       ))}
     </div>
+  )
+  // Imported notebooks may start with collapsed output. Unfolding is local to this tab.
+  const jupyter = metadata?.jupyter as { outputs_hidden?: boolean } | undefined
+  if (metadata?.collapsed !== true && jupyter?.outputs_hidden !== true) return content
+  return (
+    <details className="nb-folded-outputs">
+      <summary>{t('notebook.foldedOutputs')}</summary>
+      {content}
+    </details>
   )
 })

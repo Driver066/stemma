@@ -13,6 +13,9 @@ import {
   PYTHON_TEMPLATES,
   TEXT_COLOR_ENTRIES
 } from './formatting'
+import type { CodeContext } from './codeMenu'
+import { embeddedCodeItems } from './codeMenu'
+import type { CellType } from './notebook'
 import type { MessageKey, Translate } from './i18n'
 import { EDITING_MODES, isReadingMode } from './settings'
 import { accelerator, mainKeys, showKeys } from './shortcuts'
@@ -35,6 +38,12 @@ export interface MenuContext {
   mode: EditingMode | null
   javaNotebook?: boolean
   nativeNotebook?: 'cpp' | 'c'
+  unknownKernel?: boolean
+  target?: number
+  cell?: CellType
+  /** Set only inside a writable Markdown cell, independent of the notebook mode. */
+  cellStyle?: EditingMode
+  code?: CodeContext
 }
 
 /** A Python found on this computer. */
@@ -92,6 +101,7 @@ export const MENU_TITLES: Record<MenuLanguage, string> = {
  * "Here" is the selected cell.
  */
 export const NOTEBOOK_ACTIONS = [
+  'find',
   'run-next',
   'run',
   'run-insert',
@@ -398,7 +408,7 @@ function compilerMenu(language: 'c' | 'cpp', { t, locale, settings, platform }: 
   ]
 }
 
-function markdownEditingItems({ t, locale, settings, platform }: MenuInput): MenuSpec[] {
+function markdownEditingItems({ t, locale, settings, platform, context }: MenuInput): MenuSpec[] {
   return [
     {
       kind: 'submenu',
@@ -436,7 +446,7 @@ function markdownEditingItems({ t, locale, settings, platform }: MenuInput): Men
     },
     {
       kind: 'submenu',
-      label: t('langMenu.md.blocks'),
+      label: t(context.language === 'notebook' ? 'editorMenu.insert' : 'langMenu.md.blocks'),
       items: inserts(['md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp', 'md.codeblock.java', null, 'md.table', 'md.hr', null, 'md.drawing'], locale)
     },
     {
@@ -604,7 +614,36 @@ function commandModeItem(command: string, label: string, keys: string, platform:
 
 function notebookMenu({ t, platform, context }: MenuInput): MenuSpec[] {
   const nb = (action: NotebookAction): string => `lang:nb:${action}`
-  const label = (action: NotebookAction): string => t(`langMenu.nb.${action}` as MessageKey)
+  const label = (action: NotebookAction): string => action === 'run' && context.cell === 'markdown'
+    ? t('codeMenu.render') : t(`langMenu.nb.${action}` as MessageKey)
+  const readOnly = context.mode !== null && isReadingMode(context.mode)
+  const modes: MenuSpec = {
+    kind: 'submenu', label: t('codeMenu.mode'),
+    items: EDITING_MODES.map((mode) => item('lang:mode:' + mode, t(`mode.${mode}`), { type: 'radio', checked: context.mode === mode }))
+  }
+  const interrupt = commandModeItem(nb('interrupt'), label('interrupt'), 'cell-interrupt', platform)
+  const find = editorItem(nb('find'), t('notebook.findInCell'), 'find', platform)
+  const docs: MenuSpec = {
+    kind: 'submenu',
+    label: t('langMenu.docs'),
+    items: [
+      ...(context.unknownKernel ? [] : context.nativeNotebook ? [
+        item('docs-lookup', t('langMenu.cpp.docsLookup')),
+        item('docs-open', t(context.nativeNotebook === 'c' ? 'langMenu.c.docsOpen' : 'langMenu.cpp.docsOpen'))
+      ] : context.javaNotebook ? [
+        item('docs-lookup', t('java.lookup')),
+        item('docs-open', t('docs.java'))
+      ] : [
+        item('docs-lookup', t('langMenu.python.docsLookup')),
+        item('docs-open', t('langMenu.python.docsOpen')),
+        item('lang:open-url:https://docs.python.org/3/library/index.html', t('langMenu.python.docsLibrary')),
+        item('lang:open-url:https://numpy.org/doc/stable/reference/index.html', t('langMenu.python.docsNumpy'))
+      ]).filter((entry) => entry.kind !== 'item' || entry.command !== 'docs-lookup' || context.mode === null ||
+        (context.code?.scope === 'cell' && context.code.symbol)),
+      item('lang:open-url:https://jupyterlab.readthedocs.io/en/stable/user/notebook.html', t('langMenu.nb.docsJupyter'))
+    ]
+  }
+  if (readOnly) return [find, interrupt, SEPARATOR, modes, docs]
   return [
     editorItem(nb('run-next'), label('run-next'), 'cell-run-next', platform),
     shownItem(nb('run'), label('run'), 'run', platform),
@@ -615,7 +654,7 @@ function notebookMenu({ t, platform, context }: MenuInput): MenuSpec[] {
     item(nb('run-to-here'), label('run-to-here')),
     item(nb('run-below'), label('run-below')),
     SEPARATOR,
-    commandModeItem(nb('interrupt'), label('interrupt'), 'cell-interrupt', platform),
+    interrupt,
     commandModeItem(nb('restart'), label('restart'), 'cell-restart', platform),
     item(nb('restart-clear'), label('restart-clear')),
     item(nb('restart-run-all'), label('restart-run-all')),
@@ -645,31 +684,55 @@ function notebookMenu({ t, platform, context }: MenuInput): MenuSpec[] {
         commandModeItem(nb('undo-delete'), label('undo-delete'), 'cell-undo-delete', platform)
       ]
     },
-    item(nb('clear-cell'), label('clear-cell')),
+    ...(context.cell && context.cell !== 'code' ? [] : [item(nb('clear-cell'), label('clear-cell'))]),
     item(nb('clear-all'), label('clear-all')),
     SEPARATOR,
-    item(nb('export-python'), context.nativeNotebook ? t('notebook.nativeSource') : label('export-python')),
-    SEPARATOR,
-    {
-      kind: 'submenu',
-      label: t('langMenu.docs'),
-      items: [
-        ...(context.nativeNotebook ? [
-          item('docs-lookup', t('langMenu.cpp.docsLookup')),
-          item('docs-open', t(context.nativeNotebook === 'c' ? 'langMenu.c.docsOpen' : 'langMenu.cpp.docsOpen'))
-        ] : context.javaNotebook ? [
-          item('docs-lookup', t('java.lookup')),
-          item('docs-open', t('docs.java'))
-        ] : [
-          item('docs-lookup', t('langMenu.python.docsLookup')),
-          item('docs-open', t('langMenu.python.docsOpen')),
-          item('lang:open-url:https://docs.python.org/3/library/index.html', t('langMenu.python.docsLibrary')),
-          item('lang:open-url:https://numpy.org/doc/stable/reference/index.html', t('langMenu.python.docsNumpy'))
-        ]),
-        item('lang:open-url:https://jupyterlab.readthedocs.io/en/stable/user/notebook.html', t('langMenu.nb.docsJupyter'))
-      ]
-    }
+    ...(context.unknownKernel ? [] : [item(nb('export-python'), context.nativeNotebook ? t('notebook.nativeSource') : label('export-python')), SEPARATOR]),
+    find,
+    modes,
+    docs
   ]
+}
+
+/** Only the operations which can be applied to the editor of one cell. */
+function cellMarkdownMenu(input: MenuInput): MenuSpec[] {
+  const { t, context } = input
+  const filter = (specs: MenuSpec[]): MenuSpec[] => {
+    const result: MenuSpec[] = []
+    for (const spec of specs) {
+      if (spec.kind === 'separator') {
+        if (result.length && result.at(-1)?.kind !== 'separator') result.push(spec)
+      } else if (spec.kind === 'submenu') {
+        const items = filter(spec.items)
+        if (items.length) result.push({ ...spec, items })
+      } else if (spec.command === 'formulas' || (/^lang:(insert|table):/.test(spec.command) && !['lang:insert:md.drawing', 'lang:insert:chem.structure'].includes(spec.command))) {
+        result.push(spec)
+      }
+    }
+    if (result.at(-1)?.kind === 'separator') result.pop()
+    return result
+  }
+  const items = filter(markdownEditingItems(input))
+  items.push(SEPARATOR, {
+    kind: 'submenu', label: t('notebook.cellStyle'),
+    items: EDITING_MODES.filter((mode) => !isReadingMode(mode)).map((mode) =>
+      item('lang:cell-style:' + mode, t(`mode.${mode}`), { type: 'radio', checked: context.cellStyle === mode }))
+  })
+  return items
+}
+
+/** One document menu, then any active cell and code-language menus in nesting order. */
+export function languageMenus(input: MenuInput): LanguageMenu[] {
+  const first = languageMenu(input)
+  if (!first) return []
+  const menus = [first]
+  const { context, t, platform } = input
+  if (context.cellStyle) menus.push({ label: MENU_TITLES.markdown, items: cellMarkdownMenu(input) })
+  if (context.code) {
+    const items = embeddedCodeItems(context.code, t, platform)
+    if (items.length) menus.push({ label: MENU_TITLES[context.code.language], items })
+  }
+  return menus
 }
 
 /** The menu for the language of the file in front, or null if it has none. */
@@ -688,6 +751,6 @@ export function languageMenu(input: MenuInput): LanguageMenu | null {
           : language === 'notebook'
             ? notebookMenu(input)
             : latexMenu(input)
-  if (language !== 'markdown' && language !== 'latex') items.push(...tools)
+  if (language !== 'markdown' && language !== 'latex' && !(language === 'notebook' && input.context.mode && isReadingMode(input.context.mode))) items.push(...tools)
   return { label: MENU_TITLES[language], items }
 }
