@@ -4,7 +4,7 @@ import { constants, promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
-import { continueFromPdbStart, debugSteps, javaAttachArguments } from './debugSteps'
+import { continueFromPdbStart, debugSteps, javaAttachArguments, onJavaDebugStart } from './debugSteps'
 import type { DebuggerName } from '../shared/debugger'
 import { findJdk } from './jdk'
 import { javaSnippet } from '../shared/javaSnippet'
@@ -651,15 +651,15 @@ function spawnStep(
     let warned = false
     let diagnostic = ''
     let missing = false
-    const pending: { stream: 'stdout' | 'stderr'; text: string }[] = []
+    const pending: { stream: 'stdout' | 'stderr'; text: string; fromJdb: boolean }[] = []
     let timer: ReturnType<typeof setTimeout> | null = null
     const flush = (): void => {
       timer = null
       for (const item of pending.splice(0)) {
-        send({ kind: 'output', id, stream: item.stream, text: options.rewrite(item.text) })
+        send({ kind: 'output', id, stream: item.stream, text: options.rewrite(item.text), ...(item.fromJdb && { fromJdb: true }) })
       }
     }
-    const take = (stream: 'stdout' | 'stderr', text: string): void => {
+    const take = (stream: 'stdout' | 'stderr', text: string, fromJdb = false): void => {
       if (!text || settled) return
       if (sent >= OUTPUT_LIMIT) {
         if (!warned) {
@@ -678,8 +678,8 @@ function spawnStep(
         diagnostic = diagnostic.slice(-80)
       }
       const last = pending[pending.length - 1]
-      if (last && last.stream === stream) last.text += part
-      else pending.push({ stream, text: part })
+      if (last && last.stream === stream && last.fromJdb === fromJdb) last.text += part
+      else pending.push({ stream, text: part, fromJdb })
       timer ??= setTimeout(flush, FLUSH_MS)
     }
     const out = new StringDecoder('utf8')
@@ -696,11 +696,11 @@ function spawnStep(
       })
       run.debuggerProcess = control
       control.stdin.on('error', () => undefined)
-      control.stdout.setEncoding('utf8').on('data', (text: string) => take('stdout', text))
-      control.stderr.setEncoding('utf8').on('data', (text: string) => take('stderr', text))
-      control.once('spawn', () => {
-        if (!run.stopped && options.setup) control.stdin.write(options.setup)
+      const isSessionOutput = onJavaDebugStart(() => {
+        if (!run.stopped && !settled && options.setup) control.stdin.write(options.setup)
       })
+      control.stdout.setEncoding('utf8').on('data', (text: string) => take('stdout', text, isSessionOutput(text)))
+      control.stderr.setEncoding('utf8').on('data', (text: string) => take('stderr', text))
       control.once('error', (error) => {
         take('stderr', messages.failedToStart(errorMessage(error)))
         if (!settled) killTree(child)

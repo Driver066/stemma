@@ -661,6 +661,7 @@ function notebookMenu({ t, platform, context }: MenuInput): MenuSpec[] {
           item('docs-lookup', t('java.lookup')),
           item('docs-open', t('docs.java'))
         ] : [
+          item('docs-lookup', t('langMenu.python.docsLookup')),
           item('docs-open', t('langMenu.python.docsOpen')),
           item('lang:open-url:https://docs.python.org/3/library/index.html', t('langMenu.python.docsLibrary')),
           item('lang:open-url:https://numpy.org/doc/stable/reference/index.html', t('langMenu.python.docsNumpy'))
@@ -675,7 +676,8 @@ function notebookMenu({ t, platform, context }: MenuInput): MenuSpec[] {
 export function languageMenu(input: MenuInput): LanguageMenu | null {
   const { language } = input.context
   if (language === null) return null
-  if (language === 'java') return { label: MENU_TITLES.java, items: javaMenu(input) }
+  const tools = [SEPARATOR, item('check-environment', input.t('menu.checkEnvironment'))]
+  if (language === 'java') return { label: MENU_TITLES.java, items: [...javaMenu(input), ...tools] }
   const items =
     language === 'python'
       ? pythonMenu(input)
@@ -686,5 +688,6 @@ export function languageMenu(input: MenuInput): LanguageMenu | null {
           : language === 'notebook'
             ? notebookMenu(input)
             : latexMenu(input)
+  if (language !== 'markdown' && language !== 'latex') items.push(...tools)
   return { label: MENU_TITLES[language], items }
 }

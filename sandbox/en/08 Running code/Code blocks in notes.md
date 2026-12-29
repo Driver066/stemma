@@ -2,7 +2,7 @@ Each block runs on its own. In Python, C and C++, completion can suggest names f
 
 Python, Java, C and C++ code blocks in notes run too: put the cursor in one and press Cmd/Ctrl+Enter, or press the run button on the block.
 
-Run the second Java block. It uses the helper from the first block and prints 42.
+Run the second Java block. It uses the helper from the first block and prints 42. Hover over Run to see which classes qualify. Add a second copy of the helper block above the call. With two definitions the name is ambiguous, so the run fails. Undo the copy.
 
 ```java
 class Twice { static int of(int n) { return 2 * n; } }
@@ -40,7 +40,7 @@ int main() {
 }
 ```
 
-Point at `factorial` in the first block. Move into the card, select part of the signature and copy it. Press Esc to close the card.
+Point at `factorial` in the Python block. Move into the card, select part of the signature and copy it. Press Esc to close the card.
 
 Code blocks are completed as you type too, by the same language servers as code files: library names, and what earlier blocks of the note define. Rest the mouse on a name to see what it is, press F12 to go to its definition, and a name that is not defined is underlined.
 

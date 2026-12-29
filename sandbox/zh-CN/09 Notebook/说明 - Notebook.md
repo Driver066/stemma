@@ -49,6 +49,8 @@
 
 再插入一个代码格，输入 `System.out.println(twice(value));`。把光标放到 `println` 上，用「Jupyter > 文档」查 Java API，看看这个方法能接受哪些参数。
 
+在 Python 笔记本的两个代码格依次写入 `import numpy as np` 和 `np.linspace(0, 1, 5)`。无需运行，直接从「Jupyter > 文档」查找 `linspace`。确认搜索框里是 `numpy.linspace`。
+
 ## C 和 C++ 内核
 
 在「设置 → 运行」查看「C/C++ 内核环境的 Python」下方列出的内核。如果没有找到内核，可以先阅读下面两个示例保存的输出。要自己运行，请按「帮助 → 检查运行环境」中的步骤安装，再选择对应的 Python 并点「刷新」。
@@ -58,6 +60,8 @@
 装好 clangd 后，在一个 C++ 代码格中分两行写 `#include <vector>` 和 `std::vector<int> values;`。在下一格输入 `values.pu`，按 Ctrl+Space 查找 `push_back`。即使还没运行定义变量的单元格，也可以补全名字。
 
 用 [[BinarySearch.ipynb]]（C++20）和 [[Memory.ipynb]]（C11）试试两种语言。文件已经保存了预期输出。第一次运行前先确认内核，重复定义前请重启。
+
+打开 [[BinarySearch.ipynb]]，切换到 Java (JShell)，查看已有输出旁的旧内核标记。切回 C++ 内核后再运行 C++ 代码。切换时不会自动执行单元格。
 
 ## 第一次运行
 

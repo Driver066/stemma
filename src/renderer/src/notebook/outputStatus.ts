@@ -36,7 +36,7 @@ export function savedRuns(cells: readonly NotebookCell[]): Map<string, CellRun> 
   return runs
 }
 
-export type OutputWarning = 'edited' | 'above' | 'order' | 'count'
+export type OutputWarning = 'kernel' | 'edited' | 'above' | 'order' | 'count'
 
 /**
  * Only a change to the cell itself is certain. A change in an earlier cell or
@@ -55,7 +55,8 @@ export function outputWarnings(cells: readonly NotebookCell[], runs: ReadonlyMap
     const edited = run.source !== cell.source
     const count = cell.execution_count
     if (cell.outputs.length) {
-      if (edited) warnings.set(cell.id, 'edited')
+      if (previousKernel(cell)) warnings.set(cell.id, 'kernel')
+      else if (edited) warnings.set(cell.id, 'edited')
       else if (editedAbove) warnings.set(cell.id, 'above')
       else if (run.sequence < latestSequence) warnings.set(cell.id, 'order')
       // Saved execution counts can come from different kernels. Report only what the file shows.
@@ -68,4 +69,23 @@ export function outputWarnings(cells: readonly NotebookCell[], runs: ReadonlyMap
     if (run.sequence === 0 && count !== null) highestSavedCount = Math.max(highestSavedCount, count)
   }
   return warnings
+}
+
+// Preserve the first origin across repeated switches, even after saving.
+// Never put a local Python path, JDK location or command in a shared notebook.
+export function previousKernel(cell: NotebookCell): string | undefined {
+  const value = cell.metadata.stemma_previous_kernel
+  return typeof value === 'string' && value.length > 0 ? value.slice(0, 100) : undefined
+}
+
+export function markPreviousKernel(cells: NotebookCell[], label: string): NotebookCell[] {
+  const safe = label.replace(/[\r\n]/g, ' ').slice(0, 100)
+  return cells.map((cell) => cell.cell_type !== 'code' || !cell.outputs.length || previousKernel(cell)
+    ? cell : { ...cell, metadata: { ...cell.metadata, stemma_previous_kernel: safe } })
+}
+
+export function freshMetadata(cell: NotebookCell): NotebookCell['metadata'] {
+  if (!previousKernel(cell)) return cell.metadata
+  const { stemma_previous_kernel: _old, ...rest } = cell.metadata
+  return rest
 }

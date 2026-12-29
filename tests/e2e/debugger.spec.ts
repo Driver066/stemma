@@ -5,10 +5,17 @@ import { app, editor, installed, page, treeItem, useWorkspace, workspace } from 
 
 useWorkspace()
 
+async function stopDebugger(): Promise<void> {
+  await page.locator('.output-panel').getByRole('button', { name: 'Stop', exact: true }).click()
+  // On Windows the asynchronous PowerShell process-tree query must finish first.
+  await expect(page.locator('.output-status')).toContainText('Stopped', { timeout: 15000 })
+  await expect(page.locator('.output-debug')).toHaveCount(0)
+}
+
 const gdb = installed('gdb')
 for (const example of [
   { file: 'pause.py', source: 'def calc():\n    value = 41\n    print(value + 1)\ncalc()', line: 3, stop: '(Pdb)', local: /'value': 41/, stack: /pause\.py\(\d+\)calc/ },
-  { file: 'Pause.java', source: 'class Pause {\n public static void main(String[] args){\n System.out.println("Input?"); int value = new java.util.Scanner(System.in).nextInt();\n System.out.println(value + 1);\n }\n}', line: 4, stop: 'main[1]', local: /value = 41/, stack: /Pause\.main \(Pause\.java:4\)/ },
+  { file: 'Pause.java', source: 'class Pause {\n public static void main(String[] args){\n System.out.println("Input? values[1]"); int value = new java.util.Scanner(System.in).nextInt();\n System.out.println(value + 1);\n }\n}', line: 4, stop: 'main[1]', local: /value = 41/, stack: /Pause\.main \(Pause\.java:4\)/ },
   { file: 'pause.cpp', source: 'int main() {\n int value = 41;\n value++;\n return value;\n}', line: 3, stop: gdb ? '(gdb)' : 'stop reason = breakpoint', local: /value = 41/, stack: gdb ? /#0\s+main/ : /thread backtrace[\s\S]*frame #0/ }
 ]) {
   test('pauses on the requested line and inspects locals and frames in ' + example.file, async () => {
@@ -24,7 +31,8 @@ for (const example of [
     const output = page.locator('.output-body')
     const controls = page.locator('.output-debug')
     if (example.file.endsWith('.java')) {
-      await expect(output).toContainText('Input?', { timeout: 40000 })
+      await expect(output).toContainText('Input? values[1]', { timeout: 40000 })
+      await expect(controls.getByRole('button', { name: 'Local variables' })).toBeDisabled()
       const input = page.locator('.output-input-row textarea')
       await input.fill('41')
       await input.press('Enter')
@@ -34,8 +42,7 @@ for (const example of [
     await expect(output).toContainText(example.local)
     await controls.getByRole('button', { name: 'Call stack' }).click()
     await expect(output).toContainText(example.stack)
-    await page.locator('.output-panel').getByRole('button', { name: 'Stop', exact: true }).click()
-    await expect(controls).toHaveCount(0)
+    await stopDebugger()
   })
 }
 
@@ -49,6 +56,5 @@ test('stops before Python runs the first executable line after comments', async 
   await expect(fs.stat(marker)).rejects.toThrow()
   await page.locator('.output-debug').getByRole('button', { name: 'Continue' }).click()
   await expect.poll(() => fs.readFile(marker, 'utf8').catch(() => '')).toBe('ran')
-  await page.locator('.output-panel').getByRole('button', { name: 'Stop', exact: true }).click()
-  await expect(page.locator('.output-debug')).toHaveCount(0)
+  await stopDebugger()
 })

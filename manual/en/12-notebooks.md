@@ -74,6 +74,8 @@ When you edit a cell, its old output stays visible. Click **Run Cell** beside th
 
 A queued cell keeps its output and execution number until it starts running. If an earlier cell fails or the kernel cannot start, cells that never run keep their previous results. Empty cells are skipped. Choose **Clear This Cell’s Output** to remove an old result from an empty cell.
 
+Choosing another kernel or Python keeps existing output and marks the previous kernel. No cells run automatically. The notice stays when saved, even if a new kernel fails to start. Run or clear each affected cell to remove its notice.
+
 For example, run `v = 3` in the first cell and `print(v * 2)` in the second. The result is 6. Change the first cell to `v = 5` and run just that cell. The second cell still shows 6 until you run it again to get 10.
 
 Stemma uses edits and execution order to show these notices. It never reruns code automatically. When you reopen the file, Stemma can check the saved execution counts for ordering but cannot tell which edits were left unrun. Before handing in your work, choose **Restart Kernel and Run All** in the Jupyter menu to check your results from a fresh kernel.
@@ -114,7 +116,7 @@ With a notebook in front, the menu bar has a **Jupyter** menu (clicking "Jupyter
 - **Clear This Cell's Output** and **Clear All Outputs**.
 - **Export Script (.py or .jsh)** for Python writes a `.py` of the same name beside the notebook, each cell starting with `# %%` (as VS Code, PyCharm and Spyder read cells), Markdown cells as comments, and lines that only IPython understands, such as `%matplotlib` and `!pip`, commented out. Exporting again replaces the file it wrote before; a file of that name that it did not write is left alone.
 - For C and C++, **Export Source with Cell Markers** writes `.notebook.c` or `.notebook.cpp` beside the notebook. It preserves cell order, adds `// %%` markers and comments out prose. Add a main function or move declarations as needed before running. Rename the previous export to keep your edits before exporting again.
-- **Documentation** follows the selected kernel. Look up a Java name in the Java API, open the C or C++ reference, or browse Python's standard library, NumPy and the Jupyter notebook guide.
+- **Documentation** follows the selected kernel. Look up a Java name in the Java API, open the C or C++ reference, or browse Python's standard library, NumPy and the Jupyter notebook guide. In a Python code cell, place the cursor on a name and look it up from **Jupyter > Documentation**. Imports in this cell and earlier code cells can expand aliases, such as `np.linspace` to `numpy.linspace`. No cell needs to run.
 
 ## Chinese in plots
 
