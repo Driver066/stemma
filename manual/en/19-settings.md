@@ -2,6 +2,8 @@
 
 Cmd/Ctrl+, (or the gear at the right of the title bar) opens the settings in a tab; while no folder is open, they take the place of the welcome page, with ← Back to return. Changes take effect at once and are saved on their own.
 
+Switch to a note and back to the Settings tab to pick up where you left off on the page.
+
 | Section | Has |
 | --- | --- |
 | General | The interface language; saving: Save automatically (off at first), what pressing Save also does (spaces between Chinese and English, formatting code), file history and the kinds of file it keeps; files and links: updating links when a file moves, link previews, the templates folder, what search leaves out; the to-do list's [quick-capture key](25-tasks.md#quick-capture); the [environment](01-getting-started.md#checking-what-is-installed) check, with how to install what is missing |
