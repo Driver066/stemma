@@ -1232,6 +1232,9 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
 
   /** Local navigation and writes are confined to the authored Markdown body. */
   const onClick = (event: MouseEvent<HTMLDivElement>): void => {
+    // A previous Markdown editor can be much taller than its preview. Retire it
+    // in the same click that reads the target and caret, never between down and up.
+    if (editing !== selected) setEditing(null)
     const target = event.target as Element
     const body = target.closest('.nb-body > .nb-markdown')
     const link = target.closest<HTMLAnchorElement>('a[href]')
@@ -1500,7 +1503,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                   data-run={state}
                   tabIndex={-1}
                   onMouseDown={(event) => {
-                    selectCell(cell.id)
+                    setSelected(cell.id)
                     if ((event.target as Element).closest('.nb-gutter') && !(event.target as Element).closest('button')) {
                       event.preventDefault()
                       focusCell(cell.id, false)
@@ -1533,7 +1536,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                   onFocus={(event) => {
                     if (event.target === event.currentTarget || (event.target as Element).closest('.nb-markdown')) {
                       setSelected(cell.id)
-                      setEditing(null)
+                      // Pointer focus precedes click. Keyboard and programmatic focus stand alone.
+                      if (!event.currentTarget.matches(':active')) setEditing(null)
                     }
                   }}
                 >

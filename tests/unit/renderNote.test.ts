@@ -46,6 +46,14 @@ describe('rendering a note for print', () => {
     expect(html).toBe('<p>first<br>\nsecond</p>\n')
   })
 
+  it('distinguishes a tight heading from a blank line only in notebook cells', () => {
+    const source = '## First\nTight\n\n## Second\n\nSpaced'
+    const cell = renderNote(source, { ...context, interactiveCell: true })
+    expect(cell).toContain('<p data-source-line="2" data-adjacent="">Tight</p>')
+    expect(cell).toContain('<p data-source-line="6">Spaced</p>')
+    expect(render(source)).not.toContain('data-adjacent')
+  })
+
   it('shows wiki links as text and embedded pictures as pictures', () => {
     const html = render('See [[Newton#Laws|the laws]] and [[Newton#Laws]].\n\n![[graph.png|120]] ![graph|60](../attachments/graph.png)')
     expect(html).toContain('<span class="internal-link">the laws</span>')

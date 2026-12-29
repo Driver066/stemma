@@ -4955,10 +4955,10 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 }
 
 .nb-body > .nb-markdown > :is(p, h1, h2, h3, h4, h5, h6) {
-  margin-block: calc(1.7 * var(--editor-font-size));
+  margin-block: calc(1.7 * var(--editor-font-size)) 0;
 }
 
-.nb-body > .nb-markdown > :first-child { margin-top: 0; }
+.nb-body > .nb-markdown > :is(:first-child, [data-adjacent]) { margin-top: 0; }
 .nb-body > .nb-markdown > :last-child { margin-bottom: 0; }
 .nb-body > .nb-markdown > h1 { font-size: 1.6em; line-height: 1.35; }
 .nb-body > .nb-markdown > h2 { font-size: 1.35em; line-height: 1.38; }

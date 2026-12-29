@@ -88,6 +88,26 @@ test('Live Preview edits in place and releases the previous cell when switching 
   await expect(panel()).toHaveAttribute('data-kernel', 'off')
 })
 
+test('a shrinking Markdown preview cannot move the next click off a task or heading', async () => {
+  await open()
+  const first = cell('first')
+  await first.locator('.nb-markdown p').click()
+  await expect(content('first')).toBeFocused()
+  await page.keyboard.press(`${modifier}+a`)
+  await page.keyboard.insertText('## Tight\nNo blank line\n\n%%\nHidden\nnotes\n%%')
+  const task = cell('second').getByRole('checkbox')
+  await task.click()
+  await expect(task).toBeChecked()
+  await expect(first.locator('.nb-markdown p')).toHaveCSS('margin-top', '0px')
+  await expect(first.locator('.nb-markdown')).not.toContainText('Hidden')
+  await first.locator('.nb-markdown p').click()
+  await expect(content('first')).toContainText('Hidden')
+  await cell('second').locator('.nb-markdown h2').click()
+  await expect(content('second')).toBeFocused()
+  await expect(content('second')).toContainText('## Results')
+  await expect(panel()).toHaveAttribute('data-kernel', 'off')
+})
+
 test('single-click edits Markdown and all cells follow the view without losing history or changing the kernel', async () => {
   await open()
   await expect(panel()).toHaveAttribute('data-mode', 'live')
