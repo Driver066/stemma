@@ -23,7 +23,7 @@ What Stemma does for each subject is in [math](math.md), [physics](physics.md), 
 ## Reading and collecting sources
 
 - Open a PDF beside a note. Search, follow a link, edit bookmarks or invert the page colors for reading at night. The pen and highlighter save marks in the PDF, so other readers can show them too.
-- Click **Read math** in the PDF toolbar and draw a box around one formula or paragraph. **Math only** returns LaTeX. **Text and math** returns Markdown. Review line order and formula boundaries before inserting. The [local recognizer](../../manual/en/03-math.md#recognizing-math-in-pictures) also accepts screenshots, images and the clipboard. Install a model first.
+- Click **Read selection** in the PDF toolbar and draw a box around one formula or paragraph. **Math only** returns LaTeX. **Text and math** returns Markdown. **Text only** reads printed words with RapidOCR. Review line order and formula boundaries before inserting. The [local recognizer](../../manual/en/03-math.md#recognizing-text-and-math-in-pictures) also accepts screenshots, images and the clipboard. Install a model first.
 - In the built-in browser, click the scissors to [clip the article](../../manual/en/17-browser.md#clipping-pages), or select the part you need and right-click. The note keeps the source URL, available author and publication details, downloaded images and recognizable math as LaTeX. Try the examples in sandbox folder **28 Formula recognition and clipping**.
 
 ## Writing

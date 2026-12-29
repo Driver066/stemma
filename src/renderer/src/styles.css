@@ -12250,7 +12250,12 @@ mark.links-match {
   background-image: linear-gradient(var(--danger), var(--danger));
 }
 
-/* ---- A box drawn round math on a PDF page ------------------------------- */
+/* ---- Reading text and math from the PDF page --------------------------- */
+
+.pdf-ocr-tools {
+  display: inline-flex;
+  align-items: center;
+}
 
 .pdf-region-picker {
   position: absolute;
