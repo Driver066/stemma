@@ -33,6 +33,7 @@ export interface MenuContext {
   language: MenuLanguage | null
   /** The editing mode of a note in front. */
   mode: EditingMode | null
+  jshellScript?: boolean
   javaNotebook?: boolean
   nativeNotebook?: 'cpp' | 'c'
 }
@@ -325,14 +326,16 @@ function pythonMenu({ t, locale, settings, pythons, platform }: MenuInput): Menu
   ]
 }
 
-function javaMenu({ t, locale, platform }: MenuInput): MenuSpec[] {
+function javaMenu({ t, locale, platform, context: { jshellScript } }: MenuInput): MenuSpec[] {
   const labels = runLabels('java')
   return [
-    shownItem('run', t(labels.run), 'run', platform),
-    item('lang:run-terminal', t('langMenu.cpp.runInTerminal')),
+    shownItem('run', t(jshellScript ? 'java.script' : labels.run), 'run', platform),
+    item('lang:run-terminal', t(jshellScript ? 'langMenu.runInTerminal' : 'langMenu.cpp.runInTerminal')),
     item('lang:run-command', t('langMenu.runWithCommand')),
-    editorItem('lang:debug-line', t('debug.line'), 'debug-line', platform),
-    shownItem('check', t(labels.check), 'check', platform),
+    ...jshellScript ? [] : [
+      editorItem('lang:debug-line', t('debug.line'), 'debug-line', platform),
+      shownItem('check', t(labels.check), 'check', platform),
+    ],
     shownItem('stop-run', t('langMenu.stop'), 'stop-run', platform),
     SEPARATOR,
     item('lang:jshell', t('java.shell')),
@@ -340,7 +343,7 @@ function javaMenu({ t, locale, platform }: MenuInput): MenuSpec[] {
     SEPARATOR,
     item('lang:java-jdk', t('java.choose')),
     item('settings', t('java.classpath')),
-    shownItem('format-code', t('java.format'), 'format-code', platform),
+    ...jshellScript ? [] : [shownItem('format-code', t('java.format'), 'format-code', platform)],
     SEPARATOR,
     editorItem('lang:toggle-comment', t('langMenu.toggleComment'), 'toggle-comment', platform),
     { kind: 'submenu', label: t('langMenu.insertCode'), items: inserts(JAVA_TEMPLATES, locale) },

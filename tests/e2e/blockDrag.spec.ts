@@ -78,14 +78,15 @@ test('keeps the handle inside the editor when a callout title scrolls behind the
   const title = panel().locator('.cm-callout-title')
   await expect(title).toBeVisible()
   await page.evaluate(async () => { await document.fonts.ready })
-  const viewport = (await scroller.boundingBox())!
-  const header = (await title.boundingBox())!
-  // A scroll hides the handle. Hover only after the scroll and the heading path's
-  // next layout have finished, so the last scroll cannot cancel the hover.
-  await scroller.evaluate((el, dy) => new Promise<void>((resolve) => {
-    el.addEventListener('scrollend', () => requestAnimationFrame(() => resolve()), { once: true })
-    el.scrollTop += dy
-  }), header.y + header.height - viewport.y + 2)
+  // On macOS the window can resize between two boundingBox calls. Read
+  // both rectangles in the same frame and correct any layout shift before
+  // the hover. Scroll events hide the handle, so wait for layout to settle.
+  await expect.poll(() => scroller.evaluate(async (el) => {
+    const gap = () => el.querySelector('.cm-callout-title')!.getBoundingClientRect().bottom - el.getBoundingClientRect().top
+    el.scrollTop += gap() + 2
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    return Math.abs(gap() + 2)
+  })).toBeLessThan(1.5)
   await expect(title).not.toBeInViewport()
   const headingPath = panel().locator('.cm-heading-path')
   await expect(headingPath).toBeVisible()

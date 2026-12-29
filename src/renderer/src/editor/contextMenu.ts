@@ -57,6 +57,7 @@ import { wordAt } from './dictionary'
  */
 
 export interface EditorMenuTarget {
+  script?: boolean
   view: EditorView
   kind: FileKind
   /** The editor's tab, whose editing mode the menu can switch; null for the scratchpad's Markdown draft. */
@@ -492,6 +493,7 @@ export function showCellMenu(view: EditorView | undefined, kind: CellType, index
 function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   const { view, kind } = target
   const { state } = view
+  const script = target.script
   const language = kind === 'python' ? 'python' : 'cpp'
   if (!('script' in target && target.script)) menu.item(t('code.references'), () => void findReferences(view), { accelerator: 'Shift+F12' })
   const name = docsNameAt(state, kind === 'java' ? 'java' : language)
@@ -513,8 +515,8 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
     docItem(menu, view)
     menu.item(t(state.selection.main.empty ? 'editorMenu.runLine' : 'editorMenu.runSelection'), command('lang:run-selection'))
   }
-  menu.item(t('editorMenu.runFile'), command('run'), { accelerator: keys('run') })
-  menu.item(t(kind === 'java' ? 'java.check' : kind === 'python' ? 'langMenu.python.check' : 'langMenu.cpp.check'), command('check'), { accelerator: keys('check') })
+  menu.item(t(script ? 'java.script' : 'editorMenu.runFile'), command('run'), { accelerator: keys('run') })
+  if (!script) menu.item(t(kind === 'java' ? 'java.check' : kind === 'python' ? 'langMenu.python.check' : 'langMenu.cpp.check'), command('check'), { accelerator: keys('check') })
   menu.item(t('langMenu.runInTerminal'), command('lang:run-terminal'))
   menu.item(t('langMenu.runWithCommand'), command('lang:run-command'))
   if (target.tabId && !('script' in target && target.script)) {
@@ -522,7 +524,7 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   }
   menu.separator()
   menu.item(t('langMenu.toggleComment'), command('lang:toggle-comment'), { accelerator: keys('toggle-comment') })
-  menu.item(t(kind === 'java' ? 'java.format' : kind === 'python' ? 'langMenu.format.python' : 'langMenu.format.cpp'), command('format-code'), { accelerator: keys('format-code') })
+  if (!script) menu.item(t(kind === 'java' ? 'java.format' : kind === 'python' ? 'langMenu.format.python' : 'langMenu.format.cpp'), command('format-code'), { accelerator: keys('format-code') })
   if (kind === 'cpp') menu.item(t('langMenu.cpp.switchHeader'), command('lang:switch-header'))
   menu.separator()
   clipboard(menu, view)

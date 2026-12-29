@@ -115,7 +115,10 @@
 > [!exercise] 在 Java 单元格间复用方法 %%did lang:nb:run-all in Steps.ipynb%% %%optional%%
 > 打开 [[Steps.ipynb]]，确认内核为 Java (JShell)。用 Jupyter 菜单运行全部单元格，最后一格应得到 42。
 > > [!tip]- 内核记得哪些定义？
-> > 另加一格运行 `System.out.println(twice(value));`。把光标放在 `println` 上，用「Jupyter > 文档」查参数类型。重启内核后只运行刚加的格子，看看哪些名字需要重新定义。
+> > 把最后一格改成 `System.out.println(twice(value));` 并运行。把光标放在 `println` 上，用「Jupyter > 文档」查参数类型。重启内核后只运行最后一格，哪些名字需要重新定义？
+>
+> > [!tip]- 导出的脚本也能输出 42 吗？
+> > 保留上面的打印语句，选「Jupyter > 导出脚本」。打开 `Steps.jsh`，按 F5。每次都会打开新的 JShell 会话，从头执行脚本。找一找输出的 42。
 
 ## 选做 · 用 C++20 和 C11 内核做实验
 

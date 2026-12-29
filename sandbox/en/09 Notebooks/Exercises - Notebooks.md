@@ -115,7 +115,10 @@ Select JDK 17 or later in Settings > Run.
 > [!exercise] Reuse a method across Java cells %%did lang:nb:run-all in Steps.ipynb%% %%optional%%
 > Open [[Steps.ipynb]] with Java (JShell). Choose **Jupyter > Run All Cells**. Check that the last cell returns 42.
 > > [!tip]- What does the kernel remember?
-> > In a new cell, run `System.out.println(twice(value));`. Look up `println` under Jupyter > Documentation to see which types it accepts. Restart the kernel and run only the new cell. Which names need defining again?
+> > Change the last cell to `System.out.println(twice(value));` and run it. Look up `println` under Jupyter > Documentation to see which types it accepts. Restart the kernel and run just the last cell. Which names need defining again?
+>
+> > [!tip]- Can the exported script print 42 too?
+> > Keep the print statement above and choose **Jupyter > Export Script**. Open `Steps.jsh` and press F5. Each run starts at the top in a fresh JShell session. Look for 42 in the output.
 
 ## Optional · Experiment with C++20 and C11 kernels
 

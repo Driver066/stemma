@@ -1,3 +1,4 @@
+import { isJShellScript } from '../../shared/run'
 import { setProfileRoot } from './run/cppProfiles'
 import { alerts, resetNotifications } from './notifications'
 import { mathFeedback } from './formulas/feedback'
@@ -231,10 +232,11 @@ function useLanguageMenu(path: string | null, tabId: string | null): void {
   const language = menuLanguageOf(path)
   const notebook = useSyncExternalStore(subscribeDetails, () => language === 'notebook' ? activeNotebookLanguage(path) : null)
   const javaNotebook = notebook === 'java'
+  const jshellScript = !!path && isJShellScript(path)
   const nativeNotebook = notebook === 'c' || notebook === 'cpp' ? notebook : undefined
   useEffect(() => {
-    window.stemma.menu.setContext({ language, mode: language === 'markdown' ? mode : null, javaNotebook, nativeNotebook })
-  }, [language, mode, javaNotebook, nativeNotebook])
+    window.stemma.menu.setContext({ language, mode: language === 'markdown' ? mode : null, javaNotebook, jshellScript, nativeNotebook })
+  }, [language, mode, javaNotebook, jshellScript, nativeNotebook])
 }
 
 /**
