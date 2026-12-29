@@ -82,11 +82,11 @@ Stemma uses edits and execution order to show these notices. It never reruns cod
 
 ## Focus mode
 
-Choose View > Focus Mode or press Cmd+Opt+F (Ctrl+Alt+F on Windows and Linux). Click Focus in the status bar or press Cmd+Opt+Shift+F to switch units.
+Choose View > Focus Mode or press Cmd+Opt+F (Ctrl+Alt+F on Windows and Linux). Click Focus in the status bar or press Cmd+Opt+Shift+F to switch units. Right-click Focus to choose one directly. Hold the button to see all cells and outputs at full brightness in this pane. Release it to restore the previous view.
 
 - **Block** (the default) keeps the selected cell and its output bright. Press Esc for command mode and use ↑ and ↓ to change cells.
 - **Section** starts at the current Markdown heading, includes its subsections and stops before the next heading of the same or higher level. Cells before the first heading form a section of their own. If there are no headings, only the selected cell stays bright.
-- **Line** highlights the cursor line while you edit code, Markdown or raw text. The output stays bright. In command mode the whole selected cell stays bright.
+- **Line** highlights the cursor line and all selected lines while you edit code, Markdown or raw text. The output stays bright. In command mode the whole selected cell stays bright.
 
 With [typewriter scrolling](02-editing.md#focus-mode) on, typing scrolls the notebook to keep the cursor line near the middle of the pane. Clicking leaves the text in place. Changing the focus unit works without a kernel and leaves the file unchanged.
 

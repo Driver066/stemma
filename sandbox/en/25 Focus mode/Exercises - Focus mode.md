@@ -12,7 +12,16 @@ Cmd/Ctrl-click [[Focus practice]], then right-click the new tab and choose Split
 > Press Cmd+Opt+Shift+F until the status bar says “Focus: Section”. The current heading and all its subsections stay bright.
 
 > [!exercise] Focus on a line, from the menu %%setting focusUnit = "line"%%
-> Choose View > Focus On > Line. Return to the first paragraph and move down one line. If you stop here, restore your original settings now.
+> Right-click Focus in the status bar and choose Line. In the first paragraph of [[Focus practice]], move down one line, then select both lines. Which lines stay bright? If you stop here, restore your original settings now.
+> > [!tip]- Prefer the keyboard?
+> > Press Shift+F10 on the Focus button or use View > Focus On > Line.
+
+## Optional · See the whole note briefly
+
+> [!exercise] See the whole text briefly %%event focus:peek%% %%optional%%
+> Keep both lines selected. Hold Focus in the status bar until the equation and the other paragraphs in this pane light up. Let go. Did the selection and focus unit stay the same?
+> > [!tip]- Try it with the keyboard
+> > Hold Space with the button focused. Release it, click in the text to clear the selection, then click Focus once to switch from Line back to Block.
 
 ## Optional · Typewriter scrolling and other files
 
