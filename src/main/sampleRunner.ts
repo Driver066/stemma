@@ -15,6 +15,7 @@ import { checkSample, prepareSample, SampleLimitError } from './sampleFiles'
 interface SampleContext {
   /** The source file, already resolved inside the workspace. */
   file: string
+  extraSources?: string[]
   chooseMain?(entries: string[]): Promise<string | null>
   settings: Settings
   signal: AbortSignal
@@ -237,6 +238,7 @@ export async function runSamples(request: SampleRequest, context: SampleContext)
       tool: tool.path,
       file,
       shownName: source,
+      extraSources: context.extraSources,
       binary: path.join(build, isWindows ? 'program.exe' : 'program'),
       cppFlags: settings.cppFlags,
       cFlags: settings.cFlags,

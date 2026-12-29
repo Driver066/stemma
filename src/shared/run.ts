@@ -24,6 +24,7 @@ export type RunSource =
   | { kind: 'draft'; code: string }
 
 export interface RunRequest {
+  cppProfile?: import('./cppProfiles').CppProfile
   javaRoot?: string
   language: RunLanguage
   action: RunAction
@@ -181,6 +182,7 @@ export function runSteps(options: {
   /** Whether C programs link the math library with `-lm`; yes unless the compiler has none. */
   mathLibrary?: boolean
   /** A folder where the compiler also looks for `#include "..."` files. */
+  extraSources?: string[]
   includeDir?: string
 }): Step[] {
   const { language, action, tool, file, binary } = options
@@ -198,6 +200,7 @@ export function runSteps(options: {
   // Named as C where its name says otherwise, as `.C` does to compilers. Only
   // where needed: clang warns that the language given goes unused otherwise.
   const source = language === 'c' && !/\.c$/.test(file) ? ['-x', 'c', file] : [file]
+  if (language === 'cpp' && options.extraSources) source.push(...options.extraSources)
   return action === 'run'
     ? [
         { command: tool, args: [...flags, ...source, '-o', binary, ...libraries] },

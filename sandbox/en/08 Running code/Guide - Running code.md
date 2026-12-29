@@ -22,6 +22,8 @@ Which Python and which C and C++ compilers are used is chosen under Settings > R
 - Run `stats.cpp` and send `3 1 2 3` while it compiles. Run it again and try `0` to see how it handles an empty sample.
 - F6 checks C and C++ syntax. If F5 reports a missing definition at link time, choose Run with Command… in the language menu and add the other source files after the current file name.
 
+Open [[Score.cpp]]. Create two build profiles, **Double** with [[double.cpp]] and **Plus** with [[plus.cpp]]. Keep only one implementation in each. Use F5 and Samples for each profile. Expect 42 and a pass, then 22 and a mismatch. Switch back and check the profile name on the result.
+
 ## Java coursework
 
 Try [[Main.java]] and [[Stats.java]]. Select your course JDK in Settings > Run. Press F5 in Main.java and enter 21. Switch to Stats.java and press F6 to compile the helper on its own.
