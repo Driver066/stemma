@@ -93,6 +93,48 @@ test('opens the page of a result', async () => {
   await expect(page.locator('.settings-page-title')).toHaveText('LaTeX')
 })
 
+test('reflows settings in the width left by the file sidebar', async () => {
+  await openSettings()
+  const panel = page.locator('.settings')
+  const picker = panel.locator('.settings-category-picker')
+  const nav = panel.getByRole('tablist')
+  const content = panel.locator('.settings-scroll')
+  const resize = async (width: number) => {
+    await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setContentSize(w, 620), width)
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width)
+  }
+
+  await resize(820)
+  await expect(nav).toBeHidden()
+  await picker.selectOption('appearance')
+  await expect(panel.getByRole('heading', { name: 'Appearance' })).toBeVisible()
+  for (const language of ['en', 'zh-CN'] as const) {
+    await page.evaluate((language) => window.stemma.settings.update({ language }), language)
+    const font = page.getByRole('combobox', { name: language === 'en' ? 'Chinese text' : '中文正文' })
+    await expect(font).toBeVisible()
+    for (const width of [720, 820, 960]) {
+      await resize(width)
+      await font.evaluate((select) => select.scrollIntoView({ block: 'center' }))
+      await expect.poll(() => content.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0)
+      const label = panel.locator('.settings-row', { has: font }).locator('.settings-label')
+      expect((await label.boundingBox())!.width).toBeGreaterThan(140)
+      await expect(font).toBeInViewport()
+      const rect = (await font.boundingBox())!
+      const pane = (await content.boundingBox())!
+      expect(rect.x).toBeGreaterThanOrEqual(pane.x)
+      expect(rect.x + rect.width).toBeLessThanOrEqual(pane.x + pane.width)
+    }
+  }
+  await resize(1280)
+  await expect(picker).toBeHidden()
+  await expect(nav.getByRole('tab', { selected: true })).toHaveText('外观')
+  await resize(720)
+  await panel.getByRole('searchbox').fill('中文正文')
+  await expect(picker).toHaveValue('')
+  await picker.selectOption('appearance')
+  await expect(panel.getByRole('searchbox')).toHaveValue('')
+})
+
 test('finds Chinese settings by pinyin', async () => {
   await page.evaluate(() => window.stemma.settings.update({ language: 'zh-CN' }))
   await openSettings()

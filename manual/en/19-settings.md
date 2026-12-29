@@ -16,6 +16,8 @@ Switch to a note and back to the Settings tab to pick up where you left off on t
 | Browser | Search engine, home page, opening web links in Stemma, clearing browsing data, the ad blocker, extensions; [clipping](17-browser.md#clipping-pages): the folder for clipped pages, saving pictures with the note |
 | Keyboard shortcuts | A list of the keys |
 
+When the Settings pane is narrow, use the category menu beside the search box. Wider controls move below their descriptions. Widen the pane to see the category list again.
+
 ## Color themes, note colors and fonts
 
 With a folder open, click the palette (**Switch theme**) to the left of the gear in the title bar to try colors on the note in front of you.
