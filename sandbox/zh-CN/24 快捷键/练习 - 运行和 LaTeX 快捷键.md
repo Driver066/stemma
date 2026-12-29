@@ -15,7 +15,10 @@
 
 > [!exercise] 在两个函数里暂停 %%key toggle-breakpoint in keys_demo.py%% %%optional%%
 > 有断点时，F9 按断点暂停。打开 [[keys_demo.py]]，在 `area` 和 `perimeter` 的 `return` 行各按一次 Shift+F9，看看行号旁的圆点。
-> 按 F9，第一次暂停时查看变量，再点「继续」。第二次停在 `perimeter` 里了吗？停止调试，从 Python 菜单清除此文件的断点。
+> 按 F9，第一次暂停时查看变量，再点「继续」。第二次停在 `perimeter` 里了吗？停止调试。
+> > [!tip]- 关掉文件后，断点还在吗？
+> > 关掉再打开 `keys_demo.py`，看看两个红点还在不在。从 Python 菜单清除此文件的断点，再打开一次，确认红点消失了。
+> > 断点按工作区和文件保存。在自己的文件夹里，重启 Stemma 后也能看到保存的断点。沙盒是临时文件夹，在这里重开文件就好。
 
 > [!exercise] 停止 %%key stop-run%% %%optional%%
 > 按 Shift+F5 停止正在运行的程序（没在运行时按了也没关系）。

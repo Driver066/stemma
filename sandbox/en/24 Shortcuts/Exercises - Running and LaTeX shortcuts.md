@@ -15,7 +15,10 @@ Use the file named in each question. Shortcuts count even without Python or LaTe
 
 > [!exercise] Stop at two functions %%key toggle-breakpoint in keys_demo.py%% %%optional%%
 > When breakpoints are set, F9 uses them. In [[keys_demo.py]], press Shift+F9 on the `return` lines in `area` and `perimeter`. Look for a dot beside each line number.
-> Press F9, inspect the variables at the first pause, then choose **Continue**. Did the second pause land in `perimeter`? Stop debugging and clear the breakpoints for this file from the Python menu.
+> Press F9, inspect the variables at the first pause, then choose **Continue**. Did the second pause land in `perimeter`? Stop debugging.
+> > [!tip]- Do the marks survive closing the file?
+> > Close and reopen `keys_demo.py`. Look for both dots. Clear the breakpoints for this file from the Python menu, then reopen it to check that both are gone.
+> > Stemma remembers breakpoints by workspace and file. In your own folder they survive restarting Stemma. The sandbox is temporary, so just reopen the file here.
 
 > [!exercise] Stop %%key stop-run%% %%optional%%
 > Press Shift+F5 to stop a running program (pressing it when nothing runs is fine too).
