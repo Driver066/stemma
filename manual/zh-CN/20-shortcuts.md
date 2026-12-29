@@ -70,7 +70,8 @@ Windows 和 Linux 上把 Cmd 换成 Ctrl，Opt 换成 Alt；它们用别的键�
 | --- | --- |
 | Cmd+Enter 或 F5 | 运行当前文件或代码块 |
 | Cmd+Shift+Enter 或 F6 | 只检查，不运行 |
-| F9 | 调试至光标行 |
+| Shift+F9 | 切换当前行的断点 |
+| F9 | 按断点或光标行调试 |
 | Shift+F5 | 停止 |
 | Cmd+J | 显示或隐藏输出面板 |
 | Ctrl+\` | 显示或隐藏终端 |

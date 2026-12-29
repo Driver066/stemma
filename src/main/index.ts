@@ -1,3 +1,4 @@
+import { breakpointLines } from '../shared/debugger'
 import { parseProfile } from '../shared/cppProfiles'
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, protocol, screen, shell, webContents } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
@@ -1788,15 +1789,14 @@ function parseRunRequest(value: unknown): RunRequest {
   const action = input.action === 'check' ? 'check' : input.action === 'run' ? 'run' : null
   if (!language || !action) throw new TypeError('Unknown language or action')
   if (source.kind === 'file') {
-    const breakpoint = source.breakpoint
-    if (breakpoint !== undefined && (action !== 'run' || typeof breakpoint !== 'number' ||
-        !Number.isSafeInteger(breakpoint) || breakpoint < 1 || breakpoint > 2147483647 || /\.jsh$/i.test(asString(source.path)))) {
-      throw new TypeError('Invalid source breakpoint')
+    const breakpoints = source.breakpoints === undefined ? undefined : breakpointLines(source.breakpoints)
+    if (breakpoints === null || (breakpoints && (action !== 'run' || /\.jsh$/i.test(asString(source.path))))) {
+      throw new TypeError('Invalid source breakpoints')
     }
     const javaRoot = language === 'java' && typeof input.javaRoot === 'string' ? input.javaRoot : undefined
     const path = asString(source.path)
     const cppProfile = language === 'cpp' ? parseProfile(path, input.cppProfile) : undefined
-    return { language, action, source: { kind: 'file', path, breakpoint }, javaRoot, cppProfile }
+    return { language, action, source: { kind: 'file', path, breakpoints }, javaRoot, cppProfile }
   }
   if (source.kind === 'block' && typeof source.line === 'number') {
     return {

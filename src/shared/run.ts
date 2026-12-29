@@ -14,7 +14,7 @@ export type RunAction = 'run' | 'check'
 
 export type RunSource =
   /** A file of the workspace, run from the folder it is in. */
-  | { kind: 'file'; path: string; breakpoint?: number }
+  | { kind: 'file'; path: string; breakpoints?: number[] }
   /**
    * A code block of a note, run from the note's folder. `line` is the line
    * of the note, counted from 1, that holds the block's first line of code.

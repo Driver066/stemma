@@ -1,5 +1,5 @@
 import path from 'node:path'
-import type { DebuggerName } from '../shared/debugger'
+import { breakpointLines, type DebuggerName } from '../shared/debugger'
 import type { RunLanguage, Step } from '../shared/run'
 
 interface DebugPlan {
@@ -10,14 +10,15 @@ interface DebugPlan {
 }
 
 /** Reuse the ordinary run's build, classpath, flags and working directory. No shell involved. */
-export function debugSteps(language: RunLanguage, line: number, steps: Step[], file: string, native?: { name: 'gdb' | 'lldb'; path: string }): DebugPlan | null {
-  if (!Number.isSafeInteger(line) || line < 1 || line > 2147483647 || /[\r\n]/.test(file)) return null
+export function debugSteps(language: RunLanguage, targets: readonly number[], steps: Step[], file: string, native?: { name: 'gdb' | 'lldb'; path: string }): DebugPlan | null {
+  const lines = breakpointLines(targets)
+  if (!lines || /[\r\n]/.test(file)) return null
   const run = steps.at(-1)
   if (!run) return null
   if (language === 'python') {
     // At startup pdb is already stopped on the first executable line.
     // The runner looks at that location before deciding whether to continue.
-    const setup = ['-c', 'break ' + line]
+    const setup = lines.flatMap(line => ['-c', 'break ' + line])
     return { tool: 'pdb', steps: [{ command: run.command, args: ['-u', '-m', 'pdb', ...setup, './' + file] }] }
   }
   const compile = steps[0]
@@ -29,7 +30,7 @@ export function debugSteps(language: RunLanguage, line: number, steps: Step[], f
     const command = path.join(path.dirname(run.command), process.platform === 'win32' ? 'jdb.exe' : 'jdb')
     const source = compile.args.indexOf('-sourcepath')
     return {
-      tool: 'jdb', setup: `stop at ${main}:${line}\ncont\n`,
+      tool: 'jdb', setup: lines.map(line => `stop at ${main}:${line}\n`).join('') + 'cont\n',
       // Keep System.in on the normal program pipe. The debugger connects
       // separately to a loopback-only port chosen by the JVM.
       attach: { command, args: source < 0 ? [] : ['-sourcepath', compile.args[source + 1]] },
@@ -43,17 +44,17 @@ export function debugSteps(language: RunLanguage, line: number, steps: Step[], f
   const quoted = '"' + file.replace(/["\\]/g, '\\$&') + '"'
   const args = native.name === 'gdb'
     ? ['--quiet', '--nx', '-iex', 'set auto-load off', '-ex', 'set disable-randomization off', '-ex', 'set pagination off', '-ex', 'set confirm off',
-       '-ex', `break -source ${quoted} -line ${line}`, '-ex', 'run', '--args', run.command]
-    : ['--no-lldbinit', '-o', 'settings set target.disable-aslr false', '-o', `breakpoint set --file ${quoted} --line ${line}`, '-o', 'run', '--', run.command]
+       ...lines.flatMap(line => ['-ex', `break -source ${quoted} -line ${line}`]), '-ex', 'run', '--args', run.command]
+    : ['--no-lldbinit', '-o', 'settings set target.disable-aslr false', ...lines.flatMap(line => ['-o', `breakpoint set --file ${quoted} --line ${line}`]), '-o', 'run', '--', run.command]
   return {
     tool: native.name,
     steps: [{ ...compile, args: [...compile.args, '-g', '-O0'] }, { command: native.path, args }]
   }
 }
 
-export function continueFromPdbStart(output: string, target: number): boolean {
+export function continueFromPdbStart(output: string, targets: readonly number[]): boolean {
   const stop = /^> .*\((\d+)\)(?:<module>|[^\n(]+)\(/m.exec(output)
-  return !!stop && Number(stop[1]) < target && /^Breakpoint \d+ at /m.test(output)
+  return !!stop && !targets.includes(Number(stop[1])) && targets.some(line => line > Number(stop[1])) && /^Breakpoint \d+ at /m.test(output)
 }
 
 // On Windows "-attach" defaults to shared memory. The debuggee always

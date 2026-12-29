@@ -1,3 +1,5 @@
+import { breakpointGutter, toggleBreakpoint } from '../editor/breakpointGutter'
+import { debuggable } from '../run/breakpoints'
 import { noteEndpiece } from '../illustrations/illustrationMotion'
 import { SaveConflict, SaveIssue } from './SaveIssue'
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
@@ -99,7 +101,7 @@ import { cellTheme, editorTheme, markdownTheme } from '../editor/theme'
 import { describeError } from '../errors'
 import { movePath, notices } from '../fileOps'
 import { retranslate, t, translate, useLocale } from '../i18n'
-import { startRun } from '../run/runs'
+import { debugSource, startRun } from '../run/runs'
 import { recordCommand } from '../exercises/facts'
 import { getSettings, useSettings } from '../settings'
 
@@ -338,6 +340,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
 
   // The kind-specific extensions live in a compartment so that they can be
   // replaced without rebuilding the editor.
+  const breakpointCompartment = useRef(new Compartment()).current
   const kindCompartment = useRef(new Compartment()).current
   // The connection to the language server, once it runs, for Python and C++ files.
   const serverCompartment = useRef(new Compartment()).current
@@ -396,13 +399,17 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     file: Prec.high(
       keymap.of(
         [{
+          key: 'Shift-F9',
+          run: (view) => {
+            if (!debuggable(currentPath())) return false
+            toggleBreakpoint(currentPath(), view.state.doc.lineAt(view.state.selection.main.head).number)
+            return true
+          }
+        }, {
           key: 'F9',
           run: (view) => {
-            const path = currentPath()
-            const language = runLanguageOfFile(path)
-            if (!language || /\.jsh$/i.test(path)) return false
-            const breakpoint = view.state.doc.lineAt(view.state.selection.main.head).number
-            void startRun({ language, action: 'run', source: { kind: 'file', path, breakpoint } })
+            if (!debuggable(currentPath())) return false
+            void debugSource(currentPath(), view.state.doc.lineAt(view.state.selection.main.head).number)
             return true
           }
         }, ...(['run', 'check'] as const).map((action) => ({
@@ -494,7 +501,10 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
    */
   const followPath = (view: EditorView): void => {
     const latest = currentPath()
-    view.dispatch({ effects: setInlineTitle.of(titleOf(latest)) })
+    view.dispatch({ effects: [
+      setInlineTitle.of(titleOf(latest)),
+      breakpointCompartment.reconfigure(breakpointGutter(latest))
+    ] })
     const kind = fileKind(latest)
     if (kind === kindRef.current) {
       connectServer(view)
@@ -708,6 +718,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
             selection: start && start.selection.main.to <= startText.length ? start.selection : undefined,
             extensions: [
               baseExtensions(),
+              breakpointCompartment.of(breakpointGutter(openDocument.path)),
               kindCompartment.of(
                 kindExtensions(
                   kind,

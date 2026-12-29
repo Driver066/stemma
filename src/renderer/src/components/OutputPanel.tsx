@@ -314,7 +314,7 @@ export function OutputPanel({ onOpenFile }: { onOpenFile(path: string, target: R
       </pre>
       {debug && (
         <div className="output-debug" role="group" aria-label={t('debug.controls')}>
-          <strong>{debug} · {run.request.source.kind === 'file' && run.request.source.breakpoint}</strong>
+          <strong>{debug} · {run.request.source.kind === 'file' && run.request.source.breakpoints?.join(', ')}</strong>
           {(['next', 'step', 'locals', 'stack', 'resume'] as const).map((key) =>
             <button type="button" key={key} className="output-button" disabled={!prompt}
               title={debugCommands[debug][key]} onClick={() => sendInput(run.id, debugCommands[debug][key], false, true)}>

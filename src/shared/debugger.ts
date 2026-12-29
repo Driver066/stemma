@@ -21,3 +21,14 @@ export function atDebugPrompt(tool: DebuggerName, tail: string, paused = false):
   }
   return tail.trimEnd().endsWith(tool === 'pdb' ? '(Pdb)' : '(' + tool + ')')
 }
+
+// Keep the debugger command line bounded, including on Windows.
+export const MAX_BREAKPOINTS = 128
+
+export function breakpointLines(input: unknown): number[] | null {
+  if (!Array.isArray(input) || !input.length || input.length > MAX_BREAKPOINTS) return null
+  for (const line of input) {
+    if (!Number.isSafeInteger(line) || line < 1 || line > 2147483647) return null
+  }
+  return [...new Set<number>(input)].sort((a, b) => a - b)
+}

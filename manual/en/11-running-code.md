@@ -136,11 +136,13 @@ In code files and in the code of notes, notebooks and the scratchpad:
 
 Move the pointer into the card to select and copy text. Press Esc to close it. The definition link can appear a moment after the signature. In a split view, the card stays in the same pane when there is room.
 
-## Debug to a line
+## Debug at breakpoints
 
-In a source file, place the cursor on an executable line and press F9 or choose **Debug to Cursor Line**. Stemma saves the source and starts a new run with one breakpoint. Choose a line the program will reach. Debugging runs your program, including its file writes. When the debugger pauses, use **Local variables**, **Call stack**, **Step over**, **Step into** or **Continue** below the output. The line beside the debugger name is the requested breakpoint. The debugger prints the actual stop location. Use the input box for debugger commands when paused and program input while running. **Stop** ends the session.
+Click the strip to the left of a line number or press Shift+F9 to add a red dot. Mark several executable lines in the current source file. Click a dot again to remove it, or use **Clear Breakpoints in This File** in the language menu.
 
-Python uses pdb. Java uses jdb from the selected JDK and sets the breakpoint in the chosen main class. If your program calls Scanner before that line, enter its input in the output panel. The debug controls become available when the program pauses. C and C++ require GDB or LLDB on PATH. Use F5 for ordinary runs and sample checking for automated comparisons. F9 is for individual source files and does not remember breakpoints between sessions.
+Press F9 or choose **Debug at Breakpoints or Cursor**. Stemma saves the file and uses its marked lines for this run. With no dots, it stops at the cursor line once. Changes to the marks apply on the next run. Choose lines the program will reach. Debugging runs your program, including its file writes. When the debugger pauses, use **Local variables**, **Call stack**, **Step over**, **Step into** or **Continue** below the output. The numbers beside the debugger name are the requested breakpoints. The debugger prints the actual stop location. Use the input box for debugger commands when paused and program input while running. **Stop** ends the session.
+
+Python uses pdb. Java uses jdb from the selected JDK and sets the breakpoint in the chosen main class. If your program calls Scanner before that line, enter its input in the output panel. The debug controls become available when the program pauses. C and C++ require GDB or LLDB on PATH. Use F5 for ordinary runs and sample checking for automated comparisons. F9 uses the current source file. F5 and Samples ignore the dots.
 
 ## Terminals
 

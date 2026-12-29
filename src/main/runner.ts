@@ -515,7 +515,7 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
     })
 
     let debug: ReturnType<typeof debugSteps> = null
-    if (source.kind === 'file' && source.breakpoint !== undefined) {
+    if (source.kind === 'file' && source.breakpoints !== undefined) {
       let native: { name: 'gdb' | 'lldb'; path: string } | undefined
       if (language === 'cpp' || language === 'c') {
         const order: ('gdb' | 'lldb')[] = process.platform === 'darwin' ? ['lldb', 'gdb'] : ['gdb', 'lldb']
@@ -527,7 +527,7 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
           }
         }
       }
-      debug = debugSteps(language, source.breakpoint, steps, file, native)
+      debug = debugSteps(language, source.breakpoints, steps, file, native)
       if (!debug || (debug.attach && !await isExecutable(debug.attach.command))) {
         send({ kind: 'note', id, tone: 'error', text: messages.debugMissing ?? 'Debugger unavailable' })
         return
@@ -562,7 +562,7 @@ async function execute(run: ActiveRun, request: RunRequest, context: RunContext)
         debugger: last ? debug?.tool : undefined,
         setup: last ? debug?.setup : undefined,
         attach: last ? debug?.attach : undefined,
-        breakpoint: source.kind === 'file' ? source.breakpoint : undefined,
+        breakpoints: source.kind === 'file' ? source.breakpoints : undefined,
         interactive: last && !script && action === 'run',
         linkingFile: !last && source.kind === 'file' && (language === 'c' || language === 'cpp')
       }, context)
@@ -637,7 +637,7 @@ function spawnStep(
     debugger?: DebuggerName
     setup?: string
     attach?: Step
-    breakpoint?: number
+    breakpoints?: number[]
     interactive: boolean
     linkingFile: boolean
   },
@@ -735,8 +735,8 @@ function spawnStep(
         if (!initialOutput.trimEnd().endsWith('(Pdb)') && initialOutput.length < 32768) return
         startingPdb = false
         text = initialOutput
-        if (options.breakpoint && continueFromPdbStart(initialOutput, options.breakpoint)) {
-          text = initialOutput.split('\n')[0] + '\n'
+        if (options.breakpoints && continueFromPdbStart(initialOutput, options.breakpoints)) {
+          text = initialOutput.split('\n').filter(line => /^Breakpoint \d+ at /.test(line)).join('\n') + '\n'
           child.stdin?.write('continue\n')
         }
         deliverInput()

@@ -1,3 +1,4 @@
+import { breakpoints } from './run/breakpoints'
 import type { EntryKind } from '../../shared/api'
 import { baseName, isSameOrInside, isValidName, joinPath, parentDir } from '../../shared/paths'
 import type { RevealTarget } from './editor/registry'
@@ -148,6 +149,7 @@ export async function movePath(from: string, to: string): Promise<string | null>
     return describeError(error)
   }
   moveDocuments(from, to)
+  breakpoints.relocate(from, to)
   tabs()?.movePath(from, to)
   moves.publish({ from, to })
   diskChanges.publish([from, to])
@@ -291,6 +293,7 @@ export async function trashPaths(paths: string[]): Promise<void> {
         resume[index]?.()
         return
       }
+      breakpoints.relocate(path)
       discardDocumentsUnder(path)
       tabs()?.closePath(path)
     })
