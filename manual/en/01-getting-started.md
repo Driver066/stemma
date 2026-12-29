@@ -123,7 +123,7 @@ Both views can be edited. What you type in one shows in the other at once, and t
 
 ## The sandbox
 
-**File > Open Sandbox** opens a temporary set of examples. Follow the [learning path](23-exercises.md), read a Guide and try its Exercises. Completed exercises turn green. To reproduce the launch in the README, try the first exercise in **33 Motion, fields and waves** and compare 30° with 60°.
+**File > Open Sandbox** opens a temporary set of examples. Pick a topic on the [learning path](23-exercises.md) and try each step as you read. You can move on after the basics. Optional exercises have a separate count. To reproduce the launch in the README, try the first exercise in **33 Motion, fields and waves** and compare 30° with 60°.
 
 To keep the files, choose **File > Save a Copy of the Sandbox…** and pick a folder outside the sandbox. Clicking Leave in the title bar, opening another folder or quitting Stemma deletes the practice files and their history. Your progress remains. Sidebar and format bar layouts are temporary in this window. Other settings, drafts and tasks are shared with your regular workspace.
 

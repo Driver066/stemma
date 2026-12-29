@@ -4,8 +4,10 @@ File > Open Sandbox copies one of these folders into a temporary folder and open
 
 Inside the sandbox, File > Return to Sandbox Home and Show Learning Path reuse the same folder. Save a Copy of the Sandbox… writes the files to a fresh folder. Only an explicit Reset Sandbox… replaces the practice files during the session. Sidebar and format bar layouts are temporary in this window until applied. Help > Reset Exercise Progress… affects a single selected history.
 
-Each numbered folder is named for the feature its files let you try, and holds a guide, `Guide - <topic>.md` or `说明 - <topic>.md`, with the steps to follow, beside the sample files. The first note to open is `Start here.md` or `从这里开始.md`, which links to every guide. `.obsidian/` sets where pasted pictures go and where the templates are, as an Obsidian vault would.
+The opening note (`Start here.md` or `从这里开始.md`) links directly to a few activities. The learning path links to every practice note. Each numbered folder holds one or more `Exercises - <topic>.md` or `练习 - <topic>.md` notes alongside the samples. Explain a single idea where the reader will use it, then give them something to do. Keep full reference tables in the manual. `.obsidian/` sets the pictures and templates folders.
 
-When you add a feature that can be tried, add it to both languages, with the same folder numbers. `npm test` checks that every folder has its guide, that both languages have the same folders, and that every link in the samples leads to a file and heading that exist.
+Put a few basics first. Give each optional exercise a separate `%%optional%%` comment on its title line alongside its checks. Its results are kept, but only the basics count toward completion on the learning path. A note consisting entirely of optional exercises shows its own optional count. Keep paths and titles stable for existing progress. Give new exercises unique titles in each note. Start a new level-two heading before adding prose or examples after an answer, so they stay out of the answer area.
+
+Add changes to both languages with the same folder numbers and exercise groups. Run `npm test` to check the learning path, targets and headings, exercise rules and shortcut coverage.
 
 The picture and the PDF were drawn for Stemma.

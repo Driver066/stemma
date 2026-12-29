@@ -1,5 +1,5 @@
-import { findExercises } from '../../../shared/exercises'
-import type { ExerciseFacts } from '../../../shared/exercises'
+import { exerciseGroups, findExercises } from '../../../shared/exercises'
+import type { ExerciseFacts, ExerciseGroup } from '../../../shared/exercises'
 import { SHORTCUTS, keysOf } from '../../../shared/shortcuts'
 import type { Key, Shortcut } from '../../../shared/shortcuts'
 import { createChannel } from '../events'
@@ -46,10 +46,15 @@ export function resetFacts(): void {
 
 // ------------------------------------------------------------ Files
 
+interface LinkedExercises {
+  kind: ExerciseGroup
+  titles: string[]
+}
+
 interface ExerciseFile {
   text: string
   /** Parsed only for notes linked from a progress list. */
-  titles?: string[]
+  linked?: LinkedExercises | null
 }
 
 /** Files read by checks and progress lists, by path. A failed read is cached as null. */
@@ -93,10 +98,14 @@ function exerciseFile(path: string): ExerciseFile | null | undefined {
 }
 
 /** Count the current exercises without checking answers or writing progress. */
-export function linkedExerciseTitles(path: string): readonly string[] {
+export function linkedExercises(path: string): LinkedExercises | null {
   const file = exerciseFile(path)
-  if (!file) return []
-  return (file.titles ??= findExercises(file.text).map((exercise) => exercise.title))
+  if (!file) return null
+  if (file.linked === undefined) {
+    const group = exerciseGroups(findExercises(file.text))[0]
+    file.linked = group ? { kind: group.kind, titles: group.items.map((item) => item.title) } : null
+  }
+  return file.linked
 }
 
 /** Everything the checks read, as it is now. */
@@ -136,7 +145,7 @@ export interface NoteProgress {
 
 type Progress = Record<string, NoteProgress>
 
-export const progressChanges = createChannel<'kept' | 'reset'>()
+export const progressChanges = createChannel<'kept' | 'reset' | 'external'>()
 
 function readProgress(value = localStorage.getItem(PROGRESS_KEY)): Progress {
   try {
@@ -217,10 +226,12 @@ export function resetProgress(folder: string): void {
 function onProgressStorage(event: StorageEvent): void {
   if (event.key !== PROGRESS_KEY) return
   const previous = readProgress(event.oldValue)
-  const next = readProgress()
+  // A reset may already have been followed by checks in the other window.
+  // Compare this event's values so we still forget the old shortcuts here.
+  const next = readProgress(event.newValue)
   if (Object.entries(previous).some(([name, note]) => folderOf(name, note) === scope && !(name in next))) {
     progressReset(scope)
-  } else progressChanges.publish('kept')
+  } else progressChanges.publish('external')
 }
 
 // ------------------------------------------------------------ Keys

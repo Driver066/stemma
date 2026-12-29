@@ -25,7 +25,7 @@ For units and uncertainties, see the [physics guide](physics.md#labs-and-data). 
 
 ## One drop apart
 
-How much does a single drop change the pH near equivalence? In **File > Open Sandbox**, open the Guide in **31 Virtual lab** and find **One drop apart**.
+How much does a single drop change the pH near equivalence? In **File > Open Sandbox**, open **Exercises** in **31 Virtual lab** and find **One drop apart**.
 
 1. Switch the flask from HCl to **CH₃COOH**. Use 25 mL of 0.1 M acetic acid, 0.1 M NaOH in the burette and phenolphthalein.
 2. Turn on **Judge by color** to hide the graph and pH. Slow down to single drops near the first hint of pink. Click **Mark endpoint** to record your estimate and reveal the curve.

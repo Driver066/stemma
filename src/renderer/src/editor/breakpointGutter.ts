@@ -48,6 +48,12 @@ export function breakpointGutter(path: string): Extension {
       }
     }),
     ViewPlugin.define(view => {
+      // A file may have been shortened on disk while the app was closed.
+      const path = file(view)
+      const lines = breakpoints.lines(path)
+      if (lines.some(n => n > view.state.doc.lines)) {
+        breakpoints.update(path, lines.filter(n => n <= view.state.doc.lines))
+      }
       let active = true
       const unsubscribe = breakpoints.changed.subscribe(path => {
         if (path !== null && path !== file(view)) return

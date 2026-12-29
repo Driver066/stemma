@@ -15,6 +15,7 @@ import { maskCode } from './links'
  * The comments are hidden while the note is shown with its formatting, and
  * they are left out of reading view and of exports, as any comment is. A
  * callout of the kind `exercise` without checks stays an ordinary callout.
+ * An additional %%optional%% separates its progress without changing the checks.
  *
  * What is checked, the "answer", is the text after the callout up to the
  * next exercise or the next heading of level one or two. An exercise is done
@@ -194,6 +195,7 @@ export const CHECK_KINDS: readonly CheckKind[] = [
 export interface Exercise {
   /** The title as shown, without the checks; it names the exercise in the note. */
   title: string
+  optional: boolean
   checks: ExerciseCheck[]
   /** Checks that could not be read, as written; an exercise with any is never done. */
   broken: string[]
@@ -369,13 +371,17 @@ export function findExercises(text: string): Exercise[] {
     const checks: ExerciseCheck[] = []
     const broken: string[] = []
     const comments: { from: number; to: number }[] = []
+    let optional = false
     for (const comment of match[1].matchAll(COMMENT)) {
-      try {
-        const check = parseCheck(comment[1])
-        if (check === null) continue
-        checks.push(check)
-      } catch {
-        broken.push(comment[1].trim())
+      if (comment[1].trim() === 'optional') optional = true
+      else {
+        try {
+          const check = parseCheck(comment[1])
+          if (check === null) continue
+          checks.push(check)
+        } catch {
+          broken.push(comment[1].trim())
+        }
       }
       comments.push({ from: titleFrom + comment.index, to: titleFrom + comment.index + comment[0].length })
     }
@@ -383,6 +389,7 @@ export function findExercises(text: string): Exercise[] {
     const title = match[1].replace(COMMENT, ' ').replace(/\s+/g, ' ').trim()
     found.push({
       title,
+      optional,
       checks,
       broken,
       lineFrom,
@@ -408,6 +415,19 @@ export function findExercises(text: string): Exercise[] {
     attachStepGivens(lines, fenced, found)
   }
   return found.map(({ line: _line, ...exercise }) => exercise)
+}
+
+export type ExerciseGroup = 'all' | 'basic' | 'optional'
+
+/** Keep the usual single count for unmarked notes. The learning path shows
+ * the first group only, so an entirely optional note never shows 0/0. */
+export function exerciseGroups<T extends { optional: boolean }>(items: T[]): { kind: ExerciseGroup; items: T[] }[] {
+  if (!items.length) return []
+  const optional = items.filter((item) => item.optional)
+  if (!optional.length) return [{ kind: 'all', items }]
+  const basic = items.filter((item) => !item.optional)
+  if (!basic.length) return [{ kind: 'optional', items }]
+  return [{ kind: 'basic', items: basic }, { kind: 'optional', items: optional }]
 }
 
 /** What the app knows of what was done, to check against. */

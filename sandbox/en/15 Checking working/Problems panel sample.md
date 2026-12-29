@@ -1,4 +1,4 @@
-This note has a few different kinds of problem on purpose, to see how the [[Guide - Checking working#The problems panel|problems panel]] gathers them.
+This note has a few different kinds of problem on purpose, to see how the [[Exercises - Checking working#Optional · The problems panel|problems panel]] gathers them.
 
 ## Working
 
