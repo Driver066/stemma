@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, installed, modifier, page, treeItem, useWorkspace, workspace } from './harness'
+import { app as electron, editor, installed, launch, modifier, page, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -124,6 +124,14 @@ for (const example of [
   test('lets the user opt into renaming a matching definition file in ' + example.name, async () => {
     test.skip(example.name.endsWith('.cpp') && !installed('clangd'), 'Requires clangd')
     test.setTimeout(90000)
+    if (process.platform === 'linux' && example.name.endsWith('.cpp')) {
+      // Exercise the same duplicate URI response as /var → /private/var on macOS.
+      await electron.close()
+      const real = workspace + '-real'
+      await fs.rename(workspace, real)
+      await fs.symlink(real, workspace, 'dir')
+      await launch()
+    }
     const from = path.join(workspace, example.name)
     const to = example.name.replace('Box', 'Crate')
     await fs.writeFile(from, example.text)

@@ -33,7 +33,11 @@ export interface RenameFile {
 interface FileMove { from: string; to: string }
 
 /** Only one sibling rename can accompany the text edits. Never create, delete or overwrite. */
-export function renameEdits(result: RenameResult, root: string): { files: TextDocumentEdit[]; move?: FileMove } | null {
+export function renameEdits(result: RenameResult, root: string, realRoot?: string): {
+  files: (TextDocumentEdit & { path: string })[]
+  move?: FileMove
+} | null {
+  const relative = (uri: string) => renamePath(uri, root) ?? (realRoot ? renamePath(uri, realRoot) : null)
   const files: TextDocumentEdit[] = []
   let move: FileMove | undefined
   if (result.documentChanges && result.changes) return null
@@ -42,8 +46,8 @@ export function renameEdits(result: RenameResult, root: string): { files: TextDo
       if ('kind' in change) {
         if (change.kind !== 'rename' || move || !change.oldUri || !change.newUri ||
             change.options?.overwrite || change.options?.ignoreIfExists) return null
-        const from = renamePath(change.oldUri, root)
-        const to = renamePath(change.newUri, root)
+        const from = relative(change.oldUri)
+        const to = relative(change.newUri)
         if (!from || !to || from === to || parentDir(from) !== parentDir(to)) return null
         move = { from, to }
       } else {
@@ -54,7 +58,24 @@ export function renameEdits(result: RenameResult, root: string): { files: TextDo
   } else {
     for (const [uri, edits] of Object.entries(result.changes ?? {})) files.push({ textDocument: { uri }, edits })
   }
-  return files.length ? { files, move } : null
+  // clangd can send the same edits twice for a symlinked workspace
+  // (for example /var and /private/var on macOS). Only collapse identical
+  // aliases in the unordered changes map, never ordered documentChanges.
+  const unique = new Map<string, TextDocumentEdit & { path: string }>()
+  for (const file of files) {
+    const uri = file.textDocument.uri
+    const path = relative(uri)
+    if (!path) return null
+    const existing = unique.get(path)
+    if (existing) {
+      if (!result.changes || !realRoot ||
+          !!renamePath(existing.textDocument.uri, root) === !!renamePath(uri, root) ||
+          JSON.stringify(existing.edits) !== JSON.stringify(file.edits)) return null
+      continue
+    }
+    unique.set(path, { ...file, path })
+  }
+  return unique.size ? { files: [...unique.values()], move } : null
 }
 
 /**

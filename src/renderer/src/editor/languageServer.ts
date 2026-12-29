@@ -30,6 +30,12 @@ const states = new Map<ServerLanguage, ServerState>()
 const handlers = new Map<ServerLanguage, Set<(message: string) => void>>()
 const listeners = new Set<() => void>()
 let root: string | null = null
+const realRoots = new WeakMap<LSPClient, string>()
+
+export function serverRealRoot(client: LSPClient): string | undefined {
+  return realRoots.get(client)
+}
+
 /** When each server last ended on its own, so that one that keeps failing is given up on. */
 const crashes = new Map<ServerLanguage, number[]>()
 
@@ -222,6 +228,7 @@ function ensure(language: ServerLanguage, path?: string, text = ''): void {
         client.disconnect()
         return
       }
+      if (status.realRoot) realRoots.set(client, status.realRoot)
       states.set(language, { kind: 'ready', client })
       notify()
     } catch (error) {

@@ -8,7 +8,7 @@ import { t } from '../i18n'
 import { notices } from '../notifications'
 import { applySymbolRename, readText, renameCollision } from '../search/replaceInFiles'
 import { isHidden } from './embeddedCode'
-import { sameFile, serverRoot } from './languageServer'
+import { sameFile, serverRealRoot, serverRoot } from './languageServer'
 import './symbolRename.css'
 
 async function preview(plugin: LSPPlugin, root: string, pos: number, oldName: string, newName: string): Promise<RenameFile[] | null> {
@@ -18,14 +18,12 @@ async function preview(plugin: LSPPlugin, root: string, pos: number, oldName: st
   const answer = await client.request<object, RenameResult | null>('textDocument/rename', {
     textDocument: { uri }, position: plugin.toPosition(pos), newName
   })
-  const groups = answer && renameEdits(answer, root)
+  const groups = answer && renameEdits(answer, root, serverRealRoot(client))
   if (!groups) return null
   const files: RenameFile[] = []
-  for (const { textDocument: target, edits } of groups.files) {
+  for (const { path, textDocument: target, edits } of groups.files) {
     if (isHidden(target.uri) || serverRoot() !== root) return null
-    const path = renamePath(target.uri, root)
-    if (!path || files.some((file) => file.path === path)) return null
-    const source = open.find((f) => sameFile(f.uri, target.uri))
+    const source = open.find((f) => sameFile(f.uri, target.uri) || renamePath(f.uri, root) === path)
     if (target.version != null && target.version >= 0 && source?.version !== target.version) return null
     const read = await readText(path)
     if (!read || (source && source.doc.toString() !== read.text)) return null

@@ -1558,12 +1558,12 @@ function registerIpc(): void {
     await installJavaServer(settings, await environment(), (url, signal) => net.fetch(url, { signal }))
     stopServer('java')
   })
-  ipcMain.handle(IPC.lspStart, (event, language: unknown): Promise<ServerStatus> => {
+  ipcMain.handle(IPC.lspStart, async (event, language: unknown): Promise<ServerStatus> => {
     if (!settings.languageServices || (language !== 'python' && language !== 'cpp' && language !== 'java')) return Promise.resolve({ available: false, missing: '' })
     const root = rootOf(event.sender)
     if (root === null) return Promise.resolve({ available: false, missing: '' })
     const page = event.sender
-    return startServer(page.id, language, {
+    const status = await startServer(page.id, language, {
       root,
       settings,
       send: (which, message) => {
@@ -1573,6 +1573,12 @@ function registerIpc(): void {
         if (!page.isDestroyed()) page.send(IPC.lspExit, which, crashed)
       }
     })
+    // clangd may return paths under both the opened folder and its real path.
+    if (status.available) {
+      const realRoot = await fs.realpath(root).catch(() => root)
+      if (realRoot !== root) status.realRoot = realRoot
+    }
+    return status
   })
   ipcMain.handle(IPC.lspFind, (_event, language: unknown) =>
     language === 'python' || language === 'cpp' || language === 'java' ? findServer(language, settings) : null

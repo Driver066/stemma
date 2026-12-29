@@ -159,3 +159,19 @@ it('offers a filename choice for matching Python or native definitions, not loca
     expect(optionalRenameTarget({ ...file, path: 'other.' + ext }, tree, 'Box', 'Crate')).toBeUndefined()
   }
 })
+
+it('collapses only identical edits under the verified workspace alias returned by clangd', () => {
+  const root = '/var/tmp/work'
+  const real = '/private/var/tmp/work'
+  const first = { 'file:///var/tmp/work/Box.cpp': [edit(0, 0)] }
+  const second = { 'file:///private/var/tmp/work/Box.cpp': [edit(0, 0)] }
+  const result = { changes: { ...first, ...second } }
+  expect(renameEdits(result, root)).toBeNull()
+  expect(renameEdits(result, root, real)?.files.map((file) => file.path)).toEqual(['Box.cpp'])
+  expect(renameEdits({ changes: second }, root, real)?.files[0].path).toBe('Box.cpp')
+  expect(renameEdits({ changes: { ...first, 'file:///private/var/tmp/work/Box.cpp': [edit(1, 0)] } }, root, real)).toBeNull()
+  expect(renameEdits({ changes: { 'file:///private/var/tmp/work-other/Box.cpp': [edit(0, 0)] } }, root, real)).toBeNull()
+  expect(renameEdits({ documentChanges: Object.entries(result.changes).map(([uri, edits]) => ({
+    textDocument: { uri }, edits
+  })) }, root, real)).toBeNull()
+})

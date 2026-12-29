@@ -2,4 +2,4 @@
 export type ServerLanguage = 'python' | 'cpp' | 'java'
 
 /** Whether a language server runs, or which program it needs that is not there. */
-export type ServerStatus = { available: true } | { available: false; missing: string }
+export type ServerStatus = { available: true; realRoot?: string } | { available: false; missing: string }
