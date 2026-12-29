@@ -8,6 +8,7 @@ historically a long S, so it also stands for the S in Stemma.
 | `AppIcon.icon/` | Icon Composer bundle. macOS 26 and later render it with Liquid Glass, including the dark, tinted, and clear appearances. |
 | `../icon.icns` | Fallback for macOS 15 and earlier. Contains 16 to 1024 px. |
 | `../icon.png` | 1024 px render of the fallback icon, for Linux and anywhere a plain image is needed. |
+| `../icon-win.png` | Windows executable and window icon. A tighter crop keeps the tile close in size to its taskbar neighbors. |
 | `source/icon.svg` | Source of the fallback icon: an 824 px rounded square centered on a 1024 px canvas, with the standard shadow. |
 | `source/icon-small.svg` | Same, with a heavier glyph. Used for the 16 and 32 px renditions. |
 
@@ -16,7 +17,8 @@ electron-builder compiles `AppIcon.icon` with `actool` into `Assets.car` and
 sets `CFBundleIconName`; `scripts/after-pack.cjs` then replaces the 256 px
 icns that electron-builder derives from it with the full-size
 `../icon.icns`. When the app runs from its sources, the main process shows
-`../icon.png` in the Dock and window.
+`../icon.png` in the macOS Dock and Linux windows, and `../icon-win.png` in
+the Windows taskbar.
 
 ## Colors
 
@@ -83,3 +85,11 @@ The renditions are `Default`, `Dark`, `TintedLight`, `TintedDark`,
 Render `source/icon-small.svg` at 16 and 32 px and `source/icon.svg` at 64,
 128, 256, 512, and 1024 px, then pack the PNGs into `icon.icns`, for example
 with `iconutil`.
+
+For Windows, crop 72 px from each side of the 1024 px PNG. This leaves
+28 px around the 824 px tile, including room for its shadow. From the
+repository root, run ImageMagick after updating the fallback PNG.
+
+```sh
+magick build/icon.png -crop 880x880+72+72 +repage -strip build/icon-win.png
+```

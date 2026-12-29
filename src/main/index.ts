@@ -123,9 +123,11 @@ const isMac = process.platform === 'darwin'
  * macOS has its icon in the bundle, where macOS 26 and later draw it in
  * Liquid Glass.
  */
-const DEV_ICON = app.isPackaged ? null : path.join(__dirname, '../../build/icon.png')
+const DEV_ICON = app.isPackaged
+  ? null
+  : path.join(__dirname, '../../build', process.platform === 'win32' ? 'icon-win.png' : 'icon.png')
 
-/** The window icon outside macOS. Linux takes it from the window, packaged or not. */
+/** Windows and Linux each package their window icon as resources/icon.png. */
 const WINDOW_ICON = app.isPackaged ? path.join(process.resourcesPath, 'icon.png') : DEV_ICON
 
 // Tests point these at temporary folders so they never touch real user data.
