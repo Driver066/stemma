@@ -10,6 +10,8 @@ import type { Tooltip, ViewUpdate } from '@codemirror/view'
 import type { ServerLanguage } from '../../../shared/languageServer'
 import type { RunLanguage } from '../../../shared/run'
 import { t } from '../i18n'
+import { notices } from '../notifications'
+import { showReferences } from './referenceList'
 import { renderCodeHover } from './codeHoverCard'
 import { preferAbove } from './hoverLayout'
 import {
@@ -213,6 +215,49 @@ async function goToDefinitionAt(view: EditorView, pos: number): Promise<boolean>
   return true
 }
 
+const referencesPending = new WeakMap<EditorView, symbol>()
+
+/** Use the same embedded layouts, workspace boundary and jump history as F12. */
+export async function findReferences(view: EditorView): Promise<void> {
+  const { doc, selection } = view.state
+  const place = placeAt(view, selection.main.head)
+  if (!place) return notices.publish(t('code.referenceService'))
+  const ticket = Symbol()
+  referencesPending.set(view, ticket)
+  const current = () => referencesPending.get(view) === ticket && view.dom.isConnected &&
+    view.state.doc === doc && selection.eq(view.state.selection) && place.client.connected
+  try {
+    const locations = await place.client.request<object, Location[] | null>('textDocument/references', {
+      textDocument: { uri: place.uri }, position: place.position, context: { includeDeclaration: true }
+    })
+    if (!current()) return
+    const seen = new Set<string>()
+    const rows = []
+    for (const location of locations ?? []) {
+      const { uri, range: { start } } = location
+      const destination = destinationOf(view, place, location)
+      if (!destination) continue
+      const here = sameFile(uri, place.uri)
+      const pos = here ? place.toPos(start) : null
+      const cell = here && pos === null ? place.embedded?.locate(start.line) : null
+      const file = here ? (cell?.cell === undefined ? t('code.referenceHere') :
+        t('code.referenceCell', { cell: String(cell.cell + 1) })) : folderPath(uri)
+      const line = pos === null ? null : doc.lineAt(pos)
+      const label = `${file} · ${line?.number ?? cell?.line ?? start.line + 1}:${line && pos !== null ? pos - line.from + 1 : start.character + 1}`
+      if (seen.has(label)) continue
+      seen.add(label)
+      rows.push({ label, snippet: line?.text.trim().slice(0, 240) ?? '', go: () => {
+        if (current()) destination.go()
+        else notices.publish(t('code.referenceChanged'))
+      } })
+    }
+    if (!rows.length) return notices.publish(t('code.referenceEmpty'))
+    showReferences(rows)
+  } catch {
+    if (current()) notices.publish(t('code.referenceService'))
+  }
+}
+
 const goToDefinition = (view: EditorView): boolean => {
   void goToDefinitionAt(view, view.state.selection.main.head)
   return true
@@ -225,7 +270,10 @@ const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
 const typing = new WeakMap<EditorView, { changes: ChangeSet }[]>()
 
 const definitionKeys: Extension = [
-  keymap.of([{ key: 'F12', run: goToDefinition }]),
+  keymap.of([
+    { key: 'F12', run: goToDefinition },
+    { key: 'Shift-F12', run: (view) => { void findReferences(view); return true } }
+  ]),
   EditorView.updateListener.of((update) => {
     if (!update.docChanged) return
     for (const entry of typing.get(update.view) ?? []) entry.changes = entry.changes.compose(update.changes)

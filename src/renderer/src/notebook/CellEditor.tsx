@@ -5,6 +5,8 @@ import { closeSearchPanel, highlightSelectionMatches } from '@codemirror/search'
 import { Compartment, EditorState, Prec, StateEffect } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, placeholder } from '@codemirror/view'
+import type { ViewUpdate } from '@codemirror/view'
+import { editMarker } from '../navigation/editMarker'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import type { RunLanguage } from '../../../shared/run'
@@ -58,7 +60,7 @@ interface Props {
   /** A press on rendered text takes precedence over the last selection. */
   pendingSelection?: number | { anchor: number; head?: number }
   placeholderText: string
-  onChange(text: string): void
+  onChange(text: string, update: ViewUpdate): void
   onFocus(): void
   keys: CellKeys
   /** Receives the editor once it exists, and null when it goes. */
@@ -177,6 +179,7 @@ export function CellEditor({
     )
     const extensions = [
       keymaps,
+      editMarker,
       base.of(baseConfig),
       markdown.of(cellConfig),
       // Only fall through to the notebook when historyKeymap has no text edit to apply.
@@ -187,7 +190,7 @@ export function CellEditor({
       kind.of([]),
       focus.of(focusExtensions),
       EditorView.updateListener.of((update) => {
-        if (update.docChanged) handlers.current.onChange(update.state.doc.toString())
+        if (update.docChanged) handlers.current.onChange(update.state.doc.toString(), update)
         if (update.focusChanged && update.view.hasFocus) handlers.current.onFocus()
         if (update.view.hasFocus && (update.docChanged || update.selectionSet || update.focusChanged)) {
           const { state } = update

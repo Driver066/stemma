@@ -1,4 +1,5 @@
 import { recordEvent, recordLink } from '../exercises/facts'
+import { trackEdits } from '../navigation/editTrail'
 import { syntaxTree } from '@codemirror/language'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
@@ -476,6 +477,7 @@ class PreviewBox {
           EditorView.updateListener.of((update) => {
             if (update.geometryChanged && !this.editing) this.place()
             if (!update.docChanged) return
+            trackEdits(update, path(), fileKind(path()))
             if (own) {
               own.saver.markChanged()
               own.followers.notify(update)

@@ -42,6 +42,13 @@ The three laws:
 > [!exercise] Forward %%key navigate-forward%% %%optional%%
 > Press Cmd+Opt+→ (Ctrl+Alt+→) to go forward again, then come back.
 
+> [!exercise] Go to Last Edit %%key navigate-last-edit%% %%re /^Answer = *6$/m%% %%optional%%
+> Type `6` at the end of the answer line. Open [[Momentum]], then [[Newton's laws]] from the file tree. Press Cmd+Shift+Backspace (Ctrl+Shift+Backspace on Windows and Linux). Check that the answer line lights up and the cursor is just after the 6.
+> > [!tip]- Will it take you to the last page you read?
+> > Press again for an earlier edit. Reading notes or PDFs and working in the scratchpad leave this list unchanged. You can also right-click the Back arrow ‹ and choose Go to Last Edit.
+
+Answer =
+
 > [!exercise] Open in a new tab %%event link:tab Momentum.md%% %%optional%%
 > Cmd/Ctrl-click the link below: Momentum opens in a new tab, and these exercises stay open.
 > > [!tip]- In source mode
@@ -87,7 +94,7 @@ Write here:
 > [!exercise] A picture of a given width %%re /!\[{2}projectile\.png\|200\]{2}|!\x5b[^\]]*\|200\]\([^)]*projectile\.png\)/%% %%optional%%
 > Embed it again, 200 pixels wide this time: `![[projectile.png|200]]`.
 > > [!tip]- Resize with the pointer
-> > Drag the blue corner at the bottom right of the first image. Find the new width in its source. Try Markdown too with `![Projectile|300](attachments/projectile.png)`.
+> > Drag the blue corner at the bottom right of the first image. Find the new width in its source. Try Markdown too with `![Projectile|300](attachments/projectile.png)`. Click another paragraph, then press Cmd/Ctrl+Shift+Backspace to return to the resized image. Cmd/Ctrl+Z undoes the resize.
 
 Write here:
 

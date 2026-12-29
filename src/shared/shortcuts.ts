@@ -85,6 +85,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   // As in Obsidian. Cmd+[ indents in the editor, so it is not taken.
   { id: 'navigate-back', group: 'files', label: 'nav.back', keys: [['Mod', 'Alt', 'Left']], where: 'app', menu: 0 },
   { id: 'navigate-forward', group: 'files', label: 'nav.forward', keys: [['Mod', 'Alt', 'Right']], where: 'app', menu: 0 },
+  { id: 'navigate-last-edit', group: 'files', label: 'nav.lastEdit', keys: [['Shift', 'Mod', 'Backspace']], where: 'app', menu: 0 },
 
   // Editing
   { id: 'find', group: 'editing', label: 'shortcuts.find', keys: [['Mod', 'F']], where: 'editor' },
@@ -200,6 +201,7 @@ const MAC_SYMBOLS: Record<string, string> = {
   Shift: '⇧',
   Alt: '⌥',
   Enter: '↩',
+  Backspace: '⌫',
   Tab: '⇥',
   Esc: '⎋',
   Left: '←',

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
+import { editor, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -190,4 +190,8 @@ test('resizes a picture with the handle at its corner, writing the width into it
   await expect.poll(() => shownWidths('Sizes.md')).toEqual([100, 70])
   // The source stays hidden: the cursor did not move into it.
   await expect(note.locator('.cm-line').first()).toHaveText('Wiki: ')
+  await page.keyboard.press(`${modifier}+Shift+Backspace`)
+  await expect(note.locator('.cm-edit-destination')).toContainText('Markdown:')
+  await page.keyboard.press(`${modifier}+Shift+Backspace`)
+  await expect(note.locator('.cm-edit-destination')).toContainText('Wiki:')
 })

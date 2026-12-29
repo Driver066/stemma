@@ -102,7 +102,8 @@ import { isDraftId, MARKDOWN_DRAFT_PATH } from '../../shared/drafts'
 import { appendToMarkdownDraft, draftIsInFront } from './drafts/markdownDraft'
 import type { DraftId } from '../../shared/drafts'
 import type { ManualRequest } from './manual/manual'
-import { goBack, goForward, navigate, navigateInTurn } from './navigation/navigate'
+import { editTrail } from './navigation/editTrail'
+import { goBack, goForward, goToLastEdit, navigate, navigateInTurn } from './navigation/navigate'
 import type { RevealTarget } from './editor/registry'
 import { showTimerKind, TimerPanel } from './components/TimerPanel'
 import { TasksPanel } from './components/TasksPanel'
@@ -520,6 +521,7 @@ export function App() {
       // Picking the folder open already leaves its tabs open, with the edits still to be saved.
       if ((info?.root ?? null) !== rootRef.current) {
         giveUp(leaving.discarded)
+        editTrail.clear()
         resetSamples()
         setActivePath(null)
       }
@@ -914,6 +916,9 @@ export function App() {
         case 'navigate-back':
           goBack()
           break
+        case 'navigate-last-edit':
+          void goToLastEdit()
+          break
         case 'navigate-forward':
           goForward()
           break
@@ -959,7 +964,20 @@ export function App() {
       recordCommand(command)
       handle(command)
     }
+    // Chromium can delete the previous word before a native menu accelerator sees Backspace.
+    // Take this combination before any focused editor (including a scratchpad) can handle it.
+    const lastEditKey = (event: KeyboardEvent): void => {
+      const mac = window.stemma.platform === 'darwin'
+      if (event.key !== 'Backspace' || !event.shiftKey || event.altKey || event.isComposing) return
+      if (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey) return
+      if (event.target instanceof Element && event.target.closest('.settings-key-field')) return
+      event.preventDefault()
+      event.stopPropagation()
+      counted('navigate-last-edit')
+    }
+    window.addEventListener('keydown', lastEditKey, true)
     const stops = [
+      () => window.removeEventListener('keydown', lastEditKey, true),
       window.stemma.onMenuCommand(counted),
       pageCommands.subscribe(counted),
       showDraft.subscribe((draft) => showPanel(draftPanel(draft), { focus: true })),
