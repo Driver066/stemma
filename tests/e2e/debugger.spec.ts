@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, editor, installed, page, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, editor, installed, launch, page, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -110,4 +110,34 @@ test('marks follow line edits and ordinary runs ignore them', async () => {
   await page.locator('.run-button').click()
   await expect(page.locator('.output-body')).toContainText(/^42$/m, { timeout: 20000 })
   await expect(page.locator('.output-debug')).toHaveCount(0)
+})
+
+test('restores moved breakpoints after restarting and remembers clearing them', async () => {
+  test.setTimeout(90000)
+  await fs.writeFile(path.join(workspace, 'work.py'), 'x = 1\nx += 1\nprint(x)\n')
+  await treeItem('work.py').click()
+  const dots = (name: string) => editor(name).locator('.cm-breakpoint[data-active=true]')
+  for (const line of [2, 3]) await editor('work.py').locator('.cm-breakpoint[data-line="' + line + '"]').click()
+  await expect(dots('work.py')).toHaveCount(2)
+  await chooseFromNextMenu('Rename')
+  await treeItem('work.py').click({ button: 'right' })
+  const name = page.getByRole('textbox', { name: 'Name' })
+  await name.fill('moved.py')
+  await name.press('Enter')
+  await expect(dots('moved.py')).toHaveCount(2)
+  await app.close()
+  await fs.writeFile(path.join(workspace, 'work.py'), 'x = 2\nx += 1\nprint(x)\n')
+  await launch()
+  await treeItem('work.py').click()
+  await expect(editor('work.py').locator('.cm-breakpoint').first()).toBeVisible()
+  await expect(dots('work.py')).toHaveCount(0)
+  await treeItem('moved.py').click()
+  await expect(dots('moved.py')).toHaveCount(2)
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'lang:clear-breakpoints'))
+  await expect(dots('moved.py')).toHaveCount(0)
+  await app.close()
+  await launch()
+  await treeItem('moved.py').click()
+  await expect(editor('moved.py').locator('.cm-breakpoint').first()).toBeVisible()
+  await expect(dots('moved.py')).toHaveCount(0)
 })
