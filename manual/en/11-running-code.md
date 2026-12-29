@@ -113,7 +113,7 @@ Opt+Shift+F (Windows and Linux: Alt+Shift+F), Edit > Format Code, or Format File
 - In a note, with the cursor in a ` ```python `, ` ```cpp `, ` ```java ` or ` ```c ` block, that block is formatted; in a callout or a list, its `>` marks and indentation stay.
 - In a notebook, formatting applies to the active code cell. Stemma skips Python cells with IPython commands such as `%time` or `!pip`.
 - Formatting is an edit like any other: Cmd/Ctrl+Z takes it back.
-- To format each time you save, turn on Format code when pressing Save in Settings > General > Saving. Only pressing Cmd/Ctrl+S does it, not the saving that follows typing.
+- Turn on Format code under Settings > General > Only when pressing Save. Cmd/Ctrl+S then formats the file. Automatic saves skip this step. Choose Python formatter opens Run > Python.
 
 ## Completion and hover
 

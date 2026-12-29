@@ -188,7 +188,7 @@ Edit > Add Spaces Between Chinese and English (also in the Markdown menu) puts a
 - Marks of bold, italic, highlight and strikethrough are stepped over, and the space goes outside them: 这是**bold**文字 becomes 这是 **bold** 文字.
 - Code, math (`$...$`, `$$...$$`), link addresses, wikilinks, tags, HTML tags, comments and the properties at the top (front matter) are left as they are.
 - One Cmd/Ctrl+Z takes all of it back.
-- To have it done each time you save, turn on Space Chinese and English when pressing Save in Settings > General > Saving. Only pressing Cmd/Ctrl+S does it; the saving that follows typing never changes your words.
+- Turn on Space Chinese and English under Settings > General > Only when pressing Save. This adds spaces when you press Cmd/Ctrl+S. Automatic saves leave the text alone.
 
 ## Heading path
 

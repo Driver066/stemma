@@ -2,11 +2,11 @@
 
 Cmd/Ctrl+, (or the gear at the right of the title bar) opens the settings in a tab; while no folder is open, they take the place of the welcome page, with ← Back to return. Changes take effect at once and are saved on their own.
 
-Switch to a note and back to the Settings tab to pick up where you left off on the page.
+Use **Jump to group** beside a page title to go straight to a section such as Appearance → Text. Each page starts at the top and remembers its own position while the Settings tab is open. Clearing a search or returning from a note brings you back to where you left off.
 
 | Section | Has |
 | --- | --- |
-| General | The interface language; saving: Save automatically (off at first), what pressing Save also does (spaces between Chinese and English, formatting code), file history and the kinds of file it keeps; files and links: updating links when a file moves, link previews, the templates folder, what search leaves out; the to-do list's [quick-capture key](25-tasks.md#quick-capture); the [environment](01-getting-started.md#checking-what-is-installed) check, with how to install what is missing |
+| General | The interface language; Save automatically (off at first), Only when pressing Save (spaces between Chinese and English, formatting code), History (file history and the kinds of file it keeps); files and links: updating links when a file moves, link previews, the templates folder, what search leaves out; the to-do list's [quick-capture key](25-tasks.md#quick-capture); the [environment](01-getting-started.md#checking-what-is-installed) check, with how to install what is missing |
 | Editor | The default editing mode for notes and the [default notebook view](12-notebooks.md#notebook-views); notes: the title above a note, line numbers, the heading path while scrolling, the word count and [what it leaves out](02-editing.md#word-count), lining up tables, closing quotes in text; the format bar and [its buttons](02-editing.md#customizing-the-format-bar); [focus mode](02-editing.md#focus-mode): its unit and typewriter scrolling; callout kinds of your own; completion: completions while typing, adding imports for suggestions, and how library completion is doing (pyright, clangd) |
 | Spelling and grammar | English spelling and grammar: spelling, grammar, comments in code, which English, your dictionary, suggestions turned off; [read aloud](02-editing.md#reading-aloud-to-proofread): speed, English voice, Try it |
 | Appearance | [Color theme](#color-themes-note-colors-and-fonts) (one for each look if you like), light or dark, inverting PDFs in the dark look, light drawing boards and structure editors in the dark look; note colors, LaTeX syntax highlighting; fonts (Latin text, Chinese text, headings, code); text size, note width (readable, full or a percentage), the highlight color for matching text; tab width (narrower when many are open, or always the whole name); [motion](#motion) and the pomodoro picture; the sidebar tabs |
@@ -15,6 +15,8 @@ Switch to a note and back to the Settings tab to pick up where you left off on t
 | LaTeX | Building: the build tool (latexmk or Tectonic), the TeX engine, building again on save; the profiles for export from Markdown |
 | Browser | Search engine, home page, opening web links in Stemma, clearing browsing data, the ad blocker, extensions; [clipping](17-browser.md#clipping-pages): the folder for clipped pages, saving pictures with the note |
 | Keyboard shortcuts | A list of the keys |
+
+When the Settings pane is narrow, use the category menu beside the search box. Wider controls move below their descriptions. Widen the pane to see the category list again.
 
 ## Color themes, note colors and fonts
 
@@ -94,6 +96,8 @@ For **Pomodoro picture**, choose the [focus forest](24-timer.md#the-focus-forest
 ## Searching the settings
 
 The box above the list of sections searches all of them at once. Every word typed has to be found, in the name of a setting, in its explanation, or in the title of its group or section ("save" lists everything that happens on Save, "dark" everything about the dark look). Chinese names are also found by the first letters of their pinyin. The settings found can be changed right there; Open this page beside a section goes to the whole section, and Escape clears the search.
+
+Search settings also looks up commands and their keys on this computer. Try `New File` or type `Ctrl+N` (on a Mac, `⌘N` or `Cmd+N`). The shortcut results are for reference. Choose **View all shortcuts** to open the full list.
 
 ## Where settings are kept
 

@@ -203,15 +203,15 @@ test('a Python prompt exiting in the background leaves focus in the editor', asy
   await expect(content).toContainText('value')
 })
 
-// These tests leave two interactive interpreters open. Let each finish before
-// closing Electron so Windows doesn't have to tear both consoles down at once.
+// Finish both prompts before closing Electron. Simultaneous teardown of
+// two live terminals can stall the Windows worker after the assertions.
 async function exitPythonPrompts(): Promise<void> {
   for (const tab of await page.locator('.terminal-tab').all()) {
     await tab.getByRole('tab').click()
     await page.locator('.output-panel .xterm').click()
     await page.keyboard.type('exit()')
     await page.keyboard.press('Enter')
-    await expect(tab).toHaveAttribute('data-exited', 'true', { timeout: 15000 })
+    await expect(tab).toHaveAttribute('data-exited', 'true', { timeout: 10000 })
   }
 }
 

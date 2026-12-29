@@ -38,7 +38,7 @@ Pick a group to try. See Settings > Shortcuts for the keys on your system. On Ma
 > Press Cmd+Shift+N for a new window, then close it.
 
 > [!exercise] Settings %%key settings%% %%optional%%
-> Press Cmd+, for the settings, and look at the list on the Shortcuts page.
+> Press Cmd+, for the settings. In Search settings, type `New File` and read the keys. Now type the key combination as text (`Cmd+N` on a Mac, `Ctrl+N` elsewhere) to find the command again. Choose **View all shortcuts**.
 
 ## Optional · Side bars and views
 
