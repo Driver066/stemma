@@ -1,7 +1,7 @@
 ## Find one passage in a folder of notes
 
 > [!exercise] Find by name and text %%did quick-open%%
-> Press Cmd/Ctrl+P and search for “Lab notes.md”. Two files share that name. Use the paths to open the one in Class. Does the first line confirm your choice?
+> Click the magnifying glass in the middle of the title bar or press Cmd/Ctrl+P. Search for “Lab notes.md”. Two files share that name. Use the paths to open the one in Class. Does the first line confirm your choice?
 > > [!tip]- Find by content or kind
 > > Try “momentum” to find both names and text. Filter by Folders, type “Templates” and press Enter to reveal the folder in the tree. Switch back to notes afterwards.
 

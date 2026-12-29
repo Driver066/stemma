@@ -2,7 +2,7 @@
 
 ## Search
 
-Click the search box in the middle of the title bar, or press Cmd/Ctrl+P:
+Click the search box in the middle of the title bar or press Cmd/Ctrl+P. On Windows and Linux, look for a magnifying glass if there isn't room for the box.
 
 - File names and what files say are searched together: file names first, then the lines that match.
 - Below the box you can keep to one kind: notes, PDFs, pictures or code. These all search files only.

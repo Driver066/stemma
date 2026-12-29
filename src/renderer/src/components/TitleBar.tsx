@@ -1,4 +1,4 @@
-import { PanelLeft, PanelRight, Search } from 'lucide-react'
+import { FlaskConical, PanelLeft, PanelRight, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { t, useLocale } from '../i18n'
@@ -39,25 +39,38 @@ export function TitleBar({
 }: TitleBarProps) {
   useLocale()
   const { fullScreen, zoom } = useWindowFrame()
+  const [menuWidth, setMenuWidth] = useState(0)
   const toggleLabel = sidebarVisible ? t('titleBar.hideSidebar') : t('titleBar.showSidebar')
+  const mac = window.stemma.platform === 'darwin'
+  const sandbox = onLeaveSandbox && (
+    <div className="sandbox-badge" title={t('sandbox.hint')}>
+      <span className="sandbox-badge-label">{t('sandbox.badge')}</span>
+      {!mac && <FlaskConical size={14} role="img" aria-label={t('sandbox.badge')} />}
+      <button type="button" title={t('sandbox.leaveHint')} onClick={onLeaveSandbox}>
+        {t('sandbox.leave')}
+      </button>
+    </div>
+  )
   return (
     <header
       className="title-bar"
       data-platform={window.stemma.platform}
       data-full-screen={fullScreen || undefined}
-      style={{ '--frame-zoom': zoom } as CSSProperties}
+      style={{ '--frame-zoom': zoom, '--menu-width': `${menuWidth}px` } as CSSProperties}
     >
-      {window.stemma.platform !== 'darwin' && <TitleMenu />}
-      <button
-        type="button"
-        className="icon-button"
-        title={toggleLabel}
-        aria-label={toggleLabel}
-        aria-pressed={sidebarVisible}
-        onClick={onToggleSidebar}
-      >
-        <PanelLeft />
-      </button>
+      <div className="title-bar-start">
+        <button
+          type="button"
+          className="icon-button"
+          title={toggleLabel}
+          aria-label={toggleLabel}
+          aria-pressed={sidebarVisible}
+          onClick={onToggleSidebar}
+        >
+          <PanelLeft />
+        </button>
+        {!mac && <TitleMenu onWidth={setMenuWidth} />}
+      </div>
       <div className="title-bar-center">
         {title !== null && onSearch ? (
           // Looks like a search field and shows which folder is open; the
@@ -75,16 +88,10 @@ export function TitleBar({
         ) : (
           <div className="title-bar-title">{title ?? 'Stemma'}</div>
         )}
-        {onLeaveSandbox && (
-          <div className="sandbox-badge" title={t('sandbox.hint')}>
-            <span className="sandbox-badge-label">{t('sandbox.badge')}</span>
-            <button type="button" title={t('sandbox.leaveHint')} onClick={onLeaveSandbox}>
-              {t('sandbox.leave')}
-            </button>
-          </div>
-        )}
+        {mac && sandbox}
       </div>
       <div className="title-bar-end">
+        {!mac && sandbox}
         <button
           type="button"
           className="icon-button title-bar-drafts"
