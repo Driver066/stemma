@@ -145,7 +145,7 @@ export interface NoteProgress {
 
 type Progress = Record<string, NoteProgress>
 
-export const progressChanges = createChannel<'kept' | 'reset'>()
+export const progressChanges = createChannel<'kept' | 'reset' | 'external'>()
 
 function readProgress(value = localStorage.getItem(PROGRESS_KEY)): Progress {
   try {
@@ -226,10 +226,12 @@ export function resetProgress(folder: string): void {
 function onProgressStorage(event: StorageEvent): void {
   if (event.key !== PROGRESS_KEY) return
   const previous = readProgress(event.oldValue)
-  const next = readProgress()
+  // A reset may already have been followed by checks in the other window.
+  // Compare this event's values so we still forget the old shortcuts here.
+  const next = readProgress(event.newValue)
   if (Object.entries(previous).some(([name, note]) => folderOf(name, note) === scope && !(name in next))) {
     progressReset(scope)
-  } else progressChanges.publish('kept')
+  } else progressChanges.publish('external')
 }
 
 // ------------------------------------------------------------ Keys

@@ -27,6 +27,7 @@ import { selectionTouches } from './reading'
 export const PROGRESS_MARKER = '%%exercise-progress%%'
 
 const recheck = StateEffect.define<null>()
+const refreshHistory = StateEffect.define<null>()
 
 export type ExerciseState = 'done' | 'before' | 'open'
 
@@ -41,14 +42,14 @@ export function progressName(path: string): string {
 }
 
 /** Each exercise of a note with whether it is done now, was done before, or not yet. */
-export function exerciseStates(text: string, path: string, preview = false): { exercise: Exercise; state: ExerciseState }[] {
+export function exerciseStates(text: string, path: string, readOnly = false): { exercise: Exercise; state: ExerciseState }[] {
   const exercises = findExercises(text)
   if (exercises.length === 0) return []
   const name = progressName(path)
   let now: boolean[]
-  if (preview) {
-    // A preview only displays the last result. Even a check that already
-    // matches the text waits until the note is opened in a tab.
+  if (readOnly) {
+    // A preview or a history update from another window only displays the
+    // last local result. Never write it back over the other window's work.
     const last = lastDone(name)
     now = exercises.map((exercise, index) => last[index] === exercise.title)
   } else {
@@ -138,14 +139,14 @@ export function exerciseCount(kind: ExerciseGroup, done: number, total: number):
 
 type ExerciseMode = 'live' | 'source' | 'preview'
 
-function build(view: EditorView, mode: ExerciseMode): DecorationSet {
+function build(view: EditorView, mode: ExerciseMode, historyOnly = false): DecorationSet {
   const hide = mode !== 'source'
   const { state } = view
   const text = state.doc.toString()
   if (!text.includes('%%')) return Decoration.none
   const path = state.facet(notePath)()
   const decorations: Range<Decoration>[] = []
-  const states = exerciseStates(text, path, mode === 'preview')
+  const states = exerciseStates(text, path, mode === 'preview' || historyOnly)
   // Keep tracking progress without adding badges to the raw source.
   if (mode === 'source' && state.readOnly) return Decoration.none
   for (const { exercise, state: done } of states) {
@@ -254,10 +255,10 @@ export function exercises(mode: ExerciseMode): Extension {
               if (mode !== 'preview' || showsProgress()) again()
             }),
             progressChanges.subscribe((kind) => {
-              // A note draws again when the progress is forgotten; otherwise only a
-              // note that shows the progress of others does, as its own changes come
-              // from drawing itself.
-              if (mode === 'preview' || kind === 'reset' || showsProgress()) again()
+              // Storage events arrive outside editor updates. Local checks can
+              // publish while this view is drawing, so defer their effects.
+              if (kind === 'external') view.dispatch({ effects: refreshHistory.of(null) })
+              else if (mode === 'preview' || kind === 'reset' || showsProgress()) again()
             })
           ]
         }
@@ -269,6 +270,8 @@ export function exercises(mode: ExerciseMode): Extension {
             update.transactions.some((transaction) => transaction.effects.some((effect) => effect.is(recheck)))
           ) {
             this.decorations = build(update.view, mode)
+          } else if (update.transactions.some((transaction) => transaction.effects.some((effect) => effect.is(refreshHistory)))) {
+            this.decorations = build(update.view, mode, true)
           }
         }
 

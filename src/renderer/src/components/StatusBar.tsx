@@ -32,7 +32,7 @@ import { viewerFor } from './FileViewers'
 import { exerciseGroups } from '../../../shared/exercises'
 import type { ExerciseGroup } from '../../../shared/exercises'
 import { exerciseCount, exerciseStates } from '../editor/exercises'
-import { factChanges } from '../exercises/facts'
+import { factChanges, progressChanges } from '../exercises/store'
 
 interface ExerciseStatus {
   kind: ExerciseGroup
@@ -48,20 +48,23 @@ function useExercises(path: string | null): ExerciseStatus[] {
     setFound([])
     if (path === null || fileKind(path) !== 'markdown') return
     let timer: ReturnType<typeof setTimeout> | undefined
-    const read = (): void => {
+    const read = (historyOnly = false): void => {
       const text = documentText(path)
       if (text === null) return
-      const states = exerciseStates(text, path).map(({ exercise, state }) => ({
+      const states = exerciseStates(text, path, historyOnly).map(({ exercise, state }) => ({
         optional: exercise.optional,
         // Prefer the prompt. A cursor on the title would reveal the answer checks.
         from: exercise.lineTo + 1 < exercise.answerFrom ? exercise.lineTo + 1 : exercise.lineFrom,
-        done: state === 'done'
+        state
       }))
       setFound(exerciseGroups(states).map(({ kind, items }) => {
-        const next = items.find((item) => !item.done)
+        // Like the learning path, grouped notes keep credit when the next
+        // exercise changes the same setting. Unmarked notes still grade live.
+        const remaining = items.filter(({ state }) => kind === 'all' ? state !== 'done' : state === 'open')
+        const next = remaining[0]
         return {
           kind,
-          done: items.filter((item) => item.done).length,
+          done: items.length - remaining.length,
           total: items.length,
           next: next ? text.slice(0, next.from).split('\n').length : null
         }
@@ -72,7 +75,13 @@ function useExercises(path: string | null): ExerciseStatus[] {
       timer = setTimeout(read, 200)
     }
     read()
-    const stops = [subscribeStatus(later), factChanges.subscribe(later)]
+    const stops = [
+      subscribeStatus(later),
+      factChanges.subscribe(later),
+      progressChanges.subscribe((kind) => {
+        if (kind === 'external') read(true)
+      })
+    ]
     return () => {
       clearTimeout(timer)
       stops.forEach((stop) => stop())

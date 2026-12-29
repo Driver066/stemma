@@ -142,6 +142,77 @@ test('credits a corrected step when the missing term is added at the end', async
   await expect(status()).toHaveText('✓ Exercises 1/1')
   await page.keyboard.insertText(' + 1')
   await expect(badges()).toHaveText('✓ Done before')
+  await expect(status()).toHaveText('Exercises 0/1')
+})
+
+test('keeps credit for mutually exclusive settings when moving on to optional practice', async () => {
+  await fs.writeFile(path.join(workspace, 'practice.md'), [
+    '> [!exercise] Section %%setting focusUnit = "section"%%',
+    '> Focus on a section.',
+    '',
+    '> [!exercise] Line %%setting focusUnit = "line"%%',
+    '> Focus on a line.',
+    '',
+    '> [!exercise] Block %%setting focusUnit = "block"%% %%optional%%',
+    '> Focus on a block.',
+    '',
+    'last line'
+  ].join('\n'))
+  const setUnit = (unit: 'line' | 'section' | 'block') =>
+    page.evaluate((focusUnit) => window.stemma.settings.update({ focusUnit }), unit)
+  await setUnit('section')
+  await treeItem('practice.md').click()
+  await panel().getByText('last line').click()
+  await expect(status()).toHaveText(['Basics 1/2', 'Optional 0/1'])
+  await setUnit('line')
+  await expect(status()).toHaveText(['✓ Basics 2/2', 'Optional 0/1'])
+  await setUnit('block')
+  await expect(badges()).toHaveText(['✓ Done before', '✓ Done before', 'Optional · ✓ Done'])
+  await expect(status()).toHaveText(['✓ Basics 2/2', '✓ Optional 1/1'])
+  await send('menu:command', 'reset-exercises')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('radio').last().check()
+  await dialog.getByRole('button', { name: 'Reset this folder’s progress' }).click()
+  await expect(status()).toHaveText(['Basics 0/2', '✓ Optional 1/1'])
+})
+
+test('refreshes grouped progress from another window without grading its copy of the note', async () => {
+  await fs.writeFile(path.join(workspace, 'practice.md'), [
+    '> [!exercise] First %%has answer%%',
+    '',
+    '> [!exercise] Second %%key command-palette%% %%optional%%',
+    '',
+    'last line'
+  ].join('\n'))
+  await treeItem('practice.md').click()
+  await panel().getByText('last line').click()
+  await send('menu:shortcut', 'command-palette')
+  await page.keyboard.press('Escape')
+  await expect(status()).toHaveText(['Basics 0/1', '✓ Optional 1/1'])
+
+  const opened = app.waitForEvent('window')
+  await page.evaluate(() => window.stemma.workspace.newWindow())
+  const other = await opened
+  await expect(other.locator('.welcome')).toBeVisible()
+  const key = await other.evaluate(() =>
+    Object.keys(JSON.parse(localStorage.getItem('stemma.exercises') ?? '{}')).find((k) => k.endsWith('|practice'))
+  )
+  if (!key) throw new Error('Missing practice progress')
+  // The other copy includes an extra exercise. A history refresh must not
+  // rewrite its total or discard titles that are missing in this window.
+  const saved = JSON.stringify({ [key]: { total: 3, done: ['First', 'Second', 'Third'] } })
+  await other.evaluate((value) => localStorage.setItem('stemma.exercises', value), saved)
+  await expect(badges()).toHaveText(['✓ Done before', 'Optional · ✓ Done'])
+  await expect(status()).toHaveText(['✓ Basics 1/1', '✓ Optional 1/1'])
+  expect(await page.evaluate(() => localStorage.getItem('stemma.exercises'))).toBe(saved)
+
+  // Reset and register the same note again before the first window catches up.
+  await other.evaluate((key) => {
+    localStorage.setItem('stemma.exercises', '{}')
+    localStorage.setItem('stemma.exercises', JSON.stringify({ [key]: { total: 2, done: [] } }))
+  }, key)
+  await expect(badges()).toHaveText(['○ To do', 'Optional · ○ To do'])
+  await expect(status()).toHaveText(['Basics 0/1', 'Optional 0/1'])
 })
 
 test('shows exercise badges in a hover preview without checking answers or recording progress', async () => {

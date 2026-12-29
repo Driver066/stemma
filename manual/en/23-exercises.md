@@ -28,7 +28,7 @@ Pick a topic in **Learning path**. Each note explains one idea at a time. Try it
 
 - Each exercise is a box with To do beside its title. Do what it asks just below it, in the note, or in the app: once every check holds, the box turns green and says ✓ Done.
 - The exercises that ask for keys check that the keys were pressed, and, where they name a file, that this file was in front. Keys of the menus count too, and so does doing the same from the menus or the command palette where the exercise asks for a command.
-- The **Basics** and **Optional** counts in the status bar show which exercises pass now. Click a count to go to the next unfinished exercise in that group.
+- The **Basics** and **Optional** counts in the status bar remember each exercise you’ve completed. Click a count to go to the next unfinished exercise in that group. Switching from section to line focus, for example, keeps credit for the section exercise.
 - Done means your answer passed this time. Done before means it passed earlier. Help > Reset Exercise Progress… clears history only for the selected folder, initially the sandbox. Notes and answers stay in place. Check the full path and completed count before selecting a personal folder. Correct answers may count again.
 - Hover over a link with Cmd or Ctrl held down to see the last result beside each exercise. Previewing a note does not run its checks or update its progress.
 - A few exercises have a Hint folded below them: click it to open it.
@@ -44,7 +44,7 @@ An exercise is a callout of the kind `exercise` with one or more checks on its t
 This sentence is important.
 ```
 
-- Add a separate `%%optional%%` comment on the title line, as in `> [!exercise] Bold a word %%has **important**%% %%optional%%`. The exercise is checked and remembered but counts only toward optional work. The marker alone is not a check. Without any optional exercises the status bar keeps its single Exercises count. Use distinct titles within a note, as history depends on the note’s path and each title.
+- Add a separate `%%optional%%` comment on the title line, as in `> [!exercise] Bold a word %%has **important**%% %%optional%%`. The exercise is checked and remembered but counts only toward optional work. The marker alone is not a check. Without any optional exercises the single Exercises count still shows how many pass now. Use distinct titles within a note, as history depends on the note’s path and each title.
 - The answer is the text after the callout up to the next exercise or the next heading of level one or two. Leave an empty line between the callout and the answer, or the answer becomes part of the callout.
 - Live preview and hover previews hide the checks. Put the cursor on the title line to see and edit them. Like any comment, they are left out of reading view and of exports.
 - Regular expressions are written between slashes, `/…/`, and may end with `i` to ignore case.
