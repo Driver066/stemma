@@ -2283,6 +2283,11 @@ function buildMenu(front = frontWindow()): Menu {
           accelerator: keys('navigate-forward'),
           click: () => sendMenuCommand('navigate-forward')
         },
+        {
+          label: t('nav.lastEdit'),
+          accelerator: keys('navigate-last-edit'),
+          click: () => sendMenuCommand('navigate-last-edit')
+        },
         { type: 'separator' },
         {
           label: t('menu.toggleSidebar'),

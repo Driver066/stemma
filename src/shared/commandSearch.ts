@@ -24,6 +24,8 @@ export interface CommandEntry {
   path: string[]
   /** Its keys as the platform writes them, such as ⇧⌘E, if it has some. */
   shortcut?: string | null
+  /** Alternative search terms that do not change the visible menu name. */
+  alias?: string
 }
 
 export interface RankedCommand {
@@ -88,10 +90,13 @@ export function rankCommands(entries: readonly CommandEntry[], query: string, re
     for (const term of terms) {
       const inLabel = scoreText(label, term)
       const inPath = scoreText(path, term)
+      const alias = entry.alias && scoreText(entry.alias.toLowerCase(), term)
       const fromPath = inPath ? inPath.score * PATH_WEIGHT : 0
       if (inLabel && inLabel.score >= fromPath) {
         score += inLabel.score
         for (const mark of inLabel.marks) marks.add(mark)
+      } else if (alias) {
+        score += alias.score
       } else if (inPath) {
         score += fromPath
       } else {

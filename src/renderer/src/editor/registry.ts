@@ -1,6 +1,7 @@
 import type { ChangeSet, EditorState, Text, TransactionSpec } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import { isSameOrInside, pathAfterMove } from '../../../shared/paths'
+import type { EditPlace } from '../navigation/editTrail'
 import type { ViewerAutosave } from './viewerAutosave'
 import type { RunAction, RunRequest } from '../../../shared/run'
 import type { ChangeListener } from './docSync'
@@ -86,6 +87,8 @@ export interface RevealTarget {
    * `line` and `column`, by editors that have it.
    */
   place?: EditorPlace
+  /** The last user edit, with the editor's scroll snapshot when available. */
+  edit?: EditPlace
   /**
    * Leaves the keyboard where it is, for a look at the place while
    * something else is typed, as the command palette's `:` does.

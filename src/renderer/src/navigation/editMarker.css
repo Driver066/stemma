@@ -1,0 +1,11 @@
+.cm-line.cm-edit-destination {
+  background-color: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+:root[data-motion='full'] .cm-line.cm-edit-destination {
+  animation: edit-destination-fade 160ms 600ms ease-out forwards;
+}
+
+@keyframes edit-destination-fade {
+  to { background-color: transparent; }
+}

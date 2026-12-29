@@ -1,8 +1,8 @@
 import { recordRun } from './exercises/facts'
 import { parser as pythonParser } from '@lezer/python'
 import { nativeLanguage } from '../../shared/nativeKernel'
-import { toggleComment } from '@codemirror/commands'
-import type { EditorState, Transaction, TransactionSpec } from '@codemirror/state'
+import { commentChange } from './editor/editorKeymap'
+import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { useSyncExternalStore } from 'react'
 import { COMPILER_STANDARDS, compilerStandard, isNotebookAction, withCompilerStandard } from '../../shared/languageMenu'
 import type { MenuLanguage } from '../../shared/languageMenu'
@@ -415,14 +415,6 @@ function sendToPython(id: number, code: string): void {
 // Editing
 // ---------------------------------------------------------------------------
 
-/** What a command of CodeMirror's would do, as a change for `editDocument`. */
-function commandChange(state: EditorState, command: typeof toggleComment): TransactionSpec | null {
-  let transaction: Transaction | null = null
-  command({ state, dispatch: (tr) => (transaction = tr) })
-  const tr = transaction as Transaction | null
-  return tr ? { changes: tr.changes, selection: tr.selection, effects: tr.effects, scrollIntoView: tr.scrollIntoView } : null
-}
-
 async function formatFile(path: string, language: 'python' | 'cpp' | 'java', quiet = false): Promise<void> {
   const text = documentText(path)
   if (text === null) return
@@ -431,7 +423,7 @@ async function formatFile(path: string, language: 'python' | 'cpp' | 'java', qui
   // Typing while the formatter ran would be lost.
   if (documentText(path) !== text) return
   // As an edit of the user's, so that Undo takes it back.
-  if (formatted.text !== text) editDocument(path, (state) => replaceChange(state, formatted.text))
+  if (formatted.text !== text) editDocument(path, (state) => replaceChange(state, formatted.text, quiet))
   if (!quiet) toasts.publish(t('langMenu.format.done', { tool: formatted.tool }))
 }
 
@@ -535,7 +527,7 @@ export async function beforeSave(path: string): Promise<void> {
 }
 
 /** The change that turns the editor's text into `next`, touching only the part that differs. */
-function replaceChange(state: EditorState, next: string): TransactionSpec | null {
+function replaceChange(state: EditorState, next: string, onSave: boolean): TransactionSpec | null {
   const current = state.doc.toString()
   if (current === next) return null
   let start = 0
@@ -549,7 +541,7 @@ function replaceChange(state: EditorState, next: string): TransactionSpec | null
   }
   return {
     changes: { from: start, to: currentEnd, insert: next.slice(start, nextEnd) },
-    userEvent: 'input.format'
+    userEvent: onSave ? 'format.save' : 'input.format'
   }
 }
 
@@ -791,7 +783,7 @@ async function run(command: string, target: CommandTarget): Promise<void> {
       if (target.tabId && (EDITING_MODES as readonly string[]).includes(argument)) setMode(target.tabId, argument as EditingMode)
       return
     case 'toggle-comment':
-      editDocument(path, (state) => commandChange(state, toggleComment))
+      editDocument(path, commentChange)
       return
     case 'table': {
       if (language !== 'markdown' || !(TABLE_CHANGES as readonly string[]).includes(argument)) return

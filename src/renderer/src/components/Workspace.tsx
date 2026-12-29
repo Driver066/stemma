@@ -3,6 +3,7 @@ import type { DockviewApi, DockviewDidDropEvent, DockviewReadyEvent, IDockviewPa
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react'
 import { baseName, isSameOrInside, pathAfterMove } from '../../../shared/paths'
 import { forgetMode, moveMode } from '../editor/modes'
+import { editTrail } from '../navigation/editTrail'
 import { navigationHistory } from '../navigation/navigate'
 import { NavButtons } from './NavButtons'
 import { documentInPanel, focusedEditorAt, revealInDocument, revealInPanel, setStartingView } from '../editor/registry'
@@ -353,6 +354,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
           if ('path' in tab) tab.path = pathAfterMove(tab.path, from, to) ?? tab.path
         }
         navigationHistory.movePath(from, to)
+        editTrail.movePath(from, to)
         for (const panel of apiRef.current?.panels ?? []) {
           const current = pathOf(panel)
           const moved = current === null ? null : pathAfterMove(current, from, to)
@@ -362,6 +364,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
         saveLayout.current()
       },
       closePath(path) {
+        editTrail.forget(path)
         for (const panel of [...(apiRef.current?.panels ?? [])]) {
           const current = pathOf(panel)
           if (current !== null && isSameOrInside(current, path)) panel.api.close()

@@ -109,3 +109,10 @@ Paste here:
 
 > [!exercise] Open a tab in the center %%event tree:tab Newton's laws.md%%
 > Drag `Newton's laws.md` from the file tree to the center of the Momentum pane. Drop it when the whole right pane lights up. Switch between the two tabs on the right and check that the exercises stay in place on the left.
+
+## Pick up where you left off
+
+> [!exercise] Go to Last Edit %%key navigate-last-edit%% %%re /^Answer = *6$/m%%
+> Type `6` at the end of the answer line. Open [[Momentum]], then [[Newton's laws]] from the file tree. Press Cmd+Shift+Backspace (Ctrl+Shift+Backspace on Windows and Linux). Check that the answer line lights up and the cursor is just after the 6.
+
+Answer =
