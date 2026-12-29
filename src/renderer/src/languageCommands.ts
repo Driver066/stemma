@@ -395,7 +395,20 @@ async function openPythonPrompt(root: string | null, path: string, code?: string
       const ready = () => tab()?.terminal.buffer.active.cursorX === 4 && /^>>> ?$/.test(cursorLine(id))
       const partial = () => /^(?:\.\.\.|>>> \S)/.test(cursorLine(id)) && !/^>>> (exit|quit)\(\)\s*$/.test(cursorLine(id))
       await waitFor(() => ready() || !terminalAlive(id) || partial(), 8000)
-      if (terminalAlive(id) && ready()) return sendToPython(id, code)
+      if (terminalAlive(id) && ready()) {
+        // A fast second selection can see the previous command being echoed
+        // and mistake it for unfinished manual input. Let xterm consume the
+        // line break first. Some ConPTY redraws only move the cursor.
+        let echoed = false
+        const subscription = tab()?.terminal.onLineFeed(() => { echoed = true })
+        try {
+          sendToPython(id, code)
+          await waitFor(() => echoed || !terminalAlive(id), 1500)
+        } finally {
+          subscription?.dispose()
+        }
+        return
+      }
       if (choose || tab()?.exitCode == null) break
     }
     notices.publish(t('langMenu.python.busy'))

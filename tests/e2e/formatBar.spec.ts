@@ -148,7 +148,8 @@ test('sends the line at the cursor to a Python prompt', async () => {
   await page.keyboard.press('Shift+End')
   await menu('lang:run-selection')
   await expect(page.locator('.output-panel .xterm-rows')).toContainText('>>>', { timeout: 15000 })
-  await editor('calc.py').locator('.cm-line').nth(3).click()
+  await editor('calc.py').locator('.cm-line').nth(3).click({ position: { x: 3, y: 5 } })
+  await expect(editor('calc.py').locator('.cm-content')).toBeFocused()
   await menu('lang:run-selection')
   await expect(page.locator('.output-panel .xterm-rows')).toContainText('double: 42', { timeout: 15000 })
 
@@ -156,7 +157,8 @@ test('sends the line at the cursor to a Python prompt', async () => {
   await page.locator('.output-panel .xterm').click()
   await page.keyboard.type('exit()')
   await page.keyboard.press('Enter')
-  await editor('calc.py').locator('.cm-line').nth(3).click()
+  await editor('calc.py').locator('.cm-line').nth(3).click({ position: { x: 3, y: 5 } })
+  await expect(editor('calc.py').locator('.cm-content')).toBeFocused()
   await page.keyboard.press('End')
   await page.keyboard.type('  # again')
   await expect(editor('calc.py').locator('.cm-line').nth(3)).toContainText('# again')
@@ -168,6 +170,21 @@ test('sends the line at the cursor to a Python prompt', async () => {
   })
   await expect(page.locator('.output-panel .xterm-rows')).toContainText('NameError')
   await expect(page.locator('.output-panel .xterm-rows')).not.toContainText('command not found')
+})
+
+test('sending Python code leaves a partially typed command untouched', async () => {
+  await open('sending.py', 'print(6 * 7)\n')
+  await menu('lang:python-repl')
+  const rows = page.locator('.output-panel .xterm-rows')
+  await expect(rows).toContainText('>>>', { timeout: 15000 })
+  await page.locator('.output-panel .xterm').click()
+  await page.keyboard.type('value = ')
+  await expect(rows).toContainText('>>> value =')
+  await editor('sending.py').locator('.cm-line').first().click({ position: { x: 3, y: 5 } })
+  await menu('lang:run-selection')
+  await expect(page.getByText('Finish the current input or wait for an empty Python prompt before sending code.')).toBeVisible()
+  await expect(rows).not.toContainText('print(6 * 7)')
+  await expect(rows).toContainText('>>> value =')
 })
 
 test('a Python prompt exiting in the background leaves focus in the editor', async () => {
