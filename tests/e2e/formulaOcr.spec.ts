@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { app, editor, modifier, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, editor, modifier, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 import { pdf } from './pdfs'
 
 /**
@@ -290,10 +290,7 @@ class RapidOCR:
     const span = viewer.locator('.textLayer span', { hasText: 'Do not extract' }).first()
     await expect(span).toBeVisible({ timeout: 10000 })
     await page.evaluate(() => window.stemma.settings.update({ formulaOcrEngine: 'pix2tex' }))
-    await app.evaluate(({ ipcMain }) => {
-      ipcMain.removeHandler('ui:context-menu')
-      ipcMain.handle('ui:context-menu', (_, items: { id: string; label: string }[]) => items.find(item => item.label === 'Text only')?.id)
-    })
+    await chooseFromNextMenu('Text only')
     await viewer.getByRole('button', { name: 'Choose mode for this selection' }).click()
     await expect(viewer.locator('.pdf-region-picker')).toBeVisible()
     const box = (await span.boundingBox())!
@@ -313,6 +310,26 @@ class RapidOCR:
     await dialog.getByRole('button', { name: 'Insert', exact: true }).click()
     await expect.poll(() => readFile('text.md')).toBe('Notes\n\nSample \\$5 + \\$2')
   } finally {
+    await fs.rm(rapid, { force: true })
+  }
+})
+
+test('never falls back to a text reader when mixed recognition fails', async () => {
+  const tex = path.join(fakes, 'texteller', '__init__.py')
+  const pix = path.join(fakes, 'pix2text.py')
+  const rapid = path.join(fakes, 'rapidocr_onnxruntime.py')
+  const original = await fs.readFile(tex)
+  try {
+    for (const reader of [tex, pix]) await fs.writeFile(reader, 'raise RuntimeError("math reader failed")\n')
+    await fs.writeFile(rapid, 'raise RuntimeError("text reader was tried")\n')
+    const answer = await page.evaluate(
+      bytes => window.stemma.formulas.recognize(Uint8Array.from(bytes), 'mixed'),
+      [...await picture()]
+    )
+    expect(answer).toMatchObject({ ok: false, reason: 'failed', error: expect.stringContaining('math reader failed') })
+  } finally {
+    await fs.writeFile(tex, original)
+    await fs.rm(pix, { force: true })
     await fs.rm(rapid, { force: true })
   }
 })

@@ -13,6 +13,7 @@ import { getSettings } from '../settings'
 import { mathSyntax } from '../editor/mathSyntax'
 import { editDocument } from '../editor/registry'
 import { recordEvent } from '../exercises/facts'
+import { plainTextForNote } from '../formulaOcr/insert'
 import { insertLatex } from '../formulas/insert'
 import { toasts } from '../fileOps'
 import { closeRecognizer, useOcrRequest } from '../formulaOcr/request'
@@ -205,9 +206,10 @@ function Recognizer({ request }: { request: OcrRequest }) {
   const target = request.target
   const insert = (): void => {
     if (!text) return
-    // Copy plain text literally. Only a Markdown note needs literal dollar signs escaped.
-    const value = plain && target && isNote(target) ? text.replace(/[\\$]/g, '\\$&') : text
-    if (target && editDocument(target, (state) => insertLatex(state, value, [], mode === 'formula' && isNote(target)))) {
+    if (target && editDocument(target, (state) => {
+      const value = plain && isNote(target) ? plainTextForNote(state, text) : text
+      return insertLatex(state, value, [], mode === 'formula' && isNote(target))
+    })) {
       recordEvent('formula-ocr-insert')
       closeRecognizer()
       return

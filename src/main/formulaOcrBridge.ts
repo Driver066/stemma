@@ -211,7 +211,7 @@ for line in sys.stdin:
     mixed = request.get("mode") == "mixed"
     helper = mixed and "pix2text" in have
     if helper and wanted == "auto":
-        choices = ["pix2text"] + [name for name in have if name != "pix2text"]
+        choices = ["pix2text"] + [name for name in choices if name != "pix2text"]
     if not mixed:
         choices = choices[:1]
     if mixed and choices == ["pix2tex"] and not helper:
