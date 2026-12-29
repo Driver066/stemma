@@ -134,7 +134,7 @@ export async function createPath(path: string, kind: EntryKind): Promise<string 
  */
 let linkUpdates: Promise<void> = Promise.resolve()
 
-export async function movePath(from: string, to: string): Promise<string | null> {
+export async function movePath(from: string, to: string, ready?: () => Promise<boolean>): Promise<string | null> {
   if (from === to) return null
   await linkUpdates
   // The open documents are saved to the old location first, so that nothing
@@ -144,6 +144,7 @@ export async function movePath(from: string, to: string): Promise<string | null>
     return t('app.unsavedBeforeMove', { files: unsaved.map(baseName).join(', ') })
   }
   try {
+    if (ready && !(await ready())) return t('code.renameStale')
     await window.stemma.fs.move(from, to)
   } catch (error) {
     return describeError(error)

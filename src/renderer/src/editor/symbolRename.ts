@@ -1,10 +1,12 @@
+import { syntaxTree } from '@codemirror/language'
 import { LSPPlugin } from '@codemirror/lsp-client'
 import type { EditorView } from '@codemirror/view'
-import { planRename, renameEdits, renamePath } from '../../../shared/symbolRename'
+import { javaRenameTarget, optionalRenameTarget, planRename, renameEdits, renamePath, withFileRename } from '../../../shared/symbolRename'
 import type { RenameFile, RenameResult } from '../../../shared/symbolRename'
+import { movePath } from '../fileOps'
 import { t } from '../i18n'
 import { notices } from '../notifications'
-import { applySymbolRename, readText } from '../search/replaceInFiles'
+import { applySymbolRename, readText, renameCollision } from '../search/replaceInFiles'
 import { isHidden } from './embeddedCode'
 import { sameFile, serverRoot } from './languageServer'
 import './symbolRename.css'
@@ -16,10 +18,10 @@ async function preview(plugin: LSPPlugin, root: string, pos: number, oldName: st
   const answer = await client.request<object, RenameResult | null>('textDocument/rename', {
     textDocument: { uri }, position: plugin.toPosition(pos), newName
   })
-  const groups = answer && renameEdits(answer)
+  const groups = answer && renameEdits(answer, root)
   if (!groups) return null
   const files: RenameFile[] = []
-  for (const { textDocument: target, edits } of groups) {
+  for (const { textDocument: target, edits } of groups.files) {
     if (isHidden(target.uri) || serverRoot() !== root) return null
     const path = renamePath(target.uri, root)
     if (!path || files.some((file) => file.path === path)) return null
@@ -31,7 +33,7 @@ async function preview(plugin: LSPPlugin, root: string, pos: number, oldName: st
     if (!file) return null
     files.push(file)
   }
-  return files
+  return withFileRename(files, groups.move, oldName, newName)
 }
 
 /** F2 is limited to actual files. Embedded virtual documents have no writable path. */
@@ -42,7 +44,8 @@ export function renameAtCursor(view: EditorView): boolean {
   const { doc } = view.state
   const pos = view.state.selection.main.head
   const word = view.state.wordAt(pos)
-  if (!word || !plugin?.client.connected || root === null || !renamePath(plugin.uri, root)) {
+  const path = plugin && root !== null && renamePath(plugin.uri, root)
+  if (!word || !plugin?.client.connected || root === null || !path) {
     notices.publish(t('code.renameUnavailable'))
     return true
   }
@@ -77,12 +80,31 @@ export function renameAtCursor(view: EditorView): boolean {
     submit.textContent = t('code.renamePreview')
     submit.disabled = input.value === oldName || !/^[$_\p{ID_Start}][$\p{ID_Continue}]*$/u.test(input.value)
   }
-  function display(files: RenameFile[]): void {
+  async function display(files: RenameFile[]): Promise<void> {
+    const active = files.find((file) => file.path === path)
+    const optional = active && !files.some((file) => file.renameTo)
+      ? optionalRenameTarget(active, syntaxTree(view.state), oldName, input.value) : undefined
+    const taken = active && optional && await renameCollision({ path: active.path, renameTo: optional })
+    if (!dialog.open) return
     let count = 0
     for (const file of files) {
       const label = document.createElement('b')
-      label.textContent = file.path
+      label.textContent = file.renameTo ? `${file.path} → ${file.renameTo}` : file.path
       list.append(label)
+      if (file === active && optional) {
+        const option = document.createElement('label')
+        const checkbox = document.createElement('input')
+        checkbox.type = 'checkbox'
+        checkbox.disabled = !!taken
+        checkbox.onchange = () => {
+          file.renameTo = checkbox.checked ? optional : undefined
+          label.textContent = checkbox.checked ? `${file.path} → ${optional}` : file.path
+        }
+        option.append(checkbox, t('code.renameFile', { path: optional }))
+        const hint = document.createElement('small')
+        hint.textContent = taken ? t('code.renameFileTaken') : t('code.renameFileHint')
+        list.append(option, hint)
+      }
       for (const change of file.changes) {
         const row = document.createElement('code')
         const column = change.from - Math.max(file.before.lastIndexOf('\n', change.from - 1), file.before.lastIndexOf('\r', change.from - 1)) - 1
@@ -122,15 +144,27 @@ export function renameAtCursor(view: EditorView): boolean {
     try {
       if (!plan) {
         message.textContent = t('code.renameWaiting')
-        plan = await preview(plugin, root, word.from, oldName, input.value)
+        const renameTo = javaRenameTarget(path, doc.toString(), [word], oldName, input.value)
+        let collision = renameTo && await renameCollision({ path, renameTo })
+        if (!collision && current() && dialog.open) {
+          plan = await preview(plugin, root, word.from, oldName, input.value)
+          collision = await renameCollision(plan?.find((file) => file.renameTo))
+        }
         if (!dialog.open) return
-        if (plan && current() && view.state.doc === doc) display(plan)
+        if (collision) {
+          plan = null
+          message.textContent = t('code.renameExists', { path: collision })
+          return
+        }
+        if (plan && current() && view.state.doc === doc) await display(plan)
         else {
           plan = null
           message.textContent = t('code.renameUnavailable')
         }
       } else {
-        const failed = await applySymbolRename(plan, current)
+        const checkbox = list.querySelector('input')
+        if (checkbox) checkbox.disabled = true
+        const failed = await applySymbolRename(plan, current, movePath)
         if (!failed.length) {
           dialog.close()
           view.focus()

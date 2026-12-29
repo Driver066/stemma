@@ -115,6 +115,10 @@ In [[messy_format.py]], place the cursor on `kinetic_energy`. Press Shift+F12, f
 
 Try F2 on `kinetic_energy` in [[messy_format.py]]. Preview `motion_energy` and check both the definition and call. Close the preview to leave the exercise unchanged.
 
+Open [[Main.java]] and [[Stats.java]]. In `public class Stats`, press F2 on `Stats` and preview `NumberTools`. Check for `Stats.java → NumberTools.java` and the call to `NumberTools.twice` in Main.java. Close the preview so the other exercises can keep using Stats.java.
+
+In [[Box.py]] or [[Box.cpp]], press F2 on the `Box` class and preview `Crate`. Tick the filename option and check how the heading changes. Untick it to keep the filename and close the preview without applying.
+
 ## Reading previous output
 
 For a Python file, expand **Run code** on the welcome page and check the Python entry. Run [[greet.py]] and then edit the greeting. **Code changed · Previous output** stays visible after saving. Choose **Run again** to try the new greeting.

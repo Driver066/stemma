@@ -10,3 +10,6 @@ dialog.symbol-rename { width: min(640px, 92vw); }
 .symbol-rename code { display: block; padding-block: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .symbol-rename del { background: #e0464826; }
 .symbol-rename ins { background: #35b56630; }
+
+.word-dialog.symbol-rename label { justify-content: flex-start; gap: 6px; overflow-wrap: anywhere; }
+.symbol-rename small { display: block; color: var(--text-muted); margin: 0 0 8px 26px; }

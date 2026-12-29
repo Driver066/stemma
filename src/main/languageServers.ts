@@ -264,8 +264,9 @@ export function sendToServer(owner: number, language: ServerLanguage, body: stri
   }
   if (message.method === 'initialize' && message.params) {
     const capabilities = message.params.capabilities ?? {}
+    const workspaceEdit = { documentChanges: true, resourceOperations: ['rename'] }
     // Settings are asked for, and answered above.
-    capabilities.workspace = { ...(capabilities.workspace as object | undefined), configuration: true }
+    capabilities.workspace = { ...(capabilities.workspace as object | undefined), configuration: true, workspaceEdit }
     message.params.capabilities = capabilities
     // Pyright reads the folder from here rather than from the root.
     if (!message.params.workspaceFolders && typeof message.params.rootUri === 'string') {
@@ -277,7 +278,7 @@ export function sendToServer(owner: number, language: ServerLanguage, body: stri
       const uri = server.session.documents.folder(root)
       message.params.rootUri = uri
       server.session.folders.set(uri, 'assignment')
-      capabilities.workspace = { workspaceFolders: true }
+      capabilities.workspace = { workspaceFolders: true, workspaceEdit }
       // Request complete edits for both real files and the lightweight embedded editor.
       const text = capabilities.textDocument as { completion?: { completionList?: object } } | undefined
       if (text?.completion) text.completion.completionList = { itemDefaults: [] }
