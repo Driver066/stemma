@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newCell } from '../../src/shared/notebook'
 import type { NotebookCell } from '../../src/shared/notebook'
-import { beginExecution, outputWarnings, savedRuns } from '../../src/renderer/src/notebook/outputStatus'
+import { beginExecution, freshMetadata, markPreviousKernel, outputWarnings, previousKernel, savedRuns } from '../../src/renderer/src/notebook/outputStatus'
 
 function code(id: string, count: number | null, output = true): NotebookCell {
   return {
@@ -78,4 +78,16 @@ describe('notebook output warnings', () => {
     expect([...outputWarnings([a, b], runs)]).toEqual([['b', 'order']])
     expect([...outputWarnings([a, b], savedRuns([a, b]))]).toEqual([])
   })
+})
+
+it('keeps the original kernel across switches until an individual cell actually runs', () => {
+  const cells = [code('a', 1), code('b', 2), code('c', 3, false)]
+  const runs = savedRuns(cells)
+  const next = markPreviousKernel(markPreviousKernel(cells, 'C++20'), 'Python')
+  expect(previousKernel(next[0])).toBe('C++20')
+  expect(previousKernel(next[2])).toBeUndefined()
+  expect(outputWarnings(next, runs).get('b')).toBe('kernel')
+  next[0] = { ...next[0], metadata: freshMetadata(next[0]) }
+  expect([...outputWarnings(next, runs)]).toEqual([['b', 'kernel']])
+  expect(next[1].outputs).toEqual(cells[1].outputs)
 })

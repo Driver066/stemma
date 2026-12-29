@@ -59,6 +59,8 @@ With clangd installed, enter `#include <vector>` and `std::vector<int> values;` 
 
 Try [[BinarySearch.ipynb]] (C++20) and [[Memory.ipynb]] (C11). Both include the expected outputs. Check the chosen kernel first and restart before repeating definitions.
 
+In [[BinarySearch.ipynb]], select Java (JShell) and look for the previous kernel label on the saved results. Switch back to the C++ kernel before running C++ code. Changing kernels never runs the cells for you.
+
 ## First run
 
 Expand **Notebooks** on the welcome page to check the tools. If [[energy.ipynb]] needs packages, choose **Choose Python** to switch interpreters, or check the path, copy the command and install them yourself. Choose **Check Again**, then run the cells when ready. Old output stays until execution begins.
