@@ -75,6 +75,9 @@ jobs:
       - name: Check test dependencies
         shell: bash
         run: |
+          # Electron downloads its binary on first use. Keep that network
+          # time outside the first Playwright test's timeout on each shard.
+          node -p "require('electron')"
           python -c "import ipykernel, jupyter_client, sympy"
           for tool in ruff clang-format clangd pdflatex latexmk tectonic; do
             "$tool" --version

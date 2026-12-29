@@ -1,5 +1,6 @@
 import { history, isolateHistory } from '@codemirror/commands'
 import { EditorState, StateEffect } from '@codemirror/state'
+import type { Transaction } from '@codemirror/state'
 
 /**
  * Keep recent selections and undo stacks, never editor views, language
@@ -24,7 +25,7 @@ export class MarkdownHistory {
   }
 
   /** Ticking a task in a rendered cell participates in that cell's text undo. */
-  toggle(id: string, source: string, number: number): string | null {
+  toggle(id: string, source: string, number: number, onEdit?: (change: Transaction) => void): string | null {
     const state = this.get(id, source) ?? EditorState.create({ doc: source, extensions: history() })
     if (!Number.isInteger(number) || number < 1 || number > state.doc.lines) return null
     const line = state.doc.line(number)
@@ -32,12 +33,14 @@ export class MarkdownHistory {
     if (!match) return null
     const from = line.from + match[0].length - 2
     const insert = match[1] === ' ' ? 'x' : ' '
-    const next = state.update({
+    const change = state.update({
       changes: { from, to: from + 1, insert },
       annotations: isolateHistory.of('full'),
       userEvent: 'input.task'
-    }).state
+    })
+    const next = change.state
     this.save(id, next)
+    onEdit?.(change)
     // CodeMirror normalizes line breaks. A checkbox click should change just one character.
     if (!source.includes('\r')) return next.doc.toString()
     const breaks = source.match(/\r\n?|\n/g) ?? []

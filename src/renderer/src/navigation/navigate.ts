@@ -6,6 +6,7 @@ import { createChannel } from '../events'
 import { fileOpens, tabsHandle } from '../fileOps'
 import { fileExists } from '../links/fileIndex'
 import { NavigationHistory } from './history'
+import { editTrail } from './editTrail'
 import type { Place } from './history'
 
 /**
@@ -164,6 +165,28 @@ async function stepNow(direction: 'back' | 'forward'): Promise<boolean> {
   }
   if (shownIn !== null && leaving) navigationHistory.stepped(shownIn, direction, leaving)
   return true
+}
+
+/** Take the same queue as link navigation so rapid presses always see the last destination. */
+export function goToLastEdit(): Promise<void> {
+  const next = stepping.then(async () => {
+    const tabs = tabsHandle()
+    if (!tabs) return
+    const tab = tabs.activeTab()
+    const editor = tab && (documentInPanel(tab.id) ?? (tab.path ? documentAt(tab.path) : undefined))
+    let entry = editTrail.previous(tab?.path ?? null, editor?.view?.()?.state.selection.main.head)
+    while (entry) {
+      const present = documentAt(entry.path) || (await window.stemma.fs.mtime(entry.path).catch(() => null)) !== null
+      if (tabsHandle() !== tabs) return
+      if (present) {
+        await navigate(entry.path, { line: 1, edit: entry }, 'here')
+        return
+      }
+      entry = editTrail.previous(entry.path)
+    }
+  })
+  stepping = next.catch(() => undefined)
+  return next
 }
 
 export const goBack = (): void => void step('back')

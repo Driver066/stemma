@@ -82,11 +82,11 @@ Stemma uses edits and execution order to show these notices. It never reruns cod
 
 ## Focus mode
 
-Choose View > Focus Mode or press Cmd+Opt+F (Ctrl+Alt+F on Windows and Linux). Click Focus in the status bar or press Cmd+Opt+Shift+F to switch units.
+Choose View > Focus Mode or press Cmd+Opt+F (Ctrl+Alt+F on Windows and Linux). Click Focus in the status bar or press Cmd+Opt+Shift+F to switch units. Right-click Focus to choose one directly. Hold the button to see all cells and outputs at full brightness in this pane. Release it to restore the previous view.
 
 - **Block** (the default) keeps the selected cell and its output bright. Press Esc for command mode and use ↑ and ↓ to change cells.
 - **Section** starts at the current Markdown heading, includes its subsections and stops before the next heading of the same or higher level. Cells before the first heading form a section of their own. If there are no headings, only the selected cell stays bright.
-- **Line** highlights the cursor line while you edit code, Markdown or raw text. The output stays bright. In command mode the whole selected cell stays bright.
+- **Line** highlights the cursor line and all selected lines while you edit code, Markdown or raw text. The output stays bright. In command mode the whole selected cell stays bright.
 
 With [typewriter scrolling](02-editing.md#focus-mode) on, typing scrolls the notebook to keep the cursor line near the middle of the pane. Clicking leaves the text in place. Changing the focus unit works without a kernel and leaves the file unchanged.
 
@@ -116,7 +116,7 @@ With a notebook in front, the menu bar has a **Jupyter** menu (clicking "Jupyter
 - **Clear This Cell's Output** and **Clear All Outputs**.
 - **Export Script (.py or .jsh)** for Python writes a `.py` of the same name beside the notebook, each cell starting with `# %%` (as VS Code, PyCharm and Spyder read cells), Markdown cells as comments, and lines that only IPython understands, such as `%matplotlib` and `!pip`, commented out. Exporting again replaces the file it wrote before; a file of that name that it did not write is left alone.
 - For C and C++, **Export Source with Cell Markers** writes `.notebook.c` or `.notebook.cpp` beside the notebook. It preserves cell order, adds `// %%` markers and comments out prose. Add a main function or move declarations as needed before running. Rename the previous export to keep your edits before exporting again.
-- **Documentation** follows the selected kernel. Look up a Java name in the Java API, open the C or C++ reference, or browse Python's standard library, NumPy and the Jupyter notebook guide.
+- **Documentation** follows the selected kernel. Look up a Java name in the Java API, open the C or C++ reference, or browse Python's standard library, NumPy and the Jupyter notebook guide. In a Python code cell, place the cursor on a name and look it up from **Jupyter > Documentation**. Imports in this cell and earlier code cells can expand aliases, such as `np.linspace` to `numpy.linspace`. No cell needs to run.
 
 ## Chinese in plots
 

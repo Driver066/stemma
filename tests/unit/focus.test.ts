@@ -1,10 +1,10 @@
 import { ensureSyntaxTree } from '@codemirror/language'
-import { EditorState } from '@codemirror/state'
+import { EditorSelection, EditorState } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
 import { nextFocusUnit, normalizeSettings } from '../../src/shared/settings'
 import type { FocusUnit } from '../../src/shared/settings'
-import { focusRange } from '../../src/renderer/src/editor/focus'
+import { focusRange, lineInFocus } from '../../src/renderer/src/editor/focus'
 import type { FileKind } from '../../src/renderer/src/editor/languages'
 
 const { languageSupport } = await import('../../src/renderer/src/editor/languages')
@@ -60,6 +60,30 @@ const noteAt = (text: string): string => {
   const at = plain.indexOf(text) + text.length
   return plain.slice(0, at) + '|' + plain.slice(at)
 }
+
+describe('selected lines in focus mode', () => {
+  const doc = 'first\nsecond\nthird\nfourth\nfifth'
+  function brightNumbers(selection: EditorSelection): number[] {
+    const state = EditorState.create({ doc, selection, extensions: EditorState.allowMultipleSelections.of(true) })
+    const unit = focusRange(state, 'text', 'line')
+    return [1, 2, 3, 4, 5].filter((number) => lineInFocus(state, unit, state.doc.line(number)))
+  }
+
+  it('includes every selected line in either direction', () => {
+    expect(brightNumbers(EditorSelection.single(2, 15))).toEqual([1, 2, 3])
+    expect(brightNumbers(EditorSelection.single(15, 2))).toEqual([1, 2, 3])
+    // A backwards selection ending at the next line start contains no part of that line.
+    expect(brightNumbers(EditorSelection.single(doc.indexOf('third'), 2))).toEqual([1, 2])
+  })
+
+  it('keeps separate selections and extra cursors bright without filling the gaps', () => {
+    expect(brightNumbers(EditorSelection.create([
+      EditorSelection.range(0, 2),
+      EditorSelection.cursor(doc.indexOf('third')),
+      EditorSelection.range(doc.length, doc.length - 2)
+    ], 2))).toEqual([1, 3, 5])
+  })
+})
 
 describe('focus mode in a note', () => {
   it('leaves the line of the cursor bright in line mode', async () => {

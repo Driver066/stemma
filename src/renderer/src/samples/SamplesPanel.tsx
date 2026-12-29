@@ -1,3 +1,4 @@
+import { BuildProfiles } from '../run/BuildProfiles'
 import { useEffect, useRef, useState } from 'react'
 import { CircleCheck, CircleDashed, CircleX, Clock3, Copy, FileCode2, ListChecks, Play, PlayCircle, Plus, RefreshCw, RotateCw, Save, Square, Trash2, TriangleAlert } from 'lucide-react'
 import { baseName } from '../../../shared/paths'
@@ -161,6 +162,7 @@ function SetView({ book }: { book: Book }) {
         <span title={path}>{baseName(path)}</span>
         <small title={saveTitle}>{book.dirty ? t('samples.unsaved') : book.revision ? t('samples.saved') : t('samples.memory')}</small>
       </div>
+      <BuildProfiles path={path} />
       {confirmReload && (
         <div className="sample-reload-check">
           <button className="sample-remove" type="button" onClick={() => void loadSamples(path, true)}>{t('samples.discard')}</button>

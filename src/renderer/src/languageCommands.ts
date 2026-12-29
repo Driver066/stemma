@@ -1,7 +1,8 @@
 import { recordRun } from './exercises/facts'
+import { parser as pythonParser } from '@lezer/python'
 import { nativeLanguage } from '../../shared/nativeKernel'
-import { toggleComment } from '@codemirror/commands'
-import type { EditorState, Transaction, TransactionSpec } from '@codemirror/state'
+import { commentChange } from './editor/editorKeymap'
+import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { useSyncExternalStore } from 'react'
 import { COMPILER_STANDARDS, compilerStandard, isNotebookAction, withCompilerStandard } from '../../shared/languageMenu'
 import type { MenuLanguage } from '../../shared/languageMenu'
@@ -27,6 +28,7 @@ import {
   documentText,
   editDocument,
   editorViewAt,
+  focusedEditorAt,
   statusOf
 } from './editor/registry'
 import { lookUpDocs as lookUpOffline, openDocs as openOffline } from './docs/docs'
@@ -424,14 +426,6 @@ function sendToPython(id: number, code: string): void {
 // Editing
 // ---------------------------------------------------------------------------
 
-/** What a command of CodeMirror's would do, as a change for `editDocument`. */
-function commandChange(state: EditorState, command: typeof toggleComment): TransactionSpec | null {
-  let transaction: Transaction | null = null
-  command({ state, dispatch: (tr) => (transaction = tr) })
-  const tr = transaction as Transaction | null
-  return tr ? { changes: tr.changes, selection: tr.selection, effects: tr.effects, scrollIntoView: tr.scrollIntoView } : null
-}
-
 async function formatFile(path: string, language: 'python' | 'cpp' | 'java', quiet = false): Promise<void> {
   const text = documentText(path)
   if (text === null) return
@@ -440,7 +434,7 @@ async function formatFile(path: string, language: 'python' | 'cpp' | 'java', qui
   // Typing while the formatter ran would be lost.
   if (documentText(path) !== text) return
   // As an edit of the user's, so that Undo takes it back.
-  if (formatted.text !== text) editDocument(path, (state) => replaceChange(state, formatted.text))
+  if (formatted.text !== text) editDocument(path, (state) => replaceChange(state, formatted.text, quiet))
   if (!quiet) toasts.publish(t('langMenu.format.done', { tool: formatted.tool }))
 }
 
@@ -544,7 +538,7 @@ export async function beforeSave(path: string): Promise<void> {
 }
 
 /** The change that turns the editor's text into `next`, touching only the part that differs. */
-function replaceChange(state: EditorState, next: string): TransactionSpec | null {
+function replaceChange(state: EditorState, next: string, onSave: boolean): TransactionSpec | null {
   const current = state.doc.toString()
   if (current === next) return null
   let start = 0
@@ -558,7 +552,7 @@ function replaceChange(state: EditorState, next: string): TransactionSpec | null
   }
   return {
     changes: { from: start, to: currentEnd, insert: next.slice(start, nextEnd) },
-    userEvent: 'input.format'
+    userEvent: onSave ? 'format.save' : 'input.format'
   }
 }
 
@@ -638,13 +632,22 @@ export function lookUpName(name: string, language: 'python' | 'c' | 'cpp' | 'jav
 /** A name with the alias of its module spelled out, as `np.linspace` gives `numpy.linspace`. */
 export function resolvePythonName(name: string, code: string): string {
   const [head, ...rest] = name.split('.')
-  for (const match of code.matchAll(/^[ \t]*import[ \t]+([\w.]+)[ \t]+as[ \t]+(\w+)/gm)) {
-    if (match[2] === head) return [match[1], ...rest].join('.')
-  }
-  for (const match of code.matchAll(/^[ \t]*from[ \t]+([\w.]+)[ \t]+import[ \t]+([^\n#]+)/gm)) {
-    for (const part of match[2].replace(/[()]/g, '').split(',')) {
-      const [original, alias] = part.trim().split(/[ \t]+as[ \t]+/)
-      if ((alias ?? original) === head && original) return [`${match[1]}.${original}`, ...rest].join('.')
+  // Later imports in this document shadow earlier aliases.
+  const imports: string[] = []
+  pythonParser.parse(code).iterate({ enter(node) {
+    if (node.name === 'ImportStatement') {
+      imports.push(code.slice(node.from, node.to).replace(/#[^\n]*/g, '').replace(/\\?\r?\n/g, ' '))
+      return false
+    }
+  } })
+  for (const line of imports.reverse()) {
+    const match = /^\s*(?:from\s+([\w.]+)\s+)?import\s+([^#]+)/.exec(line)
+    if (!match) continue
+    for (const part of match[2].replace(/[()]/g, '').split(',').reverse()) {
+      const [original, alias] = part.trim().split(/\s+as\s+/)
+      if ((alias ?? original) === head && /^[\w.]+$/.test(original)) {
+        return [match[1], original, ...rest].filter(Boolean).join('.')
+      }
     }
   }
   return name
@@ -677,7 +680,12 @@ async function lookUpDocs(path: string, language: MenuLanguage): Promise<void> {
     case 'notebook': {
       const current = activeNotebookLanguage(path)
       const state = editorViewAt(path)?.state
-      if (!state || current === 'python') return openDocs(current)
+      if (!state) return openDocs(current)
+      if (current === 'python') {
+        const before = focusedEditorAt(path)?.precedingCode?.() ?? ''
+        const code = before + '\n' + state.sliceDoc(0, state.selection.main.to)
+        return lookUpName(docsNameAt(state, 'python'), 'python', code)
+      }
       lookUpName(docsNameAt(state, current === 'c' ? 'cpp' : current), current, state.doc.toString())
       return
     }
@@ -786,7 +794,7 @@ async function run(command: string, target: CommandTarget): Promise<void> {
       if (target.tabId && (EDITING_MODES as readonly string[]).includes(argument)) setMode(target.tabId, argument as EditingMode)
       return
     case 'toggle-comment':
-      editDocument(path, (state) => commandChange(state, toggleComment))
+      editDocument(path, commentChange)
       return
     case 'table': {
       if (language !== 'markdown' || !(TABLE_CHANGES as readonly string[]).includes(argument)) return

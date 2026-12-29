@@ -64,11 +64,11 @@ class LabWidget extends WidgetType {
       const source = writeLab(next)
       if (source === b.source) return
       host.expected = source
-      view.dispatch({ changes: { from: b.start, to: b.end, insert: source + '\n' }, annotations: isolateHistory.of('full') })
+      view.dispatch({ changes: { from: b.start, to: b.end, insert: source + '\n' }, annotations: isolateHistory.of('full'), userEvent: 'input.lab' })
     }
     const insert = (table: string) => {
       if (!active()) return
-      view.dispatch({ changes: { from: b.to, insert: '\n\n' + table + '\n' }, annotations: isolateHistory.of('full') })
+      view.dispatch({ changes: { from: b.to, insert: '\n\n' + table + '\n' }, annotations: isolateHistory.of('full'), userEvent: 'input.table' })
     }
     host.root.render(data
       ? <Lab key={host.revision} data={data} save={save} edit={!b.below && !b.locked ? edit : undefined} insert={insert} locked={b.locked} />

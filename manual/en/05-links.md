@@ -42,6 +42,16 @@ You can always go back:
 - The history lasts while the app runs; closing a tab drops its history.
 - With a browser tab in front, the same keys go back and forward in the browser.
 
+## Go to Last Edit
+
+After reading a PDF, checking other notes and using the calculator, press **Cmd+Shift+Backspace** (**Ctrl+Shift+Backspace** on Windows and Linux) to pick up where you left off. The line lights up briefly. Press again to visit earlier edits.
+
+You can also choose View > Go to Last Edit, right-click the Back arrow ‹ on the tab bar or search the command palette for “last edit”.
+
+- This works in notes, code, LaTeX, text files and notebook cells. Consecutive edits in a paragraph leave one stop at the last cursor position. Pasting, deleting, commenting code and inserting pictures or tables count too. After resizing a picture or checking off a task, you return to its line.
+- Moving the cursor, scrolling, searching, following links and working in a draft leave no stops. Inserting the draft into a note counts as editing the note. Autosave, formatting on save and automatic table alignment leave no stops.
+- Each window remembers up to 100 places. Closing a tab leaves its edits in the list. Renaming or moving a file in Stemma updates its path. The list stays in memory until you change folders or close the window.
+
 ## Previews on hover
 
 Hold Cmd/Ctrl and rest the mouse on a link to see the note, or the section, it leads to. Preview links under Settings > General can show it when the mouse rests there, or never.

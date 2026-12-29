@@ -40,6 +40,7 @@ export interface SampleSet {
 }
 
 export interface SampleRequest {
+  cppProfile?: import('./cppProfiles').CppProfile
   path: string
   set: SampleSet
   /** Identifies this run to the window and to Stop. */

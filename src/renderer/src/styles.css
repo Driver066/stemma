@@ -10491,6 +10491,22 @@ mark.links-match {
   --focus-dim: 0.34;
 }
 
+/* A hold in the status bar reveals just the active pane, including a notebook's outputs. */
+.app:has(.status-focus[data-peek]) .workspace .dv-active-group .editor-panel {
+  --focus-dim: 1;
+  --focus-gutter-dim: 1;
+}
+
+.status-focus[data-peek] {
+  background: var(--hover);
+  color: var(--accent);
+}
+
+.status-focus:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 /* The lines away from the part being written, with the math, plots and tables among them. */
 .cm-focus-mode .cm-focus-dim,
 .cm-focus-mode .cm-content > [data-focus-dim] {
@@ -10499,7 +10515,7 @@ mark.links-match {
 
 /* The line numbers step back too, apart from the cursor's. */
 .cm-focus-mode .cm-gutterElement:not(.cm-activeLineGutter) {
-  opacity: 0.55;
+  opacity: var(--focus-gutter-dim, 0.55);
 }
 
 /* Leave cell controls, live run status, warnings and kernel input at full contrast. */

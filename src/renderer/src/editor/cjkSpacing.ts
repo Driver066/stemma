@@ -19,6 +19,6 @@ export function cjkSpacingChange(state: EditorState, whole = false, quiet = whol
   if (positions.size === 0) return null
   return {
     changes: [...positions].sort((a, b) => a - b).map((at) => ({ from: at, insert: ' ' })),
-    userEvent: 'input.format'
+    userEvent: quiet ? 'format.save' : 'input.format'
   }
 }

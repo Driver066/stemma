@@ -269,9 +269,10 @@ function codeBetween(doc: Text, tree: Tree, line: number): FocusRange {
 // ---- The part in focus ----------------------------------------------------
 
 /** The part of the file that focus mode leaves bright, around the main cursor. */
-export function focusRange(state: EditorState, kind: FileKind, unit: FocusUnit, tree: Tree = syntaxTree(state)): FocusRange {
+export function focusRange(
+  state: EditorState, kind: FileKind, unit: FocusUnit, tree: Tree = syntaxTree(state), head = state.selection.main.head
+): FocusRange {
   const doc = state.doc
-  const head = state.selection.main.head
   const line = doc.lineAt(head)
   if (unit === 'line') return { from: line.from, to: line.to }
   const at = textStart(doc, line.number)
@@ -296,6 +297,22 @@ export function focusRange(state: EditorState, kind: FileKind, unit: FocusUnit, 
 
 // ---- The editor -----------------------------------------------------------
 
+/** A selection can grow outside the cursor's unit, or span disjoint lines with multiple cursors. */
+export function lineInFocus(state: EditorState, unit: FocusRange, line: FocusRange): boolean {
+  if (line.to >= unit.from && line.from <= unit.to) return true
+  // CodeMirror keeps ranges in order. Find the first one that doesn't end before this line.
+  const ranges = state.selection.ranges
+  let low = 0
+  let high = ranges.length
+  while (low < high) {
+    const mid = (low + high) >>> 1
+    const range = ranges[mid]
+    if (range.to < line.from || (range.to === line.from && !range.empty)) low = mid + 1
+    else high = mid
+  }
+  return low < ranges.length && ranges[low].from <= line.to
+}
+
 const dimmedLine = Decoration.line({ class: 'cm-focus-dim' })
 
 /** The attribute that dims a picture of math, a plot or a table drawn among the lines. */
@@ -316,7 +333,10 @@ function dimmer(part: StateField<FocusRange>) {
         this.markPictures()
       }
       update(update: ViewUpdate): void {
-        if (update.docChanged || update.viewportChanged || update.state.field(part) !== update.startState.field(part)) {
+        // Extending a selection can move its edge without changing the cursor's block.
+        const changedSelection = update.selectionSet && (!update.state.selection.main.empty || !update.startState.selection.main.empty ||
+          update.state.selection.ranges.length > 1 || update.startState.selection.ranges.length > 1)
+        if (update.docChanged || update.viewportChanged || changedSelection || update.state.field(part) !== update.startState.field(part)) {
           this.decorations = this.build()
         }
         // Any update may draw a picture afresh.
@@ -330,7 +350,7 @@ function dimmer(part: StateField<FocusRange>) {
         const { from, to } = this.view.viewport
         for (let pos = from; pos <= to; ) {
           const line = state.doc.lineAt(pos)
-          if (line.to < range.from || line.from > range.to) builder.add(line.from, line.from, dimmedLine)
+          if (!lineInFocus(state, range, line)) builder.add(line.from, line.from, dimmedLine)
           pos = line.to + 1
         }
         return builder.finish()
@@ -352,7 +372,7 @@ function dimmer(part: StateField<FocusRange>) {
               }
               // A table whose cell is being edited stays bright, as the line being written would.
               const editing = child.querySelector('.cm-table-cell-active') !== null
-              child.toggleAttribute(DIM_ATTRIBUTE, !editing && (pos < range.from || pos > range.to))
+              child.toggleAttribute(DIM_ATTRIBUTE, !editing && !lineInFocus(this.view.state, range, this.view.state.doc.lineAt(pos)))
             }
           }
         })

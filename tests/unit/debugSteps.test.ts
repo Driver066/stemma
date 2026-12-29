@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { atDebugPrompt } from '../../src/shared/debugger'
-import { continueFromPdbStart, debugSteps, javaAttachArguments } from '../../src/main/debugSteps'
+import { continueFromPdbStart, debugSteps, javaAttachArguments, onJavaDebugStart } from '../../src/main/debugSteps'
 import { javaSteps } from '../../src/shared/java'
 import { runSteps } from '../../src/shared/run'
 
@@ -41,4 +41,17 @@ it('keeps piped LLDB stopped across inspections and honors the first Python stop
   const start = 'Breakpoint 1 at /src/test.py:3\n> /src/test.py(2)<module>()\n-> print(1)\n(Pdb) '
   expect(continueFromPdbStart(start, 2)).toBe(false)
   expect(continueFromPdbStart(start, 3)).toBe(true)
+})
+
+it('waits for the suspended Java thread across pipe reads and sets the breakpoint only once', () => {
+  let count = 0
+  const output = onJavaDebugStart(() => { count++ })
+  expect(output('Initializing jdb ...\r\n> ')).toBe(false)
+  expect(output('VM Started: No frames on the current call stack\r\n\r\nmain[')).toBe(false)
+  expect(count).toBe(0)
+  expect(output('1] ')).toBe(false)
+  expect(count).toBe(1)
+  expect(output('Deferring breakpoint.\nmain[1] > ')).toBe(true)
+  expect(output('Breakpoint hit:\nmain[1] ')).toBe(true)
+  expect(count).toBe(1)
 })

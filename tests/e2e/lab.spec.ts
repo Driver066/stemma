@@ -41,6 +41,8 @@ test('measures a swing, moves the bob, restores a run and inserts a table', asyn
   await expect.poll(() => readFile('lab.md')).toContain('"records":[{"kind":"pendulum"')
   await lab.getByLabel('Edit source').click()
   await expect(editor('lab.md').locator('.cm-line', { hasText: '```lab pendulum' })).toBeVisible()
+  await page.keyboard.press(`${modifier}+Shift+Backspace`)
+  await expect(editor('lab.md').locator('.cm-edit-destination')).toContainText('Simple pendulums · Simulated data')
 })
 
 test('switches a circuit, drags parts, and wires a floating meter', async () => {
