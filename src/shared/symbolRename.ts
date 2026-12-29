@@ -1,4 +1,7 @@
-import { isValidName } from './paths'
+import type { Tree } from '@lezer/common'
+import { parser as java } from '@lezer/java'
+import { javaTypeNodes } from './java'
+import { baseName, isValidName, joinPath, parentDir, splitExtension } from './paths'
 
 interface Position { line: number; character: number }
 export interface SymbolEdit {
@@ -11,29 +14,132 @@ interface TextDocumentEdit {
 }
 export interface RenameResult {
   changes?: Record<string, SymbolEdit[]>
-  documentChanges?: (TextDocumentEdit | { kind: string })[]
+  documentChanges?: (TextDocumentEdit | {
+    kind: string
+    oldUri?: string
+    newUri?: string
+    options?: { overwrite?: boolean; ignoreIfExists?: boolean }
+  })[]
 }
 
 export interface RenameFile {
   path: string
+  renameTo?: string
   before: string
   after: string
   changes: { from: number; to: number; insert: string; line: number; text: string }[]
 }
 
-/** A rename may replace identifiers only. Refuse resource operations and unsafe paths. */
-export function renameEdits(result: RenameResult): TextDocumentEdit[] | null {
+interface FileMove { from: string; to: string }
+
+/** Only one sibling rename can accompany the text edits. Never create, delete or overwrite. */
+export function renameEdits(result: RenameResult, root: string, realRoot?: string): {
+  files: (TextDocumentEdit & { path: string })[]
+  move?: FileMove
+} | null {
+  const relative = (uri: string) => renamePath(uri, root) ?? (realRoot ? renamePath(uri, realRoot) : null)
   const files: TextDocumentEdit[] = []
+  let move: FileMove | undefined
   if (result.documentChanges && result.changes) return null
   if (result.documentChanges) {
     for (const change of result.documentChanges) {
-      if ('kind' in change || !change.textDocument || !Array.isArray(change.edits)) return null
-      files.push(change)
+      if ('kind' in change) {
+        if (change.kind !== 'rename' || move || !change.oldUri || !change.newUri ||
+            change.options?.overwrite || change.options?.ignoreIfExists) return null
+        const from = relative(change.oldUri)
+        const to = relative(change.newUri)
+        if (!from || !to || from === to || parentDir(from) !== parentDir(to)) return null
+        move = { from, to }
+      } else {
+        if (!change.textDocument || !Array.isArray(change.edits)) return null
+        files.push(change)
+      }
     }
   } else {
     for (const [uri, edits] of Object.entries(result.changes ?? {})) files.push({ textDocument: { uri }, edits })
   }
-  return files.length ? files : null
+  // clangd can send the same edits twice for a symlinked workspace
+  // (for example /var and /private/var on macOS). Only collapse identical
+  // aliases in the unordered changes map, never ordered documentChanges.
+  const unique = new Map<string, TextDocumentEdit & { path: string }>()
+  for (const file of files) {
+    const uri = file.textDocument.uri
+    const path = relative(uri)
+    if (!path) return null
+    const existing = unique.get(path)
+    if (existing) {
+      if (!result.changes || !realRoot ||
+          !!renamePath(existing.textDocument.uri, root) === !!renamePath(uri, root) ||
+          JSON.stringify(existing.edits) !== JSON.stringify(file.edits)) return null
+      continue
+    }
+    unique.set(path, { ...file, path })
+  }
+  return unique.size ? { files: [...unique.values()], move } : null
+}
+
+/**
+ * JDT LS may supply only text edits, or refuse a collision before it gives
+ * us a preview. Look for a change to the exact top-level declaration, never a
+ * similarly named field, nested type, comment or use in a different file.
+ */
+export function javaRenameTarget(path: string, text: string, edits: readonly { from: number; to: number }[], oldName: string, name: string): string | undefined {
+  if (!/\.java$/i.test(path)) return
+  const { stem, extension } = splitExtension(baseName(path))
+  for (let node = java.parse(text).topNode.firstChild; node; node = node.nextSibling) {
+    if (!javaTypeNodes.has(node.name)) continue
+    const type = node.getChild('Definition')
+    if (!type || text.slice(type.from, type.to) !== oldName) continue
+    if (stem !== oldName && !node.getChild('Modifiers')?.getChild('public')) continue
+    if (edits.some((edit) => edit.from === type.from && edit.to === type.to)) {
+      const target = joinPath(parentDir(path), name + extension)
+      if (target !== path) return target
+    }
+  }
+}
+
+/**
+ * For Python and native sources the filename is a convention. Offer an
+ * explicit choice only for a matching definition in the active file.
+ * Use the editor's tree so this does not require loading another parser.
+ */
+export function optionalRenameTarget(file: RenameFile, tree: Tree, oldName: string, name: string): string | undefined {
+  const { stem, extension } = splitExtension(baseName(file.path))
+  if (stem !== oldName || /\.java$/i.test(file.path) || !isValidName(name + extension)) return
+  for (const edit of file.changes) {
+    const id = tree.resolveInner(edit.from, 1)
+    if (id.from !== edit.from || id.to !== edit.to) continue
+    let declaration = id.parent
+    if (id.name === 'VariableName') {
+      if (declaration?.name !== 'ClassDefinition' && declaration?.name !== 'FunctionDefinition') continue
+    } else if (id.name === 'TypeIdentifier') {
+      if (!declaration || !['StructSpecifier', 'ClassSpecifier', 'EnumSpecifier'].includes(declaration.name)) continue
+    } else if (id.name === 'Identifier' && declaration?.name === 'FunctionDeclarator') {
+      declaration = declaration.parent
+      if (declaration?.name !== 'FunctionDefinition') continue
+    } else continue
+    let scope = declaration.parent
+    if (scope?.name === 'DecoratedStatement' || scope?.name === 'TemplateDeclaration') scope = scope.parent
+    while (scope?.name === 'CompoundStatement' && scope.parent?.name === 'NamespaceDefinition') scope = scope.parent.parent
+    if (scope?.type.isTop) return joinPath(parentDir(file.path), name + extension)
+  }
+}
+
+/** A server-supplied move must match the actual symbol edit and preserve the extension. */
+export function withFileRename(files: RenameFile[], move: FileMove | undefined, oldName: string, name: string): RenameFile[] | null {
+  let planned: FileMove | undefined
+  for (const file of files) {
+    let to = javaRenameTarget(file.path, file.before, file.changes, oldName, name)
+    if (move?.from === file.path && !/\.java$/i.test(file.path)) {
+      const { stem, extension } = splitExtension(baseName(file.path))
+      if (stem === oldName) to = joinPath(parentDir(file.path), name + extension)
+    }
+    if (!to) continue
+    if (planned || !isValidName(baseName(to)) || files.some((other) => other.path === to)) return null
+    planned = { from: file.path, to }
+  }
+  if (move && (move.from !== planned?.from || move.to !== planned.to)) return null
+  return files.map((file) => file.path === planned?.from ? { ...file, renameTo: planned.to } : file)
 }
 
 export function renamePath(uri: string, root: string): string | null {

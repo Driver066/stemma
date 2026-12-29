@@ -30,6 +30,12 @@ const states = new Map<ServerLanguage, ServerState>()
 const handlers = new Map<ServerLanguage, Set<(message: string) => void>>()
 const listeners = new Set<() => void>()
 let root: string | null = null
+const realRoots = new WeakMap<LSPClient, string>()
+
+export function serverRealRoot(client: LSPClient): string | undefined {
+  return realRoots.get(client)
+}
+
 /** When each server last ended on its own, so that one that keeps failing is given up on. */
 const crashes = new Map<ServerLanguage, number[]>()
 
@@ -173,7 +179,7 @@ function fileDiagnostics(): ReturnType<typeof serverDiagnostics> {
     notificationHandlers: {
       'textDocument/publishDiagnostics': (client: LSPClient, params: PublishedDiagnostics) => {
         // Pyright writes a Windows path back otherwise than it was sent, so the file is found by sameFile.
-        const file = client.workspace.getFile(params.uri) ?? client.workspace.files.find((open) => sameFile(open.uri, params.uri))
+        const file = client.workspace.getFile(params.uri) ?? client.workspace.files.find((open) => sameFile(open.uri, params.uri, root, serverRealRoot(client)))
         if (!file || (params.version != null && params.version !== file.version)) return false
         const view = file.getView()
         const plugin = view && LSPPlugin.get(view)
@@ -222,6 +228,7 @@ function ensure(language: ServerLanguage, path?: string, text = ''): void {
         client.disconnect()
         return
       }
+      if (status.realRoot) realRoots.set(client, status.realRoot)
       states.set(language, { kind: 'ready', client })
       notify()
     } catch (error) {

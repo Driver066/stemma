@@ -163,6 +163,11 @@ Explore without a progress check. Run `python3 -c "import sys; print(sys.executa
 >
 > > [!tip]- What else changes when you rename a function?
 > > Press F2 on `kinetic_energy` in [[messy_format.py]]. Enter `motion_energy` and preview the changes. Can you find both the definition and the call? Close the preview to keep the original name for the next exercise.
+>
+> > [!tip]- When does F2 change the filename too?
+> > Open [[Main.java]] and [[Stats.java]]. In `public class Stats`, press F2 on `Stats` and preview `NumberTools`. Check for `Stats.java → NumberTools.java` and the call to `NumberTools.twice` in Main.java. Close the preview so the other exercises can keep using Stats.java.
+> >
+> > In [[Box.py]] or [[Box.cpp]], press F2 on the `Box` class and preview `Crate`. Tick the filename option and check how the heading changes. Untick it to keep the filename and close the preview without applying.
 
 ## Optional · Format Python code
 

@@ -1,3 +1,5 @@
+import { parentDir } from '../../../shared/paths'
+import type { movePath } from '../fileOps'
 import type { RenameFile } from '../../../shared/symbolRename'
 import { hasUnsavedChanges } from '../editor/registry'
 import type { TextMatch } from '../../../shared/api'
@@ -286,18 +288,33 @@ async function saveOpen(files: readonly ReplacedFile[]): Promise<void> {
   await Promise.all(files.filter((file) => documentText(file.path) !== null).map((file) => flushDocument(file.path).catch(() => undefined)))
 }
 
+/** Check at preview and again before writing. The final move also refuses to overwrite. */
+export async function renameCollision(file?: Pick<RenameFile, 'path' | 'renameTo'>): Promise<string | null> {
+  const to = file?.renameTo
+  if (!file || !to) return null
+  if (documentText(to) !== null) return to
+  if (file.path.toLowerCase() === to.toLowerCase()) {
+    // stat alone cannot distinguish a case-only rename from an existing sibling.
+    const siblings = await window.stemma.fs.list(parentDir(to))
+    return siblings.some((entry) => entry.path === to) ? to : null
+  }
+  return await window.stemma.fs.mtime(to) === null ? null : to
+}
+
 /**
  * Use the same compare-before-write and shutdown barrier as folder replace.
  * A preview is indivisible. Check all documents before the first write,
  * then check again at each write and undo earlier files on a late failure.
  */
-export function applySymbolRename(plan: RenameFile[], valid: () => boolean): Promise<string[]> {
-  return tracked(commitRename(plan, valid))
+export function applySymbolRename(plan: RenameFile[], valid: () => boolean, move?: typeof movePath): Promise<string[]> {
+  return tracked(commitRename(plan, valid, move))
 }
 
-async function commitRename(plan: RenameFile[], valid: () => boolean): Promise<string[]> {
+async function commitRename(plan: RenameFile[], valid: () => boolean, move?: typeof movePath): Promise<string[]> {
   const started = folder
   const written: ReplacedFile[] = []
+  const source = plan.find((file) => file.renameTo)
+  if (source?.renameTo && (!move || await renameCollision(source))) return [source.renameTo]
   for (const file of plan) {
     if (folder !== started || !valid() || (await readText(file.path))?.text !== file.before) return [file.path]
   }
@@ -311,5 +328,17 @@ async function commitRename(plan: RenameFile[], valid: () => boolean): Promise<s
   await saveOpen(written)
   const dirty = written.filter((file) => hasUnsavedChanges(file.path))
   if (dirty.length) return [...new Set([...dirty.map((file) => file.path), ...await undoAll(written)])]
+  if (source?.renameTo && move) {
+    // Move last so every earlier write can still be undone at its original path.
+    // Pending link updates or saves can yield before the actual filesystem call.
+    const ready = async () => {
+      if (folder !== started || !valid()) return false
+      const disk = await window.stemma.fs.read(source.path)
+      return folder === started && valid() && !hasUnsavedChanges(source.path) &&
+        lineBreaks(disk.content, '\n') === lineBreaks(source.after, '\n')
+    }
+    const failed = await move(source.path, source.renameTo, ready).catch(() => source.renameTo)
+    if (failed) return [source.renameTo, ...await undoAll(written)]
+  }
   return []
 }
