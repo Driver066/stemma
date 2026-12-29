@@ -324,7 +324,7 @@ function Recognizer({ request }: { request: OcrRequest }) {
         </div>
         <div className="ocr-picture" data-empty={picture === null || undefined}>
           {picture ? (
-            <img src={picture.url} alt={t('ocr.picture')} draggable={false} />
+            <PicturePreview key={picture.url} picture={picture} />
           ) : (
             <span className="muted">{phase.kind === 'capturing' ? t('ocr.capturing') : t('ocr.dropHere')}</span>
           )}
@@ -424,6 +424,24 @@ function Recognizer({ request }: { request: OcrRequest }) {
         </div>
       </div>
     </div>
+  )
+}
+
+/** A full page fits at first. Enlarge it without changing the image sent to OCR. */
+function PicturePreview({ picture }: { picture: PreparedPicture }) {
+  const [large, setLarge] = useState(false)
+  const label = t(large ? 'ocr.fitImage' : 'ocr.zoomImage')
+  return (
+    <button
+      type="button"
+      className="ocr-image-zoom"
+      aria-label={label}
+      title={label}
+      aria-pressed={large}
+      onClick={() => setLarge(!large)}
+    >
+      <img src={picture.url} alt={t('ocr.picture')} draggable={false} />
+    </button>
   )
 }
 

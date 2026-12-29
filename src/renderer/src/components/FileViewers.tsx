@@ -1,7 +1,7 @@
 import { alerts } from '../notifications'
 import { pictureMenu } from '../editor/pictures'
 import type { IDockviewPanelProps } from 'dockview-react'
-import { ArrowDown, ArrowUp, ChevronDown, Eraser, Files, Minus, MousePointer2, Plus, ScanText } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, Eraser, FileScan, Files, Minus, MousePointer2, Plus, ScanText } from 'lucide-react'
 import type { AnnotationEditorUIManager } from 'pdfjs-dist'
 import { openPdfTools, registerPdfFlush } from '../pdfTools/open'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -33,8 +33,8 @@ import { readBookmarks } from '../pdfOutline'
 import type { PdfTarget } from '../pdfOutline'
 import { handleMarkTools, type PdfTool as Tool } from '../pdfMarkTools'
 import { publishDetail } from '../statusDetails'
-import { recognizeFormula } from '../formulaOcr/request'
-import { PdfRegionPicker } from './PdfRegionPicker'
+import { recognizeFormula, useOcrRequest } from '../formulaOcr/request'
+import { drawWholePage, PdfRegionPicker } from './PdfRegionPicker'
 import type { RegionPageView } from './PdfRegionPicker'
 
 /**
@@ -320,6 +320,12 @@ export function PdfPanel(props: ViewerProps) {
   const [tool, setTool] = useState<Tool>('none')
   /** While a box is being drawn round math, to recognize it. */
   const [picking, setPicking] = useState<OcrMode | false>(false)
+  const capture = useRef<AbortController | null>(null)
+  const [capturingPage, setCapturingPage] = useState(false)
+  const recognition = useOcrRequest()
+  useEffect(() => {
+    if (recognition) capture.current?.abort()
+  }, [recognition])
   /** While bookmarks are written into the file, until it loads anew: no marking then, as the marks would be lost. */
   const [rewriting, setRewriting] = useState(false)
   const [highlightColor, setHighlightColor] = useState<string>(HIGHLIGHT_COLORS[0][1])
@@ -530,6 +536,7 @@ export function PdfPanel(props: ViewerProps) {
     })()
     return () => {
       disposed = true
+      capture.current?.abort()
       viewerRef.current = null
       busRef.current = null
       cleanup()
@@ -891,6 +898,34 @@ export function PdfPanel(props: ViewerProps) {
     void showSource(pathNow(), pageNumber, x - left, top - y)
   }
 
+  /** Freeze the current page at the click, including before pdf.js has painted it. */
+  const readPage = async (): Promise<void> => {
+    const viewer = viewerRef.current
+    const document = viewer?.pdfDocument
+    if (!viewer || !document || capture.current) return
+    const number = viewer.currentPageNumber
+    const rotation = viewer.pagesRotation
+    const controller = new AbortController()
+    capture.current = controller
+    setPicking(false)
+    setTool('none')
+    setCapturingPage(true)
+    try {
+      const page = await document.getPage(number)
+      controller.signal.throwIfAborted()
+      const data = await drawWholePage(page, rotation, controller.signal)
+      if (controller.signal.aborted || viewer !== viewerRef.current || !props.api.isActive) return
+      if (!data) throw new Error(t('viewer.pageImageFailed'))
+      recordEvent('pdf-read-page')
+      recognizeFormula({ kind: 'picture', data, mode: 'text', pdf: { path: pathNow(), page: number } })
+    } catch (cause) {
+      if (!controller.signal.aborted) alerts.publish(t('viewer.readFailed', { page: String(number), reason: describeError(cause) }))
+    } finally {
+      capture.current = null
+      setCapturingPage(false)
+    }
+  }
+
   /** Goes to the page typed in the toolbar. */
   const goToPage = (typed: string): void => {
     const viewer = viewerRef.current
@@ -929,6 +964,8 @@ export function PdfPanel(props: ViewerProps) {
     } else if (mod && event.key === '-') {
       event.preventDefault()
       zoom(1 / 1.2)
+    } else if (event.key === 'Escape' && capturingPage) {
+      capture.current?.abort()
     } else if (event.key === 'Escape' && picking) {
       setPicking(false)
     } else if (event.key === 'Escape' && tool !== 'none' && !(event.target instanceof HTMLInputElement)) {
@@ -1019,7 +1056,7 @@ export function PdfPanel(props: ViewerProps) {
             type="button"
             className="pdf-button pdf-tool pdf-pick-formula"
             aria-pressed={!!picking}
-            disabled={page.pages === 0}
+            disabled={page.pages === 0 || capturingPage}
             aria-label={t('viewer.pickFormula')}
             title={t('viewer.pickFormula.hint')}
             onClick={() => {
@@ -1034,7 +1071,7 @@ export function PdfPanel(props: ViewerProps) {
             type="button"
             className="pdf-button"
             aria-haspopup="menu"
-            disabled={page.pages === 0}
+            disabled={page.pages === 0 || capturingPage}
             aria-label={t('viewer.pickMode')}
             title={t('viewer.pickMode')}
             onClick={async () => {
@@ -1051,6 +1088,18 @@ export function PdfPanel(props: ViewerProps) {
             <ChevronDown size={13} aria-hidden="true" />
           </button>
         </span>
+        <button
+          type="button"
+          className="pdf-button pdf-tool"
+          aria-label={t('viewer.readPage')}
+          aria-busy={capturingPage}
+          title={t('viewer.readPage.hint')}
+          disabled={page.pages === 0 || rewriting || capturingPage}
+          onClick={() => void readPage()}
+        >
+          {capturingPage ? <span className="ocr-spinner" /> : <FileScan size={14} aria-hidden="true" />}
+          <span>{t('viewer.readPage')}</span>
+        </button>
         <span className="pdf-spacer" />
         {page.pages > 0 && (
           <span className="pdf-page">
