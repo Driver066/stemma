@@ -7,7 +7,8 @@ For long writing, focus mode leaves the part you are writing as it is and dims t
 | Cmd/Ctrl+Opt/Alt+F, or View > Focus Mode | Turns focus mode on or off |
 | Cmd/Ctrl+Opt/Alt+Shift+F | Line → block → section → line (turns it on first if it is off) |
 | Clicking Focus: Block in the status bar | The same: the next unit |
-| View > Focus On | Picks line, block or section |
+| Right-click Focus, press Shift+F10 on the button or choose View > Focus On | Picks line, block or section |
+| Hold Focus, or hold Space with the button focused | Reveals the whole text in this pane until you let go |
 | View > Typewriter Scrolling | Keeps the line you type on in the middle |
 
 They are in Settings > Editor > Focus mode too, and every window and tab shares them.
@@ -19,7 +20,7 @@ They are in Settings > Editor > Focus mode too, and every window and tab shares 
 3. Go to the List section: on the first item, it and the two items indented under it are bright; on an inner item, only that one.
 4. Go into the code block: the whole block is bright.
 5. Press Cmd/Ctrl+Opt/Alt+Shift+F for Section: everything under the cursor's heading is bright, the smaller headings below it too. Move to the Energy section and the bright part follows.
-6. Press it again for Line: only the line of the cursor. Once more brings back Block.
+6. Right-click Focus in the status bar and choose Line. Select both lines of the first paragraph. Both stay bright. Hold Focus to see the whole text, then release it. The selection stays bright. Click in the text to clear the selection, then click Focus once to return to Block.
 7. Turn on View > Typewriter Scrolling and type a few lines at the end of the practice note, pressing Enter each time: the line you type on stays in the middle of the editor. Clicking somewhere does not make the text jump.
 8. Open [[focus_demo.py]] and, by Block, put the cursor in the method `grow`: only that method is bright; by Section, the whole class `Shape` is. On the `print` lines at the end, Block lights those lines without a blank line between them.
 9. Open [[focus_demo.tex]]: a paragraph is a block, and in the `equation` environment the paragraphs joined to it and the whole environment light together; sections follow `\section` and `\subsection`.
