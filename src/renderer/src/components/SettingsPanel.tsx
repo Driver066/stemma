@@ -52,7 +52,7 @@ import { updateSettings, useSettings } from '../settings'
 import { BrowserSettings } from './BrowserSettings'
 import { EnvironmentCheck, VersionDetails } from './EnvironmentCheck'
 import { FormulaOcrSettings } from './FormulaOcrSettings'
-import { SETTINGS_CATEGORY_KEY, settingsPageRequests } from '../browser/tabs'
+import { openSettingsPage, SETTINGS_CATEGORY_KEY, settingsPageRequests } from '../browser/tabs'
 
 /** The keys of Save, as the menu shows them. */
 const SAVE_KEY = showKeys(mainKeys('save', window.stemma.platform), window.stemma.platform)
@@ -520,52 +520,80 @@ function SavingSettings() {
     void updateSettings({ historyKinds: HISTORY_KINDS.filter((each) => kinds.has(each)) })
   }
   return (
-    <Group title={t('settings.group.saving')}>
-      <Setting label={t('settings.autoSave')} hint={t('settings.autoSave.hint', { key: SAVE_KEY })}>
-        <Switch
-          label={t('settings.autoSave')}
-          checked={settings.autoSave}
-          onChange={(autoSave) => void updateSettings({ autoSave })}
-        />
-      </Setting>
-      <Setting label={t('settings.cjkSpacingOnSave')} hint={t('settings.cjkSpacingOnSave.hint')}>
-        <Switch
-          label={t('settings.cjkSpacingOnSave')}
-          checked={settings.cjkSpacingOnSave}
-          onChange={(cjkSpacingOnSave) => void updateSettings({ cjkSpacingOnSave })}
-        />
-      </Setting>
-      <Setting label={t('settings.formatOnSave')} hint={t('settings.formatOnSave.hint')}>
-        <Switch
-          label={t('settings.formatOnSave')}
-          checked={settings.formatOnSave}
-          onChange={(formatOnSave) => void updateSettings({ formatOnSave })}
-        />
-      </Setting>
-      <Setting label={t('settings.fileHistory')} hint={t('settings.fileHistory.hint')}>
-        <Switch
-          label={t('settings.fileHistory')}
-          checked={settings.fileHistory}
-          onChange={(fileHistory) => void updateSettings({ fileHistory })}
-        />
-      </Setting>
-      {settings.fileHistory && (
-        <Setting label={t('settings.historyKinds')} hint={t('settings.historyKinds.hint')} stacked>
-          <div className="settings-checks" role="group" aria-label={t('settings.historyKinds')}>
-            {HISTORY_KINDS.map((kind) => (
-              <label key={kind} className="settings-check">
-                <input
-                  type="checkbox"
-                  checked={settings.historyKinds.includes(kind)}
-                  onChange={(event) => toggleKind(kind, event.target.checked)}
-                />
-                <span>{t(`settings.historyKind.${kind}`)}</span>
-              </label>
-            ))}
-          </div>
+    <>
+      <Group title={t('settings.group.saving')} hint={t('settings.group.saving.hint')}>
+        <Setting label={t('settings.autoSave')} hint={t('settings.autoSave.hint')}>
+          <Switch
+            label={t('settings.autoSave')}
+            checked={settings.autoSave}
+            onChange={(autoSave) => void updateSettings({ autoSave })}
+          />
         </Setting>
-      )}
-    </Group>
+      </Group>
+      <Group title={t('settings.group.manualSave', { key: SAVE_KEY })} hint={t('settings.group.manualSave.hint')}>
+        <Setting label={t('settings.cjkSpacingOnSave')} hint={t('settings.cjkSpacingOnSave.hint')}>
+          <Switch
+            label={t('settings.cjkSpacingOnSave')}
+            checked={settings.cjkSpacingOnSave}
+            onChange={(cjkSpacingOnSave) => void updateSettings({ cjkSpacingOnSave })}
+          />
+        </Setting>
+        <Setting
+          label={t('settings.formatOnSave')}
+          hint={
+            <>
+              {t('settings.formatOnSave.hint')}{' '}
+              <button
+                type="button"
+                className="settings-link"
+                onClick={(event) => {
+                  const panel = event.currentTarget.closest('.settings')
+                  openSettingsPage('run')
+                  requestAnimationFrame(() => {
+                    const picker = panel?.querySelector<HTMLSelectElement>('[data-category="run"] .python-formatter')
+                    picker?.focus({ preventScroll: true })
+                    picker?.scrollIntoView({ block: 'center' })
+                  })
+                }}
+              >
+                {t('settings.chooseFormatter')}
+              </button>
+            </>
+          }
+        >
+          <Switch
+            label={t('settings.formatOnSave')}
+            checked={settings.formatOnSave}
+            onChange={(formatOnSave) => void updateSettings({ formatOnSave })}
+          />
+        </Setting>
+      </Group>
+      <Group title={t('settings.group.history')}>
+        <Setting label={t('settings.fileHistory')} hint={t('settings.fileHistory.hint')}>
+          <Switch
+            label={t('settings.fileHistory')}
+            checked={settings.fileHistory}
+            onChange={(fileHistory) => void updateSettings({ fileHistory })}
+          />
+        </Setting>
+        {settings.fileHistory && (
+          <Setting label={t('settings.historyKinds')} hint={t('settings.historyKinds.hint')} stacked>
+            <div className="settings-checks" role="group" aria-label={t('settings.historyKinds')}>
+              {HISTORY_KINDS.map((kind) => (
+                <label key={kind} className="settings-check">
+                  <input
+                    type="checkbox"
+                    checked={settings.historyKinds.includes(kind)}
+                    onChange={(event) => toggleKind(kind, event.target.checked)}
+                  />
+                  <span>{t(`settings.historyKind.${kind}`)}</span>
+                </label>
+              ))}
+            </div>
+          </Setting>
+        )}
+      </Group>
+    </>
   )
 }
 
@@ -1403,6 +1431,7 @@ function RunSettings() {
         </Setting>
         <Setting label={t('settings.pythonFormatter')} hint={t('settings.pythonFormatter.hint')}>
           <select
+            className="python-formatter"
             aria-label={t('settings.pythonFormatter')}
             value={settings.pythonFormatter}
             onChange={(event) => void updateSettings({ pythonFormatter: event.target.value as PythonFormatter })}
@@ -1788,7 +1817,7 @@ export function Switch({ label, checked, onChange, disabled }: { label: string; 
 
 interface SettingProps {
   label: string
-  hint: string
+  hint: ReactNode
   /** Puts the control below the label, for controls that need the full width. */
   stacked?: boolean
   children: ReactNode
