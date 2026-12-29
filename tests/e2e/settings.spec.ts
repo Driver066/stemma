@@ -35,7 +35,7 @@ test('keeps the scroll position when switching away from the Settings tab and ba
   }
 })
 
-test('distinguishes automatic and manual saving and links to the Python formatter', async () => {
+test('keeps what happens on Save together, and spelling on a page of its own', async () => {
   await openSettings()
   await page.getByRole('tab', { name: 'General', exact: true }).click()
   const saving = page.locator('.settings-group', { has: page.getByRole('heading', { name: 'Saving' }) })
@@ -47,21 +47,22 @@ test('distinguishes automatic and manual saving and links to the Python formatte
   await expect(manual.getByRole('switch', { name: 'Format code' })).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Preview links' })).toBeVisible()
 
+  await page.getByRole('tab', { name: 'Spelling and grammar' }).click()
+  await expect(page.getByRole('switch', { name: 'Check spelling' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Editor', exact: true }).click()
+  await expect(page.getByRole('switch', { name: 'Check spelling' })).toHaveCount(0)
+  await expect(page.getByRole('switch', { name: 'Show the format bar' })).toBeVisible()
+})
+
+test('links to the Python formatter from the saving options and search results', async () => {
+  await openSettings()
+  await page.getByRole('tab', { name: 'General', exact: true }).click()
   for (const query of ['', 'pressing save']) {
     await search().fill(query)
     await page.getByRole('button', { name: 'Choose Python formatter' }).click()
     await expect(search()).toHaveValue('')
     await expect(page.getByRole('combobox', { name: 'Python formatter' })).toBeFocused()
   }
-})
-
-test('keeps spelling on a page of its own', async () => {
-  await openSettings()
-  await page.getByRole('tab', { name: 'Spelling and grammar' }).click()
-  await expect(page.getByRole('switch', { name: 'Check spelling' })).toBeVisible()
-  await page.getByRole('tab', { name: 'Editor', exact: true }).click()
-  await expect(page.getByRole('switch', { name: 'Check spelling' })).toHaveCount(0)
-  await expect(page.getByRole('switch', { name: 'Show the format bar' })).toBeVisible()
 })
 
 test('finds settings on every page, and they can be changed right there', async () => {
