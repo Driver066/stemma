@@ -115,6 +115,15 @@ test('a new shell uses the selected interpreter and compiler directories without
   await expect(terminalTabs()).toHaveCount(2)
   await command(report)
   await expect(screen()).toContainText('tools=second env', { timeout: 15_000 })
+
+  // Finish both interactive shells before Electron teardown. On Windows,
+  // closing the app with both processes still attached can stall the worker.
+  // The separate quit test below covers terminating a running shell.
+  for (const tab of [terminalTabs().last(), terminalTabs().first()]) {
+    await tab.getByRole('tab').click()
+    await command('exit')
+    await expect(tab).toHaveAttribute('data-exited', 'true', { timeout: 10_000 })
+  }
 })
 
 test('backspacing over Chinese input clears both columns before typing the age', async () => {
