@@ -78,7 +78,9 @@ export function TerminalView() {
       observer.disconnect()
       tab.element.remove()
     }
-  }, [tab])
+    // Exit updates the tab record. The same xterm is still mounted and
+    // must not take focus back from a user already editing the next line.
+  }, [tab?.terminal])
 
   return (
     <div className="terminal-view" ref={host}>

@@ -159,6 +159,7 @@ test('sends the line at the cursor to a Python prompt', async () => {
   await editor('calc.py').locator('.cm-line').nth(3).click()
   await page.keyboard.press('End')
   await page.keyboard.type('  # again')
+  await expect(editor('calc.py').locator('.cm-line').nth(3)).toContainText('# again')
   await menu('lang:run-selection')
   await expect(page.locator('.terminal-tab[data-exited=true]')).toHaveCount(1, { timeout: 15000 })
   // A new Python reads it: it knows nothing of the function from before.
@@ -167,6 +168,22 @@ test('sends the line at the cursor to a Python prompt', async () => {
   })
   await expect(page.locator('.output-panel .xterm-rows')).toContainText('NameError')
   await expect(page.locator('.output-panel .xterm-rows')).not.toContainText('command not found')
+})
+
+test('a Python prompt exiting in the background leaves focus in the editor', async () => {
+  await open('focus.py', `import os,time; print(142*3); exec("while not os.path.exists('go.txt'): time.sleep(0.05)"); exit()`)
+  await editor('focus.py').locator('.cm-line').first().click()
+  await menu('lang:run-selection')
+  const rows = page.locator('.output-panel .xterm-rows')
+  await expect(rows).toContainText('426', { timeout: 15000 })
+  const content = editor('focus.py').locator('.cm-content')
+  await content.click()
+  await expect(content).toBeFocused()
+  await fs.writeFile(path.join(workspace, 'go.txt'), 'go')
+  await expect(page.locator('.terminal-tab[data-exited=true]')).toHaveCount(1, { timeout: 15000 })
+  await expect(content).toBeFocused()
+  await page.keyboard.insertText('value')
+  await expect(content).toContainText('value')
 })
 
 test('sends selections to the chosen Python and keeps the previous prompt for switching back', async () => {
