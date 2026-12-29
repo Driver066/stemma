@@ -9,9 +9,13 @@
 > 在 keys_demo.py 里按 Cmd+Shift+Enter（或 F6）只检查语法。
 
 > [!exercise] 在光标行暂停 %%key debug-line in keys_demo.py%% %%optional%%
-> 打开 [[keys_demo.py]]，把光标放到 `area` 的 `return width * height` 一行，按 F9。Python 暂停后查看局部变量，验证宽是 3、高是 4。
+> 打开 [[keys_demo.py]]，把光标放到 `area` 的 `return width * height` 一行，按 F9。Python 暂停后查看局部变量，验证宽是 3、高是 4，然后停止调试。
 > > [!tip]- 同一行代码，下一次的值一样吗？
-> > 停止调试后，打开 [[messy_format.py]]。在 `kinetic_energy` 的 `return` 行按 F9，查看「局部变量」中的 `m`、`v` 和调用栈。点「继续」，比较下一组数，再停止调试。
+> > 打开 [[messy_format.py]]。在 `kinetic_energy` 的 `return` 行按 F9，查看「局部变量」中的 `m`、`v` 和调用栈。点「继续」，比较下一组数，再停止调试。
+
+> [!exercise] 在两个函数里暂停 %%key toggle-breakpoint in keys_demo.py%% %%optional%%
+> 有断点时，F9 按断点暂停。打开 [[keys_demo.py]]，在 `area` 和 `perimeter` 的 `return` 行各按一次 Shift+F9，看看行号旁的圆点。
+> 按 F9，第一次暂停时查看变量，再点「继续」。第二次停在 `perimeter` 里了吗？停止调试，从 Python 菜单清除此文件的断点。
 
 > [!exercise] 停止 %%key stop-run%% %%optional%%
 > 按 Shift+F5 停止正在运行的程序（没在运行时按了也没关系）。

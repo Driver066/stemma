@@ -1,3 +1,4 @@
+import { breakpoints } from './breakpoints'
 import { activeProfile } from './cppProfiles'
 import { atDebugPrompt } from '../../../shared/debugger'
 import { Text } from '@codemirror/state'
@@ -6,7 +7,7 @@ import type { RunAction, RunEvent, RunRequest } from '../../../shared/run'
 import { javaRoot, javaSource } from '../../../shared/java'
 import { javaHelpers } from '../../../shared/javaSnippet'
 import { codeBlocksIn, codeBlockStartingAt, markedRunBlock, markRunBlock } from '../editor/codeRun'
-import { documentAt, documentText, subscribeStatus, unsavedDocuments, flushDocument, hasUnsavedChanges, runRequestOf } from '../editor/registry'
+import { documentAt, documentText, statusOf, subscribeStatus, unsavedDocuments, flushDocument, hasUnsavedChanges, runRequestOf } from '../editor/registry'
 import { describeError } from '../errors'
 import { recordCommand, recordRun } from '../exercises/facts'
 import { notices } from '../fileOps'
@@ -161,7 +162,7 @@ window.stemma.run.onEvent((event) => {
   const { run } = state
   if (event.kind === 'end' && run?.id === event.id && !event.stopped && event.code === 0) {
     const { action, source } = run.request
-    if (action === 'run' && source.kind === 'file' && source.breakpoint === undefined) {
+    if (action === 'run' && source.kind === 'file' && source.breakpoints === undefined) {
       recordRun('run:success', source.path)
       if (run.hadInput) recordRun('run:with-input', source.path)
     }
@@ -233,6 +234,13 @@ export async function saveForRun(path: string, sources: string[] = []): Promise<
   if (![...paths].some(hasUnsavedChanges)) return true
   notices.publish(t('run.unsaved'))
   return false
+}
+
+export function debugSource(path: string, cursor: number): Promise<void> {
+  const language = runLanguageOfFile(path)
+  if (!language || isJShellScript(path)) return Promise.resolve()
+  const lines = breakpoints.lines(path)
+  return startRun({ language, action: 'run', source: { kind: 'file', path, breakpoints: lines.length ? [...lines] : [cursor] } })
 }
 
 /** Runs or checks code. Files are saved first, since the run reads them from disk. */
@@ -319,7 +327,8 @@ export function runAgain(): void {
   if (!request) return
   const { source } = request
   if (source.kind === 'file') {
-    void startRun(request)
+    if (source.breakpoints) void debugSource(source.path, statusOf(source.path)?.line ?? source.breakpoints[0])
+    else void startRun(request)
     return
   }
   if (source.kind === 'draft') {

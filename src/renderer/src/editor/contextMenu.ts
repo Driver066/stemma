@@ -623,6 +623,8 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   menu.item(t('langMenu.runWithCommand'), command('lang:run-command'))
   if (target.tabId && !script) {
     menu.item(t('debug.line'), command('lang:debug-line'), { accelerator: keys('debug-line') })
+    menu.item(t('debug.toggle'), command('lang:toggle-breakpoint'), { accelerator: keys('toggle-breakpoint') })
+    menu.item(t('debug.clear'), command('lang:clear-breakpoints'))
   }
   menu.separator()
   menu.item(t('langMenu.toggleComment'), command('lang:toggle-comment'), { accelerator: keys('toggle-comment') })

@@ -9,9 +9,13 @@ Use the file named in each question. Shortcuts count even without Python or LaTe
 > In keys_demo.py press Cmd+Shift+Enter (or F6) to only check the syntax.
 
 > [!exercise] Pause at the cursor %%key debug-line in keys_demo.py%% %%optional%%
-> In [[keys_demo.py]], place the cursor on `return width * height` in `area` and press F9. When Python pauses, check the local variables. The width should be 3 and the height 4.
+> In [[keys_demo.py]], place the cursor on `return width * height` in `area` and press F9. When Python pauses, check the local variables. The width should be 3 and the height 4. Stop the session.
 > > [!tip]- Same line, same values next time?
-> > Stop debugging and open [[messy_format.py]]. Press F9 on the `return` line in `kinetic_energy`. Inspect `m` and `v` under **Local variables** and look at the **Call stack**. Click **Continue**, compare the next pair and stop debugging.
+> > Open [[messy_format.py]]. Press F9 on the `return` line in `kinetic_energy`. Inspect `m` and `v` under **Local variables** and look at the **Call stack**. Click **Continue**, compare the next pair and stop debugging.
+
+> [!exercise] Stop at two functions %%key toggle-breakpoint in keys_demo.py%% %%optional%%
+> When breakpoints are set, F9 uses them. In [[keys_demo.py]], press Shift+F9 on the `return` lines in `area` and `perimeter`. Look for a dot beside each line number.
+> Press F9, inspect the variables at the first pause, then choose **Continue**. Did the second pause land in `perimeter`? Stop debugging and clear the breakpoints for this file from the Python menu.
 
 > [!exercise] Stop %%key stop-run%% %%optional%%
 > Press Shift+F5 to stop a running program (pressing it when nothing runs is fine too).

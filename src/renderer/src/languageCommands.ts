@@ -13,8 +13,9 @@ import { EDITING_MODES, editingStyle, isReadingMode } from '../../shared/setting
 import type { EditingMode } from '../../shared/settings'
 import { TABLE_CHANGES } from '../../shared/tableFormat'
 import type { TableChange } from '../../shared/tableFormat'
-import { runLanguageOfFile } from '../../shared/run'
-import { startRun } from './run/runs'
+import { toggleBreakpoint } from './editor/breakpointGutter'
+import { breakpoints, debuggable } from './run/breakpoints'
+import { debugSource } from './run/runs'
 import { javaLookup } from '../../shared/javaDocs'
 import { javaSnippet, javaSnippetPath, unwrapJava } from '../../shared/javaSnippet'
 import { javaEntry, javaSteps, jshellStep } from '../../shared/java'
@@ -889,11 +890,14 @@ async function run(command: string, target: CommandTarget): Promise<void> {
         submit: (line) => void runInTerminal(target, path, line)
       })
       return
+    case 'toggle-breakpoint':
+    case 'clear-breakpoints':
     case 'debug-line': {
-      const language = runLanguageOfFile(path)
-      const breakpoint = statusOf(path)?.line
-      if (!language || !breakpoint || /\.jsh$/i.test(path)) return notices.publish(t('debug.source'))
-      await startRun({ language, action: 'run', source: { kind: 'file', path, breakpoint } })
+      const line = statusOf(path)?.line
+      if (!line || !debuggable(path)) return notices.publish(t('debug.source'))
+      if (action === 'toggle-breakpoint') toggleBreakpoint(path, line)
+      else if (action === 'clear-breakpoints') breakpoints.update(path, [])
+      else await debugSource(path, line)
       return
     }
     case 'run-debug':
