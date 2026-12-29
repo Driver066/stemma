@@ -2,7 +2,7 @@ import katex from '../katex'
 import 'katex/dist/katex.min.css'
 import { useMemo, useState } from 'react'
 import { settingMatches } from '../../../shared/settingsSearch'
-import { keysOf, manualKeys, SHORTCUT_GROUPS, SHORTCUTS, showKeys, TITLE_MENU_KEY } from '../../../shared/shortcuts'
+import { keysOf, shortcutAliases, SHORTCUT_GROUPS, SHORTCUTS, showKeys, TITLE_MENU_KEY } from '../../../shared/shortcuts'
 import type { MessageKey } from '../../../shared/i18n'
 import type { Key } from '../../../shared/shortcuts'
 import { cheatSheet } from '../editor/snippets/cheatSheet'
@@ -36,7 +36,7 @@ export function shortcutRows(terms: readonly string[] = []): ShortcutRow[] {
   }
   for (const item of SHORTCUTS) {
     const keys = keysOf(item, platform)
-    const aliases = platform === 'darwin' ? keys.map((chord) => manualKeys(chord, true)) : []
+    const aliases = terms.length ? keys.flatMap((chord) => shortcutAliases(chord, platform)) : []
     add({ id: item.id, group: item.group, name: t(item.label), keys: keys.map(formatKeys) }, aliases)
   }
   return rows

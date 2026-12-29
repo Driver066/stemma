@@ -240,13 +240,37 @@ export function showKeys(given: readonly Key[], platform: string, click = 'Click
  * in Markdown tables.
  */
 export function manualKeys(keys: readonly Key[], mac: boolean): string {
+  return keyNames(keys, mac).replaceAll('`', '\\`')
+}
+
+function keyNames(keys: readonly Key[], mac: boolean): string {
   const names: Record<string, string> = mac ? { Mod: 'Cmd', Alt: 'Opt', Click: 'click', Drag: 'drag' } : { Mod: 'Ctrl', Click: 'click', Drag: 'drag' }
   const order = mac ? ['Ctrl', 'Mod', 'Alt', 'Shift'] : ['Mod', 'Ctrl', 'Alt', 'Shift']
   const rank = (key: Key): number => (order.includes(key) ? order.indexOf(key) : order.length)
   return [...keys]
     .sort((a, b) => rank(a) - rank(b))
-    .map((key) => names[key] ?? (key === '`' ? '\\`' : key))
+    .map((key) => names[key] ?? key)
     .join('+')
+}
+
+/** The individual chords represented by a compact range like 1–6. */
+function expandDigits(keys: readonly Key[]): (readonly Key[])[] {
+  const range = keys.find((key) => /^\d–\d$/.test(key))
+  if (!range) return [keys]
+  const [from, to] = range.split('–').map(Number)
+  return Array.from({ length: to - from + 1 }, (_, i) => keys.map((key) => key === range ? String(from + i) : key))
+}
+
+/** Search also accepts individual digits and plain-text Mac key names. */
+export function shortcutAliases(keys: readonly Key[], platform: string): string[] {
+  const mac = platform === 'darwin'
+  const aliases = mac ? [keyNames(keys, true)] : []
+  for (const chord of expandDigits(keys)) {
+    if (chord === keys) continue
+    aliases.push(showKeys(chord, platform))
+    if (mac) aliases.push(keyNames(chord, true))
+  }
+  return aliases
 }
 
 /**
@@ -260,9 +284,7 @@ export function shortcutOfAccelerator(given: string, platform: string): string |
   const wanted = normal(given)
   for (const found of SHORTCUTS) {
     for (const keys of keysOf(found, platform)) {
-      const range = keys.map((key) => /^(\d)–(\d)$/.exec(key)).find(Boolean)
-      const digits = range ? Array.from({ length: Number(range[2]) - Number(range[1]) + 1 }, (_, i) => Number(range[1]) + i) : [undefined]
-      if (digits.some((digit) => normal(toAccelerator(keys, digit)) === wanted)) return found.id
+      if (expandDigits(keys).some((chord) => normal(toAccelerator(chord)) === wanted)) return found.id
     }
   }
   return null
