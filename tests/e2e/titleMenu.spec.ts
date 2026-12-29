@@ -29,6 +29,83 @@ test('keeps macOS native and follows the active file in the Windows and Linux ti
   await expect(heading('Markdown')).toHaveCount(0)
 })
 
+test('anchors the sidebar at the left and the search button over the middle of Quick Open', async () => {
+  test.skip(process.platform === 'darwin')
+  const toggle = page.getByRole('button', { name: 'Hide left sidebar' })
+  const search = page.locator('.search-button')
+  const center = (selector: string) => page.locator(selector).evaluate((element) => {
+    const rect = element.getBoundingClientRect()
+    return rect.left + rect.width / 2 - window.innerWidth / 2
+  })
+  const first = (await toggle.boundingBox())!
+  expect(first.x).toBeCloseTo(10, 0)
+  expect(first.width).toBe(28)
+  await toggle.focus()
+  await page.keyboard.press('Tab')
+  await expect(heading('File')).toBeFocused()
+  expect(await center('.search-button')).toBeCloseTo(0, 0)
+  await treeItem('README.md').click()
+  await expect(heading('Markdown')).toBeVisible()
+  expect(await toggle.boundingBox()).toEqual(first)
+  expect(await center('.search-button')).toBeCloseTo(0, 0)
+  await toggle.click()
+  await expect(page.locator('.sidebar')).toBeHidden()
+  expect(await center('.search-button')).toBeCloseTo(0, 0)
+  await search.click()
+  await expect(page.locator('.quick-open')).toBeVisible()
+  expect(await center('.quick-open')).toBeCloseTo(0, 0)
+})
+
+test('keeps sandbox, search and window controls apart in both languages at minimum width and high zoom', async () => {
+  test.skip(process.platform === 'darwin')
+  await heading('File').click()
+  await menu().getByText('Open Sandbox').click()
+  const badge = page.locator('.sandbox-badge')
+  await expect(badge).toBeVisible()
+  for (const language of ['en', 'zh-CN'] as const) {
+    await page.evaluate((language) => window.stemma.settings.update({ language }), language)
+    await expect(badge.getByRole('button')).toHaveText(language === 'en' ? 'Leave' : '退出')
+    for (const [width, zoom] of [[1024, 1], [720, 1], [720, 1.25]]) {
+      await app.evaluate(({ BrowserWindow }, { width, zoom }) => {
+        const win = BrowserWindow.getAllWindows()[0]
+        win.setContentSize(width, 640)
+        win.webContents.setZoomFactor(zoom)
+      }, { width, zoom })
+      await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width / zoom)
+      if (zoom > 1) {
+        await expect(badge.getByRole('img')).toBeVisible()
+        await expect(page.locator('.search-button-name')).toBeHidden()
+      } else {
+        await expect(badge.locator('.sandbox-badge-label')).toBeVisible()
+      }
+      const layout = await page.locator('.title-bar').evaluate((bar) => {
+        const rect = (selector: string) => bar.querySelector(selector)!.getBoundingClientRect()
+        const search = rect('.search-button')
+        const leave = rect('.sandbox-badge')
+        return {
+          center: search.left + search.width / 2 - window.innerWidth / 2,
+          vertical: search.top + search.height / 2 - leave.top - leave.height / 2,
+          drag: search.left - rect('.title-menu').right,
+          before: leave.left - search.right,
+          after: rect('.title-bar-drafts').left - leave.right,
+          toggle: rect('.title-bar-start button').width
+        }
+      })
+      expect(layout.center).toBeCloseTo(0, 0)
+      expect(layout.vertical).toBeCloseTo(0, 0)
+      expect(layout.drag).toBeGreaterThanOrEqual(29)
+      expect(layout.before).toBeGreaterThanOrEqual(7)
+      expect(layout.after).toBeGreaterThanOrEqual(5)
+      expect(layout.toggle).toBeCloseTo(28, 0)
+    }
+  }
+  await page.locator('.search-button').click()
+  await expect(page.locator('.quick-open')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await badge.getByRole('button').click()
+  await expect(badge).toHaveCount(0)
+})
+
 test('keeps the trailing menus reachable at minimum width and in another locale', async () => {
   test.skip(process.platform === 'darwin')
   await treeItem('README.md').click()

@@ -163,15 +163,14 @@ button {
   padding-left: calc(82px / var(--frame-zoom));
 }
 
-/* Leave room for the overlaid window controls on Windows and Linux. */
-.title-bar:not([data-platform='darwin']) {
-  padding-right: calc(150px / var(--frame-zoom));
+.title-bar-start {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-/* In full screen the window's controls are gone, and the bar's buttons go to its edges. */
-.title-bar[data-full-screen] {
-  padding-left: 10px;
-  padding-right: 10px;
+.title-bar-start > button {
+  flex: none;
 }
 
 .title-bar-center {
@@ -181,27 +180,95 @@ button {
   justify-content: center;
 }
 
-/* Windows and Linux: shrink the search field first, keeping a strip for dragging.
-   The menu then yields its last headings to the overflow button. */
-.title-menu ~ .title-bar-center {
-  flex: 1 0 min(156px, 26%);
-  padding-left: 30px;
+/* Windows and Linux. The search field shares Quick Open's window center.
+   Shrink it to fit all menu headings before using the overflow menu. The
+   76px beside the headings covers the inset, toggle, gap and drag strip. */
+.title-bar:not([data-platform='darwin']) {
+  --overlay: calc(100vw - env(titlebar-area-width, calc(100vw - 142px / var(--frame-zoom))));
+  --controls: calc(var(--overlay) + 8px / var(--frame-zoom));
+  --search-width: clamp(min(24vw, 240px), 100% - 2 * (var(--menu-width) + 76px), 420px);
+  /* Three 28px buttons with 2px gaps, and 8px clear of the search field. */
+  --tools: calc(var(--controls) + 88px + 8px + var(--badge-width, 0px));
+  display: grid;
+  padding: 0;
+  /* Only at extreme zoom may the tools take extra space to stay usable. */
+  grid-template-columns: minmax(0, 1fr) clamp(28px, 100% - 2 * var(--tools), var(--search-width)) 1fr;
 }
 
-.title-menu ~ .title-bar-center:has(.sandbox-badge) {
-  flex-basis: min(252px, 48%);
+.title-bar-start:has(.title-menu) {
+  /* Together with the grid gap this leaves 30px to drag the window. */
+  padding: 0 22px 0 10px;
 }
 
-@media (max-width: 600px) {
-  .title-menu ~ .title-bar-center .sandbox-badge-label,
-  .title-menu ~ .title-bar-center:has(.sandbox-badge) .search-button-name {
+.title-bar:not([data-platform='darwin']) .title-bar-center {
+  container: title-search / inline-size;
+}
+
+.title-bar:not([data-platform='darwin']) .title-bar-end {
+  justify-content: flex-end;
+  padding-right: var(--controls);
+}
+
+.title-bar:has(.title-bar-end .sandbox-badge) {
+  /* Reserve the longer of the two labels plus the gap before the tools. */
+  --badge-width: 132px;
+}
+
+.title-bar-end .sandbox-badge {
+  margin: 0 6px 0 0;
+  height: 26px;
+}
+
+.sandbox-badge > svg {
+  display: none;
+}
+
+@container title-search (width < 112px) {
+  .title-bar-center .search-button {
+    width: 28px;
+    padding: 0;
+  }
+
+  .search-button-name {
+    display: none;
+  }
+}
+
+@media (max-width: 780px) {
+  .title-bar-end .sandbox-badge-label,
+  .title-bar-end .sandbox-badge button {
+    padding: 0 4px;
+  }
+
+  .title-bar-end:has(.sandbox-badge) .icon-button {
+    width: 24px;
+  }
+}
+
+/* Below the minimum window width in CSS pixels the app is zoomed in.
+   Keep Leave legible even when the sandbox label becomes an icon. */
+@media (width < 720px) {
+  .title-bar-end .sandbox-badge-label {
     display: none;
   }
 
-  .title-menu ~ .title-bar-center:has(.sandbox-badge) {
-    flex-basis: 116px;
-    padding-left: 4px;
+  .title-bar-end .sandbox-badge > svg {
+    display: block;
+    margin: 0 4px;
   }
+
+  .title-bar-end:has(.sandbox-badge) {
+    gap: 0;
+  }
+}
+
+/* In full screen the window's controls are gone. */
+.title-bar[data-full-screen] {
+  --controls: 10px;
+}
+
+.title-bar[data-platform='darwin'][data-full-screen] {
+  padding-left: 10px;
 }
 
 .title-menu {
@@ -335,7 +402,7 @@ button {
   white-space: nowrap;
 }
 
-/* Shown beside the search field while the sandbox is open. */
+/* On macOS the sandbox badge stays beside the search field. */
 .sandbox-badge {
   -webkit-app-region: no-drag;
   flex: none;

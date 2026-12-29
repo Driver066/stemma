@@ -3,7 +3,7 @@
 Look to the right of a result for its menu or shortcut.
 
 > [!exercise] Open the command palette %%did command-palette%%
-> Press Cmd/Ctrl+Shift+P or choose View > Command Palette…. Use the arrows to move, Return to run and Esc to close. On Windows and Linux you can press F10 and move right to View.
+> Press Cmd/Ctrl+Shift+P or choose View > Command Palette…. Use the arrows to move, Return to run and Esc to close. On Windows and Linux, press F10 and move right to View. In a narrow window, look under **…** for any menus that don’t fit.
 
 > [!exercise] Find a command by its first letters %%re /2 \\cdot 3 \+ 4 = 10/%% %%did evaluate-math%%
 > Put the cursor in the formula below, open the command palette, type `wkout` (the first letters of the words of Work Out Result) and press Return: 10 appears after the equals sign.
