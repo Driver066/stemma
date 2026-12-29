@@ -14,9 +14,11 @@ Look to the right of a result for its menu or shortcut.
 $2 \cdot 3 + 4 =$
 
 > [!exercise] Open a page of the settings %%event palette:setting%%
-> Open the command palette and type `appearance`: choose the row that says Settings, to open that page of the settings.
+> Open the command palette and type `appearance`. Select the row marked Settings and press Enter to open Appearance.
+> > [!tip]- Does Settings remember your place?
+> > Scroll down to Fonts, switch back to this note, then return to the Settings tab. Is Fonts still in the same place?
 >
-> > [!tip]- Try this next
+> > [!tip]- Find a single setting
 > > To find a single setting, try `save` or `dark pdf` in Search settings. Every word must match. Press Esc to clear the search.
 
 > [!exercise] Open a chapter of the manual %%event palette:manual%%
