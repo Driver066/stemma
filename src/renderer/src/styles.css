@@ -3286,8 +3286,22 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   max-width: 60rem;
 }
 
+.settings-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.settings .settings-page-header select {
+  width: 10em;
+  max-width: 100%;
+}
+
 .settings-page-title {
-  margin: 0 0 18px;
+  margin: 0;
   font-size: 22px;
   font-weight: 700;
 }

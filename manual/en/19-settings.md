@@ -2,7 +2,7 @@
 
 Cmd/Ctrl+, (or the gear at the right of the title bar) opens the settings in a tab; while no folder is open, they take the place of the welcome page, with ← Back to return. Changes take effect at once and are saved on their own.
 
-Switch to a note and back to the Settings tab to pick up where you left off on the page.
+Use **Jump to group** beside a page title to go straight to a section such as Appearance → Text. Each page starts at the top and remembers its own position while the Settings tab is open. Clearing a search or returning from a note brings you back to where you left off.
 
 | Section | Has |
 | --- | --- |

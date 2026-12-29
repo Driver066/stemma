@@ -16,7 +16,7 @@ $2 \cdot 3 + 4 =$
 > [!exercise] Open a page of the settings %%event palette:setting%%
 > Open the command palette and type `appearance`. Select the row marked Settings and press Enter to open Appearance.
 > > [!tip]- Does Settings remember your place?
-> > Scroll down to Fonts, switch back to this note, then return to the Settings tab. Is Fonts still in the same place?
+> > Use **Jump to group** to go to Fonts. Switch to Editor and back to Appearance, then switch to this note and back to Settings. Check that Fonts stays in view both times.
 >
 > > [!tip]- Find a single setting
 > > To find a single setting, try `save` or `dark pdf` in Search settings. Every word must match. Press Esc to clear the search.
