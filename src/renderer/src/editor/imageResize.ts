@@ -19,7 +19,7 @@ export function onResizeHandle(event: Event): boolean {
 }
 
 /** The embed node whose picture `wrap` shows: it starts there, or for a picture shown below its source, ends there. */
-function embedAt(view: EditorView, wrap: HTMLElement): SyntaxNode | null {
+export function embedAt(view: EditorView, wrap: HTMLElement): SyntaxNode | null {
   let pos: number
   try {
     pos = view.posAtDOM(wrap)

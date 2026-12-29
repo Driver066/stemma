@@ -95,6 +95,16 @@ Other files, such as archives and videos, show only their name; the title opens 
 - Click a picture in the file tree to open it in a tab of its own.
 - Resizing: in Live Preview, point at a picture and drag the blue corner at its bottom right; the width shows beside it. When you let go, the width is written into the source the way Obsidian writes it: `![[picture.png|240]]`, `![caption|240](attachments/picture.png)`. A width (and height) already there is replaced, and a caption kept. Structures and [drawings](22-drawing.md) resize the same way. Cmd/Ctrl+Z undoes it.
 
+## Editing a picture
+
+To keep just one problem from a page, right-click a local PNG or JPEG displayed in an editable Markdown note and choose **Edit Image…**. Dragging the blue corner in the note still changes only the display width.
+
+1. Drag a box on the left. Drag inside the box to move it or use the handles to resize it. The arrow keys move the box and Shift + arrows resize it. Click **Whole image** to start a new selection.
+2. **Turn left** and **Turn right** rotate the picture and the box together by 90°. For a photo of a page, try **Scan look**. It removes colour and increases contrast. Click **Show original** to check faint pencil marks, then click it again to return to the preview.
+3. Choose **Save copy and replace here**. Stemma saves the selection as a PNG in the attachment folder and updates just this link. The original and other references stay intact. The link keeps its wiki or Markdown syntax, caption and specified width. If the aspect ratio changes, Stemma drops any explicit height to avoid stretching the picture.
+
+Press Esc to cancel. After saving, Cmd/Ctrl+Z in the note restores the old link and leaves the copy in the attachment folder. To get just the formula, click [Recognize math in selection](03-math.md#recognizing-math-in-pictures) without saving a copy.
+
 ## The links panel
 
 The Links view of the left sidebar (or View > Links) lists, for the note in front:

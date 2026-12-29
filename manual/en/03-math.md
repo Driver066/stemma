@@ -124,6 +124,7 @@ You can use either mode with any picture source.
 - Screenshot: Cmd/Ctrl+Opt/Alt+O (Edit > Recognize Math in a Picture > From a Screenshot…), then draw a box round a formula or paragraph on screen.
 - Clipboard: Edit > Recognize Math in a Picture > From the Picture on the Clipboard, or Cmd/Ctrl+V in the recognizer.
 - Picture file: "Picture file…" in the recognizer, or drag a picture in from the file tree or the Finder.
+- Part of a picture in a note: right-click a local PNG or JPEG, choose [Edit Image…](05-links.md#editing-a-picture), draw a box and click **Recognize math in selection**. Only the selection, with any turns and scan effect applied, goes to the recognizer. Review the result before inserting it. No attachment is created and the image link stays the same.
 - PDF: "Read math" in the toolbar, then drag a box on the page; see [PDF](15-pdf.md#reading-pdfs).
 - In the built-in browser, right-click a picture and choose Recognize Math in Image.
 

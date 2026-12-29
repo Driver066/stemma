@@ -18,6 +18,7 @@ import {
   resolveWikiTarget,
   rewriteLinks,
   wikiTargetFor,
+  withImagePath,
   withImageWidth
 } from '../../src/shared/links'
 import { pathAfterMove } from '../../src/shared/paths'
@@ -267,6 +268,27 @@ describe('webImageAddress', () => {
     expect(webImageAddress('![a](pics/a.png)')).toBeNull()
     expect(webImageAddress('[a](https://example.com)')).toBeNull()
     expect(webImageAddress('![a](file:///etc/passwd)')).toBeNull()
+  })
+})
+
+describe('retargeting the edited picture in a note', () => {
+  const copy = 'assets/Fig (1).png'
+  const files = [copy, 'other/Fig (1).png']
+  const replace = (source: string, reshape = true) => withImagePath(source, copy, 'lab/one.md', files, reshape)
+
+  it('keeps a wiki caption, escapes and width, disambiguating the new name', () => {
+    expect(replace('![[img.jpg\\|Fig. 1\\|320x80]]')).toBe('![[assets/Fig (1).png\\|Fig. 1\\|320]]')
+    expect(replace('![[img.jpg|320x80]]', false)).toBe('![[assets/Fig (1).png|320x80]]')
+    expect(replace('![[img.jpg|a caption]]')).toBe('![[assets/Fig (1).png|a caption]]')
+  })
+
+  it('keeps Markdown titles, angle brackets and alt text, and escapes the path', () => {
+    const target = '../assets/Fig%20%281%29.png'
+    expect(replace('![Force|300x200](<old photo.jpg> "sample")')).toBe('![Force|300](<' + target + '> "sample")')
+    expect(replace('![](photo.jpg)')).toBe('![](' + target + ')')
+    expect(replace('![Force](https://example.org/a.png)')).toBeNull()
+    expect(replace('[[photo.jpg]]')).toBeNull()
+    expect(replace('![[a.png]]![[a.png]]')).toBeNull()
   })
 })
 

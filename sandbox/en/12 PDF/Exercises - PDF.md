@@ -71,6 +71,8 @@ This paragraph should be on a new page.
 
 > [!exercise] Save a PDF from the toolbox %%event pdf-tools-saved%% %%optional%%
 > In the toolbar of [[sample.pdf]], click Edit pages. Drag in `homework-photo.jpg` and check that Problem 3 is upright. Try Scan look, reorder thumbnails, remove a page and choose Save as PDF… to create a separate file.
+> > [!tip]- Keep one problem in the note
+> > Write `![[homework-photo.jpg]]` on the blank line below. Right-click the picture, choose **Edit Image…**, select the calculation and turn on **Scan look**. Compare it with **Show original** and try turning it left and right. Save the copy. Check that the note shows just the selection and the PDF still has the full photo.
 
 > [!exercise] Split a PDF %%event pdf-tools-split%% %%optional%%
 > Open [[sample.pdf]] in the toolbox, select "Split…" and "Each page", then choose "Suggest from PDF". Check which titles come from bookmarks and apply a suggestion. Try a numbering rule or paste a list of names. Check the names and choose "Split and save…".

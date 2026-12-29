@@ -587,12 +587,24 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(step.check(1, {}, 'v = 2.399')).toBe(false)
   })
 
+  it('distinguishes cropping a picture from sending a region for recognition', async () => {
+    const links = await practice('04')
+    const crop = links.indexOf('Crop only the second picture', '只裁第二张图')
+    expect(links.check(crop, { events: ['image-pick-formula'] })).toBe(false)
+    expect(links.check(crop, { events: ['image-crop'] })).toBe(true)
+    const ocr = await practice('28')
+    const region = ocr.indexOf('Send just the selection to the recognizer', '只把选区送去识别')
+    expect(ocr.check(region, { events: ['image-crop', 'formula-ocr'] })).toBe(false)
+    expect(ocr.check(region, { events: ['image-pick-formula'] })).toBe(true)
+  })
+
   it('credits a whole page clipped to any folder, but not a selection or an existing note', async () => {
-    const { check } = await practice('28')
+    const { check, exercises } = await practice('28')
+    const clip = exercises.findIndex((e) => e.checks.some((c) => c.kind === 'event' && c.name === 'web-clip'))
     for (const path of ['Clippings/page.md', 'Reading/Physics/page.md', 'page.md']) {
-      expect(check(6, { files: [path], events: ['web-clip'] }), path).toBe(true)
-      expect(check(6, { files: [path], events: ['web-clip-selection'] }), path).toBe(false)
-      expect(check(6, { files: [path] }), path).toBe(false)
+      expect(check(clip, { files: [path], events: ['web-clip'] }), path).toBe(true)
+      expect(check(clip, { files: [path], events: ['web-clip-selection'] }), path).toBe(false)
+      expect(check(clip, { files: [path] }), path).toBe(false)
     }
   })
 

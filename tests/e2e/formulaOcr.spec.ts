@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { app, editor, modifier, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, editor, modifier, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 import { pdf } from './pdfs'
 
 /**
@@ -128,6 +128,36 @@ test('reads the math of a picture, shows it to be changed, and puts it into the 
   await expect(dialog).toBeHidden()
   // On an empty line, math goes in as a block, as the formula library puts it.
   await expect.poll(() => readFile('work.md')).toBe('Work\n\n$$\nx^2 + \\frac{a}{b}\n$$')
+})
+
+test('sends just the selected pixels to math recognition without making an attachment', async () => {
+  test.setTimeout(60000)
+  const source = 'Example\n\n![[math.png|220]]\n\n'
+  const bytes = await picture()
+  await fs.writeFile(path.join(workspace, 'math.png'), bytes)
+  await fs.writeFile(path.join(workspace, 'work.md'), source)
+  await treeItem('work.md').click()
+  await editor('work.md').locator('.cm-line').last().click()
+  await chooseFromNextMenu('Edit Image…')
+  await editor('work.md').locator('.cm-embed-image img').click({ button: 'right' })
+  const edit = page.getByRole('dialog', { name: 'Edit image' })
+  const crop = edit.locator('.image-edit-source')
+  await crop.press('Shift+Alt+ArrowLeft')
+  await crop.press('Shift+Alt+ArrowLeft')
+  await expect(edit.locator('output')).toHaveText('200 × 60 px')
+  await edit.getByRole('button', { name: 'Recognize math in selection' }).click()
+  await expect(edit).toBeHidden()
+  const dialog = page.getByRole('dialog', { name: 'Recognize math' })
+  await expect(dialog.getByRole('textbox')).toHaveValue('x^{2}+ \\frac{a}{b}', { timeout: 30000 })
+  // The recognizer pads the selection with 12 white pixels on all four sides.
+  await expect(dialog.locator('.ocr-picture img')).toHaveJSProperty('naturalWidth', 224)
+  await expect(dialog.locator('.ocr-picture img')).toHaveJSProperty('naturalHeight', 84)
+  expect(await readFile('work.md')).toBe(source)
+  await dialog.getByRole('button', { name: 'Insert' }).click()
+  await expect.poll(() => readFile('work.md')).toContain('x^{2}')
+  expect(await readFile('work.md')).toContain('![[math.png|220]]')
+  expect(await fs.readFile(path.join(workspace, 'math.png'))).toEqual(bytes)
+  expect((await fs.readdir(workspace)).filter((name) => name.endsWith('.png'))).toEqual(['math.png'])
 })
 
 test('says how to install a model when the Python has none', async () => {
