@@ -5,6 +5,16 @@ import { app as electron, editor, installed, launch, modifier, page, treeItem, u
 
 useWorkspace()
 
+// Exercise the same path aliases as /var → /private/var on macOS.
+async function openThroughAlias(): Promise<void> {
+  if (process.platform !== 'linux') return
+  await electron.close()
+  const real = workspace + '-real'
+  await fs.rename(workspace, real)
+  await fs.symlink(real, workspace, 'dir')
+  await launch()
+}
+
 test('previews a semantic rename across Python files and never rewrites the same text in comments', async () => {
   test.setTimeout(90000)
   const helper = path.join(workspace, 'helper.py')
@@ -62,6 +72,7 @@ test('previews two Java uses even if the server combines them into one edit', as
 test('renames a Java public class with its file, constructor and callers', async () => {
   test.skip(!process.env.JDTLS_HOME, 'Requires JDT LS')
   test.setTimeout(120000)
+  await openThroughAlias()
   const source = 'public class Box {\n    public Box() {}\n    public static void main(String[] args) { System.out.println(new Box().getClass().getSimpleName()); }\n}\n'
   const caller = 'class App {\n    Box box = new Box();\n    int marker = unknown_marker;\n}\n'
   const file = path.join(workspace, 'Box.java')
@@ -124,14 +135,7 @@ for (const example of [
   test('lets the user opt into renaming a matching definition file in ' + example.name, async () => {
     test.skip(example.name.endsWith('.cpp') && !installed('clangd'), 'Requires clangd')
     test.setTimeout(90000)
-    if (process.platform === 'linux' && example.name.endsWith('.cpp')) {
-      // Exercise the same duplicate URI response as /var → /private/var on macOS.
-      await electron.close()
-      const real = workspace + '-real'
-      await fs.rename(workspace, real)
-      await fs.symlink(real, workspace, 'dir')
-      await launch()
-    }
+    if (example.name.endsWith('.cpp')) await openThroughAlias()
     const from = path.join(workspace, example.name)
     const to = example.name.replace('Box', 'Crate')
     await fs.writeFile(from, example.text)

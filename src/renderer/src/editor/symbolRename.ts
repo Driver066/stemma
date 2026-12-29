@@ -18,12 +18,13 @@ async function preview(plugin: LSPPlugin, root: string, pos: number, oldName: st
   const answer = await client.request<object, RenameResult | null>('textDocument/rename', {
     textDocument: { uri }, position: plugin.toPosition(pos), newName
   })
-  const groups = answer && renameEdits(answer, root, serverRealRoot(client))
+  const realRoot = serverRealRoot(client)
+  const groups = answer && renameEdits(answer, root, realRoot)
   if (!groups) return null
   const files: RenameFile[] = []
   for (const { path, textDocument: target, edits } of groups.files) {
     if (isHidden(target.uri) || serverRoot() !== root) return null
-    const source = open.find((f) => sameFile(f.uri, target.uri) || renamePath(f.uri, root) === path)
+    const source = open.find((f) => sameFile(f.uri, target.uri, root, realRoot))
     if (target.version != null && target.version >= 0 && source?.version !== target.version) return null
     const read = await readText(path)
     if (!read || (source && source.doc.toString() !== read.text)) return null

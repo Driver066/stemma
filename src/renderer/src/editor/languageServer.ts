@@ -179,7 +179,7 @@ function fileDiagnostics(): ReturnType<typeof serverDiagnostics> {
     notificationHandlers: {
       'textDocument/publishDiagnostics': (client: LSPClient, params: PublishedDiagnostics) => {
         // Pyright writes a Windows path back otherwise than it was sent, so the file is found by sameFile.
-        const file = client.workspace.getFile(params.uri) ?? client.workspace.files.find((open) => sameFile(open.uri, params.uri))
+        const file = client.workspace.getFile(params.uri) ?? client.workspace.files.find((open) => sameFile(open.uri, params.uri, root, serverRealRoot(client)))
         if (!file || (params.version != null && params.version !== file.version)) return false
         const view = file.getView()
         const plugin = view && LSPPlugin.get(view)
