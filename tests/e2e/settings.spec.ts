@@ -41,7 +41,9 @@ test('finds settings on every page, and they can be changed right there', async 
   await expect(page.locator('.settings-nav-item[aria-selected="true"]')).toHaveCount(0)
 
   await page.getByRole('switch', { name: 'Format code when pressing Save' }).check()
-  await expect.poll(async () => (await storedSettings()).formatOnSave).toBe(true)
+  // The switch updates before the queued settings write. Allow for the
+  // Windows rename retries, as in the language change test in modes.spec.ts.
+  await expect.poll(async () => (await storedSettings()).formatOnSave, { timeout: 15000 }).toBe(true)
 
   // Words in an explanation count too, and so does the title of the page.
   await search().fill('ruff')
