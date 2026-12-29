@@ -148,7 +148,8 @@ test('sends the line at the cursor to a Python prompt', async () => {
   await page.keyboard.press('Shift+End')
   await menu('lang:run-selection')
   await expect(page.locator('.output-panel .xterm-rows')).toContainText('>>>', { timeout: 15000 })
-  await editor('calc.py').locator('.cm-line').nth(3).click()
+  await editor('calc.py').locator('.cm-line').nth(3).click({ position: { x: 3, y: 5 } })
+  await expect(editor('calc.py').locator('.cm-content')).toBeFocused()
   await menu('lang:run-selection')
   await expect(page.locator('.output-panel .xterm-rows')).toContainText('double: 42', { timeout: 15000 })
 
@@ -156,16 +157,50 @@ test('sends the line at the cursor to a Python prompt', async () => {
   await page.locator('.output-panel .xterm').click()
   await page.keyboard.type('exit()')
   await page.keyboard.press('Enter')
-  await editor('calc.py').locator('.cm-line').nth(3).click()
+  await editor('calc.py').locator('.cm-line').nth(3).click({ position: { x: 3, y: 5 } })
+  await expect(editor('calc.py').locator('.cm-content')).toBeFocused()
   await page.keyboard.press('End')
   await page.keyboard.type('  # again')
+  await expect(editor('calc.py').locator('.cm-line').nth(3)).toContainText('# again')
   await menu('lang:run-selection')
+  await expect(page.locator('.terminal-tab[data-exited=true]')).toHaveCount(1, { timeout: 15000 })
   // A new Python reads it: it knows nothing of the function from before.
   await expect(page.locator('.output-panel .xterm-rows')).toContainText('>>> print("double:", double(21))  # again', {
     timeout: 15000
   })
   await expect(page.locator('.output-panel .xterm-rows')).toContainText('NameError')
   await expect(page.locator('.output-panel .xterm-rows')).not.toContainText('command not found')
+})
+
+test('sending Python code leaves a partially typed command untouched', async () => {
+  await open('sending.py', 'print(6 * 7)\n')
+  await menu('lang:python-repl')
+  const rows = page.locator('.output-panel .xterm-rows')
+  await expect(rows).toContainText('>>>', { timeout: 15000 })
+  await page.locator('.output-panel .xterm').click()
+  await page.keyboard.type('value = ')
+  await expect(rows).toContainText('>>> value =')
+  await editor('sending.py').locator('.cm-line').first().click({ position: { x: 3, y: 5 } })
+  await menu('lang:run-selection')
+  await expect(page.getByText('Finish the current input or wait for an empty Python prompt before sending code.')).toBeVisible()
+  await expect(rows).not.toContainText('print(6 * 7)')
+  await expect(rows).toContainText('>>> value =')
+})
+
+test('a Python prompt exiting in the background leaves focus in the editor', async () => {
+  await open('focus.py', `import os,time; print(142*3); exec("while not os.path.exists('go.txt'): time.sleep(0.05)"); exit()`)
+  await editor('focus.py').locator('.cm-line').first().click()
+  await menu('lang:run-selection')
+  const rows = page.locator('.output-panel .xterm-rows')
+  await expect(rows).toContainText('426', { timeout: 15000 })
+  const content = editor('focus.py').locator('.cm-content')
+  await content.click()
+  await expect(content).toBeFocused()
+  await fs.writeFile(path.join(workspace, 'go.txt'), 'go')
+  await expect(page.locator('.terminal-tab[data-exited=true]')).toHaveCount(1, { timeout: 15000 })
+  await expect(content).toBeFocused()
+  await page.keyboard.insertText('value')
+  await expect(content).toContainText('value')
 })
 
 test('sends selections to the chosen Python and keeps the previous prompt for switching back', async () => {
@@ -299,4 +334,28 @@ test('the LaTeX bar is arranged on its own', async () => {
   await expect(settings).toHaveAttribute('data-kind', 'markdown')
   await expect(settings.locator('.format-bar-settings-top')).toBeInViewport()
   await expect(settings.getByRole('searchbox')).toHaveValue('')
+})
+
+test('keeps Python selections in their script folder unless another prompt is chosen', async () => {
+  test.setTimeout(60000)
+  const rows = page.locator('.output-panel .xterm-rows')
+  for (const folder of ['first', 'second']) {
+    await fs.mkdir(path.join(workspace, folder))
+    await fs.writeFile(path.join(workspace, folder, 'data.txt'), folder)
+    await fs.writeFile(path.join(workspace, folder, folder + '.py'),
+      'saved = open("data.txt").read(); print("from", saved)\nprint("reused", saved)\n')
+    await treeItem(folder).click()
+    await treeItem(folder + '.py').click()
+    await editor(folder + '/' + folder + '.py').locator('.cm-line').first().click({ position: { x: 3, y: 5 } })
+    await page.mouse.move(0, 0)
+    await menu('lang:run-selection')
+    await expect(rows).toContainText('from ' + folder, { timeout: 15000 })
+  }
+  await editor('second/second.py').locator('.cm-line').nth(1).click({ position: { x: 3, y: 5 } })
+  await chooseFromNextMenu('first')
+  await menu('lang:python-choose-session')
+  await expect(rows).toContainText('reused first')
+  await menu('lang:run-selection')
+  await expect(rows).toContainText('reused second')
+  await expect(page.locator('.terminal-tab')).toHaveCount(2)
 })

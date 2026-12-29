@@ -148,6 +148,9 @@ test('completes a table header below text in a callout and keeps typing in the f
   await page.keyboard.insertText('| 这是一个表 | 正确的 |')
   await page.keyboard.press('Enter')
   await page.keyboard.insertText('长度')
+  // Wait for the editor to commit the inserted text to its table model
+  // before moving the selection. macOS may still be composing this input.
+  await expect.poll(() => readFile('note.md')).toMatch(/> \| 长度 +\| +\|/)
   await page.keyboard.press('Tab')
   await page.keyboard.type('m')
   await panel().getByText('last line').click()

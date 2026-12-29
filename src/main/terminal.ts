@@ -145,6 +145,7 @@ export interface TerminalOptions {
   env?: NodeJS.ProcessEnv
   toolPath?: string
   console?: { program: string; env: NodeJS.ProcessEnv; kernel: string; label: string }
+  python?: string
   jshell?: { jdk: string; classpath: string }
   cwd: string | null
   cols: number
@@ -155,7 +156,7 @@ export interface TerminalOptions {
 }
 
 /** Starts a shell. Resolves to its id; what it prints arrives through `send`. */
-export async function createTerminal({ cwd, cols, rows, owner, send, env, toolPath, jshell, console: prompt }: TerminalOptions): Promise<{ id: number; title: string }> {
+export async function createTerminal({ cwd, cols, rows, owner, send, env, toolPath, python, jshell, console: prompt }: TerminalOptions): Promise<{ id: number; title: string }> {
   // Loaded when first needed, so that the app starts even if the module is missing.
   const pty = await import('node-pty')
   await allowSpawnHelper()
@@ -163,6 +164,8 @@ export async function createTerminal({ cwd, cols, rows, owner, send, env, toolPa
   const { file, args } = prompt ? {
     file: prompt.program,
     args: ['-c', CONSOLE, '--kernel=' + prompt.kernel, '--no-confirm-exit']
+  } : python ? {
+    file: python, args: ['-i']
   } : jshell ? {
     file: path.join(jshell.jdk, 'bin', process.platform === 'win32' ? 'jshell.exe' : 'jshell'),
     args: jshell.classpath ? ['--class-path', jshell.classpath] : []

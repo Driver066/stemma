@@ -85,7 +85,7 @@ Under Settings > Run, choose Python, the C and C++ compilers and their flags. Th
 
 Click the language in the status bar to open the current file's menu. Use it to format code, insert common code or look up documentation.
 
-- Choose **Python > Python Interpreter** to switch environments. **Send Selection or Line to Python** then uses a prompt in the selected environment. Stemma keeps the previous terminal open. Switch back to keep working with its variables. Hover over a Python terminal tab to see its interpreter setting.
+- Choose **Python > Python Interpreter** to switch environments. **Send Selection or Line to Python** then uses a prompt in the selected environment. Stemma keeps the previous terminal open. Switch back to keep working with its variables. Each script folder has a separate prompt, even with the same interpreter. The tab shows the starting folder, and its tooltip shows the interpreter. Choose **Send Selection or Line to Another Python Prompt…** to use an existing session for one selection. Finish any pending input first.
 - In a blank `.c` file, choose **C > Insert Code > Program** and press F5 to run it. The menu also has examples for integer input and output, arrays and pointers. **C > C Standard** defaults to C17. You can also choose C99, C11 or C23 if your compiler supports it. Stemma links the math library for C programs.
 - Choose the C++ standard separately under **C++ > C++ Standard**. Header files, including `.h`, also use the C++ menu.
 

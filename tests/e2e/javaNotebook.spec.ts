@@ -153,6 +153,10 @@ test('keeps saved outputs marked after a kernel change until each cell runs', as
   await expect(page.locator('.nb-cell')).toHaveCount(1)
   await chooseFromNextMenu('Java (JShell) — JDK 17+')
   await page.locator('.nb-kernel').click()
+  // Discovery and the menu choice are asynchronous. Undo after the switch
+  // so this exercises the kernel marker retained on the deleted cell.
+  await expect(page.locator('.nb-kernel-name')).toHaveText('Java (JShell)', { timeout: 30000 })
+  await expect(cell(0).locator('.nb-output-warning')).toContainText('Previous output (Python')
   await command('lang:nb:undo-delete')
   await expect(page.locator('.nb-output-warning')).toHaveCount(2)
   await expect(cell(0).locator('.nb-output-warning')).toContainText('Previous output (Python')
