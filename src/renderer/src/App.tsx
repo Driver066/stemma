@@ -1,3 +1,4 @@
+import { breakpoints } from './run/breakpoints'
 import { setProfileRoot } from './run/cppProfiles'
 import { alerts, resetNotifications } from './notifications'
 import { mathFeedback } from './formulas/feedback'
@@ -482,6 +483,7 @@ export function App() {
       openRecentList(info?.root ?? null)
       startLayoutPractice(info?.sandbox === true)
       setProgressScope(info)
+      breakpoints.setRoot(info?.root ?? null)
       setWorkspace(info)
       setReady(true)
     })
@@ -535,6 +537,7 @@ export function App() {
       setHistoryOf(undefined)
       startLayoutPractice(info?.sandbox === true)
       setProgressScope(info)
+      breakpoints.setRoot(info?.root ?? null)
       setWorkspace(info)
     },
     []

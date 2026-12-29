@@ -9,7 +9,10 @@
 > 在 keys_demo.py 里按 Cmd+Shift+Enter（或 F6）只检查语法。
 
 > [!exercise] 在光标行暂停 %%key debug-line in keys_demo.py%%
-> 打开 [[keys_demo.py]]，把光标放到 `area` 的 `return width * height` 一行，按 F9。Python 暂停后查看局部变量，验证宽是 3、高是 4。
+> 打开 [[keys_demo.py]]，把光标放到 `area` 的 `return width * height` 一行，按 F9。Python 暂停后查看局部变量，验证宽是 3、高是 4，然后停止调试。
+
+> [!exercise] 在两个函数里暂停 %%key toggle-breakpoint in keys_demo.py%%
+> 在 [[keys_demo.py]] 中，分别把光标放到 `area` 和 `perimeter` 的 return 行，各按一次 Shift+F9。按 F9，在第一次暂停时查看变量，再点「继续」。确认第二次停在 `perimeter` 里，停止调试，并从 Python 菜单清除此文件的断点。
 
 > [!exercise] 停止 %%key stop-run%%
 > 按 Shift+F5 停止正在运行的程序（没在运行时按了也没关系）。

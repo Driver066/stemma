@@ -58,3 +58,56 @@ test('stops before Python runs the first executable line after comments', async 
   await expect.poll(() => fs.readFile(marker, 'utf8').catch(() => '')).toBe('ran')
   await stopDebugger()
 })
+
+for (const sample of [
+  { file: 'two.py', code: 'x = 1\nx += 1\nprint(x)\n', first: /two\.py\(2\)/, second: /two\.py\(3\)/ },
+  { file: 'Two.java', code: 'class Two { public static void main(String[] args) { int x = 1;\nx++;\nSystem.out.println(x);\n} }', first: /Two\.main.*line=2/, second: /Two\.main.*line=3/ },
+  { file: 'two.cpp', code: 'int main() { int x = 1;\nx++;\nreturn x;\n}', first: /two\.cpp:2\b/, second: /two\.cpp:3\b/ }
+]) {
+  test('continues between two marked lines in ' + sample.file, async () => {
+    test.setTimeout(90000)
+    test.skip(sample.file.endsWith('.java') && !installed('javac'), 'Requires a JDK')
+    test.skip(sample.file.endsWith('.cpp') && (process.platform !== 'linux' || (!gdb && !installed('lldb'))), 'Requires Linux GDB or LLDB')
+    await fs.writeFile(path.join(workspace, sample.file), sample.code)
+    await treeItem(sample.file).click()
+    const view = editor(sample.file)
+    const marks = view.locator('.cm-breakpoint[data-active=true]')
+    await view.locator('.cm-breakpoint[data-line="3"]').click()
+    await view.locator('.cm-line').nth(1).click()
+    await page.keyboard.press('Shift+F9')
+    await expect(marks).toHaveCount(2)
+    await view.locator('.cm-line').first().click()
+    await page.keyboard.press('F9')
+    const output = page.locator('.output-body')
+    await expect(output).toContainText(sample.first, { timeout: 40000 })
+    await expect(page.locator('.output-debug strong')).toContainText('2, 3')
+    await page.locator('.output-debug').getByRole('button', { name: 'Continue' }).click()
+    await expect(output).toContainText(sample.second, { timeout: 20000 })
+    await stopDebugger()
+    await marks.first().click()
+    await expect(marks).toHaveCount(1)
+    if (sample.file.endsWith('.py')) {
+      await page.locator('.output-panel').getByRole('button', { name: 'Run again' }).click()
+      await expect(output).toContainText(sample.second, { timeout: 20000 })
+      await expect(page.locator('.output-debug strong')).toHaveText('pdb · 3')
+      await expect(output).not.toContainText(sample.first)
+      await stopDebugger()
+    }
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'lang:clear-breakpoints'))
+    await expect(marks).toHaveCount(0)
+  })
+}
+
+test('marks follow line edits and ordinary runs ignore them', async () => {
+  await fs.writeFile(path.join(workspace, 'mark.py'), 'x = 42\nprint(x)\n')
+  await treeItem('mark.py').click()
+  const view = editor('mark.py')
+  await view.locator('.cm-breakpoint[data-line="2"]').click()
+  await view.locator('.cm-line').first().click()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Enter')
+  await expect(view.locator('.cm-breakpoint[data-active=true]')).toHaveAttribute('data-line', '3')
+  await page.locator('.run-button').click()
+  await expect(page.locator('.output-body')).toContainText(/^42$/m, { timeout: 20000 })
+  await expect(page.locator('.output-debug')).toHaveCount(0)
+})
