@@ -73,13 +73,40 @@ test('finds settings on every page, and they can be changed right there', async 
   await expect(page.getByRole('combobox', { name: 'Search engine' })).toBeVisible()
 
   await search().fill('nothing like this')
-  await expect(page.getByText('No setting matches “nothing like this”.')).toBeVisible()
+  await expect(page.getByText('No setting or shortcut matches “nothing like this”.')).toBeVisible()
 
   // Escape clears the search and goes back to the page.
   await search().fill('dark')
   await search().press('Escape')
   await expect(search()).toHaveValue('')
   await expect(page.locator('.settings-nav-item[aria-selected="true"]')).toHaveCount(1)
+})
+
+test('looks up commands and local keys without running them', async () => {
+  await openSettings()
+  const mac = process.platform === 'darwin'
+  const key = mac ? '⌘N' : 'Ctrl+N'
+  const result = page.locator('.settings-shortcut-results')
+  const entry = result.locator('.cheat-row').filter({ hasText: 'New File' })
+  for (const query of ['new file', key.toLowerCase(), mac ? 'Cmd+N' : 'ctrl+n']) {
+    await search().fill(query)
+    await expect(entry.locator('kbd')).toHaveText(key)
+    await expect(page.locator('.settings-search-none')).toHaveCount(0)
+    await expect(search()).toBeFocused()
+  }
+  if (!mac) {
+    await search().fill('F10')
+    await expect(result.getByText('F10', { exact: true })).toBeVisible()
+  }
+  await search().fill('save')
+  await expect(result.getByText('Save', { exact: true })).toBeVisible()
+  await expect(page.getByRole('switch', { name: 'Save automatically' })).toBeVisible()
+  await search().fill('missing command xyz')
+  await expect(result).toHaveCount(0)
+  await page.getByRole('button', { name: 'View all shortcuts' }).click()
+  await expect(search()).toHaveValue('')
+  await expect(page.getByRole('tab', { name: 'Keyboard shortcuts' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('.cheat-row').filter({ hasText: 'New File' }).locator('kbd')).toHaveText(key)
 })
 
 test('opens the page of a result', async () => {

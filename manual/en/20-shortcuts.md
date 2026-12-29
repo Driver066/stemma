@@ -1,6 +1,6 @@
 # Keyboard shortcuts
 
-On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other keys, the table says so. Settings > Keyboard shortcuts lists them as your system writes them.
+On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other keys, the table says so. Settings > Keyboard shortcuts lists them as your system writes them. Type a command name or key combination in Search settings to look it up.
 
 ## Files and the window
 
