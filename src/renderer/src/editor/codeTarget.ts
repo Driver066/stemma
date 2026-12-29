@@ -1,4 +1,5 @@
 import type { EditorState, Text } from '@codemirror/state'
+import { syntaxTree } from '@codemirror/language'
 import type { EditorView } from '@codemirror/view'
 import { isolateHistory } from '@codemirror/commands'
 import { embeddedCodeItems, type CodeContext } from '../../../shared/codeMenu'
@@ -17,7 +18,7 @@ import { startRun } from '../run/runs'
 import { recordCommand } from '../exercises/facts'
 import { codeBlockAt, stripper, type CodeBlock } from './codeRun'
 import { commentChange } from './editorKeymap'
-import { magicLines } from './embeddedCode'
+import { embeddedCode, magicLines } from './embeddedCode'
 import { findReferences, goToDefinitionAt } from './codeIntelligence'
 import { onServersChange, serverCapabilities } from './languageServer'
 import { cellStyle } from './modes'
@@ -90,13 +91,18 @@ export function codeTarget(view: EditorView, path: string, notebook?: NotebookMe
   const readOnly = state.readOnly || !!notebook?.readOnly
   const { doc, selection } = state
   const magic = cell && language === 'python' ? magicsOf(doc) : null
-  const raw = docsNameAt(state, language === 'c' ? 'cpp' : language)
+  const { head, from } = selection.main
+  const token = syntaxTree(state).resolveInner(from, 1)
+  const literal = /Comment|String|CharLiteral/.test(token.name)
+  const raw = literal ? '' : docsNameAt(state, language === 'c' ? 'cpp' : language)
   const name = /^[\p{ID_Start}_$][\p{ID_Continue}$]*(?:(?:\.|::)[\p{ID_Start}_$][\p{ID_Continue}$]*)*$/u.test(raw) &&
     !magic?.has(doc.lineAt(selection.main.head).number - 1) ? raw : ''
   const caps = scope !== 'example' && name ? serverCapabilities(language === 'c' ? 'cpp' : language) : null
+  // A running server for a different editor does not imply this position maps into a virtual file.
+  const mapped = caps && state.facet(embeddedCode)(state, head)?.toServer(head)
   const context: CodeContext = {
     scope, language, symbol: !!name, readOnly,
-    definition: !!caps?.definitionProvider, references: !!caps?.referencesProvider,
+    definition: !!mapped && !!caps?.definitionProvider, references: !!mapped && !!caps?.referencesProvider,
     formatter: readOnly || scope === 'example' ? 'missing' : magic?.size ? 'magic' : formatter(language),
     canInsert: scope === 'example' && notebook?.language === language && !!block?.code.trim()
   }
@@ -174,7 +180,7 @@ export function runCodeCommand(target: CodeTarget, command: string): void {
       return
     case 'lang:code:references': void findReferences(view, target.current); return
     case 'lang:code:format':
-      if (block) void formatBlock(path, target.current)
+      if (block) void formatBlock(path, { view, block, current: target.current })
       else void formatCell(target)
       return
     case 'lang:code:comment': {

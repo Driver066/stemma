@@ -2061,7 +2061,7 @@ function buildMenu(front = frontWindow()): Menu {
   const notebook = context.language === 'notebook'
   const note = context.language === 'markdown'
   const reading = (note || notebook) && context.mode !== null && isReadingMode(context.mode)
-  const canFormat = context.code && context.code.scope !== 'example' && !reading
+  const canFormat = context.code && !context.code.readOnly && context.code.scope !== 'example' && !reading
   const formatLabel = context.code?.scope === 'cell' ? 'codeMenu.formatCell' : 'codeMenu.formatBlock'
   const inSandbox = isSandbox(front?.root ?? null)
   const settingsItem: MenuItemConstructorOptions = {
@@ -2224,10 +2224,7 @@ function buildMenu(front = frontWindow()): Menu {
           accelerator: keys('format-code'),
           click: () => sendMenuCommand('format-code')
         }] : []),
-        {
-          label: t('menu.cjkSpacing'),
-          click: () => sendMenuCommand('cjk-spacing')
-        },
+        ...(!notebook && !reading ? [{ label: t('menu.cjkSpacing'), click: () => sendMenuCommand('cjk-spacing') }] : []),
         { type: 'separator' },
         { label: t('menu.lookUp'), accelerator: keys('look-up'), click: () => sendMenuCommand('look-up') },
         { label: t('menu.synonyms'), accelerator: keys('synonyms'), click: () => sendMenuCommand('show-synonyms') },
@@ -2282,10 +2279,7 @@ function buildMenu(front = frontWindow()): Menu {
             { label: t('menu.ocr.open'), click: () => sendMenuCommand('ocr-open') }
           ]
         },
-        {
-          label: t('menu.insertTemplate'),
-          click: () => sendMenuCommand('insert-template')
-        }
+        ...(!notebook && !reading ? [{ label: t('menu.insertTemplate'), click: () => sendMenuCommand('insert-template') }] : [])
       ]
     },
     {

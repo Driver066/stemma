@@ -63,7 +63,7 @@ export function embeddedCodeItems(code: CodeContext, t: Translate, platform: str
     if (!readOnly) add('send', t('ctx.code'))
     if (!readOnly && scope === 'example' && code.canInsert) add('insert', t('codeMenu.insert'))
   }
-  if (!name && scope === 'cell') {
+  if (name === undefined && scope === 'cell') {
     add('docs', t(language === 'python' ? 'langMenu.python.docsOpen' : language === 'java' ? 'docs.java'
       : language === 'c' ? 'langMenu.c.docsOpen' : 'langMenu.cpp.docsOpen'))
   }
