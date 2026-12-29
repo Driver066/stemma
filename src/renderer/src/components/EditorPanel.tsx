@@ -29,7 +29,7 @@ import type { StateEffect } from '@codemirror/state'
 import { editingStyle, isReadingMode } from '../../../shared/settings'
 import type { EditingMode } from '../../../shared/settings'
 import { baseName, joinPath, isValidName, parentDir, splitExtension } from '../../../shared/paths'
-import { runLanguageOfFile } from '../../../shared/run'
+import { isJShellScript, runLanguageOfFile } from '../../../shared/run'
 import type { RunAction, RunRequest } from '../../../shared/run'
 import { codeBlockAt, codeRun, runBlockMark } from '../editor/codeRun'
 import { completion } from '../editor/completion'
@@ -480,7 +480,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   /** Connects the editor to its language server, or disconnects it, when that changed. */
   const connectServer = (view: EditorView): void => {
     const kind = kindRef.current
-    const wanted = getSettings().languageServices && (kind === 'python' || kind === 'cpp' || kind === 'java')
+    const wanted = !isJShellScript(currentPath()) && getSettings().languageServices && (kind === 'python' || kind === 'cpp' || kind === 'java')
     const { key, extension } = wanted ? serverExtension(kind, currentPath(), kind === 'java' ? view.state.doc.toString() : undefined) : { key: '', extension: [] }
     if (key === serverKey.current) return
     serverKey.current = key
@@ -923,7 +923,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     event.preventDefault()
     const beside = !view.contentDOM.contains(target)
     if (beside) view.focus()
-    void showEditorMenu({ view, kind: kindRef.current, tabId: api.id, beside })
+    void showEditorMenu({ view, script: isJShellScript(currentPath()), kind: kindRef.current, tabId: api.id, beside })
   }
 
   const kind = fileKind(path)

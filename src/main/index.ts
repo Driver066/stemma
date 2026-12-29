@@ -1624,7 +1624,7 @@ function registerIpc(): void {
     if (!state) return
     const next = asMenuContext(context)
     const before = state.menuContext
-    if (next.language === before.language && next.mode === before.mode && next.javaNotebook === before.javaNotebook && next.nativeNotebook === before.nativeNotebook) return
+    if (next.language === before.language && next.mode === before.mode && next.jshellScript === before.jshellScript && next.javaNotebook === before.javaNotebook && next.nativeNotebook === before.nativeNotebook) return
     state.menuContext = next
     if (next.language === 'python' && !pythonsFound.has(pythonKey(state.root))) lookForPythons(state.root)
     refreshWindowMenu(state)
@@ -1854,6 +1854,7 @@ function asMenuContext(value: unknown): MenuContext {
     language: MENU_LANGUAGES.find((language) => language === input.language) ?? null,
     mode: EDITING_MODES.find((mode) => mode === input.mode) ?? null,
     nativeNotebook: input.language === 'notebook' && (input.nativeNotebook === 'c' || input.nativeNotebook === 'cpp') ? input.nativeNotebook : undefined,
+    jshellScript: input.language === 'java' && input.jshellScript === true,
     javaNotebook: input.language === 'notebook' && input.javaNotebook === true
   }
 }

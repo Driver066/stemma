@@ -15,7 +15,8 @@ import { runLanguageOfFile } from '../../shared/run'
 import { startRun } from './run/runs'
 import { javaLookup } from '../../shared/javaDocs'
 import { javaSnippet, javaSnippetPath, unwrapJava } from '../../shared/javaSnippet'
-import { javaEntry, javaSteps } from '../../shared/java'
+import { javaEntry, javaSteps, jshellStep } from '../../shared/java'
+import { isJShellScript } from '../../shared/run'
 import { formatEntry } from '../../shared/formatting'
 import { applyFormat, applyFormatById } from './editor/formatting'
 import { codeBlockAt, continuationPrefix } from './editor/codeRun'
@@ -130,6 +131,10 @@ async function terminalCommand(path: string): Promise<string | null> {
   if (fileKind(path) !== 'java') return defaultCommand(path)
   const home = (await window.stemma.run.tools()).java.path
   if (!home) throw new Error(t('java.missing'))
+  if (isJShellScript(path)) {
+    const step = jshellStep(home, './' + baseName(path), getSettings().javaClasspath.trim(), isWindows)
+    return [program(step.command), ...step.args.map(quote)].join(' ')
+  }
   const src = await javaFile(path)
   let entry = javaEntry(src, path)
   if (src.entries.length > 1) {
@@ -416,6 +421,7 @@ function sendToPython(id: number, code: string): void {
 // ---------------------------------------------------------------------------
 
 async function formatFile(path: string, language: 'python' | 'cpp' | 'java', quiet = false): Promise<void> {
+  if (isJShellScript(path)) return
   const text = documentText(path)
   if (text === null) return
   const formatted = await formatWith(language, text, path, quiet)

@@ -22,6 +22,17 @@ function items(specs: MenuSpec[]): Extract<MenuSpec, { kind: 'item' }>[] {
 }
 
 describe('language menus', () => {
+  it('only offers Java source actions for compiled files', () => {
+    const commands = (jshellScript: boolean) => items(languageMenu(input({
+      context: { language: 'java', mode: null, jshellScript }
+    }))?.items ?? []).map(({ command }) => command)
+    for (const command of ['lang:debug-line', 'check', 'format-code']) {
+      expect(commands(false)).toContain(command)
+      expect(commands(true)).not.toContain(command)
+    }
+    expect(commands(true)).toContain('run')
+  })
+
   it('has none for plain text', () => {
     expect(languageMenu(input({ context: { language: null, mode: null } }))).toBeNull()
   })

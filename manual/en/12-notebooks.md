@@ -47,6 +47,8 @@ Place the cursor on `System.out.println` in a code cell and choose **Jupyter > D
 
 The file stores your cells, outputs and kernel choice. For use outside Stemma, choose an installed Java kernel in that application. The **Export Script** command writes `.jsh` for Java, with Markdown as comments. In JShell, use `/open Steps.jsh` to load the exported script.
 
+Export only writes the script. Open the `.jsh` and press F5 to run it in a fresh JShell with your selected JDK and classpath. The script receives end of input. F6 and F9 are available for Java source files only. Use `System.out.println` to show values. To keep variables, send a selection to the interactive JShell.
+
 ## Running
 
 - Shift+Enter runs the cell and moves to the next; Cmd/Ctrl+Enter runs it and stays; Opt/Alt+Enter runs it and adds a cell below.
