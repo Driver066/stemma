@@ -113,31 +113,49 @@ export function SettingsPanel() {
   const searching = searchTerms(query).length > 0
   const content = useRef<HTMLDivElement>(null)
 
-  // Dockview detaches a background tab, which resets its scroll. Restore it
-  // only when the same page or search comes back into view.
+  // The scroll box is shared. Keep a position per page for the life of this
+  // tab, but do not let results overwrite the page that started the search.
+  const positions = useRef(new Map<Category, number>())
+  const searchKey = searching ? query : ''
   useLayoutEffect(() => {
     const box = content.current
     if (!box) return
-    let top = box.scrollTop
-    let hidden = false
+    let top = searchKey ? 0 : positions.current.get(category) ?? 0
+    // A freshly mounted page can be shorter until e.g. the environment
+    // report arrives. Keep the requested offset through any clamped scroll
+    // events, but stop retrying as soon as the user scrolls elsewhere.
+    let clamped: number | undefined
+    const restore = (): void => {
+      box.scrollTop = top
+      clamped = box.scrollTop < top ? box.scrollTop : undefined
+    }
+    restore()
+    let hidden = box.clientHeight === 0
     const remember = (): void => {
-      if (box.isConnected && box.clientHeight > 0) top = box.scrollTop
+      // Dockview detaches background tabs, resetting their scroll to zero.
+      if (!box.isConnected || !box.clientHeight) return
+      if (box.scrollTop === clamped) return
+      clamped = undefined
+      top = box.scrollTop
+      if (!searchKey) positions.current.set(category, top)
     }
     const observer = new ResizeObserver(() => {
       if (box.clientHeight === 0) {
         hidden = true
         return
       }
-      if (hidden && box.scrollTop === 0) box.scrollTop = top
+      if ((hidden && box.scrollTop === 0) || box.scrollTop === clamped) restore()
       hidden = false
     })
     box.addEventListener('scroll', remember)
     observer.observe(box)
+    const page = box.querySelector('.settings-page')
+    if (page) observer.observe(page)
     return () => {
       observer.disconnect()
       box.removeEventListener('scroll', remember)
     }
-  }, [category, query])
+  }, [category, searchKey])
 
   useEffect(() => {
     if (!searching && (category === 'run' || category === 'latex')) recordEvent(`settings:${category}`)
@@ -220,11 +238,42 @@ export function SettingsPanel() {
             aria-labelledby={`settings-tab-${category}`}
             data-category={category}
           >
-            <h2 className="settings-page-title">{t(CATEGORY_TITLES[category])}</h2>
+            <PageHeading category={category} />
             <CategoryPage category={category} />
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+/** Read the same headings as the page, including the shortcut sheet, in display order. */
+function PageHeading({ category }: { category: Category }) {
+  const locale = useLocale()
+  const header = useRef<HTMLDivElement>(null)
+  const [groups, setGroups] = useState<HTMLElement[]>([])
+  useLayoutEffect(() => {
+    const page = header.current?.parentElement
+    if (page) setGroups([...page.querySelectorAll<HTMLElement>('.settings-group > h3, .cheat-group > h3')])
+  }, [category, locale])
+
+  return (
+    <div className="settings-page-header" ref={header}>
+      <h2 className="settings-page-title">{t(CATEGORY_TITLES[category])}</h2>
+      <select
+        aria-label={t('settings.jump')}
+        value=""
+        onChange={(event) => {
+          const heading = groups[Number(event.target.value)]
+          if (!heading) return
+          heading.tabIndex = -1
+          heading.focus({ preventScroll: true })
+          heading.scrollIntoView({ block: 'start' })
+        }}
+      >
+        <option value="" disabled>{t('settings.jump')}</option>
+        {groups.map((group, index) => <option key={index} value={index}>{group.textContent}</option>)}
+      </select>
     </div>
   )
 }
