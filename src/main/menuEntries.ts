@@ -10,6 +10,8 @@ import type { Key } from '../shared/shortcuts'
 
 /** What is read of a menu item: Electron's MenuItem has all of it. */
 export interface MenuItemLike {
+  id?: string
+  commandId?: number
   label: string
   type: string
   role?: string | null
@@ -83,6 +85,7 @@ export function readLabel(label: string): { label: string; shortcut: string | nu
 export function menuEntries(items: readonly MenuItemLike[], platform: string): { entries: MenuEntry[]; items: Map<string, MenuItemLike> } {
   const entries: MenuEntry[] = []
   const found = new Map<string, MenuItemLike>()
+  const commands = new Set<string>()
   const walk = (list: readonly MenuItemLike[], path: string[], id: string): void => {
     list.forEach((item, index) => {
       if (item.type === 'separator' || !item.visible || !item.enabled) return
@@ -96,11 +99,20 @@ export function menuEntries(items: readonly MenuItemLike[], platform: string): {
       }
       if (item.role && !PALETTE_ROLES.has(item.role.toLowerCase())) return
       if (label === '') return
+      // The document, its language and Run may all offer the very same action.
+      if (item.id?.startsWith('stemma:')) {
+        const command = item.id === 'stemma:lang:code:docs' ? 'stemma:docs-open'
+          : item.id === 'stemma:lang:code:lookup' && commands.has('stemma:docs-lookup') ? 'stemma:docs-lookup' : item.id
+        if (commands.has(command)) return
+        commands.add(command)
+      }
       const shortcut = named ?? (item.accelerator ? showKeys(acceleratorKeys(item.accelerator), platform) : null)
-      const entry: MenuEntry = { id: place, label, path, shortcut }
+      // Stale results from a previous menu must not select whatever now occupies that position.
+      const key = item.commandId === undefined ? place : String(item.commandId)
+      const entry: MenuEntry = { id: key, label, path, shortcut }
       if (item.type === 'checkbox' || item.type === 'radio') entry.checked = item.checked
       entries.push(entry)
-      found.set(place, item)
+      found.set(key, item)
     })
   }
   walk(items, [], '')

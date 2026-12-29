@@ -65,6 +65,18 @@ async function formatter(id: 'clangFormat' | 'ruff' | 'black', python: string | 
   return status(id, null, null)
 }
 
+/** Probe only the requested formatter. Entering a cell should not launch a full environment check. */
+export async function hasFormatter(language: 'python' | 'cpp', settings: Settings): Promise<boolean> {
+  const env = await environment()
+  if (language === 'cpp') return (await formatter('clangFormat', null, env)).found
+  const python = settings.pythonPath.trim() || null
+  for (const id of ['ruff', 'black'] as const) {
+    if (settings.pythonFormatter !== 'auto' && settings.pythonFormatter !== id) continue
+    if ((await formatter(id, python, env)).found) return true
+  }
+  return false
+}
+
 export async function checkEnvironment(settings: Settings): Promise<EnvironmentReport> {
   const [tools, tex, engine, clangd, jdt, env] = await Promise.all([
     findTools(settings, true),

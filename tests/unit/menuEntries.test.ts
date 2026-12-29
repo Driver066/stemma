@@ -49,6 +49,12 @@ describe('menuEntries', () => {
     expect(entries.find((entry) => entry.label === 'Live Preview')?.checked).toBe(true)
   })
 
+  it('lists each shared action once while retaining distinct commands with the same label', () => {
+    const run = item('Run', { id: 'stemma:lang:code:run' })
+    const { entries } = menuEntries([submenu('Python', [run]), submenu('Run', [run, item('Run', { id: 'stemma:run-file' })])], 'linux')
+    expect(entries.map((entry) => entry.path)).toEqual([['Python'], ['Run']])
+  })
+
   it('writes keys as Windows and Linux do there', () => {
     const { entries } = menuEntries(menu, 'win32')
     expect(entries.find((entry) => entry.label === 'Work Out Result')?.shortcut).toBe('Ctrl+Shift+E')

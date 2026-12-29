@@ -10,14 +10,20 @@ import { drawStructures, renderMarkdown } from './markdown'
 interface PreviewProps {
   cell: NotebookCell
   path: string
+  readOnly: boolean
   context(id: string): Partial<RenderContext>
 }
 
 /** Only rebuild the HTML and diagram observers when the rendered cell changes. */
-export const MarkdownPreview = memo(function MarkdownPreview({ cell, path, context }: PreviewProps) {
+export const MarkdownPreview = memo(function MarkdownPreview({ cell, path, readOnly, context }: PreviewProps) {
   const html = renderMarkdown(cell.source, path, cell.rest.attachments ?? {}, context(cell.id))
   const host = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => drawStructures(host.current), [html])
+  useLayoutEffect(() => {
+    for (const box of host.current!.querySelectorAll<HTMLInputElement>('input[data-task-line]')) {
+      box.disabled = readOnly
+    }
+  }, [html, readOnly])
   return <div className="nb-markdown" ref={host} dangerouslySetInnerHTML={{ __html: html }} />
 })
 

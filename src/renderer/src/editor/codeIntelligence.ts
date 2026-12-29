@@ -197,7 +197,7 @@ function destinationOf(view: EditorView, place: Place, location: Location, map: 
 }
 
 /** Goes to where the name at `pos` is defined, when it is in the folder. */
-async function goToDefinitionAt(view: EditorView, pos: number): Promise<boolean> {
+export async function goToDefinitionAt(view: EditorView, pos: number, valid?: () => boolean): Promise<boolean> {
   const place = placeAt(view, pos)
   if (!place) return false
   // What is typed while the server answers moves the place it names.
@@ -210,7 +210,7 @@ async function goToDefinitionAt(view: EditorView, pos: number): Promise<boolean>
     typing.set(view, (typing.get(view) ?? []).filter((entry) => entry !== typed))
   }
   const destination = location && destinationOf(view, place, location, (pos) => typed.changes.mapPos(pos))
-  if (!destination) return false
+  if (!destination || (valid && !valid())) return false
   destination.go()
   return true
 }
@@ -218,13 +218,13 @@ async function goToDefinitionAt(view: EditorView, pos: number): Promise<boolean>
 const referencesPending = new WeakMap<EditorView, symbol>()
 
 /** Use the same embedded layouts, workspace boundary and jump history as F12. */
-export async function findReferences(view: EditorView): Promise<void> {
+export async function findReferences(view: EditorView, valid?: () => boolean): Promise<void> {
   const { doc, selection } = view.state
   const place = placeAt(view, selection.main.head)
   if (!place) return notices.publish(t('code.referenceService'))
   const ticket = Symbol()
   referencesPending.set(view, ticket)
-  const current = () => referencesPending.get(view) === ticket && view.dom.isConnected &&
+  const current = () => (!valid || valid()) && referencesPending.get(view) === ticket && view.dom.isConnected &&
     view.state.doc === doc && selection.eq(view.state.selection) && place.client.connected
   try {
     const locations = await place.client.request<object, Location[] | null>('textDocument/references', {

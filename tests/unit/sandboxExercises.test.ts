@@ -8,6 +8,7 @@ import { blocksOf, lineOfSubpath } from '../../src/shared/links'
 import { plotSourceFromMath } from '../../src/shared/plot/fromMath'
 import { readPlot } from '../../src/shared/plot/read'
 import { parseSampleSet } from '../../src/shared/samples'
+import { newCell, parseNotebook, serializeNotebook } from '../../src/shared/notebook'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 import { SHORTCUTS } from '../../src/shared/shortcuts'
 import { isNotebookAction } from '../../src/shared/languageMenu'
@@ -121,6 +122,47 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     const pasted = original.replace(text, '![plot](attachment:plot.png)')
     expect(check(image, facts(pasted))).toBe(false)
     expect(check(image, facts(pasted.replace('"metadata": {}', '"attachments": {"plot.png":{"image/png":"AAAA"}}')))).toBe(true)
+  })
+
+  it('requires finding a saved output in addition to opening Find and changing views', async () => {
+    const { check, note, indexOf } = await practice('09')
+    const index = indexOf('Find a result in Reading View', '在阅读模式中找到运行结果')
+    const file = 'Memory.ipynb'
+    const memory = parseNotebook(await fs.readFile(path.join(root, path.dirname(note), file), 'utf8'))
+    expect(memory.cells.some((cell) => cell.source.includes('42'))).toBe(false)
+    expect(memory.cells.flatMap((cell) => cell.outputs)).toContainEqual(expect.objectContaining({ text: '42\n' }))
+    const events = ['mode:source-highlight', 'mode:read', 'notebook-find-output']
+    const keys = [{ id: 'find', file }]
+    expect(check(index, { keys, events: events.slice(0, 2) })).toBe(false)
+    expect(check(index, { keys, events: ['notebook-find-output'] })).toBe(false)
+    expect(check(index, { keys: [{ id: 'find', file: 'other.ipynb' }], events })).toBe(false)
+    expect(check(index, { keys, events })).toBe(true)
+  })
+
+  it('checks the example in its new cell and leaves the original Markdown intact', async () => {
+    const { note, check, indexOf } = await practice('09')
+    const index = indexOf('Copy an example into a code cell', '把示例复制到代码格')
+    const file = language === 'en' ? 'energy.ipynb' : '动能.ipynb'
+    const sample = path.posix.join(path.posix.dirname(note), file)
+    const notebook = parseNotebook(await fs.readFile(path.join(root, sample), 'utf8'))
+    const code = /```python\n([^\n]+)\n```/.exec(notebook.cells[0].source)![1]
+    const done = () => check(index, { files: [sample], file: () => serializeNotebook(notebook) })
+    expect(done()).toBe(false)
+    notebook.cells.splice(1, 0, newCell('markdown', code))
+    expect(done()).toBe(false)
+    notebook.cells[1] = newCell('code', code)
+    expect(done()).toBe(true)
+    notebook.cells.shift()
+    expect(done()).toBe(false)
+  })
+
+  it('checks which line was commented in the context menu exercise', async () => {
+    const { check, indexOf } = await practice('18')
+    const index = indexOf('Comment out just one line', '只注释一行')
+    const block = (source: string) => check(index, {}, '```python\n' + source + '\n```\n')
+    expect(block('print(6 * 7)\n# print(42)')).toBe(false)
+    expect(block('# print(6 * 7)\n# print(42)')).toBe(false)
+    expect(block('# print(6 * 7)\nprint(42)')).toBe(true)
   })
 
   it('waits for the requested program, input or error location in running-code exercises', async () => {

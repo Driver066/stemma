@@ -256,6 +256,12 @@ export async function javaClient(path: string, text: string): Promise<LSPClient 
   return state?.kind === 'ready' ? state.client : null
 }
 
+/** Reading menu availability must not itself start a language server. */
+export function serverCapabilities(language: ServerLanguage) {
+  const state = states.get(language)
+  return getSettings().languageServices && state?.kind === 'ready' && state.client.connected ? state.client.serverCapabilities : null
+}
+
 /** The open folder that the servers run in. */
 export function serverRoot(): string | null {
   return root

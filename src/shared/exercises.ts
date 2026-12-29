@@ -66,6 +66,7 @@ export const RUN_EVENTS = ['run:success', 'run:with-input', 'run:location', 'run
 
 /** The events the app tells the exercises about, for `event` checks. */
 export const EXERCISE_EVENTS: readonly string[] = [
+  'notebook-find-output',
   'mode:live',
   'mode:live-marks',
   'mode:source-highlight',

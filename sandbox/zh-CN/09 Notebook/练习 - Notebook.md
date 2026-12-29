@@ -13,20 +13,34 @@
 ## 选做 · 写实验记录（无需内核）
 
 > [!exercise] 加粗并撤销一次修改 %%key undo in 示例.ipynb%% %%file 示例.ipynb has **实验结论**%% %%file 示例.ipynb has + 1 = 0%% %%optional%%
-> 双击 [[示例.ipynb]] 首格的文字，选中「实验结论」按 Cmd/Ctrl+B。点行内公式，把末尾的 0 换成 2。
+> 单击 [[示例.ipynb]] 首格的文字，选中「实验结论」按 Cmd/Ctrl+B。点行内公式，把末尾的 0 换成 2。
 > 按 Esc 退出编辑，再按 Enter 回来。用 Cmd/Ctrl+Z 还原 0，按 Cmd/Ctrl+S 保存。「实验结论」还是粗体吗？
 
 > [!exercise] 填表并核对距离 %%file 示例.ipynb re /\|\s*2\s*\|\s*19\.6\s*\|/%% %%file 示例.ipynb has - [x] 已核对距离%% %%optional%%
 > 在「自由落体」里算出小球下落 2 秒的距离。点表格里的问号填入数字，按 Esc 离开表格。展开「查看答案」，看看数值和箭头，核对后勾选任务并保存。
 
 > [!exercise] 对照两格公式和曲线 %%key find in 示例.ipynb%% %%file 示例.ipynb has 取 $g = 9.8$%% %%file 示例.ipynb has $g = 1.6$%% %%optional%%
-> 点下一格的公式编号，看看它指向哪条公式。回到曲线上方的文字，双击后按 Cmd/Ctrl+F 查找 `9.8`，按 Esc 关闭查找栏。
-> 查找只看当前格。只把画图这格的 `g = 9.8` 改为 `g = 1.6`，保存。曲线变陡还是变平？上一格的数值变了吗？
+> 点下一格的公式编号，看看它指向哪条公式。单击曲线上方的文字，按 Cmd/Ctrl+F 查找 `9.8`。把「当前单元格」切到「整个 Notebook」，多了几处匹配？
+> 回到曲线上方的匹配处，按 Esc。只把画图这格的 `g = 9.8` 改为 `g = 1.6`，保存。曲线变陡还是变平？上一格的数值变了吗？
 
 > [!exercise] 保存截图 %%file 示例.ipynb has "attachments"%% %%file 示例.ipynb has attachment:%% %%optional%%
 > 给曲线截个图，复制到剪贴板。在首格另起一行，按 Cmd/Ctrl+V 粘贴，等图片显示后保存。图片跟文字保存在同一个单元格里。关掉再打开，图片还在吗？
 > > [!tip]- 还可以插入什么？
 > > 在 Markdown 格里输入 `[[` 选一篇笔记，或让光标留在编辑中的格子里，从公式库插入一条公式。
+
+## 选做 · 查找输出和复制示例（无需内核）
+
+> [!exercise] 在阅读模式中找到运行结果 %%event mode:source-highlight%% %%event mode:read%% %%key find in Memory.ipynb%% %%event notebook-find-output%% %%optional%%
+> 打开 [[Memory.ipynb]]，在标签栏右上角选「源码（带高亮）」，找到标题前的 `#`。切到「阅读模式」，看看标题、代码和输出分别有什么变化。
+> 在首格按 Cmd/Ctrl+F 查找 `42`，切到「整个 Notebook」，再勾选「包含输出」。跳到保存的结果，看看程序给 40 加了多少。按 Esc 关闭查找栏，切回「实时预览」。
+> > [!tip]- 哪个调用打印了 42？
+> > 点含有 `int *p = NULL;` 的代码格，按 Cmd/Ctrl+F，在「当前单元格」里查找 `printf`，再切到「整个 Notebook」。按 Enter 和 Shift+Enter 对照两处调用。
+
+> [!exercise] 把示例复制到代码格 %%file 动能.ipynb has ```python%% %%file 动能.ipynb re /"cell_type":\s*"code"(?:(?!"cell_type").)*?"source":\s*\[\s*"print\(0\.5 \* 2 \* 3\*\*2\)/s%% %%optional%%
+> 打开 [[动能.ipynb]]，先点第一段文字，再点同一格里的 `print` 行。Jupyter 和 Markdown 旁多了哪个菜单？
+> 右键点这行，选「复制为下方代码格」，按 Cmd/Ctrl+S 保存。点进新格，看看还剩哪两个菜单。新格应该没有输出。
+> > [!tip]- 排版示例会运行代码吗？
+> > 在首格按 Cmd/Ctrl+Enter，看看示例排版后有没有输出。点最后一个代码格，选「Python > 切换注释」，再用右键菜单取消注释。右键点左边空白，看看有哪些单元格操作。
 
 ## 选做 · 运行整本，处理中断
 

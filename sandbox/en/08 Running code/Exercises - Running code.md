@@ -95,7 +95,10 @@ What value does a variable hold at a particular line? Try [[Exercises - Running 
 > > Expand **Run code** on the welcome page and check the Python entry.
 
 > [!exercise] A code block in a note %%did run in Exercises - Running code.md%% %%optional%%
-> Place the cursor in the block below and press Cmd/Ctrl+Enter or click its Run button. What two numbers appear on the last line?
+> Click the `print` line below. Find **Python** beside **Markdown** and choose **Python > Run Code Block**. What two numbers appear on the last line? Click back in this paragraph. Which menu disappears?
+> > [!tip]- Other ways to run a block
+> > With the cursor in the block, press Cmd/Ctrl+Enter or click the Run button at the top right of the block.
+>
 > > [!tip]- Try another language
 > > Open [[Code blocks in notes]] to try other languages. Which class does the second Java block use?
 
@@ -105,7 +108,7 @@ for k in range(1, 4):
 ```
 
 > [!exercise] See which interpreter is used %%event settings:run%% %%optional%%
-> Press Cmd/Ctrl+, for the settings and look at the Python interpreters and C/C++ compilers listed under Run (no need to change them). Check the result under **Python for C/C++ kernels**. Even if no kernel is found, you can still run source files with a compiler. The Python menu of the menu bar can switch interpreters too.
+> Press Cmd/Ctrl+, for the settings and look at the Python interpreters and C/C++ compilers listed under Run (no need to change them). Check the result under **Python for C/C++ kernels**. Even if no kernel is found, you can still run source files with a compiler. In a standalone `.py` file, the Python menu also lets you switch interpreters.
 
 ## Optional · One file assignment in three languages
 

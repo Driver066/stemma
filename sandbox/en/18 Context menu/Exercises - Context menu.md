@@ -24,7 +24,8 @@ $2 \cdot 3 + 4 =$
 ## Optional · Paragraphs and formatting
 
 > [!exercise] Clear formatting %%re /^All mixed: bold, italic, highlight and code\.$/m%% %%optional%%
-> Select the whole line below and right-click > Clear Formatting: the `**`, `*`, `==` and backtick marks all go.
+> Select the whole line below and right-click > Clear Formatting to remove the `**`, `*`, `==` and backticks.
+> Try this on the mixed formatting line in [[Context menu practice]] too. Why does the `*` in the formula stay?
 
 All mixed: **bold**, *italic*, ==highlight== and `code`.
 
@@ -42,7 +43,7 @@ Make this line a heading
 
 ## Optional · Code blocks and files
 
-Select a Python interpreter before running code. Documentation lookup resolves aliases such as `np` to their module names.
+Click inside the code block below and look for **Python** beside **Markdown**. Select a Python interpreter before running code.
 
 > [!exercise] Run a code block %%did run in Exercises - Context menu.md%% %%optional%%
 > Right-click a line of the code block below > Run Code Block.
@@ -51,8 +52,18 @@ Select a Python interpreter before running code. Documentation lookup resolves a
 print("run from the right-click menu")
 ```
 
+> [!exercise] Comment out just one line %%re /^#\s*print\(6 \* 7\)\r?$/m%% %%re /^print\(42\)\r?$/m%% %%optional%%
+> Right-click the first line of code below and choose **Toggle Comment**. Only the first line should start with `#`. Compare the menu with the one you get by right-clicking the paragraph above the block.
+
+```python
+print(6 * 7)
+print(42)
+```
+
 > [!exercise] Look up documentation %%did docs-lookup in menu_demo.py%% %%optional%%
-> Open [[menu_demo.py]] and right-click `linspace` in `np.linspace` > Look Up “np.linspace”.
+> Open [[menu_demo.py]] and right-click `linspace` in `np.linspace` > Look Up “np.linspace”. Stemma resolves the alias `np` to `numpy` and opens the offline documentation.
+> > [!tip]- Look up the same name in a note
+> > Right-click `linspace` in the Python code block in [[Context menu practice]]. Can you find both **Run Code Block** and **Look Up “np.linspace”**?
 
 > [!exercise] Run a line %%did lang:run-selection in menu_demo.py%% %%optional%%
 > In menu_demo.py right-click a line > Run Line in Python: the code goes to Python in a terminal.

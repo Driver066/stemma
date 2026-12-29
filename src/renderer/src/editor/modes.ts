@@ -19,8 +19,8 @@ function emit(): void {
   for (const listener of [...listeners]) listener()
 }
 
-export function modeOf(tabId: string): EditingMode {
-  return switched.get(tabId) ?? getSettings().editingMode
+export function modeOf(tabId: string, notebook = false): EditingMode {
+  return switched.get(tabId) ?? (notebook ? getSettings().notebookMode : getSettings().editingMode)
 }
 
 export function setMode(tabId: string, mode: EditingMode): void {
@@ -53,6 +53,6 @@ function subscribe(listener: () => void): () => void {
 }
 
 /** The editing mode of a tab. Updates live. */
-export function useMode(tabId: string): EditingMode {
-  return useSyncExternalStore(subscribe, () => modeOf(tabId))
+export function useMode(tabId: string, notebook = false): EditingMode {
+  return useSyncExternalStore(subscribe, () => modeOf(tabId, notebook))
 }

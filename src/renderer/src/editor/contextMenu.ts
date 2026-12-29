@@ -10,7 +10,9 @@ import { formulaOf, massLine } from './chemistry'
 import { notePath } from './notePath'
 import { renameAtCursor } from './symbolRename'
 import { copyFormula } from './pictures'
-import { documentText } from './registry'
+import { documentInPanel, documentText, type NotebookMenuTarget } from './registry'
+import { embeddedCodeItems } from '../../../shared/codeMenu'
+import { codeTarget, runCodeCommand, type CodeTarget } from './codeTarget'
 import { EditorSelection } from '@codemirror/state'
 import type { EditorState, Text, TransactionSpec } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
@@ -21,9 +23,8 @@ import type { MessageKey } from '../../../shared/i18n'
 import { EDITING_MODES, editingStyle } from '../../../shared/settings'
 import type { NoteWidth } from '../../../shared/settings'
 import type { NotebookAction } from '../../../shared/languageMenu'
-import type { CellType } from '../../../shared/notebook'
-import { MATRIX_MENU, SYMBOLIC_COMMANDS, symbolicEntry } from '../../../shared/languageMenu'
-import { accelerator, keysOf, toAccelerator } from '../../../shared/shortcuts'
+import { MATRIX_MENU, MENU_TITLES, SYMBOLIC_COMMANDS, symbolicEntry } from '../../../shared/languageMenu'
+import { accelerator } from '../../../shared/shortcuts'
 import { TABLE_CHANGES } from '../../../shared/tableFormat'
 import type { TableChange } from '../../../shared/tableFormat'
 import { getLocale, t } from '../i18n'
@@ -35,7 +36,7 @@ import { docTarget } from './docstring'
 import type { DocTarget } from './docstring'
 import { pageCommands } from '../pageCommands'
 import { getSettings, updateSettings } from '../settings'
-import { codeBlockAt } from './codeRun'
+import { codeBlockAt, selectedBlock } from './codeRun'
 import { cjkSpacePositions } from '../../../shared/cjkSpacing'
 import { applyFormatById, centeredBlockAt, clearFormatting, hasTextColor, isWrapped, removeTextColor, selectedTextColor, toggleWrap } from './formatting'
 import { isProse } from './languages'
@@ -355,19 +356,12 @@ function noteContext(menu: Menu, view: EditorView, surface: 'note' | 'draft' | '
   }
 
   const block = context.mode === 'code' ? codeBlockAt(state, head) : null
-  if (block?.language) {
+  if (surface === 'draft' && block?.language) {
     const lang = block.language
-    if (surface === 'note') {
-      menu.item(t('editorMenu.runBlock'), command('run'), { accelerator: toAccelerator(keysOf('run', platform)[0]) })
-      menu.item(t('run.checkBlock'), command('check'))
-    }
     menu.item(t('ctx.code'), () => sendCode(block.code, lang))
-    const language = lang === 'c' ? 'cpp' : lang
-    const name = docsNameAt(state, language)
+    const name = docsNameAt(state, lang === 'c' ? 'cpp' : lang)
     if (name) menu.item(t('editorMenu.lookUp', { name: shortName(name) }), () => lookUpName(name, lang, block.code))
-    if (surface === 'note' && !state.readOnly) menu.item(t('menu.formatCode'), command('format-code'), { accelerator: keys('format-code') })
   }
-
   if (!state.readOnly && !block && inTableRow(state)) menu.submenu(t('langMenu.md.table'), (inner) => tableChanges(inner, view))
 }
 
@@ -390,8 +384,57 @@ function markdownItems(menu: Menu, view: EditorView, surface: 'note' | 'draft' |
   }
 }
 
+function codeItems(menu: Menu, target: CodeTarget): void {
+  for (const spec of embeddedCodeItems(target.context, t, platform, shortName(target.name))) {
+    if (spec.kind === 'item') {
+      menu.item(spec.label, () => runCodeCommand(target, spec.command), { enabled: spec.enabled, accelerator: spec.accelerator })
+    }
+  }
+}
+
+/** Return true only inside the code, leaving ordinary Markdown, inline code and mixed selections alone. */
+function blockItems(menu: Menu, view: EditorView, path: string, valid: () => boolean, notebook?: NotebookMenuTarget): boolean {
+  const block = selectedBlock(view.state)
+  if (!block) return false
+  const code = codeTarget(view, path, notebook, valid)
+  if (code) codeItems(menu, code)
+  else {
+    menu.item(t('codeMenu.copyBlock'), () => void navigator.clipboard.writeText(block.code))
+    if (!view.state.readOnly && !notebook?.readOnly) {
+      const fence = view.state.doc.line(block.fenceLine)
+      const mark = /^(`{3,}|~{3,})[ \t]*/.exec(view.state.sliceDoc(block.from, fence.to))
+      if (mark && (!block.info || /^[^\s{}]+$/.test(block.info))) {
+        const from = block.from + mark[0].length
+        menu.submenu(t('codeMenu.language'), (inner) => {
+          for (const lang of ['python', 'java', 'cpp', 'c'] as const) {
+            inner.item(MENU_TITLES[lang], edit(view, () => ({
+              changes: { from, to: from + block.info.length, insert: lang }, userEvent: 'input'
+            })))
+          }
+        })
+      }
+    }
+  }
+  return true
+}
+
+function stillHere(target: EditorMenuTarget): boolean {
+  if (!target.view.dom.isConnected) return false
+  if (target.tabId === null) return true
+  const document = documentInPanel(target.tabId)
+  return document?.view?.() === target.view && document.active?.() !== false
+}
+
 function noteMenu(menu: Menu, target: EditorMenuTarget): void {
   const { view } = target
+  if (target.tabId !== null && blockItems(menu, view, view.state.facet(notePath)(), () => stillHere(target))) {
+    menu.separator()
+    clipboard(menu, view)
+    menu.separator()
+    menu.submenu(t('editorMenu.view'), (inner) => viewChoices(inner, target))
+    return
+  }
+  spelling(menu, view)
   markdownItems(menu, view, target.tabId === null ? 'draft' : 'note')
   const selected = !view.state.selection.main.empty
   wordItems(menu, view, selected)
@@ -439,27 +482,42 @@ function docItem(menu: Menu, view: EditorView): void {
   if (target) menu.item(t('doc.edit'), () => docRequests.publish({ view, original, target }))
 }
 
-/** The cell that was clicked stays the target, including when the menu was opened on its gutter. */
-export function showCellMenu(view: EditorView | undefined, kind: CellType, index: number, count: number, run: (action: NotebookAction) => void): void {
-  const menu = new Menu()
-  const add = (to: Menu, action: NotebookAction, enabled = true) =>
-    to.item(t(`langMenu.nb.${action}`), () => run(action), { enabled })
-  if (view && kind === 'code') docItem(menu, view)
-  if (view && kind === 'markdown') {
-    spelling(menu, view)
-    markdownItems(menu, view, 'notebook')
-    const mode = view.state.facet(cellStyle)[0]
-    if (mode) {
-      menu.submenu(t('notebook.cellStyle'), (inner) => {
-        for (const choice of EDITING_MODES) {
-          const style = editingStyle(choice)
-          if (style === choice) inner.item(t(`mode.${choice}`), () => mode.setStyle(style), { checked: mode.style === choice, radio: true })
-        }
-      })
-      menu.separator()
+interface CellMenu {
+  path: string
+  item: NotebookMenuTarget
+  count: number
+  view?: EditorView
+  preview?: Element
+  edit(): void
+  valid(): boolean
+  run(action: NotebookAction): void
+}
+
+function previewItems(menu: Menu, target: Element, options: CellMenu): void {
+  const selection = window.getSelection()
+  const body = target.closest('.nb-markdown')
+  const text = body?.contains(selection?.anchorNode ?? null) && body.contains(selection?.focusNode ?? null) ? selection?.toString() : ''
+  if (text) menu.item(t('codeMenu.copySelection'), () => void navigator.clipboard.writeText(text))
+  const link = target.closest<HTMLAnchorElement>('a[href]')
+  if (link) {
+    const { wikiTarget, wikiHeading } = link.dataset
+    const href = wikiTarget === undefined ? link.getAttribute('href') : wikiTarget + (wikiHeading ? '#' + wikiHeading : '')
+    if (href) {
+      menu.item(t('editorMenu.openLink'), () => link.click())
+      menu.item(t('ctx.copyLink'), () => void navigator.clipboard.writeText(href))
     }
   }
-  add(menu, 'run')
+  const latex = target.closest<HTMLElement>('[data-cell-latex]')?.dataset.cellLatex
+  if (latex) menu.item(t('ctx.copyLatex'), () => void navigator.clipboard.writeText(latex))
+  menu.item(t('codeMenu.copyMarkdown'), () => void navigator.clipboard.writeText(options.item.cell!.source))
+  if (!options.item.readOnly) menu.item(t('codeMenu.edit'), options.edit)
+}
+
+function cellActions(menu: Menu, { item, count, view, run }: CellMenu): void {
+  const kind = item.cell!.cell_type
+  const index = item.index
+  const add = (to: Menu, action: NotebookAction, enabled = true) =>
+    to.item(t(action === 'find' ? 'notebook.findInCell' : `langMenu.nb.${action}`), () => run(action), { enabled })
   add(menu, 'run-above', index > 0)
   add(menu, 'run-to-here')
   add(menu, 'run-below')
@@ -480,14 +538,57 @@ export function showCellMenu(view: EditorView | undefined, kind: CellType, index
   add(menu, 'merge-below', index < count - 1)
   add(menu, 'move-up', index > 0)
   add(menu, 'move-down', index < count - 1)
+  menu.separator()
+  if (kind === 'code') add(menu, 'clear-cell')
+  add(menu, 'delete')
+}
+
+/** A gutter goes straight to cell operations. In text, keep them below the actions for the place clicked. */
+export function showCellMenu(options: CellMenu): void {
+  const { view, preview, item, path, run } = options
+  if (!item.cell) return
+  const kind = item.cell.cell_type
+  const menu = new Menu()
+  const readOnly = item.readOnly || view?.state.readOnly
+  const state = view?.state
+  const valid = (): boolean => options.valid() && (!view || (!!state && view.dom.isConnected && view.state.doc === state.doc &&
+    view.state.readOnly === state.readOnly && view.state.selection.eq(state.selection)))
+  if (preview) previewItems(menu, preview, options)
+  if (view && kind === 'code' && item.language) {
+    const code = codeTarget(view, path, item, valid)
+    if (code) codeItems(menu, code)
+    if (!readOnly && item.language === 'python') docItem(menu, view)
+  }
+  if (view && kind === 'markdown') {
+    if (!blockItems(menu, view, path, valid, item)) {
+      if (!readOnly) spelling(menu, view)
+      markdownItems(menu, view, 'notebook')
+    }
+    const mode = view.state.facet(cellStyle)[0]
+    if (mode && !readOnly) {
+      menu.submenu(t('notebook.cellStyle'), (inner) => {
+        for (const choice of EDITING_MODES) {
+          const style = editingStyle(choice)
+          if (style === choice) inner.item(t(`mode.${choice}`), () => mode.setStyle(style), { checked: mode.style === choice, radio: true })
+        }
+      })
+    }
+  }
+  if (!readOnly) {
+    menu.separator()
+    if (!preview && kind !== 'raw') menu.item(t(kind === 'markdown' ? 'codeMenu.render' : 'langMenu.nb.run'), () => run('run'))
+    if (view || preview) menu.submenu(t('codeMenu.cells'), (inner) => cellActions(inner, options))
+    else cellActions(menu, options)
+  }
+  menu.item(t('notebook.findInCell'), () => run('find'), { accelerator: keys('find') })
   if (view) {
     menu.separator()
     clipboard(menu, view)
   }
-  menu.separator()
-  if (kind === 'code') add(menu, 'clear-cell')
-  add(menu, 'delete')
-  void window.stemma.showContextMenu(menu.done()).then((id) => menu.run(id))
+  const items = menu.done()
+  if (items.length) void window.stemma.showContextMenu(items).then((id) => {
+    if (id && valid()) menu.run(id)
+  })
 }
 
 function codeMenu(menu: Menu, target: EditorMenuTarget): void {
@@ -495,12 +596,12 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   const { state } = view
   const script = target.script
   const language = kind === 'python' ? 'python' : 'cpp'
-  if (!('script' in target && target.script)) menu.item(t('code.references'), () => void findReferences(view), { accelerator: 'Shift+F12' })
+  if (!script) menu.item(t('code.references'), () => void findReferences(view), { accelerator: 'Shift+F12' })
   const name = docsNameAt(state, kind === 'java' ? 'java' : language)
   if (name) {
     menu.item(t('editorMenu.lookUp', { name: shortName(name) }), command('docs-lookup'))
   }
-  if (target.tabId && !state.readOnly && !('script' in target && target.script)) {
+  if (target.tabId && !state.readOnly && !script) {
     menu.item(t('code.renameSymbol'), () => renameAtCursor(view), { accelerator: 'F2' })
   }
   if (kind === 'cpp') menu.item(t('native.send'), command('lang:run-selection'))
@@ -520,7 +621,7 @@ function codeMenu(menu: Menu, target: EditorMenuTarget): void {
   if (!script) menu.item(t(kind === 'java' ? 'java.check' : kind === 'python' ? 'langMenu.python.check' : 'langMenu.cpp.check'), command('check'), { accelerator: keys('check') })
   menu.item(t('langMenu.runInTerminal'), command('lang:run-terminal'))
   menu.item(t('langMenu.runWithCommand'), command('lang:run-command'))
-  if (target.tabId && !('script' in target && target.script)) {
+  if (target.tabId && !script) {
     menu.item(t('debug.line'), command('lang:debug-line'), { accelerator: keys('debug-line') })
   }
   menu.separator()
@@ -667,7 +768,7 @@ function spelling(menu: Menu, view: EditorView): void {
 /** The menu for a right-click in the editor, with what its items do. */
 export function editorMenu(target: EditorMenuTarget): { items: ContextMenuItem[]; choose(id: string | null): void } {
   const menu = new Menu()
-  if (!target.beside && (target.kind === 'markdown' || target.kind === 'python' || target.kind === 'cpp' || target.kind === 'java')) spelling(menu, target.view)
+  if (!target.beside && (target.kind === 'python' || target.kind === 'cpp' || target.kind === 'java')) spelling(menu, target.view)
   if (target.beside && isProse(target.kind)) viewChoices(menu, target)
   else if (target.kind === 'markdown') noteMenu(menu, target)
   else if (target.kind === 'python' || target.kind === 'cpp' || target.kind === 'java') codeMenu(menu, target)
@@ -680,7 +781,10 @@ export function editorMenu(target: EditorMenuTarget): { items: ContextMenuItem[]
 export async function showEditorMenu(target: EditorMenuTarget): Promise<void> {
   const { items, choose } = editorMenu(target)
   if (items.length === 0) return
-  choose(await window.stemma.showContextMenu(items))
+  const { doc, selection, readOnly } = target.view.state
+  const id = await window.stemma.showContextMenu(items)
+  const now = target.view.state
+  if (id && stillHere(target) && now.doc === doc && now.readOnly === readOnly && now.selection.eq(selection)) choose(id)
 }
 
 /**

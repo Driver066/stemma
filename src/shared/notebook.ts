@@ -241,6 +241,19 @@ export function nativeNotebook(notebook: Notebook | null) {
     (!language && isObject(info) ? nativeLanguage(info.name) : null)
 }
 
+/** The kernel launcher falls back to Python. Menus must not advertise Python for an unknown kernel. */
+export function notebookMenuLanguage(notebook: Notebook | null): import('./run').RunLanguage | null {
+  if (!notebook) return null
+  // The kernel name can override stale language_info after a kernel change.
+  const language = notebookLanguage(notebook)
+  if (language !== 'python') return language
+  const spec = notebook.metadata.kernelspec
+  const info = notebook.metadata.language_info
+  const declared = String((isObject(spec) && spec.language) || (isObject(info) && info.name) || '').trim()
+  const name = isObject(spec) ? String(spec.name ?? '').trim() : ''
+  return (!declared && !name) || /^(?:python|py)\d*(?:\.\d+)?$/i.test(declared || name) ? 'python' : null
+}
+
 export function notebookLanguage(notebook: Notebook | null): import('./run').RunLanguage {
   const native = nativeNotebook(notebook)
   if (native) return native

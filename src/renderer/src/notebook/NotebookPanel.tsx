@@ -17,6 +17,7 @@ import {
   kernelNameOf,
   nativeNotebook,
   notebookLanguage,
+  notebookMenuLanguage,
   withKernel,
   mergedAttachments,
   newCell,
@@ -46,15 +47,19 @@ import { bindNotebook } from './commands'
 import type { CellKeys } from './CellEditor'
 import { notebookAttachments } from './attachments'
 import { MarkdownHistory } from './markdownHistory'
+import { NotebookViewport } from './NotebookViewport'
 import { useNotebookScience } from './markdownScience'
 import { followCellLink, MarkdownPreview, sourcePosition } from './MarkdownPreview'
 import { Outputs } from './outputs'
+import { NotebookFind, type NotebookFindHandle } from './NotebookFind'
 import { beginExecution, freshMetadata, markPreviousKernel, outputWarnings, previousKernel, savedRuns } from './outputStatus'
 import type { CellRun } from './outputStatus'
 import { NotebookTiming } from './timing'
 import type { RunScope } from './timing'
 import { CellDuration } from './TimingDisplay'
 import { reportProblems } from '../problems/store'
+import { isReadingMode } from '../../../shared/settings'
+import { useMode } from '../editor/modes'
 import { getSettings, subscribeSettings, useSettings } from '../settings'
 import { notebookSpelling } from '../spell/notebook'
 import { notebookFocusSection, notebookOutline, renderedHeadings } from '../../../shared/outline'
@@ -172,6 +177,11 @@ function KernelHelp({ python, onChoose, onRetry, looking }: {
 export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: string }>) {
   const locale = useLocale()
   const { path } = params
+  const mode = useMode(api.id, true)
+  const readOnly = isReadingMode(mode)
+  // Async menu selections can outlive the view in which they were opened.
+  const readOnlyRef = useRef(readOnly)
+  readOnlyRef.current = readOnly
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' })
   const [saveState, setSaveState] = useState<SaveState>('saved')
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -198,6 +208,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const [inputRequest, setInputRequest] = useState<InputRequest | null>(null)
 
   const container = useRef<HTMLDivElement>(null)
+  const find = useRef<NotebookFindHandle>(null)
   const focusRequest = useRef(0)
   const notebookRef = useRef<Notebook | null>(null)
   const cellsRef = useRef<NotebookCell[]>([])
@@ -380,6 +391,20 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
             }
             return true
           },
+          panelId: api.id,
+          active: () => api.isActive,
+          notebookMenu: (id = selectedRef.current ?? '') => {
+            const index = cellsRef.current.findIndex((cell) => cell.id === id)
+            const cell = cellsRef.current[index]
+            return {
+              language: notebookMenuLanguage(notebookRef.current),
+              index, cell, editing: editingRef.current === id, readOnly: readOnlyRef.current,
+              precedingCode: () => cellsRef.current.slice(0, index).filter((c) => c.cell_type === 'code').map((c) => c.source).join('\n'),
+              insert: (code) => {
+                if (!readOnlyRef.current && cell && cellsRef.current[index] === cell) insertCell('code', 'below', id, code)
+              }
+            }
+          },
           view: () => views.get(selectedRef.current ?? ''),
           precedingCode: () => {
             const index = cellsRef.current.findIndex((cell) => cell.id === selectedRef.current)
@@ -434,6 +459,21 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   }, [api, path])
 
   useEffect(() => outlineChanges.emit(), [selected])
+
+  // The first shortcut after opening a tab must reach the selected cell,
+  // including when Reading View just replaced the focused Markdown editor.
+  const focusNotebook = (): void => {
+    const list = container.current
+    if (!list || list.closest('.notebook-panel')?.contains(document.activeElement)) return
+    const id = editingRef.current
+    const view = id && id === selectedRef.current ? views.get(id) : undefined
+    if (view) view.focus()
+    else list.focus({ preventScroll: true })
+  }
+  useEffect(() => {
+    if (api.isActive && (document.activeElement === document.body ||
+      document.activeElement?.closest('.file-tree, .dv-tab'))) focusNotebook()
+  }, [api, load.kind, mode])
 
   // ------------------------------------------------------------- Kernel
 
@@ -609,6 +649,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
 
   const execCounter = useRef(0)
   const runCells = (ids: string[], scope?: RunScope): void => {
+    if (readOnlyRef.current) return
     const start = performance.now()
     const toRun: { exec: string; run: CellRun & { cell: string } }[] = []
     for (const id of ids) {
@@ -662,6 +703,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   }
   /** Ends the kernel, if one runs, and starts the one chosen now. */
   const switchKernel = (): void => {
+    if (readOnlyRef.current) return
     void window.stemma.kernel.stop(sessionRef.current)
     sessionRef.current = newSession()
     discardRequests()
@@ -673,7 +715,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   /** Offers the kernel specs and the Pythons found on the computer, and switches to the one picked. */
   const [lookingForKernels, setLookingForKernels] = useState(false)
   const chooseKernel = async (): Promise<void> => {
-    if (lookingForKernels) return
+    if (lookingForKernels || readOnlyRef.current) return
     setLookingForKernels(true)
     const [installed, pythons] = await Promise.all([
       window.stemma.kernel.specs().catch(() => []),
@@ -693,7 +735,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     }
     if (pythons.length === 0) items.push({ id: 'none:pythons', label: t('notebook.kernel.noPythons'), enabled: false })
     const picked = await window.stemma.showContextMenu(items)
-    if (!picked) return
+    if (!picked || readOnlyRef.current) return
     if (picked.startsWith('python:')) {
       choosePython(currentPath(), picked.slice('python:'.length))
       if (notebookRef.current && (notebookLanguage(notebookRef.current) !== 'python')) {
@@ -734,7 +776,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     setSelected(id)
     const cell = cellsRef.current.find((value) => value.id === id)
     pending.current = null
-    if (!edit) {
+    if (!edit || (mode === 'read' && cell?.cell_type === 'markdown')) {
       setEditing(null)
       // At once when the cell is there, so that the next key reaches it; a new cell after the next render.
       const element = (): HTMLElement | null | undefined => container.current?.querySelector<HTMLElement>(`[data-cell="${id}"]`)
@@ -782,6 +824,10 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       : target.cell === undefined ? undefined : cellsRef.current[target.cell]
     if (!cell) {
       container.current?.focus()
+      return
+    }
+    if (mode === 'read' && cell.cell_type === 'markdown') {
+      focusCell(cell.id, false)
       return
     }
     setSelected(cell.id)
@@ -837,9 +883,9 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     focusCell(cell.id, true, 'start')
   }
 
-  const insertCell = (type: CellType, where: 'above' | 'below', previous = selected): void => {
+  const insertCell = (type: CellType, where: 'above' | 'below', previous = selected, source = ''): void => {
     const taken = new Set(cellsRef.current.map((cell) => cell.id))
-    const cell = newCell(type, '', taken)
+    const cell = newCell(type, source, taken)
     const index = cellsRef.current.findIndex((value) => value.id === previous)
     const at = index === -1 ? cellsRef.current.length : where === 'above' ? index : index + 1
     undone.current = []
@@ -850,7 +896,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     const last = inserted.current.at(-1)
     if (!last || last.cell.id !== id) return false
     const cell = cellsRef.current[last.index]
-    if (cell?.id !== id || cell.source || cell.outputs.length || cell.execution_count !== null || runningRef.current[id]) return false
+    if (cell?.id !== id || cell.source !== last.cell.source || cell.outputs.length || cell.execution_count !== null || runningRef.current[id]) return false
     inserted.current.pop()
     undone.current.push(last)
     changeCells((list) => list.filter((value) => value.id !== id))
@@ -1021,6 +1067,8 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
 
   /** What the Jupyter menu asks for, on the selected cell. */
   const menuAction = (action: NotebookAction, id = selectedRef.current): void => {
+    if (action === 'find') return find.current?.open(id ?? undefined)
+    if (readOnlyRef.current && action !== 'interrupt' && action !== 'export-python') return
     const needsCell = !['run-all', 'interrupt', 'restart', 'restart-clear', 'restart-run-all', 'choose-kernel', 'clear-all', 'export-python', 'undo-delete', 'insert-code-below', 'insert-markdown-below', 'run-below'].includes(action)
     if (needsCell && (id === null || !cellsRef.current.some((cell) => cell.id === id))) {
       notices.publish(t('langMenu.nb.noCell'))
@@ -1098,6 +1146,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   /** The keys of each cell's editor. */
   const keysFor = (id: string): CellKeys => ({
     run(then) {
+      if (readOnlyRef.current) return
       runCells([id])
       const index = cellsRef.current.findIndex((cell) => cell.id === id)
       if (then === 'stay') {
@@ -1122,10 +1171,10 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       focusCell(next.id, true, direction === 1 ? 'start' : 'end')
       return true
     },
-    undoInsert: () => undoInsert(id),
-    redoInsert: () => redoInsert(id),
-    split() {
-      splitCell(id)
+    undoInsert: () => !readOnlyRef.current && undoInsert(id),
+    redoInsert: () => !readOnlyRef.current && redoInsert(id),
+    split: () => {
+      if (!readOnlyRef.current) splitCell(id)
     }
   })
 
@@ -1138,6 +1187,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     if (primary && !event.altKey && event.key.toLowerCase() === 'z') {
       // Otherwise Chromium can undo typing in the editor we just left.
       event.preventDefault()
+      if (readOnly) return
       const changed = event.shiftKey ? redoInsert(selected) : selected && undoInsert(selected)
       if (changed) recordKey(event.shiftKey ? 'redo' : 'undo')
       return
@@ -1157,14 +1207,17 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     else if (key === 'Enter' && event.altKey) keysFor(selected).run('insert')
     else if (key === 'Enter') {
       const cell = cellsRef.current[index]
-      const resume = cell?.cell_type === 'markdown' && markdownHistory.get(selected, cell.source)
+      const resume = cell?.cell_type === 'markdown' && (views.has(selected) || markdownHistory.get(selected, cell.source))
       focusCell(selected, true, resume ? 'keep' : 'end')
     }
     else if ((key === 'ArrowUp' || key === 'k') && !mod) {
       if (index > 0) focusCell(cellsRef.current[index - 1].id, false)
     } else if ((key === 'ArrowDown' || key === 'j') && !mod) {
       if (index < cellsRef.current.length - 1) focusCell(cellsRef.current[index + 1].id, false)
-    } else if (key === 'a' && !mod) insertCell('code', 'above')
+    } else if (key === 'i' && !mod) {
+      if (twice('i')) interrupt()
+    } else if (readOnly) return
+    else if (key === 'a' && !mod) insertCell('code', 'above')
     else if (key === 'b' && !mod) insertCell('code', 'below')
     else if (key === 'M' && event.shiftKey && !mod) mergeCells(selected, 1)
     else if (key === 'm' && !mod) changeType(selected, 'markdown')
@@ -1173,12 +1226,22 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     else if (key === 'd' && !mod) {
       if (twice('d')) deleteCell(selected)
     } else if (key === 'z' && !mod) undoDelete()
-    else if (key === 'i' && !mod) {
-      if (twice('i')) interrupt()
-    } else if (key === '0' && !mod) {
+    else if (key === '0' && !mod) {
       if (twice('0')) restart()
     } else handled = false
     if (handled) event.preventDefault()
+  }
+
+  // A preview can shrink as soon as its first click opens the editor.
+  // Don't let the second press of that same double-click act on the next
+  // cell (or even its Run button) which may now be under the pointer.
+  const openedByClick = useRef(false)
+  const guardSecondClick = (event: MouseEvent<HTMLDivElement>): void => {
+    if (event.type === 'mousedown' && event.detail === 1) openedByClick.current = false
+    if (event.detail === 2 && openedByClick.current && event.button === 0) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
   }
 
   /** Local navigation and writes are confined to the authored Markdown body. */
@@ -1202,7 +1265,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     }
     const id = body.closest<HTMLElement>('.nb-cell')?.dataset.cell
     const cell = cellsRef.current.find((item) => item.id === id)
-    if (!cell || cell.cell_type !== 'markdown') return
+    if (!cell || cell.cell_type !== 'markdown' || readOnly) return
     if (target instanceof HTMLInputElement && target.dataset.taskLine) {
       const number = Number(target.dataset.taskLine)
       const source = markdownHistory.toggle(cell.id, cell.source, number, (change) => {
@@ -1218,12 +1281,14 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       changeCell(cell.id, (item) => ({ ...item, source }))
       // The refreshed checkbox replaces the old DOM node. Keep keyboard focus on it.
       requestAnimationFrame(() => body.querySelector<HTMLInputElement>(`[data-task-line="${number}"]`)?.focus({ preventScroll: true }))
-    } else if (target.closest('td, th') && !window.getSelection()?.toString()) {
+    } else if (!target.closest('button, input, summary, a, video, audio') && window.getSelection()?.isCollapsed !== false) {
+      openedByClick.current = true
       focusCell(cell.id, true, sourcePosition(cell.source, event) ?? 'keep')
     }
   }
 
   const onDoubleClick = (event: MouseEvent<HTMLDivElement>): void => {
+    if (readOnly) return
     const target = event.target as Element
     if (!target.closest('.nb-body > .nb-markdown') || target.closest('a, button, summary, input')) return
     const id = target.closest<HTMLElement>('.nb-cell')?.dataset.cell
@@ -1264,11 +1329,12 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     const index = list.findIndex((cell) => cell.id === selected)
     const cell = index === -1 ? undefined : list[index]
     const states = Object.values(running)
-    const typing = editing !== null && editing === selected && cursorRef.current?.cell === editing ? cursorRef.current : null
+    const typing = !readOnly && editing !== null && editing === selected && cursorRef.current?.cell === editing ? cursorRef.current : null
     publishDetail(statusOwner, path, {
       kind: 'notebook',
       language,
-      mode: editing !== null ? 'edit' : 'command',
+      notebookMode: mode,
+      mode: editing !== null && editing === selected && !readOnly ? 'edit' : 'command',
       cell: index + 1,
       cells: list.length,
       cellType: cell?.cell_type ?? null,
@@ -1288,11 +1354,14 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       chooseKernel: () => void chooseKernel()
     })
   }
-  useEffect(() => statusRef.current(), [load.kind, cells, selected, editing, running, kernelState, kernelLabel, language, path])
+  useEffect(() => statusRef.current(), [load.kind, cells, selected, editing, running, kernelState, kernelLabel, language, path, mode])
   useEffect(() => {
     // Of two tabs of one notebook, the status bar follows the one in front.
     const subscription = api.onDidActiveChange(({ isActive }) => {
-      if (isActive) statusRef.current()
+      if (isActive) {
+        focusNotebook()
+        statusRef.current()
+      }
     })
     return () => {
       subscription.dispose()
@@ -1303,38 +1372,42 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   return (
     <div
       className="notebook-panel editor-panel"
+      onKeyDownCapture={(event) => find.current?.keyDown(event)}
       onFocusCapture={() => {
         if (documentRef.current) noteFocus(documentRef.current)
       }}
       data-path={path}
+      data-mode={mode}
+      data-read-only={readOnly || undefined}
       data-save-state={saveState}
       data-kernel={kernelState}
       data-language={language}
     >
       <div className="nb-toolbar" role="toolbar" aria-label={t('notebook.toolbar')}>
-        <button type="button" onClick={() => runCells(cellsRef.current.map((cell) => cell.id), 'all')} title={t('notebook.runAll')}>
+        <button type="button" disabled={readOnly} onClick={() => runCells(cellsRef.current.map((cell) => cell.id), 'all')} title={t('notebook.runAll')}>
           <FastForward size={16} className="icon-filled" aria-hidden="true" /> <span>{t('notebook.runAll')}</span>
         </button>
         <button type="button" onClick={interrupt} disabled={kernelState !== 'busy'} title={t('notebook.interrupt')}>
           <Square size={14} className="icon-filled" aria-hidden="true" /> <span>{t('notebook.interrupt')}</span>
         </button>
-        <button type="button" onClick={restart} title={t('notebook.restart')}>
+        <button type="button" disabled={readOnly} onClick={restart} title={t('notebook.restart')}>
           <RotateCw size={16} aria-hidden="true" /> <span>{t('notebook.restart')}</span>
         </button>
-        <button type="button" onClick={clearOutputs} title={t('notebook.clearOutputs')}>
+        <button type="button" disabled={readOnly} onClick={clearOutputs} title={t('notebook.clearOutputs')}>
           <span>{t('notebook.clearOutputs')}</span>
         </button>
         <div className="nb-insert">
-          <button type="button" aria-label={t('langMenu.nb.insert-code-below')} onClick={() => insertCell('code', 'below')}>
+          <button type="button" disabled={readOnly} aria-label={t('langMenu.nb.insert-code-below')} onClick={() => insertCell('code', 'below')}>
             <Plus size={14} aria-hidden="true" /> <span>{t('notebook.addCode')}</span>
           </button>
-          <button type="button" aria-label={t('langMenu.nb.insert-markdown-below')} onClick={() => insertCell('markdown', 'below')}>
+          <button type="button" disabled={readOnly} aria-label={t('langMenu.nb.insert-markdown-below')} onClick={() => insertCell('markdown', 'below')}>
             <Plus size={14} aria-hidden="true" /> <span>{t('notebook.addMarkdown')}</span>
           </button>
         </div>
         <button
           type="button"
           className="nb-kernel"
+          disabled={readOnly}
           title={[kernelInfo?.python, t('notebook.kernel.choose')].filter(Boolean).join('\n')}
           aria-label={t('notebook.kernel.chooseNamed', { name: kernelLabel })}
           aria-busy={lookingForKernels}
@@ -1350,7 +1423,32 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           <ChevronDown className="nb-kernel-caret" size={14} aria-hidden="true" />
         </button>
       </div>
-      {failure && (missingAt && language === 'python' ? (
+      {load.kind === 'ready' && (
+        <NotebookFind
+          key={generation}
+          ref={find}
+          container={container}
+          views={views}
+          cells={cellsRef}
+          changes={outlineChanges}
+          selected={selected}
+          select={(id) => {
+            setSelected(id)
+            if (id !== editing) setEditing(null)
+          }}
+          mode={mode}
+          readOnly={readOnly}
+          replacePreview={(cell, spec) => {
+            if (readOnlyRef.current) return
+            const change = markdownHistory.replace(cell.id, cell.source, spec)
+            const place = editTrail.track(currentPath(), 'markdown', change, cell.id)
+            if (place) place.notebookTop = container.current?.scrollTop
+            undone.current = []
+            changeCell(cell.id, (item) => ({ ...item, source: change.state.doc.toString() }))
+          }}
+        />
+      )}
+      {failure && !readOnly && (missingAt && language === 'python' ? (
         <KernelHelp python={missingAt} looking={lookingForKernels} onChoose={chooseKernel} onRetry={switchKernel} />
       ) : (
         <div className="editor-banner nb-failure" role="alert">
@@ -1386,6 +1484,9 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
             onKeyDown={onKeyDown}
             onClick={onClick}
             onAuxClick={onClick}
+            onMouseDownCapture={guardSecondClick}
+            onClickCapture={guardSecondClick}
+            onDoubleClickCapture={guardSecondClick}
             onDoubleClick={onDoubleClick}
           >
             {cells.map((cell, index) => {
@@ -1394,7 +1495,10 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
               const warning = state !== 'running' && warnings.get(cell.id)
               const warningAction = warning && !cell.source.trim() ? 'clear-cell' : warning === 'edited' || warning === 'kernel' ? 'run' : 'run-to-here'
               const markdown = cell.cell_type === 'markdown'
-              const rendered = markdown && !unrendered.has(cell.id)
+              // In source and marker views every Markdown cell keeps its editor,
+              // including after Escape or a run. Reading always uses the rendered body.
+              const rendered = markdown && (mode === 'read' ||
+                (mode === 'live' && editing !== cell.id && !unrendered.has(cell.id)))
               const revision = markdownRevisions.get(cell.id) ?? 0
               const dim = section ? index < section.first || index > section.last : focusedIndex >= 0 && index !== focusedIndex
               return (
@@ -1404,20 +1508,39 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                   data-cell={cell.id}
                   data-type={cell.cell_type}
                   data-selected={selected === cell.id || undefined}
-                  data-editing={editing === cell.id || undefined}
+                  data-editing={(!readOnly && editing === cell.id) || undefined}
                   data-focus-dim={dim || undefined}
                   data-run={state}
                   tabIndex={-1}
-                  onMouseDown={() => setSelected(cell.id)}
-                  onContextMenu={(event) => {
-                    if (event.defaultPrevented || (event.target as Element).closest('input, textarea, .nb-output')) return
-                    event.preventDefault()
+                  onMouseDown={(event) => {
                     setSelected(cell.id)
-                    const view = (event.target as Element).closest('.cm-editor') ? views.get(cell.id) : undefined
-                    showCellMenu(view, cell.cell_type, index, cells.length, (action) => {
-                      if (!cellsRef.current.some((item) => item.id === cell.id)) return
-                      recordCommand('lang:nb:' + action, currentPath())
-                      menuActionRef.current(action, cell.id)
+                    if ((event.target as Element).closest('.nb-gutter') && !(event.target as Element).closest('button')) {
+                      event.preventDefault()
+                      focusCell(cell.id, false)
+                    }
+                  }}
+                  onContextMenu={(event) => {
+                    const target = event.target as Element
+                    if (event.defaultPrevented || target.closest('input, textarea, select, .nb-output, .cm-panels, .cm-tooltip')) return
+                    const item = documentRef.current?.notebookMenu?.(cell.id)
+                    if (!item?.cell) return
+                    event.preventDefault()
+                    api.setActive()
+                    setSelected(cell.id)
+                    const view = target.closest('.cm-editor') ? views.get(cell.id) : undefined
+                    const preview = target.closest('.nb-markdown') ? target : undefined
+                    const position = preview ? sourcePosition(item.cell.source, event) : undefined
+                    const pathAtOpen = currentPath()
+                    showCellMenu({
+                      item, view, preview, count: cells.length, path: pathAtOpen,
+                      valid: () => api.isActive && selectedRef.current === cell.id && currentPath() === pathAtOpen &&
+                        readOnlyRef.current === item.readOnly && cellsRef.current[index] === item.cell &&
+                        notebookMenuLanguage(notebookRef.current) === item.language,
+                      edit: () => focusCell(cell.id, true, position ?? 'keep'),
+                      run: (action) => {
+                        recordCommand('lang:nb:' + action, currentPath())
+                        menuActionRef.current(action, cell.id)
+                      }
                     })
                   }}
                   onFocus={(event) => {
@@ -1433,6 +1556,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                         <button
                           type="button"
                           className="nb-run"
+                          disabled={readOnly}
                           aria-label={t('notebook.runCell')}
                           title={t('notebook.runCell')}
                           onClick={() => runCells([cell.id])}
@@ -1447,11 +1571,12 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                   </div>
                   <div className="nb-body">
                     {rendered ? (
-                      <MarkdownPreview cell={cellsRef.current[index]} path={path} context={science.context} />
+                      <MarkdownPreview cell={cellsRef.current[index]} readOnly={readOnly} path={path} context={science.context} />
                     ) : (
                       <CellEditor
                         key={markdown ? revision : 'text'}
                         type={cell.cell_type}
+                        mode={mode}
                         path={path}
                         markdownExtensions={markdown ? markdownExtensions(cell.id) : undefined}
                         markdownState={markdown && !views.has(cell.id) ? markdownHistory.get(cell.id, cellsRef.current[index]?.source ?? cell.source) : undefined}
@@ -1514,7 +1639,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                           : t(`notebook.output.${warning}`)}</span>
                         <button
                           type="button"
-                          disabled={state === 'queued'}
+                          disabled={readOnly || state === 'queued'}
                           onClick={() => {
                             recordCommand('lang:nb:' + warningAction, currentPath())
                             menuAction(warningAction, cell.id)
@@ -1524,7 +1649,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                         </button>
                       </div>
                     )}
-                    <Outputs outputs={cell.outputs} />
+                    <Outputs outputs={cell.outputs} metadata={cell.metadata} />
                     {inputRequest?.cell === cell.id && (
                       <form
                         className="nb-input"
@@ -1546,7 +1671,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                       </form>
                     )}
                   </div>
-                  <div className="nb-cell-tools">
+                  {!readOnly && <div className="nb-cell-tools">
                     {language === 'cpp' && cell.cell_type === 'code' && <PrintExpression editor={() => views.get(cell.id)} />}
                     <button type="button" title={t('notebook.moveUp')} aria-label={t('notebook.moveUp')} onClick={() => moveCell(cell.id, -1)}>
                       <ArrowUp size={14} aria-hidden="true" />
@@ -1557,12 +1682,13 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                     <button type="button" title={t('notebook.deleteCell')} aria-label={t('notebook.deleteCell')} onClick={() => deleteCell(cell.id)}>
                       <X size={14} aria-hidden="true" />
                     </button>
-                  </div>
+                  </div>}
                 </div>
               )
             })}
+            <NotebookViewport container={container} mode={mode} />
           </div>
-          {formatBar && editing && editing === selected && unrendered.has(editing) && cells.some((item) => item.id === editing && item.cell_type === 'markdown') && (
+          {formatBar && !readOnly && editing && editing === selected && cells.some((item) => item.id === editing && item.cell_type === 'markdown') && (
             <FormatBar kind="markdown" onApply={(id) => {
               if (editingRef.current === editing) documentRef.current?.editMarkdownCell?.((state) => applyFormatById(state, id, 'markdown'))
             }} />

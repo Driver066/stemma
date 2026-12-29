@@ -27,6 +27,7 @@ import { countText, SeverityIcon } from './ProblemsPanel'
 import { countProblems } from '../../../shared/problems'
 import { useProblemsAt } from '../problems/store'
 import { parsePlace, useStatusDetail } from '../statusDetails'
+import { isReadingMode } from '../../../shared/settings'
 import type { ImageDetail, NotebookDetail, PdfDetail } from '../statusDetails'
 import { viewerFor } from './FileViewers'
 import { exerciseGroups } from '../../../shared/exercises'
@@ -327,13 +328,14 @@ function NotebookItems({ detail }: { detail: NotebookDetail }) {
     })
   }
   const ran = detail.executionCount
+  const reading = isReadingMode(detail.notebookMode)
   return (
     <>
       {detail.running > 0 && <span className="status-nb-running">{t('status.nb.running', { count: number(detail.running) })}</span>}
       {detail.queued > 0 && <span className="status-nb-queued">{t('status.nb.queued', { count: number(detail.queued) })}</span>}
       {detail.timing && <NotebookDuration timing={detail.timing} />}
-      <span className="status-nb-mode" data-mode={detail.mode} title={t(detail.mode === 'edit' ? 'status.nb.editHint' : 'status.nb.commandHint')}>
-        {t(detail.mode === 'edit' ? 'status.nb.edit' : 'status.nb.command')}
+      <span className="status-nb-mode" data-mode={detail.mode} title={reading ? t(`mode.${detail.notebookMode}.hint`) : t(detail.mode === 'edit' ? 'status.nb.editHint' : 'status.nb.commandHint')}>
+        {reading ? t(`mode.${detail.notebookMode}`) : t(detail.mode === 'edit' ? 'status.nb.edit' : 'status.nb.command')}
       </span>
       <Item className="status-nb-cell" title={[t('status.nb.cellHint'), ran === null ? '' : t('status.nb.ranAs', { count: String(ran) })].filter(Boolean).join('\n')} onClick={askForCell}>
         {detail.cells === 0 || detail.cell === 0
@@ -350,7 +352,7 @@ function NotebookItems({ detail }: { detail: NotebookDetail }) {
           {(detail.selected ?? 0) > 0 && <span className="status-selected">{t('status.selected', { count: number(detail.selected ?? 0) })}</span>}
         </span>
       )}
-      <Item className="status-kernel" title={t('notebook.kernel.chooseNamed', { name: detail.kernelName })} onClick={detail.chooseKernel}>
+      <Item className="status-kernel" title={reading ? detail.kernelName : t('notebook.kernel.chooseNamed', { name: detail.kernelName })} onClick={reading ? undefined : detail.chooseKernel}>
         <span className="nb-kernel-dot" data-state={detail.kernel} />
         {detail.kernelName}
         <span className="status-kernel-state">{t(KERNEL_LABELS[detail.kernel])}</span>

@@ -28,7 +28,7 @@ Each count here shows the **Basics** you’ve completed. Skip any optional work 
 
 ## Stage 3 · Run code
 
-Before running code, notebooks, symbolic math or LaTeX, use **Help > Check Environment…** to check the tools you need.
+In a notebook, you can switch views, search saved outputs and explore the cell and language menus without starting a kernel. Before running code, using symbolic math or compiling LaTeX, check your tools under **Help > Check Environment…**.
 
 - [[Exercises - Running code|Running code]]
 - [[Exercises - Notebooks|Notebooks]]

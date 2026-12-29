@@ -13,20 +13,34 @@ The first two exercises check the keys you press. You can do them and the lab no
 ## Optional · Write lab notes without a kernel
 
 > [!exercise] Keep the formatting and undo one edit %%key undo in sample.ipynb%% %%file sample.ipynb has **Lab results**%% %%file sample.ipynb has + 1 = 0%% %%optional%%
-> Double-click the text in the first cell of [[sample.ipynb]]. Select “Lab results” and press Cmd/Ctrl+B. Click the inline formula and change the final 0 to 2.
+> Click the text in the first cell of [[sample.ipynb]]. Select “Lab results” and press Cmd/Ctrl+B. Click the inline formula and change the final 0 to 2.
 > Press Esc to leave editing, then Enter to return. Press Cmd/Ctrl+Z to restore the 0. Save with Cmd/Ctrl+S. Is “Lab results” still bold?
 
 > [!exercise] Complete the table and check the distance %%file sample.ipynb re /\|\s*2\s*\|\s*19\.6\s*\|/%% %%file sample.ipynb has - [x] Checked the distance%% %%optional%%
 > Under Free fall, calculate the distance after 2 seconds. Click the question mark in the table and enter the number. Press Esc to leave the table. Expand “Check your answer” to see the value and the diagram. Tick the task and save.
 
 > [!exercise] Compare equations and a plot across cells %%key find in sample.ipynb%% %%file sample.ipynb has Take $g = 9.8$%% %%file sample.ipynb has $g = 1.6$%% %%optional%%
-> Click the equation number in the next cell. Which equation does it refer to? Return to the text above the curve, double-click and press Cmd/Ctrl+F to find `9.8`. Press Esc to close Find.
-> Find only searches this cell. Change `g = 9.8` to `g = 1.6` in the plot cell and save. Is the curve steeper or flatter? Has the value in the previous cell changed?
+> Click the equation number in the next cell. Which equation does it refer to? Click the text above the curve and press Cmd/Ctrl+F to find `9.8`. Change **Current cell** to **Entire notebook**. How many more matches appear?
+> Go back to the match above the curve and press Esc. Change `g = 9.8` to `g = 1.6` only in the plot cell and save. Is the curve steeper or flatter? Has the value in the previous cell changed?
 
 > [!exercise] Save a screenshot %%file sample.ipynb has "attachments"%% %%file sample.ipynb has attachment:%% %%optional%%
 > Copy a screenshot of the curve to the clipboard. Start a new line in the first cell and press Cmd/Ctrl+V. When the image appears, save the notebook. The cell stores the picture with the text. Is it still there when you reopen the notebook?
 > > [!tip]- What else can you insert?
 > > Type `[[` in a Markdown cell to choose a note, or keep the cursor in the cell while inserting a formula from the library.
+
+## Optional · Find outputs and copy examples without a kernel
+
+> [!exercise] Find a result in Reading View %%event mode:source-highlight%% %%event mode:read%% %%key find in Memory.ipynb%% %%event notebook-find-output%% %%optional%%
+> Open [[Memory.ipynb]]. Choose **Source with Highlighting** at the top right of the tab bar and find the `#` before the heading. Switch to **Reading View**. How did the heading, code and output change?
+> In the first cell, press Cmd/Ctrl+F and look for `42`. Switch to **Entire notebook**, then turn on **Include outputs**. Jump to the saved result. What did the program add to 40? Press Esc and return to **Live Preview**.
+> > [!tip]- Which call printed 42?
+> > Click the cell containing `int *p = NULL;` and press Cmd/Ctrl+F. Find `printf` in **Current cell**, then switch to **Entire notebook**. Use Enter and Shift+Enter to compare the two calls.
+
+> [!exercise] Copy an example into a code cell %%file energy.ipynb has ```python%% %%file energy.ipynb re /"cell_type":\s*"code"(?:(?!"cell_type").)*?"source":\s*\[\s*"print\(0\.5 \* 2 \* 3\*\*2\)/s%% %%optional%%
+> Open [[energy.ipynb]]. Click the first paragraph, then the `print` line in the same cell. Which menu appears beside **Jupyter** and **Markdown**?
+> Right-click that line, choose **Copy to New Code Cell Below** and save with Cmd/Ctrl+S. Click the copy. Which two menus remain? The new cell should have no output.
+> > [!tip]- Does rendering an example run it?
+> > Press Cmd/Ctrl+Enter in the first cell. Look for any output after rendering. Click the last code cell, choose **Python > Toggle Comment**, then use the right-click menu to undo the comment. Right-click the gutter to see the cell operations.
 
 ## Optional · Run the notebook and interrupt a cell
 
