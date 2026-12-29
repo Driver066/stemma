@@ -93,13 +93,15 @@ export const DRAFT_FILE: Record<RunLanguage, string> = {
   c: 'draft.c'
 }
 
+export const isJShellScript = (path: string): boolean => /\.jsh$/i.test(path)
+
 /** What language a file is run as, from its name, or null if it cannot be run. */
 export function runLanguageOfFile(path: string): RunLanguage | null {
   const name = path.slice(path.lastIndexOf('/') + 1)
   const dot = name.lastIndexOf('.')
   if (dot <= 0) return null
   const extension = name.slice(dot + 1).toLowerCase()
-  if (extension === 'java') return 'java'
+  if (extension === 'java' || extension === 'jsh') return 'java'
   if (extension === 'py') return 'python'
   if (extension === 'cpp' || extension === 'cc' || extension === 'cxx') return 'cpp'
   if (extension === 'c') return 'c'

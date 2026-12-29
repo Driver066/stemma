@@ -289,6 +289,48 @@ export function javaDocStub(code: string, pos: number): { from: number; insert: 
   return { from, insert, cursor: from + head.length }
 }
 
+// Strip just the declarator's name. Identifiers in template arguments,
+// array bounds and defaults are not parameter names. Recurse into callbacks.
+function cppTypes(declarator: SyntaxNode, code: string): string[] {
+  const types: string[] = []
+  const params = declarator.getChild('ParameterList')
+  function identifier(node: SyntaxNode): SyntaxNode | null {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.name === 'Identifier') return child
+      if (child.name.endsWith('Declarator')) return identifier(child)
+    }
+    return null
+  }
+  function typeOf(param: SyntaxNode): string {
+    const name = identifier(param)
+    const end = param.name === 'OptionalParameterDeclaration' && param.lastChild ? param.lastChild.from : param.to
+    const edits: { from: number; to: number; text: string }[] = []
+    if (name) edits.push({ from: name.from, to: name.to, text: '' })
+    function callbacks(node: SyntaxNode): void {
+      for (let child = node.firstChild; child && child.from < end; child = child.nextSibling) {
+        if (child.name.endsWith('Declarator')) callbacks(child)
+        if (child.name !== 'ParameterList') continue
+        for (let arg = child.firstChild; arg; arg = arg.nextSibling) {
+          if (arg.name.endsWith('ParameterDeclaration')) {
+            edits.push({ from: arg.from, to: arg.to, text: typeOf(arg) })
+          }
+        }
+      }
+    }
+    callbacks(param)
+    let value = code.slice(param.from, end)
+    for (const edit of edits.sort((a, b) => b.from - a.from)) {
+      value = value.slice(0, edit.from - param.from) + edit.text + value.slice(edit.to - param.from)
+    }
+    return value.replace(/\s*=\s*$/, '').trim()
+  }
+  for (let param = params?.firstChild; param; param = param.nextSibling) {
+    if (param.name.endsWith('ParameterDeclaration')) types.push(typeOf(param))
+  }
+  if (params && /(?:\(|,)\s*\.\.\.\s*\)$/.test(code.slice(params.from, params.to))) types.push('...')
+  return types.length === 1 && types[0] === 'void' ? [] : types
+}
+
 export function cFunctions(code: string, language: 'c' | 'cpp'): FunctionEntry[] {
   const tree: Tree = cppParser.parse(code)
   const found: FunctionEntry[] = []
@@ -308,6 +350,7 @@ export function cFunctions(code: string, language: 'c' | 'cpp'): FunctionEntry[]
         found.push({
           name: parts[parts.length - 1],
           qualifiedName: [...scope, written].join('::'),
+          ...(language === 'cpp' && { parameterTypes: cppTypes(declarator, code) }),
           signature: oneLine(code.slice(outer.from, body ? body.from : definition.to)),
           doc: commentAbove(outer, code),
           line: lineOf(lines, nameNode.from),

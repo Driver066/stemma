@@ -47,6 +47,8 @@ Place the cursor on `System.out.println` in a code cell and choose **Jupyter > D
 
 The file stores your cells, outputs and kernel choice. For use outside Stemma, choose an installed Java kernel in that application. The **Export Script** command writes `.jsh` for Java, with Markdown as comments. In JShell, use `/open Steps.jsh` to load the exported script.
 
+Export only writes the script. Open the `.jsh` and press F5 to run it in a fresh JShell with your selected JDK and classpath. The script receives end of input. F6 and F9 are available for Java source files only. Use `System.out.println` to show values. To keep variables, send a selection to the interactive JShell.
+
 ## Running
 
 - Shift+Enter runs the cell and moves to the next; Cmd/Ctrl+Enter runs it and stays; Opt/Alt+Enter runs it and adds a cell below.
@@ -82,11 +84,11 @@ Stemma uses edits and execution order to show these notices. It never reruns cod
 
 ## Focus mode
 
-Choose View > Focus Mode or press Cmd+Opt+F (Ctrl+Alt+F on Windows and Linux). Click Focus in the status bar or press Cmd+Opt+Shift+F to switch units.
+Choose View > Focus Mode or press Cmd+Opt+F (Ctrl+Alt+F on Windows and Linux). Click Focus in the status bar or press Cmd+Opt+Shift+F to switch units. Right-click Focus to choose one directly. Hold the button to see all cells and outputs at full brightness in this pane. Release it to restore the previous view.
 
 - **Block** (the default) keeps the selected cell and its output bright. Press Esc for command mode and use ↑ and ↓ to change cells.
 - **Section** starts at the current Markdown heading, includes its subsections and stops before the next heading of the same or higher level. Cells before the first heading form a section of their own. If there are no headings, only the selected cell stays bright.
-- **Line** highlights the cursor line while you edit code, Markdown or raw text. The output stays bright. In command mode the whole selected cell stays bright.
+- **Line** highlights the cursor line and all selected lines while you edit code, Markdown or raw text. The output stays bright. In command mode the whole selected cell stays bright.
 
 With [typewriter scrolling](02-editing.md#focus-mode) on, typing scrolls the notebook to keep the cursor line near the middle of the pane. Clicking leaves the text in place. Changing the focus unit works without a kernel and leaves the file unchanged.
 

@@ -26,6 +26,8 @@ Java 的方法、构造器和嵌套类型直接从源码提取，无需安装语
 
 用 `[[Lengths.java#Lengths.twice(double)]]` 引用 double 版本。没有重载时也可以写 `[[Lengths.java#Lengths.twice]]`。
 
+引用 C++ 重载时可写 `[[Stats.cpp#twice(double)]]` 或 `[[Stats.cpp#math::twice(int)]]`。参数只写类型，省略名称和默认值。重名时请指定签名或行号。
+
 ## 编辑 Python docstring
 
 在 Python 文件或 Jupyter 代码单元里，右键点函数或类的定义，选「编辑 docstring…」。写说明，按需填写参数、返回值、异常和示例。参数名来自函数签名，留空的行会省略。右上角可以切换 Google、NumPy 和 reStructuredText。右侧同时预览用法卡片和 Python 源码。

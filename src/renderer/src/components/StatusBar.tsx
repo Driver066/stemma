@@ -17,8 +17,8 @@ import { fileKind } from '../editor/languages'
 import { documentText, editDocument, revealInDocument, subscribeStatus } from '../editor/registry'
 import type { DocumentStatus, RevealTarget } from '../editor/registry'
 import { countsSignificantFigures, sigfigsChange } from '../../../shared/chemistry/sigfigs'
-import { updateSettings, useSettings } from '../settings'
-import { nextFocusUnit } from '../../../shared/settings'
+import { useSettings } from '../settings'
+import { FocusButton } from './FocusButton'
 import { menuLanguageOf, openPrompt } from '../languageCommands'
 import { useDocumentStatus } from '../hooks'
 import { t, useLocale } from '../i18n'
@@ -386,17 +386,7 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, 
   const viewer = activePath === null ? null : viewerFor(activePath)
   const language = menuLanguageOf(activePath)
   const isNotebook = viewer === 'notebook'
-  const focusButton = focusMode && (
-    <button
-      type="button"
-      className="status-language status-focus"
-      title={t(isNotebook ? 'status.nb.focusHint' : 'status.focusHint')}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={() => void updateSettings({ focusUnit: nextFocusUnit(focusUnit) })}
-    >
-      {t('status.focus', { unit: t(`focus.unit.${focusUnit}`) })}
-    </button>
-  )
+  const focusButton = focusMode && <FocusButton key={activePath} unit={focusUnit} notebook={isNotebook} />
   // Files shown in a viewer say what they are even before, or without, more to tell.
   const shown = activePath !== null && (status !== undefined || (viewer !== null && viewer !== 'notebook'))
   return (
