@@ -200,6 +200,15 @@ export function SettingsPanel() {
             }}
           />
         </label>
+        <select
+          className="settings-category-picker"
+          aria-label={t('settings.category')}
+          value={searching ? '' : category}
+          onChange={(event) => choose(event.target.value as Category)}
+        >
+          <option value="" disabled>{t('settings.category')}</option>
+          {CATEGORIES.map((name) => <option value={name} key={name}>{t(CATEGORY_TITLES[name])}</option>)}
+        </select>
         <ul role="tablist" aria-orientation="vertical">
           {CATEGORIES.map((name) => (
             <li key={name}>
