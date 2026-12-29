@@ -43,13 +43,14 @@ export function insertFormula(
 
 /**
  * Puts math in place of the selection, between dollars when it goes into
- * the text of a note; see `insertFormula`. `symbols` become stops.
+ * the text of a note. An optional source link goes after the closing delimiter. `symbols` become stops.
  */
 export function insertLatex(
   state: EditorState,
   latex: string,
   symbols: readonly string[],
-  isNote: boolean
+  isNote: boolean,
+  suffix = ''
 ): TransactionSpec {
   const { from, to } = state.selection.main
   const prefix = linePrefix(state, from)
@@ -67,7 +68,7 @@ export function insertLatex(
       after = '$'
     }
   }
-  const expansion = formulaExpansion(latex, symbols, before, after)
+  const expansion = formulaExpansion(latex, symbols, before, after + suffix)
   return insertExpansion(state, from, to, withLinePrefix(expansion, prefix), 'formula')
 }
 

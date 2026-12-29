@@ -139,6 +139,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'text-ocr',
   'formula-ocr-insert',
   'pdf-pick-formula',
+  'pdf-ocr-link',
   /** A page of the settings, or a section of the manual, opened from the command palette. */
   'palette:setting',
   'palette:manual',

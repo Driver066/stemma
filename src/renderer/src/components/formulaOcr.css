@@ -258,6 +258,14 @@
   gap: 6px;
 }
 
+.ocr-source-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
 .ocr-footer {
   display: flex;
   align-items: center;

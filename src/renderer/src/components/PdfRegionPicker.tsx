@@ -80,7 +80,7 @@ export async function drawWholePage(page: PDFPageProxy, rotation: number, signal
  */
 export function PdfRegionPicker(props: {
   pageView(pageNumber: number): RegionPageView | undefined
-  onPicked(picture: Uint8Array | null): void
+  onPicked(selection: { data: Uint8Array; page: number } | null): void
 }) {
   const [start, setStart] = useState<{ x: number; y: number } | null>(null)
   const [end, setEnd] = useState<{ x: number; y: number } | null>(null)
@@ -104,7 +104,8 @@ export function PdfRegionPicker(props: {
       const r = div.getBoundingClientRect()
       return middle.x >= r.left && middle.x <= r.right && middle.y >= r.top && middle.y <= r.bottom
     })
-    const view = page ? props.pageView(Number(page.dataset.pageNumber)) : undefined
+    const pageNumber = Number(page?.dataset.pageNumber)
+    const view = page ? props.pageView(pageNumber) : undefined
     if (!page || !view) return props.onPicked(null)
     const pageBox = page.getBoundingClientRect()
     const left = pageBox.left + page.clientLeft
@@ -115,7 +116,8 @@ export function PdfRegionPicker(props: {
     const x1 = Math.min(page.clientWidth, rect.left + box.x + box.width - left)
     const y1 = Math.min(page.clientHeight, rect.top + box.y + box.height - top)
     if (x1 - x0 < 4 || y1 - y0 < 4) return props.onPicked(null)
-    props.onPicked(await drawPart(view, { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }).catch(() => null))
+    const data = await drawPart(view, { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }).catch(() => null)
+    if (layer.current) props.onPicked(data ? { data, page: pageNumber } : null)
   }
 
   const shown = start && end ? boxOf(start, end) : null

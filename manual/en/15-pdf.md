@@ -13,6 +13,8 @@ Click a PDF in the file tree to open it in a tab.
 - Click **Read whole page** to read the current page in Text only mode. This captures the full page at high resolution even when zoomed in, including pages with selectable text. Click the image to enlarge it, scroll to check small print, then click again to fit it. Use Text and math for formulas in a paragraph. For multiple columns, read one column at a time with Read selection. Recognition leaves the PDF and its search results unchanged.
 - Click Read selection in the toolbar and draw a box around text or a formula. The adjacent arrow lets you choose Text only, Math only or Text and math for this selection. On both scans and selectable PDFs, Stemma reads a fresh rendering of the page, ignoring the embedded text. [Recognition and setup](03-math.md#recognizing-text-and-math-in-pictures). Press Esc to cancel the selection.
 
+To keep the source, open your Markdown note and put the cursor in prose before opening the PDF. In the recognizer, check **Include source link on insert**. Insert adds a link such as `[[formulas.pdf#page=2]]` after the result. Follow it to return to that page. Copy leaves the link out. Switching modes keeps the source. Choosing another image clears it.
+
 ## Marking PDFs
 
 Pick a tool in the toolbar. Press Esc or click the active tool again to return to reading.
