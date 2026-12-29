@@ -244,18 +244,14 @@ export function nativeNotebook(notebook: Notebook | null) {
 /** The kernel launcher falls back to Python. Menus must not advertise Python for an unknown kernel. */
 export function notebookMenuLanguage(notebook: Notebook | null): import('./run').RunLanguage | null {
   if (!notebook) return null
+  // The kernel name can override stale language_info after a kernel change.
+  const language = notebookLanguage(notebook)
+  if (language !== 'python') return language
   const spec = notebook.metadata.kernelspec
   const info = notebook.metadata.language_info
-  const language = String((isObject(spec) && spec.language) || (isObject(info) && info.name) || '').trim().toLowerCase()
-  const name = isObject(spec) ? String(spec.name ?? '').trim().toLowerCase() : ''
-  if (language) {
-    if (/^(?:python|py)\d*(?:\.\d+)?$/.test(language)) return 'python'
-    if (language === 'java') return 'java'
-    return nativeLanguage(language)
-  }
-  if (name === 'java' || name === JSHELL_SPEC.name) return 'java'
-  if (!name || /^python\d*(?:\.\d+)?$/.test(name)) return 'python'
-  return nativeLanguage('', name)
+  const declared = String((isObject(spec) && spec.language) || (isObject(info) && info.name) || '').trim()
+  const name = isObject(spec) ? String(spec.name ?? '').trim() : ''
+  return (!declared && !name) || /^(?:python|py)\d*(?:\.\d+)?$/i.test(declared || name) ? 'python' : null
 }
 
 export function notebookLanguage(notebook: Notebook | null): import('./run').RunLanguage {

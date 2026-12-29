@@ -105,7 +105,7 @@ function Snippet({ hit }: { hit: FindHit }) {
 export function NotebookFind({ ref, container, cells, changes, views, selected, select, mode, readOnly, replacePreview }: Props) {
   const bar = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
-  const origin = useRef<HTMLElement | null>(null)
+  const origin = useRef<{ cell: string; element: HTMLElement | null } | null>(null)
   const destination = useRef<FindHit | null>(null)
   const [open, setOpen] = useState(false)
   const [all, setAll] = useState(false)
@@ -153,15 +153,17 @@ export function NotebookFind({ ref, container, cells, changes, views, selected, 
 
   const close = (): void => {
     setOpen(false)
-    const hit = destination.current
+    // An incomplete pattern or a query without matches must never select an old hit.
+    const hit = destination.current === active ? active : null
     const previous = origin.current
     origin.current = null
     destination.current = null
-    if (!hit && previous?.isConnected) {
-      previous.focus({ preventScroll: true })
+    if (!hit && previous?.element?.isConnected) {
+      previous.element.focus({ preventScroll: current === previous.cell })
       return
     }
-    const id = hit?.region.cell ?? current
+    // Moving to another result can unmount the Markdown editor we started from.
+    const id = hit?.region.cell ?? previous?.cell ?? current
     const view = views.get(id)
     if (hit && hit.region.output < 0 && view && view.state.doc.toString() === hit.region.text) {
       view.dispatch({ selection: { anchor: hit.from, head: hit.to }, userEvent: 'select.search' })
@@ -170,7 +172,7 @@ export function NotebookFind({ ref, container, cells, changes, views, selected, 
     }
     // Rendered Markdown stays rendered. Output matches never enter the code editor.
     const cell = container.current?.querySelector<HTMLElement>(':scope > .nb-cell[data-cell="' + CSS.escape(id) + '"]')
-    ;(cell ?? container.current)?.focus({ preventScroll: true })
+    ;(cell ?? container.current)?.focus({ preventScroll: !!hit || current === id })
   }
 
   const step = (previous: boolean): void => {
@@ -192,7 +194,11 @@ export function NotebookFind({ ref, container, cells, changes, views, selected, 
       return focus()
     }
     const focused = document.activeElement
-    origin.current = focused instanceof HTMLElement && container.current?.contains(focused) ? focused : null
+    origin.current = {
+      cell: id,
+      element: focused instanceof HTMLElement && focused.closest<HTMLElement>('.nb-cell')?.dataset.cell === id &&
+        container.current?.contains(focused) ? focused : null
+    }
     destination.current = null
     const view = views.get(id)
     const range = view?.hasFocus ? view.state.selection.main : null

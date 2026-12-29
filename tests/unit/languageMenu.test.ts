@@ -89,6 +89,12 @@ describe('menus inside notes and notebooks', () => {
     for (const [name, language] of [['julia', null], ['c++17', 'cpp'], ['C', 'c'], ['Python', 'python'], ['java', 'java']]) {
       expect(notebookMenuLanguage(kernel(name!))).toBe(language)
     }
+    for (const [name, language] of [['xcpp17', 'cpp'], ['xc11', 'c'], ['stemma-jshell', 'java']]) {
+      const changed = parseNotebook(JSON.stringify({
+        cells: [], metadata: { kernelspec: { name }, language_info: { name: 'python' } }, nbformat: 4, nbformat_minor: 5
+      }))
+      expect(notebookMenuLanguage(changed)).toBe(language)
+    }
   })
 })
 

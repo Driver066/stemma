@@ -1862,6 +1862,7 @@ function asMenuContext(value: unknown): MenuContext {
     mode: EDITING_MODES.find((mode) => mode === input.mode) ?? null,
     nativeNotebook: input.language === 'notebook' && (input.nativeNotebook === 'c' || input.nativeNotebook === 'cpp') ? input.nativeNotebook : undefined,
     javaNotebook: input.language === 'notebook' && input.javaNotebook === true,
+    onRunnableFence: input.language === 'markdown' && input.onRunnableFence === true,
     unknownKernel: input.language === 'notebook' && input.unknownKernel === true,
     cell: input.cell === 'markdown' || input.cell === 'raw' || input.cell === 'code' ? input.cell : undefined,
     cellStyle: EDITING_MODES.find((mode) => mode === input.cellStyle && !isReadingMode(mode)),
@@ -2061,6 +2062,7 @@ function buildMenu(front = frontWindow()): Menu {
   const notebook = context.language === 'notebook'
   const note = context.language === 'markdown'
   const reading = (note || notebook) && context.mode !== null && isReadingMode(context.mode)
+  const canRun = !reading && (!note || context.code?.scope === 'block' || context.onRunnableFence) && (!notebook || context.cell !== 'raw')
   const canFormat = context.code && !context.code.readOnly && context.code.scope !== 'example' && !reading
   const formatLabel = context.code?.scope === 'cell' ? 'codeMenu.formatCell' : 'codeMenu.formatBlock'
   const inSandbox = isSandbox(front?.root ?? null)
@@ -2403,13 +2405,13 @@ function buildMenu(front = frontWindow()): Menu {
     {
       label: t('menu.run'),
       submenu: [
-        ...(reading ? [] : [{
+        ...(!canRun ? [] : [{
           id: 'stemma:' + (notebook ? 'lang:nb:run' : note ? 'lang:code:run' : 'run'),
           label: t(notebook && context.cell === 'markdown' ? 'codeMenu.render' : runLabels(context.language).run),
           accelerator: keys('run'),
           click: () => sendMenuCommand('run')
         }]),
-        ...(reading || notebook ? [] : [{
+        ...(!canRun || notebook ? [] : [{
           id: 'stemma:' + (note ? 'lang:code:check' : 'check'),
           label: t(runLabels(context.language).check),
           accelerator: keys('check'),

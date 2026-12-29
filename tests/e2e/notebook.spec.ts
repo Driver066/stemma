@@ -130,7 +130,8 @@ test('runs cells in a kernel and saves their outputs as Jupyter does', async () 
   await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6')
   await expect(cell('calc').locator('.nb-output[data-type="execute_result"]')).toHaveText('19.6')
   await expect(page.locator('.nb-cell')).toHaveCount(4)
-  await page.keyboard.type('import math\nmath.sqrt(-1)')
+  // Insert the sample together so Enter cannot accept a completion for "math".
+  await page.keyboard.insertText('import math\nmath.sqrt(-1)')
   await page.keyboard.press(`${modifier}+Enter`)
   await expect(cellAt(3).locator('.nb-error')).toContainText('ValueError: math domain error')
 

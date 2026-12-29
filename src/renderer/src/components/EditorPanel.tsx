@@ -31,7 +31,7 @@ import type { EditingMode } from '../../../shared/settings'
 import { baseName, joinPath, isValidName, parentDir, splitExtension } from '../../../shared/paths'
 import { runLanguageOfFile } from '../../../shared/run'
 import type { RunAction, RunRequest } from '../../../shared/run'
-import { codeBlockAt, codeRun, runBlockMark } from '../editor/codeRun'
+import { codeRun, runBlockMark, selectedBlock } from '../editor/codeRun'
 import { completion } from '../editor/completion'
 import { rightClickPlacesCursor, showEditorMenu } from '../editor/contextMenu'
 import { attachments, cellAttachments } from '../editor/attachments'
@@ -382,7 +382,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
     const language = runLanguageOfFile(latest)
     if (language) return { language, action, source: { kind: 'file', path: latest } }
     if (!view || kindRef.current !== 'markdown') return null
-    const block = codeBlockAt(view.state, view.state.selection.main.head)
+    const block = selectedBlock(view.state, true)
     return block ? blockRequest(block, action) : null
   }
 

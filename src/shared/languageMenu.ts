@@ -39,6 +39,8 @@ export interface MenuContext {
   javaNotebook?: boolean
   nativeNotebook?: 'cpp' | 'c'
   unknownKernel?: boolean
+  /** Run shortcuts also work on a note's fence, without offering edits to the markers. */
+  onRunnableFence?: boolean
   target?: number
   cell?: CellType
   /** Set only inside a writable Markdown cell, independent of the notebook mode. */
@@ -646,7 +648,7 @@ function notebookMenu({ t, platform, context }: MenuInput): MenuSpec[] {
   if (readOnly) return [find, interrupt, SEPARATOR, modes, docs]
   return [
     editorItem(nb('run-next'), label('run-next'), 'cell-run-next', platform),
-    shownItem(nb('run'), label('run'), 'run', platform),
+    ...(context.cell === 'raw' ? [] : [shownItem(nb('run'), label('run'), 'run', platform)]),
     editorItem(nb('run-insert'), label('run-insert'), 'cell-run-insert', platform),
     SEPARATOR,
     item(nb('run-all'), label('run-all')),

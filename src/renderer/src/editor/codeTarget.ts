@@ -1,4 +1,4 @@
-import type { EditorState, Text } from '@codemirror/state'
+import type { Text } from '@codemirror/state'
 import { syntaxTree } from '@codemirror/language'
 import type { EditorView } from '@codemirror/view'
 import { isolateHistory } from '@codemirror/commands'
@@ -11,31 +11,19 @@ import { javaSnippet, javaSnippetPath, unwrapJava } from '../../../shared/javaSn
 import { getSettings, subscribeSettings } from '../settings'
 import { subscribeDetails } from '../statusDetails'
 import { sendCode } from '../drafts/send'
+import { draftIsInFront } from '../drafts/markdownDraft'
 import { notices, toasts } from '../fileOps'
 import { t } from '../i18n'
 import { docsNameAt, formatBlock, formatWith, lookUpName, menuLanguageOf, openDocs } from '../languageCommands'
 import { startRun } from '../run/runs'
 import { recordCommand } from '../exercises/facts'
-import { codeBlockAt, stripper, type CodeBlock } from './codeRun'
+import { selectedBlock, stripper, type CodeBlock } from './codeRun'
 import { commentChange } from './editorKeymap'
 import { embeddedCode, magicLines } from './embeddedCode'
 import { findReferences, goToDefinitionAt } from './codeIntelligence'
 import { onServersChange, serverCapabilities } from './languageServer'
 import { cellStyle } from './modes'
 import { documentInPanel, subscribeStatus, type OpenDocument, type NotebookMenuTarget } from './registry'
-
-/** The content of one fenced block, never its markers or a selection spanning two regions. */
-export function selectedBlock(state: EditorState): CodeBlock | null {
-  if (state.selection.ranges.length !== 1) return null
-  const { from, to } = state.selection.main
-  const block = codeBlockAt(state, from)
-  if (!block || block.codeLine > state.doc.lines || from < state.doc.line(block.codeLine).from) return null
-  const end = block.close === null ? block.to : state.doc.lineAt(block.close).from - 1
-  if (to > end) return null
-  const line = state.doc.lineAt(from)
-  if (from < line.to - stripper(block.prefix)(line.text).length) return null
-  return block
-}
 
 const probes = new Map<string, { at: number; result: CodeContext['formatter'] }>()
 const changes = new Set<() => void>()
@@ -202,14 +190,18 @@ export function runCodeCommand(target: CodeTarget, command: string): void {
   }
 }
 
+function inDraft(): boolean {
+  return draftIsInFront() || !!document.activeElement?.closest('.draft-code-editor')
+}
+
 /** The same guard works when a native popup has temporarily taken keyboard focus. */
 function targetFor(document: OpenDocument): CodeTarget | null {
   const view = document.view?.()
   const cell = document.notebookMenu?.()
-  if (!view || (cell && !cell.editing)) return null
+  if (!view || (cell && !cell.editing) || inDraft()) return null
   const path = document.path
   return codeTarget(view, path, cell, () => {
-    if (document.path !== path || document.view?.() !== view || document.closing || document.active?.() === false) return false
+    if (inDraft() || document.path !== path || document.view?.() !== view || document.closing || document.active?.() === false) return false
     if (!cell) return true
     const now = document.notebookMenu?.()
     return now?.cell?.id === cell.cell?.id && now?.editing === true && now.language === cell.language && now.readOnly === cell.readOnly
@@ -251,6 +243,9 @@ export function followMenu(path: string | null, tab: string | null, mode: Editin
       }
       const target = doc && targetFor(doc)
       if (target && (!isReadingMode(mode) || target.context.readOnly)) context.code = target.context
+      else if (language === 'markdown' && view && !isReadingMode(mode) && !inDraft() && view.state.selection.main.empty) {
+        context.onRunnableFence = !!selectedBlock(view.state, true)?.language
+      }
       if (view !== previousView || previousBlock !== target?.block?.from || previousCell !== nb?.cell?.id) {
         previousView = view
         previousBlock = target?.block?.from
@@ -274,10 +269,13 @@ export function followMenu(path: string | null, tab: string | null, mode: Editin
   serial++
   refresh()
   changes.add(changed)
+  // A scratchpad can take the focus without a change of document or selection.
+  document.addEventListener('focusin', changed)
   const stop = [subscribeDetails(changed), subscribeStatus(changed), subscribeSettings(changed), onServersChange(changed)]
   return () => {
     disposed = true
     changes.delete(changed)
+    document.removeEventListener('focusin', changed)
     stop.forEach((off) => off())
   }
 }
