@@ -563,8 +563,14 @@
    Adding height to a line decoration can shift hit testing past the answer
    below a one-line exercise before CodeMirror next measures the text. */
 :root[data-theme-callouts='true']:not(.print-page) :is(.cm-line.cm-callout, .cm-callout-frame, .nb-markdown .callout, .link-preview-body .callout) {
+  --frame-surface: var(--surface);
+  /* CodeMirror paints selections behind the lines and block widgets.
+     Let that layer show through both tinted and plain frames. */
+  &:is(.cm-line.cm-callout, .cm-callout-frame) {
+    --frame-surface: transparent;
+  }
   --frame-color: color-mix(in srgb, var(--callout-color) 45%, var(--surface));
-  --frame-tint: color-mix(in srgb, var(--callout-color) 8%, var(--surface));
+  --frame-tint: color-mix(in srgb, var(--callout-color) 8%, var(--frame-surface));
   --frame-top: 7px 7px 0 0;
   --frame-bottom: 0 0 7px 7px;
   background-color: var(--frame-tint);
@@ -634,7 +640,7 @@
 :root[data-theme-callouts='true'][data-color-theme='paper'] :is(.cm-line.cm-callout, .cm-callout-frame, .nb-markdown .callout, .link-preview-body .callout) {
   --frame-top: 0;
   --frame-bottom: 0;
-  background-color: var(--surface);
+  background-color: var(--frame-surface);
   border-inline: 0;
 }
 :root[data-theme-callouts='true'][data-color-theme='paper'] :is(.cm-line.cm-callout, .cm-callout-frame)::before {
@@ -710,7 +716,7 @@
 :root[data-theme-callouts='true'][data-color-theme='blueprint'] :is(.cm-line.cm-callout, .cm-callout-frame, .nb-markdown .callout) {
   --frame-top: 0;
   --frame-bottom: 0;
-  background-color: var(--surface);
+  background-color: var(--frame-surface);
   box-shadow:
     inset 3px 0 var(--surface),
     inset -3px 0 var(--surface),
@@ -740,7 +746,7 @@
 :root[data-theme-callouts='true'][data-color-theme='porcelain'] :is(.cm-line.cm-callout, .cm-callout-frame) {
   --frame-top: 9px 9px 0 0;
   --frame-bottom: 0 0 16px 16px;
-  background-color: var(--surface);
+  background-color: var(--frame-surface);
 }
 :root[data-theme-callouts='true'][data-color-theme='porcelain'] .cm-callout-mark {
   border: 1px solid var(--frame-color);
