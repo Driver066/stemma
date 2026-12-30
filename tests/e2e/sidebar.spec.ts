@@ -178,3 +178,29 @@ test('at high zoom a compact right bar leaves the file tree and note in place', 
   await expect.poll(widthOf).toBe(248)
   await expect.poll(async () => (await right.boundingBox())!.width).toBe(400)
 })
+
+test('keeps the editor and right sidebar tabs aligned when revealing content at fractional zoom', async () => {
+  await treeItem('README.md').click()
+  await showPanel('functions')
+  await expect(page.locator('.drafts .side-tab').first()).toBeVisible()
+  await expect(page.locator('.workspace .mode-button')).toBeVisible()
+  // At 150% this leaves Dockview a fractional height on a 1x display.
+  await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0]
+    win.setContentSize(1024, 719)
+    win.webContents.setZoomFactor(1.5)
+  })
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeCloseTo(1024 / 1.5, 0)
+
+  // Revealing a target in the note must not scroll the layout around it.
+  const offsets = await page.locator('.editor-panel').evaluate((panel) => {
+    panel.scrollIntoView({ block: 'start' })
+    const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+    const editor = rect('.workspace .dv-tabs-and-actions-container')
+    const sidebar = rect('.drafts .side-bar-header')
+    const mode = rect('.workspace .mode-button')
+    const tab = rect('.drafts .side-tab')
+    return [editor.top - sidebar.top, editor.bottom - sidebar.bottom, mode.top - tab.top]
+  })
+  for (const offset of offsets) expect(offset).toBeCloseTo(0, 1)
+})

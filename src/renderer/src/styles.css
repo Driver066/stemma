@@ -1114,11 +1114,17 @@ button {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
   background: var(--surface);
   border-top: 1px solid var(--border);
   border-left: 1px solid var(--border);
   border-top-left-radius: 8px;
+}
+
+/* Dockview rounds pane sizes to CSS pixels. At fractional zoom, revealing a
+   note target could scroll each wrapper by a device pixel, lifting the tabs. */
+.main,
+.main .dv-split-view-container {
+  overflow: clip;
 }
 
 .sidebar + .main {
@@ -1186,6 +1192,7 @@ body.resizing-sidebar * {
 
 .drafts > .side-bar-header {
   min-height: var(--tab-bar-height);
+  align-items: center;
   padding: 4px 6px 4px 8px;
   border-bottom: 1px solid var(--border);
 }
