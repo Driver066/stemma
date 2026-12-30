@@ -1,9 +1,15 @@
+import { isolateHistory } from '@codemirror/commands'
 import type { EditorView } from '@codemirror/view'
-import { applySuggestion, experiment, matching, measurements, rowReadings, suggest } from '../../../shared/tableAnalysis'
+import { applySuggestion, experiment, matching, measurements, rowReadings, slopeUnits, suggest } from '../../../shared/tableAnalysis'
 import type { Rule, Suggestion } from '../../../shared/tableAnalysis'
+import { columnName, type Table } from '../../../shared/tableFormat'
+import { fitLines, tableFit } from '../../../shared/tableFit'
+import { buildScene } from '../../../shared/plot/scene'
+import { readPlot } from '../../../shared/plot/read'
+import { sceneSvg } from '../../../shared/plot/svg'
 import { t } from '../i18n'
-import { button, columnName } from './gridActions'
-import { contains, gridEdit, gridRange, readGrid, selectedColumns, selectedRow } from './tableRanges'
+import { button } from './gridActions'
+import { contains, fitRange, gridEdit, gridRange, readGrid, selectedColumns, selectedRow } from './tableRanges'
 import type { GridRange, Point } from './tableRanges'
 
 function element(tag: string, text = '', className = ''): HTMLElement {
@@ -55,13 +61,14 @@ function plot(values: number[], mean: number, highlighted: Set<number>, columns?
   return svg
 }
 
-/** Ephemeral notebook analysis. Only explicit fill and highlight actions write Markdown. */
+/** Analysis is temporary until the user chooses to write a result. */
 export class GridAnalysis {
   private panel = element('section', '', 'grid-analysis')
   private marked: Element[] = []
   private range: GridRange | null = null
   private rule: Rule | null = null
   private preview = false
+  private swap = false
 
   constructor(private view: EditorView) {}
 
@@ -80,6 +87,7 @@ export class GridAnalysis {
     const open = this.range !== range
     this.close()
     this.preview = false
+    this.swap = false
     this.rule = null
     if (open) {
       this.range = range
@@ -131,6 +139,7 @@ export class GridAnalysis {
     if (!table) return this.close()
     const columns = selectedColumns(range)
     const row = selectedRow(range, columns)
+    if (columns.length === 2 && row === null) return this.showFit(range, table)
     const c = range.anchor.column
     const horizontal = row === null ? null : rowReadings(table, row, columns)
     const cells: Point[] = horizontal
@@ -222,6 +231,65 @@ export class GridAnalysis {
     }
     if (suggestion) actions.append(button(t('grid.flash'), t('grid.flash') + '…', () => { this.preview = true; this.render() }))
     if (actions.childElementCount) panel.append(actions)
+  }
+
+  private showFit(range: GridRange, table: Table): void {
+    const panel = this.panel
+    const header = element('header')
+    header.append(element('strong', t('grid.fit')), button(t('grid.close'), '×', this.close))
+    panel.replaceChildren(header)
+    const source = fitRange(range, table.rows.length - 1, this.swap)
+    if (!source) {
+      panel.append(element('p', t('grid.fit.range')))
+      return
+    }
+    const axes = element('div', '', 'grid-fit-axes')
+    const column = (c: number) => [columnName(c), table.rows[0][c]].filter(Boolean).join(' · ')
+    const names = element('div')
+    names.append(element('div', 'x → ' + column(source.x)), element('div', 'y → ' + column(source.y)))
+    axes.append(names, button(t('grid.fit.swap'), t('grid.fit.swap'), () => {
+      this.swap = !this.swap
+      this.render()
+    }))
+    panel.append(axes)
+    const fit = tableFit(table, source)
+    if ('problem' in fit) {
+      const reason = fit.problem === 'cell'
+        ? t('grid.fit.cell', { cell: columnName(fit.column) + (fit.row + 1) }) : t(`grid.fit.${fit.problem}`)
+      panel.append(element('p', reason))
+      return
+    }
+    const lines = fitLines(fit)
+    const figure = element('div', '', 'grid-fit-plot')
+    const scene = buildScene(readPlot(lines.join('\n')), { width: 310, height: 165 })
+    figure.innerHTML = sceneSvg(scene)
+    figure.firstElementChild?.setAttribute('aria-label', t('grid.fit'))
+    const [x, y] = fit.source.units
+    const metrics = element('div', '', 'grid-metrics')
+    for (const [label, value] of [
+      [t('grid.fit.slope'), [pretty(fit.slope), slopeUnits(fit.slope, x, y)].filter(Boolean).join(' ')],
+      [t('grid.fit.intercept'), [pretty(fit.intercept), y].filter(Boolean).join(' ')],
+      ['R²', pretty(fit.r2)]
+    ]) {
+      const item = button(label + ' · ' + t('grid.copyStat'), '', () => void navigator.clipboard.writeText(value))
+      item.append(element('span', label), element('b', value))
+      metrics.append(item)
+    }
+    const footer = element('footer')
+    footer.append(button(t('grid.fit.insert'), t('grid.fit.insert'), () => {
+      const { view } = this
+      if (view.state.readOnly || view.state.field(gridRange) !== range) return this.close()
+      const insert = ['', '```plot local', ...lines, '```'].map(s => '\n' + table.prefix + s).join('')
+      this.close()
+      view.dispatch({
+        changes: { from: range.to, insert },
+        selection: { anchor: range.to + 1 + table.prefix.length },
+        annotations: isolateHistory.of('full'), userEvent: 'input.table', scrollIntoView: true
+      })
+      view.focus()
+    }))
+    panel.append(element('p', t('grid.fit.count', { n: String(fit.count), x: x || t('grid.fit.unitless'), y: y || t('grid.fit.unitless') })),
+      figure, metrics, element('small', t('grid.fit.hint')), footer)
   }
 
   private showPreview(suggestion: Suggestion, apply: () => void): void {

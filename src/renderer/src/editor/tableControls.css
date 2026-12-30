@@ -73,9 +73,13 @@
 .grid-analysis footer button { background: var(--accent); color: var(--on-accent); padding: 6px 10px }
 .grid-analysis footer button:disabled { opacity: .5; cursor: default }
 .grid-analysis footer button:hover:enabled { box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 26%, transparent) }
-.grid-analysis .grid-metrics button { width: 100%; display: flex; justify-content: space-between; text-align: left; padding: 4px 0 }
-.grid-analysis .grid-metrics span { color: var(--text-muted) }
+.grid-analysis .grid-metrics button { width: 100%; display: flex; gap: 8px; justify-content: space-between; text-align: left; padding: 4px 0 }
+.grid-analysis .grid-metrics span { flex-shrink: 0; color: var(--text-muted) }
 .grid-analysis .grid-metrics b { overflow-wrap: anywhere }
+.grid-fit-axes { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; overflow-wrap: anywhere }
+.grid-fit-axes button { flex: none; color: var(--accent); background: var(--chrome) }
+.grid-fit-axes button:hover { background: var(--hover) }
+.grid-analysis .grid-fit-plot svg { height: auto; fill: none }
 .grid-analysis.grid-wide:has(svg) {
   width: 610px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   column-gap: 18px; align-items: center;

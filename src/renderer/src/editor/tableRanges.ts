@@ -3,6 +3,7 @@ import { StateEffect, StateField } from '@codemirror/state'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import { cellOffset, formatTable, parseTable } from '../../../shared/tableFormat'
 import type { Align, Table } from '../../../shared/tableFormat'
+import type { FitRange } from '../../../shared/tableFit'
 import { escapeInserted } from './tablePlaces'
 import type { CellTable } from './tablePlaces'
 
@@ -51,6 +52,21 @@ export function selectedRow(range: GridRange, columns: number[]): number | null 
   return row > 0 && columns.length > 1 && [range, ...range.extra].every(
     (area) => area.anchor.row === row && area.head.row === row
   ) ? row : null
+}
+
+/** A rectangle, or two separate columns over the same contiguous rows.
+ * Never fill a gap between selected cells with unselected readings. */
+export function fitRange(range: GridRange, lastRow: number, swap: boolean): FitRange | null {
+  const columns = selectedColumns(range)
+  if (columns.length !== 2) return null
+  const [x, y] = swap ? columns.reverse() : columns
+  const { top, bottom } = bounds(range)
+  const first = Math.max(1, top)
+  if (bottom <= first || range.extra.some(area => {
+    const other = bounds(area)
+    return Math.max(1, other.top) !== first || other.bottom !== bottom
+  })) return null
+  return { x, y, first, last: first === 1 && bottom === lastRow ? null : bottom }
 }
 
 export function readGrid(state: EditorState, range: CellTable): Table | null {

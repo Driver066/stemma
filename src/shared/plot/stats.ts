@@ -589,7 +589,11 @@ export function leastSquares(pairs: readonly [number, number][]): { intercept: n
     sxy += (x - mx) * (y - my)
   }
   const slope = sxy / sxx
-  return { intercept: my - slope * mx, slope, r: sxy / Math.sqrt(sxx * syy) }
+  // Avoid overflow and the loss of precision in subnormal products.
+  const product = sxx * syy
+  const scale = product >= 2 ** -1022 && Number.isFinite(product) ? Math.sqrt(product) : Math.sqrt(sxx) * Math.sqrt(syy)
+  const r = scale > 0 && Number.isFinite(scale) ? sxy / scale : NaN
+  return { intercept: my - slope * mx, slope, r: Math.max(-1, Math.min(1, r)) }
 }
 
 /** The smallest of 1, 2, 2.5, 5 times a power of ten at least `value`. */
