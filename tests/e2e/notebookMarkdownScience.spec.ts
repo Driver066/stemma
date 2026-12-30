@@ -69,9 +69,9 @@ test('uses values from the same Markdown cell for a plot and lays out diagram ar
     markdown('other', '~~~plot\ny = g x^2 / 2\n~~~'),
     markdown('proof', '> [!note]- Hint\n> ~~~tikzcd\n> A \\arrow[r, "f"] & B\n> ~~~\n\n> [!note]+ Second\n> Visible')
   )
-  await expect(cell('fall').locator('figure.plot svg')).toBeVisible()
+  await expect(cell('fall').locator('figure.plot .cm-plot-figure > svg')).toBeVisible()
   const plot = cell('fall').locator('figure.plot')
-  await expect(plot.locator('.plot-legend-param')).toContainText('9.8')
+  await expect(plot.locator('.cm-plot-from-note')).toContainText('9.8')
   const fits = await plot.evaluate((element) => {
     element.style.width = '260px'
     return element.scrollWidth <= element.clientWidth
@@ -111,4 +111,22 @@ test('warns only on the later duplicate and clears it when its label changes', a
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.insertText('2')
   await expect(cell('again').locator(warning)).toHaveCount(0)
+})
+
+test('a live plot can be inspected before editing the cell and opens its own source', async () => {
+  await openNotebook(markdown('plot', 'Start\n\n```plot\ny = x^2\n```\n\nEnd'))
+  const sample = cell('plot')
+  const picture = sample.locator('.nb-markdown .cm-plot-figure')
+  await expect(picture).toBeVisible()
+  const height = () => sample.locator('.nb-body').evaluate((el) => el.getBoundingClientRect().height)
+  const before = await height()
+  await picture.click()
+  await expect(sample.locator('.nb-editor')).toHaveCount(0)
+  await sample.getByText('End', { exact: true }).click()
+  await expect(sample.locator('.nb-editor .cm-plot-figure')).toBeVisible()
+  expect(Math.abs(await height() - before)).toBeLessThanOrEqual(2)
+  await page.keyboard.press('Escape')
+  await sample.locator('.nb-markdown .cm-plot-edit').click()
+  await expect(sample.locator('.nb-editor .cm-code-line', { hasText: 'y = x^2' })).toBeVisible()
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-kernel', 'off')
 })

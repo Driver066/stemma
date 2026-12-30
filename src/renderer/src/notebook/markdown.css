@@ -41,3 +41,110 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+/* In live preview the editor takes over the entire cell on first input.
+   Keep the same line boxes while the cell is idle. Reading, PDF and kernel
+   output use the compact HTML layout. */
+.nb-body > .nb-markdown[data-live] {
+  --nb-inset: 9px;
+  display: flow-root;
+  min-height: calc(1.7 * var(--editor-font-size) + 14px);
+}
+
+.nb-body > .nb-markdown[data-live] > [data-source-line] {
+  margin-block: calc(var(--nb-blank-lines, 1) * var(--editor-font-size) * 1.7) 0;
+}
+
+.nb-body > .nb-markdown[data-live] > :is(:first-child, [data-adjacent]) {
+  margin-top: calc(var(--nb-blank-lines, 0) * var(--editor-font-size) * 1.7);
+}
+
+.nb-body > .nb-markdown[data-live] :is(p, h1, h2, h3, h4, h5, h6) {
+  white-space: pre-wrap;
+}
+
+/* The Markdown renderer emits a newline after <br>. */
+.nb-body > .nb-markdown[data-live] :is(p, li):has(br) { white-space: normal; }
+
+.nb-body > .nb-markdown[data-live] :is(blockquote, .callout, .nb-fence, .math-block, .nb-table) {
+  margin-inline: calc(-1 * var(--nb-inset));
+}
+
+.nb-body > .nb-markdown[data-live] :is(blockquote, .callout) {
+  border: none;
+  padding: 0 var(--nb-inset);
+  box-shadow: inset 3px 0 0 var(--border-strong);
+}
+
+.nb-body > .nb-markdown[data-live] .callout {
+  box-shadow: inset 3px 0 0 var(--callout-color);
+  padding-block: 4px;
+  border-radius: 6px;
+}
+
+.nb-body > .nb-markdown[data-live] .callout-title svg { width: 1em; height: 1em; }
+.nb-body > .nb-markdown[data-live] :is(blockquote, .callout, li) > p { margin: 0; }
+.nb-body > .nb-markdown[data-live] :is(blockquote, .callout) > p + p { margin-top: 1.7em; }
+.nb-body > .nb-markdown[data-live] ul { padding-left: 1em; }
+.nb-body > .nb-markdown[data-live] li.task { margin-left: -1em; }
+
+.nb-cell .nb-markdown[data-live] [data-task-line] {
+  width: 1em;
+  height: 1em;
+  margin: 0 0.15em 0 0;
+  vertical-align: -0.12em;
+}
+
+.nb-cell .nb-markdown[data-live] li.task:has(> input:checked) {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.nb-body > .nb-markdown[data-live] .math-block {
+  padding: 0.5em 0;
+  overflow: auto hidden;
+}
+
+.nb-body > .nb-markdown[data-live] .katex-display { margin: 0; }
+.nb-body > .nb-markdown[data-live] .nb-fence pre {
+  padding: 4px var(--nb-inset);
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 0.92em/1.7 var(--font-mono);
+}
+
+.nb-body > .nb-markdown[data-live] .nb-fence code { font: inherit; }
+.nb-code-mark { color: var(--text-faint); }
+.nb-body > .nb-markdown[data-live] .nb-table {
+  padding: 6px var(--nb-inset);
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.nb-body > .nb-markdown[data-live] .nb-table table { font-size: inherit; margin: 0; }
+.nb-body > .nb-markdown[data-live] .nb-table :is(th, td) {
+  padding: 4px 10px;
+  border-color: var(--border-strong);
+  vertical-align: top;
+}
+.nb-body > .nb-markdown[data-live] .nb-table th {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  font-weight: 600;
+}
+
+.nb-body > .nb-markdown[data-live] figure.plot {
+  max-width: 720px;
+  margin: 0;
+  font: 13px/1.7 var(--font-ui);
+}
+
+.nb-markdown[data-live] figure.plot .cm-scroller {
+  line-height: 1.7;
+  overflow: visible;
+  font-family: inherit;
+}
+
+.nb-markdown[data-live] figure.plot .cm-content { padding: 0; flex: 1; min-width: 0; }
+.nb-markdown[data-live] figure.plot .cm-plot { white-space: pre-wrap; }
+.nb-markdown[data-live] figure.plot:has(.cm-plot) ~ .nb-science-warning { display: none; }

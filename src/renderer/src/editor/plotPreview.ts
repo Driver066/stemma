@@ -1,6 +1,6 @@
 import { syntaxTree } from '@codemirror/language'
-import { StateField } from '@codemirror/state'
-import type { EditorState, Extension, Range } from '@codemirror/state'
+import { EditorState, StateField } from '@codemirror/state'
+import type { Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import type { DecorationSet } from '@codemirror/view'
 import { selectionTouches } from './reading'
@@ -207,7 +207,9 @@ class PlotWidget extends WidgetType {
     readonly preview: boolean,
     /** How many blocks before this one draw the same plot, so that each keeps its own points and place. */
     readonly nth: number,
-    readonly readOnly: boolean
+    readonly readOnly: boolean,
+    // A live notebook preview can ask its owning cell to edit this block.
+    readonly cellPreview = false
   ) {
     super()
   }
@@ -730,13 +732,13 @@ class PlotWidget extends WidgetType {
       })
     })
     actions.append(copy)
-    if (!this.preview && !this.readOnly) {
+    if (!this.preview && (!this.readOnly || this.cellPreview)) {
       const edit = document.createElement('button')
       edit.type = 'button'
       edit.className = 'cm-plot-edit'
       edit.textContent = t('plot.edit')
       edit.addEventListener('mousedown', (event) => event.preventDefault())
-      edit.addEventListener('click', () => editAt(view, this.block))
+      if (!this.cellPreview) edit.addEventListener('click', () => editAt(view, this.block))
       actions.append(edit)
     }
     return actions
@@ -895,8 +897,7 @@ const plotField = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field)
 })
 
-export const plotPreview: Extension = [
-  plotField,
+const plotTheme: Extension = [
   plotSliderTheme,
   EditorView.baseTheme({
     // Room above and below as padding or a clear border, never a margin: the editor leaves a block's margins out
@@ -1038,3 +1039,19 @@ export const plotPreview: Extension = [
     }
   })
 ]
+
+export const plotPreview: Extension = [plotField, plotTheme]
+
+/** A visible plot needs just the plot widget and its themes. No editable
+ * surface, Markdown parser, key bindings or undo history. */
+export function mountCellPlot(parent: HTMLElement, block: Block): () => void {
+  const widget = new PlotWidget({ ...block, frame: null }, false, 0, true, true)
+  const view = new EditorView({
+    parent, doc: '\uFFFC',
+    extensions: [
+      EditorState.readOnly.of(true), EditorView.editable.of(false), plotTheme,
+      EditorView.decorations.of(Decoration.set([Decoration.replace({ widget, block: true }).range(0, 1)]))
+    ]
+  })
+  return () => view.destroy()
+}

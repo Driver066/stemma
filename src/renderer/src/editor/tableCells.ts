@@ -500,8 +500,10 @@ function allPiped(doc: Text, table: CellTable): boolean {
 }
 
 /** Moves the note's cursor into a cell of the table, which opens the cell editor there. */
-function goToCell(main: EditorView, place: CellPlace, select: 'end' | 'start' | 'all', extra: TransactionSpec = {}): void {
-  const anchor = select === 'end' ? place.to : place.from
+function goToCell(main: EditorView, place: CellPlace, select: 'end' | 'start' | 'all' | number, extra: TransactionSpec = {}): void {
+  const anchor = typeof select === 'number'
+    ? Math.min(place.to, place.from + Math.max(0, select))
+    : select === 'end' ? place.to : place.from
   const head = select === 'all' ? place.to : anchor
   main.dispatch({ ...extra, selection: EditorSelection.single(anchor, head), scrollIntoView: false, userEvent: 'select' })
 }
@@ -890,7 +892,7 @@ export function startCell(
   table: CellTable,
   row: number,
   column: number,
-  caret: 'start' | 'end' | 'all',
+  caret: 'start' | 'end' | 'all' | number,
   point?: { x: number; y: number }
 ): boolean {
   // Adding cells to a short row can move the table's end but not its last line number.
