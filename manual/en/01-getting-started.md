@@ -72,7 +72,7 @@ Switch to **Source** to check the file. Both views share saves and undo history.
 
 ### Preview HTML
 
-Open an `.html` or `.htm` file. Choose **Preview** to see the current page, then **Source** to edit it. For example, `<link rel="stylesheet" href="theme.css">` loads a stylesheet beside the page. The static preview uses inline styles and relative links to CSS and `img` images within the workspace, including unsaved edits to open stylesheets. Scripts, form submission, navigation and external resources are disabled. CSS `@import` and local `url()` references do not load.
+Open an `.html` or `.htm` file. Choose **Preview** to see the current page, then **Source** to edit it. For example, `<link rel="stylesheet" href="theme.css">` loads a stylesheet beside the page. The static preview uses inline styles and relative links to CSS and `img` images within the workspace, including unsaved edits to open stylesheets. To keep the preview open, Cmd/Ctrl-click the CSS file in the file tree and edit it in a new tab. Scripts, form submission, navigation and external resources are disabled. CSS `@import` and local `url()` references do not load.
 
 Try the examples in the sandbox under **08 Running code**. No compiler is needed.
 

@@ -57,7 +57,7 @@ No compiler needed. Open [[Score.cpp.samples.json]] and click `name` on line 7 o
 > In [[scores.csv]], change B3 from 68 to 86. Switch to **Source** to check. Why is C3 one cell even though it contains a comma? Compare the separators in [[scores.tsv]].
 
 > [!exercise] Preview a new page color %%file report.css has #3565c9%% %%optional%%
-> Open [[report.html]] and switch from **Source** to **Preview**. Change `#187557` to `#3565c9` in [[report.css]]. Return to the page and check the border color on the card.
+> Open [[report.html]] and switch from **Source** to **Preview**. Cmd/Ctrl-click [[report.css]] in the file tree to open a new tab. Change `#187557` to `#3565c9`. Switch back to the page tab and check the color of the card’s left border.
 
 ## Optional · Use C or C++ in the interactive console
 
