@@ -51,7 +51,7 @@ Try F5 and Samples with each profile. Which version passes the sample that expec
 
 ## Optional · Inspect samples, edit a table and preview a page
 
-No compiler needed. Open [[Score.cpp.samples.json]] and click `name` on line 7 of the original file. Follow `cases › [0] › name` at the top. Click `cases` to jump back to the array, then fold and expand it beside the line number. Open [[scores.jsonc]], choose **Format** and check the index of the second `name` and the original comment. Delete a comma, locate the error in Problems and undo.
+No compiler needed. Open [[Score.cpp.samples.json]] and click `name` on line 7 of the original file. Follow `cases › [0] › name` at the top. Click `cases` to jump back to the array, then fold and expand it beside the line number. Widen the editor, hover over 05 in the navigation on the right and click it to jump to the first sample. If hidden, turn on navigation at the top right. Open [[scores.jsonc]], choose **Format** and check the index of the second `name` and the original comment. Delete a comma, locate the error in Problems and undo.
 
 > [!exercise] Edit a score in a table %%file scores.csv has 002,86%% %%optional%%
 > In [[scores.csv]], change B3 from 68 to 86. Switch to **Source** to check. Why is C3 one cell even though it contains a comma? Compare the separators in [[scores.tsv]].

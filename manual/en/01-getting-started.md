@@ -60,7 +60,7 @@ Text and source views show line numbers. A paragraph that wraps still has one nu
 
 ### Navigate and format JSON
 
-Place the cursor in a field in a `.json` or `.jsonc` file. The path `JSON › cases › [1] › name` points to `name` in the second sample. Indices start at zero. Hover over an index to see the item number. Click any key or index in the path to jump to it. Use the arrows beside line numbers to fold objects and arrays.
+Place the cursor in a field in a `.json` or `.jsonc` file. The path `JSON › cases › [1] › name` points to `name` in the second sample. Indices start at zero. Hover over an index to see the item number. Click any key or index in the path to jump to it. Use the arrows beside line numbers to fold objects and arrays. In a wide editor, use [code navigation](19-settings.md#color-themes-note-colors-and-fonts) on the right to jump to nearby multiline objects and arrays.
 
 Syntax errors appear in the source and in the Problems panel. Click a problem to go to it. JSONC also accepts comments and trailing commas. **Format** indents by two spaces, preserving numeric spellings and comments. Undo it in one step. Fix syntax errors before formatting. Ordinary saves keep the layout. Files written by the [Samples panel](11-running-code.md#check-an-assignment-with-samples) use indentation unless it would take the file over 2 MiB.
 

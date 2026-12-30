@@ -1,18 +1,13 @@
 import { syntaxTree } from '@codemirror/language'
-import type { EditorState, Range } from '@codemirror/state'
+import type { EditorState, Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, highlightActiveLine, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { baseName } from '../../../shared/paths'
 import { onLocaleChange, t } from '../i18n'
 import { getSettings, subscribeSettings, updateSettings } from '../settings'
 import { DEFINITIONS } from './focus'
+import { jsonPath } from './jsonEditing'
 import { notePath } from './notePath'
-
-interface Stop {
-  line: number
-  last: number
-  text: string
-  comment: boolean
-}
+import { textStopsIn, type Stop } from './textLandmarks'
 
 // Use the editor's incremental parser. Never infer a definition inside a
 // string, or rescan a large source file on every keystroke.
@@ -47,7 +42,8 @@ class LandmarkView {
   private stops: Stop[] = []
   private byLine = new Map<number, Stop>()
   private range = { from: 0, to: 0 }
-  private readonly bar = document.createElement('div')
+  private readonly path?: ReturnType<typeof jsonPath>
+  private readonly bar: HTMLDivElement
   private readonly file = document.createElement('span')
   private readonly scope = document.createElement('span')
   private readonly toggle = document.createElement('button')
@@ -56,18 +52,25 @@ class LandmarkView {
   private readonly untranslate: () => void
   private displayed = ''
 
-  constructor(private readonly view: EditorView) {
-    this.bar.className = 'code-context'
-    this.file.className = 'code-filename'
-    this.scope.className = 'code-scope'
+  constructor(private readonly view: EditorView, private readonly format: string | null) {
+    if (format === 'JSON' || format === 'JSONC') {
+      this.path = jsonPath(view, format === 'JSONC')
+      this.bar = this.path.strip
+    } else {
+      this.bar = document.createElement('div')
+      this.file.className = 'code-filename'
+      this.scope.className = 'code-scope'
+      this.bar.append(this.file, this.scope)
+      view.dom.prepend(this.bar)
+    }
+    this.bar.classList.add('code-context')
     this.toggle.className = 'code-navigation-toggle'
     this.toggle.type = 'button'
     this.toggle.addEventListener('click', () => {
       void updateSettings({ codeNavigator: !getSettings().codeNavigator })
     })
     this.trail.className = 'code-trail'
-    this.bar.append(this.file, this.scope, this.toggle)
-    view.dom.prepend(this.bar)
+    this.bar.append(this.toggle)
     view.dom.append(this.trail)
     this.unsubscribe = subscribeSettings(() => this.visibility())
     this.untranslate = onLocaleChange(() => {
@@ -79,6 +82,7 @@ class LandmarkView {
   }
 
   update(update: ViewUpdate): void {
+    this.path?.update(update)
     const { state, startState } = update
     const { from, to } = update.view.viewport
     const read = update.docChanged || syntaxTree(startState) !== syntaxTree(state) || from < this.range.from || to > this.range.to
@@ -93,13 +97,16 @@ class LandmarkView {
       from: Math.max(0, viewport.from - scanWindow),
       to: Math.min(state.doc.length, viewport.to + scanWindow)
     }
-    this.stops = stopsIn(state, this.range.from, this.range.to)
+    this.stops = this.format
+      ? textStopsIn(state, this.range.from, this.range.to, this.format)
+      : stopsIn(state, this.range.from, this.range.to)
     this.byLine = new Map(this.stops.map((stop) => [stop.line, stop]))
   }
 
   private visibility(): void {
     const enabled = getSettings().codeNavigator
     this.trail.hidden = !enabled || this.stops.length === 0
+    this.toggle.hidden = !!this.format && this.stops.length === 0
     if (this.toggle.getAttribute('aria-pressed') !== String(enabled)) this.toggle.setAttribute('aria-pressed', String(enabled))
   }
 
@@ -171,11 +178,16 @@ class LandmarkView {
     this.unsubscribe()
     this.untranslate()
     this.trail.remove()
-    this.bar.remove()
+    if (this.path) this.path.destroy()
+    else this.bar.remove()
   }
 }
 
-export const codeLandmarks = [
-  highlightActiveLine(),
-  ViewPlugin.fromClass(LandmarkView, { decorations: (plugin) => plugin.decorations })
-]
+// Data files have a source view but no definition or scope syntax.
+export function codeLandmarks(format: string | null): Extension {
+  return [
+    highlightActiveLine(),
+    format === 'CSV' || format === 'TSV' || format === 'LOG' || format === 'DAT' ? []
+      : ViewPlugin.define(view => new LandmarkView(view, format), { decorations: plugin => plugin.decorations })
+  ]
+}

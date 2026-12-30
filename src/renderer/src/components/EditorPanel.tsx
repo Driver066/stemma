@@ -177,6 +177,8 @@ function kindExtensions(
   const reading = kind === 'markdown' && surface !== 'preview' && isReadingMode(mode)
   const readingSource = reading && style !== 'live'
   const numbered = [lineNumbers(), highlightActiveLineGutter()]
+  const codeArt = !inPreview && !settings.focusMode &&
+    (kind === 'python' || kind === 'cpp' || kind === 'java' || kind === 'text')
   return [
     // Cells install this synchronously, even while their language is loading.
     reading && !inCell ? readingMode : [],
@@ -190,10 +192,11 @@ function kindExtensions(
     // of ordinary text still has one number in tabs and editable previews.
     kind !== 'markdown' || (settings.noteLineNumbers && !inPreview) ? numbered : [],
     prose ? EditorView.lineWrapping : [foldGutter(), keymap.of(foldKeymap)],
-    kind === 'text' ? [highlightActiveLine(), textLineTheme] : [],
+    codeArt ? EditorView.editorAttributes.of({ 'data-code-art': prose ? 'margin' : 'full' }) : [],
+    codeArt ? (prose ? highlightActiveLine() : codeLandmarks(format))
+      : kind === 'text' ? [highlightActiveLine(), textLineTheme] : [],
     format === 'JSON' || format === 'JSONC'
-      ? [Prec.high(indentUnit.of('  ')), jsonEditing(format === 'JSONC', inPreview)] : [],
-    !inPreview && !settings.focusMode && (kind === 'python' || kind === 'cpp' || kind === 'java') ? codeLandmarks : [],
+      ? [Prec.high(indentUnit.of('  ')), jsonEditing(format === 'JSONC', inPreview, settings.focusMode)] : [],
     kind === 'markdown' && !inPreview ? noteEndpiece : [],
     // Notes show their name as a title above the text, as Obsidian does.
     kind === 'markdown' && settings.inlineTitle && !inPreview ? title : [],

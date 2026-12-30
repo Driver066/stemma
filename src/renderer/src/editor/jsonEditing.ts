@@ -179,66 +179,66 @@ export function jsonPathAt(state: EditorState, at = state.selection.main.head): 
   return path.reverse()
 }
 
-function jsonPath(comments: boolean): Extension {
-  return ViewPlugin.define((view) => {
-    const bar = document.createElement('nav')
-    const strip = document.createElement('div')
-    strip.className = 'cm-json-strip'
-    bar.className = 'cm-json-path'
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = 'text-format-json'
-    button.addEventListener('click', () => formatJson(view, comments))
-    strip.append(bar, button)
-    // Reserve space above the scroller, so neither the first line nor its line number is obscured.
-    view.dom.insertBefore(strip, view.scrollDOM)
-    let shown = ''
-    let frame = 0
-    function draw(): void {
-      const zh = getLocale() === 'zh-CN'
-      const path = jsonPathAt(view.state)
-      const current = JSON.stringify([zh, path])
-      if (current === shown) return
-      shown = current
-      button.textContent = zh ? '格式化' : 'Format'
-      button.title = zh ? '格式化 JSON 文档' : 'Format JSON document'
-      bar.setAttribute('aria-label', zh ? '光标处的 JSON 路径' : 'JSON path at cursor')
-      bar.replaceChildren()
-      path.unshift({ label: comments ? 'JSONC' : 'JSON', from: 0 })
-      for (const { label, index, from } of path) {
-        if (bar.childElementCount) {
-          const separator = document.createElement('span')
-          separator.className = 'cm-heading-path-separator'
-          separator.textContent = '›'
-          bar.append(separator)
-        }
-        const crumb = document.createElement('button')
-        crumb.type = 'button'
-        crumb.className = 'cm-heading-path-crumb'
-        crumb.textContent = label
-        crumb.title = index === undefined ? label : zh ? '第 ' + (index + 1) + ' 项' : 'Item ' + (index + 1)
-        crumb.addEventListener('click', () => {
-          view.dispatch({ selection: { anchor: from }, effects: EditorView.scrollIntoView(from, { y: 'center' }), userEvent: 'select.reveal' })
-          view.focus()
-        })
-        bar.append(crumb)
+// A single header for the path, formatting and (outside focus mode) code navigation.
+export function jsonPath(view: EditorView, comments: boolean) {
+  const bar = document.createElement('nav')
+  const strip = document.createElement('div')
+  strip.className = 'cm-json-strip'
+  bar.className = 'cm-json-path'
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'text-format-json'
+  button.addEventListener('click', () => formatJson(view, comments))
+  strip.append(bar, button)
+  // Reserve space above the scroller, so neither the first line nor its line number is obscured.
+  view.dom.insertBefore(strip, view.scrollDOM)
+  let shown = ''
+  let frame = 0
+  function draw(): void {
+    const zh = getLocale() === 'zh-CN'
+    const path = jsonPathAt(view.state)
+    const current = JSON.stringify([zh, path])
+    if (current === shown) return
+    shown = current
+    button.textContent = zh ? '格式化' : 'Format'
+    button.title = zh ? '格式化 JSON 文档' : 'Format JSON document'
+    bar.setAttribute('aria-label', zh ? '光标处的 JSON 路径' : 'JSON path at cursor')
+    bar.replaceChildren()
+    path.unshift({ label: comments ? 'JSONC' : 'JSON', from: 0 })
+    for (const { label, index, from } of path) {
+      if (bar.childElementCount) {
+        const separator = document.createElement('span')
+        separator.className = 'cm-heading-path-separator'
+        separator.textContent = '›'
+        bar.append(separator)
       }
+      const crumb = document.createElement('button')
+      crumb.type = 'button'
+      crumb.className = 'cm-heading-path-crumb'
+      crumb.textContent = label
+      crumb.title = index === undefined ? label : zh ? '第 ' + (index + 1) + ' 项' : 'Item ' + (index + 1)
+      crumb.addEventListener('click', () => {
+        view.dispatch({ selection: { anchor: from }, effects: EditorView.scrollIntoView(from, { y: 'center' }), userEvent: 'select.reveal' })
+        view.focus()
+      })
+      bar.append(crumb)
+    }
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(() => { bar.scrollLeft = bar.scrollWidth })
+  }
+  draw()
+  const unsubscribe = onLocaleChange(draw)
+  return {
+    strip,
+    update(update: ViewUpdate) {
+      if (update.docChanged || update.selectionSet || syntaxTree(update.startState) !== syntaxTree(update.state)) draw()
+    },
+    destroy() {
+      unsubscribe()
       cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => { bar.scrollLeft = bar.scrollWidth })
+      strip.remove()
     }
-    draw()
-    const unsubscribe = onLocaleChange(draw)
-    return {
-      update(update: ViewUpdate) {
-        if (update.docChanged || update.selectionSet || syntaxTree(update.startState) !== syntaxTree(update.state)) draw()
-      },
-      destroy() {
-        unsubscribe()
-        cancelAnimationFrame(frame)
-        strip.remove()
-      }
-    }
-  })
+  }
 }
 
 // JSONC strings and property names share a syntax tag, so mark the key by its role.
@@ -267,27 +267,29 @@ const keyColors = ViewPlugin.define((view) => ({
 
 const theme = EditorView.theme({
   '.cm-json-key, .cm-json-key span': { color: 'var(--syntax-keyword)' },
-  '.cm-json-strip': {
+  '.cm-json-strip:not(.code-context)': {
     display: 'flex', alignItems: 'center', flex: 'none', padding: '0 8px', height: '26px',
     borderBottom: '1px solid var(--border)', font: '12.5px var(--font-ui)', whiteSpace: 'nowrap'
   },
   '.cm-json-path': {
+    minWidth: '0', whiteSpace: 'nowrap',
     display: 'flex', flex: 1, alignItems: 'center', gap: '2px',
     overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none'
   },
   '.text-format-json': {
-    padding: '2px 8px', border: 'none', borderRadius: '5px', marginLeft: '8px',
+    padding: '2px 8px', border: 'none', borderRadius: '5px', flex: 'none', whiteSpace: 'nowrap',
     color: 'var(--text-muted)', background: 'transparent', cursor: 'pointer', font: 'inherit'
   },
   '.text-format-json:hover': { background: 'var(--hover)', color: 'var(--text)' },
   '.cm-json-path .cm-heading-path-crumb': { flexShrink: '0' },
-  '&:has(.cm-json-path) .cm-panels.cm-panels-top': { top: '26px' }
+  '&:has(> .cm-json-strip:not(.code-context)) .cm-panels.cm-panels-top': { top: '26px' }
 })
 
-export function jsonEditing(comments: boolean, preview: boolean): Extension {
+export function jsonEditing(comments: boolean, preview: boolean, focus: boolean): Extension {
   return [
     theme,
     keyColors,
-    preview ? [] : [jsonPath(comments), linter(view => jsonDiagnostics(view.state.doc.toString(), comments), { delay: 450 })]
+    !preview && focus ? ViewPlugin.define(view => jsonPath(view, comments)) : [],
+    preview ? [] : linter(view => jsonDiagnostics(view.state.doc.toString(), comments), { delay: 450 })
   ]
 }

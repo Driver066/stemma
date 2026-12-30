@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { editor, modifier, page, treeItem, useWorkspace, workspace } from './harness'
+import { editor, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -49,4 +49,83 @@ test('a source location from the status bar reveals that line from table view', 
   await expect(csv.locator('.cm-content')).toBeVisible()
   await expect(page.locator('.status-position')).toHaveText('Ln 2, Col 5')
   await expect(csv.locator('.cm-activeLineGutter').first()).toHaveText('2')
+})
+
+test('JSON shares the code ruler, active line, scope marks and navigation without a second toolbar', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ colorTheme: 'blueprint', theme: 'light' }))
+  const source = '{\n  "cases": [\n    {\n      "name": "Test"\n    }\n  ]\n}'
+  await fs.writeFile(path.join(workspace, 'sample.json'), source)
+  await fs.writeFile(path.join(workspace, 'scope.py'), 'def test():\n    return 42\n')
+  const styles = (name: string) => editor(name).locator('.cm-scroller').evaluate(el => {
+    const gutter = getComputedStyle(el.querySelector('.cm-gutters')!)
+    const number = getComputedStyle(el.querySelector('.cm-activeLineGutter')!)
+    const line = getComputedStyle(el.querySelector('.cm-activeLine')!)
+    return {
+      background: gutter.backgroundColor, border: gutter.borderRight, weight: number.fontWeight,
+      ink: number.color, paper: number.backgroundColor, row: line.backgroundColor, shadow: line.boxShadow,
+      ruler: getComputedStyle(el.querySelector('.cm-content')!, '::before').backgroundImage
+    }
+  })
+  await treeItem('scope.py').click()
+  await editor('scope.py').locator('.cm-line').nth(1).click()
+  const original = await styles('scope.py')
+  expect(original.ruler).toContain('repeating-linear-gradient')
+  expect(original.border).not.toContain('none')
+  await treeItem('sample.json').click()
+  const panel = editor('sample.json')
+  const resize = (width: number) => panel.locator('.editor-body').evaluate((el, w) => { el.style.width = w + 'px' }, width)
+  await resize(790)
+  await panel.locator('.cm-json-key', { hasText: 'name' }).click()
+  await expect(panel.locator('.code-context, .cm-json-strip')).toHaveCount(1)
+  await expect(panel.locator('.cm-json-path button')).toHaveText(['JSON', 'cases', '[0]', 'name'])
+  await expect(panel.locator('.cm-activeLine.code-in-scope')).toBeVisible()
+  await expect(panel.locator('.code-definition').first()).not.toHaveCSS('background-image', 'none')
+  expect(await styles('sample.json')).toEqual(original)
+  const nav = panel.locator('.code-trail')
+  await expect(nav).toBeVisible()
+  await nav.getByRole('button', { name: /cases/ }).click()
+  await expect(page.locator('.status-position')).toHaveText('Ln 2, Col 1')
+  await page.evaluate(() => window.stemma.settings.update({ themeCode: false }))
+  await expect(panel.locator('.code-context')).toHaveCSS('background-image', 'none')
+  expect((await styles('sample.json')).ruler).toBe('none')
+  await expect(nav).toBeVisible()
+  await resize(420)
+  await expect(nav).toBeHidden()
+  await expect(panel.locator('.text-format-json')).toBeVisible()
+  await resize(790)
+  await page.evaluate(() => window.stemma.settings.update({ themeCode: true, focusMode: true }))
+  await expect(panel.locator('.code-context, .code-trail')).toHaveCount(0)
+  await expect(panel.locator('.cm-json-path')).toBeVisible()
+  await expect(panel.locator('.text-format-json')).toBeVisible()
+  await page.evaluate(() => window.stemma.settings.update({ focusMode: false }))
+  await expect(nav).toBeVisible()
+  await expect(panel.locator('.cm-json-strip')).toHaveCount(1)
+  expect(await readFile('sample.json')).toBe(source)
+})
+
+test('source tabs use theme details independently of table and page views', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ colorTheme: 'graph', theme: 'light' }))
+  await fs.writeFile(path.join(workspace, 'app.ts'), 'function twice(x: number) {\n  return 2 * x\n}')
+  await fs.writeFile(path.join(workspace, 'data.tsv'), 'row\tvalue')
+  await fs.writeFile(path.join(workspace, 'page.html'), '<main>\n  <p>Example</p>\n</main>')
+  await treeItem('app.ts').click()
+  const script = editor('app.ts')
+  await script.locator('.cm-line').nth(1).click()
+  await expect(script.locator('.code-scope')).toContainText('twice')
+  await expect(script.locator('.cm-gutters')).toHaveCSS('background-image', /repeating-linear-gradient/)
+  await expect(script.locator('.cm-activeLine')).toHaveCSS('text-decoration-style', 'dashed')
+  await treeItem('data.tsv').click()
+  const table = editor('data.tsv')
+  await expect(table.locator('.delimited-table')).toBeVisible()
+  await table.locator('.text-view-source').click()
+  await expect(table.locator('.cm-gutters')).toHaveCSS('background-image', /repeating-linear-gradient/)
+  await expect(table.locator('.code-context, .code-trail')).toHaveCount(0)
+  await treeItem('page.html').click()
+  const html = editor('page.html')
+  await expect(html.locator('.code-definition')).toContainText('<main>')
+  await html.locator('.text-view-preview').click()
+  await expect(html.locator('.code-context')).toBeHidden()
+  await expect(html.frameLocator('.html-preview').locator('p')).toHaveText('Example')
+  await html.locator('.text-view-source').click()
+  await expect(html.locator('.code-context')).toBeVisible()
 })
