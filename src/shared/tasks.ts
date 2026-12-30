@@ -149,12 +149,17 @@ export function dueCount(state: TaskState, today: string): number {
   return state.tasks.filter((task) => isDue(task, today)).length
 }
 
+/** Display and changes share the same scope, including bulk actions on a group. */
+export function visibleTask(task: Task, root?: string | null): boolean {
+  return !task.practice || (!!root && task.source?.root === root)
+}
+
 /**
  * Carries out an action. An action about a task or group that is not there
  * (gone in another window meanwhile) changes nothing.
  */
-export function applyTaskAction(state: TaskState, action: TaskAction, now: number, sandbox = false): TaskState {
-  const find = (id: string): number => state.tasks.findIndex((task) => task.id === id)
+export function applyTaskAction(state: TaskState, action: TaskAction, now: number, sandboxRoot?: string | null): TaskState {
+  const find = (id: string): number => state.tasks.findIndex((task) => task.id === id && visibleTask(task, sandboxRoot))
   const hasGroup = (id: string): boolean => state.groups.some((group) => group.id === id)
   const withTask = (id: string, change: (task: Task) => Task | null): TaskState => {
     const index = find(id)
@@ -168,11 +173,11 @@ export function applyTaskAction(state: TaskState, action: TaskAction, now: numbe
   switch (action.type) {
     case 'add': {
       const text = cleanText(action.text)
-      if (text === '' || find(action.id) !== -1 || action.id === '') return state
+      if (text === '' || action.id === '' || state.tasks.some((task) => task.id === action.id)) return state
       const group = action.group !== undefined && hasGroup(action.group) ? action.group : INBOX
       const task: Task = { id: action.id, text, group, done: false, doneAt: null, created: now, due: isDay(action.due) ? action.due : null }
       if (action.source) task.source = action.source
-      if (sandbox && action.source) task.practice = true
+      if (sandboxRoot && action.source) task.practice = true
       return trim({ ...state, tasks: placed(state.tasks, task, action.before ?? null) })
     }
     case 'source':
@@ -202,7 +207,7 @@ export function applyTaskAction(state: TaskState, action: TaskAction, now: numbe
       return { ...state, tasks: placed(rest, task, action.before) }
     }
     case 'clear-done':
-      return { ...state, tasks: state.tasks.filter((task) => !(task.group === action.group && task.done)) }
+      return { ...state, tasks: state.tasks.filter((task) => !(task.group === action.group && task.done && visibleTask(task, sandboxRoot))) }
     case 'group-add': {
       const name = cleanText(action.name)
       if (name === '' || action.id === '' || hasGroup(action.id) || state.groups.length >= MAX_GROUPS) return state
@@ -219,7 +224,8 @@ export function applyTaskAction(state: TaskState, action: TaskAction, now: numbe
       const groups = state.groups.filter((group) => group.id !== action.id)
       const tasks = state.tasks.flatMap((task) => {
         if (task.group !== action.id) return [task]
-        return task.done ? [] : [{ ...task, group: INBOX }]
+        // A shared group can disappear while another sandbox is using it.
+        return task.done && visibleTask(task, sandboxRoot) ? [] : [{ ...task, group: INBOX }]
       })
       return { groups, tasks }
     }

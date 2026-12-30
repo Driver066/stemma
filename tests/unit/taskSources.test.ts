@@ -106,6 +106,25 @@ describe('the local task list', () => {
     expect((await reopen()).get().tasks.map((task) => task.id)).toEqual(tasks.map((task) => task.id))
   })
 
+  it('limits clearing a group to visible tasks and lets a different sandbox keep its work', async () => {
+    const group = 'homework'
+    service.act({ type: 'group-add', id: group, name: 'Homework' }, root)
+    for (const id of [root, '/sandbox1', '/sandbox2']) {
+      service.act({ type: 'add', id, text: 'Read', group, source: { ...note, root: id } }, id, id !== root)
+      service.act({ type: 'done', id, done: true }, id, id !== root)
+    }
+    service.act({ type: 'clear-done', group }, root)
+    expect(service.forWindow(root).tasks).toHaveLength(0)
+    expect(service.get().tasks.map((item) => item.id)).toEqual(['/sandbox1', '/sandbox2'])
+    service.act({ type: 'remove', id: '/sandbox2' }, root)
+    service.act({ type: 'group-remove', id: group }, '/sandbox1', true)
+    expect(service.get().tasks).toMatchObject([{ id: '/sandbox2', group: 'inbox', done: true, practice: true }])
+    service.keepPractice('/sandbox2')
+    service.leaveSandbox('/sandbox2')
+    await service.flush()
+    expect((await reopen()).get().tasks).toMatchObject([{ id: '/sandbox2', group: 'inbox', done: true }])
+  })
+
   it('keeps linked practice tasks in memory only and clears just the closing sandbox', async () => {
     const sandbox = { ...note, root: '/sandbox' }
     const second = { ...pdf, root: '/sandbox2' }

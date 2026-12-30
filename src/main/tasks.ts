@@ -1,6 +1,6 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { applyTaskAction, asTaskAction, moveTaskSources, normalizeTaskState } from '../shared/tasks'
+import { applyTaskAction, asTaskAction, moveTaskSources, normalizeTaskState, visibleTask } from '../shared/tasks'
 import type { TaskState } from '../shared/tasks'
 
 /**
@@ -41,7 +41,7 @@ export class TaskService {
 
   /** A linked exercise is visible only in the sandbox that created it. */
   forWindow(root?: string | null): TaskState {
-    const tasks = this.state.tasks.filter((task) => !task.practice || task.source?.root === root)
+    const tasks = this.state.tasks.filter((task) => visibleTask(task, root))
     return { ...this.state, tasks }
   }
 
@@ -52,7 +52,7 @@ export class TaskService {
       throw new TypeError('The source belongs to another workspace')
     }
     if (sandbox && action.type === 'source' && action.source) return this.state
-    return this.update(applyTaskAction(this.state, action, this.now(), sandbox))
+    return this.update(applyTaskAction(this.state, action, this.now(), sandbox ? root : null))
   }
 
   moveSources(root: string, from: string, to: string): void {
@@ -68,7 +68,7 @@ export class TaskService {
     let next = this.state
     for (const task of this.state.tasks) {
       if (!task.practice || task.source?.root !== root) continue
-      next = applyTaskAction(next, { type: 'source', id: task.id, source: null }, this.now())
+      next = applyTaskAction(next, { type: 'source', id: task.id, source: null }, this.now(), root)
     }
     this.update(next)
   }
