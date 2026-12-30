@@ -1,3 +1,5 @@
+import { pathAfterMove } from './paths'
+
 /**
  * The to-do list of the side bar: tasks in groups, kept by the main process
  * for every window, like the timers, and written to a file in the app's
@@ -15,6 +17,27 @@ export interface TaskGroup {
   name: string
 }
 
+/** Stored in the local to-do list, never in the document or PDF. */
+export type TaskSource = { root: string; path: string } & (
+  | { page: number }
+  | { line: number; column: number; length: number; anchor: string }
+)
+
+export function isTaskPath(path: string): boolean {
+  return !/^[a-z]:|[\\\0]/iu.test(path) && path.split('/').every((part) => !!part && part !== '.' && part !== '..')
+}
+
+function readSource(value: unknown): TaskSource | undefined {
+  if (!value || typeof value !== 'object') return
+  const { root, path, page, line, column, length, anchor } = value as Record<string, unknown>
+  if (typeof root !== 'string' || !root || root.includes('\0') || typeof path !== 'string' || !isTaskPath(path)) return
+  const integer = (n: unknown, min: number): n is number => Number.isSafeInteger(n) && (n as number) >= min
+  if (/\.pdf$/i.test(path)) return integer(page, 1) ? { root, path, page } : undefined
+  if (integer(line, 1) && integer(column, 0) && integer(length, 0) && typeof anchor === 'string' && /^\d+\.-?\d+$/.test(anchor)) {
+    return { root, path, line, column, length, anchor }
+  }
+}
+
 export interface Task {
   id: string
   text: string
@@ -26,6 +49,9 @@ export interface Task {
   created: number
   /** The day it is due, as YYYY-MM-DD in local time, or none. */
   due: string | null
+  source?: TaskSource
+  /** A newly linked sandbox task lives only until the sandbox closes or the user detaches it. */
+  practice?: true
 }
 
 export interface TaskState {
@@ -37,7 +63,8 @@ export interface TaskState {
 
 export type TaskAction =
   /** Adds a task, before another or at the end of its group; the id comes from the page. */
-  | { type: 'add'; id: string; text: string; group?: string; due?: string | null; before?: string | null }
+  | { type: 'add'; id: string; text: string; group?: string; due?: string | null; before?: string | null; source?: TaskSource }
+  | { type: 'source'; id: string; source: TaskSource | null }
   | { type: 'edit'; id: string; text: string }
   | { type: 'done'; id: string; done: boolean }
   | { type: 'due'; id: string; due: string | null }
@@ -122,12 +149,17 @@ export function dueCount(state: TaskState, today: string): number {
   return state.tasks.filter((task) => isDue(task, today)).length
 }
 
+/** Display and changes share the same scope, including bulk actions on a group. */
+export function visibleTask(task: Task, root?: string | null): boolean {
+  return !task.practice || (!!root && task.source?.root === root)
+}
+
 /**
  * Carries out an action. An action about a task or group that is not there
  * (gone in another window meanwhile) changes nothing.
  */
-export function applyTaskAction(state: TaskState, action: TaskAction, now: number): TaskState {
-  const find = (id: string): number => state.tasks.findIndex((task) => task.id === id)
+export function applyTaskAction(state: TaskState, action: TaskAction, now: number, sandboxRoot?: string | null): TaskState {
+  const find = (id: string): number => state.tasks.findIndex((task) => task.id === id && visibleTask(task, sandboxRoot))
   const hasGroup = (id: string): boolean => state.groups.some((group) => group.id === id)
   const withTask = (id: string, change: (task: Task) => Task | null): TaskState => {
     const index = find(id)
@@ -141,11 +173,15 @@ export function applyTaskAction(state: TaskState, action: TaskAction, now: numbe
   switch (action.type) {
     case 'add': {
       const text = cleanText(action.text)
-      if (text === '' || find(action.id) !== -1 || action.id === '') return state
+      if (text === '' || action.id === '' || state.tasks.some((task) => task.id === action.id)) return state
       const group = action.group !== undefined && hasGroup(action.group) ? action.group : INBOX
       const task: Task = { id: action.id, text, group, done: false, doneAt: null, created: now, due: isDay(action.due) ? action.due : null }
+      if (action.source) task.source = action.source
+      if (sandboxRoot && action.source) task.practice = true
       return trim({ ...state, tasks: placed(state.tasks, task, action.before ?? null) })
     }
+    case 'source':
+      return trim(withTask(action.id, (task) => ({ ...task, source: action.source ?? undefined, practice: undefined })))
     case 'edit': {
       const text = cleanText(action.text)
       if (text === '') return state
@@ -171,7 +207,7 @@ export function applyTaskAction(state: TaskState, action: TaskAction, now: numbe
       return { ...state, tasks: placed(rest, task, action.before) }
     }
     case 'clear-done':
-      return { ...state, tasks: state.tasks.filter((task) => !(task.group === action.group && task.done)) }
+      return { ...state, tasks: state.tasks.filter((task) => !(task.group === action.group && task.done && visibleTask(task, sandboxRoot))) }
     case 'group-add': {
       const name = cleanText(action.name)
       if (name === '' || action.id === '' || hasGroup(action.id) || state.groups.length >= MAX_GROUPS) return state
@@ -188,7 +224,8 @@ export function applyTaskAction(state: TaskState, action: TaskAction, now: numbe
       const groups = state.groups.filter((group) => group.id !== action.id)
       const tasks = state.tasks.flatMap((task) => {
         if (task.group !== action.id) return [task]
-        return task.done ? [] : [{ ...task, group: INBOX }]
+        // A shared group can disappear while another sandbox is using it.
+        return task.done && visibleTask(task, sandboxRoot) ? [] : [{ ...task, group: INBOX }]
       })
       return { groups, tasks }
     }
@@ -221,8 +258,10 @@ function placed(tasks: Task[], task: Task, before: string | null): Task[] {
 
 /** Drops the oldest tasks done past the limits. */
 function trim(state: TaskState): TaskState {
-  const done = state.tasks.filter((task) => task.done)
-  const over = Math.max(done.length - MAX_DONE, state.tasks.length - MAX_TASKS)
+  // A sandbox exercise must never evict a personal task.
+  const kept = state.tasks.filter((task) => !task.practice)
+  const done = kept.filter((task) => task.done)
+  const over = Math.max(done.length - MAX_DONE, kept.length - MAX_TASKS)
   if (over <= 0) return state
   const dropped = new Set(
     done
@@ -237,6 +276,19 @@ function asString(value: unknown): string | null {
   return typeof value === 'string' ? value : null
 }
 
+/** Follow a move made in Stemma without touching namesakes in other windows. */
+export function moveTaskSources(state: TaskState, root: string, from: string, to: string): TaskState {
+  let changed = false
+  const tasks = state.tasks.map((task) => {
+    const source = task.source
+    const path = source?.root === root && pathAfterMove(source.path, from, to)
+    if (!source || !path) return task
+    changed = true
+    return { ...task, source: { ...source, path } }
+  })
+  return changed ? { ...state, tasks } : state
+}
+
 /** Checks an action sent from a page. */
 export function asTaskAction(value: unknown): TaskAction {
   const input = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
@@ -249,7 +301,14 @@ export function asTaskAction(value: unknown): TaskAction {
         if (text === null) break
         const group = asString(input.group) ?? undefined
         const due = isDay(input.due) ? input.due : null
-        return { type: 'add', id, text, group, due, before }
+        const source = readSource(input.source)
+        if (input.source != null && !source) break
+        return { type: 'add', id, text, group, due, before, source }
+      }
+      case 'source': {
+        const source = readSource(input.source)
+        if (source || input.source === null) return { type: 'source', id, source: source ?? null }
+        break
       }
       case 'edit':
       case 'group-add':
@@ -317,7 +376,8 @@ export function normalizeTaskState(raw: unknown): TaskState {
         done,
         doneAt: done ? (number(raw.doneAt) ?? 0) : null,
         created: number(raw.created) ?? 0,
-        due: isDay(raw.due) ? raw.due : null
+        due: isDay(raw.due) ? raw.due : null,
+        source: readSource(raw.source)
       })
     }
   }

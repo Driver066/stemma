@@ -1,6 +1,6 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { applyTaskAction, asTaskAction, normalizeTaskState } from '../shared/tasks'
+import { applyTaskAction, asTaskAction, moveTaskSources, normalizeTaskState, visibleTask } from '../shared/tasks'
 import type { TaskState } from '../shared/tasks'
 
 /**
@@ -39,9 +39,41 @@ export class TaskService {
     return this.state
   }
 
+  /** A linked exercise is visible only in the sandbox that created it. */
+  forWindow(root?: string | null): TaskState {
+    const tasks = this.state.tasks.filter((task) => visibleTask(task, root))
+    return { ...this.state, tasks }
+  }
+
   /** Carries out an action sent from a page, and returns the list after it. */
-  act(raw: unknown): TaskState {
-    const next = applyTaskAction(this.state, asTaskAction(raw), this.now())
+  act(raw: unknown, root?: string | null, sandbox = false): TaskState {
+    const action = asTaskAction(raw)
+    if ((action.type === 'add' || action.type === 'source') && action.source && action.source.root !== root) {
+      throw new TypeError('The source belongs to another workspace')
+    }
+    if (sandbox && action.type === 'source' && action.source) return this.state
+    return this.update(applyTaskAction(this.state, action, this.now(), sandbox ? root : null))
+  }
+
+  moveSources(root: string, from: string, to: string): void {
+    this.update(moveTaskSources(this.state, root, from, to))
+  }
+
+  leaveSandbox(root: string): void {
+    const tasks = this.state.tasks.filter((task) => !task.practice || task.source?.root !== root)
+    if (tasks.length !== this.state.tasks.length) this.update({ ...this.state, tasks })
+  }
+
+  keepPractice(root: string): void {
+    let next = this.state
+    for (const task of this.state.tasks) {
+      if (!task.practice || task.source?.root !== root) continue
+      next = applyTaskAction(next, { type: 'source', id: task.id, source: null }, this.now(), root)
+    }
+    this.update(next)
+  }
+
+  private update(next: TaskState): TaskState {
     if (next !== this.state) {
       this.state = next
       this.changed(next)
@@ -56,7 +88,7 @@ export class TaskService {
   }
 
   private store(): void {
-    const text = JSON.stringify(this.state)
+    const text = JSON.stringify(this.forWindow(null))
     const file = this.file
     this.writing = this.writing
       .then(async () => {

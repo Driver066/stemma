@@ -11,6 +11,7 @@ import { t } from '../i18n'
 
 export interface PdfReveal extends PdfPlace {
   pdf: string
+  onMissing?: () => void
 }
 
 /** Places to show in a PDF tab, for the tab that shows that PDF. */
@@ -18,6 +19,10 @@ export const pdfReveals = createChannel<PdfReveal>()
 
 /** A place waiting for its PDF to open, by the PDF's path. */
 const waiting = new Map<string, PdfReveal>()
+
+export function clearPdfReveals(): void {
+  waiting.clear()
+}
 
 /** Takes the place that waits for this PDF, if any: called by a PDF tab once it has loaded. */
 export function takeWaitingReveal(pdf: string): PdfReveal | null {
@@ -40,8 +45,8 @@ export async function showInPdf(file: string, line: number): Promise<void> {
 }
 
 /** Opens a PDF at the top of page `page`, as a link `[[file.pdf#page=3]]` asks; `open` opens its tab. */
-export function showPdfPage(pdf: string, page: number, open: (pdf: string) => void = openPath): void {
-  const reveal: PdfReveal = { pdf, page, rects: [] }
+export function showPdfPage(pdf: string, page: number, open: (pdf: string) => void = openPath, onMissing?: () => void): void {
+  const reveal: PdfReveal = { pdf, page, rects: [], onMissing }
   waiting.set(pdf, reveal)
   open(pdf)
   pdfReveals.publish(reveal)

@@ -87,6 +87,8 @@ export interface OpenDocument {
 
 /** A place in a document: a line, and optionally a stretch of text on it. */
 export interface RevealTarget {
+  /** A saved task link can follow an unchanged line when edits above it shift its position. */
+  taskAnchor?: string
   /** Line number, counted from 1. */
   line: number
   /** Where the selection starts in the line, counted from 0, and its length. */
@@ -145,6 +147,13 @@ const listeners = new Set<() => void>()
 const pendingReveals = new Map<string, RevealTarget>()
 /** Places to show in the editors of tabs that are still being opened, by tab. */
 const pendingPanelReveals = new Map<string, RevealTarget>()
+
+/** Paths and tab IDs can recur in another workspace. */
+export function clearPendingReveals(): void {
+  pendingReveals.clear()
+  pendingPanelReveals.clear()
+}
+
 /** When each editor last had the focus, to tell which view of a file the user works in. */
 const focused = new Map<OpenDocument, number>()
 let focusClock = 0

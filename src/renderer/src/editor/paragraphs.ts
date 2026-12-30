@@ -1,4 +1,5 @@
 import { ensureSyntaxTree, language } from '@codemirror/language'
+import { fingerprint } from '../../../shared/textAnchor'
 import type { EditorState } from '@codemirror/state'
 import { pairCenterTags, readCenterTag } from '../../../shared/centered'
 import { paragraphPreview } from './paragraphPreview'
@@ -11,13 +12,6 @@ export interface Paragraph extends ParagraphPreview {
   text: string
   nodeName: string
   key: string
-}
-
-// Keep a short local anchor for a custom summary, never a second copy of the note.
-function fingerprint(text: string): string {
-  let n = 0
-  for (let i = 0; i < text.length; i++) n = (Math.imul(n, 31) + text.charCodeAt(i)) | 0
-  return text.length + '.' + n
 }
 
 export function paragraphsOf(state: EditorState): Paragraph[] {

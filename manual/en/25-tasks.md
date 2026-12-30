@@ -7,7 +7,7 @@ The To-Do tab of the right sidebar is a small to-do list, so that homework, read
 - View > To-Do, or the tab with a list and ticks, after the timer. Like any tab, it can be dragged to the left sidebar or hidden: see [arranging the sidebar tabs](01-getting-started.md#arranging-the-sidebar-tabs).
 - The number on the tab is how many tasks are due today or late.
 - Click the **Due** count beside the panel title to see just those tasks. Overdue tasks come first, oldest due date first, then today’s. Each task shows its group. You can tick it off or change its date here. Click **Due** again to restore the group order and folds and to drag tasks.
-- The list is Stemma's, not a folder's: every window and every folder shows the same one, and it is kept after a quit.
+- Your personal tasks appear in every window and folder and are kept after a quit. Temporary tasks linked to practice files appear only in their sandbox.
 
 ## Adding tasks
 
@@ -21,6 +21,16 @@ Click **ⓘ** beside To-Do for the group and date notation and your current quic
   A word that names no group or day, such as an email address, stays in the text.
 - While a `#word` is typed, the groups it may name show in a list under the field: ↑ and ↓ choose, Return or Tab (or a click) puts the group in, written without its spaces, and Esc puts the list away. A group's whole name typed already needs no pick: Return adds the task. The full-width ＃ and ＠ of a Chinese input method work as # and @.
 - The + by a group's name adds a task to that group; after Return the field stays open for the next one, and Esc closes it.
+
+## Returning to a passage or page
+
+1. Place the cursor on a question in a note or text file, select a passage or turn to a PDF page. For a CSV or TSV table or an HTML preview, switch to **Source** first. Following the link later opens the source view automatically.
+2. Choose **File > Add Task at Current Location…** or click **Link to current location** beside the top field in To-Do. Check the file and line or page shown below the field. Write the task and press Return. Click the × to remove the link before adding the task. Quick capture still works without a link.
+3. Click the location under the task, or Tab to it and press Return. Stemma brings the original folder's window forward or reopens it from recent folders. If it is no longer in that list, open the folder first. Opening a link leaves the task and its checkbox alone.
+
+A selection spanning several lines links to its first line. Stemma can follow a unique unchanged line after insertions above it, and tracks files moved or renamed inside Stemma. Check the location if the text changed, several lines match, a file moved outside Stemma or a PDF lost a page. Open the correct location and right-click the task to choose **Change Link to Current Location**. **Remove Link** keeps just the task.
+
+Linked tasks created in the sandbox are marked as temporary. Click **Leave** to keep the tasks without their links or discard them. You can also right-click an individual task to keep it. Resetting the sandbox, closing the window or switching folders clears any remaining temporary tasks.
 
 ## Working through them
 
