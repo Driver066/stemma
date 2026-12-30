@@ -3,12 +3,12 @@ import { EditorState } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { showPanel } from '@codemirror/view'
 import type { EditorView } from '@codemirror/view'
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
 import type { ValueScope } from '../../../shared/check/scope'
 import { labelsIn, planEquations } from '../../../shared/equations'
 import type { NotebookCell } from '../../../shared/notebook'
 import { displayFormulas, equationField, notebookEquations } from '../editor/equationNumbers'
-import { languageSupport } from '../editor/languages'
+import { markdownSupport } from '../editor/languages'
 import { macrosChanged } from '../editor/noteMath'
 import { plotBlocks } from '../editor/plotPreview'
 import { t } from '../i18n'
@@ -44,13 +44,13 @@ function readCell(cell: NotebookCell, language: Extension, scope: ValueScope): C
 
 /** Parse cells separately so an unfinished fence never swallows the next
  * cell. Only display equations share a scope, never plot inputs or code. */
-function notebookMath(cells: readonly NotebookCell[], language: Extension | null, scope: ValueScope) {
+function notebookMath(cells: readonly NotebookCell[], language: Extension, scope: ValueScope) {
   const positions = new Map<string, { from: number; to: number; plots: CellMath['plots']; repeated: Set<string> }>()
   const targets = new Map<string, { id: string; line: number }>()
   const formulas: CellMath['formulas'] = []
   const groups: [string, string[]][] = []
   for (const cell of cells) {
-    if (cell.cell_type !== 'markdown' || !language) continue
+    if (cell.cell_type !== 'markdown') continue
     const math = readCell(cell, language, scope)
     const from = formulas.length
     const repeated = new Set<string>()
@@ -73,11 +73,10 @@ type Reveal = (id: string, line: number) => void
 
 export function useNotebookScience(cells: readonly NotebookCell[], views: ReadonlyMap<string, EditorView>, reveal: Reveal) {
   const { valueScope, equationNumbers, mathMacros } = useSettings()
-  const [language, setLanguage] = useState<Extension | null>(null)
+  const language = markdownSupport()
   const [revision, refresh] = useReducer((n: number) => n + 1, 0)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => {
-    void languageSupport('markdown').then((loaded) => setLanguage(loaded))
     return () => clearTimeout(timer.current)
   }, [])
   const math = useMemo(() => notebookMath(cells, language, valueScope), [cells, language, valueScope, revision])
@@ -158,5 +157,5 @@ export function useNotebookScience(cells: readonly NotebookCell[], views: Readon
       if (view.state.facet(notebookEquations)) view.dispatch({ effects: macrosChanged.of(null) })
     }
   }, [plan, views])
-  return { context, editor, changed, follow }
+  return { context, editor, changed, follow, positions: math.positions }
 }

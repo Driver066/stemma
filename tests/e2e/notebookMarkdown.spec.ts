@@ -109,6 +109,8 @@ test('clicking a rendered table goes to its source cell and Shift+Enter keeps it
   await open('Data\n\n| Speed | Energy |\n| --- | --- |\n| 2 | 4 |\n| 4 | 16 |')
   await first().locator('td').last().click()
   await expect(first().locator('.cm-table-cell-active .cm-content')).toBeFocused()
+  // A pointer press now places a caret. Explicitly select the value to replace.
+  await page.keyboard.press(`${modifier}+a`)
   await page.keyboard.insertText('17')
   await page.keyboard.press('Shift+Enter')
   await expect(first().locator('td').last()).toHaveText('17')

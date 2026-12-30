@@ -19,10 +19,10 @@ In Live Preview, open [[sample.ipynb]]. Click the Input heading, then Math outpu
 > Press Esc to leave editing, then Enter to return. Press Cmd/Ctrl+Z to restore the 0. Save with Cmd/Ctrl+S. Is “Lab results” still bold?
 
 > [!exercise] Complete the table and check the distance %%file sample.ipynb re /\|\s*2\s*\|\s*19\.6\s*\|/%% %%file sample.ipynb has - [x] Checked the distance%% %%optional%%
-> Under Free fall, calculate the distance after 2 seconds. Click the question mark in the table and enter the number. Press Esc to leave the table. Expand “Check your answer” to see the value and the diagram. Tick the task and save.
+> Under Free fall, calculate the distance after 2 seconds. Click the question mark in the table, delete it and type the number. Press Esc to leave the table. Expand “Check your answer” to see the value and the diagram. Click the next cell and look back. Is the answer still open? Tick the task and save.
 
 > [!exercise] Compare equations and a plot across cells %%key find in sample.ipynb%% %%file sample.ipynb has Take $g = 9.8$%% %%file sample.ipynb has $g = 1.6$%% %%optional%%
-> Click the equation number in the next cell. Which equation does it refer to? Click the text above the curve and press Cmd/Ctrl+F to find `9.8`. Change **Current cell** to **Entire notebook**. How many more matches appear?
+> Click the equation number in the next cell. Which equation does it refer to? Click the curve to inspect a point. Click the text above the curve and press Cmd/Ctrl+F to find `9.8`. Change **Current cell** to **Entire notebook**. How many more matches appear?
 > Go back to the match above the curve and press Esc. Change `g = 9.8` to `g = 1.6` only in the plot cell and save. Is the curve steeper or flatter? Has the value in the previous cell changed?
 
 > [!exercise] Save a screenshot %%file sample.ipynb has "attachments"%% %%file sample.ipynb has attachment:%% %%optional%%
@@ -39,7 +39,7 @@ In Live Preview, open [[sample.ipynb]]. Click the Input heading, then Math outpu
 > > Click the cell containing `int *p = NULL;` and press Cmd/Ctrl+F. Find `printf` in **Current cell**, then switch to **Entire notebook**. Use Enter and Shift+Enter to compare the two calls.
 
 > [!exercise] Copy an example into a code cell %%file energy.ipynb has ```python%% %%file energy.ipynb re /"cell_type":\s*"code"(?:(?!"cell_type").)*?"source":\s*\[\s*"print\(0\.5 \* 2 \* 3\*\*2\)/s%% %%optional%%
-> Open [[energy.ipynb]]. Click the first paragraph, then the `print` line in the same cell. Which menu appears beside **Jupyter** and **Markdown**?
+> Open [[energy.ipynb]]. Click directly on `print` in the first cell’s code example. Which menu appears beside **Jupyter** and **Markdown**?
 > Right-click that line, choose **Copy to New Code Cell Below** and save with Cmd/Ctrl+S. Click the copy. Which two menus remain? The new cell should have no output.
 > > [!tip]- Does rendering an example run it?
 > > Press Cmd/Ctrl+Enter in the first cell. Look for any output after rendering. Click the last code cell, choose **Python > Toggle Comment**, then use the right-click menu to undo the comment. Right-click the gutter to see the cell operations.

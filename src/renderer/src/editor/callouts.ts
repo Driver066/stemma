@@ -244,6 +244,14 @@ function isFolded(state: EditorState, from: number): boolean {
   return state.field(foldField, false)?.folded.includes(from) ?? false
 }
 
+// A notebook transfers only the visible state across editor lifetimes.
+export function calloutPositions(state: EditorState): { line: number; from: number; open: boolean }[] {
+  const folds = state.field(foldField, false)
+  return folds?.known.map((from) => ({
+    from, line: state.doc.lineAt(from).number, open: !folds.folded.includes(from)
+  })) ?? []
+}
+
 /** The arrow after the title of a callout that can be folded. */
 class FoldWidget extends WidgetType {
   constructor(

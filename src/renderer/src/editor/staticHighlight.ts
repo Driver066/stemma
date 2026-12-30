@@ -1,3 +1,4 @@
+import type { Parser } from '@lezer/common'
 import { highlightTree, tagHighlighter, tags as t } from '@lezer/highlight'
 import { parser as javaParser } from '@lezer/java'
 import { parser as cppParser } from '@lezer/cpp'
@@ -39,7 +40,7 @@ export function highlightCpp(code: string): string {
   return highlighted(code, cppParser)
 }
 
-function highlighted(code: string, parser: typeof pythonParser): string {
+export function highlighted(code: string, parser: Parser): string {
   const tree = parser.parse(code)
   const escapes = parser === pythonParser ? pythonEscapes(tree) : null
   let html = ''

@@ -1,6 +1,15 @@
 import { LanguageDescription, LanguageSupport, StreamLanguage } from '@codemirror/language'
 import type { StreamParser } from '@codemirror/language'
 import type { Extension } from '@codemirror/state'
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { mathSyntax } from './mathSyntax'
+import { quotedCode } from './quotedCode'
+import { wikiLinkSyntax } from './wikiLinkSyntax'
+import { cjkEmphasis } from './cjkEmphasis'
+import { frontMatter } from './frontMatter'
+import { mathTables } from './mathTables'
+import { obsidianSyntax } from './obsidianSyntax'
+import { latexBrackets, mathBrackets } from './mathBrackets'
 import { latexLanguage } from './latexSyntax'
 
 export type FileKind = 'markdown' | 'latex' | 'python' | 'cpp' | 'java' | 'text'
@@ -135,37 +144,31 @@ export function codeLanguage(info: string): LanguageDescription | null {
  */
 export const notObsidian = { remove: ['Emoji', 'Subscript', 'Superscript'] }
 
+// A notebook cell needs the same grammar as a note before its first layout.
+let support: Extension | undefined
+export function markdownSupport(): Extension {
+  return support ??= [
+    // A `'` in math is a prime and gets no closing `'`.
+    mathBrackets,
+    // Ahead of Markdown's own Enter, which leaves the quote in a code block.
+    quotedCode,
+    markdown({
+      base: markdownLanguage,
+      codeLanguages: codeLanguage,
+      // Typing `<` in a formula, as in `a<b`, should not offer HTML tags.
+      completeHTMLTags: false,
+      extensions: [frontMatter, mathSyntax, wikiLinkSyntax, notObsidian, cjkEmphasis, mathTables, obsidianSyntax]
+    })
+  ]
+}
+
 /** Loads the syntax support for a file kind on demand. Other files, such as YAML or JSON, by the name of their extension. */
 export async function languageSupport(kind: FileKind, path = ''): Promise<Extension> {
   switch (kind) {
-    case 'markdown': {
-      const { markdown, markdownLanguage } = await import('@codemirror/lang-markdown')
-      const { mathSyntax } = await import('./mathSyntax')
-      const { quotedCode } = await import('./quotedCode')
-      const { wikiLinkSyntax } = await import('./wikiLinkSyntax')
-      const { cjkEmphasis } = await import('./cjkEmphasis')
-      const { frontMatter } = await import('./frontMatter')
-      const { mathTables } = await import('./mathTables')
-      const { obsidianSyntax } = await import('./obsidianSyntax')
-      const { mathBrackets } = await import('./mathBrackets')
-      return [
-        // A `'` in math is a prime and gets no closing `'`.
-        mathBrackets,
-        // Ahead of Markdown's own Enter, which leaves the quote in a code block.
-        quotedCode,
-        markdown({
-          base: markdownLanguage,
-          codeLanguages: codeLanguage,
-          // Typing `<` in a formula, as in `a<b`, should not offer HTML tags.
-          completeHTMLTags: false,
-          extensions: [frontMatter, mathSyntax, wikiLinkSyntax, notObsidian, cjkEmphasis, mathTables, obsidianSyntax]
-        })
-      ]
-    }
-    case 'latex': {
-      const { latexBrackets } = await import('./mathBrackets')
+    case 'markdown':
+      return markdownSupport()
+    case 'latex':
       return [latexLanguage, latexBrackets]
-    }
     case 'java':
       return (await import('@codemirror/lang-java')).java()
     case 'python':

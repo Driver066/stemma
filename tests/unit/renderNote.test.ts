@@ -54,6 +54,16 @@ describe('rendering a note for print', () => {
     expect(render(source)).not.toContain('data-adjacent')
   })
 
+  it('keeps block boundaries and original line numbers only in live notebook cells', () => {
+    const source = '---\ntitle: Lab\n---\nStart\n\n~~~python\nx = 1\n~~~\n$$x$$\n\n| A |\n| --- |\n| B |'
+    const cell = renderNote(source, { ...context, interactiveCell: true, liveCell: true })
+    expect(cell).toContain('class="nb-fence" data-source-line="6" data-source-end="8"')
+    expect(cell).toContain('class="math-block" data-source-line="9" data-adjacent=""')
+    expect(cell).toContain('class="nb-table" data-source-line="11"')
+    expect(renderNote(source, { ...context, interactiveCell: true })).not.toMatch(/nb-fence|nb-table/)
+    expect(render(source)).not.toContain('data-source-line')
+  })
+
   it('shows wiki links as text and embedded pictures as pictures', () => {
     const html = render('See [[Newton#Laws|the laws]] and [[Newton#Laws]].\n\n![[graph.png|120]] ![graph|60](../attachments/graph.png)')
     expect(html).toContain('<span class="internal-link">the laws</span>')

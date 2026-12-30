@@ -26,10 +26,14 @@ You can write, typeset math and plot a curve without starting a kernel. Click a 
 - Right-click and choose **Editing Mode for This Cell** to change just this cell until you leave it.
 - Select text and press Cmd/Ctrl+B for bold or Cmd/Ctrl+I for italics. You can also use the Markdown menu, format bar or right-click menu.
 - Type `[[` to choose a workspace file. Both wiki links and relative links open files. Pasting a screenshot inserts an `attachment:` link and saves the image inside the cell. Splitting the cell keeps the picture with its reference. Merging cells renames different pictures that share a name. When you switch to a code cell, Stemma keeps the pictures in cell metadata until you switch back to Markdown.
-- In Live Preview, click a number in a table to edit it. Tab moves to the next column and Esc leaves the table. Ticking a task box changes the text. Click a foldable callout’s heading to see the answer. Expanding it only changes the current view.
-- While editing, click an inline formula to change its source and see a live preview above it. To insert a formula from the library, put the cursor in a Markdown cell first, then click the formula’s insert button.
+- In Live Preview, clicking a number in a table places the cursor where you click. Select the whole number to replace it. Tab moves to the next column and Esc leaves the table. A wide table keeps its horizontal position when you switch cells.
+- Ticking a task box changes the text. Click a foldable callout’s heading to open or close the answer. While editing, use the arrow beside the heading. The callout keeps its state when you switch cells. Reopening the notebook restores the default in the file.
+- Click a line of a quote or a code example to edit that line. Live Preview shows code fences and syntax colors. Reading View hides the fences. Click inside a Python example to see the Jupyter, Markdown and Python menus together. Right-click a code line, formula or table for actions that apply there.
+- Click a formula to edit its source. An inline formula previews above the line. A display equation previews below its source. To insert a formula from the library, put the cursor in a Markdown cell first, then click the formula’s insert button.
 
 Labeled display equations are numbered in the order of the Markdown cells. Try writing `d = gt^2/2 \label{eq:fall}` in display math in one cell and `\eqref{eq:fall}` in the next. Moving cells updates the numbers. If a label is used twice, the later cell shows a warning and references point to the first definition. Code cells and outputs do not count.
+
+Click a plot to inspect a point or drag to pan. Click **Edit** on the plot to open its source.
 
 Put known values above the `plot` block in the same cell. For example, write `$g = 9.8$`, then put `y = g x^2 / 2` in the block. The plot reads values from earlier in that cell. If a value is missing, the warning gives its name and line number. Try the Free fall example in the sandbox’s **09 Notebooks** folder to see cross-cell references, a curve and a diagram with an arrow.
 

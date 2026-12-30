@@ -24,8 +24,7 @@ async function open(source: string): Promise<void> {
 async function editLast(): Promise<void> {
   await cell().locator('.nb-markdown p').last().dblclick()
   await expect(content()).toBeFocused()
-  // Focus is synchronous. The note language, line wrapping and completion
-  // sources are installed together by the subsequent Markdown configuration.
+  // The first editable frame already has the Markdown configuration.
   await expect(content()).toHaveClass(/\bcm-lineWrapping\b/)
   await page.keyboard.press('End')
 }
@@ -166,4 +165,90 @@ test('tasks and table cells are interactive and table run keys still act on the 
   await expect(page.locator('.nb-cell')).toHaveCount(4)
   await expect(page.locator('.nb-cell').nth(1).locator('.cm-content')).toBeFocused()
   await expect(page.locator('.notebook-panel')).toHaveAttribute('data-kernel', 'off')
+})
+
+test('the first press edits the displayed number, formula, quote and code line in place', async () => {
+  test.setTimeout(60_000)
+  await open([
+    'Start', '', '| time | distance |', '| --- | --- |', '| 2 | 19.6 |', '',
+    'Values $x$ and $x$.', '', '$$', 'x^2', '$$', '',
+    '> same word', '> same word', '', '```python', 't = 2', 'distance = t', '```', '', 'End'
+  ].join('\n'))
+  const body = cell().locator('.nb-markdown')
+  const insert = async (selector: string, match: string, offset: number, expected: string) => {
+    const element = body.locator(selector).last()
+    await element.scrollIntoViewIfNeeded()
+    if (match) {
+      const point = await element.evaluate((el, { match, offset }) => {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+        let result
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const found = node.textContent?.lastIndexOf(match) ?? -1
+          if (found < 0) continue
+          const range = document.createRange()
+          range.setStart(node, found + offset)
+          range.collapse(true)
+          const rect = range.getBoundingClientRect()
+          result = { x: rect.x, y: rect.y + rect.height / 2 }
+        }
+        if (!result) throw new Error('Missing text in the preview')
+        return result
+      }, { match, offset })
+      await page.mouse.click(point.x, point.y)
+    } else await element.click()
+    await page.keyboard.insertText('Q')
+    await expect.poll(saved).toContain(expected)
+    await page.keyboard.press(`${modifier}+z`)
+    await expect.poll(saved).not.toContain('Q')
+    await cell('next').locator('.nb-gutter').click()
+    await expect(body).toBeVisible()
+  }
+  await insert('td', '19.6', 2, '19Q.6')
+  await insert('[data-cell-latex="x"]', '', 0, 'Values $x$ and $Qx$.')
+  await insert('.math-block', '', 0, '$$Q\nx^2')
+  await insert('blockquote', 'same word', 4, '> same word\n> sameQ word')
+  await insert('pre code', 'distance', 4, 'distQance = t')
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-kernel', 'off')
+})
+
+test('switching cells preserves the layout of untouched blocks and the fold a reader opened', async () => {
+  await open([
+    'Start', '', '| a | b |', '| --- | --- |', '| 2 | 19.6 |', '',
+    '> same', '> same', '', '```python', 'print(4)', '```', '',
+    '$$', 'x^2', '$$', '', '- [ ] Check', '',
+    '> [!note]- Answer', '> Keep open', '', 'End'
+  ].join('\n'))
+  const body = cell().locator('.nb-markdown')
+  await body.locator('summary').click()
+  await expect(body.getByText('Keep open')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  const height = () => cell().locator('.nb-body').evaluate((el) => el.getBoundingClientRect().height)
+  const before = await height()
+  await body.getByText('End', { exact: true }).click()
+  await expect(content()).toBeFocused()
+  await expect(content().getByText('Keep open', { exact: false }).last()).toBeVisible()
+  expect(Math.abs(await height() - before)).toBeLessThanOrEqual(2)
+  await cell('next').locator('.nb-gutter').click()
+  await expect(body.getByText('Keep open')).toBeVisible()
+  expect(Math.abs(await height() - before)).toBeLessThanOrEqual(2)
+  await body.getByText('End', { exact: true }).click()
+  await content().locator('.cm-callout-fold').click()
+  await cell('next').locator('.nb-gutter').click()
+  await expect(body.locator('details')).not.toHaveAttribute('open')
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-save-state', 'saved')
+})
+
+test('a wide table keeps its horizontal position across live preview switches', async () => {
+  const wide = Array.from({ length: 32 }, (_, i) => 'column' + i)
+  const row = (items: string[]) => '| ' + items.join(' | ') + ' |'
+  await open([row(wide), row(wide.map(() => '---')), row(wide), '', 'End'].join('\n'))
+  const table = cell().locator('.nb-table')
+  const scroll = await table.evaluate((el) => el.scrollLeft = 200)
+  expect(scroll).toBe(200)
+  await cell().getByText('End', { exact: true }).click()
+  const grid = content().locator('.cm-table-preview')
+  await expect(grid).toHaveJSProperty('scrollLeft', 200)
+  await grid.evaluate((el) => { el.scrollLeft = 120 })
+  await page.keyboard.press('Escape')
+  await expect(table).toHaveJSProperty('scrollLeft', 120)
 })

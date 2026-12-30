@@ -47,6 +47,8 @@ export interface RenderContext {
   previewLinks?: boolean
   /** Source positions and controls belong only to user-authored Markdown cells. */
   interactiveCell?: boolean
+  /** Match the editing layout only in the live, user-authored cell. */
+  liveCell?: boolean
   /** The picture of an `attachment:` address, for a notebook's Markdown cell. */
   attachment?(name: string): string | null
   /**
@@ -162,6 +164,7 @@ function callouts(context: RenderContext) {
       if (newline === -1) {
         tokens.splice(index + 1, 3, heading)
       } else {
+        if (context.liveCell && paragraph.map) paragraph.map = [paragraph.map[0] + 1, paragraph.map[1]]
         inline.content = inline.content.slice(newline + 1)
         inline.children = []
         state.md.inline.parse(inline.content, state.md, state.env, inline.children)
@@ -273,6 +276,17 @@ export function renderNote(text: string, context: RenderContext): string {
     if (isSmilesFence(info)) return smilesFigure(content)
     return chemFigure(info, content, translate) ?? labFigure(tokens[index], translate) ?? defaultFence(tokens, index, options, env, self)
   }
+  if (context.liveCell) {
+    const fence = md.renderer.rules.fence
+    md.renderer.rules.fence = (tokens, index, options, env, self) => {
+      const token = tokens[index]
+      const body = fence(tokens, index, options, env, self)
+      return `<div class="nb-fence"${self.renderAttrs(token)}>${body}</div>\n`
+    }
+    md.renderer.rules.table_open = (tokens, index, _options, _env, self) =>
+      `<div class="nb-table"${self.renderAttrs(tokens[index])}><table>\n`
+    md.renderer.rules.table_close = () => '</table>\n</div>\n'
+  }
   // Display math is numbered in the order the note has it, as the editor
   // numbers it (equations.ts). The note is parsed below, once links are
   // checked as they should be; until then formulas are only gathered.
@@ -299,7 +313,8 @@ export function renderNote(text: string, context: RenderContext): string {
   }
   md.renderer.rules.math_inline = (tokens, index) => formula(tokens[index].content, false)
   md.renderer.rules.math_display = (tokens, index) => formula(tokens[index].content, true)
-  md.renderer.rules.math_block = (tokens, index) => `<div class="math-block">${formula(tokens[index].content, true)}</div>\n`
+  md.renderer.rules.math_block = (tokens, index, _options, _env, self) =>
+    `<div class="math-block"${self.renderAttrs(tokens[index])}>${formula(tokens[index].content, true)}</div>\n`
   md.renderer.rules.eq_ref = (tokens, index) => {
     const { kind, name } = tokens[index].meta as { kind: string; name: string }
     const shownText = referenceText(kind, name, labels())
@@ -400,15 +415,28 @@ export function renderNote(text: string, context: RenderContext): string {
     tokens = md.parse(source, env)
   }
   if (sourceLines) {
+    const lines = context.liveCell ? source.split('\n') : []
     let previousEnd = -1
     for (const token of tokens) {
-      if (token.nesting !== 1 || !token.map) continue
+      const leaf = context.liveCell && (token.type === 'math_block' || token.type === 'fence')
+      if ((!leaf && token.nesting !== 1) || !token.map) continue
       const [start, end] = token.map
       token.attrSet('data-source-line', String(sourceLines[start]))
+      if (context.liveCell && token.type === 'fence') {
+        token.attrSet('data-source-end', String(sourceLines[end - 1]))
+        token.attrSet('data-info', token.info.trim())
+      }
       // Preserve the absence of a blank line between consecutive notebook blocks.
       if (token.level === 0) {
         if (start === previousEnd) token.attrSet('data-adjacent', '')
+        if (context.liveCell) {
+          // Preserve extra blank lines without changing the exported document.
+          const gap = start - Math.max(0, previousEnd)
+          if (gap > 1 || (previousEnd < 0 && gap > 0)) token.attrJoin('style', `;--nb-blank-lines:${gap}`)
+        }
         previousEnd = end
+        // Markdown-it includes the trailing blank line in a list's map.
+        while (previousEnd > start && lines[previousEnd - 1]?.trim() === '') previousEnd--
       }
     }
   }

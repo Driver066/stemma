@@ -16,6 +16,7 @@ import { readingMode } from '../editor/reading'
 import { editingStyle, isReadingMode, type EditingMode, type EditingStyle, type FocusUnit } from '../../../shared/settings'
 import { editorBaseExtensions, notebookMarkdownExtensions } from '../components/EditorPanel'
 import { cellFocus } from '../editor/focus'
+import type { MarkdownLayout } from './markdownLayout'
 import { menuChanged } from '../editor/codeTarget'
 import { rightClickPlacesCursor } from '../editor/contextMenu'
 import { completion } from '../editor/completion'
@@ -23,7 +24,7 @@ import { shownCompletion } from '../editor/completionRanking'
 import { notebookCodeIntelligence } from '../editor/codeIntelligence'
 import type { NotebookCode } from '../editor/embeddedCode'
 import { notePath } from '../editor/notePath'
-import { languageSupport } from '../editor/languages'
+import { languageSupport, markdownSupport } from '../editor/languages'
 import { dismissMathHint } from '../editor/mathHint'
 import { cellStyle } from '../editor/modes'
 import { mathSnippets } from '../editor/snippets'
@@ -60,6 +61,7 @@ interface Props {
   markdownExtensions?: Extension
   /** Kept across viewing the rendered cell, never written into the notebook. */
   markdownState?: EditorState
+  layout?: MarkdownLayout
   onSaveState?(state: EditorState): void
   /** A press on rendered text takes precedence over the last selection. */
   pendingSelection?: number | { anchor: number; head?: number }
@@ -105,7 +107,6 @@ async function kindExtensions(type: CellType, language: RunLanguage, code: () =>
       editorTheme(false)
     ]
   }
-  if (type === 'markdown') return notebookMarkdownExtensions(await languageSupport('markdown'), mode)
   return [EditorView.lineWrapping, editorTheme(true)]
 }
 
@@ -115,7 +116,7 @@ async function kindExtensions(type: CellType, language: RunLanguage, code: () =>
  */
 export function CellEditor({
   type, mode = 'live', language = 'python', kernelName, initial, placeholderText, onChange, onFocus, keys, onView, autoFocus,
-  focusUnit, code, onCursor, path, markdownExtensions, markdownState, onSaveState, pendingSelection
+  focusUnit, code, onCursor, path, layout, markdownExtensions, markdownState, onSaveState, pendingSelection
 }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
@@ -123,7 +124,6 @@ export function CellEditor({
   const kind = useRef(new Compartment()).current
   const focus = useRef(new Compartment()).current
   const markdown = useRef(new Compartment()).current
-  const initialPress = useRef(pendingSelection)
   // The latest handlers, for the editor made once.
   const handlers = useRef({ type, onChange, onFocus, keys, code, onCursor, onSaveState })
   handlers.current = { type, onChange, onFocus, keys, code, onCursor, onSaveState }
@@ -142,11 +142,16 @@ export function CellEditor({
   const cellConfig = useMemo(() => type === 'markdown'
     ? [notePath.of(() => path ?? ''), cellStyle.of({ style, setStyle: setOverride }), markdownExtensions ?? []]
     : [], [type, path, style, markdownExtensions])
+  // Install the parser and decorations together. Otherwise a newly mounted
+  // cell briefly lays out raw text and moves every cell below it.
+  const markdownKind = useMemo(() => type === 'markdown'
+    ? notebookMarkdownExtensions(markdownSupport(), presentation) : [],
+    [type, presentation, codeCompletion, languageServices, snippetsOn, checkSteps, checkUnits, checkChemistry, valueScope])
   const focusLine = focusUnit === 'line'
   const centered = focusUnit !== undefined && typewriterScroll
   const focusExtensions = useMemo(() => cellFocus(focusLine, centered), [focusLine, centered])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const move = (view: EditorView, direction: -1 | 1): boolean => {
       const { main } = view.state.selection
       if (!main.empty) return false
@@ -200,7 +205,7 @@ export function CellEditor({
         { key: 'Mod-z', run: () => handlers.current.keys.undoInsert?.() ?? false },
         { key: 'Mod-Shift-z', run: () => handlers.current.keys.redoInsert?.() ?? false }
       ]),
-      kind.of([]),
+      kind.of(markdownKind),
       focus.of(focusExtensions),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) handlers.current.onChange(update.state.doc.toString(), update)
@@ -222,13 +227,26 @@ export function CellEditor({
       const clamp = (at: number): number => Math.max(0, Math.min(state.doc.length, at))
       state = state.update({ selection: { anchor: clamp(anchor), head: clamp(head) } }).state
     }
+    if (layout) state = layout.restore(state)
     const view = new EditorView({ parent: host.current!, state })
     viewRef.current = view
     onView(view)
     // Switching from reading to source can mount a cell underneath an active find bar.
     const findBar = host.current?.closest('.notebook-panel')?.querySelector('.nb-find')
-    if (autoFocus && !findBar?.contains(document.activeElement)) view.focus()
+    if (autoFocus && !findBar?.contains(document.activeElement)) {
+      view.focus()
+      if (type === 'markdown' && pendingSelection !== undefined && view.state.field(cellTable, false) !== undefined) {
+        const { head } = view.state.selection.main
+        const table = tableAt(view.state, head)
+        const place = table && cellAt(view.state.doc, table, head)
+        if (table && place && head >= place.from && head <= place.to) {
+          startCell(view, table, place.row, place.column, head - place.from)
+        }
+      }
+    }
+    layout?.tables(view, false)
     return () => {
+      layout?.save(view)
       if (handlers.current.type === 'markdown') handlers.current.onSaveState?.(view.state)
       onView(null)
       viewRef.current = null
@@ -241,31 +259,26 @@ export function CellEditor({
     const view = viewRef.current
     if (!view) return
     if (base.get(view.state) !== baseConfig) view.dispatch({ effects: base.reconfigure(baseConfig) })
+    if (type === 'markdown' && kind.get(view.state) !== markdownKind) {
+      view.dispatch({ effects: kind.reconfigure(markdownKind) })
+      refreshCells(view)
+      if (view.hasFocus) menuChanged()
+    }
     if (markdown.get(view.state) !== cellConfig) {
       view.dispatch({ effects: markdown.reconfigure(cellConfig) })
       menuChanged()
     }
-  }, [baseConfig, cellConfig, base, markdown])
+  }, [baseConfig, cellConfig, base, markdown, type, kind, markdownKind])
 
   // The language and the keys follow the kind of cell and the settings.
   useEffect(() => {
+    if (type === 'markdown') return
     let current = true
     void kindExtensions(type, language, () => handlers.current.code?.() ?? null, presentation).then((extensions) => {
       const view = viewRef.current
       if (!current || !view) return
       view.dispatch({ effects: kind.reconfigure(extensions) })
       if (view.hasFocus) menuChanged()
-      if (type !== 'markdown') return
-      refreshCells(view)
-      // Open a pressed table cell as soon as the Markdown parser is ready, unless the user has moved on.
-      const press = initialPress.current
-      initialPress.current = undefined
-      const { head } = view.state.selection.main
-      const target = typeof press === 'number' ? press : press?.head ?? press?.anchor
-      if (target !== head || !view.hasFocus || view.state.field(cellTable, false) === undefined) return
-      const table = tableAt(view.state, head)
-      const place = table && cellAt(view.state.doc, table, head)
-      if (table && place && head >= place.from && head <= place.to) startCell(view, table, place.row, place.column, 'all')
     })
     return () => {
       current = false

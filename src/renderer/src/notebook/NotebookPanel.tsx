@@ -5,8 +5,9 @@ import { applyFormatById } from '../editor/formatting'
 import { EditorView } from '@codemirror/view'
 import { recordCommand, recordKey } from '../exercises/facts'
 import type { IDockviewPanelProps } from 'dockview-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { installGuide } from '../../../shared/environment'
 import type { ContextMenuItem } from '../../../shared/api'
 import type { KernelEvent, KernelInfo, KernelSpecInfo, KernelState } from '../../../shared/kernel'
@@ -46,6 +47,7 @@ import { PrintExpression } from './PrintExpression'
 import { bindNotebook } from './commands'
 import type { CellKeys } from './CellEditor'
 import { notebookAttachments } from './attachments'
+import { MarkdownLayout } from './markdownLayout'
 import { MarkdownHistory } from './markdownHistory'
 import { NotebookViewport } from './NotebookViewport'
 import { useNotebookScience } from './markdownScience'
@@ -199,6 +201,11 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     setEditing((current) => current === id ? current : null)
   }
   const markdownHistory = useMemo(() => new MarkdownHistory(), [generation])
+  const layouts = useMemo(() => new Map<string, MarkdownLayout>(), [generation])
+  useEffect(() => {
+    const active = new Set(cells.filter((cell) => cell.cell_type === 'markdown').map((cell) => cell.id))
+    for (const id of layouts.keys()) if (!active.has(id)) layouts.delete(id)
+  }, [cells, layouts])
   const markdownRevisions = useMemo(() => new Map<string, number>(), [generation])
   const pending = useRef<{ id: string; position: number } | null>(null)
   const editingRef = useRef(editing)
@@ -798,8 +805,9 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         if (tries > 0) requestAnimationFrame(() => focus(tries - 1))
         return
       }
-      // A new editor that took the keyboard itself may have keys typed into it already.
-      if (view.hasFocus) return
+      // A new editor or its nested table input may already own the keyboard.
+      // Refocusing the outer editor here loses the very next keystroke.
+      if (view.hasFocus || view.contentDOM.contains(document.activeElement)) return
       if (at !== 'keep') {
         const position = typeof at === 'number' ? at : at === 'start' ? 0 : view.state.doc.length
         view.dispatch({ selection: { anchor: position } })
@@ -1218,6 +1226,16 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     if (handled) event.preventDefault()
   }
 
+  // An expanded formula above the clicked cell can close during the
+  // handoff. Keep the cell under the pointer when the scroll range permits.
+  const pressAnchor = useRef<{ cell: HTMLElement; top: number } | null>(null)
+  useLayoutEffect(() => {
+    const anchor = pressAnchor.current
+    pressAnchor.current = null
+    if (!anchor || !container.current || !anchor.cell.isConnected) return
+    const change = anchor.cell.getBoundingClientRect().top - anchor.top
+    if (Math.abs(change) > 1) container.current.scrollTop += change
+  }, [editing])
   // A preview can shrink as soon as its first click opens the editor.
   // Don't let the second press of that same double-click act on the next
   // cell (or even its Run button) which may now be under the pointer.
@@ -1234,8 +1252,14 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const onClick = (event: MouseEvent<HTMLDivElement>): void => {
     // A previous Markdown editor can be much taller than its preview. Retire it
     // in the same click that reads the target and caret, never between down and up.
-    if (editing !== selected) setEditing(null)
     const target = event.target as Element
+    if (editing !== selected) {
+      const cell = target.closest<HTMLElement>('.nb-cell')
+      if (mode === 'live' && editing && cell && cell.dataset.cell !== editing) {
+        pressAnchor.current = { cell, top: cell.getBoundingClientRect().top }
+      }
+      setEditing(null)
+    }
     const body = target.closest('.nb-body > .nb-markdown')
     const link = target.closest<HTMLAnchorElement>('a[href]')
     if (link) {
@@ -1255,6 +1279,10 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     const id = body.closest<HTMLElement>('.nb-cell')?.dataset.cell
     const cell = cellsRef.current.find((item) => item.id === id)
     if (!cell || cell.cell_type !== 'markdown' || readOnly) return
+    if (target.closest('figure.plot')) {
+      if (target.closest('.cm-plot-edit')) focusCell(cell.id, true, sourcePosition(cell.source, event) ?? 'keep')
+      return
+    }
     if (target instanceof HTMLInputElement && target.dataset.taskLine) {
       const number = Number(target.dataset.taskLine)
       const source = markdownHistory.toggle(cell.id, cell.source, number, (change) => {
@@ -1489,6 +1517,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
               // In source and marker views every Markdown cell keeps its editor,
               // including after Escape or a run. Reading always uses the rendered body.
               const rendered = markdown && (mode === 'read' || (mode === 'live' && editing !== cell.id))
+              if (markdown && !layouts.has(cell.id)) layouts.set(cell.id, new MarkdownLayout())
               const revision = markdownRevisions.get(cell.id) ?? 0
               const dim = section ? index < section.first || index > section.last : focusedIndex >= 0 && index !== focusedIndex
               return (
@@ -1517,12 +1546,19 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                     event.preventDefault()
                     api.setActive()
                     selectCell(cell.id)
-                    const view = target.closest('.cm-editor') ? views.get(cell.id) : undefined
                     const preview = target.closest('.nb-markdown') ? target : undefined
                     const position = preview ? sourcePosition(item.cell.source, event) : undefined
+                    // Enter the target before building the menu so the same code,
+                    // math and table commands operate on the same cursor as a click.
+                    const activate = preview && !item.readOnly && position !== undefined &&
+                      target.closest('td, th, [data-cell-latex], .math-block, .nb-fence pre') &&
+                      !target.closest('a, button') && window.getSelection()?.isCollapsed !== false
+                    if (activate) flushSync(() => focusCell(cell.id, true, position))
+                    const view = activate || target.closest('.cm-editor') ? views.get(cell.id) : undefined
                     const pathAtOpen = currentPath()
                     showCellMenu({
-                      item, view, preview, count: cells.length, path: pathAtOpen,
+                      item: activate ? documentRef.current?.notebookMenu?.(cell.id) ?? item : item,
+                      view, preview: activate ? undefined : preview, count: cells.length, path: pathAtOpen,
                       valid: () => api.isActive && selectedRef.current === cell.id && currentPath() === pathAtOpen &&
                         readOnlyRef.current === item.readOnly && cellsRef.current[index] === item.cell &&
                         notebookMenuLanguage(notebookRef.current) === item.language,
@@ -1562,7 +1598,14 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                   </div>
                   <div className="nb-body">
                     {rendered ? (
-                      <MarkdownPreview cell={cellsRef.current[index]} readOnly={readOnly} path={path} context={science.context} />
+                      <MarkdownPreview
+                        plots={science.positions.get(cell.id)?.plots}
+                        layout={layouts.get(cell.id)!}
+                        cell={cellsRef.current[index]}
+                        readOnly={readOnly}
+                        path={path}
+                        context={science.context}
+                      />
                     ) : (
                       <CellEditor
                         key={markdown ? revision : 'text'}
@@ -1570,6 +1613,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                         mode={mode}
                         path={path}
                         markdownExtensions={markdown ? markdownExtensions(cell.id) : undefined}
+                        layout={markdown ? layouts.get(cell.id) : undefined}
                         markdownState={markdown && !views.has(cell.id) ? markdownHistory.get(cell.id, cellsRef.current[index]?.source ?? cell.source) : undefined}
                         pendingSelection={pending.current?.id === cell.id ? pending.current.position : undefined}
                         onSaveState={(state) => {
