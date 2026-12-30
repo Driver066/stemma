@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import { fitLines, tableFit } from '../../src/shared/tableFit'
 import { app, editor, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
@@ -97,6 +98,81 @@ test('fills missing examples and commits highlights only when requested', async 
   await expect(grid().locator('mark')).toHaveCount(0)
   await panel.getByTitle('Highlight matches').click()
   await expect(grid().locator('mark')).toHaveText('14')
+})
+
+test('previews a two-column fit, inserts an editable plot and refreshes only on request', async () => {
+  await openTable(['| Current (mA) | Voltage (V) |', '| --- | --- |', '| 10 | 1 |', '| 20 | 2000 mV |', '| 30 | 3 |'])
+  await cell(1, 0).dragTo(cell(3, 1))
+  await tools().getByTitle('Fit line').click()
+  const panel = page.locator('.grid-analysis')
+  await expect(panel).toContainText('0.1 V/mA = 100 Ω')
+  await expect(panel).toContainText('R²1')
+  await expect(panel.locator('svg')).toBeVisible()
+  await panel.getByTitle('Swap axes').click()
+  await expect(panel).toContainText('10 mA/V')
+  await panel.getByTitle('Swap axes').click()
+  await panel.getByTitle('Insert plot').click()
+  const link = page.locator('.cm-fit-link')
+  await expect(link).toContainText('x · Current (mA)')
+  await expect(link.locator('.cm-plot-problem')).toHaveCount(0)
+  await expect.poll(() => readFile('sample.md')).toContain('(20, 2), (30, 3)')
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+  await cell(3, 1).click()
+  await page.keyboard.press(mod + '+a')
+  await page.keyboard.insertText('3.2')
+  await editor('sample.md').getByText('end of note').click()
+  await expect(link).toContainText('Table readings changed')
+  await expect.poll(() => readFile('sample.md')).toContain('(30, 3)')
+  await link.getByRole('button', { name: 'Refresh from table' }).click()
+  await expect(link.locator('.cm-plot-problem')).toHaveCount(0)
+  await expect.poll(() => readFile('sample.md')).toContain('(30, 3.2)')
+  await page.keyboard.press(mod + '+z')
+  await expect(link).toContainText('Table readings changed')
+  await expect(cell(3, 1)).toHaveText('3.2')
+})
+
+test('fits separate columns in a quote and points to a missing reading', async () => {
+  await openTable(['> | T (s) | Note | V (m) |', '> | --- | --- | --- |', '> | 1 | a | 3 |', '> | 2 | b | 5 |', '> | 3 | c | |'])
+  await cell(1, 0).hover()
+  const grips = page.locator('.grid-column')
+  await grips.first().click()
+  await grips.last().click({ modifiers: ['ControlOrMeta'] })
+  await tools().getByTitle('Fit line').click()
+  const panel = page.locator('.grid-analysis')
+  await expect(panel).toContainText('Check C4')
+  await expect(panel.getByTitle('Insert plot')).toHaveCount(0)
+  await panel.getByTitle('Close').click()
+  await cell(3, 2).click()
+  await page.keyboard.insertText('7')
+  await editor('sample.md').getByText('end of note').click()
+  await cell(1, 0).hover()
+  await grips.first().click()
+  await grips.last().click({ modifiers: ['ControlOrMeta'] })
+  await tools().getByTitle('Fit line').click()
+  await panel.getByTitle('Insert plot').click()
+  const link = page.locator('.cm-fit-link')
+  await expect(link).toContainText('y · V (m)')
+  await expect(link.locator('.cm-plot-problem')).toHaveCount(0)
+  await expect.poll(() => readFile('sample.md')).toContain('> S = \\{(1, 3), (2, 5), (3, 7)\\}')
+})
+
+test('keeps custom plot lines on refresh and protects hand-edited fit coordinates', async () => {
+  const original = tableFit({
+    prefix: '', hasDelimiter: true, aligns: [null, null], rows: [['T', 'V'], ['1', '2'], ['2', '4']]
+  }, { x: 0, y: 1, first: 1, last: null })
+  if ('problem' in original) throw new Error(original.problem)
+  const lines = fitLines(original)
+  await openTable([
+    '| T | V |', '| --- | --- |', '| 1 | 2 |', '| 2 | 5 |', '',
+    '```plot local', ...lines, 'y = x + 1', '```', '',
+    '```plot local', lines[0], lines[1].replace('(2, 4)', '(2, 6)'), lines[2], '```'
+  ])
+  const links = page.locator('.cm-fit-link')
+  await expect(links.last()).toContainText('The coordinates were edited')
+  await expect(links.last().getByRole('button')).toHaveCount(0)
+  await links.first().getByRole('button', { name: 'Refresh from table' }).click()
+  await expect.poll(() => readFile('sample.md')).toMatch(/\(2, 5\)[\s\S]+y = x \+ 1[\s\S]+\(2, 6\)/)
+  await expect(links.last()).toContainText('The coordinates were edited')
 })
 
 test('keeps the next callout grid clickable when the summary needs more space', async () => {

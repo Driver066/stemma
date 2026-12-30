@@ -1,13 +1,19 @@
+import { matchesSource } from './outputHistory'
 import type { CellTiming } from './timing'
 import type { NotebookCell } from '../../../shared/notebook'
 import type { KernelMessage } from '../../../shared/kernel'
 
-/** The source submitted to the kernel, even if edited while the cell was queued. */
+/** The submitted source, or its fingerprint when reopening an edited cell. */
 export interface CellRun {
-  source: string
-  /** Zero for saved cells. New runs keep increasing across kernel restarts. */
+  source: string | { digest: string }
+  /** Zero means an imported result with no local run. Use its opening code only as an edit baseline. */
   sequence: number
   timing?: CellTiming
+}
+
+export interface SubmittedRun extends CellRun {
+  source: string
+  cell: string
 }
 
 /**
@@ -17,7 +23,7 @@ export interface CellRun {
  */
 export function beginExecution(
   runs: Map<string, CellRun>,
-  run: CellRun & { cell: string },
+  run: SubmittedRun,
   event: Extract<KernelMessage, { id: string | null }>
 ): boolean {
   if ((event.type === 'done' && event.status === 'aborted') || runs.get(run.cell) === run) return false
@@ -52,7 +58,7 @@ export function outputWarnings(cells: readonly NotebookCell[], runs: ReadonlyMap
     if (cell.cell_type !== 'code') continue
     const run = runs.get(cell.id)
     if (!run) continue
-    const edited = run.source !== cell.source
+    const edited = !matchesSource(run, cell.source)
     const count = cell.execution_count
     if (cell.outputs.length) {
       if (previousKernel(cell)) warnings.set(cell.id, 'kernel')

@@ -1,10 +1,18 @@
 import { EditorState } from '@codemirror/state'
 import { expect, it } from 'vitest'
-import { alignGrid, copyGrid, formatGrid, gridRange, parseClipboard, pasteGrid, readGrid } from '../../src/renderer/src/editor/tableRanges'
+import { alignGrid, copyGrid, fitRange, formatGrid, gridRange, parseClipboard, pasteGrid, readGrid } from '../../src/renderer/src/editor/tableRanges'
 
 const doc = '> | A | B | C |\n> | --- | --- | --- |\n> | 1 | 2 | 3 |\n> | 4 | 5 | 6 |'
 const state = EditorState.create({ doc, extensions: [gridRange] })
 const area = { from: 0, to: doc.length, anchor: { row: 2, column: 2 }, head: { row: 1, column: 1 }, extra: [] }
+
+it('assigns axes in column order and rejects mismatched paired selections', () => {
+  expect(fitRange(area, 2, false)).toEqual({ x: 1, y: 2, first: 1, last: null })
+  expect(fitRange(area, 3, true)).toEqual({ x: 2, y: 1, first: 1, last: 2 })
+  const column = (column: number, row = 0) => ({ anchor: { row, column }, head: { row: 3, column } })
+  expect(fitRange({ ...area, ...column(0), extra: [column(2)] }, 3, false)).toEqual({ x: 0, y: 2, first: 1, last: null })
+  expect(fitRange({ ...area, ...column(0), extra: [column(2, 2)] }, 3, false)).toBeNull()
+})
 
 it('aligns all columns of a reversed range including their headers', () => {
   const next = state.update(alignGrid(state, area, 'center')!).state

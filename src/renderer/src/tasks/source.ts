@@ -19,8 +19,10 @@ export function currentSource(root: string): TaskSource | null {
     if (detail?.kind === 'pdf' && detail.page > 0 && detail.page <= detail.pages) {
       return { root, path, page: detail.page }
     }
-    const state = documentInPanel(tab.id)?.state?.()
-    if (state) {
+    const document = documentInPanel(tab.id)
+    const state = document?.state?.()
+    // The grid and static preview keep an editor with an unrelated caret mounted behind them.
+    if (state && !document?.view?.()?.dom.closest('.editor-host[hidden]')) {
       const { from, to } = state.selection.main
       const line = state.doc.lineAt(from)
       return { root, path, line: line.number, column: from - line.from, length: Math.min(line.to, to) - from, anchor: fingerprint(line.text) }

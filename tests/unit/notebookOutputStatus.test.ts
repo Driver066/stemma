@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { captureRuns, restoreRuns } from '../../src/renderer/src/notebook/outputHistory'
 import { newCell } from '../../src/shared/notebook'
 import type { NotebookCell } from '../../src/shared/notebook'
 import { beginExecution, freshMetadata, markPreviousKernel, outputWarnings, previousKernel, savedRuns } from '../../src/renderer/src/notebook/outputStatus'
@@ -90,4 +91,91 @@ it('keeps the original kernel across switches until an individual cell actually 
   next[0] = { ...next[0], metadata: freshMetadata(next[0]) }
   expect([...outputWarnings(next, runs)]).toEqual([['b', 'kernel']])
   expect(next[1].outputs).toEqual(cells[1].outputs)
+})
+
+describe('local history of saved outputs', () => {
+  const path = 'coursework\u0000science.ipynb'
+  let stored: string | null
+  beforeEach(() => {
+    stored = null
+    vi.stubGlobal('localStorage', {
+      getItem: () => stored,
+      setItem: (_: string, value: string) => { stored = value },
+      removeItem: () => { stored = null }
+    })
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  function reopen(cells: NotebookCell[], content = 'saved', key = path) {
+    const runs = savedRuns(cells)
+    restoreRuns(key, content, cells, runs)
+    return runs
+  }
+
+  it('captures execution, not current text or a rerun that arrived during the write', () => {
+    const a = { ...code('a', 1), source: 'after edit' }
+    const b = code('b', 2)
+    const cells = [a, b]
+    const runs = savedRuns(cells)
+    runs.set('a', { source: 'original code', sequence: 8 })
+    runs.set('b', { source: b.source, sequence: 9 })
+    const commit = captureRuns(path, 'saved', cells, runs)
+    runs.set('a', { source: a.source, sequence: 10 })
+    expect(stored).toBeNull()
+    commit()
+    expect(stored).not.toContain('original code')
+    expect(stored).not.toContain('after edit')
+    expect(stored).not.toContain('science.ipynb')
+    const loaded = reopen(cells)
+    expect([...outputWarnings(cells, loaded)]).toEqual([['a', 'edited'], ['b', 'above']])
+    // A second save with an unrelated edit must not promote the unrun code.
+    captureRuns(path, 'second', cells, loaded)()
+    const again = reopen(cells, 'second')
+    expect(again.get('a')?.sequence).toBe(8)
+    expect([...outputWarnings(cells, again)]).toEqual([['a', 'edited'], ['b', 'above']])
+    expect([...outputWarnings([{ ...a, source: 'original code' }, b], again)]).toEqual([])
+  })
+
+  it('retains actual order over kernel restarts and notices edits to assignments without output', () => {
+    const cells = [code('a', 1, false), code('b', 5)]
+    const runs = savedRuns(cells)
+    runs.set('a', { source: 'a', sequence: 9 })
+    runs.set('b', { source: 'b', sequence: 8 })
+    captureRuns(path, 'saved', cells, runs)()
+    const restored = reopen(cells)
+    expect(outputWarnings(cells, restored).get('b')).toBe('order')
+    expect(outputWarnings([{ ...cells[0], source: 'changed' }, cells[1]], restored).get('b')).toBe('above')
+    // No successful write, so the saved run order must remain available.
+    captureRuns(path, 'unwritten', cells, new Map())
+    expect(outputWarnings(cells, reopen(cells)).get('b')).toBe('order')
+    const partial = [{ ...cells[0], source: 'changed', execution_count: null }, cells[1]]
+    captureRuns(path, 'partial', partial, restored)()
+    expect(outputWarnings(partial, reopen(partial, 'partial')).get('b')).toBe('above')
+    captureRuns(path, 'cleared', cells.map((cell) => ({ ...cell, outputs: [], execution_count: null })), restored)()
+    expect(stored).toBeNull()
+  })
+
+  it('never claims an imported result ran locally and keeps histories separate by version and folder', () => {
+    const cells = [code('a', 1)]
+    const edited = [{ ...cells[0], source: 'after' }]
+    captureRuns(path, 'saved', edited, savedRuns(cells))()
+    const imported = reopen(edited)
+    expect(imported.get('a')?.sequence).toBe(0)
+    expect(outputWarnings(edited, imported).get('a')).toBe('edited')
+    expect(outputWarnings(edited, reopen(edited, 'external')).size).toBe(0)
+    const other = 'other\u0000science.ipynb'
+    expect(outputWarnings(edited, reopen(edited, 'saved', other)).size).toBe(0)
+    captureRuns(other, 'saved', edited, new Map([['a', { source: 'after', sequence: 1 }]]))()
+    expect(reopen(edited, 'saved', other).get('a')?.sequence).toBe(1)
+    expect(outputWarnings(edited, reopen(edited)).get('a')).toBe('edited')
+  })
+
+  it('falls back to execution counts with corrupt or unavailable storage', () => {
+    const cells = [code('a', 7), code('b', 2)]
+    stored = 'broken'
+    expect(outputWarnings(cells, reopen(cells)).get('b')).toBe('count')
+    vi.stubGlobal('localStorage', undefined)
+    expect(outputWarnings(cells, reopen(cells)).get('b')).toBe('count')
+    expect(() => captureRuns(path, 'saved', cells, savedRuns(cells))()).not.toThrow()
+  })
 })

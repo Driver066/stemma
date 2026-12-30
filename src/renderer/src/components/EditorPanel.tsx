@@ -10,6 +10,7 @@ import {
   indentOnInput,
   indentUnit
 } from '@codemirror/language'
+import { setDiagnosticsEffect } from '@codemirror/lint'
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
@@ -17,12 +18,14 @@ import {
   crosshairCursor,
   dropCursor,
   EditorView,
+  highlightActiveLine,
   highlightActiveLineGutter,
   keymap,
   lineNumbers,
   rectangularSelection
 } from '@codemirror/view'
 import type { IDockviewPanelProps } from 'dockview-react'
+import { CodeXml, Eye, Table2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { editorKeymap } from '../editor/editorKeymap'
 import type { FileContent } from '../../../shared/api'
@@ -58,7 +61,10 @@ import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
 import { headingPath } from '../editor/headingPath'
 import { readingMode } from '../editor/reading'
 import { focusMode } from '../editor/focus'
-import { fileKind, isProse, languageSupport } from '../editor/languages'
+import { DelimitedTable } from './DelimitedTable'
+import { HtmlPreview } from './HtmlPreview'
+import { jsonEditing } from '../editor/jsonEditing'
+import { fileExtension, fileKind, isProse, languageSupport, textFormat } from '../editor/languages'
 import { tableEditing } from '../editor/tableEditing'
 import { refreshCells, setCellExtensions } from '../editor/tableCells'
 import { formatKeys } from '../editor/formatKeys'
@@ -109,6 +115,11 @@ import { getSettings, useSettings } from '../settings'
 /** Edits are saved this long after the last keystroke. */
 const AUTOSAVE_DELAY_MS = 1200
 
+const textLineTheme = EditorView.theme({
+  '&.cm-focused .cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--accent) 6%, transparent)' },
+  '&.cm-focused .cm-activeLineGutter': { color: 'var(--accent)', fontWeight: '600' }
+})
+
 type LoadState = { kind: 'loading' } | { kind: 'ready' } | { kind: 'failed'; message: string }
 
 /** The extensions that do not depend on what kind of file is being edited. */
@@ -154,11 +165,13 @@ function kindExtensions(
   mode: EditingMode,
   title: Extension,
   run: { note: Extension; file: Extension; tex: Extension },
-  surface: 'tab' | 'preview' | 'notebook' = 'tab'
+  surface: 'tab' | 'preview' | 'notebook' = 'tab',
+  path = ''
 ): Extension[] {
   const inPreview = surface !== 'tab'
   const inCell = surface === 'notebook'
-  const prose = isProse(kind)
+  const prose = isProse(kind, path)
+  const format = kind === 'text' ? textFormat(path) : null
   const settings = getSettings()
   const style = editingStyle(mode)
   // A scratchpad draft stays editable even when notes open for reading.
@@ -174,13 +187,13 @@ function kindExtensions(
       : insertionStops(),
     kind === 'markdown' ? [runBlockMark, readingSource ? [] : run.note] : kind === 'python' || kind === 'cpp' || kind === 'java' ? run.file : kind === 'latex' ? run.tex : [],
     reading ? [] : formatKeys(kind),
-    prose
-      ? [
-          EditorView.lineWrapping,
-          // LaTeX names its mistakes by line, so its files show the numbers.
-          (kind === 'markdown' && settings.noteLineNumbers && !inPreview) || kind === 'latex' ? numbered : []
-        ]
-      : [numbered, foldGutter(), keymap.of(foldKeymap)],
+    // The line-number preference belongs to Markdown alone. A wrapped line
+    // of ordinary text still has one number in tabs and editable previews.
+    kind !== 'markdown' || (settings.noteLineNumbers && !inPreview) ? numbered : [],
+    prose ? EditorView.lineWrapping : [foldGutter(), keymap.of(foldKeymap)],
+    kind === 'text' ? [highlightActiveLine(), textLineTheme] : [],
+    format === 'JSON' || format === 'JSONC'
+      ? [Prec.high(indentUnit.of('  ')), jsonEditing(format === 'JSONC', inPreview)] : [],
     !inPreview && !settings.focusMode && (kind === 'python' || kind === 'cpp' || kind === 'java') ? codeLandmarks : [],
     kind === 'markdown' && !inPreview ? noteEndpiece : [],
     // Notes show their name as a title above the text, as Obsidian does.
@@ -224,7 +237,7 @@ setPreviewEditor(async (kind, path) => {
   const language = await languageSupport(kind, path)
   const mode = getSettings().editingMode === 'live-marks' ? 'live-marks' : 'live'
   const noRun = { note: [], file: [], tex: [] }
-  return [baseExtensions(), kindExtensions(kind, language, mode, [], noRun, 'preview'), kind === 'markdown' ? exercises('preview') : []]
+  return [baseExtensions(), kindExtensions(kind, language, mode, [], noRun, 'preview', path), kind === 'markdown' ? exercises('preview') : []]
 })
 
 /**
@@ -313,6 +326,22 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   const documentRef = useRef<OpenDocument | null>(null)
   const kindRef = useRef<FileKind>(fileKind(path))
   const languageRef = useRef<Extension>([])
+  const extensionRef = useRef(fileExtension(path))
+  const format = textFormat(path)
+  const alternate = format === 'CSV' || format === 'TSV' ? 'table' : format === 'HTML' ? 'preview' : null
+  const [surface, setSurface] = useState<'source' | 'table' | 'preview'>(alternate === 'table' ? 'table' : 'source')
+  const [revision, setRevision] = useState(0)
+  // Keep CodeMirror mounted as the single document, even while the alternate
+  // view is in front. Revealing a search hit or a line shows the source.
+  const showSource = useCallback((focus = true) => {
+    setSurface('source')
+    if (focus) requestAnimationFrame(() => {
+      const view = viewRef.current
+      if (!view || host.current?.hidden || !api.isActive) return
+      view.requestMeasure()
+      view.focus()
+    })
+  }, [api])
   const mode = useMode(api.id)
   const {
     inlineTitle: showTitle,
@@ -476,7 +505,9 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           languageRef.current,
           nextMode,
           titleExtension,
-          runExtensions
+          runExtensions,
+          'tab',
+          currentPath()
         )
       )
     })
@@ -509,13 +540,20 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
       breakpointCompartment.reconfigure(breakpointGutter(latest))
     ] })
     const kind = fileKind(latest)
-    if (kind === kindRef.current) {
+    const ext = fileExtension(latest)
+    if (ext === extensionRef.current) {
       connectServer(view)
       return
     }
+    extensionRef.current = ext
     kindRef.current = kind
+    setSurface('source')
+    // A language with no lint sources will not replace the old diagnostics.
+    view.dispatch({ effects: setDiagnosticsEffect.of([]) })
+    languageRef.current = []
+    configure(view)
     void languageSupport(kind, latest).then((language) => {
-      if (viewRef.current !== view || kindRef.current !== kind) return
+      if (viewRef.current !== view || extensionRef.current !== ext) return
       languageRef.current = language
       configure(view)
     })
@@ -646,6 +684,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           view: () => view,
           syncWithDisk: () => void syncWithDisk(0),
           reveal: ({ line, column = 0, length = 0, place, edit, keepFocus = false, taskAnchor }) => {
+            if (host.current?.hidden) showSource(!keepFocus)
             if (edit) return revealEdit(view, edit)
             const { doc } = view.state
             forgetKeptScroll(view)
@@ -736,7 +775,9 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
                   language,
                   modeOf(api.id),
                   titleExtension,
-                  runExtensions
+                  runExtensions,
+                  'tab',
+                  path
                 )
               ),
               serverCompartment.of([]),
@@ -745,6 +786,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
               problemReporter(openDocument),
               EditorView.updateListener.of((update) => {
                 if (update.docChanged) {
+                  if (host.current?.hidden) setRevision((value) => value + 1)
                   trackEdits(update, openDocument.path, kindRef.current)
                   fileEdited(openDocument.path)
                   if (ownSaver) ownSaver.markChanged()
@@ -839,7 +881,10 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
         connectServer(view)
         const stopFollowingServers = onServersChange(() => connectServer(view))
         setLoad({ kind: 'ready' })
-        if (api.isActive) view.focus()
+        if (api.isActive) {
+          if (host.current.hidden) noteFocus(openDocument)
+          else view.focus()
+        }
 
         cleanup = () => {
           stopFollowingServers()
@@ -918,7 +963,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
       if (!event.isActive) return
       // A press inside the other pane's hover card can start a text selection.
       const view = viewRef.current
-      if (view && !view.dom.querySelector('.cm-lsp-hover-tooltip:active')) view.focus()
+      if (view && !host.current?.hidden && !view.dom.querySelector('.cm-lsp-hover-tooltip:active')) view.focus()
       if (documentRef.current) noteFocus(documentRef.current)
     })
     return () => subscription.dispose()
@@ -949,6 +994,8 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
   }
 
   const kind = fileKind(path)
+  const view = load.kind === 'ready' ? viewRef.current : null
+  const showingAlternate = alternate !== null && surface === alternate
   const barKind = kind === 'latex' || (kind === 'markdown' && !isReadingMode(mode)) ? kind : null
 
   return (
@@ -981,8 +1028,23 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           <p className="muted">{load.message}</p>
         </div>
       )}
+      {alternate && view && (
+        <div className="text-view-bar">
+          <button type="button" className="text-view-source" aria-pressed={!showingAlternate} onClick={() => showSource()}>
+            <CodeXml size={15} />{t('textView.source')}
+          </button>
+          <button type="button" className={'text-view-' + alternate} aria-pressed={showingAlternate} onClick={() => setSurface(alternate)}>
+            {alternate === 'table' ? <Table2 size={15} /> : <Eye size={15} />}
+            {t(alternate === 'table' ? 'textView.table' : 'textView.preview')}
+          </button>
+          {alternate === 'preview' && showingAlternate && <small>{t('textView.static')}</small>}
+        </div>
+      )}
       <div className="editor-body" hidden={load.kind === 'failed'}>
-        <div className="editor-host" ref={host} onContextMenu={openMenu} />
+        <div className="editor-host" ref={host} onContextMenu={openMenu} hidden={showingAlternate} />
+        {view && showingAlternate && (alternate === 'table'
+          ? <DelimitedTable view={view} path={path} revision={revision} locale={locale} onSource={showSource} />
+          : <HtmlPreview view={view} path={path} revision={revision} locale={locale} />)}
         {barKind && showFormatBar && load.kind === 'ready' && <FormatBar kind={barKind} onApply={applyFormat} />}
       </div>
     </div>

@@ -1,0 +1,8 @@
+.html-preview {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  background: white;
+  color-scheme: light;
+}

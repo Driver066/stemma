@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { codeLanguage, fileKind, isProse } from '../../src/renderer/src/editor/languages'
+import { language } from '@codemirror/language'
+import { EditorState } from '@codemirror/state'
+import { codeLanguage, fileKind, isProse, languageSupport, textFormat } from '../../src/renderer/src/editor/languages'
 
 describe('fileKind', () => {
   it.each([
@@ -69,5 +71,28 @@ describe('notObsidian', () => {
     expect(names(doc)).not.toContain('Superscript')
     // Strikethrough, a GFM extension that Obsidian has, stays.
     expect(names('~~gone~~')).toContain('Strikethrough')
+  })
+})
+
+describe('standalone text documents', () => {
+  it.each([
+    ['Score.cpp.samples.JSON', 'JSON'], ['rules.jsonc', 'JSONC'], ['test.YML', 'YAML'],
+    ['build.toml', 'TOML'], ['prefs.ini', 'INI'], ['page.htm', 'HTML'], ['theme.css', 'CSS'],
+    ['data.xml', 'XML'], ['config.mjs', 'JavaScript'], ['app.TSX', 'TSX'], ['src/client.ts', 'TypeScript'],
+    ['a.sh', 'Shell'], ['query.sql', 'SQL'], ['demo.go', 'Go'], ['demo.rs', 'Rust'], ['check.ps1', 'PowerShell']
+  ])('highlights %s as %s without adding a course language', async (path, name) => {
+    expect(fileKind(path)).toBe('text')
+    expect(textFormat(path)).toBe(name)
+    expect(isProse('text', path)).toBe(false)
+    expect(EditorState.create({ extensions: await languageSupport('text', path) }).facet(language)).toBeTruthy()
+  })
+
+  it('keeps ordinary prose wrapped and uses a fixed width for data', () => {
+    for (const path of ['a.txt', 'story.text', 'work/README', 'v.json/note.xyz', 'plan.constructor']) {
+      expect(fileKind(path)).toBe('text')
+      expect(textFormat(path)).toBeNull()
+      expect(isProse('text', path)).toBe(true)
+    }
+    for (const path of ['data.csv', 'terms.TSV', 'run.log']) expect(isProse('text', path)).toBe(false)
   })
 })

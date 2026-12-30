@@ -774,7 +774,7 @@ function spelling(menu: Menu, view: EditorView): void {
 export function editorMenu(target: EditorMenuTarget): { items: ContextMenuItem[]; choose(id: string | null): void } {
   const menu = new Menu()
   if (!target.beside && (target.kind === 'python' || target.kind === 'cpp' || target.kind === 'java')) spelling(menu, target.view)
-  if (target.beside && isProse(target.kind)) viewChoices(menu, target)
+  if (target.beside && isProse(target.kind, target.view.state.facet(notePath)())) viewChoices(menu, target)
   else if (target.kind === 'markdown') noteMenu(menu, target)
   else if (target.kind === 'python' || target.kind === 'cpp' || target.kind === 'java') codeMenu(menu, target)
   else if (target.kind === 'latex') latexMenu(menu, target)

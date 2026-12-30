@@ -24,7 +24,7 @@ Click **ⓘ** beside To-Do for the group and date notation and your current quic
 
 ## Returning to a passage or page
 
-1. Place the cursor on a question in a note or text file, select a passage or turn to a PDF page.
+1. Place the cursor on a question in a note or text file, select a passage or turn to a PDF page. For a CSV or TSV table or an HTML preview, switch to **Source** first. Following the link later opens the source view automatically.
 2. Choose **File > Add Task at Current Location…** or click **Link to current location** beside the top field in To-Do. Check the file and line or page shown below the field. Write the task and press Return. Click the × to remove the link before adding the task. Quick capture still works without a link.
 3. Click the location under the task, or Tab to it and press Return. Stemma brings the original folder's window forward or reopens it from recent folders. If it is no longer in that list, open the folder first. Opening a link leaves the task and its checkbox alone.
 

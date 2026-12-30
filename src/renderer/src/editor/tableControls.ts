@@ -1,9 +1,9 @@
 import { EditorView, ViewPlugin } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
 import type { TransactionSpec } from '@codemirror/state'
-import type { Align } from '../../../shared/tableFormat'
+import { columnName, type Align } from '../../../shared/tableFormat'
 import { GridAnalysis } from './gridAnalysis'
-import { button, columnName, GridActions, summaryBox } from './gridActions'
+import { button, GridActions, summaryBox } from './gridActions'
 import { t } from '../i18n'
 import { cellTable, editCells, isTableInput, revealCell, startCell } from './tableCells'
 import { cellAt, cellOfTable } from './tablePlaces'
@@ -340,10 +340,12 @@ class TableControls {
       const height = column ? 14 : Math.min(rect.bottom, clip.bottom) - top
       if (width < 8 || height < 8 || left < clip.left || top < clip.top || left > clip.right || top > clip.bottom) return
       const name = column ? columnName(i) : String(i + 1)
-      const item = button(t(column ? 'grid.selectColumn' : 'grid.selectRow', { name }), '', () => {
+      const item = button(t(column ? 'grid.selectColumn' : 'grid.selectRow', { name }), '', (event) => {
         const anchor = column ? { row: 0, column: i } : { row: i, column: 0 }
         const head = column ? { ...last, column: i } : { ...last, row: i }
-        this.select({ ...visible, anchor, head, extra: [] })
+        const extra = column && selected?.from === visible.from && (event.metaKey || event.ctrlKey)
+          ? [...selected.extra, { anchor: selected.anchor, head: selected.head }] : []
+        this.select({ ...visible, anchor, head, extra })
       })
       item.onmousedown = (event) => {
         if (event.button === 0) this.actions.move(grid, visible, column, i)
@@ -459,8 +461,8 @@ class TableControls {
         this.actions.fill(range, true, table.rows.length - 1, event.altKey)))
     }
     const row = selectedRow(range, columns)
-    if (selected && (columns.length === 1 || row !== null)) {
-      const analyze = t(row !== null ? 'grid.analyzeRow' : 'grid.analyze')
+    if (selected && (columns.length <= 2 || row !== null)) {
+      const analyze = t(row !== null ? 'grid.analyzeRow' : columns.length === 2 ? 'grid.fit' : 'grid.analyze')
       const action = button(analyze, analyze, () => {
         this.analysis.toggle(range)
         this.schedule()

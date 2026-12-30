@@ -137,3 +137,14 @@ Insert here:
 | --- | --- | --- | --- |
 | Group A (s) | 1.2 | 1600 ms | 1.4 |
 | Group B (s) | 1.5 | 1.8 | 1.2 |
+
+## Optional · Measure resistance
+
+> [!exercise] Fit a line and refresh the plot %%re /^S = .*?\(10, 1\), \(20, 2\), \(30, 3\.2\)/m%% %%optional%%
+> Drag from 10 to 3.0 across both columns and choose Fit line. Check that the slope gives 100 Ω with current on the x axis. Click Insert plot. Correct the last voltage to 3.2 in the table, then click Refresh from table. How did the slope change?
+
+| Current (mA) | Voltage (V) |
+| --- | --- |
+| 10 | 1.0 |
+| 20 | 2000 mV |
+| 30 | 3.0 |

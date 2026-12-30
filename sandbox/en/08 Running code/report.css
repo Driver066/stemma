@@ -1,0 +1,14 @@
+body {
+  background: #f5f6f8;
+  color: #263348;
+  font: 18px system-ui, sans-serif;
+}
+
+main {
+  max-width: 24rem;
+  margin: 3rem auto;
+  padding: 1rem 2rem;
+  background: white;
+  border-left: 6px solid #187557;
+  border-radius: 8px;
+}

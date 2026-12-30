@@ -37,12 +37,22 @@ describe('sample sets beside a source file', () => {
     await expect(fs.stat(file)).rejects.toMatchObject({ code: 'ENOENT' })
     const saved = await saveSamples(root, source, set, null)
     expect(saved.revision).toBeTruthy()
-    expect(JSON.parse(await fs.readFile(file, 'utf8'))).toEqual(set)
+    expect(await fs.readFile(file, 'utf8')).toBe(JSON.stringify(set, null, 2) + '\n')
     expect(await loadSamples(root, source)).toEqual(saved)
     const empty = await saveSamples(root, source, { ...set, cases: [] }, saved.revision)
     expect(empty.revision).not.toBe(saved.revision)
     expect(await loadSamples(root, source)).toEqual(empty)
     expect(await fs.readFile(path.join(root, source), 'utf8')).toBe('print("source")')
+  })
+
+  it('keeps a near-limit set readable when indentation alone would exceed the limit', async () => {
+    const cases = Array.from({ length: 8 }, (_, i) => ({ ...set.cases[0], id: String(i), stdin: '' }))
+    const large = { ...set, cases }
+    const size = MAX_SET_BYTES - Buffer.byteLength(JSON.stringify(large)) - 1
+    for (const [i, item] of cases.entries()) item.stdin = 'x'.repeat(Math.floor((size + i) / cases.length))
+    await saveSamples(root, source, large, null)
+    expect((await fs.stat(file)).size).toBe(MAX_SET_BYTES)
+    expect((await loadSamples(root, source)).set).toEqual(large)
   })
 
   it('keeps files that already exist, have been edited or deleted', async () => {
