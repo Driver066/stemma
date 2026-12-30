@@ -196,8 +196,8 @@ export function sourcePosition(source: string, event: MouseEvent): number | unde
       }
     }
   }
-  // A <br> represents a source line boundary. In particular, never match
-  // the indentation or quote prefix against visible text on the next line.
+  // A rendered break can be an inline tag or an actual newline. Only the
+  // latter moves past indentation and quote prefixes on the next line.
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
     acceptNode(node) {
       if (node instanceof Element) {
@@ -211,6 +211,12 @@ export function sourcePosition(source: string, event: MouseEvent): number | unde
   let fallback = start
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (node instanceof HTMLBRElement) {
+      const tag = node.dataset.cellBreak
+      if (tag) {
+        const at = source.indexOf(tag, offset)
+        if (at >= 0 && at + tag.length <= end) offset = at + tag.length
+        continue
+      }
       const next = source.indexOf('\n', offset)
       if (next >= 0 && next < end) {
         const prefix = /^(?:[ \t]*>[ \t]?)+/.exec(doc.lineAt(next + 1).text)?.[0] ?? ''

@@ -46,6 +46,13 @@ describe('rendering a note for print', () => {
     expect(html).toBe('<p>first<br>\nsecond</p>\n')
   })
 
+  it('distinguishes an inline break tag from a source newline in live cells', () => {
+    const source = 'one<br />two\nthree'
+    const cell = renderNote(source, { ...context, interactiveCell: true, liveCell: true })
+    expect(cell).toContain('one<br data-cell-break="&lt;br /&gt;">two<br>\nthree')
+    expect(render(source)).toBe('<p>one<br>two<br>\nthree</p>\n')
+  })
+
   it('distinguishes a tight heading from a blank line only in notebook cells', () => {
     const source = '## First\nTight\n\n## Second\n\nSpaced'
     const cell = renderNote(source, { ...context, interactiveCell: true })

@@ -194,11 +194,11 @@ function taskLists(state: StateCore, sourceLines?: number[]): void {
 
 // ------------------------------------------------- Tags, HTML, footnotes
 
-function obsidianRules(md: ReturnType<typeof noteParser>): void {
+function obsidianRules(md: ReturnType<typeof noteParser>, liveCell = false): void {
   md.renderer.rules.hashtag = (tokens, index) => `<span class="tag">${escape(tokens[index].content)}</span>`
   md.renderer.rules.html_format = (tokens, index) => {
-    const { name, closing, style } = formatOf(tokens[index]) as FormatTag
-    if (name === 'br') return '<br>'
+    const { name, closing, style, written } = formatOf(tokens[index]) as FormatTag
+    if (name === 'br') return liveCell ? `<br data-cell-break="${escape(written)}">` : '<br>'
     // Every tag is written as a span: only its look is kept.
     if (closing) return '</span>'
     return style ? `<span style="${escape(style)}">` : '<span>'
@@ -377,7 +377,7 @@ export function renderNote(text: string, context: RenderContext): string {
     /^(https?:|mailto:)/i.test(url.trim()) ||
     (context.attachment !== undefined && /^attachment:/i.test(url.trim())) ||
     !/^[a-z][a-z0-9+.-]*:/i.test(url.trim())
-  obsidianRules(md)
+  obsidianRules(md, context.liveCell)
 
   const source = withoutHidden(text, sourceLines)
   let env = {}

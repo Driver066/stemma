@@ -172,7 +172,8 @@ test('the first press edits the displayed number, formula, quote and code line i
   await open([
     'Start', '', '| time | distance |', '| --- | --- |', '| 2 | 19.6 |', '',
     'Values $x$ and $x$.', '', '$$', 'x^2', '$$', '',
-    '> same word', '> same word', '', '```python', 't = 2', 'distance = t', '```', '', 'End'
+    '> same word', '> same word', '', '```python', 't = 2', 'distance = t', '```', '',
+    'first<br>second', '', 'second', '', 'End'
   ].join('\n'))
   const body = cell().locator('.nb-markdown')
   const insert = async (selector: string, match: string, offset: number, expected: string) => {
@@ -208,6 +209,7 @@ test('the first press edits the displayed number, formula, quote and code line i
   await insert('.math-block', '', 0, '$$Q\nx^2')
   await insert('blockquote', 'same word', 4, '> same word\n> sameQ word')
   await insert('pre code', 'distance', 4, 'distQance = t')
+  await insert('p:has(br)', 'second', 3, 'first<br>secQond')
   await expect(page.locator('.notebook-panel')).toHaveAttribute('data-kernel', 'off')
 })
 
