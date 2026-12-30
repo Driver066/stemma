@@ -195,6 +195,19 @@ describe('word goals', () => {
     expect(countNote(comparison + end, ['math', 'quotes', 'references'])).toMatchObject({ words: 4, bodyWords: 3, footnoteWords: 1 })
   })
 
+  it('follows a quoted paragraph made only of a literal, with or without a footnote', () => {
+    for (const content of ['`quoted`', '$x$', '\\(x\\)', '`# References`', '`> not a quote`']) {
+      for (const suffix of ['', '^[note]', '[^a]']) {
+        const quoted = '> ' + content + '\nlazy words.' + suffix
+        for (const skip of [['quotes'], ['quotes', 'code', 'math', 'references']] as const) {
+          expect(countNote(quoted, skip)).toMatchObject({ words: 0, bodyWords: 0, footnoteWords: 0 })
+          expect(countNote(quoted + '\n\nKept.', skip).words).toBe(1)
+          expect(countNote('> ' + content + '\n>\nKept.', skip).words).toBe(1)
+        }
+      }
+    }
+  })
+
   it('treats a comment-only line as a boundary except inside a code example', () => {
     const text = ['Body[^a].', '', '[^a]: First', '~~~', '%% example %%', '~~~', 'Last.', '%% hidden %%', 'After words.'].join('\n')
     expect(countNote(text, ['footnotes'])).toMatchObject({ words: 3, bodyWords: 3, footnoteWords: 3 })

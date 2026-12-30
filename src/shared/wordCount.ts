@@ -221,9 +221,9 @@ function withoutSections(counted: string, skip: readonly Skip[]): string {
 /** Count a definition where it is written, however often it is referenced. */
 function sections(text: string, skip: readonly Skip[]): { body: string; footnotes: string } {
   const counted = countedText(text)
-  if (!counted.includes('^[') && !counted.includes('[^')) {
-    return { body: withoutSections(withoutLiterals(counted, skip), skip), footnotes: '' }
-  }
+  const hasNotes = counted.includes('^[') || counted.includes('[^')
+  const filterSections = skip.includes('quotes') || skip.includes('references')
+  if (!hasNotes && !filterSections) return { body: withoutLiterals(counted, skip), footnotes: '' }
 
   // Keep formulas and code in place until the boundaries of the notes are known.
   // Removing them first could turn a continuation line into a blank one.
@@ -244,15 +244,21 @@ function sections(text: string, skip: readonly Skip[]): { body: string; footnote
   let source = counted
   let prose = masked
   let included = skip.includes('code') ? outsideCode : counted
-  if (skip.includes('quotes') || skip.includes('references')) {
-    const structure = masked.split('\n').map((line, i) => code[i] ? lines[i] : line).join('\n')
+  if (filterSections) {
+    const structure = masked.split('\n').map((line, i) => {
+      const original = lines[i]
+      if (code[i] || original === line) return original
+      // An inline literal can be the only content of a quoted paragraph.
+      // Preserve its presence, without exposing syntax inside the literal.
+      return original.replace(/\S/g, (ch, at) => line[at] === ' ' ? '\ufffc' : ch)
+    }).join('\n')
     const kept = withoutSections(structure, skip).split('\n')
     const omit = (text: string) => text.split('\n').map((line, i) => kept[i] === '' ? blank(line) : line).join('\n')
     source = omit(counted)
     prose = omit(masked)
     included = skip.includes('code') ? omit(outsideCode) : source
   }
-  const { definitions, found } = scanFootnotes(source, prose)
+  const { definitions, found } = hasNotes ? scanFootnotes(source, prose) : { definitions: [], found: [] }
 
   // Walk only the delimiters. A reference inside a footnote also contributes
   // no words, and a nested note stays part of the footnote count.
