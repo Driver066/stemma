@@ -410,3 +410,29 @@ test('keeps the theme and custom emphasis colors inside a callout and a quote', 
   }))
   await expect(word('important')).toHaveCSS('color', 'rgb(19, 87, 155)')
 })
+
+test('keeps the selection visible through themed callout titles and bodies', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ themeCallouts: true, formatBar: false }))
+  await fs.writeFile(path.join(workspace, 'callouts.md'), 'Start\n\n> [!tip] Title\n> Body\n\nEnd')
+  await treeItem('callouts.md').click()
+  await panel().getByText('Start', { exact: true }).click()
+
+  // Sample empty space inside the selected lines, away from the source
+  // markers that appear when the selection reaches the callout.
+  const sample = async (selector: string) => {
+    const { x, y, width, height } = (await lines(selector).boundingBox())!
+    return page.screenshot({ clip: { x: x + width * 0.7, y: y + height / 2, width: 4, height: 4 } })
+  }
+  for (const colorTheme of ['stemma', 'paper', 'blueprint', 'porcelain'] as const) {
+    await page.evaluate((colorTheme) => window.stemma.settings.update({ colorTheme }), colorTheme)
+    await expect(page.locator('html')).toHaveAttribute('data-color-theme', colorTheme)
+    const title = await sample('.cm-callout-title')
+    const body = await sample('.cm-callout-last')
+    await page.keyboard.press(`${modifier}+a`)
+    await expect(panel().locator('.cm-stemmaSelectionLayer .cm-selectionBackground').first()).toBeVisible()
+    expect(await sample('.cm-callout-title'), colorTheme).not.toEqual(title)
+    expect(await sample('.cm-callout-last'), colorTheme).not.toEqual(body)
+    await page.keyboard.press('ArrowLeft')
+    await expect(panel().locator('.cm-stemmaSelectionLayer .cm-selectionBackground')).toHaveCount(0)
+  }
+})
