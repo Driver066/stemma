@@ -108,7 +108,7 @@ Linux 版需要 glibc 2.35 或更高版本，可用 Ubuntu 22.04、Debian 12、F
 | [运行程序](manual/zh-CN/11-running-code.md) | Python 用 Python 3，Java 用带 `javac` 和 `java` 的 JDK，C 和 C++ 用编译器，需要补全再装 clangd。在「设置 > 运行」中选择。 |
 | [符号计算](manual/zh-CN/09-symbolic.md) | 在选用的 Python 环境里运行 `python -m pip install sympy`。基本数值核对无需安装。 |
 | [运行 Notebook](manual/zh-CN/12-notebooks.md) | Python 用 `python -m pip install ipykernel jupyter_client`。Java 用内置 JShell 内核和 JDK 17 及以上版本。C 和 C++ 需要安装 xeus-cpp 并选中它的环境，交互式终端还需要 jupyter-console。 |
-| [识别文字和公式](manual/zh-CN/03-math.md#识别图片里的文字和公式) | 图文混排用 Pix2Text，单个公式还可选 TexTeller 或 pix2tex。识别在本机进行，初次使用可能需要下载模型权重。 |
+| [识别文字和公式](manual/zh-CN/03-math.md#识别图片里的文字和公式) | 识别中英文印刷体，在识别用的 Python 环境里安装 `rapidocr_onnxruntime`。安装包自带模型，装好后可离线使用。文字与公式混排用 Pix2Text，单个公式还可选 TexTeller 或 pix2tex。公式模型初次使用时可能需要下载权重。 |
 | [编译 LaTeX](manual/zh-CN/14-latex.md) | 安装 [Tectonic](https://tectonic-typesetting.github.io) 或带 latexmk 的 TeX 发行版，如 MacTeX、MiKTeX、TeX Live。 |
 
 如果 Linux 发行版限制向系统 Python 安装包，可以用 `python3 -m venv .venv` 新建虚拟环境，在「设置 > 运行」里选中后再安装。也可以用 conda 环境。

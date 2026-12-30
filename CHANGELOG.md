@@ -2,7 +2,35 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0, 0.14.1, 0.14.2, 0.14.3, 0.15.0, 0.16.0, 0.16.1 and 0.16.2 were published as releases. 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0, 0.14.1, 0.14.2, 0.14.3, 0.15.0, 0.16.0, 0.16.1, 0.16.2 and 0.17.0 were published as releases. 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.17.0 — Breakpoints, Markdown in notebooks and full-page OCR
+
+### Debugging and checking assignments
+
+- Click beside a line number or press Shift+F9 to set breakpoints in a Python, Java, C or C++ source file. Press F9 to pause at those lines, inspect local variables and the call stack, then step through the program. Without breakpoints, F9 stops at the cursor. Stemma remembers breakpoints by folder and file. C and C++ need GDB or LLDB.
+- Press Shift+F12 on a name to find its declaration and uses. In a source file, press F2 to preview a rename across the workspace. Renaming a public top-level Java class also renames its file. For a matching top-level name in Python, C or C++, you can opt to rename the file too.
+- Check Java assignments against saved samples and rerun just the failures. Each sample starts a fresh JVM in its own folder. For a C++ assignment with several source files, save a named build profile for each set of files you want to compile together.
+- Python selections run in a separate prompt for each script folder and interpreter. The environment check now lists compilers, language servers, formatters and notebook kernels separately. Turning off automatic suggestions keeps diagnostics and navigation available.
+
+### Working in a notebook
+
+- Click a paragraph to edit it in Live Preview. Move to another cell to see the formatted text. Paste pictures into a Markdown cell, edit tables and refer to an equation in an earlier cell. The seven views from notes now apply to the whole notebook.
+- Press Cmd/Ctrl+F to search the current cell or the entire notebook. Select **Include outputs** to find printed results and errors. After you switch kernels, saved results show which kernel produced them until you clear or rerun the cell.
+- Export C and C++ cells to a source file with `// %%` between cells and Markdown as comments. For Java, open the exported `.jsh` file and press F5 to run it in a fresh JShell.
+
+### Reading and writing
+
+- Zoom in on a PDF and choose **Read whole page** to capture the entire page. **Text only** uses RapidOCR offline for printed English and Chinese. Join wrapped lines when copying or inserting text while keeping your line breaks in the editor. **Include source link on insert** adds a link back to the PDF page.
+- Right-click a local PNG or JPEG in a note and choose **Edit Image…**. Crop, rotate or apply **Scan look**, then save a copy for just this occurrence. To read a formula, select it and choose **Recognize math in selection** without saving a copy.
+- Press Cmd/Ctrl+Shift+Backspace to return to the last edit across files, even after closing a tab. Press again for earlier edits. In Focus Mode, selected lines stay bright. Hold the Focus button to see the whole pane at full brightness.
+- To copy a calculator result into a report, choose 3, 4 or 6 significant figures with units. The calculator keeps the full precision for later calculations.
+
+### Settings and study time
+
+- Search Settings for a command or shortcut. **Show in context** opens the matching setting on its page. **Back to results** restores your place. In **General**, automatic saving has its own switch. A separate group lists actions that run only when you press Save.
+- Click **Due** in To-Do to see overdue tasks and those due today. Link a task to the stopwatch, countdown or Pomodoro timer to see your total time on it. Overlapping time counts once. Pause and resume from the status bar.
+- The sandbox tracks optional practice separately. Complete the basics to finish a lesson, then try the same file-based assignment in Python, Java and C++.
 
 ## 0.16.2 — Editable Word equations, safer saves and tool selection
 

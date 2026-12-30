@@ -99,10 +99,6 @@ The box above the list of sections searches all of them at once. Every word type
 
 Search settings also looks up commands and their keys on this computer. Try `New File` or type `Ctrl+N` (on a Mac, `⌘N` or `Cmd+N`). The shortcut results are for reference. Choose **View all shortcuts** to open the full list.
 
-Search settings also looks up commands and their keys on this computer. Try `New File` or type `Ctrl+N` (on a Mac, `⌘N` or `Cmd+N`). The shortcut results are for reference. Choose **View all shortcuts** to open the full list.
-
-Search settings also looks up commands and their keys on this computer. Try `New File` or type `Ctrl+N` (on a Mac, `⌘N` or `Cmd+N`). The shortcut results are for reference. Choose **View all shortcuts** to open the full list.
-
 ## Where settings are kept
 
 Settings are shared across folders on this computer. In the sandbox, Appearance > Sidebar tabs and Editor > Format bar buttons (including format bar visibility) are temporary. Restore my layout or leave the sandbox to return to your personal settings. Restore Default Layout uses the factory order. To keep your choices, confirm Apply to my settings… for that group only. A vault's own settings (where attachments go, the templates folder, Callout Manager) are read from its `.obsidian/` folder and never changed.
