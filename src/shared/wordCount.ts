@@ -1,4 +1,5 @@
 import { scanFootnotes } from './footnotes'
+import { replaceCodeSpans } from './links'
 
 /**
  * Counting the words of a note, as the status bar shows them. A word is a
@@ -61,9 +62,6 @@ function withoutCodeBlocks(text: string): string {
   return lines.filter((_, i) => !code[i]).join('\n')
 }
 
-/** A code span, which may go over a line break but not a blank line. */
-const CODE_SPAN = /(`+)(?!`)(?:[^\n]|\n(?![ \t]*\n))*?[^`\n]\1(?!`)|`[^`\n]`/g
-
 /** Text changed by `change` with its code blocks and spans out of its reach, and put back after. */
 function withCodeHidden(text: string, change: (text: string) => string): string {
   const kept: string[] = []
@@ -73,10 +71,8 @@ function withCodeHidden(text: string, change: (text: string) => string): string 
   }
   const lines = text.split('\n')
   const code = codeLines(lines)
-  const hidden = lines
-    .map((line, i) => (code[i] ? hide(line) : line))
-    .join('\n')
-    .replace(CODE_SPAN, hide)
+  const blocks = lines.map((line, i) => (code[i] ? hide(line) : line)).join('\n')
+  const hidden = replaceCodeSpans(blocks, hide)
   return change(hidden).replace(/\u0000(\d+)\u0000/g, (_, index: string) => kept[Number(index)])
 }
 
@@ -147,16 +143,18 @@ function headingAt(lines: readonly string[], i: number): { level: number; text: 
 
 /** Use the same math boundaries for exclusions and literal footnote examples. */
 function replaceMath(text: string, replace: (match: string, offset: number) => string): string {
+  // Consume escapes in pairs, so an even number of backslashes still
+  // permits a formula to open. Escaped closing delimiters stay inside it.
+  const formula = (match: string, math: string | undefined, offset: number) => math ? replace(math, offset) : match
   return text
-    .replace(/\$\$[\s\S]*?\$\$/g, replace)
-    .replace(/\\\[[\s\S]*?\\\]/g, replace)
-    .replace(/\\\([\s\S]*?\\\)/g, replace)
-    .replace(/(?<![\\$])\$(?=\S)(?:\\.|[^$\n\\])+?(?<=\S)\$(?!\d)/g, replace)
+    .replace(/\\\\|(\\\[(?:\\[\s\S]|[^\\])*?\\\])/g, formula)
+    .replace(/\\\\|(\\\((?:\\[\s\S]|[^\\])*?\\\))/g, formula)
+    .replace(/\\[\\$]|(\$\$(?:\\[\s\S]|[^\\])*?\$\$|\$(?!\$)(?=\S)(?:\\.|[^$\n\\])+?(?<=\S)\$(?!\d))|\$\$/g, formula)
 }
 
 function withoutLiterals(counted: string, skip: readonly Skip[]): string {
   if (skip.includes('code')) {
-    counted = withoutCodeBlocks(counted).replace(CODE_SPAN, ' ')
+    counted = replaceCodeSpans(withoutCodeBlocks(counted), () => ' ')
   }
   if (skip.includes('math')) {
     // A $ in code, counted or not, is no math: `$x$`, or $$ in a fenced example.
@@ -230,7 +228,8 @@ function sections(text: string, skip: readonly Skip[]): { body: string; footnote
   const lines = source.split('\n')
   const code = codeLines(lines)
   const blank = (s: string): string => s.replace(/[^\n]/g, ' ')
-  const outsideCode = lines.map((line, i) => code[i] ? blank(line) : line).join('\n').replace(CODE_SPAN, blank)
+  const outsideBlocks = lines.map((line, i) => code[i] ? blank(line) : line).join('\n')
+  const outsideCode = replaceCodeSpans(outsideBlocks, blank)
   const included = skip.includes('code') ? outsideCode : source
   const marks: { from: number; to: number; depth: number }[] = []
   const prose = replaceMath(outsideCode, (math, from) => {

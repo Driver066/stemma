@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildWordnet, readWordnet, synonymsOf } from '../../src/shared/dictionary/wordnet'
 import type { WordnetFiles } from '../../src/shared/dictionary/wordnet'
+import { findFootnotes } from '../../src/shared/footnotes'
 import { countedTextWithout, countNote, countWords, goalOf, goalState, hasTarget } from '../../src/shared/wordCount'
 
 const DICT = join(__dirname, '../../node_modules/wordnet-db/dict')
@@ -192,6 +193,27 @@ describe('word goals', () => {
     const skip = ['math', 'code', 'quotes', 'references'] as const
     expect(countNote(text, skip)).toMatchObject({ words: 3, bodyWords: 1, footnoteWords: 2 })
     expect(countNote(text, [...skip, 'footnotes'])).toMatchObject({ words: 1, bodyWords: 1, footnoteWords: 2 })
+  })
+
+  it('recognizes real footnotes between escaped backticks and math delimiters', () => {
+    for (const [open, close] of [['`', '`'], ['$', '$'], ['\\(', '\\)'], ['\\[', '\\]']]) {
+      for (const n of [0, 1, 2, 3]) {
+        const slashes = '\\'.repeat(n)
+        const text = 'Use ' + slashes + open + 'one^[note words] two' + slashes + close + ' here.'
+        const escaped = n % 2 === 1
+        expect(countNote(text, ['footnotes'])).toMatchObject({ words: escaped ? 4 : 6, footnoteWords: escaped ? 2 : 0 })
+        expect(countNote(text, ['footnotes', 'math', 'code']).words).toBe(escaped ? 4 : 2)
+        if (open === '`' || open === '$') expect(findFootnotes(text).inline).toHaveLength(escaped ? 1 : 0)
+      }
+    }
+  })
+
+  it('keeps escaped punctuation separate from later code and adjacent formulas', () => {
+    const text = 'Use \\`one[^a] `code^[literal]` and ``a ` b^[literal]`` $x$$y^[literal]$ here.\n\n[^a]: note words'
+    expect(countNote(text, ['code', 'math', 'footnotes'])).toMatchObject({ words: 4, footnoteWords: 2 })
+    expect(countNote(text, ['footnotes']).footnoteWords).toBe(2)
+    expect(countNote('Use \\`one two\\` here.', ['code']).words).toBe(4)
+    expect(countNote('Use `x\\` then^[real] here.', ['code', 'footnotes'])).toMatchObject({ words: 3, footnoteWords: 1 })
   })
 
   it('keeps footnote examples in code, math and escaped text literal', () => {

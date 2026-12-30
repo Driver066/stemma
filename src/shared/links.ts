@@ -30,6 +30,18 @@ export interface WikiLink {
 const WIKI_LINK = /(!?)\[\[([^[\]\n|#]*?)(?:#([^[\]\n|]*?))?(?:\\?\|([^[\]\n]*))?\]\]/g
 
 /**
+ * Outside code, consume escaped backslashes and backticks in pairs. Inside
+ * a span, only a run of the same length closes it. An unmatched run stays
+ * literal, and a span may cross a line break but never a blank line.
+ */
+export function replaceCodeSpans(text: string, replace: (code: string) => string): string {
+  return text.replace(
+    /\\[\\`]|(`+)(?!`)(?:[^\n]|\n(?![ \t]*\r?\n))*?(?<!`)\1(?!`)|`+/g,
+    (match, ticks) => ticks ? replace(match) : match
+  )
+}
+
+/**
  * Replaces code (fenced blocks, indented blocks and inline spans) with
  * spaces of the same length, so that links written as code are not taken
  * for links.
@@ -37,12 +49,7 @@ const WIKI_LINK = /(!?)\[\[([^[\]\n|#]*?)(?:#([^[\]\n|]*?))?(?:\\?\|([^[\]\n]*))
 export function maskCode(text: string): string {
   const blank = (match: string): string => match.replace(/[^\n]/g, ' ')
   const fenced = text.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1?\2[ \t]*$|(?![\s\S]))/gm, blank)
-  // Skip escaped backslashes and backticks before looking for an opener.
-  // Inside code, backslashes are literal. A span stops at a blank line.
-  return maskIndentedCode(fenced).replace(
-    /\\[\\`]|(`+)(?:(?!\n[ \t]*\n)[^`]|(?!\1)`+)*?[^`]\1(?!`)/g,
-    (match, ticks) => ticks ? blank(match) : match
-  )
+  return replaceCodeSpans(maskIndentedCode(fenced), blank)
 }
 
 /**
