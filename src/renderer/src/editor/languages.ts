@@ -1,7 +1,11 @@
 import { LanguageDescription, LanguageSupport, StreamLanguage } from '@codemirror/language'
 import type { StreamParser } from '@codemirror/language'
 import type { Extension } from '@codemirror/state'
+import { css } from '@codemirror/lang-css'
+import { html } from '@codemirror/lang-html'
+import { javascript, javascriptLanguage } from '@codemirror/lang-javascript'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { baseName, splitExtension } from '../../../shared/paths'
 import { mathSyntax } from './mathSyntax'
 import { quotedCode } from './quotedCode'
 import { wikiLinkSyntax } from './wikiLinkSyntax'
@@ -37,15 +41,34 @@ const KIND_BY_EXTENSION: Record<string, FileKind> = {
 
 /** Decides how a file is edited from its name. Unknown files are plain text. */
 export function fileKind(path: string): FileKind {
-  const name = path.slice(path.lastIndexOf('/') + 1)
-  const dot = name.lastIndexOf('.')
-  if (dot <= 0) return 'text'
-  return KIND_BY_EXTENSION[name.slice(dot + 1).toLowerCase()] ?? 'text'
+  const ext = fileExtension(path)
+  return Object.hasOwn(KIND_BY_EXTENSION, ext) ? KIND_BY_EXTENSION[ext] : 'text'
 }
 
-/** Prose is wrapped and set in a reading font; code is not. */
-export function isProse(kind: FileKind): boolean {
-  return kind === 'markdown' || kind === 'latex' || kind === 'text'
+export function fileExtension(path: string): string {
+  return splitExtension(baseName(path)).extension.slice(1).toLowerCase()
+}
+
+// These are *editing* modes. A highlighted script does not acquire run,
+// debugger or language-server commands for one of Stemma's course languages.
+const TEXT_FORMATS = new Map<string, string>([
+  ['json', 'JSON'], ['jsonc', 'JSONC'], ['yaml yml', 'YAML'], ['toml', 'TOML'],
+  ['ini cfg conf properties', 'INI'], ['html htm', 'HTML'], ['xml', 'XML'], ['css', 'CSS'],
+  ['csv', 'CSV'], ['tsv', 'TSV'], ['log', 'LOG'], ['dat', 'DAT'],
+  ['js mjs cjs', 'JavaScript'], ['jsx', 'JSX'], ['ts mts cts', 'TypeScript'], ['tsx', 'TSX'],
+  ['sh bash zsh', 'Shell'], ['ps1', 'PowerShell'], ['sql', 'SQL'], ['rs', 'Rust'], ['go', 'Go'],
+  ['jl', 'Julia'], ['m', 'MATLAB'], ['r', 'R'], ['f for f90 f95 f03', 'Fortran'],
+  ['rb', 'Ruby'], ['kt', 'Kotlin'], ['lua', 'Lua'], ['swift', 'Swift'], ['pyw', 'Python']
+].flatMap(([extensions, name]) => extensions.split(' ').map((ext): [string, string] => [ext, name])))
+
+/** Label for structured text, or null for ordinary writing and dedicated editors. */
+export function textFormat(path: string): string | null {
+  const ext = fileExtension(path)
+  return TEXT_FORMATS.get(ext) ?? (fileKind(path) === 'text' ? codeLanguage(ext)?.name ?? null : null)
+}
+
+export function isProse(kind: FileKind, path = ''): boolean {
+  return kind === 'markdown' || kind === 'latex' || (kind === 'text' && !textFormat(path))
 }
 
 /** Describes a language whose support is a stream parser, loaded on first use. */
@@ -90,7 +113,20 @@ const CODE_LANGUAGES: LanguageDescription[] = [
     ['ts', 'tsx'],
     async () => (await import('@codemirror/legacy-modes/mode/javascript')).typescript
   ),
-  streamed('json', [], async () => (await import('@codemirror/legacy-modes/mode/javascript')).json),
+  LanguageDescription.of({ name: 'json', load: async () => (await import('@codemirror/lang-json')).json() }),
+  LanguageDescription.of({
+    name: 'jsonc',
+    load: async () => new LanguageSupport(javascriptLanguage.configure({ top: 'SingleExpression' }))
+  }),
+  LanguageDescription.of({ name: 'html', alias: ['htm'], load: async () => html() }),
+  LanguageDescription.of({ name: 'xml', load: async () => (await import('@codemirror/lang-xml')).xml() }),
+  LanguageDescription.of({ name: 'css', load: async () => css() }),
+  streamed('ini', ['cfg', 'conf', 'properties'], async () => (await import('@codemirror/legacy-modes/mode/properties')).properties),
+  streamed('powershell', ['ps1'], async () => (await import('@codemirror/legacy-modes/mode/powershell')).powerShell),
+  streamed('ruby', ['rb'], async () => (await import('@codemirror/legacy-modes/mode/ruby')).ruby),
+  streamed('kotlin', ['kt'], async () => (await import('@codemirror/legacy-modes/mode/clike')).kotlin),
+  streamed('lua', [], async () => (await import('@codemirror/legacy-modes/mode/lua')).lua),
+  streamed('swift', [], async () => (await import('@codemirror/legacy-modes/mode/swift')).swift),
   LanguageDescription.of({ name: 'java', load: async () => (await import('@codemirror/lang-java')).java() }),
   streamed(
     'shell',
@@ -178,10 +214,12 @@ export async function languageSupport(kind: FileKind, path = ''): Promise<Extens
       return cpp()
     }
     case 'text': {
-      const name = path.slice(path.lastIndexOf('/') + 1)
-      const dot = name.lastIndexOf('.')
-      const language = dot > 0 ? codeLanguage(name.slice(dot + 1)) : null
-      return language ? await language.load() : []
+      const ext = fileExtension(path)
+      if (/^(?:[cm]?[jt]s|[jt]sx)$/.test(ext)) {
+        return javascript({ jsx: ext.endsWith('x'), typescript: ext.includes('t') })
+      }
+      const language = codeLanguage(textFormat(path) ?? '')
+      return language ? language.load() : []
     }
   }
 }

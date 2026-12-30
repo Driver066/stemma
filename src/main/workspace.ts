@@ -4,9 +4,9 @@ import type { FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import type { DirEntry, EntryKind, FileContent, WriteResult } from '../shared/api'
 import { isValidName, splitExtension } from '../shared/paths'
+import { MAX_FILE_BYTES } from '../shared/fileLimits'
 
-/** Files larger than this are not opened in the editor. */
-export const MAX_FILE_BYTES = 5 * 1024 * 1024
+export { MAX_FILE_BYTES }
 
 /** Folders that are never shown in the file tree. */
 const HIDDEN_DIRS = new Set(['node_modules', '__pycache__'])

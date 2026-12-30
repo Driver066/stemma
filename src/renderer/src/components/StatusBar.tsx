@@ -13,7 +13,7 @@ import { MENU_TITLES } from '../../../shared/languageMenu'
 import { countedTextWithout, countWords, goalOf, goalState, hasTarget } from '../../../shared/wordCount'
 import type { Count, Goal, Skip } from '../../../shared/wordCount'
 import { isReading, stopReading, subscribeReading } from '../editor/readAloud'
-import { fileKind } from '../editor/languages'
+import { fileKind, textFormat } from '../editor/languages'
 import { documentText, editDocument, revealInDocument, subscribeStatus } from '../editor/registry'
 import type { DocumentStatus, RevealTarget } from '../editor/registry'
 import { countsSignificantFigures, sigfigsChange } from '../../../shared/chemistry/sigfigs'
@@ -122,7 +122,7 @@ function useWordCount(path: string | null, enabled: boolean, skip: readonly Skip
   const skipKey = skip.join(',')
   useEffect(() => {
     setCount(null)
-    if (!enabled || path === null || !['markdown', 'text'].includes(fileKind(path))) return
+    if (!enabled || path === null || !['markdown', 'text'].includes(fileKind(path)) || textFormat(path)) return
     let text: string | null = null
     let timer: ReturnType<typeof setTimeout> | undefined
     const read = (): void => {
@@ -551,7 +551,7 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, 
                       {MENU_TITLES[language]}
                     </button>
                   ) : (
-                    <span>{t(`kind.${fileKind(activePath)}`)}</span>
+                    <span>{textFormat(activePath) ?? t(`kind.${fileKind(activePath)}`)}</span>
                   )}
                 </>
               )

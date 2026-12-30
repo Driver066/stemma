@@ -71,7 +71,10 @@ const saving = new Set<string>()
 export async function saveSamples(root: string, source: unknown, raw: unknown, expected: unknown): Promise<StoredSamples> {
   if (expected !== null && (typeof expected !== 'string' || !/^[a-f0-9]{64}$/.test(expected))) throw new Error('SAMPLES_INVALID')
   const set = parseSampleSet(raw)
-  const bytes = Buffer.from(JSON.stringify(set) + '\n')
+  // The samples are also edited by hand. Keep a previously valid set writable
+  // even if the extra indentation would take it past the on-disk limit.
+  const pretty = Buffer.from(JSON.stringify(set, null, 2) + '\n')
+  const bytes = pretty.length <= MAX_SET_BYTES ? pretty : Buffer.from(JSON.stringify(set) + '\n')
   const file = (await sampleSource(root, source)) + '.samples.json'
   const key = process.platform === 'linux' ? file : file.normalize('NFC').toLowerCase()
   if (saving.has(key)) throw new Error('SAMPLES_CONFLICT')
