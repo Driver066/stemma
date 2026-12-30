@@ -2,7 +2,13 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0, 0.14.1, 0.14.2, 0.14.3, 0.15.0, 0.16.0, 0.16.1, 0.16.2 and 0.17.0 were published as releases. 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0, 0.14.1, 0.14.2, 0.14.3, 0.15.0, 0.16.0, 0.16.1, 0.16.2, 0.17.0 and 0.17.1 were published as releases. 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.17.1 — More precise clicks in notebook Markdown
+
+- In Live Preview, click a line in a quote or code example to edit that line. Click a number in a table to place the cursor where you clicked. Switching cells preserves the horizontal scroll position of wide tables and keeps expanded callouts open.
+- Click a plot to inspect a point or drag to pan. Choose **Edit** to change the plot source. When you edit a display equation, the preview appears below its source.
+- Selections stay visible across the title and body of a themed callout. At zoom levels such as 150%, the editor and right sidebar tabs stay aligned when you jump to a location in a note.
 
 ## 0.17.0 — Breakpoints, Markdown in notebooks and full-page OCR
 
