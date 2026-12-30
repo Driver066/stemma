@@ -100,6 +100,7 @@ import { cellStyle, modeOf, useMode } from '../editor/modes'
 import { cellTheme, editorTheme, markdownTheme } from '../editor/theme'
 import { describeError } from '../errors'
 import { movePath, notices } from '../fileOps'
+import { anchoredLine } from '../../../shared/textAnchor'
 import { retranslate, t, translate, useLocale } from '../i18n'
 import { debugSource, startRun } from '../run/runs'
 import { recordCommand } from '../exercises/facts'
@@ -644,7 +645,7 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
           active: () => api.isActive,
           view: () => view,
           syncWithDisk: () => void syncWithDisk(0),
-          reveal: ({ line, column = 0, length = 0, place, edit, keepFocus = false }) => {
+          reveal: ({ line, column = 0, length = 0, place, edit, keepFocus = false, taskAnchor }) => {
             if (edit) return revealEdit(view, edit)
             const { doc } = view.state
             forgetKeptScroll(view)
@@ -666,6 +667,13 @@ export function EditorPanel({ params, api }: IDockviewPanelProps<{ path: string 
               })
               if (!keepFocus) view.focus()
               return
+            }
+            if (taskAnchor) {
+              const located = anchoredLine(doc, line, taskAnchor)
+              if (located === null) {
+                notices.publish(t('tasks.changed'))
+                column = length = 0
+              } else line = located
             }
             const target = doc.line(Math.min(Math.max(line, 1), doc.lines))
             const from = Math.min(target.from + column, target.to)

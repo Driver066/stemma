@@ -200,7 +200,7 @@ const marking = new WeakMap<Viewer, { place: PdfReveal; until: number }>()
 /** Scrolls to a place from the source and marks it for a moment. */
 function reveal(viewer: Viewer, place: PdfReveal): void {
   const view = viewer.getPageView(place.page - 1) as PageView | undefined
-  if (!view) return
+  if (!view) return place.onMissing?.()
   const [left, , , top] = view.viewport.viewBox
   const first = place.rects[0]
   // A little above the first line, so that it does not sit at the very edge.

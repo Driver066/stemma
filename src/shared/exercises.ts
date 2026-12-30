@@ -171,6 +171,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
    * with the quick capture.
    */
   'tasks:add',
+  'tasks:open-source',
   'tasks:done',
   'tasks:due',
   'tasks:filter-due',

@@ -10,7 +10,7 @@ import type { EnvironmentReport } from './environment'
 import type { FoundText, TextSearchOptions } from './textSearch'
 import type { DraftCommand, DraftSaved } from './drafts'
 import type { TimerAction, TimerAlarm, TimerKind, TimerState } from './timer'
-import type { TaskAction, TaskState } from './tasks'
+import type { TaskAction, TaskSource, TaskState } from './tasks'
 import type { MenuContext } from './languageMenu'
 import type { BrowserApi } from './browser'
 import type { Formula } from './formulas/model'
@@ -86,6 +86,8 @@ export interface WorkspaceInfo {
   sandbox?: boolean
   /** A note to open as the folder opens, such as the sandbox's guide to itself. */
   startFile?: string
+  /** A task that opened this folder in a new window. */
+  startSource?: TaskSource
 }
 
 /** A folder in the list of recent ones. */
@@ -302,6 +304,7 @@ export type MenuCommand =
   | 'show-problems'
   | 'show-timer'
   | 'show-tasks'
+  | 'add-task-here'
   | 'show-web'
   | 'show-samples'
   /** Shows or hides the scratchpad, the bar of drafts on the right. */
@@ -366,7 +369,7 @@ export interface StemmaApi {
      * Leaves the sandbox, which is deleted, for the folder that was open
      * before it, or for none.
      */
-    leaveSandbox(): Promise<WorkspaceInfo | null>
+    leaveSandbox(): Promise<WorkspaceInfo | null | undefined>
     /** The folders opened lately that are still there, the latest first. */
     recent(): Promise<RecentFolder[]>
     /**
@@ -727,6 +730,9 @@ export interface StemmaApi {
     get(): Promise<TaskState>
     /** Changes the list; resolves to the list after. */
     act(action: TaskAction): Promise<TaskState>
+    /** Follow an existing task in its own folder. False if that folder must be opened by hand. */
+    openSource(id: string): Promise<boolean>
+    onOpenSource(listener: (source: TaskSource) => void): () => void
     /** Calls `listener` whenever the list changes, in any window. */
     onChange(listener: (state: TaskState) => void): () => void
     /**
@@ -873,6 +879,7 @@ export const IPC = {
   timerShow: 'timer:show',
   tasksGet: 'tasks:get',
   tasksAct: 'tasks:act',
+  tasksOpenSource: 'tasks:open-source',
   tasksChanged: 'tasks:changed',
   tasksCloseCapture: 'tasks:close-capture',
   tasksCapture: 'tasks:capture',

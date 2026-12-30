@@ -442,6 +442,9 @@ function noteMenu(menu: Menu, target: EditorMenuTarget): void {
   clipboard(menu, view)
   // The draft is shown as the settings say.
   if (target.tabId === null) return
+  menu.item(t('tasks.addHere'), () => {
+    if (stillHere(target)) pageCommands.publish('add-task-here')
+  })
   if (selected) {
     menu.separator()
     menu.item(t('editorMenu.copyToDraft'), command('copy-to-draft'))

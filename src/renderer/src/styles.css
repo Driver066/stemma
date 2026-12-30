@@ -13199,6 +13199,40 @@ mark.links-match {
   color: var(--text-faint);
 }
 
+.tasks-add .icon-button[aria-pressed='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.task-location {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  margin-top: 2px;
+  padding: 1px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.task-location svg { flex: none; }
+.task-location span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-location:hover span { text-decoration: underline; }
+.task-pending {
+  align-self: flex-start;
+  max-width: calc(100% - 32px);
+  margin: -5px 16px 8px;
+}
+
 /* The groups a #word being typed may name, under its field. */
 .tasks-suggest-anchor {
   position: relative;

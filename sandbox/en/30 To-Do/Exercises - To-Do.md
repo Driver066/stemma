@@ -1,6 +1,6 @@
 ## Make two reminders for a course
 
-**Your personal task list is shared with the sandbox.** Tasks remain after you leave. Use a new practice group. When you finish, delete the test tasks first, then the group.
+**Your personal task list is shared with the sandbox.** Tasks without a link remain after you leave. Use a new practice group. When you finish, delete the test tasks first, then the group.
 
 > [!exercise] Open the to-do list %%event panel:tasks%%
 > Choose View > To-Do, or click the list with ticks after the timer in the right sidebar.
@@ -18,6 +18,11 @@
 > > Use `#PracticeChemistry @fri` on the same line. You can also use a unique prefix of the group name.
 
 ## Optional · Filter, complete, move and capture tasks
+
+> [!exercise] Return to a question %%event tasks:open-source%% %%optional%%
+> Select “Where did each task land?” above. Choose **File > Add Task at Current Location…**, enter `Review my answer` and press Return. Open another note, then click the location under the task. Did you return to the question with the task still unchecked?
+>
+> Only this sandbox shows the temporary task. Click **Leave** to discard it or keep the task without the link. You can also right-click it to keep just that task.
 
 > [!exercise] Find due tasks %%event tasks:filter-due%% %%optional%%
 > Change the date on “Practice lab report” to Today. Check the date color and the count on the tab. Fold the inbox and click **Due** beside the title. Can you find the task and its group name? Click **Due** again and reopen the inbox.

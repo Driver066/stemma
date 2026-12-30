@@ -7,7 +7,7 @@ import { followMenu, runEmbeddedCommand } from './editor/codeTarget'
 import type { ReactNode } from 'react'
 import type { MenuCommand, PdfExportResult, WorkspaceInfo } from '../../shared/api'
 import { pageCommands, fileCommands, showDraft } from './pageCommands'
-import { baseName } from '../../shared/paths'
+import { baseName, pathAfterMove } from '../../shared/paths'
 import { isTextNote } from '../../shared/drawing'
 import type { PdfExportOptions } from '../../shared/pdfExport'
 import { noteWidthCss } from '../../shared/settings'
@@ -28,7 +28,8 @@ import type { MathResult } from '../../shared/formulas/calculate'
 import { resetOwnFormulas } from './formulas/library'
 import { workOut } from './formulas/workOut'
 import { countsSignificantFigures, sigfigsChange } from '../../shared/chemistry/sigfigs'
-import { editDocument } from './editor/registry'
+import { clearPendingReveals, editDocument } from './editor/registry'
+import { clearPdfReveals } from './latex/sync'
 import type { FileTreeHandle } from './components/FileTree'
 import { barLimits, SidebarResizer, useSidebarWidth, useWorkspaceWidth } from './components/SidebarResizer'
 import { StatusBar } from './components/StatusBar'
@@ -42,7 +43,7 @@ import { isReading, startReading, stopReading } from './editor/readAloud'
 import { giveUp, settleBeforeClosing, settleBeforeLeaving } from './editor/unsaved'
 import { keepUnsavedEdits, offerRecovery } from './editor/recovery'
 import { describeError } from './errors'
-import { bindTabs, fileOpens, notices, setWorkspaceRoot, toasts, treeReveals } from './fileOps'
+import { bindTabs, fileOpens, moves, notices, setWorkspaceRoot, toasts, treeReveals } from './fileOps'
 import type { TreeReveal } from './fileOps'
 import { t, useLocale } from './i18n'
 import { OutputPanel } from './components/OutputPanel'
@@ -110,6 +111,8 @@ import type { RevealTarget } from './editor/registry'
 import { showTimerKind, TimerPanel } from './components/TimerPanel'
 import { TasksPanel } from './components/TasksPanel'
 import { begin as watchTasks } from './tasks/store'
+import type { TaskSource } from '../../shared/tasks'
+import { currentSource, revealSource } from './tasks/source'
 import { WebLayer, WebPanelSlot } from './components/WebPanel'
 import { playChime } from './timer/chime'
 import { begin as watchTimers, focusEnded, showLinkedTimer, takeTimerState } from './timer/store'
@@ -327,6 +330,8 @@ export function App() {
   const panelsRef = useRef(panels)
   panelsRef.current = panels
   const [activePath, setActivePath] = useState<string | null>(null)
+  const [taskSource, setTaskSource] = useState<TaskSource | null>(null)
+  const [requestedSource, setRequestedSource] = useState<TaskSource | null>(null)
   const [activeTabId, setActiveTabId] = useState<string | null>(null)
   const followActiveTab = useCallback((path: string | null, tabId: string | null) => {
     setExpandedPanel(null)
@@ -444,6 +449,18 @@ export function App() {
   useEffect(() => watchTimers(), [])
   // The to-do list, followed from the start, for the tab's count and the exercises.
   useEffect(() => watchTasks(), [])
+  useEffect(() => window.stemma.tasks.onOpenSource(setRequestedSource), [])
+  useEffect(() => moves.subscribe(({ from, to }) => {
+    setTaskSource((source) => {
+      const path = source && pathAfterMove(source.path, from, to)
+      return source && path ? { ...source, path } : source
+    })
+  }), [])
+  useEffect(() => {
+    if (!requestedSource || workspace?.root !== requestedSource.root) return
+    setRequestedSource(null)
+    void revealSource(requestedSource, () => rootRef.current)
+  }, [workspace, requestedSource])
   // A timer was chosen from the to-do list or from its notification.
   useEffect(() => {
     const off = window.stemma.timer.onShow((kind) => showLinkedTimer.publish(kind))
@@ -492,6 +509,7 @@ export function App() {
 
   useEffect(() => {
     void window.stemma.workspace.current().then((info) => {
+      if (info?.startSource) setRequestedSource(info.startSource)
       openRecentList(info?.root ?? null)
       startLayoutPractice(info?.sandbox === true)
       setProgressScope(info)
@@ -530,8 +548,11 @@ export function App() {
       if ((info?.root ?? null) !== rootRef.current) {
         giveUp(leaving.discarded)
         editTrail.clear()
+        clearPendingReveals()
+        clearPdfReveals()
         resetSamples()
         setActivePath(null)
+        setTaskSource(null)
       }
       folderChanged()
       resetOutput()
@@ -705,6 +726,15 @@ export function App() {
         case 'show-web':
           showPanel(command.slice('show-'.length) as ViewPanelId)
           break
+        case 'add-task-here': {
+          const root = rootRef.current
+          const source = root && currentSource(root)
+          if (source) {
+            setTaskSource(source)
+            showPanel('tasks')
+          }
+          break
+        }
         case 'toggle-drafts':
           setBarVisible('right', !panelsRef.current.visible.right)
           break
@@ -1101,7 +1131,7 @@ export function App() {
       case 'timer':
         return <TimerPanel active={active} />
       case 'tasks':
-        return <TasksPanel active={active} />
+        return <TasksPanel key={workspace.root} active={active} workspace={workspace} source={taskSource} onSource={setTaskSource} />
       case 'samples':
         return <SamplesPanel active={active} path={activePath} />
       case 'web':

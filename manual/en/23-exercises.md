@@ -15,7 +15,7 @@ Hide closes the guide until you click Show the getting-started guide, which take
 
 ## Exercises in the sandbox
 
-This is a **temporary folder**. Leaving clears practice files and their history but keeps exercise progress. Sidebar and format bar layouts are temporary in this window. Other settings, drafts and tasks are shared.
+This is a **temporary folder**. Leaving clears practice files and their history but keeps exercise progress. Sidebar and format bar layouts are temporary in this window. Other settings, drafts and personal tasks are shared. [Tasks linked to practice files](25-tasks.md) are temporary. Click **Leave** to choose whether to keep them without the links.
 
 File > Return to Sandbox Home and Show Learning Path keep your work. To keep a copy, choose File > Save a Copy of the Sandbox… and pick a folder outside the sandbox. Confirm Reset Sandbox… to replace the files with fresh examples.
 

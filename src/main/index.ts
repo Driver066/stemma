@@ -149,6 +149,7 @@ interface WindowState {
   stopWatching: (() => void) | null
   /** The folder it showed before the sandbox, to return to when the sandbox is left. */
   beforeSandbox: string | null
+  startSource?: WorkspaceInfo['startSource']
   /** What its page last said is in front, which decides the language menu. */
   menuContext: MenuContext
   /** The notebooks' kernels its page started, which end when it closes. */
@@ -336,6 +337,7 @@ const SANDBOX_SOURCE = app.isPackaged
 function leaveSandbox(root: string | null): void {
   if (root === null || !isSandbox(root)) return
   if ([...windows.values()].some((state) => state.root === root)) return
+  tasks?.leaveSandbox(root)
   stopRunsIn(root)
   stopKernelsIn(root)
   stopTexBuildsIn(root)
@@ -669,9 +671,9 @@ let tasks: TaskService | null = null
 
 /** The to-do list, which every window shares. */
 function taskService(): TaskService {
-  tasks ??= new TaskService(path.join(app.getPath('userData'), 'tasks.json'), (state) => {
+  tasks ??= new TaskService(path.join(app.getPath('userData'), 'tasks.json'), () => {
     timers?.syncTasks()
-    sendToAll(IPC.tasksChanged, state)
+    for (const state of windows.values()) sendTo(state, IPC.tasksChanged, taskService().forWindow(state.root))
   })
   return tasks
 }
@@ -753,6 +755,12 @@ function registerQuickCapture(): void {
 function registerIpc(): void {
   ipcMain.handle(IPC.workspaceCurrent, (event) => {
     const root = rootOf(event.sender)
+    const state = stateOf(event.sender)
+    if (state?.startSource && state.startSource.root === root) {
+      const startSource = state.startSource
+      delete state.startSource
+      return { ...workspaceInfo(startSource.root), startSource }
+    }
     return root ? workspaceInfo(root) : null
   })
 
@@ -890,6 +898,19 @@ function registerIpc(): void {
   ipcMain.handle(IPC.workspaceLeaveSandbox, async (event) => {
     const state = stateOf(event.sender)
     if (!state) return null
+    const root = state.root
+    if (root && isSandbox(root) && tasks?.get().tasks.some((task) => task.practice && task.source?.root === root)) {
+      const { response } = await dialog.showMessageBox(state.window, {
+        type: 'question',
+        message: t('tasks.keepQuestion'),
+        detail: t('tasks.keepDetail'),
+        buttons: [t('tasks.keepAll'), t('tasks.discard'), t('dialog.cancel')],
+        defaultId: 2,
+        cancelId: 2
+      })
+      if (response === 2 || state.root !== root || state.window.isDestroyed()) return undefined
+      if (response === 0) tasks.keepPractice(root)
+    }
     const before = state.beforeSandbox
     state.beforeSandbox = null
     // The folder before, unless it is gone or another window shows it now.
@@ -1060,8 +1081,29 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.timerGet, () => timerService().get())
   ipcMain.handle(IPC.timerAct, (_event, action: unknown) => timerService().act(action))
-  ipcMain.handle(IPC.tasksGet, () => taskService().get())
-  ipcMain.handle(IPC.tasksAct, (_event, action: unknown) => taskService().act(action))
+  ipcMain.handle(IPC.tasksGet, (event) => taskService().forWindow(stateOf(event.sender)?.root))
+  ipcMain.handle(IPC.tasksAct, (event, action: unknown) => {
+    const root = stateOf(event.sender)?.root
+    taskService().act(action, root, !!root && isSandbox(root))
+    return taskService().forWindow(root)
+  })
+  ipcMain.handle(IPC.tasksOpenSource, async (event, id: unknown) => {
+    const state = stateOf(event.sender)
+    const source = taskService().forWindow(state?.root).tasks.find((task) => task.id === id)?.source
+    if (!state || !source) return false
+    // Only open a new window for a known recent folder, never a path from a hand-edited task file.
+    if (!windowShowing(source.root) && (!recentFolders.includes(source.root) || !(await isDirectory(source.root)))) return false
+    const target = windowShowing(source.root)
+    if (target) {
+      focusWindow(target)
+      if (target.startSource) target.startSource = source
+      else sendTo(target, IPC.tasksOpenSource, { ...source, root: target.root })
+    } else {
+      createWindow(source.root).startSource = source
+      await rememberFolder(source.root)
+    }
+    return true
+  })
   ipcMain.handle(IPC.tasksCapture, async (event, line: unknown) => {
     const service = taskService()
     const { text, group, due } = parseCapture(asString(line), service.get().groups, dayOf(Date.now()))
@@ -1145,6 +1187,7 @@ function registerIpc(): void {
     localized(async () => {
       const root = requireWorkspace(event.sender)
       await moveEntry(root, asString(from), asString(to))
+      tasks?.moveSources(root, asString(from), asString(to))
       // The history goes with a file; a folder's files start a new one.
       await historyStore().move(root, asString(from), asString(to)).catch(() => undefined)
     })
@@ -2141,6 +2184,11 @@ function buildMenu(front = frontWindow()): Menu {
           accelerator: settings.quickCapture ? settings.quickCaptureKey : undefined,
           registerAccelerator: false,
           click: () => openQuickCapture()
+        },
+        {
+          label: t('tasks.addHere'),
+          enabled: !!front?.root,
+          click: () => sendMenuCommand('add-task-here')
         },
         { type: 'separator' },
         {

@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, FormEvent, KeyboardEvent, MouseEvent } from 'react'
-import { Calendar, ChevronRight, Ellipsis, FolderPlus, Inbox, Plus } from 'lucide-react'
-import type { ContextMenuItem } from '../../../shared/api'
+import { Calendar, ChevronRight, Ellipsis, FolderPlus, Inbox, Link2, Plus, X } from 'lucide-react'
+import type { ContextMenuItem, WorkspaceInfo } from '../../../shared/api'
 import { INBOX, addDays, dayOf, daysFrom, doneTasks, dueCount, isDay, isDue, openTasks, parseCapture } from '../../../shared/tasks'
-import type { Task, TaskGroup, TaskState } from '../../../shared/tasks'
+import type { Task, TaskGroup, TaskSource, TaskState } from '../../../shared/tasks'
 import type { MessageKey } from '../../../shared/i18n'
 import { acceleratorKeys, showKeys } from '../../../shared/shortcuts'
 import { recordEvent } from '../exercises/facts'
@@ -12,6 +12,8 @@ import { useSettings } from '../settings'
 import { t, useLocale } from '../i18n'
 import { motionLevel } from '../motion'
 import { newId, taskAct, useTaskState } from '../tasks/store'
+import { currentSource, sourceLabel } from '../tasks/source'
+import { notices } from '../notifications'
 import { chooseTaskTimer, taskTimerMenu, TaskTimer } from './TaskTime'
 import { GroupSuggestList, caretMoved, useGroupSuggest } from '../tasks/GroupSuggest'
 
@@ -180,11 +182,20 @@ function useSettling(): [Set<string>, (task: Task) => void] {
   return [settling, finish]
 }
 
+const TaskWorkspace = createContext<WorkspaceInfo | null>(null)
+
 interface TasksPanelProps {
   active: boolean
+  workspace: WorkspaceInfo
+  source: TaskSource | null
+  onSource: (source: TaskSource | null) => void
 }
 
-export function TasksPanel({ active }: TasksPanelProps) {
+export function TasksPanel(props: TasksPanelProps) {
+  return <TaskWorkspace.Provider value={props.workspace}><TaskList {...props} /></TaskWorkspace.Provider>
+}
+
+function TaskList({ active, workspace, source, onSource }: TasksPanelProps) {
   useLocale()
   const { quickCapture, quickCaptureKey } = useSettings()
   const capture = quickCapture
@@ -206,13 +217,16 @@ export function TasksPanel({ active }: TasksPanelProps) {
   // The field to add a task takes the focus when the panel is shown from the menu.
   useEffect(() => {
     if (active) addField.current?.focus({ preventScroll: true })
-  }, [active])
+  }, [active, source])
 
   const add = (line: string, group?: string): boolean => {
     const parts = parseCapture(line, state.groups, today)
     if (parts.text === '') return false
     if (!parts.due || parts.due > today) setDueOnly(false)
-    void taskAct({ type: 'add', id: newId(), text: parts.text, group: parts.group ?? group ?? INBOX, due: parts.due })
+    const target = parts.group ?? group ?? INBOX
+    if (source && !group && folded.has(target)) toggleFolded(target)
+    void taskAct({ type: 'add', id: newId(), text: parts.text, group: target, due: parts.due, source: group ? undefined : source ?? undefined })
+    if (!group) onSource(null)
     return true
   }
 
@@ -224,7 +238,7 @@ export function TasksPanel({ active }: TasksPanelProps) {
 
   return (
     <section className="tasks-panel" aria-label={t('tasks.title')}>
-      <PanelHeader title={t('tasks.title')} help={t('tasks.help') + '\n\n' + capture}>
+      <PanelHeader title={t('tasks.title')} help={[t('tasks.help'), t('tasks.linkHelp'), capture].join('\n\n')}>
         <button
           type="button"
           className="tasks-due-filter"
@@ -251,12 +265,24 @@ export function TasksPanel({ active }: TasksPanelProps) {
           spellCheck={false}
           onInput={suggest.refresh}
           onClick={suggest.refresh}
-          onKeyDown={(event) => void suggest.onKeyDown(event)}
+          onKeyDown={(event) => {
+            if (!suggest.onKeyDown(event) && event.key === 'Escape' && !event.nativeEvent.isComposing) onSource(null)
+          }}
           onKeyUp={(event) => caretMoved(event.key) && suggest.refresh()}
           onBlur={suggest.close}
         />
+        <button type="button" className="icon-button" title={t('tasks.attach')} aria-label={t('tasks.attach')}
+          aria-pressed={!!source} onClick={() => onSource(source ? null : currentSource(workspace.root))}>
+          <Link2 size={15} />
+        </button>
         <GroupSuggestList suggest={suggest} colorOf={(group) => groupColor(state, group)} />
       </form>
+      {source && (
+        <button type="button" className="task-location task-pending" title={t('tasks.detach')} onClick={() => onSource(null)}>
+          <span>{workspace.sandbox && t('tasks.practice') + ' · '}{sourceLabel(source)}</span>
+          <X size={13} aria-label={t('tasks.detach')} />
+        </button>
+      )}
       <div className="tasks-groups">
         {dueOnly ? (
           <DueTasks state={state} today={today} settling={settling} onFinish={finish} />
@@ -573,6 +599,7 @@ interface TaskRowProps {
 }
 
 function TaskRow({ task, state, today, settling, onFinish, sourceGroup }: TaskRowProps) {
+  const workspace = useContext(TaskWorkspace)
   const [editing, setEditing] = useState(false)
   const [dropping, setDropping] = useState(false)
   const [picking, setPicking] = useState(false)
@@ -590,6 +617,8 @@ function TaskRow({ task, state, today, settling, onFinish, sourceGroup }: TaskRo
     const monday = addDays(today, ((8 - new Date(`${today}T00:00`).getDay()) % 7) || 7)
     const choice = await window.stemma.showContextMenu([
       { id: 'edit', label: t('tasks.edit') },
+      ...(workspace && !workspace.sandbox ? [{ id: 'source', label: t(task.source ? 'tasks.relink' : 'tasks.attach') }] : []),
+      ...(task.source ? [{ id: 'detach', label: t(task.practice ? 'tasks.keep' : 'tasks.detach') }] : []),
       { id: 'toggle', label: t(task.done ? 'tasks.markOpen' : 'tasks.markDone') },
       ...(task.done ? [] : [{ label: t('tasks.timers'), items: taskTimerMenu(task.id) }]),
       {
@@ -612,6 +641,10 @@ function TaskRow({ task, state, today, settling, onFinish, sourceGroup }: TaskRo
     ])
     if (choice === null) return
     if (choice === 'edit') setEditing(true)
+    else if (choice === 'source' && workspace) {
+      const source = currentSource(workspace.root)
+      if (source) void taskAct({ type: 'source', id: task.id, source })
+    } else if (choice === 'detach') void taskAct({ type: 'source', id: task.id, source: null })
     else if (choice === 'toggle') toggle()
     else if (choice === 'pick') setPicking(true)
     else if (choice.startsWith('link:') || choice.startsWith('unlink:')) chooseTaskTimer(task.id, choice)
@@ -687,6 +720,7 @@ function TaskRow({ task, state, today, settling, onFinish, sourceGroup }: TaskRo
         <span className="task-text" onDoubleClick={() => !task.done && setEditing(true)}>
           <span className="task-words">{task.text}</span>
           {sourceGroup && <span className="task-source" title={sourceGroup}>{sourceGroup}</span>}
+          {task.source && <SourceButton id={task.id} source={task.source} practice={task.practice} />}
         </span>
       )}
       {!editing && !picking && <TaskTimer task={task} />}
@@ -702,6 +736,23 @@ function TaskRow({ task, state, today, settling, onFinish, sourceGroup }: TaskRo
         </button>
       )}
     </div>
+  )
+}
+
+function SourceButton({ id, source, practice }: { id: string; source: TaskSource; practice?: boolean }) {
+  const label = sourceLabel(source)
+  const location = [source.root, source.path, label].join(' › ')
+  const open = async (): Promise<void> => {
+    if (!(await window.stemma.tasks.openSource(id).catch(() => false))) {
+      notices.publish(t('tasks.openFolder', { root: source.root }))
+    }
+  }
+  return (
+    <button type="button" className="task-location" title={location} aria-label={t('tasks.linked', { location })}
+      onClick={() => void open()} onDoubleClick={(event) => event.stopPropagation()}>
+      <Link2 size={13} aria-hidden="true" />
+      <span>{practice && t('tasks.practice') + ' · '}{label}</span>
+    </button>
   )
 }
 
