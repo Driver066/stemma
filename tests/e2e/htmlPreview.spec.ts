@@ -25,8 +25,8 @@ test('previews the current HTML and local stylesheet without saving either file'
   await tab.locator('.cm-content').click()
   await page.keyboard.press(modifier + '+a')
   await page.keyboard.insertText([
-    '<!doctype html><html><head><link rel="stylesheet" href="../theme.css?v=1">',
-    '<style>h1 { font-size: 26px }</style></head>',
+    '<!doctype html><html class="report" dir="rtl" lang="ar"><head><link rel="stylesheet" href="../theme.css?v=1">',
+    '<style>html.report:lang(ar) h1 { font-size: 26px }</style></head>',
     '<body><h1 style="letter-spacing: 3px">Local lesson</h1><img src="../logo.png"></body></html>'
   ].join(''))
   await tab.locator('.text-view-preview').click()
@@ -34,6 +34,7 @@ test('previews the current HTML and local stylesheet without saving either file'
   await expect(frame.locator('h1')).toBeVisible()
   await expect(frame.locator('h1')).toHaveText('Local lesson')
   await expect(frame.locator('h1')).toHaveCSS('color', 'rgb(6, 40, 90)')
+  await expect(frame.locator('h1')).toHaveCSS('direction', 'rtl')
   await expect(frame.locator('h1')).toHaveCSS('font-size', '26px')
   await expect(frame.locator('h1')).toHaveCSS('letter-spacing', '3px')
   await expect(frame.locator('img')).toHaveJSProperty('naturalWidth', 40)

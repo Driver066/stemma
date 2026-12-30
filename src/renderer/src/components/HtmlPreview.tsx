@@ -39,13 +39,10 @@ async function picture(file: string, remaining: number, signal: AbortSignal): Pr
 async function renderPage(
   source: string, path: string, styles: Map<string, string | null>, images: Set<string>, signal: AbortSignal
 ): Promise<string> {
-  // The template's owner document has no browsing context. No original img, stylesheet,
-  // custom element or frame can start loading while the source is being cleaned.
-  const doc = document.createElement('template').content.ownerDocument
-  const root = doc.createElement('html')
-  root.innerHTML = source
-  DOMPurify.sanitize(root, {
-    IN_PLACE: true,
+  // Parse a complete, inert document so selectors on <html> (class,
+  // lang, dir) work just as they do on the rest of the page.
+  const root = DOMPurify.sanitize(source, {
+    RETURN_DOM: true,
     WHOLE_DOCUMENT: true,
     ALLOWED_TAGS: [
       'title', 'style', 'link', 'main', 'header', 'footer', 'article', 'section', 'aside', 'nav', 'address',
@@ -59,6 +56,8 @@ async function renderPage(
       'rel', 'media', 'href', 'src', 'start', 'reversed', 'colspan', 'rowspan', 'scope', 'span'
     ]
   })
+  if (!root) throw new Error('Could not parse HTML')
+  const doc = root.ownerDocument
   // Consume resource references ourselves. Even ordinary hyperlinks must not navigate the frame.
   for (const node of root.querySelectorAll('[href]:not(link)')) node.removeAttribute('href')
   for (const node of root.querySelectorAll('[src]:not(img)')) node.removeAttribute('src')
@@ -96,7 +95,11 @@ async function renderPage(
       }
     }
   }
-  return '<!doctype html><meta http-equiv="Content-Security-Policy" content="' + policy + '">' + root.innerHTML
+  const csp = doc.createElement('meta')
+  csp.httpEquiv = 'Content-Security-Policy'
+  csp.content = policy
+  doc.head.prepend(csp)
+  return '<!doctype html>' + root.outerHTML
 }
 
 export function HtmlPreview({ view, path, locale, revision }: Props) {
