@@ -46,7 +46,7 @@ export interface Footnotes {
 }
 
 /** `[^label]:` at the start of a line, possibly inside a quote or callout. */
-const DEFINITION = /^((?:[ \t]{0,3}>)*[ \t]{0,3})\[\^([^\]\s]+)\]:[ \t]?/
+const DEFINITION = /^((?:[ \t]{0,3}>)*[ \t]{0,3})\[\^([^\]\s]+)\]:/
 const REFERENCE = /\[\^([^\]\s]+)\]/g
 
 /** Where the `]` that closes the bracket opened just before `start` is, or -1. */
@@ -75,15 +75,19 @@ export function scanFootnotes(source: string, text: string) {
     if (match) {
       const from = offset + match[1].length
       labelsAt.add(from)
-      const textFrom = offset + match[0].length
+      const afterLabel = offset + match[0].length
+      const textFrom = afterLabel + (/[ \t]/.test(source[afterLabel] ?? '') ? 1 : 0)
       const parts = [source.slice(textFrom, offset + line.length)]
       let end = offset + line.length
       // The lines that follow, up to a blank line or the next definition.
       let next = offset + line.length + 1
       while (index + 1 < lines.length) {
         const following = lines[index + 1]
-        if (following.trim() === '' || DEFINITION.exec(following)) break
-        parts.push(source.slice(next, next + following.length).replace(/^(?:[ \t]{0,3}>)*[ \t]*/, ''))
+        // A masked formula or code example still continues the definition.
+        // Only a real blank line or an unmasked definition starts a new block.
+        const original = source.slice(next, next + following.length)
+        if (original.trim() === '' || DEFINITION.test(following)) break
+        parts.push(original.replace(/^(?:[ \t]{0,3}>)*[ \t]*/, ''))
         end = next + following.length
         next += following.length + 1
         index++

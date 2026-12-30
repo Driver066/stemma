@@ -164,6 +164,20 @@ describe('word goals', () => {
     expect(countNote(text, ['footnotes'])).toMatchObject({ words: 3, bodyWords: 3, footnoteWords: 7 })
   })
 
+  it('keeps a named note together across a whole line of math or code, even when excluded', () => {
+    for (const literal of ['$x$', '`x`', '$$\nx\n$$', '\\[x\\]']) {
+      const text = ['Body[^a].', '', '[^a]: First line', literal, 'last words'].join('\n')
+      expect(countNote(text, ['footnotes'])).toMatchObject({ words: 1, bodyWords: 1, footnoteWords: 5 })
+      expect(countNote(text, ['footnotes', 'math', 'code'])).toMatchObject({ words: 1, bodyWords: 1, footnoteWords: 4 })
+    }
+  })
+
+  it('distinguishes literal labels inside a fenced example from a new definition and a real blank line', () => {
+    const text = ['Body[^a].', '', '[^a]: First', '```text', '[^fake]: sample', '```', '[^b]:$x$', 'last words', '   ', 'After.'].join('\n')
+    expect(countNote(text, ['footnotes'])).toMatchObject({ words: 2, bodyWords: 2, footnoteWords: 7 })
+    expect(countNote(text, ['code', 'math'])).toMatchObject({ words: 5, bodyWords: 2, footnoteWords: 3 })
+  })
+
   it('applies the other exclusions to both subtotals', () => {
     const text = [
       'Body^[visible `code` $x$]. %%hidden^[draft]%%',

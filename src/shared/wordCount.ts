@@ -146,7 +146,7 @@ function headingAt(lines: readonly string[], i: number): { level: number; text: 
 }
 
 /** Use the same math boundaries for exclusions and literal footnote examples. */
-function replaceMath(text: string, replace: (match: string) => string): string {
+function replaceMath(text: string, replace: (match: string, offset: number) => string): string {
   return text
     .replace(/\$\$[\s\S]*?\$\$/g, replace)
     .replace(/\\\[[\s\S]*?\\\]/g, replace)
@@ -154,9 +154,7 @@ function replaceMath(text: string, replace: (match: string) => string): string {
     .replace(/(?<![\\$])\$(?=\S)(?:\\.|[^$\n\\])+?(?<=\S)\$(?!\d)/g, replace)
 }
 
-/** Apply the other exclusions before splitting prose from footnotes. */
-function filteredText(text: string, skip: readonly Skip[]): string {
-  let counted = countedText(text)
+function withoutLiterals(counted: string, skip: readonly Skip[]): string {
   if (skip.includes('code')) {
     counted = withoutCodeBlocks(counted).replace(CODE_SPAN, ' ')
   }
@@ -164,6 +162,12 @@ function filteredText(text: string, skip: readonly Skip[]): string {
     // A $ in code, counted or not, is no math: `$x$`, or $$ in a fenced example.
     counted = withCodeHidden(counted, (text) => replaceMath(text, () => ' '))
   }
+  return counted
+}
+
+/** Quotes and references need the context of the whole note. */
+function withoutSections(counted: string, skip: readonly Skip[]): string {
+  if (!skip.includes('quotes') && !skip.includes('references')) return counted
   const lines = counted.split('\n')
   if (skip.includes('quotes')) {
     // A run of quoted lines is a quote, unless its first line makes it a callout.
@@ -215,20 +219,28 @@ function filteredText(text: string, skip: readonly Skip[]): string {
 
 /** Count a definition where it is written, however often it is referenced. */
 function sections(text: string, skip: readonly Skip[]): { body: string; footnotes: string } {
-  const source = filteredText(text, skip)
-  if (!source.includes('^[') && !source.includes('[^')) return { body: source, footnotes: '' }
+  const counted = countedText(text)
+  if (!counted.includes('^[') && !counted.includes('[^')) {
+    return { body: withoutSections(withoutLiterals(counted, skip), skip), footnotes: '' }
+  }
 
-  // Protect examples and formulas even when the user wants their words counted.
+  // Keep formulas and code in place until the boundaries of the notes are known.
+  // Removing them first could turn a continuation line into a blank one.
+  const source = withoutSections(counted, skip)
   const lines = source.split('\n')
   const code = codeLines(lines)
   const blank = (s: string): string => s.replace(/[^\n]/g, ' ')
   const outsideCode = lines.map((line, i) => code[i] ? blank(line) : line).join('\n').replace(CODE_SPAN, blank)
-  const prose = replaceMath(outsideCode, blank).replace(/\\\\|\\\^(?=\[)|\\\[(?=\^)/g, blank)
+  const included = skip.includes('code') ? outsideCode : source
+  const marks: { from: number; to: number; depth: number }[] = []
+  const prose = replaceMath(outsideCode, (math, from) => {
+    if (skip.includes('math')) marks.push({ from, to: from + math.length, depth: 0 })
+    return blank(math)
+  }).replace(/\\\\|\\\^(?=\[)|\\\[(?=\^)/g, blank)
   const { definitions, found } = scanFootnotes(source, prose)
 
   // Walk only the delimiters. A reference inside a footnote also contributes
   // no words, and a nested note stays part of the footnote count.
-  const marks: { from: number; to: number; depth: number }[] = []
   for (const note of definitions) {
     marks.push({ from: note.from, to: note.textFrom, depth: 1 }, { from: note.to, to: note.to, depth: -1 })
   }
@@ -241,11 +253,11 @@ function sections(text: string, skip: readonly Skip[]): { body: string; footnote
   let at = 0
   let depth = 0
   for (const mark of marks.sort((a, b) => a.from - b.from)) {
-    if (mark.from > at) (depth ? footnotes : body).push(source.slice(at, mark.from))
+    if (mark.from > at) (depth ? footnotes : body).push(included.slice(at, mark.from))
     at = Math.max(at, mark.to)
     depth += mark.depth
   }
-  body.push(source.slice(at))
+  body.push(included.slice(at))
   return { body: body.join(' '), footnotes: footnotes.join(' ') }
 }
 

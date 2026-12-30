@@ -123,6 +123,14 @@ describe('footnote index', () => {
     expect(notes.references.map((ref) => ref.label)).toEqual(['b', 'a', 'b'])
   })
 
+  it('uses actual blank lines to end a definition while ignoring labels in math and code', () => {
+    const content = ['$x$', '`[^literal]: code`', 'last words'].join('\n')
+    const notes = findFootnotes('[^a] and [^b]\n\n[^a]:' + content + '\n[^b]: second\n\nAfter.')
+    expect([...notes.definitions.keys()]).toEqual(['a', 'b'])
+    expect(notes.definitions.get('a')?.text).toBe(content)
+    expect(notes.definitions.get('b')?.text).toBe('second')
+  })
+
   it('leaves out footnotes in comments, as the export does', () => {
     const notes = findFootnotes('%% hidden^[draft] [^x] %% Visible^[real]\n\n%%\n[^x]: gone\n%%')
     expect([...notes.inlineNumbers.values()]).toEqual([1])
