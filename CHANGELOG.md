@@ -2,7 +2,16 @@
 
 [中文](CHANGELOG.zh-CN.md)
 
-All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0, 0.14.1, 0.14.2, 0.14.3, 0.15.0, 0.16.0, 0.16.1, 0.16.2, 0.17.0 and 0.17.1 were published as releases. 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+All of these versions were made in December 2026. 0.1.0, 0.5.0, 0.6.0, 0.6.1, 0.6.2, 0.7.0, 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.9.0, 0.9.1, 0.10.0, 0.11.0, 0.11.1, 0.11.2, 0.12.0, 0.13.0, 0.13.1, 0.13.2, 0.13.3, 0.14.0, 0.14.1, 0.14.2, 0.14.3, 0.15.0, 0.16.0, 0.16.1, 0.16.2, 0.17.0, 0.17.1 and 0.17.2 were published as releases. 0.2, 0.3 and 0.4 were stages of work on main, and what they added is in 0.5.0.
+
+## 0.17.2 — Fit a line to table data and return to a passage from a task
+
+- Select two columns of readings in a Markdown table and choose **Fit line** to see the slope, intercept and R². Insert an editable scatter plot below the table. After correcting a reading, choose **Refresh from table** to update the plot.
+- Edit CSV and TSV files in a table or switch to **Source**. Both views share undo history. Preview local HTML with unsaved changes to linked stylesheets. The preview blocks scripts and external resources.
+- Text files now show line numbers. Click a key or array index in the JSON path to jump to it. Format JSON and JSONC and find syntax errors in **Problems**. Code themes and navigation also cover configuration files and web pages.
+- Choose **File > Add Task at Current Location…** to link a task to a passage or PDF page. Click the location under the task to return to it in the original folder.
+- Hover over the word count to see separate totals for the main text and footnotes, and how many words you have left or are over the limit. To exclude footnotes from just one essay, add `word-count-skip: [footnotes]` to its front matter.
+- When you reopen a notebook, Stemma uses local run records to flag changed code and cells run out of order. It tells you when it has no matching record for an output.
 
 ## 0.17.1 — More precise clicks in notebook Markdown
 
