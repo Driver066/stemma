@@ -1,6 +1,6 @@
 /* An optional navigation margin beside the scroller, never above source
    text. The units of the blueprint ruler follow the editor's mono font. */
-.editor-panel:is([data-kind='python'], [data-kind='cpp'], [data-kind='java']) .editor-body {
+.editor-panel:is([data-kind='python'], [data-kind='cpp'], [data-kind='java'], [data-kind='text']) .editor-body {
   container-type: inline-size;
 }
 .code-context,
@@ -9,15 +9,27 @@
   color: var(--text-muted);
   user-select: none;
 }
+.cm-editor:has(> .code-context) {
+  --code-bar-height: 36px;
+}
+.cm-editor:has(> .code-context) > .cm-panels.cm-panels-top {
+  top: var(--code-bar-height);
+}
 .code-context {
   display: flex;
   flex: none;
   align-items: center;
   gap: 10px;
-  height: 36px;
+  height: var(--code-bar-height);
   padding: 0 10px 0 36px;
   border-bottom: var(--motif-edge) var(--motif-line);
   background: var(--art-symbol) 9px center/20px auto no-repeat;
+}
+.code-context .cm-heading-path-crumb:last-child {
+  color: var(--accent);
+  font-weight: 550;
+  background: var(--motif-wash);
+  border-radius: var(--motif-radius);
 }
 .code-filename,
 .code-scope {
@@ -40,40 +52,40 @@
 .code-navigation-toggle {
   display: none;
 }
-:where([data-theme-code='true']) .code-context ~ .cm-scroller > .cm-gutters {
+:where([data-theme-code='true']) .cm-editor[data-code-art] > .cm-scroller > .cm-gutters {
   color: var(--text-muted);
   background-color: var(--chrome);
   border-right: var(--motif-edge) var(--motif-line);
 }
-:where([data-theme-code='true']) .code-context ~ .cm-scroller .cm-activeLineGutter {
+:where([data-theme-code='true']) .cm-editor[data-code-art] > .cm-scroller .cm-activeLineGutter {
   background: var(--active);
   color: var(--accent);
   font-weight: 650;
 }
-:where([data-theme-code='true']) .code-context ~ .cm-scroller .cm-activeLine {
+:where([data-theme-code='true']) .cm-editor[data-code-art] > .cm-scroller .cm-activeLine {
   background-color: color-mix(in srgb, var(--accent) 9%, transparent);
 }
-:where([data-theme-code='true']) .code-context ~ .cm-scroller .cm-foldGutter span {
+:where([data-theme-code='true']) .cm-editor[data-code-art] > .cm-scroller .cm-foldGutter span {
   color: var(--accent);
   cursor: pointer;
 }
-:where([data-theme-code='true']) .code-context ~ .cm-scroller .cm-line.code-definition {
+:where([data-theme-code='true']) .cm-editor[data-code-art] > .cm-scroller .cm-line.code-definition {
   font-weight: 580;
   background-image: var(--art-symbol);
   background-size: 16px auto;
   background-position: 4px 0.27em;
   background-repeat: no-repeat;
 }
-:where([data-theme-code='true']) .code-context ~ .cm-scroller .code-in-scope {
+:where([data-theme-code='true']) .cm-editor[data-code-art] > .cm-scroller .code-in-scope {
   box-shadow: inset 2px 0 var(--motif-line);
 }
-:where([data-theme-code='true']) .code-context ~ .cm-scroller .code-in-scope:not(.code-definition) {
+:where([data-theme-code='true']) .cm-editor[data-code-art] > .cm-scroller .code-in-scope:not(.code-definition) {
   background-image: linear-gradient(var(--motif-line), var(--motif-line));
   background-size: 1px 100%;
   background-repeat: no-repeat;
   background-position: 12px top;
 }
-:where([data-theme-code='true']) .code-context ~ .cm-scroller .cm-line.code-section > span:first-child {
+:where([data-theme-code='true']) .cm-editor[data-code-art] > .cm-scroller .cm-line.code-section > span:first-child {
   color: var(--accent);
   font-style: normal;
   font-weight: 550;
@@ -82,7 +94,7 @@
 }
 
 @container (min-width:565px) {
-  .code-navigation-toggle {
+  .code-navigation-toggle:not([hidden]) {
     display: block;
     flex: none;
     width: 25px;
@@ -106,7 +118,7 @@
     flex-direction: column;
     align-items: center;
     position: absolute;
-    top: 36px;
+    top: var(--code-bar-height);
     right: 0;
     bottom: 0;
     width: 72px;
@@ -174,7 +186,7 @@
   }
 }
 :root[data-theme-code='true'][data-color-theme='blueprint'] {
-  & .code-context ~ .cm-scroller .cm-content {
+  & .cm-editor[data-code-art='full'] > .cm-scroller .cm-content {
     position: relative;
     background-image: linear-gradient(
       to right,
@@ -183,7 +195,7 @@
       transparent 0
     );
   }
-  & .code-context ~ .cm-scroller .cm-content::before {
+  & .cm-editor[data-code-art='full'] > .cm-scroller .cm-content::before {
     content: '';
     position: absolute;
     top: 3px;
@@ -195,52 +207,52 @@
       repeating-linear-gradient(to right, var(--accent) 0 1px, transparent 1px 8ch);
     pointer-events: none;
   }
-  & .code-context ~ .cm-scroller .cm-activeLine {
+  & .cm-editor[data-code-art] > .cm-scroller .cm-activeLine {
     box-shadow:
       inset 0 1px var(--motif-line),
       inset 0 -1px var(--motif-line);
   }
-  & .code-context ~ .cm-scroller .code-section > span:first-child {
+  & .cm-editor[data-code-art] > .cm-scroller .code-section > span:first-child {
     outline: 1px solid var(--motif-line);
     background-color: var(--motif-wash);
     text-decoration: none;
   }
 }
-:root[data-theme-code='true'][data-color-theme='paper'] .code-context ~ .cm-scroller .code-section > span:first-child {
+:root[data-theme-code='true'][data-color-theme='paper'] .cm-editor[data-code-art] > .cm-scroller .code-section > span:first-child {
   font-family: var(--font-prose);
   text-decoration: none;
 }
-:root[data-theme-code='true'][data-color-theme='catppuccin'] .code-context ~ .cm-scroller .cm-activeLine {
+:root[data-theme-code='true'][data-color-theme='catppuccin'] .cm-editor[data-code-art] > .cm-scroller .cm-activeLine {
   border-radius: 0 14px 14px 0;
 }
-:root[data-theme-code='true'][data-color-theme='catppuccin'] .code-context ~ .cm-scroller .code-in-scope:not(.code-definition) {
+:root[data-theme-code='true'][data-color-theme='catppuccin'] .cm-editor[data-code-art] > .cm-scroller .code-in-scope:not(.code-definition) {
   background-image: radial-gradient(circle at right top, transparent 9px, var(--motif-line) 9px 11px, transparent 11px);
   background-size: 11px 11px;
   background-position: 16px center;
 }
-:root[data-theme-code='true'][data-color-theme='glacier'] .code-context ~ .cm-scroller .code-definition {
+:root[data-theme-code='true'][data-color-theme='glacier'] .cm-editor[data-code-art] > .cm-scroller .code-definition {
   background-color: var(--motif-wash);
 }
-:root[data-theme-code='true'][data-color-theme='rose-pine'] .code-context ~ .cm-scroller .code-section > span:first-child {
+:root[data-theme-code='true'][data-color-theme='rose-pine'] .cm-editor[data-code-art] > .cm-scroller .code-section > span:first-child {
   font-style: italic;
   color: var(--icon-pink);
 }
-:root[data-theme-code='true'][data-color-theme='graph'] .code-context ~ .cm-scroller .cm-activeLine {
+:root[data-theme-code='true'][data-color-theme='graph'] .cm-editor[data-code-art] > .cm-scroller .cm-activeLine {
   text-decoration: underline dashed var(--motif-line);
   text-underline-offset: 4px;
 }
-:root[data-theme-code='true']:is([data-color-theme='graph'], [data-color-theme='new-year-2027']) .code-context ~ .cm-scroller .cm-gutters {
+:root[data-theme-code='true']:is([data-color-theme='graph'], [data-color-theme='new-year-2027']) .cm-editor[data-code-art] > .cm-scroller .cm-gutters {
   background-image: repeating-linear-gradient(to bottom, var(--motif-line) 0 1px, transparent 1px 6px);
   background-position: left;
   background-size: 5px 100%;
   background-repeat: no-repeat;
 }
-:root[data-theme-code='true'][data-color-theme='porcelain'] .code-context ~ .cm-scroller .code-in-scope {
+:root[data-theme-code='true'][data-color-theme='porcelain'] .cm-editor[data-code-art] > .cm-scroller .code-in-scope {
   box-shadow: inset 3px 0 var(--motif-line);
 }
 :root[data-theme-code='true']:is([data-color-theme='catppuccin'], [data-color-theme='porcelain'], [data-color-theme='orchard'])
-  .code-context
-  ~ .cm-scroller
+  .cm-editor[data-code-art]
+  > .cm-scroller
   .code-section
   > span:first-child {
   border-radius: var(--motif-radius);
@@ -248,7 +260,7 @@
   background-color: var(--motif-wash);
   text-decoration: none;
 }
-:root[data-theme-code='true'][data-color-theme='christmas'] .code-context ~ .cm-scroller .cm-line.code-definition {
+:root[data-theme-code='true'][data-color-theme='christmas'] .cm-editor[data-code-art] > .cm-scroller .cm-line.code-definition {
   background-image: repeating-linear-gradient(-45deg, var(--surface) 0 3px, var(--accent) 3px 6px);
   background-size: 6px 17px;
   background-position: 7px center;
@@ -256,10 +268,10 @@
 
 /* The first 24 pixels of a line belong to the editor's existing padding.
    Keep location marks there, clear of the fold button and the first glyph. */
-:root[data-theme-code='true'][data-color-theme='stemma'] .code-context ~ .cm-scroller .code-in-scope:not(.code-definition) {
+:root[data-theme-code='true'][data-color-theme='stemma'] .cm-editor[data-code-art] > .cm-scroller .code-in-scope:not(.code-definition) {
   background-image: repeating-linear-gradient(var(--motif-line) 0 4px, transparent 4px 7px);
 }
-:root[data-theme-code='true'][data-color-theme='orchard'] .code-context ~ .cm-scroller .code-in-scope:not(.code-definition) {
+:root[data-theme-code='true'][data-color-theme='orchard'] .cm-editor[data-code-art] > .cm-scroller .code-in-scope:not(.code-definition) {
   background-image: var(--art-symbol), linear-gradient(var(--motif-line), var(--motif-line));
   background-position:
     10px center,
@@ -268,14 +280,14 @@
     9px auto,
     1px 100%;
 }
-:root[data-theme-code='true'][data-color-theme='porcelain'] .code-context ~ .cm-scroller .code-in-scope:not(.code-definition) {
+:root[data-theme-code='true'][data-color-theme='porcelain'] .cm-editor[data-code-art] > .cm-scroller .code-in-scope:not(.code-definition) {
   background-image: repeating-linear-gradient(var(--motif-line) 0 1px, transparent 1px 7px);
   background-position: 3px top;
   background-size: 5px 100%;
 }
 :root[data-theme-code='true']:is([data-color-theme='new-year-2027'], [data-color-theme='christmas'], [data-color-theme='glacier'])
-  .code-context
-  ~ .cm-scroller
+  .cm-editor[data-code-art]
+  > .cm-scroller
   .cm-line.cm-activeLine:not(.code-definition) {
   background-image: var(--art-symbol);
   background-size: 14px auto;
@@ -290,6 +302,7 @@
     padding-left: 10px;
     border-bottom: 1px solid var(--border);
   }
+  & .code-context .cm-heading-path-crumb:last-child,
   & .code-scope,
   & .code-trail button,
   & .code-navigation-toggle {
