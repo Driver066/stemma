@@ -33,6 +33,7 @@ import type { ValueScope } from './check/scope'
 import { normalizeRules, normalizeWords } from './spell/prose'
 import { DEFAULT_HISTORY_KINDS, normalizeHistoryKinds } from './historyKinds'
 import type { HistoryKind } from './historyKinds'
+import { WORD_COUNT_SKIPS } from './wordCount'
 
 /**
  * How a Markdown note is shown. Each reading mode reuses an editing style.
@@ -573,8 +574,7 @@ export function noteWidthCss(width: NoteWidth): string {
   return width === 'readable' ? NOTE_WIDTH.readable : `${width}%`
 }
 
-/** What the word count can leave out: math, code, block quotes, and a references section. */
-export const WORD_COUNT_SKIPS = ['math', 'code', 'quotes', 'references'] as const
+export { WORD_COUNT_SKIPS }
 export type WordCountSkip = (typeof WORD_COUNT_SKIPS)[number]
 
 /** The speeds notes can be read aloud at. */

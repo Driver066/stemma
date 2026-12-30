@@ -77,6 +77,35 @@ test('shows the words of a note against the goal its front matter sets', async (
   await expect(page.locator('.status-goal')).toHaveText('about 1 / 2 pages')
 })
 
+test('counts footnotes separately, applies defaults and honors the current note’s override', async () => {
+  const total = page.locator('.status-words')
+  const details = page.locator('.status-word-details')
+  const named = '城市[^a]记忆。[^a]\n\n[^a]: 访谈记录，第2页。\n'
+  await open('named.md', '---\nword-limit: 12\n---\n' + named)
+  await expect(total).toHaveText('11 / 12 words at most')
+  await total.hover()
+  await expect(details).toBeVisible()
+  await expect(details.locator('b')).toHaveText(['4 words', '7 words'])
+  await expect(details).toContainText('1 word remaining')
+  await page.evaluate(() => window.stemma.settings.update({ wordCountSkip: ['footnotes'] }))
+  await expect(total).toHaveText('4 / 12 words at most')
+  await page.locator('.status-word-count').focus()
+  await expect(details).toBeVisible()
+  await expect(details).toContainText('Footnotes (excluded)')
+  await page.keyboard.press('Escape')
+  await expect(details).toBeHidden()
+
+  await open('inline.md', '---\nword-count-skip: []\n---\n城市记忆。^[访谈记录，第2页。]\n')
+  await expect(total).toHaveText('11 words')
+  await total.hover()
+  await expect(details.locator('b')).toHaveText(['4 words', '7 words'])
+  await page.evaluate(() => window.stemma.settings.update({ wordCountSkip: [] }))
+  await open('body.md', '---\n字数不计: [脚注]\n---\n' + named)
+  await expect(total).toHaveText('4 words')
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+a' : 'Control+a')
+  await expect(total).toHaveText('4 selected')
+})
+
 test('reads a note aloud, or says why it cannot', async () => {
   await open('read.md', 'First sentence here. Second one $E = mc^2$ follows.\n')
   await cursorAfter('read.md', 'First')

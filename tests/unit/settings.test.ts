@@ -120,7 +120,7 @@ describe('normalizeSettings', () => {
       drawingLightInDark: true,
       structureLightInDark: true,
       wordCount: false,
-      wordCountSkip: ['math', 'references'],
+      wordCountSkip: ['math', 'references', 'footnotes'],
       readAloudRate: 1.5,
       readAloudVoice: 'Samantha',
       tableFormat: false,

@@ -58,6 +58,12 @@ describe('finding links', () => {
     expect(maskCode(text).length).toBe(text.length)
   })
 
+  it('closes spans at the same backtick width and leaves unmatched runs literal', () => {
+    const text = 'One `a `` [[Code]]` then ``b ` [[Also code]]`` and ``[[Visible]]`\n\n[[Next]]'
+    expect(findWikiLinks(text).map((link) => link.target)).toEqual(['Visible', 'Next'])
+    expect(maskCode(text).length).toBe(text.length)
+  })
+
   it('finds Markdown links to files, not to the web or the same note', () => {
     const text = '[a](Physics/Newton.md) [b](https://x.org) [c](#top) ![d](<attachments/my graph.png>) [e](mailto:x@y)'
     expect(findMarkdownLinks(text).map((link) => link.address)).toEqual(['Physics/Newton.md', 'attachments/my graph.png'])

@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildWordnet, readWordnet, synonymsOf } from '../../src/shared/dictionary/wordnet'
 import type { WordnetFiles } from '../../src/shared/dictionary/wordnet'
-import { countedTextWithout, countWords, goalOf, goalState, hasTarget } from '../../src/shared/wordCount'
+import { findFootnotes } from '../../src/shared/footnotes'
+import { countedTextWithout, countNote, countWords, goalOf, goalState, hasTarget } from '../../src/shared/wordCount'
 
 const DICT = join(__dirname, '../../node_modules/wordnet-db/dict')
 const files: WordnetFiles[] = (
@@ -139,6 +140,132 @@ describe('word goals', () => {
   it('reads word-count-skip as a YAML list, quoted or on lines of its own', () => {
     expect(goalOf('---\nword-count-skip: ["math", "code"]\n---\n')?.skip).toEqual(['math', 'code'])
     expect(goalOf("---\nword-count-skip:\n  - math\n  - 'code'\nword-goal: 500\n---\n")).toMatchObject({ skip: ['math', 'code'], words: 500 })
+  })
+
+  it('counts a footnote once, with the same totals for named, repeated and inline forms', () => {
+    const note = '访谈记录，第2页。'
+    for (const text of [
+      `城市记忆。^[${note}]`,
+      `城市记忆。[^a]\n\n[^a]: ${note}`,
+      `城市[^城2026]记忆。[^城2026]\n\n[^城2026]: ${note}`
+    ]) {
+      const skip = ['math', 'code', 'quotes', 'references'] as const
+      expect(countNote(text, skip)).toEqual({ words: 11, bodyWords: 4, footnoteWords: 7, characters: 14 })
+      expect(countNote(text, [...skip, 'footnotes'])).toEqual({ words: 4, bodyWords: 4, footnoteWords: 7, characters: 5 })
+      expect(countWords(countedTextWithout(text, ['footnotes'])).words).toBe(4)
+    }
+    expect(goalOf('---\n字数不计: [脚注, 公式]\n---\n')?.skip).toEqual(['math', 'footnotes'])
+    expect(goalOf('---\nword-count-skip: [footnotes]\n---\n')?.skip).toEqual(['footnotes'])
+    expect(goalOf('---\nword-count-skip: []\n---\n')?.skip).toEqual([])
+  })
+
+  it('handles adjacent words, nested brackets, references within notes, continuations and missing definitions', () => {
+    const text = 'First^[see [figure one] and [^a]]second[^missing].\n\n[^a]: Source\n  continued\n[^b]: Other.\n\nAfter.'
+    expect(countNote(text, [])).toMatchObject({ words: 10, bodyWords: 3, footnoteWords: 7 })
+    expect(countNote(text, ['footnotes'])).toMatchObject({ words: 3, bodyWords: 3, footnoteWords: 7 })
+  })
+
+  it('keeps a named note together across a whole line of math or code, even when excluded', () => {
+    for (const literal of ['$x$', '`x`', '$$\nx\n$$', '\\[x\\]']) {
+      const text = ['Body[^a].', '', '[^a]: First line', literal, 'last words'].join('\n')
+      expect(countNote(text, ['footnotes'])).toMatchObject({ words: 1, bodyWords: 1, footnoteWords: 5 })
+      expect(countNote(text, ['footnotes', 'math', 'code'])).toMatchObject({ words: 1, bodyWords: 1, footnoteWords: 4 })
+    }
+  })
+
+  it('distinguishes literal labels inside a fenced example from a new definition and a real blank line', () => {
+    const text = ['Body[^a].', '', '[^a]: First', '```text', '[^fake]: sample', '```', '[^b]:$x$', 'last words', '   ', 'After.'].join('\n')
+    expect(countNote(text, ['footnotes'])).toMatchObject({ words: 2, bodyWords: 2, footnoteWords: 7 })
+    expect(countNote(text, ['code', 'math'])).toMatchObject({ words: 5, bodyWords: 2, footnoteWords: 3 })
+  })
+
+  it('ignores quote and reference markers inside multiline literals while finding footnotes', () => {
+    for (const literal of ['$$\nx\n> 0\n$$', '\\[\n# References\n\\]', '`x\n> 0`', '`x\n## References`']) {
+      const plain = 'Before.\n' + literal + '\nAfter words.'
+      const skip = ['math', 'code', 'quotes', 'references'] as const
+      expect(countNote(plain, skip).bodyWords).toBe(3)
+      expect(countNote(plain + '^[note]', skip)).toMatchObject({ words: 4, bodyWords: 3, footnoteWords: 1 })
+      const named = plain + '[^a]\n\n[^a]: First\n' + literal + '\nLast'
+      expect(countNote(named, [...skip, 'footnotes'])).toMatchObject({ words: 3, bodyWords: 3, footnoteWords: 2 })
+      expect(countNote(named, ['quotes', 'references'])).toEqual(countNote(named, []))
+    }
+    const comparison = 'Before.\n$$\nx\n> 0\n$$\nAfter words.^[note]'
+    expect(countNote(comparison, ['math', 'quotes'])).toMatchObject({ words: 4, bodyWords: 3, footnoteWords: 1 })
+    const end = '\n\n> quote^[skip]\n\n# References\nskip^[skip]'
+    expect(countNote(comparison + end, ['math', 'quotes', 'references'])).toMatchObject({ words: 4, bodyWords: 3, footnoteWords: 1 })
+  })
+
+  it('follows a quoted paragraph made only of a literal, with or without a footnote', () => {
+    for (const content of ['`quoted`', '$x$', '\\(x\\)', '`# References`', '`> not a quote`']) {
+      for (const suffix of ['', '^[note]', '[^a]']) {
+        const quoted = '> ' + content + '\nlazy words.' + suffix
+        for (const skip of [['quotes'], ['quotes', 'code', 'math', 'references']] as const) {
+          expect(countNote(quoted, skip)).toMatchObject({ words: 0, bodyWords: 0, footnoteWords: 0 })
+          expect(countNote(quoted + '\n\nKept.', skip).words).toBe(1)
+          expect(countNote('> ' + content + '\n>\nKept.', skip).words).toBe(1)
+        }
+      }
+    }
+  })
+
+  it('treats a comment-only line as a boundary except inside a code example', () => {
+    const text = ['Body[^a].', '', '[^a]: First', '~~~', '%% example %%', '~~~', 'Last.', '%% hidden %%', 'After words.'].join('\n')
+    expect(countNote(text, ['footnotes'])).toMatchObject({ words: 3, bodyWords: 3, footnoteWords: 3 })
+    expect(countNote(text, ['code'])).toMatchObject({ words: 5, bodyWords: 3, footnoteWords: 2 })
+  })
+
+  it('applies the other exclusions to both subtotals', () => {
+    const text = [
+      'Body^[visible `code` $x$]. %%hidden^[draft]%%',
+      '',
+      '> quote^[excluded]',
+      '',
+      '[^n]: Another $y$',
+      '',
+      '## References',
+      'source^[excluded]'
+    ].join('\n')
+    const skip = ['math', 'code', 'quotes', 'references'] as const
+    expect(countNote(text, skip)).toMatchObject({ words: 3, bodyWords: 1, footnoteWords: 2 })
+    expect(countNote(text, [...skip, 'footnotes'])).toMatchObject({ words: 1, bodyWords: 1, footnoteWords: 2 })
+  })
+
+  it('recognizes real footnotes between escaped backticks and math delimiters', () => {
+    for (const [open, close] of [['`', '`'], ['$', '$'], ['\\(', '\\)'], ['\\[', '\\]']]) {
+      for (const n of [0, 1, 2, 3]) {
+        const slashes = '\\'.repeat(n)
+        const text = 'Use ' + slashes + open + 'one^[note words] two' + slashes + close + ' here.'
+        const escaped = n % 2 === 1
+        expect(countNote(text, ['footnotes'])).toMatchObject({ words: escaped ? 4 : 6, footnoteWords: escaped ? 2 : 0 })
+        expect(countNote(text, ['footnotes', 'math', 'code']).words).toBe(escaped ? 4 : 2)
+        if (open === '`' || open === '$') expect(findFootnotes(text).inline).toHaveLength(escaped ? 1 : 0)
+      }
+    }
+  })
+
+  it('keeps escaped punctuation separate from later code and adjacent formulas', () => {
+    const text = 'Use \\`one[^a] `code^[literal]` and ``a ` b^[literal]`` $x$$y^[literal]$ here.\n\n[^a]: note words'
+    expect(countNote(text, ['code', 'math', 'footnotes'])).toMatchObject({ words: 4, footnoteWords: 2 })
+    expect(countNote(text, ['footnotes']).footnoteWords).toBe(2)
+    expect(countNote('Use \\`one two\\` here.', ['code']).words).toBe(4)
+    expect(countNote('Use `x\\` then^[real] here.', ['code', 'footnotes'])).toMatchObject({ words: 3, footnoteWords: 1 })
+  })
+
+  it('keeps footnote examples in code, math and escaped text literal', () => {
+    const examples = [
+      '`foo^[bar] [^abc]` $a^[x]$ \\(b^[y]\\) \\^[literal] \\[^literal]',
+      '',
+      '> ```text',
+      '> [^ref]: note',
+      '> ```',
+      '',
+      '    ^[kept]',
+      '',
+      '- ~~~',
+      '  ^[code]',
+      '  ~~~'
+    ].join('\n')
+    expect(countNote(examples, ['footnotes'])).toMatchObject({ ...countWords(examples), footnoteWords: 0 })
   })
 
   it('takes no > in code for a quote, when code is counted', () => {

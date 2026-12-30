@@ -630,6 +630,17 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(check(3, { keys, events: ['formula-ocr-screenshot'] })).toBe(true)
   })
 
+  it('lets an essay exclude its own footnotes without changing preferences', async () => {
+    const { note, check, indexOf } = await practice('29')
+    const index = indexOf('Count just the main text', '只统计正文字数')
+    const file = language === 'en' ? 'Footnote sample.md' : '脚注样例.md'
+    const sample = path.posix.join(path.posix.dirname(note), file)
+    const original = (await fs.readFile(path.join(root, sample), 'utf8')).replace(/\r\n?/g, '\n')
+    const changed = original.replace('skip: []', 'skip: [footnotes]')
+    expect(check(index, { files: [sample], file: () => original })).toBe(false)
+    expect(check(index, { files: [sample], file: () => changed })).toBe(true)
+  })
+
   it('requires a successful export with the file name in the header', async () => {
     const { check, exercises } = await practice('12')
     const index = exercises.findIndex((e) => e.checks.some((c) => c.kind === 'event' && c.name === 'pdf-exported')) + 1
