@@ -133,8 +133,6 @@
   font-weight: 600;
 }
 
-:root[data-theme-callouts='true'] .nb-body > .nb-markdown[data-live] .callout-title { margin-bottom: 0; }
-
 .nb-body > .nb-markdown[data-live] figure.plot {
   max-width: 720px;
   margin: 0;

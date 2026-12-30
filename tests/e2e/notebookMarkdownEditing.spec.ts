@@ -240,6 +240,29 @@ test('switching cells preserves the layout of untouched blocks and the fold a re
   await expect(page.locator('.notebook-panel')).toHaveAttribute('data-save-state', 'saved')
 })
 
+test('decorative callout borders and reading titles do not move a live cell', async () => {
+  await open('> [!tip] Experiment\n> Read the units\n> Check the value')
+  const measure = (selector: string) => cell().locator(selector).first().evaluate((line) => {
+    const box = line.closest('.nb-body')!.getBoundingClientRect()
+    return [box.height, line.getBoundingClientRect().top - box.top]
+  })
+  for (const colorTheme of ['paper', 'blueprint', 'porcelain'] as const) {
+    await page.evaluate((colorTheme) => window.stemma.settings.update({ theme: 'light', colorTheme, themeCallouts: true }), colorTheme)
+    await expect(page.locator('html')).toHaveAttribute('data-color-theme', colorTheme)
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    const before = await measure('.nb-markdown .callout p')
+    await cell().locator('.nb-markdown .callout p').click()
+    await expect(content()).toBeFocused()
+    const during = await measure('.cm-callout:not(.cm-callout-title)')
+    await cell('next').locator('.nb-gutter').click()
+    const after = await measure('.nb-markdown .callout p')
+    for (const [height, top] of [during, after]) {
+      expect(Math.abs(height - before[0])).toBeLessThanOrEqual(2)
+      expect(Math.abs(top - before[1])).toBeLessThanOrEqual(2)
+    }
+  }
+})
+
 test('a wide table keeps its horizontal position across live preview switches', async () => {
   const wide = Array.from({ length: 32 }, (_, i) => 'column' + i)
   const row = (items: string[]) => '| ' + items.join(' | ') + ' |'
