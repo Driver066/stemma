@@ -108,7 +108,7 @@ Writing notes, plotting, running virtual experiments and exporting a PDF work ou
 | [Run a program](manual/en/11-running-code.md) | Python 3 for Python, a JDK with `javac` and `java` for Java, or a compiler for C and C++. Add clangd for C and C++ completion. Select tools in Settings > Run. |
 | [Symbolic math](manual/en/09-symbolic.md) | Run `python -m pip install sympy` in the selected Python environment. Basic numerical checks work without it. |
 | [Notebooks](manual/en/12-notebooks.md) | Python uses `python -m pip install ipykernel jupyter_client`. Java uses the built-in JShell kernel with JDK 17+. For C and C++, install xeus-cpp and select its environment. The interactive C/C++ terminal also uses jupyter-console. |
-| [Recognize text and math](manual/en/03-math.md#recognizing-text-and-math-in-pictures) | Install Pix2Text for mixed text and math. TexTeller and pix2tex can also recognize individual formulas. Local models may download weights on first use. |
+| [Recognize text and math](manual/en/03-math.md#recognizing-text-and-math-in-pictures) | For printed English and Chinese, install `rapidocr_onnxruntime` in the Python environment used for recognition. It includes the models and works offline. For text with formulas, use Pix2Text. TexTeller and pix2tex can also read individual formulas. Math models may download weights on first use. |
 | [Build LaTeX](manual/en/14-latex.md) | Install [Tectonic](https://tectonic-typesetting.github.io) or a TeX distribution with latexmk, such as MacTeX, MiKTeX or TeX Live. |
 
 If your Linux distribution manages the system Python, create a virtual environment with `python3 -m venv .venv`, select it in **Settings > Run** and install packages there. Conda environments also work.
