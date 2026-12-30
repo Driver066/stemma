@@ -179,6 +179,28 @@ describe('word goals', () => {
     expect(countNote(text, ['code', 'math'])).toMatchObject({ words: 5, bodyWords: 2, footnoteWords: 3 })
   })
 
+  it('ignores quote and reference markers inside multiline literals while finding footnotes', () => {
+    for (const literal of ['$$\nx\n> 0\n$$', '\\[\n# References\n\\]', '`x\n> 0`', '`x\n## References`']) {
+      const plain = 'Before.\n' + literal + '\nAfter words.'
+      const skip = ['math', 'code', 'quotes', 'references'] as const
+      expect(countNote(plain, skip).bodyWords).toBe(3)
+      expect(countNote(plain + '^[note]', skip)).toMatchObject({ words: 4, bodyWords: 3, footnoteWords: 1 })
+      const named = plain + '[^a]\n\n[^a]: First\n' + literal + '\nLast'
+      expect(countNote(named, [...skip, 'footnotes'])).toMatchObject({ words: 3, bodyWords: 3, footnoteWords: 2 })
+      expect(countNote(named, ['quotes', 'references'])).toEqual(countNote(named, []))
+    }
+    const comparison = 'Before.\n$$\nx\n> 0\n$$\nAfter words.^[note]'
+    expect(countNote(comparison, ['math', 'quotes'])).toMatchObject({ words: 4, bodyWords: 3, footnoteWords: 1 })
+    const end = '\n\n> quote^[skip]\n\n# References\nskip^[skip]'
+    expect(countNote(comparison + end, ['math', 'quotes', 'references'])).toMatchObject({ words: 4, bodyWords: 3, footnoteWords: 1 })
+  })
+
+  it('treats a comment-only line as a boundary except inside a code example', () => {
+    const text = ['Body[^a].', '', '[^a]: First', '~~~', '%% example %%', '~~~', 'Last.', '%% hidden %%', 'After words.'].join('\n')
+    expect(countNote(text, ['footnotes'])).toMatchObject({ words: 3, bodyWords: 3, footnoteWords: 3 })
+    expect(countNote(text, ['code'])).toMatchObject({ words: 5, bodyWords: 3, footnoteWords: 2 })
+  })
+
   it('applies the other exclusions to both subtotals', () => {
     const text = [
       'Body^[visible `code` $x$]. %%hidden^[draft]%%',

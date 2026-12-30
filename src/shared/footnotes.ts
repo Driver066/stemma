@@ -6,7 +6,7 @@
  * exported PDF number them.
  */
 
-import { maskCodeCommentsAndMath } from './links'
+import { maskCode, maskMath } from './links'
 
 export interface FootnoteDefinition {
   label: string
@@ -62,8 +62,9 @@ function closingBracket(text: string, start: number): number {
   return -1
 }
 
-/** The source ranges before numbering. Pass a copy with non-prose masked at the same offsets. */
-export function scanFootnotes(source: string, text: string) {
+/** Keep positions in the original source. Search for markers outside
+ * literals and comments, but test for blank lines outside comments alone. */
+export function scanFootnotes(source: string, text: string, visible = source) {
   const definitions: FootnoteDefinition[] = []
   /** Where each definition's label is written, so that it is not taken for a reference. */
   const labelsAt = new Set<number>()
@@ -83,11 +84,8 @@ export function scanFootnotes(source: string, text: string) {
       let next = offset + line.length + 1
       while (index + 1 < lines.length) {
         const following = lines[index + 1]
-        // A masked formula or code example still continues the definition.
-        // Only a real blank line or an unmasked definition starts a new block.
-        const original = source.slice(next, next + following.length)
-        if (original.trim() === '' || DEFINITION.test(following)) break
-        parts.push(original.replace(/^(?:[ \t]{0,3}>)*[ \t]*/, ''))
+        if (visible.slice(next, next + following.length).trim() === '' || DEFINITION.test(following)) break
+        parts.push(source.slice(next, next + following.length).replace(/^(?:[ \t]{0,3}>)*[ \t]*/, ''))
         end = next + following.length
         next += following.length + 1
         index++
@@ -115,7 +113,17 @@ export function scanFootnotes(source: string, text: string) {
 
 /** The footnotes of a note, outside code, math and comments. */
 export function findFootnotes(source: string): Footnotes {
-  const { definitions: all, found } = scanFootnotes(source, maskCodeCommentsAndMath(source))
+  // Mask comments in both views. Keep code and math in the one that
+  // decides whether a line is empty, even when no prose remains.
+  let visible = ''
+  let at = 0
+  const uncommented = maskCode(source).replace(/%%[\s\S]*?%%/g, (comment, start: number) => {
+    const blank = comment.replace(/[^\n]/g, ' ')
+    visible += source.slice(at, start) + blank
+    at = start + comment.length
+    return blank
+  })
+  const { definitions: all, found } = scanFootnotes(source, maskMath(uncommented), visible + source.slice(at))
   const definitions = new Map<string, FootnoteDefinition>()
   for (const note of all) if (!definitions.has(note.label)) definitions.set(note.label, note)
   found.sort((a, b) => a.from - b.from)

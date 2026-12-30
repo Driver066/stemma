@@ -131,6 +131,36 @@ describe('footnote index', () => {
     expect(notes.definitions.get('b')?.text).toBe('second')
   })
 
+  it('ends a footnote at a line containing only comments, without absorbing the next paragraph', () => {
+    for (const comment of [
+      '%% hidden %%', '   %% hidden %%  ', '%% [^fake] %%  %% ^[fake] %%',
+      '%%\n[^fake]: hidden\n%%', '%% `sample` and $x$ %%'
+    ]) {
+      const before = 'Body[^a].\n\n[^a]: First line'
+      const text = before + '\n' + comment + '\nAfter words.[^b]\n\n[^b]: Second.'
+      const notes = findFootnotes(text)
+      expect(notes.definitions.get('a')).toMatchObject({ text: 'First line', to: before.length })
+      expect(notes.definitions.get('b')?.from).toBe(text.indexOf('[^b]:'))
+      expect([...notes.definitions.keys()]).toEqual(['a', 'b'])
+      expect(notes.references.map(ref => ref.label)).toEqual(['a', 'b'])
+      expect(notes.inline).toEqual([])
+    }
+  })
+
+  it('keeps mixed lines and literal comment markers in the editable footnote source', () => {
+    const content = [
+      'First', '%% [^hidden] %% still here', '$x$ %% ^[hidden] %%', '`code` %% hidden %%',
+      '`%% example %%`', '```', '%% example %%', '```', 'Last.'
+    ].join('\n')
+    const text = 'Body[^a].\n\n[^a]: ' + content + '\n%% stop %%\nAfter.'
+    const notes = findFootnotes(text)
+    const note = notes.definitions.get('a')!
+    expect(note.text).toBe(content)
+    expect(text.slice(note.textFrom, note.to)).toBe(content)
+    expect(notes.references.map(ref => ref.label)).toEqual(['a'])
+    expect(notes.inline).toEqual([])
+  })
+
   it('leaves out footnotes in comments, as the export does', () => {
     const notes = findFootnotes('%% hidden^[draft] [^x] %% Visible^[real]\n\n%%\n[^x]: gone\n%%')
     expect([...notes.inlineNumbers.values()]).toEqual([1])

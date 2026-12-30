@@ -20,7 +20,10 @@ export interface Count {
 
 /** The text that is counted: without front matter and comments. */
 export function countedText(text: string): string {
-  return text.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '').replace(/%%[\s\S]*?%%/g, '')
+  const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '')
+  // A literal comment example in a fenced block must not become a blank
+  // line ending a footnote, or pair up with a later comment in prose.
+  return body.includes('%%') ? withCodeHidden(body, (prose) => prose.replace(/%%[\s\S]*?%%/g, '')) : body
 }
 
 export function countWords(text: string): Count {
@@ -224,18 +227,31 @@ function sections(text: string, skip: readonly Skip[]): { body: string; footnote
 
   // Keep formulas and code in place until the boundaries of the notes are known.
   // Removing them first could turn a continuation line into a blank one.
-  const source = withoutSections(counted, skip)
-  const lines = source.split('\n')
+  const lines = counted.split('\n')
   const code = codeLines(lines)
   const blank = (s: string): string => s.replace(/[^\n]/g, ' ')
   const outsideBlocks = lines.map((line, i) => code[i] ? blank(line) : line).join('\n')
   const outsideCode = replaceCodeSpans(outsideBlocks, blank)
-  const included = skip.includes('code') ? outsideCode : source
   const marks: { from: number; to: number; depth: number }[] = []
-  const prose = replaceMath(outsideCode, (math, from) => {
+  const masked = replaceMath(outsideCode, (math, from) => {
     if (skip.includes('math')) marks.push({ from, to: from + math.length, depth: 0 })
     return blank(math)
   }).replace(/\\\\|\\\^(?=\[)|\\\[(?=\^)/g, blank)
+  // A comparison inside display math is not a quote, and a heading inside a
+  // multiline literal cannot start or end the bibliography. Keep block fences
+  // visible to the section scanner so it can follow quoted code and callouts.
+  // Blank excluded lines in every view, keeping all offsets and newlines.
+  let source = counted
+  let prose = masked
+  let included = skip.includes('code') ? outsideCode : counted
+  if (skip.includes('quotes') || skip.includes('references')) {
+    const structure = masked.split('\n').map((line, i) => code[i] ? lines[i] : line).join('\n')
+    const kept = withoutSections(structure, skip).split('\n')
+    const omit = (text: string) => text.split('\n').map((line, i) => kept[i] === '' ? blank(line) : line).join('\n')
+    source = omit(counted)
+    prose = omit(masked)
+    included = skip.includes('code') ? omit(outsideCode) : source
+  }
   const { definitions, found } = scanFootnotes(source, prose)
 
   // Walk only the delimiters. A reference inside a footnote also contributes
