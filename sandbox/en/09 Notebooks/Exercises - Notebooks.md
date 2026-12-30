@@ -82,7 +82,8 @@ In Live Preview, open [[sample.ipynb]]. Click the Input heading, then Math outpu
 > [!exercise] Run up to this cell %%did lang:nb:run-to-here in Jupyter menu practice.ipynb%% %%optional%%
 > Open [[Jupyter menu practice.ipynb]], select the "Step 3" cell and choose **Jupyter > Run Up to This Cell**. Steps 1 through 3 run in order, including the selected cell.
 > > [!tip]- Can you still trust the result in step 3?
-> > Change `t = 2.0` to `t = 3.0` in step 2 and run only that cell. Read the notice by the old result in step 3. Run through step 3 again. The distance should change from 19.6 m to 44.1 m.
+> > In step 2, change `t = 2.0` to `t = 3.0`. Save without running, close the notebook tab and reopen it. Compare the notices in steps 2 and 3. Why is the distance still 19.6 m?
+> > Run only step 2. How did the notice in step 3 change? Run through step 3 again and check for 44.1 m.
 
 > [!exercise] Run all above %%did lang:nb:run-above in Jupyter menu practice.ipynb%% %%optional%%
 > Select "Step 4" and choose **Jupyter > Run All Above**.

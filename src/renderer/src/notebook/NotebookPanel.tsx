@@ -55,7 +55,8 @@ import { followCellLink, MarkdownPreview, sourcePosition } from './MarkdownPrevi
 import { Outputs } from './outputs'
 import { NotebookFind, type NotebookFindHandle } from './NotebookFind'
 import { beginExecution, freshMetadata, markPreviousKernel, outputWarnings, previousKernel, savedRuns } from './outputStatus'
-import type { CellRun } from './outputStatus'
+import type { CellRun, SubmittedRun } from './outputStatus'
+import { captureRuns, matchesSource, restoreRuns } from './outputHistory'
 import { NotebookTiming } from './timing'
 import type { RunScope } from './timing'
 import { CellDuration } from './TimingDisplay'
@@ -231,9 +232,12 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   const sessionRef = useRef(newSession())
   const kernel = useRef({ started: false, ready: false, pending: [] as { exec: string; code: string }[] }).current
   // Which cell each execution belongs to, and the executions whose outputs are cleared at the next output.
-  const execs = useRef(new Map<string, CellRun & { cell: string }>()).current
+  const execs = useRef(new Map<string, SubmittedRun>()).current
   const latestExec = useRef(new Map<string, string>()).current
-  // Execution history belongs to this tab. Never add it to the saved notebook.
+  // Capture this workspace for an in-flight save even if a different one opens.
+  const root = useRef(workspaceRoot).current
+  const outputKey = (path: string): string => `${root}\u0000${path}`
+  const execCounter = useRef(0)
   const lastRuns = useRef(new Map<string, CellRun>())
   const clearOnNext = useRef(new Set<string>()).current
   const deleted = useRef<{ cell: NotebookCell; index: number }[]>([])
@@ -322,11 +326,14 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
   }
 
   /** Shows a notebook read from disk. */
-  const show = (notebook: Notebook): void => {
+  const show = (content: string): void => {
+    const notebook = parseNotebook(content)
     pending.current = null
     resetInsertions()
     deleted.current = []
     lastRuns.current = savedRuns(notebook.cells)
+    restoreRuns(outputKey(currentPath()), content, notebook.cells, lastRuns.current)
+    for (const run of lastRuns.current.values()) execCounter.current = Math.max(execCounter.current, run.sequence)
     notebookRef.current = notebook
     cellsRef.current = notebook.cells
     editTrail.forget(currentPath(), new Set(notebook.cells.map((cell) => cell.id)))
@@ -347,10 +354,15 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       try {
         const file = await window.stemma.fs.read(path)
         if (disposed) return
-        show(parseNotebook(file.content))
+        show(file.content)
         const saver = new DocumentSaver({
           getContent: () => serializeNotebook(current()),
-          write: (content, expectedMtimeMs) => window.stemma.fs.write(openDocument.path, content, expectedMtimeMs),
+          write: async (content, expectedMtimeMs) => {
+            const remember = captureRuns(outputKey(openDocument.path), content, cellsRef.current, lastRuns.current)
+            const result = await window.stemma.fs.write(openDocument.path, content, expectedMtimeMs)
+            if (result.ok) remember()
+            return result
+          },
           mtimeMs: file.mtimeMs,
           delayMs: AUTOSAVE_DELAY_MS,
           autoSave: () => getSettings().autoSave,
@@ -376,7 +388,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           const latest = await window.stemma.fs.read(openDocument.path).catch(() => undefined)
           if (!latest || disposed || saver.currentState !== 'saved' || saver.diskMtimeMs !== basis) return
           try {
-            show(parseNotebook(latest.content))
+            show(latest.content)
             saver.reloaded(latest.mtimeMs)
           } catch {
             // Half written by the other program: its next change brings the rest.
@@ -424,7 +436,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
           text: () => serializeNotebook(current()),
           setText: (text) => {
             try {
-              show(parseNotebook(text))
+              show(text)
               saver.markChanged()
             } catch (error) {
               notices.publish(loadError(error))
@@ -657,11 +669,10 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       })
   }
 
-  const execCounter = useRef(0)
   const runCells = (ids: string[], scope?: RunScope): void => {
     if (readOnlyRef.current) return
     const start = performance.now()
-    const toRun: { exec: string; run: CellRun & { cell: string } }[] = []
+    const toRun: { exec: string; run: SubmittedRun }[] = []
     for (const id of ids) {
       const cell = cellsRef.current.find((value) => value.id === id)
       if (!cell) continue
@@ -1473,7 +1484,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         </div>
       ))}
       {saveState === 'conflict' && (
-        <SaveConflict path={path} reload={(content) => show(parseNotebook(content))} />
+        <SaveConflict path={path} reload={show} />
       )}
       {saveState === 'error' && (
         <SaveIssue path={path}>
@@ -1630,7 +1641,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                           // Redraw when a warning or its action changes, including undo.
                           const run = lastRuns.current.get(cell.id)
                           const changed = run !== undefined &&
-                            ((cell.source === run.source) !== (text === run.source) || Boolean(cell.source.trim()) !== Boolean(text.trim()))
+                            (matchesSource(run, cell.source) !== matchesSource(run, text) || Boolean(cell.source.trim()) !== Boolean(text.trim()))
                           const boundariesChanged = bySection && cell.cell_type === 'markdown' && headingsChanged(index, text)
                           changeCell(cell.id, (value) => ({ ...value, source: text }), changed || boundariesChanged)
                         }}
@@ -1683,6 +1694,9 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                           {t(`langMenu.nb.${warningAction}`)}
                         </button>
                       </div>
+                    )}
+                    {!warning && state !== 'running' && cell.outputs.length > 0 && !lastRun?.sequence && (
+                      <div className="nb-output-unknown">{t('notebook.output.unknown')}</div>
                     )}
                     <Outputs outputs={cell.outputs} metadata={cell.metadata} />
                     {inputRequest?.cell === cell.id && (
