@@ -51,7 +51,14 @@ test('runs the code blocks of a note from their buttons and with the keyboard', 
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   const runButtons = panel.getByRole('button', { name: 'Run block alone', exact: true })
   await expect(runButtons).toHaveCount(3)
-  await runButtons.first().click()
+  // macOS can still resize the window after the fonts load. Re-aim if the
+  // toolbar moved under the pointer, but only click Run once.
+  const first = runButtons.first()
+  await expect.poll(async () => {
+    await first.hover()
+    return first.evaluate((button) => button.matches(':hover'))
+  }).toBe(true)
+  await first.click()
   await expect(status()).toHaveAttribute('data-state', 'ok', { timeout: 15000 })
   await expect(outputText()).toContainText('total 10')
   await expect(output().locator('.output-name')).toHaveText('sums.md')
