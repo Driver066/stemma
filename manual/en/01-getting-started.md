@@ -54,6 +54,28 @@ The strip at the bottom of the window. On the left, Manual, the running or pause
 - **PDFs**: the zoom and "Page 3 of 12"; click the page to type one to go to.
 - **Pictures**: width × height in pixels.
 
+## Text and configuration files
+
+Text and source views show line numbers. A paragraph that wraps still has one number. The line number setting for notes only affects Markdown. JSON, YAML, TOML, INI, scripts and logs use a fixed-width font. The status bar names the format. Changing the file extension updates the layout and highlighting. Highlighting a language does not add a way to run it.
+
+### Navigate and format JSON
+
+Place the cursor in a field in a `.json` or `.jsonc` file. The path `JSON › cases › [1] › name` points to `name` in the second sample. Indices start at zero. Hover over an index to see the item number. Click any key or index in the path to jump to it. Use the arrows beside line numbers to fold objects and arrays.
+
+Syntax errors appear in the source and in the Problems panel. Click a problem to go to it. JSONC also accepts comments and trailing commas. **Format** indents by two spaces, preserving numeric spellings and comments. Undo it in one step. Fix syntax errors before formatting. Ordinary saves keep the layout. Files written by the [Samples panel](11-running-code.md#check-an-assignment-with-samples) use indentation unless it would take the file over 2 MiB.
+
+### Edit CSV and TSV
+
+These files open in **Table**. CSV uses commas and TSV uses tabs. Click a cell to edit it. Tab and Shift+Tab move between cells, Enter moves down and Shift+Enter starts a new line in the cell. Pasting inserts text into one cell. The editor quotes separators, double quotes and line breaks as needed. Use the buttons below the table to add a row or column.
+
+Switch to **Source** to check the file. Both views share saves and undo history. A multiline field can span several source lines, so table and source numbers may differ. If quotes are malformed, the rectangular grid exceeds 5,000 cells or the text exceeds 500,000 UTF-16 code units, the file opens in Source.
+
+### Preview HTML
+
+Open an `.html` or `.htm` file. Choose **Preview** to see the current page, then **Source** to edit it. For example, `<link rel="stylesheet" href="theme.css">` loads a stylesheet beside the page. The static preview uses inline styles and relative links to CSS and `img` images within the workspace, including unsaved edits to open stylesheets. To keep the preview open, Cmd/Ctrl-click the CSS file in the file tree and edit it in a new tab. Scripts, form submission, navigation and external resources are disabled. CSS `@import` and local `url()` references do not load.
+
+Try the examples in the sandbox under **08 Running code**. No compiler is needed.
+
 ## Notifications
 
 Click the bell at the right end of the status bar to review the last 30 notifications in this window, including hints beside formulas. A dot marks new messages. The list lasts until you switch folders or close the window.

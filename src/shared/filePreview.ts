@@ -14,7 +14,7 @@ export type PreviewKind = 'note' | 'image' | 'structure' | 'drawing' | 'pdf' | '
 
 /** Files whose text a preview shows, highlighted as an editor tab would. */
 const TEXT_FILES =
-  /\.(py|pyi|pyw|c|h|cc|cpp|cxx|hh|hpp|hxx|ino|cu|tex|sty|cls|bib|txt|text|csv|tsv|json|jsonc|js|mjs|cjs|ts|tsx|jsx|java|kt|rs|go|swift|rb|lua|jl|r|m|f|for|f90|f95|f03|sh|bash|zsh|fish|ps1|bat|toml|ya?ml|ini|cfg|conf|xml|html?|css|scss|sql|log|gitignore|env|plt|gp|dat)$/i
+  /\.(py|pyi|pyw|c|h|cc|cpp|cxx|hh|hpp|hxx|ino|cu|tex|sty|cls|bib|txt|text|csv|tsv|json|jsonc|js|mjs|cjs|ts|tsx|jsx|mts|cts|java|kt|rs|go|swift|rb|lua|jl|r|m|f|for|f90|f95|f03|sh|bash|zsh|fish|ps1|bat|toml|ya?ml|ini|cfg|conf|properties|xml|html?|css|scss|sql|log|gitignore|env|plt|gp|dat)$/i
 
 export function previewKind(path: string): PreviewKind {
   // Before notes: an Obsidian drawing is a note by its extension.
