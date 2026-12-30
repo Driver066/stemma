@@ -171,9 +171,14 @@ test('moves through the braces of a command in a LaTeX file, and completes the n
   await page.keyboard.type(' mv^2')
   expect(await saved('paper.tex')).toBe('\\section{Energy}\nE = \\frac{1}{2} mv^2')
 
-  await open('notes.md', 'Sum\n\n```cpp\nint total = 0;\n')
+  // Ask for a value in an expression. At namespace scope clangd expects a
+  // type or declaration, so only the editor's word fallback may offer total.
+  await open('notes.md', 'Sum\n\n```cpp\nint total = 0;\nint main() { return ')
   await page.keyboard.type('tot')
   await expect(suggestions('notes.md').getByRole('option').first()).toHaveText(/^total/)
+  await accept()
+  await page.keyboard.type('; }')
+  expect(await saved('notes.md')).toContain('int main() { return total; }')
 })
 
 test('can be turned off in the settings', async () => {
