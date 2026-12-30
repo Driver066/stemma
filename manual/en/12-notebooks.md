@@ -101,7 +101,11 @@ Choosing another kernel or Python keeps existing output and marks the previous k
 
 For example, run `v = 3` in the first cell and `print(v * 2)` in the second. The result is 6. Change the first cell to `v = 5` and run just that cell. The second cell still shows 6 until you run it again to get 10.
 
-Stemma uses edits and execution order to show these notices. It never reruns code automatically. When you reopen the file, Stemma can check the saved execution counts for ordering but cannot tell which edits were left unrun. Before handing in your work, choose **Restart Kernel and Run All** in the Jupyter menu to check your results from a fresh kernel.
+After you save and reopen a notebook on this computer, Stemma can still show which code changed and which cells ran out of order. Try changing `v` back to 3 without running the cell, then save and reopen the notebook. Check the notice beside 10 before you run through the second cell.
+
+Stemma keeps a limited local history of code fingerprints and run order for recent saves. It adds nothing to the `.ipynb` file for this check. A different folder, path or file version may have no matching record. **No local run record for this output** means Stemma cannot verify which code produced it. Stemma still compares saved execution numbers and tracks edits you make here.
+
+Opening the file never runs code. Before handing in your work, choose **Restart Kernel and Run All** in the Jupyter menu to check your results from a fresh kernel.
 
 ## Focus mode
 

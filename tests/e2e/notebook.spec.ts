@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, chooseFromNextMenu, modifier, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, launch, modifier, page, readFile, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -110,6 +110,63 @@ test('marks saved output on edit, keeps it intact on disk and removes the warnin
   await page.keyboard.press(`${modifier}+z`)
   await expect(warning).toHaveCount(0)
   await expect(old.locator('.nb-stream')).toHaveText('from before')
+})
+
+test('keeps an edit to imported output across a restart without claiming a local execution', async () => {
+  test.setTimeout(60_000)
+  await openNotebook()
+  await expect(cell('old').locator('.nb-output-unknown')).toContainText('No local run record')
+  await cell('old').locator('.cm-line').last().click()
+  await page.keyboard.press('End')
+  await page.keyboard.insertText(' # changed')
+  await expect(cell('old').locator('.nb-output-warning')).toContainText('before your edit')
+  await page.keyboard.press(`${modifier}+s`)
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-save-state', 'saved', { timeout: 10_000 })
+  await app.close()
+  await launch()
+  await treeItem('falling.ipynb').click()
+  await expect(cell('old').locator('.nb-output-warning')).toContainText('before your edit')
+  await expect(cell('old').locator('.nb-stream')).toHaveText('from before')
+  await expect(page.locator('.notebook-panel')).toHaveAttribute('data-kernel', 'off')
+  await cell('old').locator('.cm-line').last().click()
+  await page.keyboard.press('End')
+  for (const _ of ' # changed') await page.keyboard.press('Backspace')
+  await expect(cell('old').locator('.nb-output-warning')).toHaveCount(0)
+  await expect(cell('old').locator('.nb-output-unknown')).toBeVisible()
+})
+
+test('retains upstream changes on reopen and orders a new run after all restored runs', async () => {
+  test.skip(!python, 'no Python with Jupyter is installed')
+  test.setTimeout(120_000)
+  await openNotebook()
+  const reopen = async () => {
+    await expect(page.locator('.notebook-panel')).toHaveAttribute('data-save-state', 'saved', { timeout: 10_000 })
+    await page.locator('.dv-tab', { hasText: 'falling.ipynb' }).locator('.editor-tab-close').click()
+    await expect(page.locator('.notebook-panel')).toHaveCount(0)
+    await treeItem('falling.ipynb').click()
+    await expect(page.locator('.notebook-panel')).toHaveAttribute('data-kernel', 'off')
+  }
+  await expect(cell('old').locator('.nb-stream')).toHaveText('from before')
+  await page.locator('.nb-toolbar').getByRole('button', { name: 'Run all' }).click()
+  await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6', { timeout: 60_000 })
+  await cell('old').locator('.cm-line').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.insertText(' * 2')
+  await expect(cell('calc').locator('.nb-output-warning')).toContainText('Code above has changed')
+  await reopen()
+  await expect(cell('old').locator('.nb-output-warning')).toContainText('before your edit')
+  await expect(cell('calc').locator('.nb-output-warning')).toContainText('Code above has changed')
+  await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 19.6')
+  await cell('old').locator('.nb-run').click()
+  await expect(cell('calc').locator('.nb-output-warning')).toContainText('A cell above ran later', { timeout: 60_000 })
+  await expect(cell('old').locator('.nb-count')).toHaveText('[1]')
+  await reopen()
+  await expect(cell('calc').locator('.nb-output-warning')).toContainText('A cell above ran later')
+  await cell('calc').locator('.nb-output-warning button').click()
+  await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 39.2', { timeout: 60_000 })
+  await reopen()
+  await expect(cell('calc').locator('.nb-stream')).toHaveText('falls 39.2')
+  await expect(page.locator('.nb-output-warning, .nb-output-unknown')).toHaveCount(0)
 })
 
 test('runs cells in a kernel and saves their outputs as Jupyter does', async () => {
