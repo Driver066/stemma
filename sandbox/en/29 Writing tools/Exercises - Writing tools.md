@@ -40,3 +40,9 @@ The results changed quickly after the first week.
 >
 > > [!tip]- Try this next
 > > For a single note use `word-count-skip: [math, references]` in the front matter. Select 从1949年到今天 and 从 1949 年到今天 separately to check that both count as six words.
+
+> [!exercise] Count just the main text %%file Footnote sample.md re /^word-count-skip:[ \t]*\[footnotes\][ \t]*$/mu%% %%optional%%
+> Open [[Footnote sample]]. Hover over the word count. The four words of main text and seven words of footnote leave room for one more word. Change `word-count-skip: []` to `word-count-skip: [footnotes]` and check the new total. Only this note changes.
+>
+> > [!tip]- Try it inline
+> > Replace `[^a]` with `^[Interview with a former resident, page 2.]` and delete the separate definition. Does the breakdown still show four and seven?

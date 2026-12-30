@@ -4,14 +4,14 @@ import { Check } from 'lucide-react'
 import { NotebookDuration } from '../notebook/TimingDisplay'
 import { TimerStatus } from './TimerStatus'
 import type { TimerKind } from '../../../shared/timer'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { texDirectives } from '../../../shared/latex'
 import type { TexEngine } from '../../../shared/latex'
 import { baseName } from '../../../shared/paths'
 import { MENU_TITLES } from '../../../shared/languageMenu'
-import { countedTextWithout, countWords, goalOf, goalState, hasTarget } from '../../../shared/wordCount'
-import type { Count, Goal, Skip } from '../../../shared/wordCount'
+import { countNote, goalOf, goalState, hasTarget } from '../../../shared/wordCount'
+import type { Goal, Skip } from '../../../shared/wordCount'
 import { isReading, stopReading, subscribeReading } from '../editor/readAloud'
 import { fileKind } from '../editor/languages'
 import { documentText, editDocument, revealInDocument, subscribeStatus } from '../editor/registry'
@@ -105,7 +105,7 @@ function useExercises(path: string | null): ExerciseStatus[] {
  * the kernel does; for a PDF, the page and the zoom; for a picture, its size.
  */
 
-interface WordCount extends Count {
+interface WordCount extends ReturnType<typeof countNote> {
   /** The goal the note's front matter sets, if any. */
   goal: Goal | null
   /** What was left out of the count. */
@@ -132,7 +132,7 @@ function useWordCount(path: string | null, enabled: boolean, skip: readonly Skip
       const found = goalOf(now)
       const goal = found && hasTarget(found) ? found : null
       const skipped = found?.skip ?? (skipKey ? (skipKey.split(',') as Skip[]) : [])
-      setCount({ ...countWords(countedTextWithout(now, skipped)), goal, skipped })
+      setCount({ ...countNote(now, skipped), goal, skipped })
     }
     read()
     const unsubscribe = subscribeStatus(() => {
@@ -167,17 +167,56 @@ function GoalCount({ count, goal }: { count: WordCount; goal: Goal }) {
   // How far along, for the bar under the text: to the goal, or to the limit when there is only that.
   const target = goal.words ?? (goal.pages !== undefined ? goal.pages * goal.wordsPerPage : goal.limit) ?? 1
   const progress = Math.min(1, words / target)
-  const skipped = count.skipped.map((skip) => t(`status.skip.${skip}`)).join(t('snippets.separator'))
-  const title = [
-    t('status.goalHint'),
-    skipped ? t('status.goalSkipped', { list: skipped }) : null,
-    goal.pages !== undefined ? t('status.goalPerPage', { count: number(goal.wordsPerPage) }) : null
-  ]
-    .filter(Boolean)
-    .join('\n')
   return (
-    <span className="status-words status-goal" data-state={state} title={title} style={{ ['--progress' as string]: `${progress * 100}%` }}>
+    <span className="status-words status-goal" data-state={state} style={{ ['--progress' as string]: `${progress * 100}%` }}>
       {parts.join(' · ')}
+    </span>
+  )
+}
+
+const wordsLabel = (words: number): string => words === 1 ? t('status.oneWord') : t('status.words', { count: number(words) })
+
+/** Keep the breakdown out of the strip until the reader hovers or tabs to it. */
+function WordCountItem({ count, selection }: { count: WordCount; selection?: string }) {
+  const id = useId()
+  const [dismissed, dismiss] = useState(false)
+  const selected = useMemo(() => selection ? countNote(selection, count.skipped) : null, [selection, count.skipped])
+  const shown = selected ?? count
+  const goal = selected ? null : count.goal
+  const remaining = goal?.limit === undefined ? null : goal.limit - count.words
+  const skipped = count.skipped.map((skip) => t(`status.skip.${skip}`)).join(t('snippets.separator'))
+  return (
+    <span
+      className="status-word-count"
+      tabIndex={0}
+      aria-describedby={id}
+      onFocus={() => dismiss(false)}
+      onMouseEnter={() => dismiss(false)}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') dismiss(true)
+      }}
+    >
+      {goal ? <GoalCount count={count} goal={goal} /> : (
+        <span className="status-words">{selected ? t('status.selectedWords', { count: number(shown.words) }) : wordsLabel(shown.words)}</span>
+      )}
+      <span role="tooltip" id={id} className="status-word-details" hidden={dismissed}>
+        {shown.footnoteWords > 0 && (
+          <>
+            <span>{t('status.bodyWords')}</span><b>{wordsLabel(shown.bodyWords)}</b>
+            <span>{t(count.skipped.includes('footnotes') ? 'status.excludedFootnotes' : 'status.footnoteWords')}</span>
+            <b>{wordsLabel(shown.footnoteWords)}</b>
+          </>
+        )}
+        {remaining !== null && (
+          <strong data-over={remaining < 0}>
+            {t(remaining < 0 ? 'status.overLimit' : 'status.remaining', { words: wordsLabel(Math.abs(remaining)) })}
+          </strong>
+        )}
+        <span>{t('status.characters', { count: number(shown.characters) })}</span>
+        {skipped && <span>{t('status.goalSkipped', { list: skipped })}</span>}
+        {goal && <span>{t('status.goalHint')}</span>}
+        {goal?.pages !== undefined && <span>{t('status.goalPerPage', { count: number(goal.wordsPerPage) })}</span>}
+      </span>
     </span>
   )
 }
@@ -409,7 +448,6 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, 
   const { wordCount, wordCountSkip, texEngine, texTool, focusMode, focusUnit } = useSettings()
   const count = useWordCount(activePath, wordCount, wordCountSkip)
   const reading = useReading()
-  const selected = count && status?.selection ? countWords(status.selection).words : 0
   const sigfigs = useSigfigs(activePath)
   const exercises = useExercises(activePath)
   const tex = useTexDirectives(activePath)
@@ -471,16 +509,7 @@ export function StatusBar({ activePath, onOpenManual, onOpenProblems, onOpenAt, 
                       {t('readAloud.reading')}
                     </button>
                   )}
-                  {count && count.goal && selected === 0 && <GoalCount count={count} goal={count.goal} />}
-                  {count && !(count.goal && selected === 0) && (
-                    <span className="status-words" title={t('status.characters', { count: number(count.characters) })}>
-                      {selected > 0
-                        ? t('status.selectedWords', { count: number(selected) })
-                        : count.words === 1
-                          ? t('status.oneWord')
-                          : t('status.words', { count: number(count.words) })}
-                    </span>
-                  )}
+                  {count && <WordCountItem count={count} selection={status.selection} />}
                   <ProblemCount path={activePath} onOpen={onOpenProblems} />
                   {focusButton}
                   {exercises.map(({ kind, done, total, next }) => {

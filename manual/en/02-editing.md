@@ -258,7 +258,15 @@ Press Ctrl+Cmd+R (Windows and Linux: Alt+Shift+R), or choose Edit > Read Aloud, 
 
 The right of the status bar shows how many words the note has (Chinese is counted by character). Hover over it for the number of characters; with text selected it counts the selection. It can be turned off under Settings > Editor. Both 从1949年到今天 and 从 1949 年到今天 count as six words. Letters and digits next to Chinese characters count the same with or without spaces.
 
-With the word count on, Leave out of the word count appears below it: math, code, block quotes and the references section (a section headed References, Works Cited, Bibliography or 参考文献). What you tick is not counted. Essays often have to give their length without the references.
+Under **Settings > Editor > Leave out of the word count**, tick any items to exclude from the total and your writing goals. Choose from math, code, block quotes, footnotes and the references section (headed References, Works Cited, Bibliography or 参考文献).
+
+### Footnotes and essay limits
+
+Footnote text counts by default. An inline note like `^[Interview, page 2.]` counts the same as `[^a]` with a separate `[^a]: Interview, page 2.` definition. Labels never count. Citing the same definition again adds no words.
+
+Hover over the count or tab to it to see separate totals for the main text and footnotes. A word limit also shows how many words you have left or how far over you are. Press Esc to close the details.
+
+If a course excludes footnotes, put `word-count-skip: [footnotes]` in that essay’s front matter. This list replaces the choices in Settings for this note alone. Use `[footnotes, references]` to leave both out, or `[]` to include everything on the checklist. The notes still appear in the exported document.
 
 ### Word goals
 
@@ -277,6 +285,6 @@ word-limit: 1800         # the most; red past it
 | `word-goal: 1000-1200` | `820 / 1000–1200 words`, green in the range, red past it |
 | `word-limit: 500` | `420 / 500 words at most`, red past it |
 | `page-goal: 4` | `about 3 / 4 pages`, at 275 words a page; `words-per-page: 300` changes that |
-| `word-count-skip: [math, code, quotes, references]` | What this note leaves out, in place of the boxes ticked in Settings |
+| `word-count-skip: [math, code, quotes, references, footnotes]` | What this note leaves out, in place of the boxes ticked in Settings |
 
 `wordGoal` and `word_goal` work too, and so do `max-words` for the limit and the Chinese keys `目标字数`, `字数上限`, `目标页数`, `每页字数` and `字数不计`. Thousands separators (`1,500`) are ignored. Hover over the count to see where the goal comes from and what was left out. With text selected, the count is still the selection's.

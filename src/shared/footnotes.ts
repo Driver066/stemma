@@ -62,10 +62,9 @@ function closingBracket(text: string, start: number): number {
   return -1
 }
 
-/** The footnotes of a note, outside code, math and comments. */
-export function findFootnotes(source: string): Footnotes {
-  const text = maskCodeCommentsAndMath(source)
-  const definitions = new Map<string, FootnoteDefinition>()
+/** The source ranges before numbering. Pass a copy with non-prose masked at the same offsets. */
+export function scanFootnotes(source: string, text: string) {
+  const definitions: FootnoteDefinition[] = []
   /** Where each definition's label is written, so that it is not taken for a reference. */
   const labelsAt = new Set<number>()
   const lines = text.split('\n')
@@ -89,9 +88,7 @@ export function findFootnotes(source: string): Footnotes {
         next += following.length + 1
         index++
       }
-      if (!definitions.has(match[2])) {
-        definitions.set(match[2], { label: match[2], from, to: end, textFrom, text: parts.join('\n').trim() })
-      }
+      definitions.push({ label: match[2], from, to: end, textFrom, text: parts.join('\n').trim() })
       offset = next
       continue
     }
@@ -109,8 +106,15 @@ export function findFootnotes(source: string): Footnotes {
     found.push({ from: at, to: close + 1, text: source.slice(at + 2, close) })
     at = close
   }
-  found.sort((a, b) => a.from - b.from)
+  return { definitions, found }
+}
 
+/** The footnotes of a note, outside code, math and comments. */
+export function findFootnotes(source: string): Footnotes {
+  const { definitions: all, found } = scanFootnotes(source, maskCodeCommentsAndMath(source))
+  const definitions = new Map<string, FootnoteDefinition>()
+  for (const note of all) if (!definitions.has(note.label)) definitions.set(note.label, note)
+  found.sort((a, b) => a.from - b.from)
   const references: FootnoteReference[] = []
   const inline: InlineFootnote[] = []
   const numbers = new Map<string, number>()

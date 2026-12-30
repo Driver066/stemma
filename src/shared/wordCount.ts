@@ -1,3 +1,5 @@
+import { scanFootnotes } from './footnotes'
+
 /**
  * Counting the words of a note, as the status bar shows them. A word is a
  * run of letters or digits in scripts written with spaces, or one character
@@ -36,10 +38,9 @@ export function isCjk(char: string): boolean {
 // What is left out, and the goal a note sets itself
 // ---------------------------------------------------------------------------
 
-/** What a count can leave out: math, code, block quotes (not callouts), and a references section. */
-export type Skip = 'math' | 'code' | 'quotes' | 'references'
-
-const SKIPS: readonly Skip[] = ['math', 'code', 'quotes', 'references']
+/** Shared by the settings checkboxes and a note's front matter. */
+export const WORD_COUNT_SKIPS = ['math', 'code', 'quotes', 'references', 'footnotes'] as const
+export type Skip = (typeof WORD_COUNT_SKIPS)[number]
 
 /** Headings of the list of sources an essay ends with, which a word limit does not count. */
 const REFERENCES = /^(?:references?|works cited|bibliography|sources|citations|参考文献|引用文献|参考资料)\s*$/i
@@ -144,21 +145,24 @@ function headingAt(lines: readonly string[], i: number): { level: number; text: 
   return null
 }
 
-/** The text counted, with front matter and comments left out, and whatever `skip` names. */
-export function countedTextWithout(text: string, skip: readonly Skip[]): string {
+/** Use the same math boundaries for exclusions and literal footnote examples. */
+function replaceMath(text: string, replace: (match: string) => string): string {
+  return text
+    .replace(/\$\$[\s\S]*?\$\$/g, replace)
+    .replace(/\\\[[\s\S]*?\\\]/g, replace)
+    .replace(/\\\([\s\S]*?\\\)/g, replace)
+    .replace(/(?<![\\$])\$(?=\S)(?:\\.|[^$\n\\])+?(?<=\S)\$(?!\d)/g, replace)
+}
+
+/** Apply the other exclusions before splitting prose from footnotes. */
+function filteredText(text: string, skip: readonly Skip[]): string {
   let counted = countedText(text)
   if (skip.includes('code')) {
     counted = withoutCodeBlocks(counted).replace(CODE_SPAN, ' ')
   }
   if (skip.includes('math')) {
     // A $ in code, counted or not, is no math: `$x$`, or $$ in a fenced example.
-    counted = withCodeHidden(counted, (text) =>
-      text
-        .replace(/\$\$[\s\S]*?\$\$/g, ' ')
-        .replace(/\\\[[\s\S]*?\\\]/g, ' ')
-        .replace(/\\\([\s\S]*?\\\)/g, ' ')
-        .replace(/(?<![\\$])\$(?=\S)(?:\\.|[^$\n\\])+?(?<=\S)\$(?!\d)/g, ' ')
-    )
+    counted = withCodeHidden(counted, (text) => replaceMath(text, () => ' '))
   }
   const lines = counted.split('\n')
   if (skip.includes('quotes')) {
@@ -207,6 +211,62 @@ export function countedTextWithout(text: string, skip: readonly Skip[]): string 
     }
   }
   return lines.join('\n')
+}
+
+/** Count a definition where it is written, however often it is referenced. */
+function sections(text: string, skip: readonly Skip[]): { body: string; footnotes: string } {
+  const source = filteredText(text, skip)
+  if (!source.includes('^[') && !source.includes('[^')) return { body: source, footnotes: '' }
+
+  // Protect examples and formulas even when the user wants their words counted.
+  const lines = source.split('\n')
+  const code = codeLines(lines)
+  const blank = (s: string): string => s.replace(/[^\n]/g, ' ')
+  const outsideCode = lines.map((line, i) => code[i] ? blank(line) : line).join('\n').replace(CODE_SPAN, blank)
+  const prose = replaceMath(outsideCode, blank).replace(/\\\\|\\\^(?=\[)|\\\[(?=\^)/g, blank)
+  const { definitions, found } = scanFootnotes(source, prose)
+
+  // Walk only the delimiters. A reference inside a footnote also contributes
+  // no words, and a nested note stays part of the footnote count.
+  const marks: { from: number; to: number; depth: number }[] = []
+  for (const note of definitions) {
+    marks.push({ from: note.from, to: note.textFrom, depth: 1 }, { from: note.to, to: note.to, depth: -1 })
+  }
+  for (const note of found) {
+    if (note.label !== undefined) marks.push({ from: note.from, to: note.to, depth: 0 })
+    else marks.push({ from: note.from, to: note.from + 2, depth: 1 }, { from: note.to - 1, to: note.to, depth: -1 })
+  }
+  const body: string[] = []
+  const footnotes: string[] = []
+  let at = 0
+  let depth = 0
+  for (const mark of marks.sort((a, b) => a.from - b.from)) {
+    if (mark.from > at) (depth ? footnotes : body).push(source.slice(at, mark.from))
+    at = Math.max(at, mark.to)
+    depth += mark.depth
+  }
+  body.push(source.slice(at))
+  return { body: body.join(' '), footnotes: footnotes.join(' ') }
+}
+
+/** Text for the total. The labels of footnotes never contribute to the count. */
+export function countedTextWithout(text: string, skip: readonly Skip[]): string {
+  const { body, footnotes } = sections(text, skip)
+  return skip.includes('footnotes') || !footnotes ? body : body + '\n' + footnotes
+}
+
+/** The status bar shows both subtotals even when the goal excludes footnotes. */
+export function countNote(text: string, skip: readonly Skip[]) {
+  const parts = sections(text, skip)
+  const body = countWords(parts.body)
+  const notes = countWords(parts.footnotes)
+  const exclude = skip.includes('footnotes')
+  return {
+    words: body.words + (exclude ? 0 : notes.words),
+    characters: body.characters + (exclude ? 0 : notes.characters),
+    bodyWords: body.words,
+    footnoteWords: notes.words
+  }
 }
 
 /** A goal a note sets in its front matter: words at least, words at most, pages. */
@@ -259,7 +319,8 @@ function keyOf(written: string): string {
 
 const SKIP_NAMES: Record<string, Skip> = {
   math: 'math', 公式: 'math', code: 'code', 代码: 'code', quotes: 'quotes', quote: 'quotes', 引用: 'quotes', 引用块: 'quotes',
-  references: 'references', reference: 'references', bibliography: 'references', 参考文献: 'references'
+  references: 'references', reference: 'references', bibliography: 'references', 参考文献: 'references',
+  footnotes: 'footnotes', footnote: 'footnotes', 脚注: 'footnotes'
 }
 
 /**
@@ -296,7 +357,7 @@ export function goalOf(text: string): Goal | null {
       const items = value === '' ? [] : value.replace(/^\[|\]$/g, '').split(/[,，、\s]+/)
       while (value === '' && i + 1 < lines.length && /^\s*-\s+/.test(lines[i + 1])) items.push(lines[++i].replace(/^\s*-\s+/, '').replace(/\s+#.*$/, ''))
       const names = items.map((name) => SKIP_NAMES[name.trim().replace(/^["']|["']$/g, '').toLowerCase()]).filter(Boolean)
-      goal.skip = SKIPS.filter((skip) => names.includes(skip))
+      goal.skip = WORD_COUNT_SKIPS.filter((skip) => names.includes(skip))
       continue
     }
     const range = /^(\d+(?:\.\d+)?)\s*(?:-|–|~|to)\s*(\d+(?:\.\d+)?)$/.exec(value)

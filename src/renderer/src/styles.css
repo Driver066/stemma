@@ -3066,7 +3066,8 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 }
 
 /* Keep the breakdown above the strip, outside the clipped status items. */
-.nb-time-details {
+.nb-time-details,
+.status-word-details {
   display: none;
   position: fixed;
   position-anchor: --nb-time;
@@ -3090,7 +3091,8 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   display: grid;
 }
 
-.nb-time-details b {
+.nb-time-details b,
+.status-word-details b {
   white-space: nowrap;
   text-align: right;
   font-weight: 600;
@@ -12495,6 +12497,39 @@ mark.links-match {
 .cm-reading-word {
   background: color-mix(in srgb, var(--accent) 30%, transparent);
   border-radius: 2px;
+}
+
+.status-word-count {
+  anchor-name: --word-count;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  cursor: help;
+}
+
+.status-word-details {
+  position-anchor: --word-count;
+  left: clamp(8px, anchor(center) - 140px, 100vw - 288px);
+  width: 280px;
+  row-gap: 6px;
+}
+
+.status-word-count:is(:hover, :focus) .status-word-details:not([hidden]) {
+  display: grid;
+}
+
+.status-word-details > span:not(:has(+ b)) {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+}
+
+.status-word-details strong {
+  grid-column: 1 / -1;
+  color: var(--accent);
+}
+
+.status-word-details strong[data-over='true'] {
+  color: var(--danger);
 }
 
 /* The words of a note against its goal: a thin bar under the count shows how far along it is. */
