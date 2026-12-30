@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { labKinds } from '../../src/shared/lab/catalog'
+import { fitLines, tableFit } from '../../src/shared/tableFit'
 import { renderNote } from '../../src/renderer/src/print/renderNote'
 import type { RenderContext } from '../../src/renderer/src/print/renderNote'
 
@@ -13,6 +14,17 @@ const context: RenderContext = {
 const render = (text: string): string => renderNote(text, context)
 
 describe('rendering a note for print', () => {
+  it('keeps escaped axis labels and the fit in print without showing the source comment', () => {
+    const fit = tableFit({
+      prefix: '', hasDelimiter: true, aligns: [null, null], rows: [['<Time> (s)', 'Distance (m)'], ['1', '2'], ['2', '4']]
+    }, { x: 0, y: 1, first: 1, last: null })
+    if ('problem' in fit) throw new Error(fit.problem)
+    const html = render(['```plot local', ...fitLines(fit), '```'].join('\n'))
+    expect(html).toContain('x · &lt;Time&gt; (s) / y · Distance (m)')
+    expect(html).toContain('<svg')
+    expect(html).not.toContain('table-fit')
+  })
+
   it('prints lab values as a labeled table and keeps unrecognized content readable', () => {
     for (const kind of labKinds) {
       const table = render('```lab ' + kind + '\n```\n')

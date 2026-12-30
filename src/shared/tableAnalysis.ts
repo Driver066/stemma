@@ -43,8 +43,34 @@ export interface Measurements {
   unit: string
 }
 
-function headerHint(header: string): string {
+export function headerHint(header: string): string {
   return /[（(\[]([^（）()\[\]]+)[）)\]]$/.exec(header)?.[1]?.trim() ?? ''
+}
+
+/** Fits require a value at every position. Report the first offending cell
+ * rather than dropping a blank and pairing readings from different rows. */
+export function fitColumn(header: string, cells: string[]): Measurements | 'header' | number {
+  const hint = headerHint(header)
+  if (hint && !unit(hint)) return 'header'
+  const missing = cells.indexOf('')
+  if (missing >= 0) return missing
+  const data = measurements(header, cells)
+  if (data) return data
+  // A bad dimension or a missing unit can only conflict with the header
+  // or with the first reading, which supplies the fallback unit.
+  return cells.findIndex(value => !measurements(header, [cells[0], value]))
+}
+
+/** Display a voltage/current slope in ohms alongside its table units. */
+export function slopeUnits(slope: number, x: string, y: string): string {
+  const group = (s: string) => /[*/·]/.test(s) ? '(' + s + ')' : s
+  const units = x ? (group(y) || '1') + '/' + group(x) : y
+  const a = unit(x), b = unit(y)
+  if (a && b && sameDimension(a.dimension, parseUnitValue('A').dimension) && sameDimension(b.dimension, parseUnitValue('V').dimension)) {
+    const ohms = slope * (b.factor / a.factor)
+    if (Number.isFinite(ohms)) return units + ' = ' + Number(ohms.toPrecision(8)) + ' Ω'
+  }
+  return units
 }
 
 /** For a horizontal series, each bare reading uses its own column's

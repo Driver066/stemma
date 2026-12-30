@@ -9,6 +9,12 @@ import { cellBars } from './tableRows'
 
 export type Align = 'left' | 'center' | 'right' | null
 
+export function columnName(index: number): string {
+  let name = ''
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + (n - 1) % 26) + name
+  return name
+}
+
 export interface Table {
   /** What comes before each row: indent and quote marks, as in a callout. */
   prefix: string

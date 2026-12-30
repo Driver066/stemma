@@ -172,8 +172,16 @@ Tables show as a grid in Live Preview, and you edit them right in their cells, a
 - Select one column or part of it and click Analyze. The plot follows nonblank readings in row order. The dashed line is the mean. Click a result to copy it. Put a unit in the header, as in Period (s), or after a reading, as in 2520 ms. Summaries and sorting use the header unit or the first reading’s unit. Unknown or incompatible units prevent numeric analysis, as do bare numbers mixed with units without a header unit.
 - Click the handle on the left of a row or select several cells across one data row, then click Analyze row. The plot follows the column letters from left to right, skipping blanks. Text in the first column serves as a row label. A selected number in that column counts as a reading. Bare numbers use the units in their column headings first, then the unit in the row label, such as Period (s). Incompatible units give counts only.
 - The panel gives the median, sample variance and sample standard deviation. For independent repeated measurements, the type A standard uncertainty of the mean is $s/\sqrt{n}$, with $n-1$ in the denominator of the sample variance. Variance, deviation and uncertainty require two or more readings.
-- Conditional formatting previews maxima, minima, above-mean values or duplicates. Highlight matches writes static `==…==` marks to the matching cells. Charts, rules and calculations stay out of the file.
+- Conditional formatting previews maxima, minima, above-mean values or duplicates. Highlight matches writes static `==…==` marks to the matching cells. Row and column analysis previews stay out of the file.
 - Flash fill splits measurements into their original values and units, preserving precision. To extract numbers or delimited fields, enter an example in the column immediately to the right, select that target column and click Analyze. Check the preview before applying. Existing values are preserved.
+
+### Fit a line to two columns
+
+1. Drag across the same two or more consecutive readings in two columns. For separate columns, click the handle above one and Cmd-click (Windows and Linux, Ctrl-click) the other. Choose **Fit line**.
+2. The left column is x. Use **Swap axes** to change it. Check the scatter plot, slope, intercept and $R^2$. For Current (mA) and Voltage (V), a slope of 0.1 V/mA gives 100 Ω. The columns can have different units. Each needs varying values in compatible units. Fill every selected cell. The header counts as row 1 in messages such as “Check B3”.
+3. **Insert plot** puts an editable `plot local` block below the table. Keep it there with the same column headings. When the readings change, the old points remain until you click **Refresh from table**. A selection covering all data rows includes new rows on refresh. A partial selection keeps the same row numbers.
+
+Refresh keeps any extra lines you added to the plot. If you edited its coordinates, insert a new plot to keep both versions. To disconnect a plot, remove the line starting with `% table-fit`.
 
 ## Find and replace
 

@@ -200,8 +200,10 @@ function valueRange(series: number[][]): [number, number] | null {
   return [at(0.02), at(0.98)]
 }
 
-function padded([a, b]: [number, number], share = 0.06): [number, number] {
-  if (b - a < 1e-12 * Math.max(1, Math.abs(a))) {
+function padded([a, b]: [number, number], share = 0.06, scatter = false): [number, number] {
+  // An absolute tolerance helps with sampled functions near zero. Real
+  // readings can be much smaller, e.g. currents measured in amperes.
+  if (!Number.isFinite(DEFAULT_WIDTH / (b - a)) || b - a < 1e-12 * Math.max(scatter ? 0 : 1, Math.abs(a))) {
     const size = Math.abs(a) > 0 ? Math.abs(a) * 0.5 : 1
     return [a - size, b + size]
   }
@@ -464,6 +466,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
       const ratio = (y1 - y0) / (x1 - x0)
       height = Math.round(width * Math.min(1, Math.max(0.5, ratio)))
     } else if (graphs.length > 0 || areas.length > 0 || stats.points.length > 0) {
+      const scatter = graphs.length === 0 && statEntries.some(({ item }) => item.kind === 'data' && item.chart === 'scatter')
       // An area is a graph too: its height is fitted to it, not to the scale of x.
       let xs: [number, number] = xRange ?? DEFAULT_SPAN
       if (!xRange) {
@@ -472,7 +475,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
         if (parts.length > 0 && parts.every((part) => part !== null)) {
           xs = padded([Math.min(...parts.map((part) => part![0])), Math.max(...parts.map((part) => part![1]))], 0.05)
         }
-        if (!box.empty) xs = graphs.length === 0 ? padded([box.x0, box.x1], 0.1) : [Math.min(xs[0], box.x0), Math.max(xs[1], box.x1)]
+        if (!box.empty) xs = graphs.length === 0 ? padded([box.x0, box.x1], 0.1, scatter) : [Math.min(xs[0], box.x0), Math.max(xs[1], box.x1)]
       }
       let ys = yRange
       if (!ys) {
@@ -485,7 +488,7 @@ export function buildScene(spec: PlotSpec, options: SceneOptions = {}): Scene {
         })
         let found = valueRange(series)
         if (!box.empty) found = found ? [Math.min(found[0], box.y0), Math.max(found[1], box.y1)] : [box.y0, box.y1]
-        ys = padded(found ?? DEFAULT_SPAN)
+        ys = padded(found ?? DEFAULT_SPAN, 0.06, scatter)
       }
       view = { x0: xs[0], x1: xs[1], y0: ys[0], y1: ys[1] }
       const ratio = (ys[1] - ys[0]) / (xs[1] - xs[0])

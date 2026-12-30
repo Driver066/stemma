@@ -1,5 +1,5 @@
 import type { EditorView } from '@codemirror/view'
-import type { Table } from '../../../shared/tableFormat'
+import { columnName, type Table } from '../../../shared/tableFormat'
 import { measurements, rowReadings, type Measurements } from '../../../shared/tableAnalysis'
 import { fillSeries, moveAxis, sortBody, summarize } from '../../../shared/tableSeries'
 import type { Summary } from '../../../shared/tableSeries'
@@ -7,12 +7,6 @@ import { getLocale, t } from '../i18n'
 import { bounds, contains, gridEdit, readGrid, selectedColumns, selectedRow } from './tableRanges'
 import type { GridRange, Point } from './tableRanges'
 import { editCells } from './tableCells'
-
-export function columnName(index: number): string {
-  let name = ''
-  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + (n - 1) % 26) + name
-  return name
-}
 
 export function button(label: string, text: string, click: (event: MouseEvent) => void): HTMLButtonElement {
   const item = document.createElement('button')

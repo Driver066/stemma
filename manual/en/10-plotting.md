@@ -130,6 +130,7 @@ P(|T| > c) = 0.05
 - A histogram's bins follow Sturges' rule unless `\text{bins} = 6` or `\text{width} = 0.5` says otherwise; `\text{density}` draws it on a density scale, as it is anyway when the block has a continuous distribution to compare with. The legend gives $n$, $\bar x$ and $s$.
 - A box plot's whiskers go out to the farthest points within 1.5 IQR and the points beyond are drawn alone; the quartiles are the medians of the lower and upper halves. With other things drawn it goes under the axis; box plots alone go one to a row.
 - `\text{fit}` after points draws their least-squares line; the legend gives $\hat y = b_0 + b_1 x$, $r$ and $R^2$.
+- For readings already in a table, [fit a line to two columns](02-editing.md#fit-a-line-to-two-columns) to create and refresh an editable scatter plot.
 - The pointer on a density or a stick shows its value there. Exported to Mathematica, a distribution is drawn with `PDF[NormalDistribution[…]]` and the like, a histogram with `Histogram` and points with `ListPlot`.
 - Probabilities in a note with Cmd/Ctrl+Shift+E, and tables in the calculator: see [Work Out Result](07-formulas.md#work-out-result) and [the scientific calculator](07-formulas.md#the-scientific-calculator).
 

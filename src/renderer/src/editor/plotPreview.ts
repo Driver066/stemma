@@ -1,3 +1,4 @@
+import { isolateHistory } from '@codemirror/commands'
 import { syntaxTree } from '@codemirror/language'
 import { EditorState, StateField } from '@codemirror/state'
 import type { Extension, Range } from '@codemirror/state'
@@ -36,6 +37,8 @@ import { solidPointer } from './solidPointer'
 import { DEFAULT_CAMERA, SOLID_HEIGHT, SOLID_WIDTH } from '../../../shared/plot/solidDraw'
 import type { Camera } from '../../../shared/plot/solidDraw'
 import { paintOf, paintSolid } from './solidCanvas'
+import { checkFit, fitCaption, fitLines, fitSource } from '../../../shared/tableFit'
+import { parseTable } from '../../../shared/tableFormat'
 
 /**
  * Draws the ```plot blocks of a note in place, also in quotes, callouts and
@@ -61,6 +64,8 @@ interface Block {
   /** Where each line of the block's source starts in the note, after any quote marks or indentation. */
   lineStarts: number[]
   source: string
+  /** Only generated fits look back at the table immediately before them. */
+  table?: string | null
   closed: boolean
   /** What a quote or a list puts before a new line of the block, as `> `. */
   prefix: string
@@ -100,6 +105,14 @@ export function plotBlocks(state: EditorState, scope: ValueScope): Block[] {
       }
       if (lines.length === 0) prefix = strip(end.text) === end.text ? '' : end.text.slice(0, end.text.length - strip(end.text).length)
       const inQuote = first.from !== node.from && /^[ \t]*>/.test(first.text)
+      let table: string | null | undefined
+      if (fitSource(lines[0] ?? '')) {
+        let previous = node.node.prevSibling
+        while (previous?.name === 'QuoteMark') previous = previous.prevSibling
+        const prior = blocks.at(-1)
+        table = previous?.name === 'Table' ? doc.sliceString(doc.lineAt(previous.from).from, doc.lineAt(previous.to).to)
+          : previous?.name === 'FencedCode' && prior?.from === previous.from ? prior.table ?? null : null
+      }
       blocks.push({
         from: node.from,
         to: node.to,
@@ -107,6 +120,7 @@ export function plotBlocks(state: EditorState, scope: ValueScope): Block[] {
         lineTo: end.to,
         lineStarts,
         source: lines.join('\n'),
+        table,
         closed,
         prefix,
         known: fence.local ? new Map() : noteValuesAt(state, node.from, scope),
@@ -217,6 +231,7 @@ class PlotWidget extends WidgetType {
   eq(other: PlotWidget): boolean {
     return (
       other.block.source === this.block.source &&
+      other.block.table === this.block.table &&
       other.preview === this.preview &&
       other.nth === this.nth &&
       other.readOnly === this.readOnly &&
@@ -493,7 +508,39 @@ class PlotWidget extends WidgetType {
     else figure.hidden = true
     root.append(this.actions(view, spec))
     plotOptions(root, prefs, draw, lock)
+    if (this.block.table !== undefined) this.tableLink(root, view)
     lock.hidden = !spec.items.length
+  }
+
+  private tableLink(root: HTMLElement, view: EditorView): void {
+    const { source, lineStarts, closed, table } = this.block
+    const lines = source.split('\n')
+    const linked = fitSource(lines[0])
+    if (!linked) return
+    const result = checkFit(linked, lines[1] ?? '', table ? parseTable(table.split('\n')) : null)
+    const row = document.createElement('div')
+    row.className = 'cm-fit-link'
+    row.textContent = fitCaption(linked)
+    root.querySelector('.cm-plot-figure')?.before(row)
+    if (result === 'current') return
+    const warning = document.createElement('div')
+    warning.className = 'cm-plot-problem'
+    warning.textContent = typeof result === 'string' ? t(`grid.fit.${result}`) : t('grid.fit.changed')
+    row.append(warning)
+    if (this.readOnly || !closed || typeof result === 'string') return
+    const refresh = document.createElement('button')
+    refresh.type = 'button'
+    refresh.textContent = t('grid.fit.refresh')
+    refresh.onmousedown = e => e.preventDefault()
+    refresh.onclick = () => {
+      if (!refresh.isConnected || view.state.readOnly) return
+      const changes = fitLines(result).slice(0, 2).map((insert, i) =>
+        ({ from: lineStarts[i], to: lineStarts[i] + lines[i].length, insert }))
+      if (changes.some(({ from, to }, i) => view.state.sliceDoc(from, to) !== lines[i])) return
+      view.dispatch({ changes, annotations: isolateHistory.of('full'), userEvent: 'input.table' })
+      view.focus()
+    }
+    warning.append(' ', refresh)
   }
 
   /**
@@ -975,7 +1022,7 @@ const plotTheme: Extension = [
       fontVariantNumeric: 'tabular-nums',
       pointerEvents: 'none'
     },
-    '.cm-plot-actions button, .cm-plot-settings select': {
+    '.cm-plot-actions button, .cm-plot-settings select, .cm-fit-link button': {
       minHeight: '24px',
       border: '1px solid var(--border)',
       borderRadius: '5px',
@@ -1018,6 +1065,9 @@ const plotTheme: Extension = [
     },
     '.cm-plot-legend-item[data-dash=dotted]::before': { borderTopStyle: 'dotted' },
     '.cm-plot-problem': { color: 'var(--danger)' },
+    '.cm-fit-link': { margin: '4px 0 8px', overflowWrap: 'anywhere', whiteSpace: 'normal' },
+    '.cm-fit-link button': { color: 'var(--accent)' },
+    '.cm-fit-link button:hover': { background: 'var(--hover)' },
     '.cm-plot-hint': { color: 'var(--text-muted)' },
     '.cm-plot-intersection-results': { margin: '4px 2px 0', fontSize: '12px' },
     '.cm-plot-solutions': { maxHeight: '12em', overflow: 'auto' },

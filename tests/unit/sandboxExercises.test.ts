@@ -7,6 +7,7 @@ import type { Exercise, ExerciseFacts } from '../../src/shared/exercises'
 import { blocksOf, lineOfSubpath } from '../../src/shared/links'
 import { plotSourceFromMath } from '../../src/shared/plot/fromMath'
 import { readPlot } from '../../src/shared/plot/read'
+import { fitLines, tableFit } from '../../src/shared/tableFit'
 import { parseSampleSet } from '../../src/shared/samples'
 import { newCell, parseNotebook, serializeNotebook } from '../../src/shared/notebook'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
@@ -96,6 +97,20 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     }
     return { note, text, exercises, check, indexOf }
   }
+
+  it('checks the updated voltage in the refreshed table plot', async () => {
+    const { check, indexOf } = await practice('06')
+    const index = indexOf('Fit a line and refresh the plot', '拟合直线并刷新图表')
+    for (const voltage of ['3.0', '3.2']) {
+      const result = tableFit({
+        prefix: '', hasDelimiter: true, aligns: [null, null],
+        rows: [['I (mA)', 'U (V)'], ['10', '1.0'], ['20', '2000 mV'], ['30', voltage]]
+      }, { x: 0, y: 1, first: 1, last: null })
+      if ('problem' in result) throw new Error(result.problem)
+      const answer = ['```plot local', ...fitLines(result), '```'].join('\n')
+      expect(check(index, {}, answer)).toBe(voltage === '3.2')
+    }
+  })
 
   it('checks the saved Markdown work in the actual notebook sample without running a kernel', async () => {
     const { note, check, indexOf } = await practice('09')

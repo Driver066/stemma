@@ -19,6 +19,7 @@ import { formatOf, noteParser, pageBreak, withoutHidden } from '../../../shared/
 import type { FormatTag } from '../../../shared/noteMarkdown'
 import { diagramHtml, isDiagramFence, readDiagram } from '../../../shared/diagram'
 import { plotFence, plotProblemText } from '../../../shared/plot/messages'
+import { fitCaption, fitSource } from '../../../shared/tableFit'
 import { isStatItem, readPlot } from '../../../shared/plot/read'
 import type { PlotSpec } from '../../../shared/plot/read'
 import { buildScene, themedPlotColor } from '../../../shared/plot/scene'
@@ -214,14 +215,16 @@ function obsidianRules(md: ReturnType<typeof noteParser>, liveCell = false): voi
  * A ```plot block as its picture, with a legend when it draws more than one
  * thing or uses values: its sliders' and those `known` from the note.
  */
-function plotFigure(spec: PlotSpec): string | null {
+function plotFigure(spec: PlotSpec, source: string): string | null {
   // A block with nothing to draw stays its text.
   if (spec.items.length === 0 && spec.solids.length === 0) return null
   // In three dimensions, as first seen.
   const scene = spec.three ? buildSolidScene(spec) : buildScene(spec)
+  const link = fitSource(source.split('\n', 1)[0])
   const legend =
     spec.items.length > 1 || spec.solids.length > 1 || spec.items.some((item) => item.kind === 'area' || isStatItem(item)) || spec.params.length > 0 || spec.fromNote.length > 0
       ? `<figcaption class="plot-legend">` +
+        (link ? `<span class="plot-legend-param">${escape(fitCaption(link))}</span>` : '') +
         scene.legend.map((entry) => `<span class="plot-legend-item" style="--plot-color: ${themedPlotColor(entry.color)}">${tex(entry.latex, false)}</span>`).join('') +
         spec.params.map((param) => `<span class="plot-legend-param">${tex(`${symbolLatex(param.name)} = ${valueTex(param.value)}`, false)}</span>`).join('') +
         spec.fromNote.map(({ name, value }) => `<span class="plot-legend-param">${tex(`${symbolLatex(name)} = ${valueTex(value)}`, false)}</span>`).join('') +
@@ -266,7 +269,7 @@ export function renderNote(text: string, context: RenderContext): string {
     const fence = plotFence(info)
     if (fence) {
       const spec = readPlot(content, context.plotValues?.(content.replace(/\n$/, '')), fence)
-      const figure = plotFigure(spec) ?? defaultFence(tokens, index, options, env, self)
+      const figure = plotFigure(spec, content) ?? defaultFence(tokens, index, options, env, self)
       if (!context.interactiveCell) return figure
       // A partial plot can also have a line that could not be drawn.
       return figure + spec.problems.map(({ line, problem }) => problem.kind === 'unknown'
