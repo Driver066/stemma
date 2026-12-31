@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
+import { pagedWordnet } from './dictionaryPages'
 import { buildWordnet, readWordnet } from '../shared/dictionary/wordnet'
 import type { Wordnet, WordnetFiles } from '../shared/dictionary/wordnet'
 
@@ -27,8 +28,12 @@ export interface DictionaryFiles {
 }
 
 export function loadDictionary({ built, dict }: DictionaryFiles): Wordnet {
-  const text = existsSync(built)
-    ? gunzipSync(readFileSync(built)).toString('utf8')
-    : buildWordnet(wordnetFiles(dict))
-  return readWordnet(text)
+  if (!existsSync(built)) return readWordnet(buildWordnet(wordnetFiles(dict)))
+  const data = readFileSync(built)
+  try {
+    return pagedWordnet(data, readFileSync(join(dirname(built), 'wordnet.pages.json'), 'utf8'))
+  } catch {
+    // Older builds and incomplete updates can still use the full dictionary.
+    return readWordnet(gunzipSync(data).toString('utf8'))
+  }
 }

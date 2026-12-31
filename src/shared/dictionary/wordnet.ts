@@ -159,9 +159,17 @@ export function readWordnet(text: string): Wordnet {
     const tab = line.indexOf('\t')
     if (tab > 0) index.set(line.slice(0, tab), line.slice(tab + 1))
   }
-  const wordsOf = (id: number): string[] => synsetLines[id]?.split('\t')[1]?.split('|') ?? []
+  return wordnetFromRows((form) => index.get(form), (id) => synsetLines[id])
+}
+
+/** Use the same morphology, ranking and related senses for both storage layouts. */
+export function wordnetFromRows(
+  indexRow: (form: string) => string | undefined,
+  synsetRow: (id: number) => string
+): Wordnet {
+  const wordsOf = (id: number): string[] => synsetRow(id)?.split('\t')[1]?.split('|') ?? []
   const sense = (id: number): Sense => {
-    const [letter, words, gloss = '', similar = ''] = synsetLines[id].split('\t')
+    const [letter, words, gloss = '', similar = ''] = synsetRow(id).split('\t')
     const { definition, examples } = splitGloss(gloss)
     return {
       pos: POS_LETTER[letter],
@@ -173,7 +181,7 @@ export function readWordnet(text: string): Wordnet {
   }
   /** The groups of senses of a form, `pos:used:ids` each. */
   const groupsOf = (form: string): { pos: PartOfSpeech; used: number; ids: number[]; form: string }[] => {
-    const line = index.get(form) ?? index.get(form.toLowerCase())
+    const line = indexRow(form) ?? indexRow(form.toLowerCase())
     if (!line) return []
     return line.split(';').map((group) => {
       const [letter, used, ids] = group.split(':')
