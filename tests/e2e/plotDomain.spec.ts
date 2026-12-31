@@ -52,3 +52,34 @@ test('refines a domain map off the UI thread on opening and after zooming', asyn
   await zoom(5)
   await expect.poll(grid).toBe(zoomed)
 })
+
+test('inspects the visible curve until the next domain frame is painted', async () => {
+  const name = 'slider.md'
+  await fs.writeFile(path.join(workspace, name), 'Map\n\n```plot\nw = z + a\na = 1\ny = a x\n```\n\n')
+  await treeItem(name).click()
+  const plot = editor(name).locator('.cm-plot:not(.cm-plot-preview)')
+  const figure = plot.locator('.cm-plot-figure')
+  await expect(figure.locator('svg > image')).toHaveCount(1)
+  // The visible y = x goes through (1, 1) on the default [-2, 2] square.
+  // Move the slider before the hover callback runs, but inspect the label
+  // before the new frame can replace the first one.
+  const hit = await figure.evaluate((node) => {
+    const box = node.getBoundingClientRect()
+    node.dispatchEvent(new PointerEvent('pointermove', {
+      clientX: box.left + box.width * 3 / 4, clientY: box.top + box.height / 4
+    }))
+    const result = new Promise<boolean>((resolve) => {
+      requestAnimationFrame(() => resolve(!!node.querySelector('.cm-plot-label')))
+    })
+    const slider = node.closest('.cm-plot')!.querySelector<HTMLInputElement>('.cm-plot-range')!
+    slider.value = '2'
+    slider.dispatchEvent(new Event('input'))
+    return result
+  })
+  expect(hit).toBe(true)
+  await expect(plot.locator('.cm-plot-local')).toContainText('a = 2')
+  // The new y = 2x passes through (0.5, 1).
+  const box = (await figure.boundingBox())!
+  await page.mouse.move(box.x + box.width * 5 / 8, box.y + box.height / 4)
+  await expect(figure.locator('.cm-plot-label')).toBeVisible()
+})

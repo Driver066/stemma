@@ -315,9 +315,12 @@ class PlotWidget extends WidgetType {
     const details = plotDetails(spec, prefs)
     const notes = this.liveNotes(view, spec, prefs)
     let scene: Scene
+    // A slider can already be on its next value while a domain frame is
+    // in flight. Hit testing and pins must follow the displayed curves.
+    let displayedValues: Record<string, number>
     const pointer = new PlotPointer({
       spec,
-      values,
+      get values() { return displayedValues },
       scene: () => scene,
       options: () => prefs,
       highlight: (item) => highlightPlot(figure, notes.items, spec, item),
@@ -330,6 +333,7 @@ class PlotWidget extends WidgetType {
     const options = () => ({ values, ...(place ?? held), domainPreview: true, digits: prefs.digits })
     const show = (next: Scene, snapshot: Record<string, number>): void => {
       scene = next
+      displayedValues = { ...snapshot }
       figure.innerHTML = sceneSvg(scene)
       sharpenDomain(figure, scene, spec, snapshot)
       figure.append(pointer.element, readout)
