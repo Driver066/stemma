@@ -12,7 +12,7 @@ const children = vi.hoisted(() => ({ spawned: [] as unknown[] }))
 
 vi.mock('../../src/main/runner', () => ({
   environment: async () => ({ PATH: '/usr/bin' }),
-  findTools: async () => ({ python: { path: null } }),
+  findTool: async () => ({ path: null }),
   locate: runner.locate
 }))
 
