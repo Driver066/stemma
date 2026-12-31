@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react'
 import { INBOX, dayOf, defaultTaskState, parseCapture } from '../../../shared/tasks'
 import type { TaskState } from '../../../shared/tasks'
 import { t, useLocale } from '../i18n'
-import { GROUP_COLORS, dueLabel, groupColor, groupName } from '../components/TasksPanel'
+import { GROUP_COLORS, dueLabel, groupColor, groupName } from './labels'
 import { GroupSuggestList, caretMoved, useGroupSuggest } from './GroupSuggest'
 
 /**

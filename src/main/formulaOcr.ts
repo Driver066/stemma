@@ -11,7 +11,7 @@ import { OCR_ENGINES } from '../shared/formulaOcr'
 import type { OcrAnswer, OcrEngine, OcrEngineChoice, OcrMode, OcrProgress, OcrStatus, ScreenshotAnswer } from '../shared/formulaOcr'
 import type { Settings } from '../shared/settings'
 import { FORMULA_OCR_BRIDGE } from './formulaOcrBridge'
-import { environment, findTools } from './runner'
+import { environment, findTool } from './runner'
 
 /**
  * Recognizing math in pictures with a model in Python (formulaOcrBridge.ts),
@@ -121,8 +121,7 @@ function lastLine(text: string): string | null {
 /** The Python that recognizing math uses: its own setting, or the one code runs with. */
 async function pythonFor(settings: Settings): Promise<{ path: string | null; command: string }> {
   const own = settings.formulaOcrPython.trim()
-  const { python } = await findTools(own ? { ...settings, pythonPath: own } : settings)
-  return python
+  return findTool('python', own || settings.pythonPath)
 }
 
 async function running(settings: Settings): Promise<Bridge | { noPython: string }> {

@@ -19,7 +19,7 @@ import type { MenuItemLike } from './menuEntries'
 import type { MenuContext, MenuSpec, PythonChoice } from '../shared/languageMenu'
 import { EDITING_MODES, isReadingMode } from '../shared/settings'
 import { findPythons, formatCode, openTexdoc } from './codeTools'
-import { lookUpWord } from './dictionary'
+import { lookUpWord, stopDictionary } from './dictionary'
 import type { RunEvent, RunRequest } from '../shared/run'
 import { LANGUAGE_NAMES } from '../shared/run'
 import { createTranslator, pickLocale } from '../shared/i18n'
@@ -51,7 +51,7 @@ import type { KernelEvent } from '../shared/kernel'
 import { buildTex, findTexTool, stopAllTexBuilds, stopTexBuild, stopTexBuildsIn, stopTexBuildsOf, texToPdf, texToSource } from './latex'
 import type { TexContext } from './latex'
 import type { TexEvent } from '../shared/latex'
-import { scanFormulas } from './formulas'
+import { FormulaIndex, scanFormulas } from './formulas'
 import { SEARCH_KINDS } from '../shared/fileSearch'
 import { scanFunctions } from './functionIndex'
 import { toolChoices } from './toolChoices'
@@ -147,6 +147,7 @@ interface WindowState {
   /** The folder it shows, or null while it shows the welcome page. */
   root: string | null
   stopWatching: (() => void) | null
+  formulaIndex?: FormulaIndex
   /** The folder it showed before the sandbox, to return to when the sandbox is left. */
   beforeSandbox: string | null
   startSource?: WorkspaceInfo['startSource']
@@ -365,6 +366,7 @@ function clearWorkspace(state: WindowState): void {
   state.sampleRun?.controller.abort()
   state.stopWatching?.()
   state.stopWatching = null
+  state.formulaIndex = undefined
   stopServers(state.page)
   void endRecovery(state)
   const left = state.root
@@ -383,7 +385,12 @@ function setWorkspace(state: WindowState, root: string): void {
   const left = state.root
   state.root = root
   if (changed) leaveSandbox(left)
-  state.stopWatching = watchWorkspace(root, (paths) => sendTo(state, IPC.fsChanged, paths))
+  const index = new FormulaIndex(root)
+  state.formulaIndex = index
+  state.stopWatching = watchWorkspace(root, (paths) => {
+    index.invalidate(paths)
+    sendTo(state, IPC.fsChanged, paths)
+  })
   if (changed) workspacesChanged(state)
 }
 
@@ -569,7 +576,7 @@ function docsHost(): DocsHost {
     pythonRuntime: docsPython,
     root: path.join(app.getPath('userData'), 'docs'),
     language: () => docsLanguageFor(locale),
-    python: async () => (await findTools(settings)).python.path,
+    python: async () => (await findTool('python', settings.pythonPath)).path,
     fetch: (url, signal) => net.fetch(url, { headers: { 'User-Agent': `Stemma/${app.getVersion()}` }, signal }),
     send: (event) => sendToAll(IPC.docsEvent, event)
   }
@@ -1321,7 +1328,8 @@ function registerIpc(): void {
   ipcMain.handle(IPC.formulasScan, (event) =>
     localized(() => {
       const outdated = formulaScan(event.sender)
-      return scanFormulas(requireWorkspace(event.sender), outdated)
+      const root = requireWorkspace(event.sender)
+      return stateOf(event.sender)?.formulaIndex?.scan(outdated) ?? scanFormulas(root, outdated)
     })
   )
 
@@ -1357,7 +1365,7 @@ function registerIpc(): void {
     return searchAllDocs(docsHost(), asString(query).slice(0, 200), only === undefined || only === null ? undefined : asDocsId(only))
   })
   ipcMain.handle(IPC.docsInspect, async (_event, name: unknown) =>
-    inspectPackage((await findTools(settings)).python.path, asString(name), await environment())
+    inspectPackage((await findTool('python', settings.pythonPath)).path, asString(name), await environment())
   )
 
   const functionScan = supersede()
@@ -2683,8 +2691,13 @@ const WEB_PREFERENCES: Electron.WebPreferences = {
 /** Loads the app's page into a window, optionally with a `#hash` that asks for a special view. */
 function loadPage(window: BrowserWindow, hash?: string): Promise<void> {
   const devServerUrl = process.env.ELECTRON_RENDERER_URL
-  if (!app.isPackaged && devServerUrl) return window.loadURL(hash ? `${devServerUrl}#${hash}` : devServerUrl)
-  return window.loadFile(path.join(__dirname, '../renderer/index.html'), hash ? { hash } : undefined)
+  const page = hash === 'quick-capture' ? 'capture.html' : hash?.startsWith('print=') ? 'print.html' : 'index.html'
+  if (!app.isPackaged && devServerUrl) {
+    const url = new URL(page, devServerUrl)
+    if (hash) url.hash = hash
+    return window.loadURL(url.href)
+  }
+  return window.loadFile(path.join(__dirname, '../renderer', page), hash ? { hash } : undefined)
 }
 
 /**
@@ -2847,6 +2860,7 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
     for (const session of state.kernels) stopKernel(session)
     state.stopWatching?.()
     state.stopWatching = null
+    state.formulaIndex = undefined
     windows.delete(page)
     paletteItems.delete(page)
     if (lastFocused === state) lastFocused = null
@@ -3039,6 +3053,7 @@ app.on('before-quit', () => {
 })
 
 app.on('will-quit', () => {
+  stopDictionary()
   timers?.dispose()
   globalShortcut.unregisterAll()
   for (const state of windows.values()) {

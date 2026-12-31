@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import type { Settings } from '../shared/settings'
 import type { SymbolicAnswer, SymbolicRequest } from '../shared/symbolic'
-import { environment, findTools } from './runner'
+import { environment, findTool } from './runner'
 import { SYMBOLIC_BRIDGE } from './symbolicBridge'
 
 /**
@@ -111,7 +111,7 @@ function start(session: Session, python: string, env: NodeJS.ProcessEnv): Bridge
 export async function symbolic(request: SymbolicRequest, settings: Settings): Promise<SymbolicAnswer> {
   const session = request.op === 'plotIntersections' ? intersections : formulas
   const generation = session.generation
-  const { python } = await findTools(settings)
+  const python = await findTool('python', settings.pythonPath)
   if (!python.path) return { ok: false, noPython: python.command }
   const env = await environment()
   if (generation !== session.generation) return { ok: false, error: 'stopped' }

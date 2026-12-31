@@ -29,6 +29,7 @@ export interface FormulaPanelHandle {
 }
 
 interface FormulaPanelProps {
+  active: boolean
   /** The file being edited, where formulas go. */
   activePath: string | null
   onOpenFile(path: string, line: number): void
@@ -51,13 +52,13 @@ function editTarget(path: string, change: Parameters<typeof editDocument>[1]): b
 }
 
 export const FormulaPanel = forwardRef<FormulaPanelHandle, FormulaPanelProps>(function FormulaPanel(
-  { activePath, onOpenFile },
+  { active, activePath, onOpenFile },
   ref
 ) {
   const locale = useLocale()
   const copied = t(activePath && /\.ipynb$/i.test(activePath) ? 'formulas.copiedForCell' : 'formulas.copied')
   const { vectorNotation } = useSettings()
-  const library = useLibrary()
+  const library = useLibrary(active)
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState(ALL)
   const [selected, setSelected] = useState<string | null>(null)

@@ -1106,6 +1106,7 @@ export function App() {
         return (
           <FormulaPanel
             ref={formulaRef}
+            active={active}
             key={workspace.root}
             activePath={activePath}
             onOpenFile={(path, line) => jumpTo(path, { line })}

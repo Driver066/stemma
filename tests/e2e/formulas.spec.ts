@@ -154,6 +154,21 @@ test('puts a formula on lines of its own on an empty line, in the chosen vector 
   await expect(content()).toContainText('$\\mathbf{F} = q \\mathbf{v} \\times \\mathbf{B}$')
 })
 
+test('refreshes formulas on reopening the panel and retains its search', async () => {
+  const file = path.join(workspace, 'work.md')
+  await fs.writeFile(file, '> [!formula] Spring period\n> $$T = 1$$')
+  await showLibrary()
+  await search().fill('Spring')
+  const own = result('note:work.md:1')
+  await expect(own).toContainText('Spring period')
+  await showPanel('constants')
+  await expect(library()).toBeHidden()
+  await fs.writeFile(file, '> [!formula] Spring energy\n> $$E = 2$$')
+  await showLibrary()
+  await expect(search()).toHaveValue('Spring')
+  await expect(own).toContainText('Spring energy')
+})
+
 test('lists the formulas marked in notes and opens their note', async () => {
   await fs.writeFile(
     path.join(workspace, 'notes', 'mine.md'),
