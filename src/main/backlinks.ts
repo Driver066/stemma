@@ -19,8 +19,8 @@ interface Entry {
   text: string
   /** Where its links are, by the files they lead to. */
   links: Map<string, Span[]>
-  /** The file list the links were resolved against. */
-  files: readonly string[]
+  /** Version of the file list these links were resolved against. */
+  version: number
 }
 
 /**
@@ -33,8 +33,10 @@ export class BacklinkIndex {
   private root: string | null = null
   /** The file list last asked with, kept so that an equal list is the same array and links stay resolved. */
   private files: readonly string[] = []
+  // Unvisited notes after a cancellation must not pin old path lists and indexes.
+  private version = 0
 
-  private async entry(root: string, note: string, files: readonly string[]): Promise<Entry | null> {
+  private async entry(root: string, note: string, files: readonly string[], version: number): Promise<Entry | null> {
     const file = path.join(root, ...note.split('/'))
     let stat: Awaited<ReturnType<typeof fs.stat>>
     try {
@@ -47,9 +49,9 @@ export class BacklinkIndex {
     const known = this.entries.get(note)
     if (known && known.mtimeMs === stat.mtimeMs && known.size === stat.size) {
       // Links resolve by the files there are; a file added or removed may change where they lead.
-      if (known.files !== files) {
+      if (known.version !== version) {
         known.links = outgoingSpans(known.text, note, files)
-        known.files = files
+        known.version = version
       }
       return known
     }
@@ -59,7 +61,7 @@ export class BacklinkIndex {
     } catch {
       return null
     }
-    const fresh: Entry = { mtimeMs: stat.mtimeMs, size: stat.size, text, links: outgoingSpans(text, note, files), files }
+    const fresh: Entry = { mtimeMs: stat.mtimeMs, size: stat.size, text, links: outgoingSpans(text, note, files), version }
     this.entries.set(note, fresh)
     return fresh
   }
@@ -76,7 +78,11 @@ export class BacklinkIndex {
     }
     // Each request lists the files afresh; an unchanged list keeps the links resolved against it.
     if (files.length === this.files.length && files.every((file, index) => file === this.files[index])) files = this.files
-    else this.files = files
+    else {
+      this.files = files
+      this.version++
+    }
+    const version = this.version
     const notes = files.filter(isNote)
     const listed = new Set(notes)
     for (const known of this.entries.keys()) if (!listed.has(known)) this.entries.delete(known)
@@ -85,7 +91,7 @@ export class BacklinkIndex {
     for (let start = 0; start < notes.length; start += BATCH) {
       if (isCancelled()) break
       const batch = notes.slice(start, start + BATCH)
-      const entries = await Promise.all(batch.map((note) => this.entry(root, note, files)))
+      const entries = await Promise.all(batch.map((note) => this.entry(root, note, files, version)))
       entries.forEach((entry, index) => {
         const note = batch[index]
         if (!entry || note === target) return

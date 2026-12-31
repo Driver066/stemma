@@ -1896,6 +1896,13 @@ body.resizing-sidebar * {
   cursor: pointer;
 }
 
+/* Skip offscreen icon and text layout while retaining keyboard targets and
+   the full tree. Editing rows need to show errors beyond their 26px box. */
+.tree-row[draggable='true']:not(:focus-within) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: 26px;
+}
+
 .tree-row:hover {
   background: var(--hover);
 }

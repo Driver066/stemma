@@ -82,6 +82,29 @@ export async function loadToolPdf(bytes: Uint8Array): Promise<PDFDocument> {
 /** The PDFs read so far, by source, shared by the files written from the same pages. */
 export type PdfCache = Map<string, Promise<PDFDocument>>
 
+/** Keep recent imports ready for a first save without pinning every PDF
+ * opened in a long-lived toolbox. Byte counts refer to the source files.
+ * A split can use all sources until the last part has been written. */
+export function trimPdfCache(
+  cache: PdfCache,
+  pages: readonly ToolPage[],
+  sources: ReadonlyMap<string, { tool: ToolSource }>
+): void {
+  if (!cache.size) return
+  const active = new Set(pages.map((page) => page.source))
+  let remaining = 32 * 1024 * 1024
+  let slots = 16
+  for (const id of [...cache.keys()].reverse()) {
+    const source = sources.get(id)?.tool
+    if (!active.has(id) || source?.kind !== 'pdf' || slots === 0 || source.bytes.byteLength > remaining) {
+      cache.delete(id)
+      continue
+    }
+    remaining -= source.bytes.byteLength
+    slots--
+  }
+}
+
 /**
  * Writes `pages` as one PDF: pages of PDFs copied with what they hold,
  * pictures on paper of `paper`, blank pages white, each turned as asked.
@@ -106,12 +129,12 @@ export async function buildPdf(
   }
 
   // Each PDF's pages are copied at once, so that what they share is written once.
-  const wanted = new Map<string, number[]>()
+  const wanted = new Map<string, Set<number>>()
   for (const page of pages) {
     if (page.source === null || sources.get(page.source)?.kind !== 'pdf') continue
-    const list = wanted.get(page.source) ?? []
-    if (!list.includes(page.index)) list.push(page.index)
-    wanted.set(page.source, list)
+    const indices = wanted.get(page.source)
+    if (indices) indices.add(page.index)
+    else wanted.set(page.source, new Set([page.index]))
   }
   const copied = new Map<string, PDFPage>()
   for (const [id, indices] of wanted) {
@@ -119,7 +142,7 @@ export async function buildPdf(
     if (source?.kind !== 'pdf') continue
     const document = await read(id, source.bytes)
     const count = document.getPageCount()
-    const valid = indices.filter((index) => index >= 0 && index < count)
+    const valid = [...indices].filter((index) => index >= 0 && index < count)
     const result = await out.copyPages(document, valid)
     valid.forEach((index, at) => copied.set(`${id}:${index}`, result[at]))
   }

@@ -88,7 +88,10 @@ function useOutgoing(path: string | null, active: boolean): { path: string; plac
     if (!active) return
     let current = true
     const load = (): void => {
-      void window.stemma.fs.files().then((list) => current && setFiles(list), () => undefined)
+      // A content-only save leaves the paths and their lookup index valid.
+      void window.stemma.fs.files().then((list) => {
+        if (current) setFiles((old) => old.length === list.length && old.every((file, i) => file === list[i]) ? old : list)
+      }, () => undefined)
     }
     load()
     const unsubscribe = window.stemma.onFilesChanged(load)

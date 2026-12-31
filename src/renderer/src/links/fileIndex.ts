@@ -38,9 +38,10 @@ async function reload(): Promise<void> {
   const next = hasWorkspace ? await window.stemma.fs.files().catch(() => null) : []
   if (run !== generation || next === null) return
   const changed = next.length !== files.length || next.some((file, index) => file !== files[index])
+  if (!changed) return
   files = next
   known = new Set(next)
-  if (changed) fileListChanges.publish()
+  fileListChanges.publish()
 }
 
 /** Starts over for another workspace, or none. */

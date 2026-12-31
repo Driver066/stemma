@@ -147,6 +147,21 @@ describe('the backlink index', () => {
   })
   afterEach(() => fs.rm(root, { recursive: true, force: true }))
 
+  it('resolves unchanged notes again after a cancelled file-list update', async () => {
+    const index = new BacklinkIndex()
+    const from = 'notes/hw1.md'
+    const near = 'notes/Kepler.md'
+    const far = 'Kepler.md'
+    await fs.writeFile(path.join(root, far), '# Another Kepler')
+    const listed = [from, far]
+    expect((await index.find(root, far, listed)).linked).toHaveLength(1)
+    const updated = [from, near, far]
+    await index.find(root, near, updated, () => true)
+    expect((await index.find(root, far, [...updated])).linked).toEqual([])
+    expect((await index.find(root, near, updated)).linked).toHaveLength(1)
+    expect((await index.find(root, far, listed)).linked).toHaveLength(1)
+  })
+
   it('lists linked and unlinked mentions and follows changes on disk', async () => {
     const index = new BacklinkIndex()
     const notes = ['notes/Kepler.md', 'notes/hw1.md', 'notes/hw2.md']

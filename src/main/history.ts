@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { promises as fs, rmSync } from 'node:fs'
+import type { Stats } from 'node:fs'
 import path from 'node:path'
 import type { HistoryFile, Snapshot } from '../shared/api'
 
@@ -33,12 +34,45 @@ export type { HistoryFile, Snapshot }
 
 const hash = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 24)
 
+// Keep only the character counts and their disk versions. The existing
+// snapshot files remain the sole source of truth, including after a restart.
+const MAX_LENGTHS = 4096
+
 export class FileHistory {
+  private readonly lengths = new Map<string, { stat: Stats; length: number }>()
+  private readonly writing = new Map<string, { pending: number; overlapping: boolean }>()
+
   constructor(private readonly options: HistoryOptions) {}
+
+  private remember(file: string, stat: Stats, length: number): void {
+    this.lengths.delete(file)
+    if (this.lengths.size >= MAX_LENGTHS) this.lengths.delete(this.lengths.keys().next().value!)
+    this.lengths.set(file, { stat, length })
+  }
+
+  /** Cache only after the write (and any adjustment of the timestamp) succeeded. */
+  private async writeSnapshot(file: string, text: string, changed?: number): Promise<void> {
+    this.lengths.delete(file)
+    // If two windows write the same time slot, neither can reliably
+    // associate its text with the final stat. Recount on the next list.
+    const writes = this.writing.get(file) ?? { pending: 0, overlapping: false }
+    this.writing.set(file, writes)
+    if (++writes.pending > 1) writes.overlapping = true
+    try {
+      await fs.writeFile(file, text)
+      if (changed !== undefined) await fs.utimes(file, changed / 1000, changed / 1000)
+      const stat = await fs.stat(file).catch(() => null)
+      if (stat && !writes.overlapping) this.remember(file, stat, text.length)
+    } finally {
+      if (--writes.pending === 0) this.writing.delete(file)
+    }
+  }
 
   /** Deletes every snapshot of the workspace at `root`, such as a sandbox that is gone. Synchronous, for quitting. */
   forget(root: string): void {
-    rmSync(path.join(this.options.folder, hash(path.resolve(root))), { recursive: true, force: true })
+    const folder = path.join(this.options.folder, hash(path.resolve(root)))
+    rmSync(folder, { recursive: true, force: true })
+    for (const file of this.lengths.keys()) if (file.startsWith(folder + path.sep)) this.lengths.delete(file)
   }
 
   private fileFolder(root: string, relPath: string): string {
@@ -84,8 +118,7 @@ export class FileHistory {
     await fs.mkdir(folder, { recursive: true })
     await fs.writeFile(path.join(folder, 'path.txt'), relPath)
     const file = path.join(folder, `${time}.txt`)
-    await fs.writeFile(file, before.text)
-    await fs.utimes(file, changed / 1000, changed / 1000)
+    await this.writeSnapshot(file, before.text, changed)
   }
 
   /**
@@ -107,28 +140,49 @@ export class FileHistory {
       // The text kept from before the session is never replaced.
       if (now - latest < this.options.intervalMs && times.length > 1) name = latest
     }
-    await fs.writeFile(path.join(folder, `${name}.txt`), content)
+    await this.writeSnapshot(path.join(folder, `${name}.txt`), content)
     await this.prune(folder, name === now ? [now, ...times] : times, now)
   }
 
   private async prune(folder: string, times: number[], now: number): Promise<void> {
     const old = times.filter((time, index) => index >= this.options.keepCount || now - time > this.options.keepMs)
-    await Promise.all(old.map((time) => fs.rm(path.join(folder, `${time}.txt`), { force: true })))
+    await Promise.all(old.map((time) => {
+      const file = path.join(folder, `${time}.txt`)
+      this.lengths.delete(file)
+      return fs.rm(file, { force: true })
+    }))
   }
 
-  /** The snapshots of a file, newest first. */
+  private async snapshot(folder: string, time: number): Promise<Snapshot | null> {
+    const file = path.join(folder, `${time}.txt`)
+    try {
+      const stat = await fs.stat(file)
+      const known = this.lengths.get(file)
+      const savedAt = Math.round(stat.mtimeMs)
+      if (known && known.stat.mtimeMs === stat.mtimeMs && known.stat.ctimeMs === stat.ctimeMs &&
+          known.stat.ino === stat.ino && known.stat.size === stat.size) {
+        return { time, savedAt, size: known.length }
+      }
+      // UTF-8 byte counts can differ from the length the history displays.
+      const size = (await fs.readFile(file, 'utf8')).length
+      if (!this.writing.has(file) && known === this.lengths.get(file)) this.remember(file, stat, size)
+      return { time, savedAt, size }
+    } catch {
+      // Pruned meanwhile.
+      this.lengths.delete(file)
+      return null
+    }
+  }
+
+  /** The snapshots of a file, newest first. Bound simultaneous reads of uncached files. */
   async list(root: string, relPath: string): Promise<Snapshot[]> {
     const folder = this.fileFolder(root, relPath)
     const times = await this.times(folder)
     const snapshots: Snapshot[] = []
-    for (const time of times) {
-      try {
-        const file = path.join(folder, `${time}.txt`)
-        const [text, stat] = await Promise.all([fs.readFile(file, 'utf8'), fs.stat(file)])
-        snapshots.push({ time, savedAt: Math.round(stat.mtimeMs), size: text.length })
-      } catch {
-        // Pruned meanwhile.
-      }
+    const batch = 4
+    for (let i = 0; i < times.length; i += batch) {
+      const group = await Promise.all(times.slice(i, i + batch).map((time) => this.snapshot(folder, time)))
+      for (const item of group) if (item) snapshots.push(item)
     }
     return snapshots
   }
@@ -166,6 +220,9 @@ export class FileHistory {
     const source = this.fileFolder(root, from)
     const target = this.fileFolder(root, to)
     try {
+      for (const file of this.lengths.keys()) {
+        if (file.startsWith(source + path.sep) || file.startsWith(target + path.sep)) this.lengths.delete(file)
+      }
       await fs.rm(target, { recursive: true, force: true })
       await fs.rename(source, target)
       await fs.writeFile(path.join(target, 'path.txt'), to)

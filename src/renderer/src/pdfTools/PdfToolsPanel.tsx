@@ -14,6 +14,7 @@ import {
   chunks,
   imagePageSize,
   loadToolPdf,
+  trimPdfCache,
   movePages,
   normalRotation,
   parseRanges,
@@ -210,9 +211,15 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
 
   useEffect(() => localStorage.setItem(PAPER_KEY, paper), [paper])
   useEffect(() => localStorage.setItem(SCAN_KEY, String(scan)), [scan])
+  // Released pages can still be restored from their source bytes on undo.
+  useEffect(() => {
+    trimPdfCache(pdfCache.current, pages, sources)
+  }, [pages, sources])
+
   // Pictures and pdf.js's documents are let go with the tab.
   useEffect(
     () => () => {
+      pdfCache.current.clear()
       for (const source of sourcesRef.current.values()) {
         if (source.url) URL.revokeObjectURL(source.url)
         void source.pdf?.then((document) => document.loadingTask.destroy()).catch(() => undefined)
@@ -269,10 +276,14 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
         source = { id, name, folder, tool: { kind: 'pdf', bytes }, pdf, hue }
         const proxy = await pdf
         added = []
-        for (let index = 0; index < Math.min(proxy.numPages, document.getPageCount()); index++) {
+        const count = Math.min(proxy.numPages, document.getPageCount())
+        for (let index = 0; index < count; index++) {
           const viewport = (await proxy.getPage(index + 1)).getViewport({ scale: 1 })
           added.push({ id: newId(), source: id, index, rotation: 0, width: viewport.width, height: viewport.height })
         }
+        // A successful import has already parsed and validated this same
+        // immutable source. Use it for the first export as well.
+        pdfCache.current.set(id, Promise.resolve(document))
       } else {
         const image: ToolImage = await readImage(bytes, name)
         const url = URL.createObjectURL(new Blob([image.bytes as BlobPart], { type: image.type === 'png' ? 'image/png' : 'image/jpeg' }))
@@ -533,6 +544,8 @@ export function PdfToolsPanel({ api, params }: IDockviewPanelProps<PdfToolsParam
     } catch (error) {
       notices.publish(t('pdfTools.failed', { reason: whyNot(error) }))
     } finally {
+      // Keep even large sources available until every part of a split is done.
+      trimPdfCache(pdfCache.current, pagesRef.current, sourcesRef.current)
       setBusy(null)
     }
   }
