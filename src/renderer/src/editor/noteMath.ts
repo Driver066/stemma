@@ -49,18 +49,30 @@ export function mathSource(text: string): string {
   return text.replace(/\n([ \t]*(?:>[ \t]?)+)/g, (_, prefix: string) => '\n' + ' '.repeat(prefix.length))
 }
 
+// Steps, chemistry and plots can share a scan of a fully parsed document.
+// A background parse or a language change can replace the tree without an edit.
+const scanned = new WeakMap<EditorState['doc'], { tree: ReturnType<typeof syntaxTree>; items: MathItem[] }>()
+
 /** The math of a note, in order, with the section and callout each piece is in. */
-export function mathItems(state: EditorState): MathItem[] {
+export function mathItems(state: EditorState): readonly MathItem[] {
+  const tree = ensureSyntaxTree(state, state.doc.length, 500)
+  const cached = scanned.get(state.doc)
+  if (tree && cached?.tree === tree) return cached.items
   const items: MathItem[] = []
-  scanNote(state, state.doc.length, { items })
+  scanNote(state, state.doc.length, { items }, tree ?? syntaxTree(state))
+  if (tree) scanned.set(state.doc, { tree, items })
   return items
 }
 
 /** Use the same section IDs for formulas, the cursor (even before the first
  * formula in an answer), and the heading trail in Variables and Assumptions. */
-function scanNote(state: EditorState, pos: number, { items, headings }: { items?: MathItem[]; headings?: Map<number, string> }): Place {
+function scanNote(
+  state: EditorState,
+  pos: number,
+  { items, headings }: { items?: MathItem[]; headings?: Map<number, string> },
+  tree = ensureSyntaxTree(state, Math.min(state.doc.length, pos + 1), 500) ?? syntaxTree(state)
+): Place {
   const { doc } = state
-  const tree = ensureSyntaxTree(state, Math.min(doc.length, pos + 1), 500) ?? syntaxTree(state)
   const open: { level: number; section: number }[] = []
   let next = 0
   let exercise: number | undefined
@@ -155,16 +167,17 @@ export function placeOf(state: EditorState, pos: number, scope: ValueScope = 'se
   return scope === 'file' ? filePlace(place) : place
 }
 
-/** The math of the notes seen lately, by their text and the scope they were read with. */
-const read = new WeakMap<EditorState['doc'], { scope: ValueScope; items: MathItem[] }>()
+/** The scoped forms of the most recent scans. */
+const read = new WeakMap<readonly MathItem[], { scope: ValueScope; items: MathItem[] }>()
 
 /**
  * The values that the math before `pos` gives symbols, as `$g = 9.8$`, in
  * SI units: those the formula or block at `pos` can use, as `scope` says.
  */
 export function noteValuesAt(state: EditorState, pos: number, scope: ValueScope): Map<string, number> {
-  let found = read.get(state.doc)
-  if (!found || found.scope !== scope) read.set(state.doc, (found = { scope, items: scoped(mathItems(state), scope) }))
+  const items = mathItems(state)
+  let found = read.get(items)
+  if (!found || found.scope !== scope) read.set(items, (found = { scope, items: scoped(items, scope) }))
   const place = placeOf(state, pos, scope)
   return quantitiesIn(visibleBefore(found.items, pos, place).map((item) => item.latex)).values
 }

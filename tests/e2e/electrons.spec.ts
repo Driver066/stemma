@@ -67,6 +67,13 @@ test('draws lone pairs, charges and curved arrows over a structure, keeps them i
   // Counted: the oxygen of an alcohol has two lone pairs, the carbons none.
   await toolbar.getByRole('button', { name: 'Lone pairs', exact: true }).click()
   await expect(marks).toHaveCount(2)
+  // Switching off the final marks clears their layer. It is still
+  // attached when the toolbar brings them back.
+  await toolbar.getByRole('button', { name: 'Lone pairs', exact: true }).click()
+  await expect(marks).toHaveCount(0)
+  await expect(panel.locator('svg .stemma-electrons')).toHaveCount(1)
+  await toolbar.getByRole('button', { name: 'Lone pairs', exact: true }).click()
+  await expect(marks).toHaveCount(2)
   await expect.poll(async () => (await kept('ethanol.ket'))?.autoLonePairs, { timeout: 10_000 }).toBe(true)
   expect((await kept('ethanol.ket'))?.atoms.map((atom) => [atom.label, atom.marks.length])).toEqual([['O', 2]])
 

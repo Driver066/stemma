@@ -415,6 +415,12 @@ export class ElectronLayer {
     if (!svg) return
     if (svg.lastChild !== this.group) svg.appendChild(this.group)
     const preview = this.drag?.kind === 'arrow' ? this.drag : null
+    // Ketcher moves atoms even in an unmarked structure. Keep the layer
+    // attached and clear the last mark without measuring every atom and bond.
+    if (!preview && this.isEmpty) {
+      if (this.group.firstChild) this.group.replaceChildren()
+      return
+    }
     const { ids, atoms, bond } = this.placed(preview?.to)
     const position = new Map(ids.map((id, i) => [id, i]))
     const anchor = (live: LiveAnchor): Anchor | null => {

@@ -3,8 +3,7 @@ import { syntaxTree } from '@codemirror/language'
 import { EditorState, StateField } from '@codemirror/state'
 import type { Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
-import type { DecorationSet } from '@codemirror/view'
-import { selectionTouches } from './reading'
+import { previewSelectionChanged, selectionTouches } from './reading'
 import katex from '../katex'
 import { plotFence, plotProblemText } from '../../../shared/plot/messages'
 import type { PlotFence } from '../../../shared/plot/messages'
@@ -15,15 +14,16 @@ import { plotWolfram } from '../../../shared/plot/wolfram'
 import type { PlotView, Scene } from '../../../shared/plot/scene'
 import { plainName, sceneSvg, valueTex } from '../../../shared/plot/svg'
 import type { ValueScope } from '../../../shared/check/scope'
+import { macrosVersion } from '../../../shared/mathMacros'
 import { symbolLatex } from '../../../shared/symbolic'
 import { t } from '../i18n'
 import { setPlotIcon } from './plotIcons'
 import { getSettings, subscribeSettings } from '../settings'
 import { frameAt } from './callouts'
 import { copyText, stripper } from './codeRun'
-import { noteValuesAt } from './noteMath'
+import { macrosChanged, noteValuesAt } from './noteMath'
 import { PlotPointer, shortNumber as short } from './plotPointer'
-import { sharpenDomain } from './domainPreview'
+import { domainRedraw, sharpenDomain } from './domainPreview'
 import { plotSliders, plotSliderTheme, sliderValue, writtenValue } from './plotSliders'
 import { highlightPlot, plotDetails, plotOptions, preferences } from './plotOptions'
 import type { PlotPrefs } from './plotOptions'
@@ -215,8 +215,10 @@ function remember(remembered: Map<string, Place>, key: string, place: Place): vo
 }
 
 class PlotWidget extends WidgetType {
+  private readonly macros = macrosVersion()
+
   constructor(
-    readonly block: Block,
+    readonly block: Block & { spec?: PlotSpec },
     /** Shown below the source being edited, rather than in its place. */
     readonly preview: boolean,
     /** How many blocks before this one draw the same plot, so that each keeps its own points and place. */
@@ -231,6 +233,7 @@ class PlotWidget extends WidgetType {
   eq(other: PlotWidget): boolean {
     return (
       other.block.source === this.block.source &&
+      other.macros === this.macros &&
       other.block.table === this.block.table &&
       other.preview === this.preview &&
       other.nth === this.nth &&
@@ -279,7 +282,12 @@ class PlotWidget extends WidgetType {
     cleanups.get(root)?.()
     cleanups.delete(root)
     root.replaceChildren()
-    const spec = readPlot(this.block.source, this.block.known, this.block.fence)
+    // Sliders restore the bounds of each parameter for this view. They
+    // must not write them back into the shared parse of a plot block.
+    const parsed = this.block.spec
+    const spec = parsed
+      ? { ...parsed, params: parsed.params.map((param) => ({ ...param })) }
+      : readPlot(this.block.source, this.block.known, this.block.fence)
     const values: Record<string, number> = {}
     const key = placeKey(this.block.source, spec) + '#' + this.nth
     const prefs = preferences(view, key)
@@ -319,18 +327,22 @@ class PlotWidget extends WidgetType {
     // Where the picture stays while a point is dragged, when it has no place of its own: fitting it to the point
     // as it moves would keep the point in the middle, away from the pointer.
     let held: Place | null = null
-    const draw = (): void => {
-      const fixed = place ?? held
-      scene = buildScene(spec, { values, ...fixed, domainPreview: true, digits: prefs.digits })
+    const options = () => ({ values, ...(place ?? held), domainPreview: true, digits: prefs.digits })
+    const show = (next: Scene, snapshot: Record<string, number>): void => {
+      scene = next
       figure.innerHTML = sceneSvg(scene)
-      sharpenDomain(figure, scene, spec, values)
+      sharpenDomain(figure, scene, spec, snapshot)
       figure.append(pointer.element, readout)
       lock.setAttribute('aria-pressed', String(place !== null))
-      details.update(scene, values)
+      details.update(scene, snapshot)
       notes.update(scene)
       pointer.redrawn()
     }
-    draw()
+    const immediate = (): void => show(buildScene(spec, options()), values)
+    const initial = buildScene(spec, options())
+    show(initial, values)
+    const preview = initial.shapes.some((shape) => shape.kind === 'image') ? domainRedraw(spec, options, show) : null
+    const draw = preview?.draw ?? immediate
     lock.addEventListener('click', () => {
       if (place) {
         reset.click()
@@ -349,6 +361,7 @@ class PlotWidget extends WidgetType {
     let hovering = 0
     cleanups.set(root, () => {
       cancelAnimationFrame(hovering)
+      preview?.cancel()
       pointer.destroy()
     })
     const svgScale = (): number => scene.width / (figure.querySelector(':scope > svg')?.getBoundingClientRect().width || scene.width)
@@ -394,7 +407,7 @@ class PlotWidget extends WidgetType {
         pointer.leave()
         if (!place) held = { view: scene.view, height: scene.height }
       }
-      else drag = { x: event.clientX, y: event.clientY, view: scene.view, moved: false }
+      else drag = { x: event.clientX, y: event.clientY, view: place?.view ?? scene.view, moved: false }
       figure.setPointerCapture(event.pointerId)
       event.preventDefault()
     })
@@ -478,7 +491,9 @@ class PlotWidget extends WidgetType {
         const fx = (event.clientX - box.left) / box.width
         const fy = (event.clientY - box.top) / box.height
         const factor = Math.exp(Math.max(-0.5, Math.min(0.5, event.deltaY * 0.01)))
-        const v = scene.view
+        // Each wheel delta starts where the previous one ended, even
+        // when the corresponding frame has not been drawn yet.
+        const v = place?.view ?? scene.view
         const cx = v.x0 + fx * (v.x1 - v.x0)
         const cy = v.y1 - fy * (v.y1 - v.y0)
         place = {
@@ -495,7 +510,8 @@ class PlotWidget extends WidgetType {
       place = null
       remembered.delete(key)
       reset.hidden = true
-      draw()
+      preview?.cancel()
+      immediate()
     })
     if (!this.readOnly) figure.addEventListener('dblclick', (event) => {
       if (!(event.target as HTMLElement).closest('button')) editAt(view, this.block)
@@ -914,34 +930,40 @@ function sameValues(one: ReadonlyMap<string, number>, other: ReadonlyMap<string,
   return true
 }
 
-function build(state: EditorState): DecorationSet {
-  const decorations: Range<Decoration>[] = []
+/** Positions, earlier values and duplicate plot numbers do not depend on the cursor. */
+function indexedPlots(state: EditorState) {
   const seen = new Map<string, number>()
-  for (const block of plotBlocks(state, getSettings().valueScope)) {
-    const same = placeKey(block.source, readPlot(block.source, block.known, block.fence))
+  return plotBlocks(state, getSettings().valueScope).map((block) => {
+    const spec = readPlot(block.source, block.known, block.fence)
+    const same = placeKey(block.source, spec)
     const nth = seen.get(same) ?? 0
     seen.set(same, nth + 1)
+    return { from: block.lineFrom, to: block.lineTo, block: { ...block, spec }, nth }
+  })
+}
+
+function build(state: EditorState, plots = indexedPlots(state)) {
+  const decorations: Range<Decoration>[] = []
+  for (const { block, nth } of plots) {
     if (selectionTouches(state, block.lineFrom, block.lineTo) || !block.closed) {
       decorations.push(Decoration.widget({ widget: new PlotWidget(block, true, nth, state.readOnly), block: true, side: 1 }).range(block.lineTo))
     } else {
       decorations.push(Decoration.replace({ widget: new PlotWidget(block, false, nth, state.readOnly), block: true }).range(block.lineFrom, block.lineTo))
     }
   }
-  return Decoration.set(decorations, true)
+  return { plots, decorations: Decoration.set(decorations, true) }
 }
 
-const plotField = StateField.define<DecorationSet>({
+const plotField = StateField.define<ReturnType<typeof build>>({
   create: build,
   update(value, transaction) {
     // A change of settings, as of the values to use, comes as a reconfiguration.
-    return transaction.docChanged ||
-      transaction.selection ||
-      transaction.reconfigured ||
-      syntaxTree(transaction.startState) !== syntaxTree(transaction.state)
-      ? build(transaction.state)
-      : value
+    const { startState, state } = transaction
+    if (transaction.docChanged || transaction.reconfigured || syntaxTree(startState) !== syntaxTree(state) ||
+        transaction.effects.some((effect) => effect.is(macrosChanged))) return build(state)
+    return previewSelectionChanged(startState, state, value.plots) ? build(state, value.plots) : value
   },
-  provide: (field) => EditorView.decorations.from(field)
+  provide: (field) => EditorView.decorations.from(field, (value) => value.decorations)
 })
 
 const plotTheme: Extension = [

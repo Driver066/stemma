@@ -176,6 +176,13 @@ export function checkUnits(items: readonly MathItem[]): UnitFinding[] {
   const findings: UnitFinding[] = []
   const known = new Map<number, Units>()
   let units: Units = new Map()
+  // Repeated sides in the same environment have the same reading. Only
+  // the caller attaches source positions, even when the reading is an error.
+  const readings = new Map<string, Reading>()
+  function define(name: string, unit: Unit): void {
+    units.set(name, unit)
+    readings.clear()
+  }
   let section = 0
   let last: { side: Side; item: MathItem } | null = null
   for (const item of items) {
@@ -183,11 +190,12 @@ export function checkUnits(items: readonly MathItem[]): UnitFinding[] {
       known.set(section, units)
       section = item.section
       units = new Map(inherited(known, item))
+      readings.clear()
       last = null
     }
     const declaration = declarationIn(item.latex)
     if (declaration) {
-      for (const name of declaration.names) units.set(name, { dimension: declaration.dimension, declared: true })
+      for (const name of declaration.names) define(name, { dimension: declaration.dimension, declared: true })
       last = null
       continue
     }
@@ -212,7 +220,11 @@ export function checkUnits(items: readonly MathItem[]): UnitFinding[] {
       let wrong = false
       for (const [index, { side, own }] of sides.entries()) {
         if (index === 0 && defined) continue
-        const reading = unitOf(side, units)
+        let reading = readings.get(side.text)
+        if (!reading) {
+          reading = unitOf(side, units)
+          readings.set(side.text, reading)
+        }
         if (reading.kind === 'unknown') continue
         if (reading.kind === 'error') {
           wrong = true
@@ -236,14 +248,14 @@ export function checkUnits(items: readonly MathItem[]): UnitFinding[] {
       if (defined && reference && !wrong) {
         const before = units.get(defined)
         if (!before) {
-          units.set(defined, { dimension: reference, declared: false })
+          define(defined, { dimension: reference, declared: false })
         } else if (!sameDimension(before.dimension, reference)) {
           const left = statement.sides[0]
           if (before.declared) {
             if (report) findings.push({ kind: 'units-sides', ...at(statement.sides[1]), left: before.dimension, right: reference })
           } else {
             if (report) findings.push({ kind: 'units-changed', ...at(left), symbol: left.text.trim(), before: before.dimension, after: reference })
-            units.set(defined, { dimension: reference, declared: false })
+            define(defined, { dimension: reference, declared: false })
           }
         }
       }
