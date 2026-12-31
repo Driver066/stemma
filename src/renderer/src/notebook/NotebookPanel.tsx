@@ -1007,6 +1007,9 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       changeCell(id, (cell) => ({ ...cell, source: text }))
       return
     }
+    // Merge Up can reach a queued cell. Mount it before dispatching the
+    // replacement so its editor records the same undo step as a visible one.
+    if (!views.has(id)) flushSync(() => setSelected(id))
     const view = views.get(id)
     if (view && view.state.doc.toString() !== text) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } })
     changeCell(id, (cell) => ({ ...cell, source: text }))
