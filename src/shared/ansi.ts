@@ -137,10 +137,57 @@ const MAX_COLUMN = 1000
  * start of its line are left out.
  */
 export function ansiRuns(text: string): AnsiRun[] {
-  const styles: AnsiStyle[] = [{}]
-  const known = new Map<string, number>([[styleKey({}), 0]])
-  let style = 0
   const runs: AnsiRun[] = []
+  appendLines(runs, {}, text)
+  return runs
+}
+
+/**
+ * One terminal display. The kernel can append to its previous text, replace
+ * it, or clear it. A newline seals everything through it: carriage returns,
+ * backspaces and partial escape sequences affect only the unfinished line.
+ * Keep that line out of the cache, but carry the current style across lines.
+ */
+export class AnsiStream {
+  private prefix = ''
+  private style: AnsiStyle = {}
+  private completed: AnsiRun[] = []
+
+  read(text: string): AnsiRun[] {
+    if (!text.startsWith(this.prefix)) {
+      this.prefix = ''
+      this.style = {}
+      this.completed = []
+    }
+    const end = text.lastIndexOf('\n') + 1
+    if (end > this.prefix.length) {
+      this.style = appendLines(this.completed, this.style, text.slice(this.prefix.length, end))
+      this.prefix = text.slice(0, end)
+    }
+    const runs = this.completed.slice()
+    if (end < text.length) appendLines(runs, this.style, text.slice(end))
+    return runs
+  }
+}
+
+/** Append without mutating a previous result's last run when its style continues. */
+function appendLines(runs: AnsiRun[], initial: AnsiStyle, text: string): AnsiStyle {
+  const styles: AnsiStyle[] = []
+  const known = new Map<string, number>()
+  const styleId = (style: AnsiStyle): number => {
+    const key = styleKey(style)
+    const id = known.get(key)
+    if (id !== undefined) return id
+    known.set(key, styles.length)
+    return styles.push(style) - 1
+  }
+  styleId({}) // Erased columns always use the default style (0).
+  const previous = runs.at(-1)
+  if (previous) {
+    styles[styleId(previous.style)] = previous.style
+    runs[runs.length - 1] = { ...previous }
+  }
+  let style = styleId(initial)
   const add = (piece: string, id: number): void => {
     if (piece === '') return
     const last = runs[runs.length - 1]
@@ -183,14 +230,7 @@ export function ansiRuns(text: string): AnsiRun[] {
         i = SEQUENCE.lastIndex
         const [, parameters, intermediates, final] = match
         if (final === 'm' && !intermediates && !parameters?.startsWith('?')) {
-          const next = applySgr(styles[style], parameters ?? '')
-          const key = styleKey(next)
-          let id = known.get(key)
-          if (id === undefined) {
-            id = styles.push(next) - 1
-            known.set(key, id)
-          }
-          style = id
+          style = styleId(applySgr(styles[style], parameters ?? ''))
         } else if (final === 'K') {
           // Erase in line: from the cursor to its end (0), from its start
           // through the cursor (1), or all of it (2); the cursor stays.
@@ -235,7 +275,7 @@ export function ansiRuns(text: string): AnsiRun[] {
       }
     }
   })
-  return runs
+  return styles[style]
 }
 
 /** Text as a terminal shows it, without its colors. */

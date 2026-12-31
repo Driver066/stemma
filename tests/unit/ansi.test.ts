@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ansiPlain, ansiRuns } from '../../src/shared/ansi'
+import { ansiPlain, ansiRuns, AnsiStream } from '../../src/shared/ansi'
 
 describe('terminal text', () => {
   it('splits text into runs by the colors and weights it asks for', () => {
@@ -88,5 +88,27 @@ describe('terminal text', () => {
     expect(ansiPlain('\u001b]0;title\u0007a\u001b[?25lb\u001b[2Ac\u0007')).toBe('abc')
     expect(ansiPlain('\u001b]8;;https://example.com\u001b\\link\u001b]8;;\u001b\\')).toBe('link')
     expect(ansiPlain('dangling \u001b')).toBe('dangling ')
+  })
+})
+
+describe('a growing terminal stream', () => {
+  it('has the same runs after every split, including incomplete escapes, line edits and styles across lines', () => {
+    const text = 'one\n\n\x1b[1;32mgreen\n\nagain\r\x1b[31mnew\b!\x1b[K\n\x1b[0mplain\n\x1b]0;title\x07end\r\n🚀\n'
+    const stream = new AnsiStream()
+    const previous = []
+    for (let i = 0; i <= text.length; i++) {
+      const prefix = text.slice(0, i)
+      const runs = stream.read(prefix)
+      expect(runs).toEqual(ansiRuns(prefix))
+      previous.push(runs)
+    }
+    previous.forEach((runs, i) => expect(runs).toEqual(ansiRuns(text.slice(0, i))))
+  })
+
+  it('forgets replaced output and preserves the color after erased or empty lines', () => {
+    const stream = new AnsiStream()
+    for (const text of ['a\n', 'a\n\x1b[31m1\r\x1b[K\n', 'a\n\x1b[31m1\r\x1b[K\n2', 'a\nb', '', '\n\n', '\n\nhello']) {
+      expect(stream.read(text)).toEqual(ansiRuns(text))
+    }
   })
 })

@@ -51,6 +51,8 @@ export interface CellKeys {
 }
 
 interface Props {
+  /** Build a background editor before replacing the notebook's source preview. */
+  preparing?: boolean
   type: CellType
   /** The tab's presentation. The shared code scratchpad always stays editable. */
   mode?: EditingMode
@@ -91,13 +93,15 @@ function baseExtensions(type: CellType): Extension {
   ]
 }
 
-async function kindExtensions(type: CellType, language: RunLanguage, code: () => NotebookCode | null, mode: EditingMode): Promise<Extension> {
+const languages = new Map<RunLanguage, Extension>()
+
+function kindExtensions(type: CellType, language: RunLanguage, code: () => NotebookCode | null, mode: EditingMode, syntax?: Extension): Extension {
   const settings = getSettings()
   if (type === 'code') {
     const reading = isReadingMode(mode)
     const kind = language === 'c' ? 'cpp' : language
     return [
-      await languageSupport(kind),
+      syntax ?? [],
       rightClickPlacesCursor,
       !reading && language === 'python' && settings.mathSnippets ? mathSnippets(() => getActiveSnippets().compiled, getSettings, 'python') : [],
       reading ? [] : completion(kind, settings.codeCompletion),
@@ -115,7 +119,7 @@ async function kindExtensions(type: CellType, language: RunLanguage, code: () =>
  * and undo history; the notebook reads the text through `onChange`.
  */
 export function CellEditor({
-  type, mode = 'live', language = 'python', kernelName, initial, placeholderText, onChange, onFocus, keys, onView, autoFocus,
+  preparing = false, type, mode = 'live', language = 'python', kernelName, initial, placeholderText, onChange, onFocus, keys, onView, autoFocus,
   focusUnit, code, onCursor, path, layout, markdownExtensions, markdownState, onSaveState, pendingSelection
 }: Props) {
   const host = useRef<HTMLDivElement>(null)
@@ -147,6 +151,14 @@ export function CellEditor({
   const markdownKind = useMemo(() => type === 'markdown'
     ? notebookMarkdownExtensions(markdownSupport(), presentation) : [],
     [type, presentation, codeCompletion, languageServices, snippetsOn, checkSteps, checkUnits, checkChemistry, valueScope])
+  // After the parser has loaded, install the code extensions with the
+  // initial state. Avoid a second full configuration and layout per cell.
+  const codeKind = useMemo(() => {
+    if (type === 'markdown') return null
+    const syntax = languages.get(language)
+    if (type === 'code' && !syntax) return null
+    return kindExtensions(type, language, () => handlers.current.code?.() ?? null, presentation, syntax)
+  }, [type, language, kernelName, codeCompletion, languageServices, snippetsOn, presentation, checkSteps, checkUnits, checkChemistry, valueScope])
   const focusLine = focusUnit === 'line'
   const centered = focusUnit !== undefined && typewriterScroll
   const focusExtensions = useMemo(() => cellFocus(focusLine, centered), [focusLine, centered])
@@ -205,7 +217,7 @@ export function CellEditor({
         { key: 'Mod-z', run: () => handlers.current.keys.undoInsert?.() ?? false },
         { key: 'Mod-Shift-z', run: () => handlers.current.keys.redoInsert?.() ?? false }
       ]),
-      kind.of(markdownKind),
+      kind.of(codeKind ?? markdownKind),
       focus.of(focusExtensions),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) handlers.current.onChange(update.state.doc.toString(), update)
@@ -222,14 +234,33 @@ export function CellEditor({
     let state = type === 'markdown' && markdownState?.doc.toString() === initial.replace(/\r\n?/g, '\n')
       ? markdownState.update({ effects: StateEffect.reconfigure.of(extensions) }).state
       : EditorState.create({ doc: initial, extensions })
-    if (type === 'markdown' && pendingSelection !== undefined) {
+    if (pendingSelection !== undefined) {
       const { anchor, head = anchor } = typeof pendingSelection === 'number' ? { anchor: pendingSelection } : pendingSelection
       const clamp = (at: number): number => Math.max(0, Math.min(state.doc.length, at))
       state = state.update({ selection: { anchor: clamp(anchor), head: clamp(head) } }).state
     }
     if (layout) state = layout.restore(state)
-    const view = new EditorView({ parent: host.current!, state })
+    const view = new EditorView({ parent: host.current ?? undefined, state })
     viewRef.current = view
+    return () => {
+      layout?.save(view)
+      if (handlers.current.type === 'markdown') handlers.current.onSaveState?.(view.state)
+      onView(null)
+      viewRef.current = null
+      view.destroy()
+    }
+    // Made once on purpose: see above.
+  }, [])
+
+  useLayoutEffect(() => {
+    if (preparing) return
+    const view = viewRef.current!
+    if (!view.dom.parentNode) {
+      host.current!.append(view.dom)
+      if (typeof pendingSelection === 'number') {
+        view.dispatch({ selection: { anchor: Math.min(pendingSelection, view.state.doc.length) } })
+      }
+    }
     onView(view)
     // Switching from reading to source can mount a cell underneath an active find bar.
     const findBar = host.current?.closest('.notebook-panel')?.querySelector('.nb-find')
@@ -245,15 +276,7 @@ export function CellEditor({
       }
     }
     layout?.tables(view, false)
-    return () => {
-      layout?.save(view)
-      if (handlers.current.type === 'markdown') handlers.current.onSaveState?.(view.state)
-      onView(null)
-      viewRef.current = null
-      view.destroy()
-    }
-    // Made once on purpose: see above.
-  }, [])
+  }, [preparing])
 
   useLayoutEffect(() => {
     const view = viewRef.current
@@ -274,16 +297,21 @@ export function CellEditor({
   useEffect(() => {
     if (type === 'markdown') return
     let current = true
-    void kindExtensions(type, language, () => handlers.current.code?.() ?? null, presentation).then((extensions) => {
+    const install = (extensions: Extension): void => {
       const view = viewRef.current
-      if (!current || !view) return
+      if (!current || !view || kind.get(view.state) === extensions) return
       view.dispatch({ effects: kind.reconfigure(extensions) })
       if (view.hasFocus) menuChanged()
+    }
+    if (codeKind) install(codeKind)
+    else void languageSupport(language === 'c' ? 'cpp' : language).then((syntax) => {
+      languages.set(language, syntax)
+      if (current) install(kindExtensions(type, language, () => handlers.current.code?.() ?? null, presentation, syntax))
     })
     return () => {
       current = false
     }
-  }, [type, language, kernelName, codeCompletion, languageServices, snippetsOn, presentation, checkSteps, checkUnits, checkChemistry, valueScope])
+  }, [codeKind, type, language, kernelName, codeCompletion, languageServices, snippetsOn, presentation, checkSteps, checkUnits, checkChemistry, valueScope])
 
   // Switching cells or focus units leaves the language, selection and undo history intact.
   useEffect(() => {
@@ -310,5 +338,5 @@ export function CellEditor({
     keys.run(event.shiftKey ? 'next' : mod ? 'stay' : 'insert')
   }
 
-  return <div className="nb-editor" ref={host} onKeyDownCapture={capture} />
+  return preparing ? null : <div className="nb-editor" ref={host} onKeyDownCapture={capture} />
 }

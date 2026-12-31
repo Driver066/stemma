@@ -3,7 +3,7 @@ import katex from '../katex'
 import { memo, useMemo } from 'react'
 import type { CSSProperties } from 'react'
 import type { AnsiColor, AnsiRun } from '../../../shared/ansi'
-import { ansiRuns } from '../../../shared/ansi'
+import { AnsiStream } from '../../../shared/ansi'
 import type { NotebookOutput } from '../../../shared/notebook'
 import { joinText as textOf } from '../../../shared/notebook'
 import { displayMime, errorText } from './outputText'
@@ -63,7 +63,8 @@ function runStyle({ style }: AnsiRun): { className?: string; style?: CSSProperti
 
 /** Text a program wrote for a terminal, in the colors it asked for. */
 function TerminalText({ text }: { text: string }) {
-  const runs = useMemo(() => ansiRuns(text), [text])
+  const stream = useMemo(() => new AnsiStream(), [])
+  const runs = useMemo(() => stream.read(text), [stream, text])
   return (
     <>
       {runs.map((run, index) => {
