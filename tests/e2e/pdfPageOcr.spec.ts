@@ -54,8 +54,11 @@ test('reads all pixels of the current page on both selectable and scanned PDFs, 
   await expect(viewer.locator('.pdf-region-picker')).toBeVisible()
   await read.click()
   await expect(viewer.locator('.pdf-region-picker')).toBeHidden()
-  await expect(result).toHaveValue('text 1224 1824 ink')
+  // The dialog opens before the full-page PNG is decoded and padded.
+  // Wait for each page's own preview before checking the model's answer.
   const preview = dialog.locator('.ocr-picture img')
+  await expect(preview).toHaveJSProperty('naturalWidth', 1224, { timeout: 15_000 })
+  await expect(result).toHaveValue('text 1224 1824 ink')
   await expect.poll(() => dialog.locator('.ocr-picture').evaluate(node => node.scrollHeight - node.clientHeight)).toBe(0)
   await dialog.getByRole('button', { name: 'Enlarge the image to check the text' }).click()
   await expect.poll(() => preview.evaluate(node => node.clientHeight)).toBe(1824)
@@ -68,6 +71,7 @@ test('reads all pixels of the current page on both selectable and scanned PDFs, 
   await field.press('Enter')
   await expect(field).toHaveValue('2')
   await read.click()
+  await expect(preview).toHaveJSProperty('naturalWidth', 1464, { timeout: 15_000 })
   await expect(result).toHaveValue('text 1464 924 paper')
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   expect(await fs.readFile(file)).toEqual(original)
