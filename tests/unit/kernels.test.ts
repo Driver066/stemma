@@ -3,11 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const spawn = vi.hoisted(() => vi.fn())
 vi.mock('node:child_process', () => ({ spawn }))
 vi.mock('../../src/main/runner', () => ({
-  findTools: vi.fn(async () => ({ python: { command: 'python3', path: '/usr/bin/python3' } })),
+  findTool: vi.fn(async () => ({ command: 'python3', path: '/usr/bin/python3' })),
   environment: vi.fn(async () => ({})),
   killTree: vi.fn()
 }))
 
+import { findTool } from '../../src/main/runner'
 import { startKernel, stopKernel } from '../../src/main/kernels'
 import type { KernelContext } from '../../src/main/kernels'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
@@ -45,6 +46,7 @@ describe('startKernel', () => {
     // The child is a stand-in; only whether it was spawned matters here.
     spawn.mockReturnValue({ on: vi.fn(), once: vi.fn(), stdin: null, stdout: null, stderr: null })
     await Promise.all([first, second])
+    expect(findTool).toHaveBeenCalledWith('python', looking.settings.pythonPath)
     expect(spawn).toHaveBeenCalledTimes(1)
     stopKernel('two')
   })

@@ -5,8 +5,8 @@ import { ChevronRight, FilePlus, FolderOpen, FolderPlus, RotateCw } from 'lucide
 import { isToolFile } from '../pdfTools/images'
 import { openSavedPages } from '../pdfTools/open'
 import type { LucideIcon } from 'lucide-react'
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import type { DragEvent, KeyboardEvent, MouseEvent } from 'react'
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import type { DragEvent, KeyboardEvent, MouseEvent, ReactNode, RefObject } from 'react'
 import type { ContextMenuItem, DirEntry, EntryKind } from '../../../shared/api'
 import { attachFilePreview } from '../editor/linkPreview'
 import { WORKSPACE_PATH_TYPE } from '../editor/attachments'
@@ -53,6 +53,16 @@ interface FileTreeProps {
 const isMac = /Mac/.test(navigator.platform)
 
 type Listing = { entries: DirEntry[] } | { error: string }
+
+// Saving a child usually changes only its contents. The same ordered
+// listing can keep its rows, focus and preview untouched.
+function sameEntries(a: Listing, b: Listing): boolean {
+  if (!('entries' in a) || !('entries' in b) || a.entries.length !== b.entries.length) return false
+  return a.entries.every((entry, i) => {
+    const other = b.entries[i]
+    return entry.path === other.path && entry.name === other.name && entry.kind === other.kind
+  })
+}
 
 type TreeEntry = Pick<DirEntry, 'path' | 'kind'>
 type Selection = { anchor: string; end: TreeEntry; paths: Set<string> }
@@ -111,7 +121,11 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
       listing = { error: describeError(error) }
     }
     if (requests.current.get(dir) !== request) return
-    setListings((current) => ({ ...current, [dir]: listing }))
+    setListings((current) => {
+      const before = Object.hasOwn(current, dir) ? current[dir] : null
+      if (before && sameEntries(before, listing)) return current
+      return { ...current, [dir]: listing }
+    })
   }, [])
 
   const isLoaded = (dir: string): boolean => dir === '' || expandedRef.current.has(dir)
@@ -233,7 +247,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     row.scrollIntoView({ block: 'nearest' })
     // The name field, when it opens, takes the keyboard itself.
     if (editing?.mode !== 'rename' || editing.path !== revealing) row.focus({ preventScroll: true })
-  }, [revealing, listings, editing])
+  }, [revealing, listings, expanded, editing])
 
   /** Finishes typing a name. Resolves to an error message, or null when done. */
   const commitName = async (value: string): Promise<string | null> => {
@@ -431,6 +445,27 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
     void movePaths(from, dir)
   }
 
+  // Rows whose appearance hasn't changed still act on the latest committed
+  // selection and display order. Updating this ref never resets a row's focus.
+  const handlers: RowActions = {
+    activate, selectRange, onRowKeyDown, onDragOver, onDrop,
+    context(entry) {
+      if (!selected?.paths.has(entry.path)) setSelected(single(entry))
+      void showMenu(entry)
+    },
+    drag(entry) {
+      dragged.current = topLevel(targets(entry))
+    },
+    endDrag() {
+      dragged.current = null
+      setDropDir(null)
+    }
+  }
+  const actions = useRef(handlers)
+  useLayoutEffect(() => {
+    actions.current = handlers
+  })
+
   const renderDir = (dir: string, depth: number) => {
     // An own-property check, so that a folder named like a built-in object
     // property (for example "constructor") is not mistaken for a listing.
@@ -467,71 +502,19 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
       visible.push(entry)
       const open = entry.kind === 'dir' && expanded.has(entry.path)
       const renaming = editing?.mode === 'rename' && editing.path === entry.path
-      const intoDir = entry.kind === 'dir' ? entry.path : dir
       rows.push(
         <li key={entry.path} role="none">
-          <div
-            role="treeitem"
-            ref={entry.kind === 'file' && !renaming ? attachTreePreview : undefined}
-            tabIndex={0}
-            className="tree-row"
-            aria-expanded={entry.kind === 'dir' ? open : undefined}
-            aria-selected={selected?.paths.has(entry.path) ?? false}
-            aria-label={entry.name}
-            data-kind={entry.kind}
-            data-path={entry.path}
-            data-drop-target={entry.kind === 'dir' && dropDir === entry.path}
-            style={{ paddingLeft: indent(depth) }}
-            title={entry.name}
-            draggable={!renaming}
-            onClick={(event) => {
-              if (renaming) return
-              if (event.shiftKey) selectRange(entry)
-              else activate(entry, (isMac ? event.metaKey : event.ctrlKey) ? 'tab' : 'here')
-            }}
-            onMouseDown={(event) => {
-              // The middle button would start scrolling instead.
-              if (event.button === 1) event.preventDefault()
-            }}
-            onAuxClick={(event) => {
-              if (event.button === 1 && !renaming && entry.kind === 'file') activate(entry, 'tab')
-            }}
-            onKeyDown={(event) => onRowKeyDown(event, entry)}
-            onContextMenu={(event: MouseEvent) => {
-              event.preventDefault()
-              event.stopPropagation()
-              if (!selected?.paths.has(entry.path)) setSelected(single(entry))
-              void showMenu(entry)
-            }}
-            onDragStart={(event) => {
-              dragged.current = topLevel(targets(entry))
-              // Within the tree this moves entries. The workspace can open or link a file.
-              event.dataTransfer.effectAllowed = 'copyMove'
-              event.dataTransfer.setData('text/plain', entry.name)
-              if (entry.kind === 'file') {
-                event.dataTransfer.setData(WORKSPACE_PATH_TYPE, entry.path)
-                event.currentTarget.toggleAttribute('data-drag-open', getSettings().openOnFileDrop)
-              }
-            }}
-            onDragEnd={(event) => {
-              event.currentTarget.removeAttribute('data-drag-open')
-              dragged.current = null
-              setDropDir(null)
-            }}
-            onDragOver={(event) => onDragOver(event, intoDir)}
-            onDrop={(event) => onDrop(event, intoDir)}
+          <TreeRow
+            entry={entry}
+            intoDir={entry.kind === 'dir' ? entry.path : dir}
+            depth={depth}
+            open={open}
+            selected={selected?.paths.has(entry.path) ?? false}
+            dropTarget={entry.kind === 'dir' && dropDir === entry.path}
+            actions={actions}
           >
-            <RowIcon kind={entry.kind} name={entry.name} open={open} />
-            {renaming ? (
-              <NameInput
-                initial={entry.name}
-                onCommit={commitName}
-                onCancel={() => setEditing(null)}
-              />
-            ) : (
-              <span className="tree-name">{entry.name}</span>
-            )}
-          </div>
+            {renaming ? <NameInput initial={entry.name} onCommit={commitName} onCancel={() => setEditing(null)} /> : null}
+          </TreeRow>
           {open && <ul role="group">{renderDir(entry.path, depth + 1)}</ul>}
         </li>
       )
@@ -567,6 +550,88 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
       </ul>
       <div ref={observeSidebar} className="sidebar-landscape" aria-hidden="true" />
     </nav>
+  )
+})
+
+interface RowActions {
+  activate(entry: DirEntry, openIn: 'here' | 'tab'): void
+  selectRange(entry: DirEntry): void
+  onRowKeyDown(event: KeyboardEvent<HTMLElement>, entry: DirEntry): void
+  onDragOver(event: DragEvent, dir: string): void
+  onDrop(event: DragEvent, dir: string): void
+  context(entry: DirEntry): void
+  drag(entry: DirEntry): void
+  endDrag(): void
+}
+
+interface RowProps {
+  entry: DirEntry
+  intoDir: string
+  depth: number
+  open: boolean
+  selected: boolean
+  dropTarget: boolean
+  actions: RefObject<RowActions>
+  children: ReactNode
+}
+
+/** Keep every row in the accessible tree. A selection or drag changes
+ * only the affected rows and leaves all the other icons and handlers alone. */
+const TreeRow = memo(function TreeRow({ entry, intoDir, depth, open, selected, dropTarget, actions, children }: RowProps) {
+  const renaming = children !== null
+  return (
+    <div
+      role="treeitem"
+      ref={entry.kind === 'file' && !renaming ? attachTreePreview : undefined}
+      tabIndex={0}
+      className="tree-row"
+      aria-expanded={entry.kind === 'dir' ? open : undefined}
+      aria-selected={selected}
+      aria-label={entry.name}
+      data-kind={entry.kind}
+      data-path={entry.path}
+      data-drop-target={dropTarget}
+      style={{ paddingLeft: indent(depth) }}
+      title={entry.name}
+      draggable={!renaming}
+      onClick={(event) => {
+        if (renaming) return
+        if (event.shiftKey) actions.current.selectRange(entry)
+        else actions.current.activate(entry, (isMac ? event.metaKey : event.ctrlKey) ? 'tab' : 'here')
+      }}
+      onMouseDown={(event) => {
+        // The middle button would start scrolling instead.
+        if (event.button === 1) event.preventDefault()
+      }}
+      onAuxClick={(event) => {
+        if (event.button === 1 && !renaming && entry.kind === 'file') actions.current.activate(entry, 'tab')
+      }}
+      onKeyDown={(event) => actions.current.onRowKeyDown(event, entry)}
+      onContextMenu={(event: MouseEvent) => {
+        event.preventDefault()
+        event.stopPropagation()
+        actions.current.context(entry)
+      }}
+      onDragStart={(event) => {
+        actions.current.drag(entry)
+        // Within the tree this moves entries. The workspace can open or link a file.
+        event.dataTransfer.effectAllowed = 'copyMove'
+        event.dataTransfer.setData('text/plain', entry.name)
+        if (entry.kind === 'file') {
+          event.dataTransfer.setData(WORKSPACE_PATH_TYPE, entry.path)
+          event.currentTarget.toggleAttribute('data-drag-open', getSettings().openOnFileDrop)
+        }
+      }}
+      onDragEnd={(event) => {
+        event.currentTarget.removeAttribute('data-drag-open')
+        actions.current.endDrag()
+      }}
+      onDragOver={(event) => actions.current.onDragOver(event, intoDir)}
+      onDrop={(event) => actions.current.onDrop(event, intoDir)}
+    >
+      <RowIcon kind={entry.kind} name={entry.name} open={open} />
+      {children ?? <span className="tree-name">{entry.name}</span>}
+    </div>
   )
 })
 

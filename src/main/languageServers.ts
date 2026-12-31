@@ -9,7 +9,7 @@ import { splitArguments } from '../shared/run'
 import { javaCompletions, javaFolder, javaServer } from './javaServer'
 import type { JavaSession } from './javaServer'
 import type { Settings } from '../shared/settings'
-import { environment, findTools, locate } from './runner'
+import { environment, findTool, locate } from './runner'
 import { selectedCompilers } from './toolEnvironment'
 import type { SelectedCompilers } from './toolEnvironment'
 
@@ -231,7 +231,7 @@ async function configuration(host: ServerHost | null, language: ServerLanguage, 
     autoImportCompletions: host.settings.autoImport
   }
   if (section === 'python') {
-    const python = (await findTools(host.settings)).python.path
+    const python = (await findTool('python', host.settings.pythonPath)).path
     return { ...(python ? { pythonPath: python } : {}), analysis }
   }
   if (section === 'python.analysis') return analysis

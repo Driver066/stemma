@@ -1,5 +1,6 @@
 import { ensureSyntaxTree } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
+import { newCell } from '../../src/shared/notebook'
 import { describe, expect, it, vi } from 'vitest'
 
 // The servers live in the main process; these tests are about how code is laid out for them.
@@ -9,7 +10,7 @@ vi.mock('../../src/renderer/src/i18n', async () => {
   return { t: createTranslator('en'), translate: () => undefined }
 })
 
-const { magicLines, noteEmbedded, notebookEmbedded } = await import('../../src/renderer/src/editor/embeddedCode')
+const { magicLines, noteEmbedded, notebookCodeCells, notebookEmbedded } = await import('../../src/renderer/src/editor/embeddedCode')
 const { languageSupport } = await import('../../src/renderer/src/editor/languages')
 
 async function note(text: string): Promise<EditorState> {
@@ -71,6 +72,50 @@ describe('the code blocks of a note', () => {
 })
 
 describe("a notebook's code cells", () => {
+  it('shares a revision across views and remaps after edits or reordering', () => {
+    const cells = [newCell('markdown', '# First'), newCell('code', 'x = 1'), newCell('code', 'x')]
+    const code = { path: 'lab.ipynb', cells: notebookCodeCells(cells), cellId: cells[2].id }
+    expect(notebookCodeCells(cells)).toBe(code.cells)
+    const state = EditorState.create({ doc: 'x' })
+    const layout = notebookEmbedded(state, code)
+    expect(notebookEmbedded(state.update({ selection: { anchor: 1 } }).state, { ...code })).toBe(layout)
+    expect(layout.toServer(0)).toEqual({ line: 2, character: 0 })
+    expect(layout.locate(0)).toEqual({ cell: 1, line: 1 })
+    const changed = notebookEmbedded(EditorState.create({ doc: 'x = 2\nx' }), { ...code, cellId: cells[1].id })
+    expect(changed.text).toBe('x = 2\nx\n\nx\n')
+    expect(notebookEmbedded(state, code).text).toBe('x = 1\n\nx\n')
+    const edited = notebookCodeCells([{ ...cells[1], source: 'x = 2\nx' }, cells[2], cells[0]])
+    const current = notebookEmbedded(state, { ...code, cells: edited })
+    expect(current.text).toBe(changed.text)
+    expect(current.toServer(0)).toEqual({ line: 3, character: 0 })
+    expect(current.locate(3)).toEqual({ cell: 1, line: 1 })
+    expect(notebookEmbedded(state, { ...code, path: 'new.ipynb' }).path).toBe('.new.ipynb.stemma.py')
+  })
+
+  it.each(['java', 'cpp', 'c'] as const)('keeps the shared %s line map local to each editor', (language) => {
+    const cells = [newCell('code', 'int n = 3;'), newCell('raw'), newCell('code', 'int total = n;')]
+    const code = { path: 'lab.ipynb', language, cells: notebookCodeCells(cells), cellId: cells[0].id }
+    const first = EditorState.create({ doc: cells[0].source })
+    const second = EditorState.create({ doc: cells[2].source })
+    const a = notebookEmbedded(first, code)
+    const b = notebookEmbedded(second, { ...code, cellId: cells[2].id })
+    const at = b.toServer(4)!
+    expect(b.text).toBe(a.text)
+    expect(b.fromServer(at.line, at.character)).toBe(4)
+    expect(a.fromServer(at.line, at.character)).toBeNull()
+    expect(a.locate(at.line)).toEqual({ cell: 2, line: 1 })
+    expect(notebookEmbedded(first, code)).toBe(a)
+    expect(notebookEmbedded(first, { ...code, language: 'python' }).language).toBe('python')
+    if (language === 'cpp') expect(notebookEmbedded(first, { ...code, kernelName: 'xcpp17' }).path).toContain('xcpp17')
+  })
+
+  it('includes a newly inserted cell before its source list is published', () => {
+    const state = EditorState.create({ doc: '%time x\nx' })
+    const layout = notebookEmbedded(state, { path: 'lab.ipynb', cellId: 'b', cells: [{ id: 'a', source: 'x = 1', index: 0 }] })
+    expect(layout.text).toBe('x = 1\n\n%time x\nx')
+    expect(layout.toServer(0)).toEqual({ line: 2, character: 0 })
+  })
+
   it('are one hidden file, the cells one after another, without IPython lines', () => {
     const state = EditorState.create({ doc: 'y = f(2)\ny' })
     const layout = notebookEmbedded(state, {

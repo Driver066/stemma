@@ -1,6 +1,5 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { Formula, FormulaPack } from '../../../shared/formulas/model'
-import { parsePack } from '../../../shared/formulas/pack'
 import { indexFormulas } from '../../../shared/formulas/search'
 import type { IndexedFormula } from '../../../shared/formulas/search'
 
@@ -10,26 +9,15 @@ import type { IndexedFormula } from '../../../shared/formulas/search'
  * read again when notes change.
  */
 
-const sources = import.meta.glob('../../../../formulas/*.yaml', {
-  query: '?raw',
+const packs = import.meta.glob<FormulaPack | null>('../../../../formulas/*.yaml', {
+  query: '?formula-pack',
   import: 'default',
   eager: true
-}) as Record<string, string>
+})
 
-function loadPacks(): FormulaPack[] {
-  const packs: FormulaPack[] = []
-  for (const [file, source] of Object.entries(sources).sort(([a], [b]) => a.localeCompare(b))) {
-    try {
-      packs.push(parsePack(source, file.slice(file.lastIndexOf('/') + 1)))
-    } catch (error) {
-      // The tests read every pack, so this only happens while one is being written.
-      console.error(error)
-    }
-  }
-  return packs
-}
-
-export const PACKS: readonly FormulaPack[] = loadPacks()
+export const PACKS: readonly FormulaPack[] = Object.entries(packs)
+  .sort(([a], [b]) => a.localeCompare(b))
+  .flatMap(([, pack]) => pack ? [pack] : [])
 
 const packNames = new Map(PACKS.map((pack) => [pack.id, [pack.name.en, pack.name.zh]]))
 const builtIn = PACKS.flatMap((pack) => pack.formulas)
@@ -40,11 +28,15 @@ export interface Library {
   own: readonly Formula[]
 }
 
-let library: Library = { index: indexFormulas(builtIn, packNames), own: [] }
+// Keep locale-sensitive pinyin collation in the renderer, once per window.
+let builtInIndex: IndexedFormula[] | undefined
+const empty: Library = { index: [], own: [] }
+let library = empty
 const listeners = new Set<() => void>()
 
 function setOwn(own: Formula[]): void {
-  library = { index: [...indexFormulas(own), ...indexFormulas(builtIn, packNames)], own }
+  if (!own.length && !library.own.length) return
+  library = { index: [...indexFormulas(own), ...builtinEntries()], own }
   for (const listener of [...listeners]) listener()
 }
 
@@ -82,17 +74,35 @@ function subscribe(listener: () => void): () => void {
     if (listeners.size === 0 && watching) {
       watching()
       watching = null
+      clearTimeout(scanTimer)
+      scanning++
     }
   }
 }
 
+function builtinEntries(): IndexedFormula[] {
+  return builtInIndex ??= indexFormulas(builtIn, packNames)
+}
+
 function getLibrary(): Library {
+  if (library === empty) library = { index: builtinEntries(), own: [] }
   return library
 }
 
+const inactive = () => () => {}
+const lastLibrary = () => library
+
 /** The library, kept up to date while the component is shown. */
-export function useLibrary(): Library {
-  return useSyncExternalStore(subscribe, getLibrary)
+export function useLibrary(active: boolean): Library {
+  // Defer the first scan until the library opens. Keep its search results
+  // current after that, even while another panel covers the library: Enter
+  // can insert a selected formula as soon as the user switches back.
+  const [opened, setOpened] = useState(active)
+  useEffect(() => {
+    if (active) setOpened(true)
+  }, [active])
+  const ready = active || opened
+  return useSyncExternalStore(ready ? subscribe : inactive, ready ? getLibrary : lastLibrary)
 }
 
 /** Forgets the formulas of the folder that was open before. */

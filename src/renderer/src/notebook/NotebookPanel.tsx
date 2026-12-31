@@ -41,8 +41,8 @@ import { describeError } from '../errors'
 import { notices } from '../fileOps'
 import { t, useLocale } from '../i18n'
 import type { MessageKey } from '../../../shared/i18n'
-import { resyncOwner } from '../editor/embeddedCode'
-import { CellEditor } from './CellEditor'
+import { notebookCodeCells, resyncOwner } from '../editor/embeddedCode'
+import { EditorQueue, StagedEditor } from './StagedEditor'
 import { PrintExpression } from './PrintExpression'
 import { bindNotebook } from './commands'
 import type { CellKeys } from './CellEditor'
@@ -201,6 +201,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
     setSelected(id)
     setEditing((current) => current === id ? current : null)
   }
+  const editorQueue = useMemo(() => new EditorQueue(), [generation])
   const markdownHistory = useMemo(() => new MarkdownHistory(), [generation])
   const layouts = useMemo(() => new Map<string, MarkdownLayout>(), [generation])
   useEffect(() => {
@@ -804,11 +805,11 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
         })
       return
     }
-    if (cell?.cell_type === 'markdown' && !views.has(id) && at !== 'keep') {
+    if (cell && !views.has(id) && at !== 'keep') {
       pending.current = { id, position: typeof at === 'number' ? at : at === 'end' ? cell.source.length : 0 }
     }
     setEditing(id)
-    // The editor of a Markdown cell may only appear with the next render.
+    // The editor of a new or deferred cell may only appear with the next render.
     const focus = (tries: number): void => {
       if (!current()) return
       const view = views.get(id)
@@ -1006,6 +1007,9 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
       changeCell(id, (cell) => ({ ...cell, source: text }))
       return
     }
+    // Merge Up can reach a queued cell. Mount it before dispatching the
+    // replacement so its editor records the same undo step as a visible one.
+    if (!views.has(id)) flushSync(() => setSelected(id))
     const view = views.get(id)
     if (view && view.state.doc.toString() !== text) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } })
     changeCell(id, (cell) => ({ ...cell, source: text }))
@@ -1618,7 +1622,10 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                         context={science.context}
                       />
                     ) : (
-                      <CellEditor
+                      <StagedEditor
+                        queue={editorQueue}
+                        index={index}
+                        selected={selected === cell.id}
                         key={markdown ? revision : 'text'}
                         type={cell.cell_type}
                         mode={mode}
@@ -1632,7 +1639,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                           const latest = cellsRef.current.find((item) => item.id === cell.id)
                           if (latest?.cell_type === 'markdown' && state.doc.toString() === latest.source.replace(/\r\n?/g, '\n')) markdownHistory.save(cell.id, state)
                         }}
-                        initial={cellsRef.current.find((value) => value.id === cell.id)?.source ?? cell.source}
+                        initial={cellsRef.current[index]?.id === cell.id ? cellsRef.current[index].source : cell.source}
                         placeholderText={t(cell.cell_type === 'markdown' ? 'notebook.markdownPlaceholder' : 'notebook.codePlaceholder')}
                         onChange={(text, update) => {
                           trackEdits(update, currentPath(), cell.cell_type === 'markdown' ? 'markdown' : 'text', cell.id, container.current)
@@ -1663,9 +1670,7 @@ export function NotebookPanel({ params, api }: IDockviewPanelProps<{ path: strin
                           kernelName: notebookRef.current ? kernelNameOf(notebookRef.current) : '',
                           path: currentPath(),
                           cellId: cell.id,
-                          cells: cellsRef.current
-                            .map((cell, index) => ({ id: cell.id, source: cell.source, index, code: cell.cell_type === 'code', identity: cell }))
-                            .filter((value) => value.code)
+                          cells: notebookCodeCells(cellsRef.current)
                         })}
                         onView={(view) => {
                           if (view) {

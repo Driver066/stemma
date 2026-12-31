@@ -113,6 +113,10 @@ export function scanFootnotes(source: string, text: string, visible = source) {
 
 /** The footnotes of a note, outside code, math and comments. */
 export function findFootnotes(source: string): Footnotes {
+  // Masking only blanks text, so it cannot create a missing footnote opener.
+  if (!source.includes('[^') && !source.includes('^[')) {
+    return { definitions: new Map(), references: [], inline: [], numbers: new Map(), inlineNumbers: new Map() }
+  }
   // Mask comments in both views. Keep code and math in the one that
   // decides whether a line is empty, even when no prose remains.
   let visible = ''

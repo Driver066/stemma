@@ -2,9 +2,9 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, FormEvent, KeyboardEvent, MouseEvent } from 'react'
 import { Calendar, ChevronRight, Ellipsis, FolderPlus, Inbox, Link2, Plus, X } from 'lucide-react'
 import type { ContextMenuItem, WorkspaceInfo } from '../../../shared/api'
-import { INBOX, addDays, dayOf, daysFrom, doneTasks, dueCount, isDay, isDue, openTasks, parseCapture } from '../../../shared/tasks'
+import { INBOX, addDays, dayOf, doneTasks, dueCount, isDay, isDue, openTasks, parseCapture } from '../../../shared/tasks'
 import type { Task, TaskGroup, TaskSource, TaskState } from '../../../shared/tasks'
-import type { MessageKey } from '../../../shared/i18n'
+import { GROUP_COLORS, dueLabel, groupColor, groupName } from '../tasks/labels'
 import { acceleratorKeys, showKeys } from '../../../shared/shortcuts'
 import { recordEvent } from '../exercises/facts'
 import { PanelEmpty, PanelHeader } from '../panels/PanelHeader'
@@ -32,25 +32,6 @@ const SETTLE_MS = { full: 700, reduced: 350, off: 0 } as const
 /** The type of what is dragged: a task's or a group's id. */
 const TASK_TYPE = 'application/x-stemma-task'
 const GROUP_TYPE = 'application/x-stemma-task-group'
-
-/** The colors of the groups, by their place: the inbox takes the accent, the others the theme's icon colors in turn. */
-export const GROUP_COLORS = [
-  'var(--accent)',
-  'var(--icon-orange)',
-  'var(--icon-green)',
-  'var(--icon-purple)',
-  'var(--icon-pink)',
-  'var(--icon-teal)',
-  'var(--icon-yellow)',
-  'var(--icon-red)',
-  'var(--icon-blue)'
-]
-
-/** A group's color, by its place in the list. */
-export function groupColor(state: TaskState, group: TaskGroup): string {
-  const at = Math.max(0, state.groups.findIndex((each) => each.id === group.id))
-  return GROUP_COLORS[at % GROUP_COLORS.length]
-}
 
 function savedSet(key: string): Set<string> {
   try {
@@ -83,22 +64,6 @@ function useToday(): string {
     return () => clearInterval(timer)
   }, [])
   return today
-}
-
-export function groupName(group: TaskGroup): string {
-  return group.id === INBOX ? t('tasks.inbox') : group.name
-}
-
-/** How a day due reads beside a task: today, tomorrow, a weekday within the week, or the date. */
-export function dueLabel(due: string, today: string): string {
-  const days = daysFrom(today, due)
-  if (days === 0) return t('tasks.due.today')
-  if (days === 1) return t('tasks.due.tomorrow')
-  if (days === -1) return t('tasks.due.yesterday')
-  const [year, month, date] = due.split('-').map(Number)
-  if (days > 1 && days < 7) return t(`timer.garden.weekday${new Date(year, month - 1, date).getDay()}` as MessageKey)
-  const sameYear = due.slice(0, 4) === today.slice(0, 4)
-  return t(sameYear ? 'tasks.due.date' : 'tasks.due.dateYear', { year: String(year), month: String(month), day: String(date) })
 }
 
 /** Whether a task is late, due today, or later, for its color. */

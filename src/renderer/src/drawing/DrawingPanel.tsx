@@ -14,6 +14,7 @@ import { diskChanges } from '../fileOps'
 import { t, useLocale } from '../i18n'
 import { workspaceFiles } from '../links/fileIndex'
 import { DrawingCanvas } from './DrawingCanvas'
+import { changedDrawing } from './changedDrawing'
 import { fromText } from './excalidraw'
 import type { LoadedDrawing } from './excalidraw'
 
@@ -180,53 +181,64 @@ export function DrawingPanel({ params, api }: Props) {
   }, [])
 
   // Changed elsewhere: shown here, unless a change of this tab's is still to be saved, which then wins.
-  useEffect(
-    () =>
-      diskChanges.subscribe((paths) => {
-        const target = pathNow()
-        if (!paths.some((changed) => changed === '' || changed === target)) return
-        void (async () => {
-          // What is drawn here and not saved, even if the save was refused, is not lost to the file's version.
-          await saving.current
-          if (dirty.current) return
-          const file = await window.stemma.fs.read(target).catch(() => null)
-          if (!file || file.mtimeMs === mtime.current) return
-          if (file.content === text.current) {
-            // Written again as it was, by a sync tool for one: nothing to show, but the next save goes over this version.
-            mtime.current = file.mtimeMs
-            return
-          }
-          if (dirty.current) return
-          const drawing = await fromText(target, file.content).catch(() => null)
-          if (!drawing || dirty.current) return
-          document.current = drawing.document
-          scene.current = drawing.scene
+  useEffect(() => {
+    let generation = 0
+    const unsubscribe = diskChanges.subscribe((paths, notifiedTime) => {
+      const target = pathNow()
+      if (!paths.some((changed) => changed === '' || changed === target)) return
+      const run = ++generation
+      void (async () => {
+        const saved = saving.current
+        // The index may have checked before a pending save reached disk.
+        // In that case check again after the write, never against its old time.
+        const check = dirty.current ? window.stemma.fs : { mtime: notifiedTime, read: window.stemma.fs.read }
+        await saved
+        if (dirty.current) return
+        const basis = text.current === null ? null : mtime.current
+        const current = (): boolean => run === generation && pathNow() === target && saved === saving.current &&
+          (basis === null || mtime.current === basis)
+        const file = await changedDrawing(check, target, basis, current)
+        if (!file || !current()) return
+        if (file.content === text.current) {
+          // A sync tool can replace the file with an identical copy. An edit
+          // begun during the read can still be saved over that same text.
           mtime.current = file.mtimeMs
-          text.current = file.content
-          if (!canvas.current) {
-            // The board is still loading: it starts with this version.
-            setLoaded(drawing)
-            return
-          }
-          const { board, settle } = canvas.current
-          // Shown as it is in the file, and not saved again for that.
-          settle(drawing.scene)
-          board.addFiles(Object.values(drawing.scene.files) as never)
-          board.updateScene({
-            elements: drawing.scene.elements as never,
-            appState: {
-              viewBackgroundColor: drawing.scene.appState.viewBackgroundColor ?? '#ffffff',
-              // The grid as the file has it, so that the next save keeps it.
-              ...(['gridModeEnabled', 'gridSize', 'gridStep'] as const).reduce<Record<string, unknown>>((kept, key) => {
-                if (drawing.scene.appState[key] !== undefined) kept[key] = drawing.scene.appState[key]
-                return kept
-              }, {})
-            } as never
-          })
-        })()
-      }),
-    []
-  )
+          return
+        }
+        if (dirty.current) return
+        const drawing = await fromText(target, file.content).catch(() => null)
+        if (!drawing || !current() || dirty.current) return
+        document.current = drawing.document
+        scene.current = drawing.scene
+        mtime.current = file.mtimeMs
+        text.current = file.content
+        if (!canvas.current) {
+          // The board is still loading: it starts with this version.
+          setLoaded(drawing)
+          return
+        }
+        const { board, settle } = canvas.current
+        // Shown as it is in the file, and not saved again for that.
+        settle(drawing.scene)
+        board.addFiles(Object.values(drawing.scene.files) as never)
+        board.updateScene({
+          elements: drawing.scene.elements as never,
+          appState: {
+            viewBackgroundColor: drawing.scene.appState.viewBackgroundColor ?? '#ffffff',
+            // The grid as the file has it, so that the next save keeps it.
+            ...(['gridModeEnabled', 'gridSize', 'gridStep'] as const).reduce<Record<string, unknown>>((kept, key) => {
+              if (drawing.scene.appState[key] !== undefined) kept[key] = drawing.scene.appState[key]
+              return kept
+            }, {})
+          } as never
+        })
+      })()
+    })
+    return () => {
+      generation++
+      unsubscribe()
+    }
+  }, [])
 
   const changed = (next: DrawingScene): void => {
     scene.current = next

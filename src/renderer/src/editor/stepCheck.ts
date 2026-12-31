@@ -2,7 +2,7 @@ import { syntaxTree } from '@codemirror/language'
 import { linter } from '@codemirror/lint'
 import type { Action, Diagnostic } from '@codemirror/lint'
 import { StateEffect, StateField } from '@codemirror/state'
-import type { Extension } from '@codemirror/state'
+import type { EditorState, Extension } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { scoped } from '../../../shared/check/scope'
@@ -252,17 +252,25 @@ interface Checked {
   key: string
   items: MathItem[]
   findings: Finding[]
+  unitFindings: UnitFinding[]
   skipped: Skipped[]
 }
 
 function keyOf(items: readonly MathItem[]): string {
-  return JSON.stringify(items.map(({ latex, section, outer, given, ignored, display }) => [latex, section, outer, given, ignored, display]))
+  return JSON.stringify(items.map(({ latex, section, exercise, outer, given, ignored, display }) => [latex, section, exercise, outer, given, ignored, display]))
 }
 
 /** Findings of `checked` moved to where the same math is now. */
 function moved<T extends { from: number; to: number }>(checked: Checked, list: readonly T[], items: readonly MathItem[]): T[] {
   return list.map((finding) => {
-    const index = checked.items.findLastIndex((item) => item.from <= finding.from)
+    let low = 0
+    let high = checked.items.length
+    while (low < high) {
+      const mid = (low + high) >>> 1
+      if (checked.items[mid].from <= finding.from) low = mid + 1
+      else high = mid
+    }
+    const index = low - 1
     const shift = index < 0 ? 0 : items[index].from - checked.items[index].from
     return { ...finding, from: finding.from + shift, to: finding.to + shift }
   })
@@ -397,34 +405,48 @@ export function stepCheck(options: () => StepCheckOptions): Extension {
   return [watched, stepLinter(options)]
 }
 
-function stepLinter(options: () => StepCheckOptions): Extension {
+/** Keep raw findings per editor so marks can move and be translated afresh. */
+export function noteChecker() {
   let last: Checked | null = null
+  return (state: EditorState, { steps, units, scope }: StepCheckOptions): Checked => {
+    const items = scoped(mathItems(state), scope)
+    const significant = countsSignificantFigures(state.sliceDoc(0, Math.min(state.doc.length, FRONT_MATTER_READ)))
+    const version = macrosVersion()
+    const key = [steps, units, scope, significant, version, keyOf(items)].join(':')
+    if (last?.key === key) {
+      return {
+        key,
+        items,
+        findings: moved(last, last.findings, items),
+        skipped: moved(last, last.skipped, items),
+        unitFindings: moved(last, last.unitFindings, items)
+      }
+    }
+    const skipped: Skipped[] = []
+    const unitFindings = units ? checkUnits(items) : []
+    if (steps) {
+      if (cache.size > CACHE_LIMIT || cacheMacros !== version) cache.clear()
+      cacheMacros = version
+    }
+    const findings = steps ? checkMath(items, cache, skipped, significant) : []
+    last = { key, items, findings, skipped, unitFindings }
+    return last
+  }
+}
+
+function stepLinter(options: () => StepCheckOptions): Extension {
+  const check = noteChecker()
   return linter(
     async (view) => {
-      const { steps, units, scope } = options()
-      if (!steps && !units) return []
+      const settings = options()
+      if (!settings.steps && !settings.units) return []
       const doc = view.state.doc
-      const items = scoped(mathItems(view.state), scope)
-      // Units are quick to check: they are checked every time.
-      const unitMarks = units ? checkUnits(items).map(unitDiagnosticOf) : []
-      if (!steps) {
+      const { items, findings, skipped, unitFindings } = check(view.state, settings)
+      const unitMarks = unitFindings.map(unitDiagnosticOf)
+      if (!settings.steps) {
         if (view.state.doc === doc) noteMarks(view, unitMarks)
         return unitMarks
       }
-      // The user's own commands change what math reads as.
-      const significant = countsSignificantFigures(view.state.sliceDoc(0, Math.min(doc.length, FRONT_MATTER_READ)))
-      const key = (significant ? 'measured:' : '') + `${macrosVersion()}\u0001${keyOf(items)}`
-      let findings: Finding[]
-      let skipped: Skipped[] = []
-      if (last && last.key === key) {
-        findings = moved(last, last.findings, items)
-        skipped = moved(last, last.skipped, items)
-      } else {
-        if (cache.size > CACHE_LIMIT || cacheMacros !== macrosVersion()) cache.clear()
-        cacheMacros = macrosVersion()
-        findings = checkMath(items, cache, skipped, significant)
-      }
-      last = { key, items, findings, skipped }
       // A step that was passed over says why, where no mark says more.
       const marked = (from: number, to: number): boolean => findings.some((finding) => finding.from < to && from < finding.to)
       const notes = skipped.filter((note) => !marked(note.from, note.to)).map(skippedDiagnosticOf)

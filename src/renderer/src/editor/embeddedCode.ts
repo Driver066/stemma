@@ -8,6 +8,7 @@ import { documentationHtml } from './codeDocumentation'
 import { nativeNotebookLayout } from '../../../shared/nativeNotebook'
 import type { ServerLanguage } from '../../../shared/languageServer'
 import type { RunLanguage } from '../../../shared/run'
+import type { NotebookCell } from '../../../shared/notebook'
 import { javaNotebook } from '../../../shared/javaNotebook'
 import { javaHelpers, javaSnippet, javaSnippetPath } from '../../../shared/javaSnippet'
 import type { CodeBlock } from './codeRun'
@@ -211,9 +212,24 @@ export interface NotebookCode {
   /** The notebook's path in the open folder. */
   path: string
   /** Its code cells in order, by id, with their text and their place among all its cells, counted from 0. */
-  cells: { id: string; source: string; index: number; identity?: object }[]
+  cells: readonly { readonly id: string; readonly source: string; readonly index: number; readonly identity?: object }[]
   /** The cell that the editor is. */
   cellId: string
+}
+
+// Notebook edits replace the cell array, including changes made without
+// rerendering React. All views can share a projection of the same revision.
+const codeLists = new WeakMap<readonly NotebookCell[], NotebookCode['cells']>()
+
+export function notebookCodeCells(cells: readonly NotebookCell[]): NotebookCode['cells'] {
+  let code = codeLists.get(cells)
+  if (!code) {
+    code = cells.flatMap((cell, index) =>
+      cell.cell_type === 'code' ? [{ id: cell.id, source: cell.source, index, identity: cell }] : []
+    )
+    codeLists.set(cells, code)
+  }
+  return code
 }
 
 /** IPython's own lines, as `%matplotlib inline` or `!pip install`, which are not Python. */
@@ -275,30 +291,34 @@ export function magicLines(lines: readonly string[]): Set<number> {
   return found
 }
 
-function nativeEmbedded(state: EditorState, code: NotebookCode, languageId: 'c' | 'cpp'): Embedded {
-  const { doc } = state
-  const cells = code.cells.slice()
-  let active = cells.findIndex((cell) => cell.id === code.cellId)
-  if (active < 0) active = cells.push({ id: code.cellId, index: (cells.at(-1)?.index ?? -1) + 1, source: '' }) - 1
-  const index = cells[active].index
-  cells[active] = { ...cells[active], source: doc.toString(), identity: doc }
-  const { text, origins } = nativeNotebookLayout(cells)
-  const name = code.kernelName?.toLowerCase() ?? ''
-  const spec = /^x(?:cpp|c)\d{2}(?:-omp)?$/.test(name) ? name : 'notebook'
-  const own = new Map<number, number[]>()
+type CodeCells = NotebookCode['cells']
+
+function nativeLayout(cells: CodeCells) {
+  const { text, origins } = nativeNotebookLayout(cells.slice())
+  const positions = new Map<number, Map<number, number[]>>()
   origins.forEach((origin, i) => {
-    if (origin?.cell !== index) return
+    if (!origin) return
+    const own = positions.get(origin.cell) ?? new Map<number, number[]>()
     const lines = own.get(origin.line) ?? []
     lines.push(i)
     own.set(origin.line, lines)
+    positions.set(origin.cell, own)
   })
+  return { text, origins, positions }
+}
+
+function nativeEmbedded(doc: Text, code: NotebookCode, languageId: 'c' | 'cpp', index: number, layout: ReturnType<typeof nativeLayout>): Embedded {
+  const { text, origins, positions } = layout
+  const name = code.kernelName?.toLowerCase() ?? ''
+  const spec = /^x(?:cpp|c)\d{2}(?:-omp)?$/.test(name) ? name : 'notebook'
+  const own = positions.get(index)
   return {
     top: 0, language: 'cpp', languageId, text, owner: code.path,
     path: hiddenPath(code.path, spec + '.' + languageId),
     toServer(at) {
       const line = doc.lineAt(at)
       const column = at - line.from
-      const pos = own.get(line.number)?.findLast((i) => origins[i]!.column <= column)
+      const pos = own?.get(line.number)?.findLast((i) => origins[i]!.column <= column)
       return pos === undefined ? null : { line: pos, character: column - origins[pos]!.column }
     },
     fromServer(line, character) {
@@ -314,22 +334,27 @@ function nativeEmbedded(state: EditorState, code: NotebookCode, languageId: 'c' 
   }
 }
 
-function javaNotebookEmbedded(state: EditorState, code: NotebookCode): Embedded {
-  const { doc } = state
-  const cells = code.cells.slice()
-  let active = cells.findIndex((cell) => cell.id === code.cellId)
-  if (active < 0) active = cells.push({ id: code.cellId, index: (cells.at(-1)?.index ?? -1) + 1, source: '' }) - 1
-  const index = cells[active].index
-  cells[active] = { ...cells[active], source: doc.toString() }
-  const { text, origins } = javaNotebook(cells)
-  const own = new Map<number, number>()
-  origins.forEach((item, i) => { if (item?.cell === index) own.set(item.line, i) })
+function javaLayout(cells: CodeCells) {
+  const { text, origins } = javaNotebook(cells.slice())
+  const positions = new Map<number, Map<number, number>>()
+  origins.forEach((item, i) => {
+    if (!item) return
+    const own = positions.get(item.cell) ?? new Map<number, number>()
+    own.set(item.line, i)
+    positions.set(item.cell, own)
+  })
+  return { text, origins, positions }
+}
+
+function javaNotebookEmbedded(doc: Text, code: NotebookCode, index: number, layout: ReturnType<typeof javaLayout>): Embedded {
+  const { text, origins, positions } = layout
+  const own = positions.get(index)
   return {
     top: 0, language: 'java', languageId: 'java', text, owner: code.path,
     path: javaSnippetPath(code.path, 1, 'StemmaNotebook.java'),
     toServer: (at) => {
       const line = doc.lineAt(at)
-      const target = own.get(line.number)
+      const target = own?.get(line.number)
       return target === undefined ? null : { line: target, character: at - line.from + origins[target]!.prefix }
     },
     fromServer: (line, character) => {
@@ -346,38 +371,31 @@ function javaNotebookEmbedded(state: EditorState, code: NotebookCode): Embedded 
   }
 }
 
-/**
- * A notebook's code cells as one file, one after another with an empty
- * line between, the editor's own cell as it is now. IPython's own lines
- * are left empty.
- */
-export function notebookEmbedded(state: EditorState, code: NotebookCode): Embedded {
-  if (code.language === 'cpp' || code.language === 'c') return nativeEmbedded(state, code, code.language)
-  if (code.language === 'java') return javaNotebookEmbedded(state, code)
+function pythonLayout(cells: CodeCells) {
   const lines: string[] = []
-  /** Where each cell starts in the file, by line counted from 0, and how many lines it has. */
+  const starts = new Map<string, number>()
   const spans: { index: number; start: number; lines: number }[] = []
-  let start = -1
-  for (const cell of code.cells) {
-    const source = cell.id === code.cellId ? state.doc.toString() : cell.source
-    if (cell.id === code.cellId) start = lines.length
-    const own = source.split('\n')
+  for (const cell of cells) {
+    starts.set(cell.id, lines.length)
+    const own = cell.source.split('\n')
     spans.push({ index: cell.index, start: lines.length, lines: own.length })
     const magic = magicLines(own)
     own.forEach((line, index) => lines.push(magic.has(index) ? '' : line))
     lines.push('')
   }
-  if (start < 0) {
-    start = lines.length
-    lines.push(...state.doc.toString().split('\n'))
-  }
-  const { doc } = state
+  return { text: lines.join('\n'), starts, spans, length: lines.length }
+}
+
+function pythonEmbedded(doc: Text, code: NotebookCode, layout: ReturnType<typeof pythonLayout>): Embedded {
+  const { starts, spans, length, text } = layout
+  const start = starts.get(code.cellId) ?? length
   return {
     top: 0,
     language: 'python',
     languageId: 'python',
     path: hiddenPath(code.path, 'py'),
-    text: lines.join('\n'),
+    // A cell inserted just now might not yet have reached the list.
+    text: start === length ? (length ? text + '\n' : '') + doc.toString() : text,
     toServer: (at) => {
       const line = doc.lineAt(at)
       return { line: start + line.number - 1, character: at - line.from }
@@ -394,6 +412,56 @@ export function notebookEmbedded(state: EditorState, code: NotebookCode): Embedd
     },
     prefixAt: () => ''
   }
+}
+
+interface NotebookLayouts {
+  indices: Map<string, number>
+  python?: ReturnType<typeof pythonLayout>
+  native?: ReturnType<typeof nativeLayout>
+  java?: ReturnType<typeof javaLayout>
+  views: Map<string, { doc: Text; path: string; language?: RunLanguage; kernelName?: string; layout: Embedded }>
+}
+
+const notebookLayouts = new WeakMap<CodeCells, NotebookLayouts>()
+
+/**
+ * Build the server text and its line map once per code list, not once per
+ * view of every cell. A pending edit must override the list in its own
+ * view only, without changing the revision other editors are using.
+ */
+export function notebookEmbedded({ doc }: EditorState, code: NotebookCode): Embedded {
+  const { cellId, path, language, kernelName } = code
+  let cached = notebookLayouts.get(code.cells)
+  if (!cached) {
+    cached = { indices: new Map(code.cells.map((cell, i) => [cell.id, i])), views: new Map() }
+    notebookLayouts.set(code.cells, cached)
+  }
+  const last = cached.views.get(cellId)
+  if (last && last.doc === doc && last.path === path && last.language === language && last.kernelName === kernelName) return last.layout
+
+  const at = cached.indices.get(cellId)
+  const source = doc.toString()
+  const index = at === undefined ? (code.cells.at(-1)?.index ?? -1) + 1 : code.cells[at].index
+  const shared = at !== undefined && code.cells[at].source === source
+  let cells = code.cells
+  if (!shared && (at !== undefined || (language && language !== 'python'))) {
+    const edited = cells.slice()
+    edited[at ?? cells.length] = { id: cellId, index, source, identity: doc }
+    cells = edited
+  }
+  let layout: Embedded
+  if (language === 'cpp' || language === 'c') {
+    const unit = shared ? (cached.native ??= nativeLayout(cells)) : nativeLayout(cells)
+    layout = nativeEmbedded(doc, code, language, index, unit)
+  } else if (language === 'java') {
+    const unit = shared ? (cached.java ??= javaLayout(cells)) : javaLayout(cells)
+    layout = javaNotebookEmbedded(doc, code, index, unit)
+  } else {
+    const unit = shared ? (cached.python ??= pythonLayout(cells)) : pythonLayout(cells)
+    layout = pythonEmbedded(doc, code, unit)
+  }
+  cached.views.set(cellId, { doc, path, language, kernelName, layout })
+  return layout
 }
 
 // ---------------------------------------------------------------- Files

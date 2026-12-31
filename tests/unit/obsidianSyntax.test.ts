@@ -110,6 +110,17 @@ describe('Obsidian syntax', () => {
 })
 
 describe('footnote index', () => {
+  it('keeps empty indexes independent when adding or removing the only opener', () => {
+    const prose = 'Text $x^2$ and [link](page.md)\n'.repeat(200)
+    const empty = findFootnotes(prose)
+    empty.numbers.set('unused', 1)
+    expect(findFootnotes(prose + '^[only]').inline[0].text).toBe('only')
+    expect(findFootnotes(prose + '[^only]').references[0].label).toBe('only')
+    expect(findFootnotes(prose)).toEqual({
+      definitions: new Map(), references: [], inline: [], numbers: new Map(), inlineNumbers: new Map()
+    })
+  })
+
   it('numbers footnotes in the order they are referred to', () => {
     const text = 'B[^b] then A[^a], inline^[note] and B again[^b].\n\n[^a]: Alpha\n[^b]: Beta\n  continued\n\n[^c]: unused'
     const notes = findFootnotes(text)

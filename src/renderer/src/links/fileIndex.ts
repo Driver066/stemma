@@ -38,9 +38,10 @@ async function reload(): Promise<void> {
   const next = hasWorkspace ? await window.stemma.fs.files().catch(() => null) : []
   if (run !== generation || next === null) return
   const changed = next.length !== files.length || next.some((file, index) => file !== files[index])
+  if (!changed) return
   files = next
   known = new Set(next)
-  if (changed) fileListChanges.publish()
+  fileListChanges.publish()
 }
 
 /** Starts over for another workspace, or none. */
@@ -72,7 +73,7 @@ export function refreshFiles(): Promise<void> {
   return reload()
 }
 
-diskChanges.subscribe((paths) => {
+diskChanges.subscribe((paths, mtime) => {
   if (!hasWorkspace) return
   // Structure files and drawings too, which notes show as pictures.
   const pictures = paths.filter((path) => path === '' || isImage(path) || isStructureFile(path) || isDrawing(path) || /\.pdf$/i.test(path))
@@ -91,7 +92,7 @@ diskChanges.subscribe((paths) => {
   // change to an unknown path, a folder or everything ('') may.
   const mayChangeList = async (): Promise<boolean> => {
     if (paths.some((path) => path === '' || !known.has(path))) return true
-    const times = await Promise.all(paths.map((path) => window.stemma.fs.mtime(path).catch(() => null)))
+    const times = await Promise.all(paths.map((path) => mtime(path).catch(() => null)))
     return times.some((time) => time === null)
   }
   void mayChangeList().then((may) => {

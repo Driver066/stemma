@@ -96,7 +96,7 @@ The English spelling and grammar check is [Harper](https://github.com/Automattic
 
 ## WordNet
 
-The dictionary card and the synonyms come from [WordNet 3.1](https://wordnet.princeton.edu), Princeton University's lexical database of English, as published in the [`wordnet-db`](https://github.com/moos/wordnet-db) package. When the app is built, the database files are rewritten into one compact file, `wordnet.txt.gz`, beside the app's main process, so that it works offline; that file ends with the license below.
+The dictionary card and the synonyms come from [WordNet 3.1](https://wordnet.princeton.edu), Princeton University's lexical database of English, as published in the [`wordnet-db`](https://github.com/moos/wordnet-db) package. When the app is built, the database files are rewritten into a compact offline dictionary, `wordnet.txt.gz`, with a page index, `wordnet.pages.json`, beside the app's main process. The dictionary ends with the license below.
 
 > WordNet 3.1 Copyright 2011 by Princeton University. All rights reserved.
 >

@@ -5,6 +5,14 @@ import { app, chooseFromNextMenu, editor, page, readFile, treeItem, useWorkspace
 
 useWorkspace()
 
+test('shares the first dictionary load between requests and keeps the answers separate', async () => {
+  const entries = await page.evaluate(() => Promise.all(
+    ['happy', 'running', 'zzzzzznotaword', 'happy'].map((word) => window.stemma.dictionary.lookUp(word))
+  ))
+  expect(entries.map((entry) => entry?.word ?? null)).toEqual(['happy', 'run', null, 'happy'])
+  expect(entries[0]).toEqual(entries[3])
+})
+
 /** Sends a command of the menu bar, as its item or its keys do. */
 async function command(name: string): Promise<void> {
   await app.evaluate(({ BrowserWindow }, wanted) => {

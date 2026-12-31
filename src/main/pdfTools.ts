@@ -3,7 +3,6 @@ import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { PDFDocument } from 'pdf-lib'
 import { fileStem, nameError, nameKey, numberedStem } from '../shared/splitNames'
 import type { PdfToolsSaved } from '../shared/api'
 
@@ -119,6 +118,7 @@ export async function savePdfs(options: {
     const target = path.join(folder, stem + '.pdf')
     let data = file.data
     if (stem !== file.stem) {
+      const { PDFDocument } = await import('pdf-lib')
       const pdf = await PDFDocument.load(data)
       pdf.setTitle(stem)
       data = await pdf.save()

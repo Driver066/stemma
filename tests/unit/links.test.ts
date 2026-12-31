@@ -73,6 +73,22 @@ describe('finding links', () => {
 })
 
 describe('resolving links', () => {
+  it('keeps file-list order, duplicate names and relative paths across lookups', () => {
+    const files = ['deep/z/note.md', 'z/Note.md', 'z/note', 'z/Note.md.md', 'A/Note.md', 'z/笔记.md']
+    expect(resolveWikiTarget('z/note', 'x.md', files)).toBe('z/Note.md')
+    expect(resolveWikiTarget('z/note', 'x.md', [...files].reverse())).toBe('z/note')
+    expect(resolveWikiTarget('note', 'A/work.md', files)).toBe('A/Note.md')
+    expect(resolveWikiTarget('note', 'z/work.md', files)).toBe('z/note')
+    expect(resolveWikiTarget('../Z/笔记', 'A/work.md', files)).toBe('z/笔记.md')
+    expect(resolveWikiTarget('./note.md', 'z/work.md', files)).toBe('z/Note.md')
+    expect(resolveMarkdownAddress('../z/%E7%AC%94%E8%AE%B0.md', 'A/work.md', files)).toBe('z/笔记.md')
+    expect(wikiTargetFor('A/Note.md', files)).toBe('A/Note')
+    const moved = files.map((file) => file === 'A/Note.md' ? 'A/other.md' : file)
+    expect(resolveWikiTarget('other', 'A/work.md', files)).toBeNull()
+    expect(resolveWikiTarget('other', 'A/work.md', moved)).toBe('A/other.md')
+    expect(resolveMarkdownAddress('Note.md', 'A/work.md', moved)).toBeNull()
+  })
+
   it('finds a note by name, the closest one first, in any letter case', () => {
     expect(resolveWikiTarget('Newton', 'Index.md', FILES)).toBe('Physics/Newton.md')
     expect(resolveWikiTarget('newton', 'Index.md', FILES)).toBe('Physics/Newton.md')

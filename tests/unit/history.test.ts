@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FileHistory } from '../../src/main/history'
 
 const MINUTE = 60_000
@@ -19,6 +19,32 @@ afterEach(async () => {
 })
 
 describe('file history', () => {
+  it('counts UTF-16 characters on write and only reads snapshots with unknown or changed versions', async () => {
+    const start = 1_000 * MINUTE
+    await history.beforeWrite(root, 'a.md', async () => ({ text: '第一', time: start - 10 * MINUTE }), start)
+    await history.record(root, 'a.md', 'intermediate', start)
+    await history.record(root, 'a.md', '文😀', start + 1)
+    const read = vi.spyOn(fs, 'readFile')
+    try {
+      const listed = await history.list(root, 'a.md')
+      expect(listed.map((s) => s.size)).toEqual([3, 2])
+      expect(read).not.toHaveBeenCalled()
+      const reopened = new FileHistory({ folder, intervalMs: 5 * MINUTE, keepMs: 60 * MINUTE, keepCount: 4 })
+      expect(await reopened.list(root, 'a.md')).toEqual(listed)
+      expect(read).toHaveBeenCalledTimes(2)
+      const file = read.mock.calls.find(([name]) => String(name).endsWith(String(start) + '.txt'))![0] as string
+      // Same byte count, different character count.
+      await fs.writeFile(file, '1234567')
+      await fs.utimes(file, 1, 1)
+      expect((await reopened.list(root, 'a.md')).map((s) => s.size)).toEqual([7, 2])
+      expect(read).toHaveBeenCalledTimes(3)
+      await fs.rm(file)
+      expect((await reopened.list(root, 'a.md')).map((s) => s.size)).toEqual([2])
+    } finally {
+      read.mockRestore()
+    }
+  })
+
   it('keeps the text from before the first save, then one snapshot per stretch of editing', async () => {
     const start = 1_000 * MINUTE
     const disk = async () => ({ text: 'v0', time: start - 30 * MINUTE })

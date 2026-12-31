@@ -6,7 +6,6 @@ import { isTextNote } from '../shared/drawing'
 import { DEFAULT_PDF_EXPORT, normalizePdfExport } from '../shared/pdfExport'
 import { listFiles } from './search'
 import { readTextFile, resolveInside } from './workspace'
-import { wordDocument, wordIssues } from './wordDocument'
 
 export async function exportNoteToWord(root: string, note: string, settings: unknown, owner: BrowserWindow | null, title: string) {
   if (!isTextNote(note)) throw new Error('Expected a Markdown note')
@@ -19,7 +18,9 @@ export async function exportNoteToWord(root: string, note: string, settings: unk
   const chosen = owner ? await dialog.showSaveDialog(owner, options) : await dialog.showSaveDialog(options)
   if (chosen.canceled || !chosen.filePath) return null
   const destination = path.extname(chosen.filePath).toLowerCase() === '.docx' ? chosen.filePath : chosen.filePath + '.docx'
-  const [source, context] = await Promise.all([readTextFile(root, note), wordContext(root, note)])
+  const [source, context, { wordDocument }] = await Promise.all([
+    readTextFile(root, note), wordContext(root, note), import('./wordDocument')
+  ])
   const result = await wordDocument(source.content, normalizePdfExport(settings), context)
   // When adding an extension the dialog did not confirm overwriting that other path.
   await fs.writeFile(destination, result.data, { flag: destination === chosen.filePath ? 'w' : 'wx' })
@@ -30,7 +31,8 @@ export async function checkWordNote(root: string, note: string, source: string |
   if (!isTextNote(note)) throw new Error('Expected a Markdown note')
   await resolveInside(root, note)
   const text = source ?? (await readTextFile(root, note)).content
-  return wordIssues(text, DEFAULT_PDF_EXPORT, await wordContext(root, note, true))
+  const [context, { wordIssues }] = await Promise.all([wordContext(root, note, true), import('./wordDocument')])
+  return wordIssues(text, DEFAULT_PDF_EXPORT, context)
 }
 
 async function wordContext(root: string, note: string, checking = false) {

@@ -3,7 +3,6 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { IPC } from '../shared/api'
 import type { PdfExportResult, PdfPreview } from '../shared/api'
-import { problemRanges, takeProblemMarks } from '../shared/homework'
 import { marginsOf, marginTemplate, normalizePdfExport, printLayout } from '../shared/pdfExport'
 import type { PdfExportOptions } from '../shared/pdfExport'
 
@@ -80,6 +79,7 @@ export async function renderNotePdf(options: RenderOptions): Promise<PdfPreview>
       generateTaggedPDF: choices.outline
     })
     if (!choices.homework) return { data: new Uint8Array(printed), problems: null }
+    const { problemRanges, takeProblemMarks } = await import('../shared/homework')
     const marked = await takeProblemMarks(new Uint8Array(printed))
     return { data: marked.data, problems: problemRanges(titles ?? [], marked.starts, marked.pages) }
   } finally {

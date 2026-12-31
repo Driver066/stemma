@@ -10,7 +10,7 @@ import { javaCommand, javaEvents, javaKernelSource } from './javaKernel'
 import { KernelQueue } from './kernelQueue'
 import { nativeLanguage } from '../shared/nativeKernel'
 import { KERNEL_BRIDGE } from './kernelBridge'
-import { environment, findTool, findTools, killTree, locate } from './runner'
+import { environment, findTool, killTree, locate } from './runner'
 import { isInsideFolder } from './workspace'
 
 /**
@@ -108,7 +108,7 @@ export async function startKernel(request: KernelStart, context: KernelContext):
     } else if (request.python) {
       program = request.python
     } else {
-      const { python } = await findTools(context.settings)
+      const python = await findTool('python', context.settings.pythonPath)
       if (cancelled()) return
       if (!python.path) {
         starting.delete(id)
@@ -312,7 +312,7 @@ export async function nativeRuntime(settings: Settings, base: NodeJS.ProcessEnv)
 
 export async function kernelSpecs(settings: Settings): Promise<KernelSpecInfo[]> {
   const env = await environment()
-  const { python } = await findTools(settings)
+  const python = await findTool('python', settings.pythonPath)
   const runtime = await nativeRuntime(settings, env)
   if (runtime && runtime.program === python.path) return listSpecs(runtime.program, runtime.env)
   const [regular, native] = await Promise.all([

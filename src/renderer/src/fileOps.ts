@@ -1,5 +1,5 @@
 import { breakpoints } from './run/breakpoints'
-import type { EntryKind } from '../../shared/api'
+import type { EntryKind, StemmaApi } from '../../shared/api'
 import { baseName, isSameOrInside, isValidName, joinPath, parentDir } from '../../shared/paths'
 import type { RevealTarget } from './editor/registry'
 import {
@@ -103,8 +103,30 @@ export const fileOpens = createChannel<string>()
 
 export { notices, toasts }
 
-/** Paths that changed on disk, whether Stemma or another program changed them. */
-export const diskChanges = createChannel<string[]>()
+type Mtime = StemmaApi['fs']['mtime']
+const changes = createChannel<{ paths: string[]; mtime: Mtime }>()
+
+/** Listeners can share a version check for each path in this notification.
+ * A new notification always gets a fresh check, even for the same paths
+ * while an earlier check is still pending. */
+export const diskChanges = {
+  publish(paths: string[]): void {
+    const times = new Map<string, ReturnType<Mtime>>()
+    changes.publish({
+      paths,
+      mtime(path) {
+        const known = times.get(path)
+        if (known) return known
+        const pending = window.stemma.fs.mtime(path)
+        times.set(path, pending)
+        return pending
+      }
+    })
+  },
+  subscribe(listener: (paths: string[], mtime: Mtime) => void): () => void {
+    return changes.subscribe(({ paths, mtime }) => listener(paths, mtime))
+  }
+}
 
 /** Files and folders that were renamed or moved from inside Stemma. */
 export const moves = createChannel<{ from: string; to: string }>()

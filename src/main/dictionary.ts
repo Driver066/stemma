@@ -1,47 +1,67 @@
-import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { gunzipSync } from 'node:zlib'
+import type { Worker } from 'node:worker_threads'
 import { app } from 'electron'
-import { buildWordnet, readWordnet } from '../shared/dictionary/wordnet'
-import type { Entry, Wordnet, WordnetFiles } from '../shared/dictionary/wordnet'
+import createWorker from './dictionaryWorker?nodeWorker'
+import type { Entry, Wordnet } from '../shared/dictionary/wordnet'
+import { loadDictionary } from './dictionaryData'
 
-/**
- * The offline English dictionary and thesaurus, WordNet: read the first
- * time a word is looked up, from the compact text the build writes beside
- * the main process, or, while developing without one, made from the
- * database files in node_modules.
- */
+let worker: Worker | null = null
+let nextId = 0
+const pending = new Map<number, { word: string; resolve(entry: Entry | null): void }>()
+let fallback: Wordnet | undefined
 
-export const WORDNET_FILE = 'wordnet.txt.gz'
-
-let wordnet: Wordnet | null = null
-
-/** The database files of the `wordnet-db` package, in the folder given. */
-export function wordnetFiles(dict: string): WordnetFiles[] {
-  const names = { noun: 'noun', verb: 'verb', adjective: 'adj', adverb: 'adv' } as const
-  return (Object.keys(names) as (keyof typeof names)[]).map((pos) => ({
-    pos,
-    data: readFileSync(join(dict, `data.${names[pos]}`), 'utf8'),
-    index: readFileSync(join(dict, `index.${names[pos]}`), 'utf8')
-  }))
+function files() {
+  return { built: join(__dirname, 'wordnet.txt.gz'), dict: join(app.getAppPath(), 'node_modules/wordnet-db/dict') }
 }
 
-function load(): Wordnet {
-  if (wordnet) return wordnet
-  const built = join(__dirname, WORDNET_FILE)
-  const text = existsSync(built)
-    ? gunzipSync(readFileSync(built)).toString('utf8')
-    : buildWordnet(wordnetFiles(join(app.getAppPath(), 'node_modules/wordnet-db/dict')))
-  wordnet = readWordnet(text)
-  return wordnet
-}
-
-/** A word's senses and synonyms; null when it is not in the dictionary, or the dictionary cannot be read. */
-export function lookUpWord(word: string): Entry | null {
+// Keep the original lookup available if a host cannot start a worker.
+function localLookup(word: string): Entry | null {
   try {
-    return load().lookUp(word.slice(0, 100))
+    fallback ??= loadDictionary(files())
+    return fallback.lookUp(word)
   } catch (error) {
     console.error('The dictionary could not be read:', error)
     return null
   }
+}
+
+function start(): Worker {
+  const current = createWorker({ workerData: files() })
+  current.on('message', ({ id, entry }: { id: number; entry: Entry | null }) => {
+    pending.get(id)?.resolve(entry)
+    pending.delete(id)
+  })
+  current.on('error', (error) => console.error('Dictionary worker failed:', error))
+  current.once('exit', () => {
+    if (current !== worker) return
+    worker = null
+    for (const { word, resolve } of pending.values()) resolve(localLookup(word))
+    pending.clear()
+  })
+  return current
+}
+
+/** Concurrent requests share a single lazy load and only transfer the requested senses. */
+export function lookUpWord(given: string): Promise<Entry | null> {
+  const word = given.slice(0, 100)
+  if (fallback) return Promise.resolve(localLookup(word))
+  return new Promise((resolve) => {
+    const id = ++nextId
+    try {
+      worker ??= start()
+      pending.set(id, { word, resolve })
+      worker.postMessage({ id, word })
+    } catch {
+      pending.delete(id)
+      resolve(localLookup(word))
+    }
+  })
+}
+
+export function stopDictionary(): void {
+  const current = worker
+  worker = null
+  for (const { resolve } of pending.values()) resolve(null)
+  pending.clear()
+  void current?.terminate()
 }

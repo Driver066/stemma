@@ -7,6 +7,7 @@ import {
   coversAll,
   imagePageSize,
   loadToolPdf,
+  trimPdfCache,
   movePages,
   normalRotation,
   parseRanges
@@ -39,6 +40,38 @@ const page = (source: string | null, index: number, rotation = 0, width = 612, h
 })
 
 describe('the PDF toolbox', () => {
+  it('reuses validated imports and releases entries when their last pages are removed', async () => {
+    const bytes = await pdf([[300, 400], [400, 500]], true)
+    const validated = loadToolPdf(bytes)
+    const cache = new Map([['a', validated], ['b', validated]])
+    const source: ToolSource = { kind: 'pdf', bytes }
+    const active = new Map([['a', { tool: source }], ['b', { tool: source }]])
+    const pages = [page('a', 1, 90), page('a', 0), page('a', 1)]
+    trimPdfCache(cache, pages, active)
+    expect([...cache.keys()]).toEqual(['a'])
+    const saved = await buildPdf(pages, new Map([['a', source]]), { paper: 'a4' }, cache)
+    expect(cache.get('a')).toBe(validated)
+    const result = await PDFDocument.load(saved)
+    expect(result.getPages().map((p) => [p.getWidth(), p.getRotation().angle])).toEqual([[400, 180], [300, 0], [400, 90]])
+    trimPdfCache(cache, [], active)
+    expect(cache.size).toBe(0)
+  })
+
+  it('bounds the retained import count and source bytes between exports', async () => {
+    const validated = PDFDocument.create()
+    const ids = Array.from({ length: 20 }, (_, i) => String(i))
+    const cache = new Map(ids.map((id) => [id, validated]))
+    const source: ToolSource = { kind: 'pdf', bytes: new Uint8Array(1) }
+    const sources = new Map(ids.map((id) => [id, { tool: source }]))
+    const pages = ids.map((id) => page(id, 0))
+    trimPdfCache(cache, pages, sources)
+    expect([...cache.keys()]).toEqual(ids.slice(-16))
+    source.bytes = new Uint8Array(4 * 1024 * 1024)
+    trimPdfCache(cache, pages, sources)
+    expect([...cache.keys()]).toEqual(ids.slice(-8))
+    await validated
+  })
+
   it('reads page ranges and refuses ones beyond the pages', () => {
     expect(parseRanges('1-3, 5, 8-', 9)).toEqual([[1, 2, 3], [5], [8, 9]])
     expect(parseRanges('2–3，4', 4)).toEqual([[2, 3], [4]])

@@ -251,6 +251,29 @@ function normalize(path: string): string | null {
   return parts.join('/')
 }
 
+// The workspace and backlink indexes replace their readonly lists when the
+// paths change. Keep candidates in listing order for ties and release the
+// index with its list, including the separate lists before and after a move.
+// Most names occur just once. Allocate a bucket only for duplicates.
+type NameIndex = Map<string, string | string[]>
+const nameIndexes = new WeakMap<readonly string[], NameIndex>()
+
+function namesOf(files: readonly string[]): NameIndex {
+  let names = nameIndexes.get(files)
+  if (!names) {
+    names = new Map()
+    for (const file of files) {
+      const key = lower(baseName(file))
+      const match = names.get(key)
+      if (match === undefined) names.set(key, file)
+      else if (typeof match === 'string') names.set(key, [match, file])
+      else match.push(file)
+    }
+    nameIndexes.set(files, names)
+  }
+  return names
+}
+
 /**
  * The file a wiki link names, as Obsidian finds it: a path from the
  * workspace root, or else a file of that name anywhere, the one closest to
@@ -266,12 +289,22 @@ export function resolveWikiTarget(target: string, from: string, files: readonly 
     relative = normalize(`${parentDir(from)}/${wanted}`)
     if (relative === null) return null
   }
+  // Both "name" and "name.md" may exist. In that case keep the original
+  // list order even across the two sets of candidates.
+  const index = namesOf(files)
+  const key = lower(baseName(relative ?? wanted))
+  const direct = index.get(key)
+  const note = index.get(key + '.md')
+  const found = direct !== undefined && note !== undefined ? files : direct ?? note
+  if (found === undefined) return null
+  if (typeof found === 'string' && !wanted.includes('/')) return found
+  const candidates = typeof found === 'string' ? [found] : found
   // A path from the root that names a file exactly wins over the same path deeper down.
   if (relative === null && wanted.includes('/')) {
-    const exact = files.find((file) => names.includes(lower(file)))
+    const exact = candidates.find((file) => names.includes(lower(file)))
     if (exact) return exact
   }
-  const matches = files.filter((file) => {
+  const matches = candidates.filter((file) => {
     const path = lower(file)
     if (relative !== null) return path === lower(relative) || path === lower(relative) + '.md'
     if (wanted.includes('/')) return names.some((name) => path === name || path.endsWith('/' + name))
@@ -296,8 +329,7 @@ export function resolveWikiTarget(target: string, from: string, files: readonly 
 export function wikiTargetFor(path: string, files: readonly string[]): string {
   const name = baseName(path)
   const shown = (text: string): string => (/\.md$/i.test(text) ? text.slice(0, -3) : text)
-  const sameName = files.filter((file) => lower(baseName(file)) === lower(name))
-  return shown(sameName.length <= 1 ? name : path)
+  return shown(Array.isArray(namesOf(files).get(lower(name))) ? path : name)
 }
 
 /** The file a Markdown link in `from` points to, or null if it is not a file of the workspace. */
@@ -317,7 +349,10 @@ export function resolveMarkdownAddress(address: string, from: string, files: rea
   if (decoded === '') return null
   const path = decoded.startsWith('/') ? normalize(decoded) : normalize(`${parentDir(from)}/${decoded}`)
   if (path === null) return null
-  return files.find((file) => lower(file) === lower(path)) ?? null
+  const key = lower(path)
+  const found = namesOf(files).get(baseName(key))
+  if (typeof found === 'string') return lower(found) === key ? found : null
+  return found?.find((file) => lower(file) === key) ?? null
 }
 
 /** A relative address from the note at `from` to `path`, written as Obsidian writes them. */

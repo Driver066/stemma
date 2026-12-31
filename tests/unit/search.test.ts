@@ -68,6 +68,19 @@ describe('listFolders', () => {
 })
 
 describe('matchLines', () => {
+  it('extracts previews for repeated replacements without crossing mixed line endings', () => {
+    const text = 'skip\r\n  x1 x2\rx3\n\nx4'
+    const result = matchLines('a.md', text, 'x(\\d)', { every: true, regex: true, replace: 'v$1' })
+    expect(result.more).toBe(false)
+    expect(result.matches.map((m) => [m.line, m.column, m.preview, m.previewStart, m.replacement])).toEqual([
+      [2, 2, 'x1 x2', 0, 'v1'],
+      [2, 5, 'x1 x2', 3, 'v2'],
+      [3, 0, 'x3', 0, 'v3'],
+      [5, 0, 'x4', 0, 'v4']
+    ])
+    expect(matchLines('a.md', text, 'nothing')).toEqual({ matches: [], more: false })
+  })
+
   it('reports the line, the position and a preview of each matching line', () => {
     expect(matchLines('a.md', 'first\n  second Line here\nthird line', 'line').matches).toEqual([
       { path: 'a.md', line: 2, column: 9, length: 4, preview: 'second Line here', previewStart: 7 },

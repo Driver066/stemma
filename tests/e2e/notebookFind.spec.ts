@@ -155,3 +155,28 @@ test('a live edit is searchable before saving, and Escape restores the editor wh
   await expect(content('raw')).toContainText('speed revised')
   await expect(panel()).toHaveAttribute('data-kernel', 'off')
 })
+
+test('a large notebook retains all sources, search targets and edit history across mount batches', async () => {
+  const cells = Array.from({ length: 96 }, (_, i) => ({
+    id: 'cell' + i, cell_type: 'code', metadata: {}, source: ['value_' + i + ' = 1'], execution_count: null, outputs: []
+  }))
+  await fs.writeFile(path.join(workspace, file), JSON.stringify({ nbformat: 4, nbformat_minor: 5, metadata: {}, cells }))
+  await treeItem(file).click()
+  await expect(content('cell0')).toBeVisible()
+  await expect(cell('cell95').locator('.nb-editor')).toContainText('value_95')
+  await search('cell0', 'value_95')
+  await button('Entire notebook').click()
+  await expect(count()).toHaveText('1/1')
+  await expect(cell('cell95')).toHaveAttribute('data-selected', 'true')
+  await expect(content('cell95')).toBeInViewport()
+  await find().press('Escape')
+  await content('cell95').click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('23')
+  await expect(content('cell95')).toHaveText('value_95 = 123')
+  await expect(panel().locator('.nb-editor > .cm-editor')).toHaveCount(cells.length, { timeout: 15000 })
+  await content('cell0').click()
+  await content('cell95').click()
+  await page.keyboard.press(modifier + '+z')
+  await expect(content('cell95')).toHaveText('value_95 = 1')
+})

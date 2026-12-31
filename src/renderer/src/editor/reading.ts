@@ -49,3 +49,26 @@ export function selectionTouches(state: EditorState, from: number, to: number): 
   if (isReading(state)) return false
   return state.selection.ranges.some((range) => range.from <= to && range.to >= from)
 }
+
+/**
+ * Has the set of source spans shown instead of their previews changed?
+ * Walk the selections and spans (in start order) together. Both ends
+ * count, as in selectionTouches, including at a shared boundary.
+ */
+export function previewSelectionChanged(
+  before: EditorState,
+  after: EditorState,
+  spans: readonly { from: number; to: number }[]
+): boolean {
+  const was = isReading(before) ? [] : before.selection.ranges
+  const now = isReading(after) ? [] : after.selection.ranges
+  if (was === now) return false
+  let i = 0, j = 0
+  for (const { from, to } of spans) {
+    while (i < was.length && was[i].to < from) i++
+    while (j < now.length && now[j].to < from) j++
+    if (i === was.length && j === now.length) break
+    if ((i < was.length && was[i].from <= to) !== (j < now.length && now[j].from <= to)) return true
+  }
+  return false
+}

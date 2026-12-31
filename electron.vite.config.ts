@@ -2,9 +2,10 @@ import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { gzipSync } from 'node:zlib'
 import type { Plugin } from 'vite'
+import { parsePack } from './src/shared/formulas/pack'
 import { buildWordnet } from './src/shared/dictionary/wordnet'
+import { packWordnet } from './src/main/dictionaryPages'
 
 // Indigo's worker, which Ketcher's engine starts under a name with a hash in it.
 const indigo = resolve('node_modules/ketcher-standalone/dist/binaryWasm')
@@ -47,8 +48,8 @@ function harperWasm(): Plugin {
 /**
  * The offline English dictionary, WordNet, made from the database files of
  * the `wordnet-db` package into one smaller text and written beside the main
- * process, which reads it the first time a word is looked up. Made again
- * only when the package is newer than what is there.
+ * process. A directory of gzip members lets the offline worker decompress
+ * just the pages a lookup needs. Rebuild both outputs together.
  */
 function wordnetText(): Plugin {
   return {
@@ -58,14 +59,45 @@ function wordnetText(): Plugin {
       if (!options.dir) return
       const dict = resolve('node_modules/wordnet-db/dict')
       const out = join(options.dir, 'wordnet.txt.gz')
-      if (existsSync(out) && statSync(out).mtimeMs > statSync(join(dict, 'data.noun')).mtimeMs) return
+      const pages = join(options.dir, 'wordnet.pages.json')
       const names = { noun: 'noun', verb: 'verb', adjective: 'adj', adverb: 'adv' } as const
+      if (existsSync(out) && existsSync(pages)) {
+        const built = Math.min(statSync(out).mtimeMs, statSync(pages).mtimeMs)
+        const sources = [
+          'electron.vite.config.ts', 'src/main/dictionaryPages.ts', 'src/shared/dictionary/wordnet.ts',
+          ...Object.values(names).flatMap((name) => [join(dict, 'data.' + name), join(dict, 'index.' + name)])
+        ]
+        if (sources.every((file) => statSync(file).mtimeMs < built)) return
+      }
       const files = (Object.keys(names) as (keyof typeof names)[]).map((pos) => ({
         pos,
         data: readFileSync(join(dict, `data.${names[pos]}`), 'utf8'),
         index: readFileSync(join(dict, `index.${names[pos]}`), 'utf8')
       }))
-      writeFileSync(out, gzipSync(buildWordnet(files), { level: 9 }))
+      const packed = packWordnet(buildWordnet(files))
+      writeFileSync(out, packed.data)
+      writeFileSync(pages, JSON.stringify(packed.pages))
+    }
+  }
+}
+
+/** Parse each built-in pack when Vite loads it. The glob still tracks additions and edits in development. */
+function formulaPacks(): Plugin {
+  return {
+    name: 'stemma-formula-packs',
+    enforce: 'pre',
+    load(id) {
+      const [file, query] = id.split('?')
+      if (!file.endsWith('.yaml') || !new URLSearchParams(query).has('formula-pack')) return
+      this.addWatchFile(file)
+      try {
+        const pack = parsePack(readFileSync(file, 'utf8'), file.slice(file.lastIndexOf('/') + 1))
+        return 'export default JSON.parse(' + JSON.stringify(JSON.stringify(pack)) + ')'
+      } catch (error) {
+        // While a pack is being edited, leave the other packs usable.
+        this.warn(String(error))
+        return 'export default null'
+      }
     }
   }
 }
@@ -74,7 +106,16 @@ export default defineConfig({
   main: { plugins: [wordnetText()] },
   preload: {},
   renderer: {
-    plugins: [react(), excalidrawFonts(), harperWasm()],
+    plugins: [react(), formulaPacks(), excalidrawFonts(), harperWasm()],
+    build: {
+      rolldownOptions: {
+        input: {
+          index: resolve('src/renderer/index.html'),
+          capture: resolve('src/renderer/capture.html'),
+          print: resolve('src/renderer/print.html')
+        }
+      }
+    },
     // Indigo's worker is a module, and its WebAssembly a file beside it.
     worker: { format: 'es' },
     resolve: {

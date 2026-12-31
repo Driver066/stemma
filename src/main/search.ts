@@ -146,19 +146,27 @@ export function matchLines(
     findInText(text, pattern, { replace: options.replace, regex: options.regex, limit: perFile + 1, firstPerLine: !options.every })
   // A pattern the user wrote may backtrack for ever: it gets a time limit.
   const found = options.regex ? bounded(find) : find()
-  const lines = text.split(/\r\n|\r|\n/)
+  if (!found.length) return { matches: [], more: false }
+  // Only materialize the lines used for previews. Most files either have
+  // no hits or reach the limit well before the end.
+  const breaks = /[\r\n]/g
+  let line = ''
   const matches: TextMatch[] = []
   let lastLine = 0
   for (const match of found) {
     if (!options.every && match.line === lastLine) continue
     if (matches.length === perFile) return { matches, more: true }
-    lastLine = match.line
+    if (match.line !== lastLine) {
+      breaks.lastIndex = match.to
+      line = text.slice(match.from - match.column, breaks.exec(text)?.index ?? text.length)
+      lastLine = match.line
+    }
     matches.push({
       path: relPath,
       line: match.line,
       column: match.column,
       length: match.text.length,
-      ...preview(lines[match.line - 1], match.column),
+      ...preview(line, match.column),
       ...(match.replacement !== undefined ? { text: match.text, replacement: match.replacement } : {})
     })
   }

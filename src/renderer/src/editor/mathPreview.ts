@@ -3,7 +3,7 @@ import { forceLinting, forEachDiagnostic, setDiagnosticsEffect } from '@codemirr
 import { StateField } from '@codemirror/state'
 import type { EditorState, Extension, Range, Text } from '@codemirror/state'
 import { Decoration, EditorView, hoverTooltip, showTooltip, ViewPlugin, WidgetType } from '@codemirror/view'
-import type { DecorationSet, Tooltip } from '@codemirror/view'
+import type { Tooltip } from '@codemirror/view'
 import { macrosVersion } from '../../../shared/mathMacros'
 import 'katex/dist/katex.min.css'
 import { t, translate } from '../i18n'
@@ -14,7 +14,7 @@ import { frameAt } from './callouts'
 import { equationField, equationReferences, formulaSource, numberedTex } from './equationNumbers'
 import { formulaHtml as render } from './formulaHtml'
 import { BRANCH_MARK, ignoreRange, macrosChanged, STEP_MARK } from './noteMath'
-import { isReading, selectionTouches } from './reading'
+import { isReading, previewSelectionChanged, selectionTouches } from './reading'
 
 type Frame = NonNullable<ReturnType<typeof frameAt>>
 
@@ -183,7 +183,7 @@ function flaggedSteps(state: EditorState): { from: number; to: number; message: 
 type Level = 'error' | 'warning' | 'hint'
 const LEVELS: readonly Level[] = ['hint', 'warning', 'error']
 
-function build(state: EditorState): DecorationSet {
+function build(state: EditorState) {
   const { doc } = state
   const decorations: Range<Decoration>[] = []
   const flagged = flaggedSteps(state)
@@ -196,9 +196,13 @@ function build(state: EditorState): DecorationSet {
       level: inside.map((step) => step.level).reduce((worst, level) => (LEVELS.indexOf(level) > LEVELS.indexOf(worst) ? level : worst))
     }
   }
-  // True if a cursor or selection is inside the range or touches either end.
-  const touched = (from: number, to: number): boolean =>
-    selectionTouches(state, from, to)
+  // Include indentation and any ignore markers consulted below. A marker
+  // on the previous line can precede the formula that uses it.
+  const spans: { from: number; to: number }[] = []
+  const touched = (from: number, to: number): boolean => {
+    spans.push({ from, to })
+    return selectionTouches(state, from, to)
+  }
 
   syntaxTree(state).iterate({
     enter(ref) {
@@ -276,7 +280,8 @@ function build(state: EditorState): DecorationSet {
       return false
     }
   })
-  return Decoration.set(decorations, true)
+  spans.sort((a, b) => a.from - b.from)
+  return { spans, decorations: Decoration.set(decorations, true) }
 }
 
 /**
@@ -375,24 +380,26 @@ const inlinePreviewField = StateField.define<InlinePreview | null>({
   provide: (field) => showTooltip.from(field, (value) => value?.tooltip ?? null)
 })
 
-const mathField = StateField.define<DecorationSet>({
+const mathField = StateField.define<ReturnType<typeof build>>({
   create: build,
   update(value, transaction) {
-    return transaction.docChanged ||
-      transaction.selection ||
-      syntaxTree(transaction.startState) !== syntaxTree(transaction.state) ||
-      transaction.effects.some((effect) => effect.is(setDiagnosticsEffect) || effect.is(macrosChanged))
-      ? build(transaction.state)
+    const { startState, state } = transaction
+    return transaction.docChanged || transaction.reconfigured ||
+      syntaxTree(startState) !== syntaxTree(state) ||
+      startState.field(equationField) !== state.field(equationField) ||
+      transaction.effects.some((effect) => effect.is(setDiagnosticsEffect) || effect.is(macrosChanged)) ||
+      previewSelectionChanged(startState, state, value.spans)
+      ? build(state)
       : value
   },
-  provide: (field) => EditorView.decorations.from(field)
+  provide: (field) => EditorView.decorations.from(field, (value) => value.decorations)
 })
 
 // Over a replacement widget CodeMirror reports its start, not the source
 // range underneath. Show every flagged step in that formula, in order.
 const formulaHover = hoverTooltip((view, pos) => {
   let end = pos
-  view.state.field(mathField).between(pos, pos, (from, to, deco) => {
+  view.state.field(mathField).decorations.between(pos, pos, (from, to, deco) => {
     if (from === pos && deco.spec.widget instanceof MathWidget && deco.spec.widget.flag) end = to
   })
   if (end === pos) return null

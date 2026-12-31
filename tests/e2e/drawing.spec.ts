@@ -99,6 +99,33 @@ test('opens a drawing in a tab and saves what is drawn to it', async () => {
   expect(saved.type).toBe('excalidraw')
 })
 
+test('keeps an edit started while reading an identical copy from disk', async () => {
+  const name = 'sync.excalidraw'
+  const file = path.join(workspace, name)
+  const content = drawing()
+  await fs.writeFile(file, content)
+  await treeItem(name).click()
+  const panel = page.locator('.drawing-panel')
+  await expect(panel.locator('canvas.interactive')).toBeVisible({ timeout: 30_000 })
+
+  // Hold the watcher's read until after the user has started drawing.
+  await app.evaluate(({ ipcMain }) => {
+    const state = globalThis as { reading?: boolean; release?: (file: unknown) => void }
+    const pending = new Promise((resolve) => { state.release = resolve })
+    ipcMain.removeHandler('fs:read')
+    ipcMain.handle('fs:read', () => {
+      state.reading = true
+      return pending
+    })
+  })
+  await fs.writeFile(file, content)
+  await expect.poll(() => app.evaluate(() => (globalThis as { reading?: boolean }).reading)).toBe(true)
+  const mtimeMs = await page.evaluate((name) => window.stemma.fs.mtime(name), name)
+  await drawRectangle(panel)
+  await app.evaluate((_, copy) => (globalThis as { release?: (file: unknown) => void }).release?.(copy), { content, mtimeMs })
+  await expect.poll(async () => (await elementsOf(name)).length, { timeout: 10_000 }).toBe(1)
+})
+
 test('trash asks about a conflicted drawing alone and discards it alongside a note only when requested', async () => {
   const file = 'notes/sketch.excalidraw'
   const external = drawing(rectangle('other', 40))
