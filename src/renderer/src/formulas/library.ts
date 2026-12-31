@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { Formula, FormulaPack } from '../../../shared/formulas/model'
 import { indexFormulas } from '../../../shared/formulas/search'
 import type { IndexedFormula } from '../../../shared/formulas/search'
@@ -94,9 +94,15 @@ const lastLibrary = () => library
 
 /** The library, kept up to date while the component is shown. */
 export function useLibrary(active: boolean): Library {
-  // Hidden panels keep their local state. A fresh scan on reactivation
-  // catches changes made while the panel wasn't listening.
-  return useSyncExternalStore(active ? subscribe : inactive, active ? getLibrary : lastLibrary)
+  // Defer the first scan until the library opens. Keep its search results
+  // current after that, even while another panel covers the library: Enter
+  // can insert a selected formula as soon as the user switches back.
+  const [opened, setOpened] = useState(active)
+  useEffect(() => {
+    if (active) setOpened(true)
+  }, [active])
+  const ready = active || opened
+  return useSyncExternalStore(ready ? subscribe : inactive, ready ? getLibrary : lastLibrary)
 }
 
 /** Forgets the formulas of the folder that was open before. */

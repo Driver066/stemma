@@ -164,6 +164,8 @@ test('refreshes formulas on reopening the panel and retains its search', async (
   await showPanel('constants')
   await expect(library()).toBeHidden()
   await fs.writeFile(file, '> [!formula] Spring energy\n> $$E = 2$$')
+  // The old entry must not be offered while a fresh scan starts on reopen.
+  await expect(own).toContainText('Spring energy')
   await showLibrary()
   await expect(search()).toHaveValue('Spring')
   await expect(own).toContainText('Spring energy')

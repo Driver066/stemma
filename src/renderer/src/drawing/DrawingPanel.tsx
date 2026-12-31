@@ -188,25 +188,26 @@ export function DrawingPanel({ params, api }: Props) {
       if (!paths.some((changed) => changed === '' || changed === target)) return
       const run = ++generation
       void (async () => {
-        // An edit or a newer notification invalidates every pending read,
-        // including one waiting for a previous save or for embedded pictures.
         const saved = saving.current
         // The index may have checked before a pending save reached disk.
         // In that case check again after the write, never against its old time.
         const check = dirty.current ? window.stemma.fs : { mtime: notifiedTime, read: window.stemma.fs.read }
         await saved
+        if (dirty.current) return
         const basis = text.current === null ? null : mtime.current
         const current = (): boolean => run === generation && pathNow() === target && saved === saving.current &&
-          !dirty.current && (basis === null || mtime.current === basis)
+          (basis === null || mtime.current === basis)
         const file = await changedDrawing(check, target, basis, current)
         if (!file || !current()) return
         if (file.content === text.current) {
-          // A sync tool may replace the file with an identical copy.
+          // A sync tool can replace the file with an identical copy. An edit
+          // begun during the read can still be saved over that same text.
           mtime.current = file.mtimeMs
           return
         }
+        if (dirty.current) return
         const drawing = await fromText(target, file.content).catch(() => null)
-        if (!drawing || !current()) return
+        if (!drawing || !current() || dirty.current) return
         document.current = drawing.document
         scene.current = drawing.scene
         mtime.current = file.mtimeMs

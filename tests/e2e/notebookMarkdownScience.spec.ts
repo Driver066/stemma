@@ -15,6 +15,13 @@ async function openNotebook(...cells: object[]): Promise<void> {
   await expect(page.locator('.notebook-panel')).toBeVisible()
 }
 
+test('keeps centered blocks and missing reference styling in the notebook window', async () => {
+  await openNotebook(markdown('example', '<center>\nSee \\eqref{missing}\n</center>'))
+  const centered = cell('example').locator('.note-center')
+  await expect(centered).toHaveCSS('text-align', 'center')
+  await expect(centered.locator('.equation-ref-missing')).toHaveCSS('color', 'rgb(198, 40, 40)')
+})
+
 test('renumbers references across Markdown cells on reorder and while editing, ignoring other cell kinds', async () => {
   await openNotebook(
     markdown('one', 'First law\n\n$$x = 1 \\label{x}$$'),
