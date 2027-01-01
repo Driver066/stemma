@@ -73,7 +73,7 @@ $\ce{Fe^3+ -> Fe^2+}$
 > [!exercise] Significant figures %%did toggle-sigfigs%% %%optional%%
 > [[Calculations]] uses `sigfigs: true` in its properties. Press Cmd/Ctrl+Shift+E after an equals sign in the first section. Choose Markdown > Math > Significant Figures in This Note to turn it off and try the same calculation again. Compare decimal places, then turn it back on.
 > > [!tip]- Check your results
-> > With significant figures on, n is 0.494 mol and pH has two decimal places. The chemistry lab template in folder 13 enables significant figures too.
+> > With significant figures on, n is 0.494 mol and pH has two decimal places. The [[Chemistry lab template]] in A Note basics › 13 Organizing notes › Templates enables significant figures too.
 
 > [!exercise] An ICE table %%re /^```ice/m%% %%optional%%
 > Put the cursor on the empty line below and click the Chemistry button of the format bar > ICE Table for an empty ice code block.

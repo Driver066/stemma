@@ -183,4 +183,4 @@ Compare 角动量 L with **角动量 L**. Watch the Chinese characters and the L
 > [!exercise] Find your saved work after returning home %%event sandbox:home%% %%did save in Markdown practice.md%% %%file Markdown practice.md has Still here%% %%optional%%
 > Open [[Markdown practice]], type “Still here” at the end and press Cmd/Ctrl+S. Choose File > Return to Sandbox Home. Open the note again to check that your words are still there.
 > > [!tip]- Select a range in the file tree
-> > Collapse folders 01 to 03. Expand 01 and Shift-click 03. Is the content of 01 selected too? Shift-click 02 to shorten the range. Right-click a selected row, choose Copy Relative Paths and paste in [[Markdown practice]]. Match each line to a row.
+> > Collapse the top-level folders A, B and C. Expand A and Shift-click C. Are the visible contents of A selected too? Shift-click B to shorten the range. Right-click a selected row, choose Copy Relative Paths and paste in [[Markdown practice]]. Match each line to a row.
