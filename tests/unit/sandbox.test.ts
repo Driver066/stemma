@@ -17,7 +17,7 @@ import {
 } from '../../src/main/sandbox'
 import type { SandboxLanguage } from '../../src/main/sandbox'
 import { codeRange, notebookCell, previewKind } from '../../src/shared/filePreview'
-import { findMarkdownLinks, findWikiLinks, lineOfSubpath, resolveMarkdownAddress, resolveWikiTarget } from '../../src/shared/links'
+import { findMarkdownLinks, findWikiLinks, lineOfSubpath, markdownPath, resolveMarkdownAddress, resolveWikiTarget } from '../../src/shared/links'
 
 const SOURCE = path.join(__dirname, '../../sandbox')
 const LANGUAGES: SandboxLanguage[] = ['en', 'zh-CN']
@@ -244,7 +244,7 @@ describe.each(LANGUAGES)('the samples in %s', (language) => {
     expect((await fs.readdir(path.join(root, folder))).length).toBeGreaterThan(0)
   })
 
-  it('link only to files and headings that exist', async () => {
+  it('link only to files, folders and headings that exist', async () => {
     const files = await filesIn(root)
     const broken: string[] = []
     for (const note of files.filter((file) => file.endsWith('.md'))) {
@@ -272,7 +272,11 @@ describe.each(LANGUAGES)('the samples in %s', (language) => {
         }
       }
       for (const link of findMarkdownLinks(text)) {
-        if (resolveMarkdownAddress(link.address, note, files) === null) broken.push(`${note}: (${link.address})`)
+        if (resolveMarkdownAddress(link.address, note, files) !== null) continue
+        const dir = markdownPath(link.address, note)
+        if (!dir || !(await fs.stat(path.join(root, dir)).catch(() => null))?.isDirectory()) {
+          broken.push(`${note}: (${link.address})`)
+        }
       }
     }
     expect(broken).toEqual([])

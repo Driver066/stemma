@@ -333,9 +333,8 @@ export function wikiTargetFor(path: string, files: readonly string[]): string {
   return shown(Array.isArray(namesOf(files).get(lower(name))) ? path : name)
 }
 
-/** The file a Markdown link in `from` points to, or null if it is not a file of the workspace. */
-export function resolveMarkdownAddress(address: string, from: string, files: readonly string[]): string | null {
-  if (address.startsWith('#')) return from
+/** A Markdown destination relative to the workspace, before checking whether it exists. */
+export function markdownPath(address: string, from: string): string | null {
   let decoded: string
   try {
     // Each part on its own, so that `%23` and `%2F` in a name stay in that name.
@@ -349,7 +348,13 @@ export function resolveMarkdownAddress(address: string, from: string, files: rea
   }
   if (decoded.includes('\u0000')) return null
   if (decoded === '') return null
-  const path = decoded.startsWith('/') ? normalize(decoded) : normalize(`${parentDir(from)}/${decoded}`)
+  return decoded.startsWith('/') ? normalize(decoded) : normalize(`${parentDir(from)}/${decoded}`)
+}
+
+/** The file a Markdown link in `from` points to, or null if it is not a file of the workspace. */
+export function resolveMarkdownAddress(address: string, from: string, files: readonly string[]): string | null {
+  if (address.startsWith('#')) return from
+  const path = markdownPath(address, from)
   if (path === null) return null
   const key = lower(path)
   const found = namesOf(files).get(baseName(key))

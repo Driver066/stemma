@@ -23,6 +23,7 @@ import type { Draw } from '../links/filePreviews'
 import { findWikiTarget, openMarkdownLink, openWikiLink } from '../links/openLink'
 import { fillStructures } from '../chemistry/structurePictures'
 import { renderNote } from '../print/renderNote'
+import { TABLE_LINK } from './linkClick'
 import { markRenderedBold } from './boldHan'
 import { getSettings } from '../settings'
 import { describeError } from '../errors'
@@ -65,7 +66,6 @@ const isMac = /Mac/.test(navigator.platform)
 
 // A rendered table is one replacement widget. Its links have distinct DOM
 // elements but the same document position. An active cell has its own editor.
-const TABLE_LINK = '.cm-table-preview [data-wiki-target], .cm-table-preview a[href]'
 type LinkOrigin = number | HTMLElement
 
 /** What the mouse can be over that has a preview. */

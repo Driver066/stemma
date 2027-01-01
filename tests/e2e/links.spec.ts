@@ -89,7 +89,8 @@ test('shows web links as links, also in a callout, and opens them in the browser
       `Plain [docs](${origin}/plain) and <${origin}/bare>.\n\n` +
         `[Search](${origin}/find?a=1&amp;b=\\*) and the note [www](www.example.md).\n\n` +
         `> [!example] Try it\n> 1. Links:\n>    - [In a callout](${origin}/callout)\n\n` +
-        `> A quote with [a link](${origin}/quote).\n\nLast line\n`
+        `> A quote with [a link](${origin}/quote).\n\n` +
+        `| Web |\n| --- |\n| [Table link](${origin}/table) |\n\nLast line\n`
     )
     await open('Index.md')
     const index = editor('Index.md')
@@ -114,6 +115,9 @@ test('shows web links as links, also in a callout, and opens them in the browser
     await index.locator('.cm-line').last().click()
     await links.filter({ hasText: 'Search' }).click()
     await expect(page.locator(`.browser-panel[data-url="${origin}/find?a=1&b=*"]`)).toHaveCount(1)
+    await page.locator('.dv-tab', { hasText: 'Index.md' }).click()
+    await index.locator('.cm-table-preview a').click()
+    await expect(page.locator(`.browser-panel[data-url="${origin}/table"]`)).toHaveCount(1)
   } finally {
     // The browser tabs are still open until afterEach. A speculative
     // connection with no request can otherwise keep close() waiting.
