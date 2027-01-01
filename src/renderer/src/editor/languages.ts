@@ -22,6 +22,8 @@ const KIND_BY_EXTENSION: Record<string, FileKind> = {
   md: 'markdown',
   markdown: 'markdown',
   tex: 'latex',
+  ltx: 'latex',
+  latex: 'latex',
   sty: 'latex',
   cls: 'latex',
   bib: 'latex',

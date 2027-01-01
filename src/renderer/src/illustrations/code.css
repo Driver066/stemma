@@ -1,6 +1,6 @@
 /* An optional navigation margin beside the scroller, never above source
    text. The units of the blueprint ruler follow the editor's mono font. */
-.editor-panel:is([data-kind='python'], [data-kind='cpp'], [data-kind='java'], [data-kind='text']) .editor-body {
+.editor-panel:is([data-kind='python'], [data-kind='cpp'], [data-kind='java'], [data-kind='text'], [data-kind='latex']) .editor-body {
   container-type: inline-size;
 }
 .code-context,
@@ -24,6 +24,18 @@
   padding: 0 10px 0 36px;
   border-bottom: var(--motif-edge) var(--motif-line);
   background: var(--art-symbol) 9px center/20px auto no-repeat;
+}
+.code-context .cm-heading-path {
+  position: static;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  backdrop-filter: none;
+}
+.code-context:has(.cm-heading-path:not([hidden])) :is(.code-filename, .code-scope) {
+  display: none;
 }
 .code-context .cm-heading-path-crumb:last-child {
   color: var(--accent);
@@ -325,4 +337,9 @@
   & .code-trail button[aria-current] {
     background: var(--active);
   }
+}
+
+/* User-selected LaTeX comment ink wins over the theme's section accent. */
+:root[data-theme-code='true'] .editor-panel[data-kind='latex'] .cm-editor[data-code-art] > .cm-scroller .code-section > .latex-comment:first-child {
+  color: var(--latex-comment);
 }

@@ -1,6 +1,6 @@
 ## Jump between the source and the PDF
 
-In Help > Check Environment…, check for latexmk or Tectonic. Without either, you can still try source colors and export a note to `.tex` below.
+In Help > Check Environment…, check for latexmk or Tectonic. Without either, you can still try source navigation and colors, or export a note to `.tex` below.
 
 > [!exercise] Build %%did run in example.tex%% %%file example.pdf%%
 > Open [[example.tex]] and press Cmd/Ctrl+Enter to build it. When example.pdf opens on the right, change a word in the source and save. Watch the PDF update without losing your place.
@@ -26,6 +26,14 @@ In Help > Check Environment…, check for latexmk or Tectonic. Without either, y
 > Under Settings > LaTeX, switch the engine to XeLaTeX (used when the file names none at its top). You may switch back afterwards: the exercise is remembered.
 > > [!tip]- Projects with several files
 > > Use `% !TeX root = main.tex` at the top to specify the main file. With pdfLaTeX, stick to letters from A to Z and digits in file names.
+
+## Optional · Jump to an equation and fold it
+
+No build needed. Open [[example.tex]] and click `h` on line 17. Which lines start and end this environment? With **Code editor accents** on, follow the guide in the left margin.
+
+Widen the editor. If navigation is hidden, use the button at the top right of the editor. Hover over **16** on the right to see its label, then click it to jump to `\begin{equation}`.
+
+Click the arrow beside line 16 to fold the equation, then expand it. Fold the section on line 13. Do both equations disappear? Expand the section again.
 
 ## Optional · Read the source colors
 

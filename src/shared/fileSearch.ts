@@ -68,7 +68,7 @@ const KIND_PATTERNS: Record<Exclude<SearchKind, 'all'>, RegExp> = {
   notes: /\.(md|markdown)$/i,
   pdf: /\.pdf$/i,
   images: /\.(png|jpe?g|gif|svg|webp|bmp|avif|ico|heic)$/i,
-  code: /\.(py|pyi|ipynb|c|h|cc|cpp|cxx|hh|hpp|hxx|tex|sty|cls|bib|js|ts|jsx|tsx|json|ya?ml|toml|sh|m|jl|r|rs|go|java|sql)$/i
+  code: /\.(py|pyi|ipynb|c|h|cc|cpp|cxx|hh|hpp|hxx|tex|ltx|latex|sty|cls|bib|js|ts|jsx|tsx|json|ya?ml|toml|sh|m|jl|r|rs|go|java|sql)$/i
 }
 
 /** Whether the file at `path` is of the kind searched for. */

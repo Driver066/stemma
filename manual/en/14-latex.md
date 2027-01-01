@@ -6,6 +6,12 @@ In a `.tex` file, section commands and environment names appear in bold. Inline 
 
 Preview and change the colors under Settings > Appearance > LaTeX syntax highlighting. The colors apply only to the source. The PDF stays the same.
 
+## Navigate and fold source
+
+Long lines wrap under a single line number. With **Code editor accents** on, place the cursor inside an environment such as `equation`. A guide in the margin marks its extent. Click the arrow beside a section command to fold or expand the whole section. For a multiline environment with a matching `\end{…}`, use the arrow beside `\begin{…}`.
+
+In a wide editor, [code navigation](19-settings.md#color-themes-note-colors-and-fonts) shows nearby line numbers on the right. Hover over one to see its label. Click to jump to the start of the section or environment, or to a bibliography entry in a `.bib` file. Navigation hides in a narrow split. After scrolling past a heading, click its name in the [heading path](02-editing.md#heading-path) at the top to jump back.
+
 ## Building .tex files
 
 Open a `.tex` file and press Cmd/Ctrl+Enter or the build button in its tab bar. The PDF opens in a split to the right; after that every save builds it again, and the PDF stays where it was.

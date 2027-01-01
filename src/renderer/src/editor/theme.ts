@@ -298,9 +298,9 @@ const highlightStyle = HighlightStyle.define([
   ...codeColors
 ])
 
-export function editorTheme(prose: boolean): Extension {
+export function editorTheme(prose: boolean, latex = false): Extension {
   // Earlier themes win, so the prose overrides come first.
-  return [prose ? [proseTheme, boldHan] : [], baseTheme, syntaxHighlighting(highlightStyle), pythonHighlight]
+  return [latex ? sourceTheme : prose ? [proseTheme, boldHan] : [], baseTheme, syntaxHighlighting(highlightStyle), pythonHighlight]
 }
 
 /** The look of a Markdown note in each editing mode. */

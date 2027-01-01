@@ -1,3 +1,5 @@
+import { isTexFile } from './latex'
+import { texStructure } from './texStructure'
 import { mathEnd } from './inlineMath'
 import { maskCode } from './links'
 import type { Heading } from './links'
@@ -15,43 +17,17 @@ export interface OutlineHeading extends Heading {
   markup: string
 }
 
-const TEX_LEVELS: Record<string, number> = {
-  part: 1,
-  chapter: 2,
-  section: 3,
-  subsection: 4,
-  subsubsection: 5,
-  paragraph: 6
-}
-
-/** The sectioning commands of a LaTeX file, outside comments, as headings. */
+/** The sectioning commands of a LaTeX file, outside comments and examples. */
 export function texHeadings(text: string): Heading[] {
   const headings: Heading[] = []
-  const lines = text.split('\n')
-  const used = new Set<number>()
-  lines.forEach((raw, index) => {
-    // What follows an unescaped % is a comment.
-    const line = raw.replace(/(^|[^\\])%.*$/, '$1')
-    const pattern = /\\(part|chapter|section|subsection|subsubsection|paragraph)\*?\s*(?:\[[^\]]*\]\s*)?\{/g
-    for (let match = pattern.exec(line); match; match = pattern.exec(line)) {
-      const start = match.index + match[0].length
-      let depth = 1
-      let end = start
-      while (end < line.length && depth > 0) {
-        if (line[end] === '\\') end++
-        else if (line[end] === '{') depth++
-        else if (line[end] === '}') depth--
-        end++
-      }
-      const title = line.slice(start, depth === 0 ? end - 1 : end).trim()
-      if (title !== '') {
-        headings.push({ level: TEX_LEVELS[match[1]], text: title, line: index + 1 })
-        used.add(TEX_LEVELS[match[1]])
-      }
-    }
-  })
+  let top = Infinity
+  for (const mark of texStructure(text)) {
+    if (mark.kind !== 'section') continue
+    const { level, text, line } = mark
+    headings.push({ level, text, line })
+    top = Math.min(top, level)
+  }
   // A document without parts and chapters starts its outline at its sections.
-  const top = Math.min(...used)
   return headings.map((heading) => ({ ...heading, level: heading.level - top + 1 }))
 }
 
@@ -95,7 +71,7 @@ export function outlineOf(path: string, text: string): OutlineHeading[] {
     const body = front ? '\n'.repeat(skipped) + text.slice(front[0].length) : text
     return noteHeadings(body).map((heading) => ({ ...heading, text: plainHeading(heading.text), markup: heading.text }))
   }
-  if (/\.tex$/i.test(path)) return texHeadings(text).map((heading) => ({ ...heading, markup: texTitleMarkup(heading.text) }))
+  if (isTexFile(path)) return texHeadings(text).map((heading) => ({ ...heading, markup: texTitleMarkup(heading.text) }))
   return []
 }
 

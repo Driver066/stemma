@@ -29,6 +29,37 @@ describe('the outline', () => {
     expect(outlineOf('a.py', '# comment')).toEqual([])
   })
 
+  it('skips inline TeX examples and respects escaped comments without losing later headings', () => {
+    const text = [
+      '\\verb|\\chapter{Example} %| \\section{A 50\\% share}',
+      '\\verb*%\\part{Hidden}% \\subsection{Details}',
+      '\\\\section{Not a command} \\\\% \\section{Comment}',
+      '\\verb|\\section{Unfinished example}',
+      '\\section{Next} % \\begin{verbatim}',
+      '\\section{Last}'
+    ].join('\n')
+    expect(texHeadings(text)).toEqual([
+      { level: 1, text: 'A 50\\% share', line: 1 },
+      { level: 2, text: 'Details', line: 2 },
+      { level: 1, text: 'Next', line: 5 },
+      { level: 1, text: 'Last', line: 6 }
+    ])
+  })
+
+  it.each(['verbatim', 'Verbatim*', 'lstlisting', 'minted', 'comment'])('ignores headings in %s blocks', (env) => {
+    const text = [
+      '\\section{Real}',
+      '\\begin{' + env + '}',
+      '\\chapter{Example}',
+      '\\end{' + env + '} \\subsection{After}',
+      '\\begin{' + env + '} \\section{Still typing}'
+    ].join('\n')
+    expect(outlineOf('a.tex', text)).toEqual([
+      { level: 1, text: 'Real', markup: 'Real', line: 1 },
+      { level: 2, text: 'After', markup: 'After', line: 4 }
+    ])
+  })
+
   it('shows the markup of LaTeX section titles as Markdown', () => {
     expect(outlineOf('a.tex', '\\section{The \\textbf{dual} of \\(V\\)}')).toEqual([
       { level: 1, text: 'The \\textbf{dual} of \\(V\\)', line: 1, markup: 'The **dual** of $V$' }
