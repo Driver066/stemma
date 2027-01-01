@@ -25,6 +25,16 @@ Click a link to follow it in Live Preview or Reading View. In other modes hold C
 
 To show a literal backtick or asterisk in prose, put a backslash before it. For example, type `` Ctrl+Shift+\` `` so the shortcut’s backtick won’t pair with the one before a command. Live Preview shows the backslash when the cursor is next to the symbol and hides it when you move away. Backslashes in inline code and code blocks stay visible.
 
+## Study tape and erasers
+
+Cover an answer to test yourself. For example, hide “borrow” in “May I borrow this book?” and say the whole sentence aloud.
+
+1. Click **Study Tape** at the right of a Markdown note’s tab bar. Drag across the answer and release. Keep dragging over other answers to add more strips. Line breaks split a strip. The tool skips code, math, links and tables. Press Esc or click the active tool again to return to editing.
+2. In Live Preview or Reading View, click a strip to reveal the answer and click again to cover it. Use the eye button to **Reveal All Tapes** or **Cover All Tapes**. Revealing answers affects only this tab and leaves the file unchanged. Reopening the note covers the answers again.
+3. Click **Study Tape** to show both erasers. With **Tape Eraser**, drag across several strips and release to remove them together, keeping the words and their formatting. **Formatting Eraser** removes whole runs of inline styling you touch, such as bold, italics, highlights, underlining and text colors. It keeps the tape. Press Esc during a stroke to cancel, or Cmd/Ctrl+Z after releasing to undo the whole stroke.
+
+The note stores the tape as `%%tape%%borrow%%/tape%%`. Edit the word between the markers in source mode. Answers remain accessible when copying or exporting. Never rely on tape to conceal sensitive information.
+
 ## Title and properties
 
 - Show the title above a note under Settings > Editor displays the file name above the text. In editing mode, click into the file name, change it and press Enter to rename the file.

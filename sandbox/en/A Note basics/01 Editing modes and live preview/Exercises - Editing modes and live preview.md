@@ -18,6 +18,24 @@ Newton stated three laws of motion.
 > [!exercise] Back to live preview from the Markdown menu %%did lang:mode:live%%
 > Choose Markdown > Editing Mode > Live Preview from the menu bar. When the lock disappears, click inside “Newton” to edit it again.
 
+## Optional · Quiz yourself with tape
+
+> [!exercise] Cover two answers %%event tape:add%% %%optional%%
+> In Live Preview click Study Tape at the right of the tab bar. Drag over “borrow”, release, then drag over “lend”. Press Esc to finish.
+
+May I borrow the book? Can you lend it to me?
+
+> [!exercise] Check one answer and cover them all %%event tape:flip%% %%event tape:show%% %%event tape:hide%% %%optional%%
+> Say the first word and click its strip to check it. Click the eye on the tab bar to reveal both answers, then click again to cover them.
+
+> [!exercise] Erase two strips in one stroke %%event tape:erase%% %%optional%%
+> Click Study Tape and select Tape Eraser beside it. Drag across both answers before releasing. Are both words still there? Try Cmd/Ctrl+Z.
+
+> [!exercise] Erase just the formatting %%event tape:format%% %%has borrow and lend%% %%optional%%
+> Select Formatting Eraser beside Study Tape. Drag across the bold and highlighted words below. Check that both words remain and press Esc to finish.
+
+Compare **borrow** and ==lend==.
+
 ## Optional · Format a sentence
 
 Select some text and try the format bar on the right or the Markdown menu in the status bar.

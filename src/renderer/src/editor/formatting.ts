@@ -844,7 +844,7 @@ function lineEndMarks(text: string): number {
 }
 
 /** List, quote and heading marks at the start of a line, nested in any order, which stay outside a span. */
-const LINE_MARKS = /^(?:[ \t]*(?:>[ \t]?|(?:[-*+]|\d+[.)])[ \t]+))*[ \t]*(?:\[![^\]]+\][+-]?[ \t]*|\[\^[^\]]+\]:[ \t]*)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:#{1,6}[ \t]+)?/
+export const LINE_MARKS = /^(?:[ \t]*(?:>[ \t]?|(?:[-*+]|\d+[.)])[ \t]+))*[ \t]*(?:\[![^\]]+\][+-]?[ \t]*|\[\^[^\]]+\]:[ \t]*)?(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:#{1,6}[ \t]+)?/
 
 /** Blocks that centering takes in whole. */
 const WHOLE_BLOCKS = new Set(['FencedCode', 'CodeBlock', 'BlockMath', 'HTMLBlock', 'Table', 'PercentCommentBlock'])

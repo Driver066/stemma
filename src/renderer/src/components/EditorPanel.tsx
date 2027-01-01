@@ -1,3 +1,4 @@
+import { studyTape } from '../editor/studyTape'
 import { breakpointGutter, toggleBreakpoint } from '../editor/breakpointGutter'
 import { debuggable } from '../run/breakpoints'
 import { noteEndpiece } from '../illustrations/illustrationMotion'
@@ -188,6 +189,7 @@ function kindExtensions(
   return [
     // Cells install this synchronously, even while their language is loading.
     reading && !inCell ? readingMode : [],
+    kind === 'markdown' && !inPreview ? studyTape(style) : [],
     // First, so that its keys come before the ones for Markdown lists and quotes.
     reading ? [] : (kind === 'markdown' || kind === 'python') && settings.mathSnippets
       ? mathSnippets(() => getActiveSnippets().compiled, () => getSettings(), kind === 'python' ? kind : undefined)

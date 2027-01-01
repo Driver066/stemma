@@ -1,3 +1,4 @@
+import { TapeTools } from './TapeTools'
 import { BuildProfiles } from '../run/BuildProfiles'
 import { ArrowRightToLine, BookOpen, Check, CodeXml, ListChecks, LockKeyhole, Play, Square } from 'lucide-react'
 import type { IDockviewHeaderActionsProps } from 'dockview-react'
@@ -180,6 +181,7 @@ export function ModeButton({ activePanel }: IDockviewHeaderActionsProps) {
     style === 'live-marks' || style === 'source-highlight' ? <circle cx="20" cy="4" r="2.6" fill="var(--accent)" stroke="none" /> : null
   return (
     <div className="tab-bar-actions">
+      {note && <TapeTools tabId={tabId} preview={preview} reading={isReadingMode(mode)} />}
       <button
         type="button"
         className="icon-button mode-button"
