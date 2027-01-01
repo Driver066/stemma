@@ -62,7 +62,7 @@ function category(id: string, tools: BarItem[]): Label {
   if (id.startsWith('md.callout.')) return groups.callouts
   if (/^md\.(color|background)\./.test(id)) return groups.colors
   if (/^md\.(paragraph|h[1-6]|bullet|ordered|task|quote|center)$/.test(id)) return groups.paragraphs
-  if (/^md\.(comment|footnote|inlineFootnote|blockId|wikilink|embed)$/.test(id)) return groups.notes
+  if (/^md\.(comment|footnote|inlineFootnote|blockId|anchor|wikilink|embed)$/.test(id)) return groups.notes
   if (/^md\.(link|table|codeblock|hr|drawing|break)/.test(id)) return groups.insert
   if (/^tex\.template\./.test(id)) return groups.templates
   if (/^tex\.(item|newline|newpage|includegraphics)$/.test(id)) return groups.insert

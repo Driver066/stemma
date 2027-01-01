@@ -850,3 +850,21 @@ test('arrows cross the empty quote line between two callout tables in both direc
   await expect(second.locator('th').first().locator('.cm-content')).toBeFocused()
   expect(await readFile('note.md')).toBe(note)
 })
+
+test('previews and follows a custom anchor in the same note from a rendered table', async () => {
+  const source = '| Practice |\n| --- |\n| [Try H8](#trial) |\n\n<a id="trial"></a>\n\nTry the refactor.\n\n## End\nlast line\n'
+  await openNote(source)
+  const link = table().getByText('Try H8')
+  await link.hover()
+  await page.keyboard.down(mod)
+  const preview = page.locator('.link-preview')
+  await expect(preview).toContainText('Try the refactor.')
+  await expect(preview).not.toContainText('last line')
+  await page.keyboard.up(mod)
+  await page.keyboard.press('Escape')
+  await expect(preview).toHaveCount(0)
+  await link.click()
+  await expect(page.locator('.status-bar')).toContainText('Ln 7, Col 1')
+  await expect(table()).toBeVisible()
+  expect(await readFile('note.md')).toBe(source)
+})

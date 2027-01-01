@@ -6,9 +6,10 @@ import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { findFootnotes } from '../../../shared/footnotes'
 import type { FootnoteReference, Footnotes } from '../../../shared/footnotes'
-import { inlineHtmlStyle, isLineBreakTag, readInlineTag } from '../../../shared/inlineHtml'
+import { inlineHtmlStyle, isLineBreakTag, readAnchor, readInlineTag } from '../../../shared/inlineHtml'
 import type { InlineHtmlTag } from '../../../shared/inlineHtml'
 import { blockIdTag, commentTag, footnoteTag, hashTagTag, highlightTag } from './obsidianSyntax'
+import { anchorLabel } from './blockLabels'
 import { shownRange } from './previewEditor'
 import { selectionTouches } from './reading'
 import { rememberJump } from '../navigation/navigate'
@@ -261,6 +262,12 @@ function build(view: EditorView, { hideMarks }: MarkupOptions): DecorationSet {
       if (index === -1) continue
       const start = open[index]
       open.splice(index)
+      if (start.name === 'a') {
+        const text = state.sliceDoc(start.from, tag.to)
+        const id = readAnchor(text)
+        if (id && !touched(start.from, tag.to)) decorations.push(anchorLabel(id).range(start.from, tag.to))
+        continue
+      }
       const style = inlineHtmlStyle(start.name, start.attributes)
       if (style === null || touched(start.from, tag.to)) continue
       // A view plugin may not replace a line break, which a tag may hold, as in `<span` and `style=…>` on two lines.

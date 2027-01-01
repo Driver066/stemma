@@ -502,6 +502,13 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     const name = language === 'en' ? 'A note made here.md' : '练习新建的笔记.md'
     const laws = language === 'en' ? "Newton's laws.md" : '牛顿运动定律.md'
     const momentum = language === 'en' ? 'Momentum.md' : '动量.md'
+    const insert = indexOf('Insert an anchor', '插入锚点')
+    expect(check(insert, {})).toBe(false)
+    expect(check(insert, {}, '<a id="cart"></a>\nBody\n\n')).toBe(true)
+    const anchor = indexOf('Link to a custom anchor', '链接到自定义锚点')
+    const target = momentum.slice(0, -3)
+    expect(check(anchor, {}, `[[${target}]]\n\n`)).toBe(false)
+    expect(check(anchor, {}, `[[${target}#impulse]]\n\n`)).toBe(true)
     const create = indexOf('Make a note by clicking', '点链接新建笔记')
     expect(check(create, { files: [name] })).toBe(true)
     const opened = [laws, momentum]

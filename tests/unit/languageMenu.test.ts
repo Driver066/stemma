@@ -31,6 +31,11 @@ describe('menus inside notes and notebooks', () => {
   const menus = (change: Partial<MenuContext>) => languageMenus(input({ context: { language: 'notebook', mode: 'live', ...change } }))
   const commands = (menu: MenuSpec[]) => items(menu).map((item) => item.command)
 
+  it('offers anchor insertion next to block IDs in the Markdown menu', () => {
+    const entries = commands(menus({ language: 'markdown' })[0].items)
+    expect(entries[entries.indexOf('lang:insert:md.blockId') + 1]).toBe('lang:insert:md.anchor')
+  })
+
   it('keeps file-only commands off the menus of blocks and cells of every supported language', () => {
     for (const language of ['python', 'java', 'c', 'cpp'] as const) {
       const note = menus({ language: 'markdown', code: { ...code, language } })

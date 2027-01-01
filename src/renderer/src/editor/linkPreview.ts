@@ -316,7 +316,7 @@ async function previewOf(view: EditorView, element: HTMLElement): Promise<Previe
     }
     case 'Link':
     case 'Image': {
-      const [link] = findMarkdownLinks(text)
+      const [link] = findMarkdownLinks(text, node.name === 'Link')
       return link ? markdownPreview(from, link.address) : null
     }
     case 'FootnoteRef':

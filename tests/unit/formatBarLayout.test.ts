@@ -59,7 +59,7 @@ describe('the layouts of the format bar', () => {
     const legacy = ['md.strike', 'md.center', '|', 'md.task', 'md.table', 'group.codeBlock', 'math.frac', 'group.calculus']
     expect(barItems('markdown', legacy).map(itemId)).toEqual(legacy)
     expect(barChoices('markdown').map(({ id }) => id)).toEqual(expect.arrayContaining([
-      'md.inlineFootnote', 'md.footnote', 'md.blockId', 'md.drawing', 'md.background.blue', 'md.callout.lemma'
+      'md.inlineFootnote', 'md.footnote', 'md.blockId', 'md.anchor', 'md.drawing', 'md.background.blue', 'md.callout.lemma'
     ]))
     expect(barChoices('latex').map(({ id }) => id)).toEqual(expect.arrayContaining([
       'tex.smallcaps', 'tex.item', 'tex.newline', 'tex.newpage'

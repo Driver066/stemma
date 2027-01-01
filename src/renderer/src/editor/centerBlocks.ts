@@ -1,5 +1,6 @@
 import { syntaxTree } from '@codemirror/language'
 import type { EditorState } from '@codemirror/state'
+import { readAnchor } from '../../../shared/inlineHtml'
 import { pairCenterTags, readCenterTag } from '../../../shared/centered'
 import type { CenterTag } from '../../../shared/centered'
 
@@ -22,10 +23,16 @@ export function centerPairs(state: EditorState): [CenterTagAt, CenterTagAt][] {
 
 /** Collect the markers for live preview in one walk, skipping code and other leaf blocks. */
 export function blockMarkers(state: EditorState) {
+  const anchors: { from: number; to: number; id: string }[] = []
   const pageBreaks: { from: number; to: number }[] = []
   const found: CenterTagAt[] = []
   syntaxTree(state).iterate({
     enter(node) {
+      if (node.name === 'CustomAnchor') {
+        const id = readAnchor(state.sliceDoc(node.from, node.to))
+        if (id) anchors.push({ from: node.from, to: node.to, id })
+        return false
+      }
       if (node.name === 'PageBreak') pageBreaks.push({ from: node.from, to: node.to })
       if (node.name === 'CenterTag') {
         const tag = readCenterTag(state.sliceDoc(node.from, node.to))
@@ -36,5 +43,5 @@ export function blockMarkers(state: EditorState) {
       return CONTAINERS.has(node.name)
     }
   })
-  return { centers: pairCenterTags(found), pageBreaks }
+  return { centers: pairCenterTags(found), pageBreaks, anchors }
 }

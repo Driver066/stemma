@@ -315,7 +315,7 @@ function build(view: EditorView, { hideMarks, images }: LinkOptions): Decoration
             return false
           }
           const inNotebook = /\.ipynb$/i.test(from) && ref.name === 'Link'
-          const [link] = findMarkdownLinks(text, inNotebook)
+          const [link] = findMarkdownLinks(text, ref.name === 'Link')
           const resolved = link ? resolveMarkdownAddress(link.address, from, files) : null
           if (resolved === null) {
             // Let the notebook resolve anchors or explain that a destination is missing.
@@ -361,7 +361,7 @@ export function followLinkAt(view: EditorView, from: number, to: number, newTab 
     void openWikiLink(wiki.target, wiki.heading, notePathNow, newTab)
     return true
   }
-  const [markdown] = findMarkdownLinks(text, /\.ipynb$/i.test(notePathNow))
+  const [markdown] = findMarkdownLinks(text, !text.startsWith('!'))
   if (markdown) {
     void openMarkdownLink(markdown.address, notePathNow, newTab)
     return true

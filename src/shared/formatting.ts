@@ -53,6 +53,7 @@ export type FormatAction =
   | { kind: 'color'; color: string | null; background?: boolean }
   | { kind: 'clear' }
   | { kind: 'blockId' }
+  | { kind: 'anchor' }
   /** Centers the paragraphs of the selection (`shared/centered.ts`), or makes them plain again. */
   | { kind: 'center' }
   /** Starts a new drawing (an Excalidraw board), embedded where the cursor is and opened beside to draw in. */
@@ -148,6 +149,7 @@ add('md.clear', 'Clear Formatting', '清除格式', { kind: 'clear' })
 add('md.break', 'Line Break', '换行', { kind: 'insert', template: '<br>$0', selected: '${VISUAL}<br>$0' }, '<br>')
 add('md.inlineFootnote', 'Inline Footnote', '行内脚注', { kind: 'insert', template: '^[$1]$0', selected: '^[${VISUAL}]$0' }, '^[text]')
 add('md.blockId', 'Block ID', '块 ID', { kind: 'blockId' }, '^id')
+add('md.anchor', 'Insert Anchor', '插入锚点', { kind: 'anchor' }, '<a id="anchor"></a>')
 add('md.strike', 'Strikethrough', '删除线', { kind: 'wrap', before: '~~', after: '~~' }, '~~text~~')
 add('md.highlight', 'Highlight', '高亮', { kind: 'wrap', before: '==', after: '==' }, '==text==')
 add('md.code', 'Inline Code', '行内代码', { kind: 'wrap', before: '`', after: '`' }, '`code`')
@@ -596,7 +598,7 @@ export const LAB_ENTRIES = labKinds.flatMap(kind => {
 const NOTE_INSERTS = [
   'md.table', 'md.codeblock', 'md.codeblock.python', 'md.codeblock.cpp', 'md.codeblock.java', null,
   ...LAB_ENTRIES, null,
-  'md.hr', 'md.break', 'md.footnote', 'md.inlineFootnote', 'md.blockId', null, 'md.drawing'
+  'md.hr', 'md.break', 'md.footnote', 'md.inlineFootnote', 'md.blockId', 'md.anchor', null, 'md.drawing'
 ]
 
 // Keep the former single buttons and menus available to saved layouts.
@@ -611,6 +613,7 @@ export const MARKDOWN_TOOLS: BarItem[] = [
   { kind: 'button', entry: 'md.break', icon: icon('break') },
   { kind: 'button', entry: 'md.drawing', icon: icon('drawing') },
   { kind: 'button', entry: 'md.blockId', icon: { text: '^id', style: 'mono' } },
+  { kind: 'button', entry: 'md.anchor', icon: { text: '#id', style: 'mono' } },
   { kind: 'button', entry: 'md.footnote', icon: { text: '[¹]' } },
   { kind: 'button', entry: 'md.inlineFootnote', icon: { text: '^[]', style: 'mono' } },
   { kind: 'choose', id: 'group.more', label: { en: 'More Formatting', zh: '更多格式' }, icon: icon('more'), entries: MORE_STYLES },

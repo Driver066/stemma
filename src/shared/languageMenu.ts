@@ -430,7 +430,7 @@ function markdownEditingItems({ t, locale, settings, platform, context }: MenuIn
         { kind: 'submenu', label: t('editorMenu.textColor'), items: inserts([...TEXT_COLOR_ENTRIES, null, 'md.color.none'], locale) },
         { kind: 'submenu', label: t('editorMenu.background'), items: inserts([...BACKGROUND_ENTRIES, null, 'md.background.none'], locale) },
         { kind: 'submenu', label: t('editorMenu.moreStyles'), items: inserts(MORE_STYLES.filter((id) => id !== 'md.strike'), locale) },
-        ...withKeys(inserts(['md.center', null, 'md.link', 'md.wikilink', 'md.embed', 'md.footnote', 'md.inlineFootnote', 'md.break', 'md.blockId'], locale), platform)
+        ...withKeys(inserts(['md.center', null, 'md.link', 'md.wikilink', 'md.embed', 'md.footnote', 'md.inlineFootnote', 'md.break', 'md.blockId', 'md.anchor'], locale), platform)
       ]
     },
     {

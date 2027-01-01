@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  anchorsOf,
   attachmentFolder,
   attachmentName,
   blocksOf,
@@ -67,6 +68,8 @@ describe('finding links', () => {
   it('finds Markdown links to files, not to the web or the same note', () => {
     const text = '[a](Physics/Newton.md) [b](https://x.org) [c](#top) ![d](<attachments/my graph.png>) [e](mailto:x@y)'
     expect(findMarkdownLinks(text).map((link) => link.address)).toEqual(['Physics/Newton.md', 'attachments/my graph.png'])
+    expect(findMarkdownLinks(text, true).map((link) => link.address)).toContain('#top')
+    expect(resolveMarkdownAddress('#top', 'Index.md', [])).toBe('Index.md')
     const [, picture] = findMarkdownLinks(text)
     expect(text.slice(picture.from, picture.to)).toBe('attachments/my graph.png')
   })
@@ -186,6 +189,31 @@ describe('places inside a note', () => {
     expect(blocksOf(text)).toEqual([{ id: 'Demo', line: 15 }, { id: 'table-1', line: 16 }])
     expect(lineOfSubpath(text, '^demo')).toBe(15)
     expect(lineOfSubpath(text, '^TABLE-1')).toBe(16)
+  })
+
+  it('finds empty id and name anchors in prose, skipping examples, comments and unsafe tags', () => {
+    const anchor = '<a id="instructor-trial"></a>'
+    const text = [
+      '---', 'title: ' + anchor, '---', '~~~', anchor, '~~~', '',
+      '    ' + anchor, '', '`' + anchor + '`', '$' + anchor + '$', '%%' + anchor + '%%',
+      '<!--', anchor, '-->', '\\' + anchor, '<a id="x" onclick="alert(1)"></a>',
+      '<a href="#x"></a>', '<a id="x">text</a>', anchor, '', 'Try H8.',
+      "Then <A NAME = '步骤_2'> </A> continue.", '<a id="end"></a>'
+    ].join('\r\n')
+    expect(anchorsOf(text)).toEqual([
+      { id: 'instructor-trial', marker: 20, line: 22 },
+      { id: '步骤_2', marker: 23, line: 23 },
+      { id: 'end', marker: 24, line: 24 }
+    ])
+    expect(lineOfSubpath(text, '#instructor-trial')).toBe(22)
+    expect(lineOfSubpath(text, '步骤_2')).toBe(23)
+  })
+
+  it('uses the first exact anchor and skips adjacent markers', () => {
+    const note = '# Start\n<a id="start"></a>\n<a name="other"></a>\nBody\n<a id="start"></a>\nMore'
+    expect(lineOfSubpath(note, 'start')).toBe(4)
+    expect(lineOfSubpath(note, 'other')).toBe(4)
+    expect(lineOfSubpath(note, 'Start')).toBe(1)
   })
 
   it('finds a heading or a block by its id', () => {

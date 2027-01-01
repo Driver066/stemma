@@ -222,7 +222,7 @@ function paragraphs(menu: Menu, view: EditorView): void {
 
 function inserts(menu: Menu, view: EditorView, inNotebook = false): void {
   const apply = (id: string): (() => void) => edit(view, (state) => applyFormatById(state, id, 'markdown'))
-  for (const id of ['md.link', 'md.wikilink', 'md.embed', 'md.footnote', 'md.inlineFootnote', 'md.break', 'md.blockId']) menu.item(entryLabel(id), apply(id))
+  for (const id of ['md.link', 'md.wikilink', 'md.embed', 'md.footnote', 'md.inlineFootnote', 'md.break', 'md.blockId', 'md.anchor']) menu.item(entryLabel(id), apply(id))
   if (!inNotebook) menu.item(entryLabel('md.drawing'), apply('md.drawing'))
   menu.separator()
   for (const id of ['md.table', 'md.hr', 'md.codeblock', 'md.blockMath']) menu.item(entryLabel(id), apply(id))

@@ -1,5 +1,6 @@
 import { Tag, tags } from '@lezer/highlight'
 import type { BlockContext, InlineContext, LeafBlock, LeafBlockParser, Line, MarkdownConfig } from '@lezer/markdown'
+import { readAnchor } from '../../../shared/inlineHtml'
 import { readCenterTag } from '../../../shared/centered'
 import { isPageBreak } from '../../../shared/pdfExport'
 
@@ -18,6 +19,7 @@ import { isPageBreak } from '../../../shared/pdfExport'
  *   reference and disappears.
  * - Tags such as `#topic/sub` (`HashTag`).
  * - Block ids, as in `text ^abc123` at the end of a line (`BlockId`).
+ * - Empty HTML anchors on their own lines (`CustomAnchor`).
  * - Explicit PDF page breaks, such as `\newpage` on its own line (`PageBreak`).
  * - The tags of a centered block, such as `<div align="center">` and
  *   `</div>` on lines of their own (`CenterTag`, see `shared/centered.ts`).
@@ -107,10 +109,11 @@ function parseCommentBlock(cx: BlockContext, line: Line): boolean {
 
 // ------------------------------------------- Center tags and page breaks
 
-function blockMarker(line: Line): 'CenterTag' | 'PageBreak' | null {
+function blockMarker(line: Line): 'CenterTag' | 'PageBreak' | 'CustomAnchor' | null {
   if (line.indent - line.baseIndent >= 4 || (line.next !== LESS_THAN && line.next !== BACKSLASH)) return null
   const text = line.text.slice(line.pos)
   if (isPageBreak(text)) return 'PageBreak'
+  if (readAnchor(text)) return 'CustomAnchor'
   return readCenterTag(text) ? 'CenterTag' : null
 }
 
@@ -231,6 +234,7 @@ export const obsidianSyntax: MarkdownConfig = {
     { name: 'HashTag', style: hashTagTag },
     { name: 'BlockId', style: blockIdTag },
     { name: 'PageBreak', block: true },
+    { name: 'CustomAnchor', block: true, style: tags.labelName },
     { name: 'CenterTag', block: true, style: centerTagTag }
   ],
   parseInline: [

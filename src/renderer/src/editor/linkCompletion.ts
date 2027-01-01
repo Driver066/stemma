@@ -5,7 +5,7 @@ import { EditorState, Prec } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { keymap, type EditorView } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
-import { blocksOf, headingsOf, isNote, resolveWikiTarget, suggestLinkTargets, wikiTargetFor } from '../../../shared/links'
+import { anchorsOf, blocksOf, headingsOf, isNote, resolveWikiTarget, suggestLinkTargets, wikiTargetFor } from '../../../shared/links'
 import { baseName, parentDir } from '../../../shared/paths'
 import { parseNotebook } from '../../../shared/notebook'
 import { fileExists, workspaceFiles } from '../links/fileIndex'
@@ -15,7 +15,7 @@ import { notePath, wholeNote } from './notePath'
 
 /**
  * Completion inside `[[` and `![[`: the notes and files of the workspace,
- * then headings after `#` or block ids after `#^`. Choosing one
+ * then headings and anchors after `#` or block ids after `#^`. Choosing one
  * writes the shortest name that leads to it and closes the link.
  */
 
@@ -113,7 +113,7 @@ async function subpathOptions(target: string, query: string, state: EditorState)
     }
     return options
   }
-  return sources.flatMap((source) => headingsOf(source))
+  const options: Completion[] = sources.flatMap((source) => headingsOf(source))
     .filter((heading) => heading.text.toLowerCase().includes(wanted))
     .map((heading) => ({
       label: heading.text,
@@ -122,6 +122,18 @@ async function subpathOptions(target: string, query: string, state: EditorState)
       apply: (view: EditorView, completion: Completion, start: number, end: number) =>
         insertTarget(view, completion, start, end, heading.text, /^[^\]|\n]*/)
     }))
+  const seen = new Set(options.map((option) => option.label))
+  for (const { id, line } of sources.flatMap(anchorsOf)) {
+    if (!id.toLowerCase().includes(wanted) || seen.has(id)) continue
+    seen.add(id)
+    options.push({
+      label: id,
+      detail: 'L' + line,
+      type: 'reference',
+      apply: (view, completion, start, end) => insertTarget(view, completion, start, end, id, /^[^\]|\n]*/)
+    })
+  }
+  return options
 }
 
 function linkQuery(state: EditorState, pos: number): string | null {

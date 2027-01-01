@@ -132,6 +132,16 @@ describe('formatting ordinary note text', () => {
     expect(show(format(editor('|'), 'md.callout.$1'))).toBe('> [!$1] |\n> ')
   })
 
+  it('places an editable anchor before a paragraph without replacing its text', () => {
+    const state = format(editor('Intro\n\nA paragraph\nwith [more] text'), 'md.anchor')
+    expect(show(state)).toBe('Intro\n\n<a id="[anchor]"></a>\nA paragraph\nwith more text')
+    expect(show(tab(state))).toBe('Intro\n\n<a id="anchor"></a>\n|A paragraph\nwith more text')
+    expect(show(format(editor('|'), 'md.anchor'))).toBe('<a id="[anchor]"></a>\n')
+    expect(show(format(editor('<a name="anchor"></a>\n\n|\nBody'), 'md.anchor'))).toBe('<a name="anchor"></a>\n\n<a id="[anchor-2]"></a>\nBody')
+    expect(show(format(editor('<a name="h|ere"></a>'), 'md.anchor'))).toBe('<a name="[here]"></a>')
+    expect(show(format(editor('~~~\nexa|mple\n~~~'), 'md.anchor'))).toBe('<a id="[anchor]"></a>\n~~~\nexample\n~~~')
+  })
+
   it('removes nested styles while preserving examples in code and math', () => {
     expect(show(format(editor('a `[code]`'), 'md.clear'))).toBe('a [code]')
     expect(show(format(editor('<u>**<sub>[word]</sub>**</u>'), 'md.clear'))).toBe('[word]')
