@@ -1,5 +1,4 @@
 import { pictureMenu } from './pictures'
-import { recordEvent } from '../exercises/facts'
 import { syntaxTree } from '@codemirror/language'
 import { StateEffect } from '@codemirror/state'
 import type { EditorState, Extension, Range } from '@codemirror/state'
@@ -20,12 +19,12 @@ import {
   webImageAddress
 } from '../../../shared/links'
 import { fileListChanges, fileVersion, workspaceFiles } from '../links/fileIndex'
-import { openMarkdownLink, openWikiLink } from '../links/openLink'
+import { openMarkdownLink, openWebLink, openWikiLink } from '../links/openLink'
 import { StructureEmbedWidget } from './structurePreview'
 import { DrawingEmbedWidget } from './drawingPreview'
 import { noteCell, notePath, resolveAttachment } from './notePath'
 import { selectionTouches } from './reading'
-import { linkClick } from './linkClick'
+import { mouseLinkClick } from './linkClick'
 import { addResizeHandle, onResizeHandle } from './imageResize'
 
 /**
@@ -370,8 +369,6 @@ export function followLinkAt(view: EditorView, from: number, to: number, newTab 
   return false
 }
 
-const isMac = /Mac/.test(navigator.platform)
-
 function clickHandler(hideMarks: boolean): Extension {
   return EditorView.domEventHandlers({
     mousedown(event, view) {
@@ -380,18 +377,11 @@ function clickHandler(hideMarks: boolean): Extension {
       )
       if (!element) return false
       const rendered = hideMarks && element.closest('.cm-link-rendered') !== null
-      const withKey = isMac ? event.metaKey : event.ctrlKey
-      const where = linkClick(
-        { button: event.button, shiftKey: event.shiftKey, altKey: event.altKey, withKey },
-        hideMarks,
-        rendered
-      )
+      const where = mouseLinkClick(event, hideMarks, rendered)
       if (where === null) return false
       const web = element.closest<HTMLElement>('.cm-weblink')?.dataset.url
       if (web) {
-        // The app's window sends it to a tab of the browser, or to the system's browser.
-        window.open(web)
-        recordEvent('link:web')
+        openWebLink(web)
         event.preventDefault()
         return true
       }

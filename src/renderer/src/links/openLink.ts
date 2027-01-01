@@ -1,13 +1,13 @@
 import { codeRange, notebookCell, pdfPage, previewKind } from '../../../shared/filePreview'
-import { lineOfSubpath, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
+import { lineOfSubpath, markdownPath, resolveMarkdownAddress, resolveWikiTarget } from '../../../shared/links'
 import { parseNotebook } from '../../../shared/notebook'
 import { baseName, parentDir } from '../../../shared/paths'
 import { MARKDOWN_DRAFT_PATH } from '../../../shared/drafts'
 import { documentText, editDocument } from '../editor/registry'
 import type { RevealTarget } from '../editor/registry'
-import { recordLink } from '../exercises/facts'
+import { recordEvent, recordLink } from '../exercises/facts'
 import { describeError } from '../errors'
-import { diskChanges, notices } from '../fileOps'
+import { diskChanges, notices, revealInTree } from '../fileOps'
 import { navigate, navigationOrigin } from '../navigation/navigate'
 import type { OpenIn, Origin } from '../navigation/navigate'
 import { t } from '../i18n'
@@ -153,17 +153,31 @@ export async function openWikiLink(target: string, subpath: string | null, from:
   recordLink(where === 'tab' ? 'link:tab' : 'link:here', path)
 }
 
-/** Follows a Markdown link to a file of the workspace. False if it does not lead to one. */
+export function openWebLink(address: string): void {
+  // The app's window sends it to a tab of the browser, or to the system's browser.
+  window.open(address)
+  recordEvent('link:web')
+}
+
+/** Opens a workspace file or reveals a folder in the file tree. */
 export async function openMarkdownLink(address: string, from: string, newTab = false): Promise<boolean> {
   const origin = navigationOrigin()
-  const notebook = /\.ipynb$/i.test(from)
-  let path = notebook && address.startsWith('#') ? from : resolveMarkdownAddress(address, from, workspaceFiles())
+  let path = address.startsWith('#') ? from : resolveMarkdownAddress(address, from, workspaceFiles())
   if (path === null) {
+    // The file index omits directories, including empty ones. Check just the parent.
+    const wanted = markdownPath(address, from)
+    if (wanted) {
+      const entries = await window.stemma.fs.list(parentDir(wanted)).catch(() => [])
+      if (entries.some((entry) => entry.kind === 'dir' && entry.path === wanted)) {
+        revealInTree(wanted, 'dir')
+        return true
+      }
+    }
     await refreshFiles()
     path = resolveMarkdownAddress(address, from, workspaceFiles())
   }
   if (path === null) {
-    if (notebook) notices.publish(t('links.targetMissing', { target: decodeURIComponentSafe(address) }))
+    notices.publish(t('links.targetMissing', { target: decodeURIComponentSafe(address) }))
     return false
   }
   const hash = address.indexOf('#')
