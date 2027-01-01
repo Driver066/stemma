@@ -35,6 +35,26 @@ Cover an answer to test yourself. For example, hide “borrow” in “May I bor
 
 The note stores the tape as `%%tape%%borrow%%/tape%%`. Edit the word between the markers in source mode. Answers remain accessible when copying or exporting. Never rely on tape to conceal sensitive information.
 
+Tape follows the palette and light or dark appearance. Stemma keeps its yellow tape. Other palettes use their accent color. Changing the theme leaves the note and tape positions intact.
+
+## Make cards from notes
+
+Select text in a Markdown note and click the stacked cards in the tab bar to add it to the front. You can also right-click and choose Add selection to card back. Try sending “take temporarily” to the back first and “borrow” to the front next. Both selections go into one draft and the note stays unchanged.
+
+- Open View > Study cards. On the Create tab, Add selection works for either side. Each addition starts a new paragraph. Swap front and back reverses the order.
+- Both sides accept Markdown, including headings, lists, inline and display math. Check Preview, choose the deck and click Create card to save. Choose One side for a passage you want to rate directly.
+- With Fill blanks, edit the sentence first. Select a word in the sentence field and click Make blank. Repeat to add more blanks. Answers are checked individually and the card gets one rating. Give each blank its own alternatives, separated by semicolons. The cross restores a blank to plain text. The back can hold an explanation or stay empty.
+- Recall meaning uses a word on the front and its definition on the back. Enter alternative meanings and spellings separately. Checking ignores case and surrounding spaces. Judge unlisted synonyms yourself.
+
+## Decks and reviews
+
+Choose a deck from the list at the top. Use the plus button to add a deck and the settings button to rename it, adjust the daily limit or delete an empty deck. Each deck starts with a limit of 10 new cards per day. Set it to 0 for reviews only. In Library, search either side, edit a card, move it to another deck or delete it. Cards and progress stay in Stemma’s local profile under the workspace path. Copying the note or changing that path does not transfer them. Save the draft before leaving the workspace.
+
+1. Daily review offers due cards before new ones. Recall the answer, then choose Show answer or Check answers. Rate your recall with Again, Hard, Good or Easy. Each shows the expected interval. FSRS schedules the next review from your rating. A card due in a few minutes appears again when its time comes.
+2. Free practice shuffles the current deck and leaves review dates unchanged. Incorrect answers and Again or Hard ratings add a card to Difficult cards. A successful recall rated Good or Easy removes it.
+3. Spelling shows the back and asks for the word on the front. In Dictation, play the word and type it. Both use short terms from two-sided and meaning cards and accept alternative spellings. Dictation prefers a local English or Chinese system voice and falls back to offline synthesis. Expand the right sidebar over the editor to keep the source answer out of sight.
+4. Next 7 days counts scheduled cards starting tomorrow in local time. New learning and subsequent ratings change the forecast.
+
 ## Title and properties
 
 - Show the title above a note under Settings > Editor displays the file name above the text. In editing mode, click into the file name, change it and press Enter to rename the file.

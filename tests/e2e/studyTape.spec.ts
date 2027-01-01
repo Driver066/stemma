@@ -136,3 +136,17 @@ test('the formatting eraser keeps the tape and the answer, and Esc cancels a str
   await page.keyboard.press(`${modifier}+z`)
   await expect.poll(() => readFile(file)).toBe(source)
 })
+
+test('tape follows the palette and the light or dark appearance without changing the note', async () => {
+  const source = '%%tape%%answer%%/tape%%\n'
+  await open(source)
+  const paint = () => tapes().first().evaluate((element) => getComputedStyle(element).backgroundImage)
+  const initial = await paint()
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'light', colorTheme: 'glacier' }))
+  await expect.poll(paint).not.toBe(initial)
+  const light = await paint()
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'dark' }))
+  await expect.poll(paint).not.toBe(light)
+  await expect(tapes().first()).toHaveCSS('color', 'rgba(0, 0, 0, 0)')
+  expect(await readFile(file)).toBe(source)
+})

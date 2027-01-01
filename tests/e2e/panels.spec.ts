@@ -27,6 +27,7 @@ test('keeps the panels that find the way on the left and the resources and draft
     'tasks',
     'web',
     'samples',
+    'cards',
     'draft-plot',
     'draft-calculator',
     'draft-chemistry',
@@ -58,7 +59,7 @@ test('folds the tail without rearranging tabs and restores it at the exact fit',
   await expect(more()).toBeVisible()
   const tabs = await tabsOf(right())
   await edge().press('ArrowLeft')
-  await expect(edge()).toHaveAttribute('aria-valuenow', '356')
+  await expect(edge()).toHaveAttribute('aria-valuenow', '375')
   await expect(more()).toHaveCount(0)
   expect(await tabsOf(right())).toEqual([...tabs, 'draft-markdown', 'draft-drawing'])
 

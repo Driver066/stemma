@@ -1,0 +1,159 @@
+import { createEmptyCard, fsrs, Rating } from 'ts-fsrs'
+import type { Card, Grade } from 'ts-fsrs'
+
+export type Face = 'front' | 'back'
+export type CardKind = 'basic' | 'single' | 'cloze' | 'word'
+export type Practice = 'daily' | 'free' | 'mistakes' | 'spell' | 'listen'
+export interface CardText {
+  kind: CardKind
+  front: string
+  back: string
+  /** Alternative meanings, spellings, or answers keyed by stable cloze number. */
+  alternatives: Record<string, string>
+  source?: string
+}
+export interface StudyCard extends CardText {
+  id: string
+  deck: string
+  schedule: Card
+  started?: number
+  trouble: boolean
+  attempts: number
+  misses: number
+  version: number
+}
+export interface Deck { id: string; name: string; newLimit: number }
+export interface Library {
+  decks: Deck[]
+  cards: StudyCard[]
+  revision: number
+}
+export interface Gap { id: string; from: number; to: number; text: string }
+
+export const blankCard = (): CardText => ({ kind: 'basic', front: '', back: '', alternatives: {} })
+export const grades = [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as const
+export type { Grade }
+
+export function createCard(text: CardText, deck: string, now: Date): StudyCard {
+  return { ...text, deck, id: crypto.randomUUID(), schedule: createEmptyCard(now), version: 0, trouble: false, attempts: 0, misses: 0 }
+}
+
+export function appendSelection(card: CardText, face: Face, text: string, source: string): CardText {
+  const addition = text.replace(/%%\/?tape%%/g, '').trim()
+  if (!addition) return card
+  return {
+    ...card,
+    kind: face === 'back' && card.kind === 'single' ? 'basic' : card.kind,
+    source: card.source || source,
+    [face]: [card[face], addition].filter(Boolean).join('\n\n')
+  }
+}
+
+export function gaps(front: string): Gap[] {
+  return Array.from(front.matchAll(/\{\{c(\d+)::([^\n]+?)\}\}/g), (match) => ({
+    id: match[1], from: match.index, to: match.index + match[0].length, text: match[2]
+  }))
+}
+
+/** Keep numbers stable when a blank is added before an existing one. */
+export function addGap(front: string, from: number, to: number): string {
+  const selected = front.slice(from, to)
+  const text = selected.trim()
+  if (!text || /\n|\{\{|\}\}/.test(text)) return front
+  const existing = gaps(front)
+  if (existing.some((gap) => gap.from < to && gap.to > from)) return front
+  const id = Math.max(0, ...existing.map((gap) => Number(gap.id))) + 1
+  const at = from + selected.indexOf(text)
+  return front.slice(0, at) + '{{c' + id + '::' + text + '}}' + front.slice(at + text.length)
+}
+
+export function fillGaps(front: string, reveal: boolean): string {
+  let index = 0
+  return front.replace(/\{\{c\d+::([^\n]+?)\}\}/g, (_, text: string) => reveal ? text : '〔' + ++index + '〕')
+}
+
+export function validCard(text: CardText): boolean {
+  if (!text.front.trim()) return false
+  if (text.kind === 'single') return true
+  if (text.kind !== 'cloze') return !!text.back.trim()
+  const parts = gaps(text.front)
+  return parts.length > 0 && parts.every((part) => part.text.trim() && Number.isSafeInteger(+part.id)) &&
+    new Set(parts.map((part) => part.id)).size === parts.length && !fillGaps(text.front, true).includes('{{c')
+}
+
+export function plain(text: string): string {
+  return text.replace(/!?(?:\[([^\]]+)\])\([^)]+\)/g, '$1')
+    .replace(/(\*\*|__|==|~~|\x60|\*)(.+?)\1/g, '$2').replace(/^#{1,6}\s+/gm, '').trim()
+}
+
+export function canSpell(card: CardText): boolean {
+  const word = plain(card.front)
+  return (card.kind === 'word' || card.kind === 'basic') && word.length <= 100 &&
+    /\p{L}/u.test(word) && !/[\n$<>{}]/.test(word)
+}
+
+export function answers(card: CardText, mode: Practice) {
+  if (mode === 'spell' || mode === 'listen') return [{ id: 'term', text: plain(card.front) }]
+  if (card.kind === 'word') return [{ id: 'meaning', text: plain(card.back) }]
+  if (card.kind === 'cloze') return gaps(card.front).map(({ id, text }) => ({ id, text: plain(text) }))
+  return []
+}
+
+export function options(card: CardText, item: { id: string; text: string }): string[] {
+  return [item.text, ...(card.alternatives[item.id] ?? '').split(/[;；\n]/)].map((v) => v.trim()).filter(Boolean)
+}
+
+export function matches(value: string, choices: string[]): boolean {
+  const normalize = (s: string) => s.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ')
+  return !!value.trim() && choices.some((option) => normalize(value) === normalize(option))
+}
+
+// Explicit ratings advance FSRS only in daily study. A practice error can
+// return to the mistakes list without bringing a scheduled review forward.
+const scheduler = fsrs({ enable_fuzz: false })
+export function intervals(card: StudyCard, now: Date) {
+  return scheduler.repeat(card.schedule, now)
+}
+
+export function rate(card: StudyCard, mode: Practice, grade: Grade, incorrect: boolean, now: Date): StudyCard {
+  const missed = incorrect || grade === Rating.Again
+  const daily = mode === 'daily'
+  return {
+    ...card,
+    schedule: daily ? intervals(card, now)[grade].card : card.schedule,
+    started: daily ? (card.started ?? now.getTime()) : card.started,
+    attempts: card.attempts + 1,
+    misses: card.misses + Number(missed),
+    trouble: missed || grade === Rating.Hard,
+    version: card.version + 1
+  }
+}
+
+/** Calendar boundaries in local time, including short and long DST days. */
+export function day(now: Date, offset = 0): Date {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset)
+}
+
+export function plan(cards: StudyCard[], newLimit: number, now: Date) {
+  const midnight = day(now).getTime()
+  const started = cards.filter((card) => card.started !== undefined && card.started >= midnight).length
+  const due = cards.filter((card) => card.started !== undefined && card.schedule.due <= now)
+    .sort((a, b) => +a.schedule.due - +b.schedule.due)
+  const fresh = cards.filter((card) => card.started === undefined).slice(0, Math.max(0, newLimit - started))
+  const future = cards.filter((card) => card.started !== undefined && card.schedule.due > now)
+  const forecast = Array.from({ length: 7 }, (_, i) => {
+    const date = day(now, i + 1), end = day(now, i + 2)
+    return { date, count: future.filter(({ schedule }) => schedule.due >= date && schedule.due < end).length }
+  })
+  const next = future.sort((a, b) => +a.schedule.due - +b.schedule.due)[0]?.schedule.due
+  return { due, fresh, started, forecast, next }
+}
+
+export function queue(cards: StudyCard[], newLimit: number, mode: Practice, now: Date): StudyCard[] {
+  if (mode === 'daily') {
+    const { due, fresh } = plan(cards, newLimit, now)
+    return [...due, ...fresh]
+  }
+  if (mode === 'mistakes') return cards.filter((item) => item.trouble).sort((a, b) => b.misses - a.misses)
+  return mode === 'free' ? cards.slice() : cards.filter(canSpell)
+}

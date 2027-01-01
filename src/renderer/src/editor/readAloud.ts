@@ -207,7 +207,7 @@ export function voices(): Promise<SpeechSynthesisVoice[]> {
 }
 
 /** A voice for a language: the one chosen in the settings when it speaks it, else the system's for it. */
-function voiceFor(all: SpeechSynthesisVoice[], chinese: boolean): SpeechSynthesisVoice | undefined {
+export function voiceFor(all: SpeechSynthesisVoice[], chinese: boolean): SpeechSynthesisVoice | undefined {
   const chosen = getSettings().readAloudVoice
   const speaks = (voice: SpeechSynthesisVoice): boolean => (chinese ? /^zh/i.test(voice.lang) : /^en/i.test(voice.lang))
   const own = all.find((voice) => voice.voiceURI === chosen && speaks(voice))

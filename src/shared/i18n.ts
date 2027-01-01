@@ -2,10 +2,12 @@
  * Interface text. English is the reference: every other language must
  * provide exactly the same keys, which the compiler checks.
  */
+import { cardsEn, cardsZh } from './cardMessages'
 import { samplesEn, samplesZh } from './sampleMessages'
 import { resultEn, resultZh } from './sampleResultMessages'
 
 const en = {
+  ...cardsEn,
   ...samplesEn,
   ...resultEn,
   'ctx.copyLink': 'Copy Link',
@@ -3799,6 +3801,7 @@ const en = {
 export type MessageKey = keyof typeof en
 
 const zhCN: Record<MessageKey, string> = {
+  ...cardsZh,
   ...samplesZh,
   ...resultZh,
   'ctx.copyLink': '复制链接',

@@ -36,6 +36,24 @@ May I borrow the book? Can you lend it to me?
 
 Compare **borrow** and ==lend==.
 
+## Optional · Make study cards from a note
+
+> [!exercise] Collect the back before the front %%event cards:back%% %%event cards:front%% %%optional%%
+> Select “take temporarily” and right-click Add selection to card back. Then select “borrow” and click the stacked cards in the tab bar to add it to the front.
+
+To borrow is to take temporarily.
+
+> [!exercise] Create a meaning card %%event cards:create%% %%optional%%
+> In Study cards > Create choose Recall meaning. Add “take on loan” to Other accepted meanings. Check both sides in Preview and click Create card.
+
+> [!exercise] Make two blanks in one sentence %%event cards:cloze%% %%optional%%
+> Add the sentence below to the front and choose Fill blanks. Select “borrow” in the sentence field and click Make blank. Repeat for “lend”. Add “loan” as an alternative for the second blank and click Create card.
+
+May I borrow your pen? Can you lend it to me?
+
+> [!exercise] Compare daily review with free practice %%event cards:review%% %%event cards:practice%% %%optional%%
+> On the Study tab rate a card in Daily review. Note the next review time. Rate a card in Free practice and check whether the schedule changed.
+
 ## Optional · Format a sentence
 
 Select some text and try the format bar on the right or the Markdown menu in the status bar.

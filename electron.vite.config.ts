@@ -102,6 +102,18 @@ function formulaPacks(): Plugin {
   }
 }
 
+// The legacy eSpeak engine includes Latin-1 comments that the UTF-8
+// dependency loader rejects. Decode just this file in dev and production.
+function speechSource() {
+  return {
+    name: 'stemma-speech-source',
+    load(id: string) {
+      if (id.replaceAll('\\', '/').endsWith('/mespeak/src/ESpeak.js')) return readFileSync(id, 'latin1')
+      return null
+    }
+  }
+}
+
 export default defineConfig({
   main: { plugins: [wordnetText()] },
   preload: {},
@@ -117,7 +129,8 @@ export default defineConfig({
       }
     },
     // Indigo's worker is a module, and its WebAssembly a file beside it.
-    worker: { format: 'es' },
+    worker: { format: 'es', plugins: () => [speechSource()] },
+    optimizeDeps: { rolldownOptions: { plugins: [speechSource()] } },
     resolve: {
       alias: [
         // Ketcher draws with paper.js. Its full build compiles PaperScript with

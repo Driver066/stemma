@@ -26,6 +26,7 @@ export type ViewPanelId =
   | 'tasks'
   | 'web'
   | 'samples'
+  | 'cards'
 
 export type DraftPanelId = `draft-${DraftId}`
 
@@ -34,7 +35,7 @@ export type PanelId = ViewPanelId | DraftPanelId
 export type Side = 'left' | 'right'
 
 /** The view panels in the View menu's order, which gives each its key. */
-export const VIEW_PANELS: readonly ViewPanelId[] = ['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'timer', 'tasks', 'web', 'samples']
+export const VIEW_PANELS: readonly ViewPanelId[] = ['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'timer', 'tasks', 'web', 'samples', 'cards']
 
 /** The panels that find the way: they belong on the left. */
 export const NAVIGATION_PANELS: readonly ViewPanelId[] = ['files', 'outline', 'links']

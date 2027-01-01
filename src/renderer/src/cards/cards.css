@@ -1,0 +1,127 @@
+.study-panel {
+  max-width: 740px;
+  margin-inline: auto;
+  --panel-inset: 12px;
+  --card-soft: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  --card-ink: color-mix(in srgb, var(--accent) 80%, var(--text));
+  --card-good: color-mix(in srgb, #28915d 77%, var(--text));
+  padding: 0 var(--panel-inset) 24px;
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.study-panel .panel-header { margin-bottom: 0; }
+.study-panel small, .card-caption { font-size: 12px; color: var(--text-muted); }
+.study-panel .card-caption { font-weight: 550; margin-bottom: 9px; }
+.study-panel .card-stack, .study-panel.card-stack, .study-panel .card-field {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.study-panel .card-field { gap: 5px; }
+.study-panel .card-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: space-between;
+}
+.card-row > strong { margin-right: auto; }
+.study-panel :is(input, select, textarea), .study-panel button:not(.icon-button) {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 7px;
+  min-height: 31px;
+  min-width: 0;
+  font: inherit;
+  padding: 5px 8px;
+}
+.study-panel :is(input, textarea, select):focus { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: -1px; }
+.study-panel textarea { resize: vertical; line-height: 1.55; field-sizing: content; min-height: 75px; max-height: 280px; }
+.study-panel [data-face='front'] textarea[rows='5'] { min-height: 92px; }
+.study-panel input[type='number'] { width: 86px; }
+.study-panel .card-deck { flex-wrap: nowrap; }
+.study-panel .card-deck select, .study-panel progress { flex: 1; min-width: 0; }
+.study-panel progress { accent-color: var(--accent); margin-right: 7px; height: 7px; }
+.study-panel button:not(.icon-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  line-height: 1.35;
+}
+.study-panel button:not(.icon-button):hover:not(:disabled) { background: var(--card-soft); border-color: var(--accent); }
+.study-panel button:disabled { opacity: .52; cursor: default; }
+.study-panel button.card-primary { min-height: 36px; font-weight: 550; background: var(--accent); border-color: transparent; color: var(--on-accent); }
+.study-panel button.card-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 92%, var(--text)); }
+.study-panel button.card-link { border-color: transparent; color: var(--card-ink); background: none; font-size: 12px; padding: 3px 4px; min-height: 26px; }
+.study-panel button.card-delete, .study-panel [role='alert'], .card-result[data-correct=false] span { color: var(--danger); }
+.card-notice, .card-result[data-correct=true] span { color: var(--card-good); }
+.card-notice, .card-result span { display: flex; align-items: center; gap: 5px; }
+.card-notice { background: color-mix(in srgb, var(--card-good) 9%, transparent); padding: 7px; border-radius: 6px; }
+.card-tabs, .card-type, .card-grades, .card-practices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.card-tabs { background: var(--active); padding: 3px; border-radius: 9px; gap: 2px; }
+.study-panel .card-tabs button, .study-panel .card-type button { color: var(--text-muted); background: transparent; border-color: transparent; padding: 5px 2px; }
+.study-panel .card-tabs [aria-pressed='true'] { color: var(--card-ink); font-weight: 600; background: var(--surface); box-shadow: 0 1px 2px #0001; }
+.card-type, .card-grades { grid-template-columns: repeat(4, minmax(0,1fr)); }
+.study-panel .card-type button { font-size: 12px; border-color: var(--border); }
+.study-panel .card-type [aria-pressed='true'] { background: var(--card-soft); border-color: var(--accent); color: var(--card-ink); }
+.study-panel .card-actions { justify-content: flex-end; }
+.card-actions .card-primary { flex: 1; }
+.study-panel .card-plan, .study-panel .card-paper, .study-panel .card-gap {
+  padding: 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+}
+.study-panel .card-gap { padding: 8px 10px; }
+.card-gap .card-field { flex-direction: row; align-items: center; font-size: 12px; color: var(--text-muted); }
+.card-gap input { flex: 1; }
+.study-panel .card-stat { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-size: 12px; color: var(--text-muted); }
+.card-stat > div + div { border-left: 1px solid var(--border); }
+.card-stat b { display: block; font-weight: 550; font-size: 24px; color: var(--text); font-variant-numeric: tabular-nums; }
+.card-stat > div:first-child b { color: var(--card-ink); }
+.card-practices { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+.study-panel .card-practices button { justify-content: flex-start; padding: 11px 9px; gap: 7px; }
+.card-practices svg { color: var(--card-ink); flex-shrink: 0; }
+.card-practices small { margin-left: auto; }
+.card-bars { display: grid; grid-template-columns: repeat(7, 1fr); align-items: end; gap: 2px; }
+.card-bars > div { display: grid; justify-items: center; gap: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.card-bars i { width: 60%; max-width: 29px; background: var(--accent); border-radius: 4px 4px 0 0; }
+.card-bars small { font-size: 11px; }
+.study-panel .card-finished { padding: 24px 4px; align-items: center; text-align: center; }
+.card-finished > svg { color: var(--accent); }
+.card-item { display: flex; align-items: center; gap: 3px; padding: 5px 0 11px; border-bottom: 1px solid var(--border); }
+.study-panel button.card-open { align-items: stretch; text-align: start; flex-direction: column; flex: 1; border-color: transparent; background: transparent; }
+.card-open > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.card-open span { color: var(--text-muted); }
+.study-panel .card-paper { padding: 16px; min-height: 82px; user-select: text; }
+.card-review .card-paper { border-top: 3px solid var(--accent); min-height: 126px; }
+.study-panel .card-content { font-size: 16px; line-height: 1.65; max-width: 100%; overflow: auto; }
+.study-panel .card-content > :first-child { margin-top: 0; }
+.study-panel .card-content > :last-child { margin-bottom: 0; }
+.card-content img { max-width: 100%; height: auto; }
+.card-solution { border-top: 1px dashed var(--border-strong); padding-top: 13px; margin-top: 15px; }
+.card-solution .card-caption { color: var(--card-ink); }
+.card-result { display: grid; gap: 4px; }
+.study-panel .card-grades button { flex-direction: column; font-size: 13px; padding: 9px 2px; }
+.card-grades small { font-size: 11px; }
+.study-panel button[data-grade='1'] { color: var(--danger); }
+.study-panel button[data-grade='3'] { color: var(--card-ink); border-color: var(--accent); background: var(--card-soft); }
+.study-panel button[data-grade='4'] { color: var(--card-good); }
+.study-panel button.card-speak { background: var(--card-soft); color: var(--card-ink); padding: 17px; }
+@container (max-width: 293px) {
+  .card-type, .card-grades { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .card-practices { grid-template-columns: 1fr; }
+  .card-tabs svg { display: none; }
+  .card-bars small { font-size: 10px; }
+}
