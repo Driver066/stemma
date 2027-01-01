@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { IPC } from '../shared/api'
 import type { PdfExportResult, PdfPreview } from '../shared/api'
-import { marginsOf, marginTemplate, normalizePdfExport, printLayout } from '../shared/pdfExport'
+import { marginsOf, marginTemplate, PDF_PAPER_KEY, printLayout } from '../shared/pdfExport'
 import type { PdfExportOptions } from '../shared/pdfExport'
 
 /** How long the hidden page may take to lay out a note before the export gives up. */
@@ -13,8 +13,8 @@ export interface RenderOptions {
   /** The workspace folder and the note in it. */
   root: string
   note: string
-  /** The choices of the export dialog; anything invalid falls back to the defaults. */
-  choices: unknown
+  /** Choices validated at the IPC boundary. */
+  choices: PdfExportOptions
   /** The print date, as `{date}` in the header and footer shows it. */
   date: string
   /** Loads the app's page into a window, with `hash` after its address. */
@@ -37,8 +37,7 @@ function noteStem(note: string): string {
  * choices of the export dialog, and prints that page to PDF.
  */
 export async function renderNotePdf(options: RenderOptions): Promise<PdfPreview> {
-  const { note } = options
-  const choices: PdfExportOptions = normalizePdfExport(options.choices)
+  const { note, choices } = options
   const page = new BrowserWindow({ show: false, width: 900, height: 1200, webPreferences: options.webPreferences })
   page.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   page.webContents.on('will-navigate', (event) => event.preventDefault())
@@ -65,8 +64,9 @@ export async function renderNotePdf(options: RenderOptions): Promise<PdfPreview>
     await ready
     const fill = { title: noteStem(note), date: options.date }
     const margins = marginsOf(choices)
-    const header = marginTemplate(choices.header, fill, margins)
-    const footer = marginTemplate(choices.footer, fill, margins)
+    const dark = choices.paperAppearance === 'dark'
+    const header = marginTemplate(choices.header, fill, margins, dark)
+    const footer = marginTemplate(choices.footer, fill, margins, dark)
     const printed = await page.webContents.printToPDF({
       ...printLayout(choices),
       printBackground: true,
@@ -87,6 +87,21 @@ export async function renderNotePdf(options: RenderOptions): Promise<PdfPreview>
   }
 }
 
+// Mark the file itself so a rename or a move between workspaces keeps the
+// reader from inverting it. Leave the title, keywords and bookmarks alone.
+async function markDarkPaper(data: Uint8Array): Promise<Uint8Array> {
+  const { PDFDocument, PDFDict, PDFName, PDFString } = await import('pdf-lib')
+  const document = await PDFDocument.load(data, { updateMetadata: false })
+  const { context } = document
+  let info = context.lookupMaybe(context.trailerInfo.Info, PDFDict)
+  if (!info) {
+    info = context.obj({})
+    context.trailerInfo.Info = context.register(info)
+  }
+  info.set(PDFName.of(PDF_PAPER_KEY), PDFString.of('dark'))
+  return document.save()
+}
+
 /**
  * Asks where to save and writes the note as a PDF. Resolves to the file
  * written, or null if the user cancelled.
@@ -101,7 +116,7 @@ export async function exportNoteToPdf(options: ExportOptions): Promise<PdfExport
   const choice = owner ? await dialog.showSaveDialog(owner, dialogOptions) : await dialog.showSaveDialog(dialogOptions)
   if (choice.canceled || !choice.filePath) return null
   const { data, problems } = await renderNotePdf(options)
-  await fs.writeFile(choice.filePath, data)
+  await fs.writeFile(choice.filePath, options.choices.paperAppearance === 'dark' ? await markDarkPaper(data) : data)
   const relative = path.relative(root, choice.filePath)
   const inside = relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
   return { path: choice.filePath, inWorkspace: inside ? relative.split(path.sep).join('/') : null, problems }

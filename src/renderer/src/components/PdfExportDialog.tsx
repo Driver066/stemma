@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
-import { Braces, GraduationCap, PanelTop, RectangleVertical, SeparatorHorizontal, Type } from 'lucide-react'
+import { Braces, GraduationCap, Palette, PanelTop, RectangleVertical, SeparatorHorizontal, Type } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import {
   DEFAULT_PDF_EXPORT,
@@ -15,16 +15,20 @@ import {
   paperSize
 } from '../../../shared/pdfExport'
 import type { Margins, PdfExportOptions } from '../../../shared/pdfExport'
+import { editorColors, exportColors, PAPER_APPEARANCES, paperLook } from '../../../shared/exportColors'
+import type { PaperAppearance } from '../../../shared/exportColors'
 import { baseName } from '../../../shared/paths'
 import { describeError } from '../errors'
 import { t, useLocale } from '../i18n'
-import { getSettings } from '../settings'
+import { getSettings, useSettings } from '../settings'
+import { useDarkTheme } from '../theme'
 import { loadPdfJs, PDFJS_DATA } from './FileViewers'
 import { countText, SeverityIcon } from './ProblemsPanel'
 import { countProblems, problemSources, warnsBeforeExport } from '../../../shared/problems'
 import { useProblemsAt } from '../problems/store'
 import { readHomeworkInfo } from '../../../shared/homework'
 import type { HomeworkInfo, ProblemPages } from '../../../shared/homework'
+import { ExportThemePicker, exportThemeName } from './ExportThemePicker'
 import { ProblemPagesTable } from './ProblemPagesTable'
 
 /** The preview is laid out again this long after the last change. */
@@ -35,11 +39,12 @@ const PREVIEW_PAGES = 24
 const PREVIEW_WIDTH = 300
 
 /** The sections of the dialog, one shown at a time beside the list of them. */
-const SECTIONS = ['homework', 'page', 'text', 'headerFooter', 'pageBreaks', 'css'] as const
+const SECTIONS = ['homework', 'colors', 'page', 'text', 'headerFooter', 'pageBreaks', 'css'] as const
 type Section = (typeof SECTIONS)[number]
 
 const SECTION_ICONS: Record<Section, LucideIcon> = {
   homework: GraduationCap,
+  colors: Palette,
   page: RectangleVertical,
   text: Type,
   headerFooter: PanelTop,
@@ -92,6 +97,11 @@ function sectionSummary(section: Section, choices: PdfExportOptions): string {
   switch (section) {
     case 'homework':
       return choices.homework ? t('pdfDialog.on') : t('pdfDialog.off')
+    case 'colors':
+      return [
+        t(`export.paper.${choices.paperAppearance}`),
+        exportThemeName(choices.colorTheme, choices.paperAppearance)
+      ].join(' · ')
     case 'page':
       return [
         choices.pageSize === 'custom' ? t('pdfDialog.pageSize.custom') : choices.pageSize,
@@ -220,6 +230,12 @@ export function PdfExportDialog({ path, onCancel, onExport, onShowProblems }: Pd
             <ProblemWarning path={path} onShow={onShowProblems} />
 
             {panel('homework', null, <HomeworkSection path={path} choices={choices} change={change} />)}
+
+            {panel(
+              'colors',
+              t(`export.paper.${choices.paperAppearance}.hint`),
+              <ColorSection choices={choices} change={change} />
+            )}
 
             {panel(
               'page',
@@ -591,6 +607,34 @@ function Hint({ text }: { text: string }) {
   )
 }
 
+function ColorSection({ choices, change }: { choices: PdfExportOptions; change(patch: Partial<PdfExportOptions>): void }) {
+  const editor = editorColors(useSettings(), useDarkTheme())
+  const { colorTheme, paperAppearance, paperPattern } = choices
+  const colors = exportColors(colorTheme, editor, paperAppearance)
+  return (
+    <>
+      <Card>
+        <Row label={t('export.paper')}>
+          <Segmented
+            name="paperAppearance"
+            value={paperAppearance}
+            options={PAPER_APPEARANCES.map((paper) => [paper, t(`export.paper.${paper}`)])}
+            onChange={(value) => change({ paperAppearance: value as PaperAppearance })}
+          />
+        </Row>
+      </Card>
+      <ExportThemePicker value={colorTheme} paper={paperAppearance} onChange={(colorTheme) => change({ colorTheme })} />
+      {colors?.pattern && (
+        <Card>
+          <Switch name="paperPattern" checked={paperPattern} onChange={(value) => change({ paperPattern: value })}>
+            {t('export.paper.pattern')}
+          </Switch>
+        </Card>
+      )}
+    </>
+  )
+}
+
 /** A rounded box of rows, with an optional small heading above it. */
 function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
@@ -756,6 +800,11 @@ function Preview({ path, choices }: { path: string; choices: PdfExportOptions })
   const pagesRef = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<PreviewState>({ kind: 'rendering' })
   const key = JSON.stringify(choices)
+  // The theme can change in another window or when the system switches looks.
+  const editor = editorColors(useSettings(), useDarkTheme())
+  const palette = choices.colorTheme === 'current'
+    ? JSON.stringify([editor.theme, editor.styleColors[paperLook(choices.paperAppearance)]])
+    : null
 
   useEffect(() => {
     let cancelled = false
@@ -806,7 +855,7 @@ function Preview({ path, choices }: { path: string; choices: PdfExportOptions })
       cancelled = true
       clearTimeout(timer)
     }
-  }, [path, key])
+  }, [path, key, palette])
 
   return (
     <section className="pdf-export-preview" aria-label={t('pdfDialog.preview')} data-state={state.kind}>

@@ -1,12 +1,15 @@
 import 'katex/dist/katex.min.css'
 import { useEffect, useRef, useState } from 'react'
+import { editorColors, exportColors, paperLook } from '../../../shared/exportColors'
 import { hasMatchingTitle } from '../../../shared/noteTitle'
 import { normalizePdfExport } from '../../../shared/pdfExport'
+import type { PdfExportOptions } from '../../../shared/pdfExport'
 import { splitExtension, baseName } from '../../../shared/paths'
 import { calloutLook, defaultTitle } from '../editor/callouts'
 import { loadCalloutKinds } from '../editor/calloutSources'
 import { describeError } from '../errors'
 import { getSettings } from '../settings'
+import { isDarkTheme } from '../theme'
 import './print.css'
 import { paginateFootnotes } from './pageFootnotes'
 import { layoutDiagrams } from '../diagramLayout'
@@ -24,6 +27,35 @@ const FONTS = {
   sans: "system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif",
   serif: "'Times New Roman', Times, 'Songti SC', STSong, SimSun, 'Noto Serif CJK SC', serif"
 } as const
+
+function applyPrintColors(note: HTMLElement, choices: PdfExportOptions): void {
+  const palette = exportColors(choices.colorTheme, editorColors(getSettings(), isDarkTheme()), choices.paperAppearance)
+  // The hidden window may have opened in the opposite look. Base icon
+  // colors and the pictures of structures follow the paper instead.
+  const root = document.documentElement
+  root.dataset.theme = paperLook(choices.paperAppearance)
+  if (!palette) return
+
+  const { paper, pattern, headings, named, ...colors } = palette
+  root.style.setProperty('--print-paper', paper)
+  if (choices.paperPattern && pattern) {
+    if (pattern.ticks) {
+      // Keep drafting marks out of the text and optional running header.
+      root.style.setProperty('--print-ticks', '""')
+      root.style.setProperty('--print-side-ticks', pattern.ticks.side)
+      if (!choices.header.trim()) root.style.setProperty('--print-top-ticks', pattern.ticks.top)
+    } else Object.assign(root.style, pattern.background)
+  }
+  // Keep the ink on the article. Custom CSS still gets the last word.
+  note.dataset.themed = ''
+  headings.forEach((color, i) => note.style.setProperty(`--print-h${i + 1}`, color))
+  for (const [key, color] of Object.entries(colors)) {
+    if (color) note.style.setProperty('--print-' + key, color)
+  }
+  for (const [key, color] of Object.entries(named)) {
+    note.style.setProperty('--' + key, color)
+  }
+}
 
 /**
  * The hidden page that lays out a note for export to PDF, with the choices
@@ -74,6 +106,7 @@ export function PrintView({ path, options }: { path: string; options: string | n
         if (note) {
           note.innerHTML = cover + title + properties + html
           if (choices.homework) problems = layoutHomework(note, choices.problemSplit)
+          applyPrintColors(note, choices)
           note.style.setProperty('--print-font', FONTS[choices.font])
           note.style.setProperty('--print-size', `${choices.fontSize}pt`)
           note.style.setProperty('--print-line', String(choices.lineHeight))

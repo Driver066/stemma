@@ -30,6 +30,7 @@ import type { OutlineItem, PdfBookmark } from '../../../shared/outline'
 import { registerOutlineSource, sourceListeners } from '../outlineSources'
 import type { BookmarkEditing } from '../outlineSources'
 import { readBookmarks } from '../pdfOutline'
+import { hasDarkPaper } from '../pdfPaper'
 import type { PdfTarget } from '../pdfOutline'
 import { handleMarkTools, type PdfTool as Tool } from '../pdfMarkTools'
 import { publishDetail } from '../statusDetails'
@@ -333,7 +334,8 @@ export function PdfPanel(props: ViewerProps) {
   /** Whether the pages show inverted, as the settings have it in the dark look unless switched here. */
   const invertDefault = useSyncExternalStore(subscribeTheme, invertsPdfs)
   const [invertChoice, setInvertChoice] = useState<boolean | null>(null)
-  const inverted = invertChoice ?? invertDefault
+  const [darkPaper, setDarkPaper] = useState(false)
+  const inverted = invertChoice ?? (invertDefault && !darkPaper)
   // Switching the look, or the setting, sets the tab as it says again.
   useEffect(() => setInvertChoice(null), [invertDefault])
   /** The tool and colours now, for a document that finishes loading later. */
@@ -518,8 +520,12 @@ export function PdfPanel(props: ViewerProps) {
         }
         const document = await task.promise
         if (disposed) return
-        const loadedMtime = await window.stemma.fs.mtime(path).catch(() => null)
+        const [loadedMtime, dark] = await Promise.all([
+          window.stemma.fs.mtime(path).catch(() => null),
+          hasDarkPaper(document)
+        ])
         if (disposed) return
+        setDarkPaper(dark)
         const keeper = keepSaved(document, loadedMtime)
         stopSaving = keeper.stop
         flushMarks.current = keeper.flush

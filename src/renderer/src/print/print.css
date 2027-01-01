@@ -1,9 +1,35 @@
-/* A note laid out for export to PDF: always light, like paper. */
+/* A note laid out for export to PDF. */
 
-/* Without a background of its own, the page's margins take the app's gray.
-   Paper and margins come from the export dialog, through printToPDF. */
+/* Chromium paints the solid color out to the edges of each page.
+   Background images on html cover the writing area inside the margins. */
 @page {
-  background: #fff;
+  background: var(--print-paper, #fff);
+
+  /* The drafting theme puts scales in the margins of every page. */
+  @left-middle {
+    content: var(--print-ticks, none);
+    height: 100%;
+    background-image: var(--print-side-ticks, none);
+    background-position: right 6px top 12px, right 6px top 12px;
+    background-size: 12px 100px, 5px 100px;
+    background-repeat: repeat-y, repeat-y;
+  }
+  @right-middle {
+    content: var(--print-ticks, none);
+    height: 100%;
+    background-image: var(--print-side-ticks, none);
+    background-position: left 6px top 12px, left 6px top 12px;
+    background-size: 12px 100px, 5px 100px;
+    background-repeat: repeat-y, repeat-y;
+  }
+  @top-center {
+    content: var(--print-ticks, none);
+    width: 100%;
+    background-image: var(--print-top-ticks, none);
+    background-position: left 12px bottom 6px, left 12px bottom 6px;
+    background-size: 100px 12px, 100px 5px;
+    background-repeat: repeat-x, repeat-x;
+  }
 }
 
 html.print-page,
@@ -11,7 +37,7 @@ html.print-page body,
 html.print-page #root {
   height: auto;
   overflow: visible;
-  background: #fff;
+  background: transparent;
   color: #1f1e1b;
   color-scheme: light;
   user-select: text;
@@ -23,6 +49,34 @@ html.print-page #root {
   line-height: var(--print-line, 1.6);
   overflow-wrap: break-word;
 }
+
+/* Only colors change. Keep selector weight low for the dialog's extra CSS. */
+.print-note:where([data-themed]) {
+  color: var(--print-text);
+  /* Plot labels, open endpoints and chemistry tables use the editor variables. */
+  --surface: var(--print-paper);
+  --text-muted: var(--print-muted);
+  --text-faint: var(--print-muted);
+  --accent: var(--print-accent);
+  --border: var(--print-border);
+  --border-strong: var(--print-rule);
+  --highlight: var(--print-highlight);
+  print-color-adjust: exact;
+}
+
+.print-note:where([data-themed]) h1 { color: var(--print-h1); }
+.print-note:where([data-themed]) h2 { color: var(--print-h2); }
+.print-note:where([data-themed]) h3 { color: var(--print-h3); }
+.print-note:where([data-themed]) h4 { color: var(--print-h4); }
+.print-note:where([data-themed]) h5 { color: var(--print-h5); }
+.print-note:where([data-themed]) h6 { color: var(--print-h6); }
+.print-note:where([data-themed]) .print-title { color: var(--print-title); }
+.print-note:where([data-themed]) strong { color: var(--print-bold, inherit); }
+.print-note:where([data-themed]) em { color: var(--print-italic, inherit); }
+.print-note:where([data-themed]) .katex { color: var(--print-math, inherit); }
+.print-note:where([data-themed]) mark { background: var(--highlight); color: inherit; }
+.print-note:where([data-themed]) thead th { background: var(--print-table); }
+.print-note:where([data-themed]) .footnotes { color: var(--print-muted); }
 
 .print-note h1,
 .print-note h2,
@@ -54,20 +108,20 @@ html.print-page #root {
 
 .print-note a,
 .print-note .internal-link {
-  color: #2f6fd0;
+  color: var(--print-link, #2f6fd0);
   text-decoration: none;
 }
 
 .print-note code {
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   font-size: 0.9em;
-  background: #f3f2ee;
+  background: var(--print-code, #f3f2ee);
   border-radius: 3px;
   padding: 0.1em 0.3em;
 }
 
 .print-note pre {
-  background: #f3f2ee;
+  background: var(--print-code, #f3f2ee);
   border-radius: 6px;
   padding: 0.7em 0.9em;
   white-space: pre-wrap;
@@ -82,8 +136,8 @@ html.print-page #root {
 .print-note blockquote {
   margin: 0.6em 0;
   padding: 0 0 0 1em;
-  border-left: 3px solid #cfccc4;
-  color: #55534c;
+  border-left: 3px solid var(--print-accent, #cfccc4);
+  color: var(--print-muted, #55534c);
 }
 
 .print-note table {
@@ -102,7 +156,7 @@ html.print-page #root {
 
 .print-note th,
 .print-note td {
-  border: 1px solid #d6d3cb;
+  border: 1px solid var(--print-rule, #d6d3cb);
   padding: 0.3em 0.6em;
 }
 
@@ -113,7 +167,7 @@ html.print-page #root {
 
 .print-note hr {
   border: none;
-  border-top: 1px solid #d6d3cb;
+  border-top: 1px solid var(--print-rule, #d6d3cb);
   margin: 1.2em 0;
 }
 
@@ -134,7 +188,7 @@ html.print-page #root {
 .print-note figure.plot {
   margin: 0.8em auto;
   max-width: 14cm;
-  color: #333;
+  color: var(--print-text, #333);
   break-inside: avoid;
 }
 
@@ -165,25 +219,25 @@ html.print-page #root {
 }
 
 .print-note .plot-legend-param {
-  color: #666;
+  color: var(--print-muted, #666);
 }
 
 .print-note .callout {
-  --callout-color: #2f6fd0;
+  --callout-color: var(--icon-blue, #2f6fd0);
   margin: 0.8em 0;
   padding: 0.5em 0.9em;
   border-left: 3px solid var(--callout-color);
   border-radius: 4px;
-  background: color-mix(in srgb, var(--callout-color) 8%, #fff);
+  background: color-mix(in srgb, var(--callout-color) 8%, var(--print-paper, #fff));
   break-inside: avoid;
 }
 
-.print-note .callout-teal { --callout-color: #17808c; }
-.print-note .callout-green { --callout-color: #2e8b57; }
-.print-note .callout-orange { --callout-color: #c2601c; }
-.print-note .callout-red { --callout-color: #c8442f; }
-.print-note .callout-purple { --callout-color: #8a4fc7; }
-.print-note .callout-gray { --callout-color: #6f6c64; }
+.print-note .callout-teal { --callout-color: var(--icon-teal, #17808c); }
+.print-note .callout-green { --callout-color: var(--icon-green, #2e8b57); }
+.print-note .callout-orange { --callout-color: var(--icon-orange, #c2601c); }
+.print-note .callout-red { --callout-color: var(--icon-red, #c8442f); }
+.print-note .callout-purple { --callout-color: var(--icon-purple, #8a4fc7); }
+.print-note .callout-gray { --callout-color: var(--print-muted, #6f6c64); }
 
 .print-note .callout-title {
   display: flex;
@@ -220,13 +274,13 @@ html.print-page #root {
 .print-note .print-properties {
   margin: 0 0 1.2em;
   font-size: 0.9em;
-  color: #55534c;
+  color: var(--print-muted, #55534c);
 }
 
 .print-note .print-properties th,
 .print-note .print-properties td {
   border: none;
-  border-bottom: 1px solid #e6e3dc;
+  border-bottom: 1px solid var(--print-border, #e6e3dc);
   padding: 0.2em 1.2em 0.2em 0;
   text-align: left;
   vertical-align: top;
@@ -265,7 +319,7 @@ html.print-page #root {
 .print-note .homework-cover[data-cover='header'] {
   margin: 0 0 1.4em;
   padding: 0.6em 0.9em;
-  border: 1px solid #c9c6bd;
+  border: 1px solid var(--print-rule, #c9c6bd);
   border-radius: 6px;
 }
 
@@ -351,22 +405,22 @@ html.print-page #root {
 
 .print-note .chem-table th,
 .print-note .chem-table td {
-  border-color: #bbb;
+  border-color: var(--print-rule, #bbb);
 }
 
 .print-note .chem-table thead th,
 .print-note .chem-ice-table tbody th {
-  background: #f2f2f2;
+  background: var(--print-table, #f2f2f2);
 }
 
 .print-note .chem-ice-value,
 .print-note .chem-table td.chem-worked {
-  color: #1d5fb0;
+  color: var(--print-accent, #1d5fb0);
 }
 
 .print-note .chem-calibration-plot {
   max-width: 12cm;
-  color: #333;
+  color: var(--print-text, #333);
 }
 
 /* Explicit sheets only for notes with page footnotes. Keep measured overflow

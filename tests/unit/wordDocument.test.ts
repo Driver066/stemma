@@ -89,3 +89,50 @@ it('counts literal newlines inside inline code and math before the next warning'
   const issues = await wordIssues(source, DEFAULT_PDF_EXPORT, context)
   expect(issues.map((issue) => issue.line)).toEqual([2, 4])
 })
+
+it('applies theme colors to native styles, shaded runs, tables and editable math', async () => {
+  const source = [
+    '# One', '## Two', '**Bold** *Italic* ==Marked== [Site](https://example.org) [[Local]]',
+    '<span style="color: var(--color-green)">Green</span>', '> Quoted',
+    '| A |\n| --- |\n| 1 |', '~~~\ncode\n~~~', '$\\frac{\\mathbf{x}}{2}$'
+  ].join('\n\n')
+  const { data, warnings } = await wordDocument(source, { ...DEFAULT_PDF_EXPORT, colorTheme: 'catppuccin' }, context)
+  expect(warnings).toBe(0)
+  const zip = new AdmZip(data)
+  const styles = zip.readAsText('word/styles.xml')
+  const body = zip.readAsText('word/document.xml')
+  for (const [id, color] of [['Heading1', 'd20f39'], ['Heading2', 'fe640b'], ['Hyperlink', '8839ef'], ['FootnoteText', '6c6f85']]) {
+    const style = styles.split('w:styleId="' + id + '"')[1].split('</w:style>')[0]
+    expect(style).toContain(`w:color w:val="${color}"`)
+  }
+  expect(styles).toContain('w:color w:val="4c4f69"')
+  for (const color of ['e64553', '8839ef', '40a02b', '6c6f85']) expect(body).toContain(`w:color w:val="${color}"`)
+  for (const fill of ['f5ddbb', 'f3ebfd', 'f8f4fe']) expect(body).toContain(`w:fill="${fill}"`)
+  expect(body).toContain('<m:f>')
+  expect(body).toContain('<m:sty m:val="b"/></m:rPr><w:rPr><w:color w:val="1e66f5"/></w:rPr><m:t>x</m:t>')
+  expect(body).toContain('<w:color w:val="1e66f5"/></w:rPr><m:t>2</m:t>')
+})
+
+it('keeps the original manuscript colors and highlights by default', async () => {
+  const { data } = await wordDocument('# One\n\n==Marked==', DEFAULT_PDF_EXPORT, context)
+  const zip = new AdmZip(data)
+  const styles = zip.readAsText('word/styles.xml')
+  expect(styles).toContain('w:color w:val="1B3545"')
+  expect(styles).toContain('w:color w:val="19242B"')
+  expect(zip.readAsText('word/document.xml')).toContain('w:highlight w:val="yellow"')
+})
+
+it('writes native light page color and readable ink even when passed dark PDF settings', async () => {
+  for (const paperAppearance of ['white', 'light', 'dark'] as const) {
+    const { data } = await wordDocument('Text $x$', {
+      ...DEFAULT_PDF_EXPORT, colorTheme: 'glacier', paperAppearance, paperPattern: true
+    }, context)
+    const zip = new AdmZip(data)
+    const body = zip.readAsText('word/document.xml')
+    if (paperAppearance === 'white') expect(body).not.toContain('<w:background')
+    else expect(body).toContain('<w:background w:color="e7f3f5"')
+    expect(zip.readAsText('word/styles.xml')).toContain('w:color w:val="083a3f"')
+    expect(body).toContain('<m:oMath>')
+    expect(body).toContain('w:color w:val="0d4f57"')
+  }
+})

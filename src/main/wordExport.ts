@@ -2,12 +2,15 @@ import { dialog, nativeImage } from 'electron'
 import type { BrowserWindow } from 'electron'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import type { EditorColors } from '../shared/exportColors'
 import { isTextNote } from '../shared/drawing'
 import { DEFAULT_PDF_EXPORT, normalizePdfExport } from '../shared/pdfExport'
 import { listFiles } from './search'
 import { readTextFile, resolveInside } from './workspace'
 
-export async function exportNoteToWord(root: string, note: string, settings: unknown, owner: BrowserWindow | null, title: string) {
+export async function exportNoteToWord(
+  root: string, note: string, settings: unknown, owner: BrowserWindow | null, title: string, editor: EditorColors
+) {
   if (!isTextNote(note)) throw new Error('Expected a Markdown note')
   const file = await resolveInside(root, note)
   const options = {
@@ -21,7 +24,7 @@ export async function exportNoteToWord(root: string, note: string, settings: unk
   const [source, context, { wordDocument }] = await Promise.all([
     readTextFile(root, note), wordContext(root, note), import('./wordDocument')
   ])
-  const result = await wordDocument(source.content, normalizePdfExport(settings), context)
+  const result = await wordDocument(source.content, normalizePdfExport(settings), { ...context, editor })
   // When adding an extension the dialog did not confirm overwriting that other path.
   await fs.writeFile(destination, result.data, { flag: destination === chosen.filePath ? 'w' : 'wx' })
   return { path: destination, warnings: result.warnings }

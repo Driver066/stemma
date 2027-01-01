@@ -193,8 +193,9 @@ const plot = (c: readonly string[]): Vars => Object.fromEntries(c.map((color, i)
 
 const line = (c: string, angle: string): string => `linear-gradient(${angle}, ${c} 1px, transparent 1px)`
 
-/** Graduation marks in the unused margins of a note, clear of its text and plots. */
-function draftingPaper(ink: string): Vars {
+/** Graduation marks shared by the editor and the margins of each printed page. */
+export function draftingTicks(look: Look) {
+  const ink = look === 'dark' ? 'rgba(189, 235, 255, 0.38)' : 'rgba(6, 92, 150, 0.27)'
   // Each tile starts with one full-length tick. Keep the four short ones
   // between long ticks, even in the half-size theme samples.
   const stops = [20, 40, 60, 80].map((p) => {
@@ -202,11 +203,16 @@ function draftingPaper(ink: string): Vars {
     return `transparent ${p}%, ${ink} ${p}% ${end}, transparent ${end}`
   }).join(', ')
   const short = (angle: string): string => `linear-gradient(${angle}, ${stops})`
-  const side = [line(ink, '180deg'), short('180deg')]
+  const ticks = (angle: string) => [line(ink, angle), short(angle)].join(', ')
+  return { side: ticks('180deg'), top: ticks('90deg') }
+}
+
+function draftingPaper(look: Look): Vars {
+  const { side, top } = draftingTicks(look)
   const left = 'left 5px top 12px'
   const right = 'right 5px top 12px'
   return {
-    'note-pattern': [...side, ...side, line(ink, '90deg'), short('90deg')].join(', '),
+    'note-pattern': [side, side, top].join(', '),
     'note-pattern-size': '12px 100px, 5px 100px, 12px 100px, 5px 100px, 100px 12px, 100px 5px',
     'note-pattern-position': [left, left, right, right, '12px 5px', '12px 5px'].join(', '),
     'note-pattern-repeat': 'repeat-y, repeat-y, repeat-y, repeat-y, repeat-x, repeat-x'
@@ -636,7 +642,7 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
       }),
       ...headings('#192f44', '#184d70', '#065c96', '#06646e', '#526879', '#526879'),
       'math-color': '#184d70',
-      ...draftingPaper('rgba(6, 92, 150, 0.27)')
+      ...draftingPaper('light')
     },
     dark: {
       chrome: '#092843',
@@ -657,7 +663,7 @@ export const COLOR_THEME_INFO: readonly ColorThemeInfo[] = [
       }),
       ...headings('#edf6ff', '#edf6ff', '#bdebff', '#ffd279', '#9eb9ce', '#9eb9ce'),
       'math-color': '#bdebff',
-      ...draftingPaper('rgba(189, 235, 255, 0.38)')
+      ...draftingPaper('dark')
     }
   },
   {
@@ -865,7 +871,7 @@ const declarations = (vars: Vars): string =>
 
 /**
  * The CSS of a theme with the colors chosen in the settings over it. The
- * page laid out for export to PDF keeps the light colors of styles.css.
+ * print page gets its colors separately from the export dialog.
  */
 export function colorThemeCss(themes: ColorTheme | ThemesByLook, style: StyleColors = NO_STYLE_COLORS, latex?: LatexColors): string {
   const light = lookColors(themes, 'light')

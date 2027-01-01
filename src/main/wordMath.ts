@@ -16,7 +16,9 @@ function childrenOf(node: Element): Element[] {
   return Array.from(node.childNodes).filter((n): n is Element => n.nodeType === 1)
 }
 
-function matrix(table: Element): word.MathComponent {
+type ReadMath = (node: Element) => word.MathComponent[]
+
+function matrix(table: Element, read: ReadMath): word.MathComponent {
   // An augmented matrix's dividing line can change its meaning. Leave it
   // in TeX if Word's plain matrix cannot represent it.
   if (['columnlines', 'rowlines', 'frame'].some((key) => table.hasAttribute(key))) throw new Error('Ruled array')
@@ -37,55 +39,66 @@ function matrix(table: Element): word.MathComponent {
   return omml('m', [
     omml('mPr', [value('plcHide', '1'), omml('mcs', columns)]),
     ...rows.map((row) => omml('mr', columns.map((_, i) =>
-      omml('e', row[i] ? childrenOf(row[i]).flatMap(components) : []))))
+      omml('e', row[i] ? childrenOf(row[i]).flatMap(read) : []))))
   ])
 }
 
-function symbol(node: Element): word.MathRun {
+/** docx handles math variants but has no color option. In OMML the Word
+ * run properties go after the optional m:rPr and before the final m:t. */
+class MathRun extends word.MathRun {
+  constructor(options: string | word.MathRunOptions, color?: string) {
+    super(options)
+    if (color) this.root.splice(-1, 0, new word.RunProperties({ color }))
+  }
+}
+
+function symbol(node: Element, color?: string): word.MathRun {
+  const run = (options: string | word.MathRunOptions) => new MathRun(options, color)
   const text = node.textContent ?? ''
   switch (node.getAttribute('mathvariant')) {
     case null:
-    case '': return new word.MathRun(node.localName === 'mtext' ? { text, normalText: true } : text)
-    case 'normal': return new word.MathRun({ text, style: 'plain' })
-    case 'italic': return new word.MathRun({ text, style: 'italic' })
-    case 'bold': return new word.MathRun({ text, style: 'bold' })
-    case 'bold-italic': return new word.MathRun({ text, style: 'boldItalic' })
-    case 'double-struck': return new word.MathRun({ text, script: 'doubleStruck' })
-    case 'fraktur': return new word.MathRun({ text, script: 'fraktur' })
-    case 'script': return new word.MathRun({ text, script: 'script' })
-    case 'sans-serif': return new word.MathRun({ text, script: 'sansSerif' })
-    case 'monospace': return new word.MathRun({ text, script: 'monospace' })
+    case '': return run(node.localName === 'mtext' ? { text, normalText: true } : text)
+    case 'normal': return run({ text, style: 'plain' })
+    case 'italic': return run({ text, style: 'italic' })
+    case 'bold': return run({ text, style: 'bold' })
+    case 'bold-italic': return run({ text, style: 'boldItalic' })
+    case 'double-struck': return run({ text, script: 'doubleStruck' })
+    case 'fraktur': return run({ text, script: 'fraktur' })
+    case 'script': return run({ text, script: 'script' })
+    case 'sans-serif': return run({ text, script: 'sansSerif' })
+    case 'monospace': return run({ text, script: 'monospace' })
     default: throw new Error('Unsupported math variant')
   }
 }
 
-function fenced(elements: Element[]): word.MathComponent[] {
+function fenced(elements: Element[], read: ReadMath): word.MathComponent[] {
   const first = elements[0]?.getAttribute('fence') === 'true'
   const last = elements.at(-1)?.getAttribute('fence') === 'true'
-  if (!first && !last) return elements.flatMap(components)
+  if (!first && !last) return elements.flatMap(read)
   const left = first ? elements[0].textContent ?? '' : ''
   const right = last ? elements[elements.length - 1].textContent ?? '' : ''
   // Word uses plain vertical bars for determinants and norms.
   const delimiter = (s: string) => s === '∣' ? '|' : s === '∥' ? '‖' : s
   return [omml('d', [
     omml('dPr', [value('begChr', delimiter(left)), value('endChr', delimiter(right)), value('grow', '1')]),
-    omml('e', elements.slice(first ? 1 : 0, last ? -1 : undefined).flatMap(components))
+    omml('e', elements.slice(first ? 1 : 0, last ? -1 : undefined).flatMap(read))
   ])]
 }
 
 /** Translate KaTeX's presentation MathML, never user-supplied XML, to editable Word equations. */
-function components(node: Element): word.MathComponent[] {
+function components(node: Element, color?: string): word.MathComponent[] {
+  const read: ReadMath = (child) => components(child, color)
   const elements = childrenOf(node)
   if (elements.length && node.hasAttribute('mathvariant')) throw new Error('Unsupported group variant')
-  const at = (index: number): word.MathComponent[] => components(elements[index])
+  const at = (index: number): word.MathComponent[] => read(elements[index])
   switch (node.localName) {
     case 'mtable':
-      return [matrix(node)]
+      return [matrix(node, read)]
     case 'mrow':
-      return fenced(elements)
+      return fenced(elements, read)
     case 'math':
     case 'mstyle':
-      return elements.flatMap(components)
+      return elements.flatMap(read)
     case 'semantics':
       return at(0)
     case 'mi':
@@ -93,9 +106,9 @@ function components(node: Element): word.MathComponent[] {
     case 'mo':
     case 'mtext':
     case 'ms':
-      return [symbol(node)]
+      return [symbol(node, color)]
     case 'mspace':
-      return [new word.MathRun(' ')]
+      return [new MathRun(' ', color)]
     case 'munder':
       if (node.hasAttribute('accentunder')) break
       return [new word.MathLimitLower({ children: at(0), limit: at(1) })]
@@ -127,16 +140,16 @@ function components(node: Element): word.MathComponent[] {
     case 'mroot':
       return [new word.MathRadical({ children: at(0), degree: at(1) })]
     case 'msqrt':
-      return [new word.MathRadical({ children: elements.flatMap(components) })]
+      return [new word.MathRadical({ children: elements.flatMap(read) })]
   }
   throw new Error('Unsupported equation')
 }
 
-export function wordEquation(tex: string, displayMode: boolean): word.Math | null {
+export function wordEquation(tex: string, displayMode: boolean, color?: string): word.Math | null {
   try {
     const xml = katex.renderToString(tex, { displayMode, output: 'mathml', trust: false, maxExpand: 500 })
     const math = new DOMParser().parseFromString(xml, 'application/xml').getElementsByTagName('math')[0]
-    return new word.Math({ children: components(math) })
+    return new word.Math({ children: components(math, color) })
   } catch {
     return null
   }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { PAGE_SIZES, MARGIN_PRESETS, PDF_FONTS, PDF_LIMITS } from '../../../shared/pdfExport'
+import { wordPaper } from '../../../shared/exportColors'
+import { PAGE_SIZES, MARGIN_PRESETS, PDF_FONTS, PDF_LIMITS, normalizePdfExport } from '../../../shared/pdfExport'
 import type { PdfExportOptions } from '../../../shared/pdfExport'
 import { t } from '../i18n'
 import { getSettings } from '../settings'
@@ -8,6 +9,7 @@ import { baseName } from '../../../shared/paths'
 import { countProblems, isNote } from '../../../shared/problems'
 import { documentText } from '../editor/registry'
 import { useProblemsAt } from '../problems/store'
+import { ExportThemePicker } from './ExportThemePicker'
 import { countText, SeverityIcon } from './ProblemsPanel'
 import { ArrowUpRight, CircleCheck, FileText, ImageOff, Sigma } from 'lucide-react'
 
@@ -63,7 +65,10 @@ export function WordDialog({ path, onJump, onClose, onExport }: {
   onExport(choices: PdfExportOptions): Promise<void>
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  const [choices, set] = useState(() => getSettings().pdfExport)
+  const [choices, set] = useState<PdfExportOptions>(() => {
+    const saved = getSettings().pdfExport
+    return { ...saved, paperAppearance: wordPaper(saved.paperAppearance), paperPattern: false }
+  })
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     const dialog = ref.current!
@@ -84,6 +89,19 @@ export function WordDialog({ path, onJump, onClose, onExport }: {
           <div><strong>{t('word.title')}</strong><div title={path}>{baseName(path)}</div></div>
         </header>
         <Review path={path} onJump={onJump} />
+        <label>{t('export.paper')}
+          <select name="paperAppearance" value={choices.paperAppearance}
+            onChange={(e) => set(normalizePdfExport({ paperAppearance: e.target.value }, choices))}>
+            <option value="white">{t('export.paper.white')}</option>
+            <option value="light">{t('export.paper.light')}</option>
+          </select>
+        </label>
+        <ExportThemePicker
+          word
+          value={choices.colorTheme}
+          paper={choices.paperAppearance}
+          onChange={(colorTheme) => change({ colorTheme })}
+        />
         <label>{t('word.paper')}
           <select name="pageSize" value={choices.pageSize}
             onChange={(e) => change({ pageSize: e.target.value as PdfExportOptions['pageSize'] })}>

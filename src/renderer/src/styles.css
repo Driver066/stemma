@@ -4830,7 +4830,7 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
 }
 
 .pdf-panel[data-invert='true'] .pdfViewer .page .canvasWrapper,
-:root[data-pdf-invert='true'] .link-preview-page {
+:root[data-pdf-invert='true'] .link-preview-pdf:not([data-dark-paper]) .link-preview-page {
   filter: var(--page-inversion);
 }
 
@@ -9109,7 +9109,7 @@ mark.links-match {
 
 :root[data-theme='dark'] .cm-embed-structure img,
 :root[data-theme='dark'] .cm-smiles-figure img,
-:root[data-theme='dark']:not(.print-page) .structure-picture {
+:root[data-theme='dark'] .structure-picture {
   filter: invert(0.88) hue-rotate(180deg);
 }
 
@@ -10538,9 +10538,9 @@ mark.links-match {
   max-width: 100%;
 }
 
-/* Drawn in light colours, and turned as Excalidraw turns its board in the dark look; not on paper. */
+/* Drawn in light colours, and turned as Excalidraw turns its board in the dark look. */
 :root[data-theme='dark'] .cm-embed-drawing img,
-:root[data-theme='dark']:not(.print-page) .drawing-picture {
+:root[data-theme='dark'] .drawing-picture {
   filter: invert(93%) hue-rotate(180deg);
 }
 
