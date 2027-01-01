@@ -20,3 +20,11 @@ export function linkClick(
   if (live || press.altKey) return 'tab'
   return 'here'
 }
+
+/** A typeset link in a table, outside the active cell's text editor. */
+export const TABLE_LINK = '.cm-table-preview [data-wiki-target], .cm-table-preview a[href]'
+
+export function mouseLinkClick(event: MouseEvent, live: boolean, rendered: boolean): 'here' | 'tab' | null {
+  const withKey = /Mac/.test(navigator.platform) ? event.metaKey : event.ctrlKey
+  return linkClick({ button: event.button, shiftKey: event.shiftKey, altKey: event.altKey, withKey }, live, rendered)
+}

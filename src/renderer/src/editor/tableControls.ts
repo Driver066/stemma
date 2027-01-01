@@ -4,6 +4,7 @@ import type { TransactionSpec } from '@codemirror/state'
 import { columnName, type Align } from '../../../shared/tableFormat'
 import { GridAnalysis } from './gridAnalysis'
 import { button, GridActions, summaryBox } from './gridActions'
+import { TABLE_LINK } from './linkClick'
 import { t } from '../i18n'
 import { cellTable, editCells, isTableInput, revealCell, startCell } from './tableCells'
 import { cellAt, cellOfTable } from './tablePlaces'
@@ -142,7 +143,8 @@ class TableControls {
     this.drag = null
     const target = event.target as HTMLElement
     const next = hit(target)
-    if (!next || target.closest('a') || !readGrid(this.view.state, next)) return
+    if (!next || (!event.shiftKey && target.closest(`${TABLE_LINK}, .cm-link-rendered`))) return
+    if (!readGrid(this.view.state, next)) return
     const current = this.current()
     const selected = this.view.state.field(gridRange)
     if (event.button === 2 && selected?.from === next.from && contains(selected, next.head.row, next.head.column)) {
