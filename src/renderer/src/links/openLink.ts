@@ -162,7 +162,7 @@ export function openWebLink(address: string): void {
 /** Opens a workspace file or reveals a folder in the file tree. */
 export async function openMarkdownLink(address: string, from: string, newTab = false): Promise<boolean> {
   const origin = navigationOrigin()
-  let path = address.startsWith('#') ? from : resolveMarkdownAddress(address, from, workspaceFiles())
+  let path = resolveMarkdownAddress(address, from, workspaceFiles())
   if (path === null) {
     // The file index omits directories, including empty ones. Check just the parent.
     const wanted = markdownPath(address, from)

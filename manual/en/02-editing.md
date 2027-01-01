@@ -56,7 +56,7 @@ The narrow bar to the right of a note has buttons for formatting, math, Greek le
 
 - Select text and click Underline, or choose Text Superscript, Text Subscript, Small Text or Keyboard Key in More Formatting. Repeat to undo the style. With no selection, type between the tags and press Tab to leave them.
 - For H₂O, select the 2 and choose More Formatting > Text Subscript. In a formula use Common Math > Subscript.
-- Insert offers tables, code blocks, dividers, line breaks, footnotes, inline footnotes, block IDs and drawings. Lists offers bulleted, numbered and task lists.
+- Insert offers tables, code blocks, dividers, line breaks, footnotes, inline footnotes, block IDs, [custom anchors](05-links.md#custom-anchors) and drawings. Lists offers bulleted, numbered and task lists.
 - Choose Background Color from the context menu or Markdown > Format, or add it to the bar in settings. Text and background colors can be changed or removed independently. More Formatting > Clear Formatting removes both colors and text styles.
 
 ### Customizing the format bar

@@ -30,6 +30,7 @@ const SKIPPED_BLOCKS = new Set([
   'LinkReference',
   'HorizontalRule',
   'CenterTag',
+  'CustomAnchor',
   'TableDelimiter'
 ])
 

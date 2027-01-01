@@ -23,7 +23,7 @@ function CalloutLabel({ name }: { name: string }) {
 const icons = {
   quote: Quote, math: Sigma, image: Image, structure: FileImage, drawing: FileImage, embed: FileImage,
   rule: SeparatorHorizontal, pageBreak: FileMinus2, comment: MessageSquareDashed, htmlComment: MessageSquareDashed,
-  centerStart: AlignCenter, centerEnd: AlignCenter, html: Braces, reference: Link2, blockId: Hash
+  anchor: Link2, centerStart: AlignCenter, centerEnd: AlignCenter, html: Braces, reference: Link2, blockId: Hash
 }
 
 function label(info: BlockInfo): { name: string; icon?: ReactNode; count?: string } {

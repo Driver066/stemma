@@ -3,6 +3,7 @@ import type { SyntaxNode } from '@lezer/common'
 import { parseCallout } from '../../../shared/calloutTypes'
 import { labFence } from '../../../shared/lab/catalog'
 import type { Kind as LabKind } from '../../../shared/lab/catalog'
+import { readAnchor } from '../../../shared/inlineHtml'
 import { imageSize, isImage, isStructureFile } from '../../../shared/links'
 import { cellBars } from '../../../shared/tableRows'
 
@@ -17,7 +18,7 @@ export type BlockInfo =
   | { kind: 'lab'; experiment: LabKind }
   | { kind: 'footnote'; label: string }
   | { kind: 'quote' | 'math' | 'image' | 'embed' | 'drawing' | 'structure' | 'rule' | 'pageBreak'
-      | 'comment' | 'htmlComment' | 'centerStart' | 'centerEnd' | 'html' | 'reference' | 'blockId' | 'paragraph' }
+      | 'comment' | 'htmlComment' | 'anchor' | 'centerStart' | 'centerEnd' | 'html' | 'reference' | 'blockId' | 'paragraph' }
 
 interface Span { from: number; to: number; code: boolean }
 
@@ -213,6 +214,7 @@ export function paragraphPreview(doc: Text, block: SyntaxNode): ParagraphPreview
     case 'CommentBlock': return { info: { kind: 'htmlComment' }, summary: '' }
     case 'HorizontalRule': return { info: { kind: 'rule' }, summary: '' }
     case 'PageBreak': return { info: { kind: 'pageBreak' }, summary: '' }
+    case 'CustomAnchor': return { info: { kind: 'anchor' }, summary: readAnchor(read(doc, block)) ?? '' }
     case 'CenterTag': return { info: { kind: read(doc, block).startsWith('</') ? 'centerEnd' : 'centerStart' }, summary: '' }
     case 'HTMLBlock': return { info: { kind: 'html' }, summary: '' }
     case 'LinkReference': return { info: { kind: 'reference' }, summary: read(doc, block.getChild('LinkLabel')).slice(1, -1) }

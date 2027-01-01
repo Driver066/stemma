@@ -6,6 +6,16 @@
  * and background color.
  */
 
+/** An empty GitHub-style anchor. Keep the name as text, never as a DOM id or HTML. */
+export const CUSTOM_ANCHOR = /<a[ \t]+(?:id|name)[ \t]*=[ \t]*(["'])([\p{L}\p{M}\p{N}_.:-]+)\1[ \t]*>[ \t]*<\/a[ \t]*>/iu
+
+export function readAnchor(text: string): string | null {
+  const tag = text.trim()
+  if (!tag.startsWith('<')) return null
+  const match = CUSTOM_ANCHOR.exec(tag)
+  return match && match[0] === tag ? match[2] : null
+}
+
 /** Each tag that is applied, and how its text looks. */
 export const INLINE_HTML_STYLES: Record<string, string> = {
   u: 'text-decoration: underline',

@@ -38,6 +38,13 @@ describe('Obsidian syntax in print', () => {
     )
   })
 
+  it('omits anchor markers in exports and keeps examples literal', () => {
+    const source = '<a id="start"></a>\n\nTry <a name="here"></a>H8.'
+    expect(render(source)).toBe('<p>Try H8.</p>\n')
+    expect(tex(source)).toBe('Try H8.')
+    expect(render('`<a id="start"></a>`')).toContain('&lt;a id=')
+  })
+
   it('leaves other HTML as text', () => {
     expect(render('<script>alert(1)</script> <u>open')).toBe('<p>&lt;script&gt;alert(1)&lt;/script&gt; &lt;u&gt;open</p>\n')
   })
