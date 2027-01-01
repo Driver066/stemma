@@ -32,7 +32,7 @@ May I borrow the book? Can you lend it to me?
 > Click Study Tape and select Tape Eraser beside it. Drag across both answers before releasing. Are both words still there? Try Cmd/Ctrl+Z.
 
 > [!exercise] Erase just the formatting %%event tape:format%% %%has borrow and lend%% %%optional%%
-> Select Formatting Eraser beside Study Tape. Drag across the bold and highlighted words below. Check that both words remain and press Esc to finish.
+> Click Formatting Eraser directly, just left of the divider in the tab bar. Drag across the bold and highlighted words below. Check that both words remain and press Esc to finish.
 
 Compare **borrow** and ==lend==.
 
@@ -52,7 +52,7 @@ To borrow is to take temporarily.
 May I borrow your pen? Can you lend it to me?
 
 > [!exercise] Compare daily review with free practice %%event cards:review%% %%event cards:practice%% %%optional%%
-> In Review, click Start. Rate a card in the new tab and note its next review time. Return to the note, click the small sidebar button beside Free practice, then rate a card there. Check whether its schedule changed.
+> In Review, click ⓘ beside Daily review to see where you can practice. Press Esc and click Start. Rate a card in the new tab and note its next review time. Return to the note, click the small sidebar button beside Free practice, then rate a card there. Check whether its schedule changed.
 
 ## Optional · Format a sentence
 

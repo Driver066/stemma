@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { app, chooseFromNextMenu, editor, launch, page, readFile, showPanel, treeItem, useWorkspace, workspace } from './harness'
+import { app, chooseFromNextMenu, editor, launch, modifier, page, readFile, showPanel, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -19,13 +19,13 @@ const grade = (n: number) => panel().locator('[data-grade="' + n + '"]')
 const deck = () => panel().locator('.card-deck select')
 async function write(face: string, text: string) {
   await field(face).focus()
-  await page.keyboard.press('Control+a')
+  await page.keyboard.press(`${modifier}+a`)
   await page.keyboard.insertText(text)
 }
 async function select(text: string) {
   const line = editor(file).locator('.cm-line', { hasText: text }).first()
   await line.click()
-  await page.keyboard.press('End')
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End')
   for (const _ of text) await page.keyboard.press('Shift+ArrowLeft')
   return line
 }
@@ -85,8 +85,8 @@ test('edits formatting inside the card and hides syntax when focus leaves the fi
   await select('selection')
   await page.locator('.quick-card').click()
   await field('front').focus()
-  await page.keyboard.press('Control+a')
-  await page.keyboard.press('Control+b')
+  await page.keyboard.press(`${modifier}+a`)
+  await page.keyboard.press(`${modifier}+b`)
   await expect(field('front')).toContainText('**selection**')
   await write('back', 'More details')
   await expect(field('front')).toHaveText('selection')
@@ -102,7 +102,7 @@ test('multiple blanks accept their own alternatives, flag errors, then clear the
   await write('front', 'I borrow, you lend.')
   for (const [start, length] of [[14, 4], [2, 6]]) {
     await field('front').focus()
-    await page.keyboard.press('Home')
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Home')
     for (let i = 0; i < start; i++) await page.keyboard.press('ArrowRight')
     for (let i = 0; i < length; i++) await page.keyboard.press('Shift+ArrowRight')
     await button('Make blank').click()
@@ -224,4 +224,30 @@ test('changes card content, moves it into another deck and preserves its review 
   await button('Delete').click()
   await button('Confirm deletion').click()
   await expect(panel()).toContainText('No cards in this deck yet.')
+})
+
+test('opens contextual help without launching a review, even with no difficult cards', async () => {
+  await draft()
+  await button('One side').click()
+  await write('front', 'Help me remember')
+  await create()
+  await section('study')
+  await expect(practice('mistakes')).toBeDisabled()
+  for (const [name, explanation] of [
+    ['Daily review', 'stay in the sidebar'],
+    ['Difficult cards', 'Again or Hard'],
+    ['Next 7 days', 'Scheduled reviews only']
+  ]) {
+    const info = button('About ' + name)
+    const dialog = panel().getByRole('dialog', { name: 'About ' + name })
+    await expect(panel().getByText(explanation, { exact: false })).toBeHidden()
+    await info.click()
+    await expect(dialog).toBeInViewport({ ratio: 1 })
+    await expect(dialog).toContainText(explanation)
+    await expect(dialog.getByRole('button')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(reviewTab()).toHaveCount(0)
+    await expect(panel().locator('.card-review')).toHaveCount(0)
+  }
 })

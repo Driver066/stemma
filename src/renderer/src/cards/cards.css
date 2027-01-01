@@ -87,9 +87,38 @@
 .card-stat b { display: block; font-weight: 550; font-size: 24px; color: var(--text); font-variant-numeric: tabular-nums; }
 .card-stat > div:first-child b { color: var(--card-ink); }
 .card-practices { grid-template-columns: 1fr; gap: 8px; }
-.study-panel .card-practices .card-practice { justify-content: flex-start; padding: 11px 9px; gap: 7px; }
-.card-practices svg { color: var(--card-ink); flex-shrink: 0; }
-.card-practices small { margin-left: auto; }
+.study-panel .card-heading { display: flex; align-items: center; flex: 1; }
+.card-heading, .card-practice-item {
+  anchor-scope: --card-help;
+  anchor-name: --card-help;
+}
+.study-panel .panel-help { position-try-fallbacks: flip-block; }
+.card-heading .panel-help, .card-practice-item .panel-help {
+  position-anchor: --card-help;
+  width: min(300px, anchor-size(width));
+  margin: 4px 0;
+}
+.card-row .card-heading .panel-help { width: min(270px, 100cqi); }
+/* The info button occupies its own column over the practice button.
+   It remains available when an empty queue disables practice. */
+.card-practice-item {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: minmax(0, max-content) auto 1fr auto;
+  align-items: center;
+}
+.study-panel button.card-practice {
+  display: grid;
+  grid-area: 1 / 1 / 2 / -1;
+  grid-template-columns: subgrid;
+  padding: 11px 9px;
+  gap: 0;
+}
+.card-practice > span { display: flex; align-items: center; gap: 7px; text-align: start; }
+.card-practice svg { color: var(--card-ink); flex-shrink: 0; }
+.card-practice small { grid-column: 3; justify-self: end; margin-inline: 4px 7px; }
+.card-practice-item > .panel-info { grid-area: 1 / 2; z-index: 1; }
 .card-bars { display: grid; grid-template-columns: repeat(7, 1fr); align-items: end; gap: 2px; }
 .card-bars > div { display: grid; justify-items: center; gap: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .card-bars i { width: 60%; max-width: 29px; background: var(--accent); border-radius: 4px 4px 0 0; }
@@ -156,10 +185,8 @@
 .card-accepted:empty { display: none; }
 .card-accepted .card-content { font-size: 13px; padding: 2px 8px; border-radius: 6px; background: var(--card-soft); }
 .card-launch { display: flex; gap: 6px; }
-.card-launch > button:first-child { flex: 1; }
+.card-launch > .card-primary { flex: 1; }
 .study-panel .card-launch .card-inline { width: 36px; color: var(--card-ink); }
-.card-launch-hint { display: flex; align-items: center; gap: 6px; }
-.card-launch-hint svg { flex: none; }
 .study-page {
   height: 100%;
   overflow: auto;

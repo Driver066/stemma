@@ -4,6 +4,7 @@ import { day, plan, queue } from '../../../shared/studyCards'
 import type { Deck, Practice, StudyCard } from '../../../shared/studyCards'
 import { recordEvent } from '../exercises/facts'
 import { t, useLocale } from '../i18n'
+import { PanelHelp } from '../panels/PanelHeader'
 import { Review } from './Review'
 
 interface Session {
@@ -71,12 +72,16 @@ export function Study({ cards, deck, active, saving, create, save, openTab, requ
   function launch(mode: Practice, count: number, content: React.ReactNode) {
     const label = t(`cards.${mode}`)
     const destination = t('cards.inSidebar', { name: label })
-    return <div className="card-launch">
-      <button type="button" className={mode === 'daily' ? 'card-primary' : 'card-practice'} data-practice={mode}
+    const primary = <button type="button" className={mode === 'daily' ? 'card-primary' : 'card-practice'} data-practice={mode}
         title={openTab ? t('cards.inTab', { name: label }) : label}
         onClick={() => openTab ? openTab({ deckId: deck.id, mode }) : start(mode)} disabled={!count}>
         {content}{count ? (openTab ? <SquareArrowOutUpRight size={14} /> : <ArrowRight size={15} />) : null}
       </button>
+    return <div className="card-launch">
+      {mode === 'daily' ? primary : <div className="card-practice-item">
+        {primary}
+        {mode === 'mistakes' && <PanelHelp title={label} help={t('cards.mistakesHint')} />}
+      </div>}
       {openTab && <button type="button" className="card-inline" data-inline={mode} aria-label={destination} title={destination}
         onClick={() => start(mode)} disabled={!count}><PanelRight size={15} /></button>}
     </div>
@@ -126,7 +131,11 @@ export function Study({ cards, deck, active, saving, create, save, openTab, requ
   const reviewed = cards.filter(({ schedule }) => schedule.last_review && schedule.last_review >= day(now)).length
   return <div className="card-stack">
     <section className="card-plan card-stack">
-      <div className="card-row"><strong>{t('cards.daily')}</strong>
+      <div className="card-row">
+        <div className="card-heading">
+          <strong>{t('cards.daily')}</strong>
+          {openTab && <PanelHelp title={t('cards.daily')} help={t('cards.locationHint')} />}
+        </div>
         <small>{now.toLocaleDateString(locale, { month: 'short', day: 'numeric', weekday: 'short' })}</small>
       </div>
       <div className="card-stat">
@@ -136,7 +145,6 @@ export function Study({ cards, deck, active, saving, create, save, openTab, requ
       </div>
       {launch('daily', remaining, remaining ? t('cards.start', { n: String(remaining) }) :
         <>{t('cards.complete')}<CheckCircle2 size={15} /></>)}
-      {openTab && <small className="card-launch-hint"><PanelRight size={13} />{t('cards.locationHint')}</small>}
       {next && <small>{t('cards.next', { time: next.toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) })}</small>}
       {!fresh.length && cards.some((item) => item.started === undefined) && <small>{t('cards.nextNew')}</small>}
     </section>
@@ -145,12 +153,14 @@ export function Study({ cards, deck, active, saving, create, save, openTab, requ
       {practices.map(([mode, Icon]) => {
         const count = queue(cards, deck.newLimit, mode, now).length
         return <div key={mode}>{launch(mode, count,
-          <><Icon size={16} />{t(`cards.${mode}`)}<small>{count}</small></>)}</div>
+          <><span><Icon size={16} />{t(`cards.${mode}`)}</span><small>{count}</small></>)}</div>
       })}
     </div>
-    <small>{t('cards.mistakesHint')}</small>
     <section className="card-stack">
-      <strong>{t('cards.forecast')}</strong>
+      <div className="card-heading">
+        <strong>{t('cards.forecast')}</strong>
+        <PanelHelp title={t('cards.forecast')} help={t('cards.forecastHint')} />
+      </div>
       <div className="card-bars">
         {forecast.map(({ date, count }) => <div key={+date}>
           <span>{count}</span>
@@ -158,7 +168,6 @@ export function Study({ cards, deck, active, saving, create, save, openTab, requ
           <small>{date.getMonth() + 1}/{date.getDate()}</small>
         </div>)}
       </div>
-      <small>{t('cards.forecastHint')}</small>
     </section>
   </div>
 }
