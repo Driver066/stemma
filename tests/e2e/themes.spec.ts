@@ -271,6 +271,46 @@ test('fonts come with the app and go into the font variables', async () => {
   await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--font-prose'))).toBe('')
 })
 
+test('font presets update all four choices and allow individual overrides', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ fontSize: 19, wenkaiBoldStroke: 0.031, colorTheme: 'paper' }))
+  await openAppearance()
+  const preset = page.getByRole('combobox', { name: 'Font preset' })
+  const latin = page.getByRole('combobox', { name: 'Latin text' })
+  await expect(preset).toHaveValue('theme')
+  await preset.selectOption('flight')
+  await expect.poll(async () => (await storedSettings()).fonts).toEqual({
+    latin: 'source-serif', cjk: 'noto-sans', heading: 'noto-serif', code: 'jetbrains-mono'
+  })
+  await preset.selectOption('folio')
+  await expect.poll(async () => (await storedSettings()).fonts).toEqual({
+    latin: 'literata', cjk: 'noto-serif', heading: 'noto-sans', code: 'source-code-pro'
+  })
+
+  for (const name of ['Atkinson Hyperlegible Next', 'IBM Plex Sans', 'Source Sans 3']) {
+    await latin.selectOption({ label: name })
+    await expect(preset).toHaveValue('custom')
+    const family = name + ' Variable'
+    await expect.poll(() => variable('--font-prose')).toContain(family)
+    const loaded = await page.evaluate(async (family) => {
+      const faces = await document.fonts.load(`16px "${family}"`, 'Il1O0')
+      return faces.length > 0 && faces.every((face) => face.status === 'loaded')
+    }, family)
+    expect(loaded).toBe(true)
+  }
+  await latin.selectOption('literata')
+  await expect(preset).toHaveValue('folio')
+  await preset.selectOption('field-notes')
+  await expect(page.getByRole('slider', { name: 'LXGW WenKai bold stroke' })).toHaveValue('0.031')
+  await expect.poll(storedSettings).toMatchObject({
+    fonts: { latin: 'inter', cjk: 'wenkai', heading: 'text', code: 'maple-mono' },
+    fontSize: 19, wenkaiBoldStroke: 0.031, colorTheme: 'paper'
+  })
+  await preset.selectOption('theme')
+  await expect.poll(async () => (await storedSettings()).fonts).toEqual({
+    latin: 'theme', cjk: 'theme', heading: 'text', code: 'theme'
+  })
+})
+
 test('WenKai stroke follows the chosen Chinese and heading fonts independently', async () => {
   await openAppearance()
   const text = page.getByRole('combobox', { name: 'Chinese text' })

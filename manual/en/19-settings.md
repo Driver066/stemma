@@ -62,11 +62,21 @@ Under Appearance > Theme, **Code navigation** shows nearby line numbers on the r
 
 **LaTeX syntax highlighting** lets you change the colors of structure commands, environment names, general and math commands, math content, delimiters and alignment, reference keys and comments. Choose Light or Dark and change a swatch to see the sample update. Follow the theme resets one color. Follow the theme for all resets all LaTeX colors for that look.
 
-**Fonts** pick one font each for Latin text, Chinese text, headings and code. These come with Stemma, with nothing to install:
+In **Settings > Appearance > Fonts**, choose a **Font preset** to set all four fonts at once. Your color theme, text size and WenKai bold stroke stay the same.
+
+| Font preset | Latin text | Chinese text | Headings | Code |
+| --- | --- | --- | --- | --- |
+| Flight | Source Serif 4 | Source Han Sans | Source Han Serif | JetBrains Mono |
+| Folio | Literata | Source Han Serif | Source Han Sans | Source Code Pro |
+| Field Notes | Inter | LXGW WenKai | Same as the text | Maple Mono |
+
+You can still change each font separately. If the combination doesn't match a preset, the menu shows **Custom**. Choose **From the theme** to restore the defaults. Text and code use the theme's fonts, and headings follow the text.
+
+These fonts come with Stemma.
 
 | For | Fonts |
 | --- | --- |
-| Latin text | Inter, Source Serif 4, Literata |
+| Latin text | Inter, Source Serif 4, Literata, Atkinson Hyperlegible Next, IBM Plex Sans, Source Sans 3 |
 | Chinese text | Source Han Sans (Noto Sans SC), Source Han Serif (Noto Serif SC), LXGW WenKai |
 | Headings | Smiley Sans, or the Chinese fonts above |
 | Code | JetBrains Mono, Fira Code, Cascadia Code, Source Code Pro, Maple Mono |
