@@ -1,4 +1,4 @@
-import { QrCode, RefreshCw } from 'lucide-react'
+import { ChevronLeft, ChevronRight, QrCode, RefreshCw } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -9,7 +9,7 @@ import { describeError } from '../errors'
 import { openPath, toasts } from '../fileOps'
 import { t, useLocale } from '../i18n'
 import { PanelHeader } from '../panels/PanelHeader'
-import { inkDrawing, markIpadUnsaved, mergeUpdate } from './board'
+import { inkPages, markIpadUnsaved, mergeUpdate } from './board'
 import { IpadPreview } from './IpadPreview'
 import './desktop.css'
 
@@ -28,8 +28,13 @@ export function IpadBoard({ activePath, slot, active }: BoardProps) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const phase = status?.phase
-  const hasInk = !!status?.strokes.length
+  // Browsing pages here never changes the page under the Pencil.
+  const [review, setReview] = useState<number | null>(null)
+  const hasInk = !!status?.pages.some(page => page.length)
   const closed = phase === 'closed'
+  const current = status?.page ?? 0
+  const viewed = review ?? (closed && status && hasInk && !status.strokes.length
+    ? status.pages.findIndex(page => page.length) : current)
   const readyToPair = !status || (closed && !hasInk)
 
   async function refresh() {
@@ -66,6 +71,7 @@ export function IpadBoard({ activePath, slot, active }: BoardProps) {
   // Reachable only after the server has closed, and after saving or confirming discard.
   function reset() {
     markIpadUnsaved(false)
+    setReview(null)
     setStatus(null)
     setError('')
   }
@@ -86,7 +92,7 @@ export function IpadBoard({ activePath, slot, active }: BoardProps) {
 
   async function save(insert: boolean) {
     if (!status || !hasInk) return
-    const scene = inkDrawing(status.strokes)
+    const scene = inkPages(status.pages)
     if (insert && activePath) {
       if (!await insertDrawing(activePath, scene)) {
         setError(t('ipad.insertFailed'))
@@ -119,7 +125,10 @@ export function IpadBoard({ activePath, slot, active }: BoardProps) {
           <p className="ipad-trust">{t('ipad.trust')}</p>
           <footer>
             <button type="button" className="settings-button settings-button-primary" disabled={!address || busy}
-              onClick={() => void run(async () => setStatus(await window.stemma.ipad.start(address)))}>
+              onClick={() => void run(async () => {
+                setReview(null)
+                setStatus(await window.stemma.ipad.start(address))
+              })}>
               <QrCode size={15} />{t('ipad.qr')}
             </button>
           </footer>
@@ -136,8 +145,23 @@ export function IpadBoard({ activePath, slot, active }: BoardProps) {
             {t(`ipad.${status.phase}`)}
             {status.pending > 0 && !closed && <span>{t('ipad.pending', { count: String(status.pending) })}</span>}
           </div>
-          <IpadPreview strokes={status.strokes} preview={status.preview} />
+          {status.pages.length > 1 && <div className="ipad-pages">
+            <button type="button" className="icon-button" disabled={!viewed}
+              title={t('ipad.previous')} aria-label={t('ipad.previous')} onClick={() => setReview(viewed - 1)}>
+              <ChevronLeft size={16} />
+            </button>
+            <span>{viewed + 1} / {status.pages.length}</span>
+            <button type="button" className="icon-button" disabled={viewed + 1 === status.pages.length}
+              title={t('ipad.next')} aria-label={t('ipad.next')} onClick={() => setReview(viewed + 1)}>
+              <ChevronRight size={16} />
+            </button>
+            {!closed && <button type="button" className="ipad-fit" aria-pressed={review === null}
+              onClick={() => setReview(null)}>{t('ipad.follow', { page: String(current + 1) })}</button>}
+          </div>}
+          <IpadPreview key={viewed} strokes={status.pages[viewed]} preview={viewed === current ? status.preview : null}
+            blank={closed || viewed !== current ? t('ipad.emptyPage') : t('ipad.blank')} />
           {phase === 'offline' && <p>{t('ipad.reconnect')}</p>}
+          {closed && status.pages.length > 1 && <p>{t('ipad.allPages')}</p>}
           {closed && <p>{t(activePath && isTextNote(activePath) ? 'ipad.after' : 'ipad.needNote')}</p>}
         </>}
         {status && !closed && <footer>

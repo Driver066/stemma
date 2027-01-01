@@ -1,20 +1,26 @@
-/** A tablet has one sheet of paper, in drawing coordinates independent of either display. */
+/** Every page uses the same drawing coordinates, independent of either display. */
 export const INK_WIDTH = 1200
 export const INK_HEIGHT = 850
+export const MAX_INK_PAGES = 32
 
 export type InkPoint = [number, number, number]
 export interface InkStroke {
   id: string
   color: string
   width: number
+  dashed?: boolean
   points: InkPoint[]
 }
 
-export type InkAction =
+type PageEdit =
   | { type: 'draw'; stroke: InkStroke }
   | { type: 'erase'; ids: string[] }
+  | { type: 'clear' }
   | { type: 'undo' }
   | { type: 'redo' }
+
+/** Selecting the first index beyond the last page appends one blank page. */
+export type InkAction = PageEdit | { type: 'page'; page: number }
 
 export type IpadPhase = 'pairing' | 'waiting' | 'online' | 'offline' | 'closed' | 'full'
 
@@ -24,6 +30,8 @@ export interface IpadStatus {
   url: string
   address: string
   peer?: string
+  page: number
+  pages: InkStroke[][]
   strokes: InkStroke[]
   preview: InkStroke | null
   pending: number
@@ -49,7 +57,7 @@ export interface IpadRequest {
 export interface IpadResponse {
   phase: IpadPhase
   ack: number
-  history?: InkHistory
+  history?: InkBook
   finish?: boolean
 }
 
@@ -63,8 +71,10 @@ function between(value: unknown, low: number, high: number): boolean {
 
 /** Accept only ink. Never deserialize a remote Excalidraw scene, link, image or path. */
 export function isInkStroke(value: unknown): value is InkStroke {
-  if (!value || typeof value !== 'object' || Object.keys(value).length !== 4) return false
-  const { id, color, width, points } = value as Partial<InkStroke>
+  if (!value || typeof value !== 'object') return false
+  const { id, color, width, dashed, points } = value as Partial<InkStroke>
+  if (Object.keys(value).length !== (dashed === undefined ? 4 : 5) ||
+      (dashed !== undefined && typeof dashed !== 'boolean')) return false
   return isId(id) && typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)
     && between(width, 1, 16) && Array.isArray(points) && points.length > 0 && points.length <= 8000
     && points.every((p) => Array.isArray(p) && p.length === 3 &&
@@ -78,6 +88,8 @@ export function isInkAction(value: unknown): value is InkAction {
   switch (action.type) {
     case 'draw': return size === 2 && isInkStroke(action.stroke)
     case 'erase': return size === 2 && Array.isArray(action.ids) && action.ids.length > 0 && action.ids.length <= 2000 && action.ids.every(isId)
+    case 'page': return size === 2 && Number.isInteger(action.page) && action.page >= 0 && action.page < MAX_INK_PAGES
+    case 'clear':
     case 'undo':
     case 'redo': return size === 1
     default: return false
@@ -102,12 +114,15 @@ export function emptyInk(): InkHistory {
 }
 
 /** Used on both sides so optimistic drawing and replay after a lost reply agree. */
-export function applyInk(history: InkHistory, action: InkAction): InkHistory {
+export function applyInk(history: InkHistory, action: PageEdit): InkHistory {
   const { strokes, undo, redo } = history
   let change: InkChange | undefined
   if (action.type === 'draw') {
     if (strokes.some((line) => line.id === action.stroke.id)) return history
     change = { added: [action.stroke], removed: [], positions: [] }
+  } else if (action.type === 'clear') {
+    if (!strokes.length) return history
+    change = { added: [], removed: strokes, positions: strokes.map((_, i) => i) }
   } else if (action.type === 'erase') {
     const ids = new Set(action.ids)
     const positions: number[] = []
@@ -130,5 +145,48 @@ export function applyInk(history: InkHistory, action: InkAction): InkHistory {
   return { strokes: next, undo: [...undo.slice(-49), change], redo: action.type === 'redo' ? redo.slice(0, -1) : [] }
 }
 
-/** Previews omit both arrays. Edits send the new order and only newly visible strokes. */
-export type IpadUpdate = Omit<IpadStatus, 'strokes'> & { strokes?: InkStroke[]; order?: string[] }
+/** Navigation is sequenced with edits, but never becomes an undo step. */
+export interface InkBook {
+  page: number
+  pages: InkHistory[]
+}
+
+export function emptyBook(): InkBook {
+  return { page: 0, pages: [emptyInk()] }
+}
+
+export function applyBook(book: InkBook, action: InkAction): InkBook {
+  const { page, pages } = book
+  if (action.type === 'page') {
+    const index = action.page
+    if (!Number.isInteger(index) || index < 0 || index > pages.length || index >= MAX_INK_PAGES || index === page) return book
+    return { page: index, pages: index === pages.length ? [...pages, emptyInk()] : pages }
+  }
+  const sheet = applyInk(pages[page], action)
+  if (sheet === pages[page]) return book
+  const next = pages.slice()
+  next[page] = sheet
+  return { page, pages: next }
+}
+
+export function inkView({ page, pages }: InkBook) {
+  return { page, pages: pages.map(sheet => sheet.strokes), strokes: pages[page].strokes }
+}
+
+/** A batch can edit several pages before a single desktop notification. */
+export type IpadUpdate = Omit<IpadStatus, 'strokes' | 'pages'> & {
+  changes?: { page: number; strokes: InkStroke[]; order: string[] }[]
+}
+
+/** No point data on previews or when flipping between existing pages. */
+export function ipadUpdate({ pages, strokes: _, ...status }: IpadStatus, sent: InkStroke[][]): IpadUpdate {
+  const update: IpadUpdate = status
+  pages.forEach((strokes, page) => {
+    if (strokes === sent[page]) return
+    const previous = new Set(sent[page]?.map(line => line.id))
+    const added = strokes.filter(line => !previous.has(line.id))
+    update.changes ??= []
+    update.changes.push({ page, strokes: added, order: strokes.map(line => line.id) })
+  })
+  return update
+}

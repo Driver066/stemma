@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { applyInk, emptyInk, isInkAction, isInkStroke } from '../../src/shared/ipad'
+import { INK_HEIGHT, applyInk, emptyInk, isInkAction, isInkStroke } from '../../src/shared/ipad'
 import type { InkStroke, IpadStatus } from '../../src/shared/ipad'
 import { parseScene, serializeScene } from '../../src/shared/drawing'
-import { steadyPoint } from '../../src/renderer/src/ipad/ink'
-import { inkDrawing, mergeUpdate } from '../../src/renderer/src/ipad/board'
+import { drawInk, steadyPoint } from '../../src/renderer/src/ipad/ink'
+import { inkDrawing, inkPages, mergeUpdate } from '../../src/renderer/src/ipad/board'
 
 vi.mock('../../src/renderer/src/i18n', () => ({ t: (key: string) => key }))
 
@@ -26,8 +26,9 @@ describe('iPad ink', () => {
 
   it('rejects coordinates outside the paper, invalid pressure and unrelated element data', () => {
     expect(isInkStroke(line('valid'))).toBe(true)
+    expect(isInkStroke({ ...line('valid'), dashed: true })).toBe(true)
     for (const extra of [
-      { color: 'url(x)' }, { id: '../escape' }, { width: Infinity }, { points: [] },
+      { dashed: 1 }, { color: 'url(x)' }, { id: '../escape' }, { width: Infinity }, { points: [] },
       { points: [[1201, 30, 0]] }, { points: [[30, 0, -1]] }, { points: [[0, 0, NaN]] },
       { points: [[0, 0, 1, 0]] }, { link: 'example' }
     ]) expect(isInkAction({ type: 'draw', stroke: { ...line('a'), ...extra } })).toBe(false)
@@ -35,19 +36,19 @@ describe('iPad ink', () => {
     expect(isInkAction({ type: 'undo', id: 1 })).toBe(false)
   })
 
-  it('damps jitter without delaying a fast stroke, changing pressure or shifting a sample by one screen pixel', () => {
+  it('damps slow jitter more strongly while preserving pressure and fast strokes', () => {
     const first: InkStroke['points'][number] = [100, 200, 0.3]
     const next: InkStroke['points'][number] = [101, 200, 0.8]
     const stable = steadyPoint(first, next, 1)
     expect(stable[0]).toBeGreaterThan(100)
-    expect(stable[0]).toBeLessThan(101)
+    expect(stable[0]).toBeCloseTo(100.5)
     expect(stable.slice(1)).toEqual([200, 0.8])
     expect(steadyPoint(first, next, 10)).toBe(next)
     for (const scale of [0.5, 1, 2, 4, 8]) {
       for (let i = 1; i < 100; i++) {
         const sample: InkStroke['points'][number] = [100 + i / 9, 200 + i / 11, 0.5]
         const point = steadyPoint(first, sample, scale)
-        expect(Math.hypot(point[0] - sample[0], point[1] - sample[1]) * scale).toBeLessThan(1)
+        expect(Math.hypot(point[0] - sample[0], point[1] - sample[1]) * scale).toBeLessThan(1.5)
       }
     }
   })
@@ -67,14 +68,75 @@ describe('iPad ink', () => {
     expect(elements[1].width).toBeGreaterThan(0)
   })
 
-  it('does not clone or lose committed strokes when updating the transient preview', () => {
-    const first: IpadStatus = { phase: 'online', address: '10.1.2.3', url: '', preview: null, strokes: [line('a')], pending: 0 }
-    const { strokes, ...change } = first
+  it('keeps dash phase across incremental samples, corners and repainting', () => {
+    const phases: number[] = []
+    const ctx = {
+      save() {}, restore() {}, setLineDash() {}, beginPath() {}, moveTo() {}, lineTo() {}, arc() {}, fill() {},
+      lineDashOffset: 0, stroke() { phases.push(this.lineDashOffset) }
+    }
+    const stroke: InkStroke = { ...line('a'), dashed: true, points: [[0, 0, 0.5]] }
+    const context = ctx as unknown as CanvasRenderingContext2D
+    drawInk(context, stroke)
+    for (const [x, y] of [[2, 0], [2, 10], [2, 18], [4, 18], [5, 18]]) {
+      stroke.points.push([x, y, 0.5])
+      drawInk(context, stroke, stroke.points.length - 1)
+    }
+    expect(phases).toEqual([0, 2, 12, 20, 1])
+    phases.length = 0
+    drawInk(context, stroke)
+    expect(phases).toEqual([0, 2, 12, 20, 1])
+  })
+
+  it('exports grouped pressure-sensitive dashes and stacks only nonempty pages', () => {
+    const dashed: InkStroke = { ...line('a'), dashed: true, points: [[0, 0, 0], [42, 0, 1]] }
+    const { elements } = parseScene(serializeScene(inkPages([[], [dashed], [], [line('b')]])))
+    expect(elements).toHaveLength(3)
+    expect(elements[0]).toMatchObject({ type: 'freedraw', id: 'a', x: 0, y: 0, width: 12, pressures: [0, 12 / 42] })
+    expect(elements[1]).toMatchObject({ type: 'freedraw', x: 21, y: 0, width: 12, pressures: [0.5, 33 / 42] })
+    expect(elements[0].groupIds).toHaveLength(1)
+    expect(elements[1].groupIds).toEqual(elements[0].groupIds)
+    expect(elements[2]).toMatchObject({ id: 'b', x: 30, y: 45 + INK_HEIGHT + 80, groupIds: [] })
+    expect(new Set(elements.map(e => e.id)).size).toBe(3)
+  })
+
+  it('avoids phantom dots at an exact dash boundary after many small samples', () => {
+    const stroke: InkStroke = {
+      ...line('a'), dashed: true, points: Array.from({ length: 1000 }, (_, i) => [4 + i * 168 / 999, 6, 0.5])
+    }
+    const { elements } = inkDrawing([stroke])
+    expect(elements).toHaveLength(8)
+    for (const element of elements) expect(element.width).toBeCloseTo(12)
+  })
+
+  it('bounds dashed element expansion on long alternating sweeps', () => {
+    const stroke: InkStroke = {
+      ...line('a'), dashed: true, points: Array.from({ length: 150 }, (_, i) => [i % 2 * 1200, 0, 0.5])
+    }
+    const { elements } = inkDrawing([stroke])
+    expect(elements).toHaveLength(1)
+    expect(elements[0]).toMatchObject({ type: 'line', strokeStyle: 'dashed', id: 'a' })
+    expect(elements[0].points).toHaveLength(stroke.points.length)
+  })
+
+  it('does not clone or lose committed strokes when previewing, turning or clearing pages', () => {
+    const strokes = [line('a')]
+    const first: IpadStatus = {
+      phase: 'online', address: '10.1.2.3', url: '', preview: null, page: 0, pages: [strokes], strokes, pending: 0
+    }
+    const { strokes: _, pages: __, ...change } = first
     const preview = mergeUpdate(first, { ...change, preview: line('b') })
     expect(preview.strokes).toBe(strokes)
-    const both = mergeUpdate(preview, { ...change, order: ['a', 'b'], strokes: [line('b')] })
+    expect(preview.pages).toBe(first.pages)
+    const both = mergeUpdate(preview, { ...change, changes: [
+      { page: 0, order: ['a', 'b'], strokes: [line('b')] }, { page: 1, order: ['c'], strokes: [line('c')] }
+    ] })
     expect(both.strokes).toEqual([line('a'), line('b')])
     expect(both.strokes[0]).toBe(strokes[0])
-    expect(mergeUpdate(both, { ...change, order: [], strokes: [] }).strokes).toEqual([])
+    const flipped = mergeUpdate(both, { ...change, page: 1 })
+    expect(flipped.strokes).toBe(both.pages[1])
+    const empty = mergeUpdate(flipped, { ...change, changes: [{ page: 0, order: [], strokes: [] }] })
+    expect(empty.strokes).toEqual([])
+    expect(empty.pages[1]).toBe(flipped.strokes)
+    expect(both.pages[0]).toHaveLength(2)
   })
 })

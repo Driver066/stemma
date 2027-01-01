@@ -181,7 +181,7 @@ test('keeps writing through a delayed sync and a missing pen-up, with a movable 
     await expect(button('smooth')).toHaveAttribute('aria-pressed', 'false')
     await button('guides').click()
     await button('auto').click()
-    await button('two-finger').click()
+    await expect(button('two-finger')).toHaveAttribute('aria-pressed', 'true')
     await button('paper-grid').click()
 
     const sheet = tablet.locator('#paper')
@@ -318,6 +318,128 @@ test('keeps writing through a delayed sync and a missing pen-up, with a movable 
     resume()
     await tablet.close()
     // The unsaved sheet would otherwise ask for confirmation at teardown.
+    await page.evaluate(() => { window.confirm = () => true })
+  }
+})
+
+test('uses the first contact after a tool change and recovers multiple pages with dashed ink', async () => {
+  await app.evaluate(() => { process.env.STEMMA_IPAD_TEST_LOOPBACK = '1' })
+  await treeItem('notes').click()
+  await treeItem('hw1.md').click()
+  await editor('notes/hw1.md').locator('.cm-content').click()
+  await showPanel('tablet')
+  const panel = page.locator('.ipad-dialog')
+  const preview = panel.locator('.ipad-preview')
+  await panel.getByRole('button', { name: 'Show QR code' }).click()
+  const tablet = await openTablet()
+  let offline = false
+  try {
+    await tablet.route('**/sync', route => offline ? route.abort() : route.continue())
+    await tablet.goto(await panel.locator('.ipad-url').innerText())
+    await panel.getByRole('button', { name: 'Allow connection' }).click()
+    const tool = (action: string) => tablet.locator('[data-action=' + action + ']')
+    const sheet = tablet.locator('#paper')
+    await expect(tool('pen')).toBeEnabled()
+    // All contacts happen in the same task. Simulate both a lost pen-up
+    // and a delayed compatibility click that must not override the new tool.
+    const observed = await sheet.evaluate(canvas => {
+      const rect = canvas.getBoundingClientRect()
+      const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2
+      const send = (type: string, dx = 0) => canvas.dispatchEvent(new PointerEvent('pointer' + type, {
+        pointerType: 'pen', pointerId: 50, button: 0, clientX: x + dx, clientY: y, bubbles: true
+      }))
+      const button = (key: string) => document.querySelector('[data-action=' + key + ']')!
+      const press = (key: string) => button(key).dispatchEvent(new PointerEvent('pointerdown', {
+        pointerType: 'pen', pointerId: 55, bubbles: true, cancelable: true, button: 0
+      }))
+      const touches = (type: string, span: number) => {
+        const e = new Event('touch' + type, { bubbles: true, cancelable: true })
+        Object.defineProperty(e, 'changedTouches', { value: [-1, 1].map((side, id) => ({
+          identifier: id, clientX: x + side * span, clientY: y, touchType: 'direct', radiusX: 30, radiusY: 30
+        })) })
+        canvas.dispatchEvent(e)
+      }
+      const modes: string[] = []
+      const current = () => modes.push(button('erase').getAttribute('aria-pressed') === 'true' ? 'erase' : 'pen')
+      send('down')
+      press('erase')
+      current()
+      send('down')
+      send('up')
+      press('pen')
+      button('erase').dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }))
+      current()
+      send('down')
+      send('up', 45)
+      touches('start', 60)
+      touches('end', 60)
+      current()
+      touches('start', 60)
+      touches('move', 120)
+      touches('end', 120)
+      modes.push(button('fit').textContent!)
+      touches('start', 120)
+      touches('move', 30)
+      touches('end', 30)
+      modes.push(button('fit').textContent!)
+      current()
+      return modes
+    })
+    expect(observed).toEqual(['erase', 'pen', 'erase', '200%', '50%', 'erase'])
+    await expect(preview).toHaveAttribute('data-strokes', '1')
+    await tool('fit').click()
+    await expect(tool('fit')).toHaveText('100%')
+    await tool('in').click()
+    await expect(tool('fit')).toHaveText('125%')
+    offline = true
+    await tool('add').click()
+    await expect(tablet.locator('#status')).toHaveAttribute('data-phase', 'offline')
+    await expect(tool('undo')).toBeDisabled()
+    await expect(tool('fit')).toHaveText('100%')
+    await tool('dash').click()
+    await expect(tool('dash')).toHaveAttribute('aria-pressed', 'true')
+    await expect(tool('pen')).toHaveAttribute('aria-pressed', 'true')
+    const r = (await sheet.boundingBox())!
+    await tablet.mouse.move(r.x + r.width / 2 - 130, r.y + r.height / 2)
+    await tablet.mouse.down()
+    await tablet.mouse.move(r.x + r.width / 2 + 130, r.y + r.height / 2, { steps: 30 })
+    await tablet.mouse.up()
+    await tool('clear').click()
+    await expect(tool('clear')).toBeDisabled()
+    await tool('previous').click()
+    await expect(tool('fit')).toHaveText('125%')
+    await expect(tool('clear')).toBeEnabled()
+    await tool('next').click()
+    await expect(tool('clear')).toBeDisabled()
+    await tool('undo').click()
+    await expect(tool('clear')).toBeEnabled()
+    await tool('redo').click()
+    await expect(tool('clear')).toBeDisabled()
+    await tool('undo').click()
+    await tool('add').click()
+    await expect(tablet.locator('#page-count')).toHaveText('3 / 3')
+    offline = false
+    await tablet.reload()
+    const counter = panel.locator('.ipad-pages span')
+    await expect(counter).toHaveText('3 / 3', { timeout: 12_000 })
+    await expect(preview).toHaveAttribute('data-strokes', '0')
+    await panel.getByRole('button', { name: 'Previous page' }).click()
+    await expect(counter).toHaveText('2 / 3')
+    await expect(preview).toHaveAttribute('data-strokes', '1')
+    await expect(tablet.locator('#page-count')).toHaveText('3 / 3')
+    await panel.getByRole('button', { name: /Follow iPad/ }).click()
+    await expect(counter).toHaveText('3 / 3')
+    await panel.getByRole('button', { name: 'End connection' }).click()
+    await expect(counter).toHaveText('1 / 3')
+    await panel.getByRole('button', { name: 'Insert into note' }).click()
+    await expect.poll(() => readFile('notes/hw1.md')).toContain('.excalidraw]]')
+    const saved = (await fs.readdir(workspace, { recursive: true })).find(name => name.endsWith('.excalidraw'))
+    const { elements } = parseScene((await readFile(saved!))!)
+    expect(elements[0].y).toBeLessThan(850)
+    expect(elements.length).toBeGreaterThan(5)
+    expect(elements.slice(1).every(e => Number(e.y) > 930 && Array.isArray(e.groupIds) && e.groupIds.length === 1)).toBe(true)
+  } finally {
+    await tablet.close()
     await page.evaluate(() => { window.confirm = () => true })
   }
 })

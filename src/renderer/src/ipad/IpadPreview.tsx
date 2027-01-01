@@ -39,7 +39,7 @@ function pageSize(width: number, height: number) {
 }
 
 /** The desktop view is local. Zooming and dragging never send anything to the tablet or change saved ink. */
-export function IpadPreview({ strokes, preview }: Pick<IpadStatus, 'strokes' | 'preview'>) {
+export function IpadPreview({ strokes, preview, blank }: Pick<IpadStatus, 'strokes' | 'preview'> & { blank: string }) {
   const viewport = useRef<HTMLDivElement>(null)
   const paper = useRef<HTMLCanvasElement>(null)
   const live = useRef<HTMLCanvasElement>(null)
@@ -150,7 +150,7 @@ export function IpadPreview({ strokes, preview }: Pick<IpadStatus, 'strokes' | '
           <canvas ref={paper} width={INK_WIDTH * density} height={INK_HEIGHT * density} />
           <canvas ref={live} width={INK_WIDTH * density} height={INK_HEIGHT * density} />
         </div>
-        {!strokes.length && !preview && <span>{t('ipad.blank')}</span>}
+        {!strokes.length && !preview && <span>{blank}</span>}
       </div>
       <div className="ipad-zoom">
         <button type="button" className="icon-button ipad-zoom-out" disabled={view.zoom <= minZoom}

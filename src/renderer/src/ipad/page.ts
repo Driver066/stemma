@@ -1,4 +1,4 @@
-import { INK_HEIGHT, INK_WIDTH } from '../../../shared/ipad'
+import { INK_HEIGHT, INK_WIDTH, MAX_INK_PAGES } from '../../../shared/ipad'
 import { connect } from './connection'
 import type { TabletState } from './connection'
 import { mountPaper } from './paper'
@@ -25,7 +25,7 @@ const guides = [
   ['grid', t('Grid', '方格')],
   ['dots', t('Dots', '点阵')]
 ]
-const tool = { color: colors[0][0], width: 3, erase: false, smooth: true, twoFinger: false }
+const tool = { color: colors[0][0], width: 3, erase: false, dashed: false, smooth: true, twoFinger: true }
 let guide = 'blank'
 let autoPen = false
 
@@ -38,8 +38,9 @@ try {
     if (widths.includes(saved.width)) tool.width = saved.width
     if (guides.some(([id]) => id === saved.guide)) guide = saved.guide
     tool.smooth = saved.smooth !== false
+    tool.dashed = saved.dashed === true
     autoPen = saved.autoPen === true
-    tool.twoFinger = saved.twoFinger === true
+    tool.twoFinger = saved.twoFinger !== false
   }
 } catch { /* Use the defaults. */ }
 
@@ -59,11 +60,21 @@ app.innerHTML = `
         <button data-action="retry">${t('Retry', '重试')}</button>
         <button data-action="save">${t('Save PNG', '保存 PNG')}</button>
       </div>
+      <div class="pager" role="group" aria-label="${t('Pages', '页面')}">
+        ${button('previous', t('Previous page', '上一页'), '<path d="m15 6-6 6 6 6"/>')}
+        <span id="page-count" aria-live="polite">1 / 1</span>
+        ${button('next', t('Next page', '下一页'), '<path d="m9 6 6 6-6 6"/>')}
+        ${button('add', t('Add page', '新增一页'), '<path d="M14 3H5v18h14V8l-5-5v5h5M9 14h6m-3-3v6"/>')}
+      </div>
       <div class="actions">
         ${button('undo', t('Undo', '撤销'), '<path d="M9 5 3 11l6 6M3 11h11a7 7 0 0 1 7 7"/>')}
         ${button('redo', t('Redo', '重做'), '<path d="m15 5 6 6-6 6m6-6H10a7 7 0 0 0-7 7"/>')}
+        ${button('clear', t('Clear this page', '清空当前页'), '<path d="M4 6h16M9 3h6M6 6l1 15h10l1-15M10 10v7m4-7v7"/>')}
         <i></i>
-        ${button('fit', t('Fit to screen', '显示整张画板'), '<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><rect x="8" y="9" width="8" height="6" rx="1"/>')}
+        ${button('out', t('Zoom out', '缩小'), '<path d="M5 12h14"/>')}
+        <button data-action="fit" title="${t('Fit to screen', '显示整张画板')}" aria-label="${t('Fit to screen', '显示整张画板')}">100%</button>
+        ${button('in', t('Zoom in', '放大'), '<path d="M5 12h14M12 5v14"/>')}
+        <i></i>
         ${button('guides', t('Paper & tools', '纸张与工具'), '<path d="M5 3h10l5 5v13H5z M15 3v5h5M9 12h7m-7 4h5"/>', t('Paper', '纸张'))}
       </div>
     </div>
@@ -83,6 +94,7 @@ app.innerHTML = `
           `<path d="M4 12h16" stroke-width="${width}"/>`)).join('')}
       </div>
       <i></i>
+      ${button('dash', t('Dashed line', '虚线'), '<path d="M3 12h4m3 0h4m3 0h4" stroke-width="2.5"/>', t('Dash', '虚线'))}
       ${button('smooth', t('Light stabilization', '轻度稳笔'), '<path d="M2 16c4 0 5-9 10-9s5 9 10 9"/><path d="m5 7 4-4m6 0 4 4" opacity=".5"/>', t('Stabilize', '稳笔'))}
     </div>
     <section id="options" aria-label="${t('Paper & tools', '纸张与工具')}" hidden>
@@ -103,6 +115,7 @@ app.innerHTML = `
     </div>
   </main>`
 
+const count = app.querySelector<HTMLElement>('#page-count')!
 const status = app.querySelector<HTMLElement>('#status')!
 const hint = app.querySelector<HTMLElement>('#hint')!
 const notice = app.querySelector<HTMLElement>('#notice')!
@@ -112,6 +125,8 @@ const buttons = new Map(Array.from(app.querySelectorAll('button'), b => [b.datas
 const control = (action: string) => buttons.get(action)!
 let state: TabletState
 let busy = false
+let zoom = 100
+let pageIndex = 0
 
 function showOptions(show: boolean) {
   options.hidden = !show
@@ -125,6 +140,7 @@ function selectTools() {
   press('pen', !tool.erase)
   press('erase', tool.erase)
   press('smooth', tool.smooth)
+  press('dash', tool.dashed)
   press('auto', autoPen)
   press('two-finger', tool.twoFinger)
   colors.forEach(([color], i) => press('color-' + i, tool.color === color))
@@ -181,6 +197,12 @@ const paper = mountPaper(app.querySelector('canvas')!, tool, {
   preview(ink) { connection.preview(ink) },
   toggleEraser,
   guides: drawGuides,
+  zoom(percent) {
+    zoom = percent
+    control('fit').textContent = percent + '%'
+    control('out').disabled = !state?.ready || percent <= 50
+    control('in').disabled = !state?.ready || percent >= 800
+  },
   busy(value, erased) {
     busy = value
     if (erased && autoPen && tool.erase) toggleEraser()
@@ -220,16 +242,34 @@ function updateStatus() {
   }
 }
 
+// After a disconnect the user can still browse and back up each page as a PNG.
+function showPage(index: number) {
+  const { ready, pages } = state
+  pageIndex = index
+  const text = (index + 1) + ' / ' + pages.length
+  if (count.textContent !== text) count.textContent = text
+  control('previous').disabled = !index
+  control('next').disabled = index + 1 >= pages.length
+  control('add').disabled = !ready || pages.length >= MAX_INK_PAGES
+  control('clear').disabled = !ready || !pages[index].length
+  control('save').disabled = !pages[index].length
+  paper.update(ready, pages[index], index)
+}
+
 const connection = connect(next => {
   const prev = state
   state = next
   const { phase, pending, ready, volatile } = next
-  if (ready !== prev?.ready || next.strokes !== prev?.strokes) paper.update(ready, next.strokes)
   if (ready !== prev?.ready) {
     for (const [action, button] of buttons) {
       if (action !== 'save' && action !== 'retry') button.disabled = !ready
     }
+    control('out').disabled = !ready || zoom <= 50
+    control('in').disabled = !ready || zoom >= 800
     if (!ready) showOptions(false)
+  }
+  if (ready !== prev?.ready || next.page !== prev?.page || next.pages.length !== prev?.pages.length || next.strokes !== prev?.strokes) {
+    showPage(next.page)
   }
   if (ready !== prev?.ready || next.canUndo !== prev?.canUndo) control('undo').disabled = !ready || !next.canUndo
   if (ready !== prev?.ready || next.canRedo !== prev?.canRedo) control('redo').disabled = !ready || !next.canRedo
@@ -247,9 +287,10 @@ const connection = connect(next => {
   const queue = pending ? t(`${pending} pending`, `${pending} 项待同步`) : ''
   notice.hidden = false
   notice.parentElement!.classList.toggle('recovery', ready)
-  notice.dataset.overlay = String(!ready && next.strokes.length === 0)
+  const hasInk = next.pages.some(page => page.length)
+  notice.dataset.overlay = String(!ready && !hasInk)
   control('retry').hidden = phase !== 'offline'
-  control('save').hidden = next.strokes.length === 0 || (!volatile && !['closed', 'offline', 'full'].includes(phase))
+  control('save').hidden = !hasInk || (!volatile && !['closed', 'offline', 'full'].includes(phase))
 
   const messages = {
     pairing: t('Connecting to Stemma…', '正在连接 Stemma…'),
@@ -263,7 +304,7 @@ const connection = connect(next => {
   }
   let advice = ''
   if (pending && (phase === 'closed' || phase === 'full')) {
-    advice = t('Save a PNG here to keep unsent ink.', '电脑只保留已收到的笔迹。请在此保存 PNG，保留未同步的笔迹。')
+    advice = t('Save each unsent page as a PNG.', '电脑只保留已收到的笔迹。请逐页保存 PNG，保留未同步的笔迹。')
   } else if (volatile) {
     advice = t('Storage unavailable. Do not reload until synced.', '临时存储不可用，请在同步前保持此页打开，勿刷新。')
   }
@@ -280,9 +321,9 @@ function saveCopy() {
   ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, canvas.width, canvas.height)
   ctx.scale(2, 2)
-  for (const stroke of state.strokes) drawInk(ctx, stroke)
+  for (const stroke of state.pages[pageIndex]) drawInk(ctx, stroke)
   const link = document.createElement('a')
-  link.download = 'Stemma.png'
+  link.download = state.pages.length > 1 ? 'Stemma-' + (pageIndex + 1) + '.png' : 'Stemma.png'
   link.href = canvas.toDataURL()
   link.click()
   canvas.width = canvas.height = 0
@@ -304,12 +345,45 @@ document.addEventListener('keydown', e => {
   if (e.key.toLowerCase() === 'p' && tool.erase) toggleEraser()
 })
 
+// Change the writing tool at contact. A Safari compatibility click may arrive
+// after the next Pencil stroke, or after auto-return has selected the pen again.
+function isTool(action: string) {
+  return action === 'pen' || action === 'erase' || action === 'dash' ||
+    action.startsWith('color-') || action.startsWith('width-')
+}
+
+app.addEventListener('pointerdown', e => {
+  const button = (e.target as Element).closest('button')
+  const action = button?.dataset.action
+  if (!button || !action || button.disabled || e.button !== 0 || !isTool(action)) return
+  e.preventDefault()
+  if (e.pointerType === 'touch' && (busy || Math.max(e.width, e.height) > 80)) return
+  paper.finish()
+  activate(action)
+})
+
 app.addEventListener('click', e => {
-  const action = (e.target as Element).closest('button')?.dataset.action
-  if (!action || busy) return
+  const button = (e.target as Element).closest('button')
+  const action = button?.dataset.action
+  if (!button || !action || button.disabled) return
+  if (e.detail && isTool(action) && 'PointerEvent' in window) return
+  activate(action)
+})
+
+function activate(action: string) {
+  if (busy) return
   if (action === 'retry') return connection.retry()
   if (action === 'save') return saveCopy()
+  if (action === 'previous' || action === 'next') {
+    const page = pageIndex + (action === 'next' ? 1 : -1)
+    if (page < 0 || page >= state.pages.length) return
+    if (!state.ready) return showPage(page)
+    return connection.send({ type: 'page', page })
+  }
   if (!state.ready) return
+  if (action === 'add') return connection.send({ type: 'page', page: state.pages.length })
+  if (action === 'clear') return connection.send({ type: 'clear' })
+  if (action === 'in' || action === 'out') return paper.setZoom(zoom * (action === 'in' ? 1.25 : 0.8))
   if (action === 'undo' || action === 'redo') return connection.send({ type: action })
   if (action === 'fit') return paper.resetView()
   if (action === 'guides') return showOptions(!!options.hidden)
@@ -321,6 +395,7 @@ app.addEventListener('click', e => {
     paper.redraw()
     showOptions(false)
   } else {
+    if (action === 'dash') tool.dashed = !tool.dashed
     if (action.startsWith('color-')) tool.color = colors[Number(action.slice(6))][0]
     if (action.startsWith('width-')) tool.width = widths[Number(action.slice(6))]
     tool.erase = action === 'erase'
@@ -329,4 +404,4 @@ app.addEventListener('click', e => {
   try {
     sessionStorage.setItem(optionsKey, JSON.stringify({ ...tool, autoPen, guide }))
   } catch { /* Keep using the selected tools in memory. */ }
-})
+}

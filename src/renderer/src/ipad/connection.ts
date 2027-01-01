@@ -1,4 +1,4 @@
-import { applyInk, emptyInk, isInkAction, MAX_INK_BATCH } from '../../../shared/ipad'
+import { applyBook, emptyBook, inkView, isInkAction, MAX_INK_BATCH } from '../../../shared/ipad'
 import type { InkAction, InkStroke, IpadPhase, IpadRequest, IpadResponse } from '../../../shared/ipad'
 
 export interface TabletState {
@@ -6,6 +6,8 @@ export interface TabletState {
   ready: boolean
   pending: number
   volatile: boolean
+  page: number
+  pages: InkStroke[][]
   strokes: readonly InkStroke[]
   canUndo: boolean
   canRedo: boolean
@@ -124,7 +126,7 @@ function liveInk(stroke: InkStroke | null | undefined) {
  */
 export function connect(render: (state: TabletState) => void, finishStroke: () => void) {
   const { key, token, queue, append, acknowledge, volatile } = journal(display)
-  let board = emptyInk()
+  let board = emptyBook()
   let seq = 0
   let ready = false
   let finishing = false
@@ -137,9 +139,10 @@ export function connect(render: (state: TabletState) => void, finishStroke: () =
   let lastSeen = Date.now()
 
   function display(): void {
+    const sheet = board.pages[board.page]
     render({
-      phase, ready: ready && !finishing, pending: queue.length, volatile: volatile(), strokes: board.strokes,
-      canUndo: board.undo.length > 0, canRedo: board.redo.length > 0
+      phase, ready: ready && !finishing, pending: queue.length, volatile: volatile(), ...inkView(board),
+      canUndo: sheet.undo.length > 0, canRedo: sheet.redo.length > 0
     })
   }
 
@@ -240,7 +243,7 @@ export function connect(render: (state: TabletState) => void, finishStroke: () =
         acknowledge(result.ack)
         if (!ready && result.history) {
           seq = queue.length ? queue[queue.length - 1].seq : result.ack
-          board = queue.reduce((value, item) => applyInk(value, item.action), result.history)
+          board = queue.reduce((value, item) => applyBook(value, item.action), result.history)
           ready = true
         }
         if (result.finish) prepareEnd()
@@ -279,9 +282,11 @@ export function connect(render: (state: TabletState) => void, finishStroke: () =
   return {
     retry,
     send(action: InkAction): void {
-      if (!ready) return
+      if (!ready || finishing) return
+      const next = applyBook(board, action)
+      if (next === board) return
       preview = undefined
-      board = applyInk(board, action)
+      board = next
       append({ seq: ++seq, action })
       display()
       if (phase === 'online' && !busy) retry()

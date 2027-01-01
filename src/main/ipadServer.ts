@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { networkInterfaces } from 'node:os'
-import { applyInk, emptyInk, isInkAction, isInkStroke, MAX_INK_BATCH } from '../shared/ipad'
+import { applyBook, emptyBook, inkView, isInkAction, isInkStroke, MAX_INK_BATCH } from '../shared/ipad'
 import type { InkStroke, IpadPhase, IpadRequest, IpadResponse, IpadStatus } from '../shared/ipad'
 
 function privateAddress(address: string): boolean {
@@ -101,7 +101,7 @@ export async function startIpadServer(
   const expires = lastSeen + PAIR_MS
   let pending = 0
   let ack = 0
-  let history = emptyInk()
+  let history = emptyBook()
   let preview: InkStroke | null = null
   const ids = new Set<string>()
   let totalPoints = 0
@@ -167,7 +167,7 @@ export async function startIpadServer(
 
   function status(): IpadStatus {
     const url = phase === 'pairing' || phase === 'waiting' ? origin + '/#' + token : ''
-    return { url, address: host, peer, phase, strokes: history.strokes, preview, pending }
+    return { url, address: host, peer, phase, ...inkView(history), preview, pending }
   }
 
   /** Advisory long poll so Safari can tell an intentional stop from a Wi-Fi outage.
@@ -268,15 +268,20 @@ export async function startIpadServer(
     // can cause the same prefix to appear again together with newer strokes.
     if (seq !== undefined && seq <= ack + 1) {
       const fresh = new Set<string>()
+      let pages = history.pages.length
       for (let i = Math.max(0, ack + 1 - seq); i < actions.length; i++) {
         const edit = actions[i]
+        if (edit.type === 'page') {
+          if (edit.page > pages) return null
+          if (edit.page === pages) pages++
+        }
         if (edit.type !== 'draw') continue
         const id = edit.stroke.id
         if (ids.has(id) || fresh.has(id)) return null
         fresh.add(id)
       }
     }
-    const before = status()
+    const before = { phase, history, preview, pending }
     phase = 'online'
     pending = req.pending
     if (ending && req.finish && !action && !req.preview && !pending) return { phase: 'closed', ack }
@@ -296,7 +301,7 @@ export async function startIpadServer(
           totalPoints += stroke.points.length
           ids.add(stroke.id)
         }
-        history = applyInk(history, edit)
+        history = applyBook(history, edit)
         ack = number
         preview = null
       }
@@ -309,7 +314,7 @@ export async function startIpadServer(
     } else if (req.preview !== undefined) {
       preview = req.preview && !ids.has(req.preview.id) ? req.preview : null
     }
-    if (phase !== before.phase || history.strokes !== before.strokes || preview !== before.preview || pending !== before.pending) {
+    if (phase !== before.phase || history !== before.history || preview !== before.preview || pending !== before.pending) {
       notify(status())
     }
     return { phase, ack, history: req.resume ? history : undefined, finish: ending ? true : undefined }

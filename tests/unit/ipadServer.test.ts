@@ -2,7 +2,8 @@ import { get } from 'node:http'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ipadAddresses, startIpadServer } from '../../src/main/ipadServer'
 import type { IpadServer } from '../../src/main/ipadServer'
-import type { InkStroke, IpadStatus } from '../../src/shared/ipad'
+import { applyBook, inkView, ipadUpdate, MAX_INK_PAGES } from '../../src/shared/ipad'
+import type { InkAction, InkBook, InkStroke, IpadStatus } from '../../src/shared/ipad'
 
 vi.mock('node:os', () => ({
   networkInterfaces: () => ({
@@ -173,7 +174,7 @@ describe('temporary iPad board', () => {
     expect(changes).toHaveLength(events)
     expect(await (await send({ preview: stroke })).json()).toEqual({ phase: 'online', ack: 0 })
     expect(board.status()).toMatchObject({ strokes: [], preview: stroke })
-    expect(await (await send({ resume: true })).json()).toMatchObject({ ack: 0, history: { strokes: [] } })
+    expect(await (await send({ resume: true })).json()).toMatchObject({ ack: 0, history: { page: 0, pages: [{ strokes: [] }] } })
     expect(board.status().preview).toBeNull()
     expect(await (await send(undo)).json()).toMatchObject({ ack: 0 })
     expect(await (await send(draw)).json()).toEqual({ phase: 'online', ack: 1 })
@@ -182,7 +183,9 @@ describe('temporary iPad board', () => {
     await send(undo)
     await send(undo)
     const resumed = await (await send({ resume: true })).json()
-    expect(resumed).toMatchObject({ ack: 2, history: { strokes: [], undo: [], redo: [{ added: [stroke] }] } })
+    expect(resumed).toMatchObject({
+      ack: 2, history: { page: 0, pages: [{ strokes: [], undo: [], redo: [{ added: [stroke] }] }] }
+    })
     await send({ seq: 3, pending: 1, action: { type: 'redo' } })
     board.close()
     expect(board.status()).toMatchObject({ strokes: [stroke], pending: 0 })
@@ -209,6 +212,69 @@ describe('temporary iPad board', () => {
     expect((await send({ more: [draw('x')] })).status).toBe(400)
   })
 
+  it('switches pages in sequence and recovers undoable clears across lost replies and reloads', async () => {
+    const { pair, send, changes } = await open()
+    await pair()
+    const initial = board.status()
+    const dashed = { ...stroke, id: 'b', dashed: true }
+    const other = { ...stroke, id: 'c' }
+    const first = {
+      seq: 1, action: { type: 'draw', stroke },
+      more: [
+        { type: 'draw', stroke: dashed }, { type: 'page', page: 1 },
+        { type: 'draw', stroke: other }, { type: 'page', page: 0 }
+      ]
+    }
+    expect(await (await send(first)).json()).toEqual({ phase: 'online', ack: 5 })
+    const drawn = board.status()
+    expect(drawn).toMatchObject({ page: 0, strokes: [stroke, dashed], pages: [[stroke, dashed], [other]] })
+    expect(ipadUpdate(drawn, initial.pages).changes).toEqual([
+      { page: 0, strokes: [stroke, dashed], order: ['a', 'b'] },
+      { page: 1, strokes: [other], order: ['c'] }
+    ])
+    // First reply lost. Retry with extra edits while the tablet is on a different page.
+    const retry = { ...first, more: [...first.more, { type: 'clear' }, { type: 'page', page: 1 }] }
+    expect(await (await send(retry)).json()).toMatchObject({ ack: 7 })
+    const cleared = board.status()
+    expect(cleared).toMatchObject({ page: 1, strokes: [other], pages: [[], [other]] })
+    expect(ipadUpdate(cleared, drawn.pages).changes).toEqual([{ page: 0, strokes: [], order: [] }])
+    const { history } = await (await send({ resume: true })).json()
+    const queued: InkAction[] = [
+      { type: 'undo' }, { type: 'page', page: 0 }, { type: 'undo' },
+      { type: 'page', page: 1 }, { type: 'redo' }
+    ]
+    const local = queued.reduce<InkBook>(applyBook, history)
+    expect(inkView(local)).toEqual({ page: 1, strokes: [other], pages: [[stroke, dashed], [other]] })
+    const offline = { seq: 8, action: queued[0], more: queued.slice(1) }
+    await send(offline)
+    expect(await (await send(offline)).json()).toEqual({ phase: 'online', ack: 12 })
+    expect((await (await send({ resume: true })).json()).history).toEqual(local)
+    const previous = board.status()
+    await send({ preview: { ...stroke, id: 'd' } })
+    expect(ipadUpdate(board.status(), previous.pages).changes).toBeUndefined()
+    await send({ seq: 13, action: { type: 'page', page: 0 } })
+    expect(ipadUpdate(board.status(), previous.pages).changes).toBeUndefined()
+    expect(board.status()).toMatchObject({ page: 0, preview: null, strokes: [stroke, dashed] })
+    await send({ seq: 14, action: { type: 'redo' } })
+    board.close()
+    expect(changes.at(-1)).toMatchObject({ phase: 'closed', page: 0, pages: [[], [other]] })
+  })
+
+  it('publishes appended empty pages and rejects gaps before modifying any page in a batch', async () => {
+    const { pair, send, changes } = await open()
+    await pair()
+    const previous = board.status()
+    const first = { seq: 1, action: { type: 'page', page: 1 } }
+    const bad = { ...first, more: [{ type: 'draw', stroke }, { type: 'page', page: 3 }] }
+    expect((await send(bad)).status).toBe(403)
+    expect(board.status()).toEqual(previous)
+    await send({ ...first, more: [{ type: 'page', page: 2 }, { type: 'page', page: 0 }] })
+    expect(changes.at(-1)).toMatchObject({ page: 0, pages: [[], [], []] })
+    expect(ipadUpdate(board.status(), previous.pages).changes).toEqual([
+      { page: 1, strokes: [], order: [] }, { page: 2, strokes: [], order: [] }
+    ])
+  })
+
   it('rejects malformed strokes, paths and oversized bodies before touching the scene', async () => {
     const { send, pair } = await open()
     await pair()
@@ -216,6 +282,12 @@ describe('temporary iPad board', () => {
       { seq: 0, action: { type: 'undo' } },
       { action: { type: 'redo' } },
       { seq: 1, action: { type: 'draw', stroke: { ...stroke, file: 'note.md' } } },
+      { seq: 1, action: { type: 'draw', stroke: { ...stroke, dashed: 1 } } },
+      { seq: 1, action: { type: 'draw', stroke: { ...stroke, dashed: true, path: 'note.md' } } },
+      { seq: 1, action: { type: 'clear', page: 0 } },
+      { seq: 1, action: { type: 'page', page: -1 } },
+      { seq: 1, action: { type: 'page', page: 0.5 } },
+      { seq: 1, action: { type: 'page', page: MAX_INK_PAGES } },
       { preview: { ...stroke, points: [[0, 0, 10]] } },
       { pending: -1 }
     ]) expect((await send(bad)).status).toBe(400)
@@ -253,7 +325,9 @@ describe('temporary iPad board', () => {
     await send({ preview: { ...stroke, id: 'b' } })
     vi.advanceTimersByTime(12_000)
     expect(board.status()).toMatchObject({ phase: 'offline', strokes: [stroke], preview: null })
-    expect(await (await send({ resume: true })).json()).toMatchObject({ phase: 'online', ack: 1, history: { strokes: [stroke] } })
+    expect(await (await send({ resume: true })).json()).toMatchObject({
+      phase: 'online', ack: 1, history: { page: 0, pages: [{ strokes: [stroke] }] }
+    })
     vi.advanceTimersByTime(15 * 60_000)
     expect(board.status().phase).toBe('closed')
   })
