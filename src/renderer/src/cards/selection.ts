@@ -4,6 +4,7 @@ import { createChannel } from '../events'
 import { documentInPanel } from '../editor/registry'
 import { fileKind } from '../editor/languages'
 import { recordEvent } from '../exercises/facts'
+import { workspaceFiles } from '../links/fileIndex'
 
 export const sendToCard = createChannel<{ face: Face; text: string; source: string }>()
 
@@ -36,6 +37,6 @@ export class CardDraft {
   }
   append(face: Face, text: string, source: string): void {
     this.sent++
-    this.set(appendSelection(this.text, face, text, source))
+    this.set(appendSelection(this.text, face, text, source, workspaceFiles()))
   }
 }

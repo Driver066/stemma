@@ -78,6 +78,22 @@ test('collects back first, appends two selections and persists both Markdown fac
   await expect(practice('daily')).toBeDisabled()
 })
 
+test('draws embedded structures in card previews and after revealing a reviewed answer', async () => {
+  test.setTimeout(90000)
+  await draft()
+  await write('front', 'Name this compound.\n\n```smiles\nCCO\n```')
+  await write('back', 'Ethanol.\n\n```smiles\nCCO\n```')
+  await button('Preview').click()
+  await expect(panel().locator('.card-content img[data-smiles][src^="data:image/svg+xml"]')).toHaveCount(2, { timeout: 30000 })
+  await create()
+  await section('study')
+  await practice('daily').click()
+  const images = review().locator('.card-content img[data-smiles][src^="data:image/svg+xml"]')
+  await expect(images).toHaveCount(1)
+  await reviewButton('Show answer').click()
+  await expect(images).toHaveCount(2)
+})
+
 test('edits formatting inside the card and hides syntax when focus leaves the field', async () => {
   const source = 'A note with a selection'
   await fs.writeFile(path.join(workspace, file), source)

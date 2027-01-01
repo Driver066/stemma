@@ -9,16 +9,36 @@ const fresh = () => createCard({ ...blankCard(), front: '**borrow**', back: '借
 
 describe('card collection', () => {
   it('collects back first, appends Markdown and leaves tape boundaries out', () => {
-    const a = appendSelection(blankCard(), 'back', '借入', 'note.md')
-    const b = appendSelection(a, 'front', '%%tape%%**borrow**%%/tape%%', 'book.md')
-    const c = appendSelection(b, 'back', '$x$ and **y**', 'note.md')
+    const a = appendSelection(blankCard(), 'back', '借入', 'note.md', [])
+    const b = appendSelection(a, 'front', '%%tape%%**borrow**%%/tape%%', 'book.md', [])
+    const c = appendSelection(b, 'back', '$x$ and **y**', 'note.md', [])
     expect(a.front).toBe('')
     expect(c.front).toBe('**borrow**')
     expect(c.back).toBe('借入\n\n$x$ and **y**')
     expect(validCard(c)).toBe(true)
     expect(validCard(a)).toBe(false)
     expect(validCard({ ...b, kind: 'single', back: '' })).toBe(true)
-    expect(appendSelection({ ...b, kind: 'single' }, 'back', 'more', 'book.md').kind).toBe('basic')
+    expect(appendSelection({ ...b, kind: 'single' }, 'back', 'more', 'book.md', []).kind).toBe('basic')
+  })
+
+  it('keeps each note’s local pictures and links when collecting into both faces', () => {
+    const files = ['a/note.md', 'b/note.md', 'a/image.png', 'b/image.png', 'b/my image.png']
+    const initial = appendSelection(blankCard(), 'back', '![](image.png)', 'a/note.md', files)
+    const second = appendSelection(initial, 'front', '![](image.png) ![[image.png]]', 'b/note.md', files)
+    const result = appendSelection(second, 'back', '![test](my%20image.png) `![](image.png)`', 'b/note.md', files)
+    expect(result.source).toBe('a/note.md')
+    expect(result.front).toBe('![](../b/image.png) ![[b/image.png]]')
+    expect(result.back).toBe('![](image.png)\n\n![test](../b/my%20image.png) `![](image.png)`')
+  })
+
+  it('checks the rendered words in formatted answers and keeps literal punctuation in code', () => {
+    for (const markup of ['_borrow_', '<u>borrow</u>', '***borrow***', '**_borrow_**', '[borrow](note.md)', '[[loan|borrow]]']) {
+      expect(matches('borrow', [markup])).toBe(true)
+    }
+    expect(matches('take temporarily', ['### **take**<br>_temporarily_'])).toBe(true)
+    expect(matches('a & b', ['a &amp; **b**'])).toBe(true)
+    expect(matches('_borrow_', ['`_borrow_`'])).toBe(true)
+    expect(matches('borrow', ['`_borrow_`'])).toBe(false)
   })
 
   it('keeps alternatives with the right blank when adding another before it', () => {

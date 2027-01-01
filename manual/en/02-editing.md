@@ -42,10 +42,10 @@ Tape follows the palette and light or dark appearance. Stemma keeps its yellow t
 
 Select text in a Markdown note and click the stacked cards in the tab bar to add it to the front. You can also right-click and choose Add selection to card back. Try sending “take temporarily” to the back first and “borrow” to the front next. Both selections go into one draft and the note stays unchanged.
 
-- Open View > Study cards. On the Create tab, Add selection works for either side. Each addition starts a new paragraph. Swap front and back reverses the order.
+- Open View > Study cards. On the Create tab, Add selection works for either side. Each addition starts a new paragraph. Swap front and back reverses the order. Images selected from different folders keep their original targets. Preview and review also show embedded drawings and chemical structures.
 - Both sides, sentences, explanations and alternative answers use the same live Markdown editor as a note. Move the cursor away from headings, lists or math to see the result. Preview shows both sides together. Choose a deck and click Create card. Choose One side to rate a passage directly.
 - With Fill blanks, edit the sentence first. Select a word and click Make blank. Repeat to add more blanks. The underlined text stays editable. Use the cross beside a blank to restore the original text. The back can hold an explanation or stay empty. Answers are checked individually and the card gets one rating.
-- Recall meaning uses a word on the front and its definition on the back. Click Add alternative once per additional answer. Each blank can also have its own alternatives. Put “borrow” and “take on loan” in separate fields to accept either answer. A semicolon within a field stays part of the answer. Checking ignores case and surrounding spaces.
+- Recall meaning uses a word on the front and its definition on the back. Click Add alternative once per additional answer. Each blank can also have its own alternatives. Put “borrow” and “take on loan” in separate fields to accept either answer. A semicolon within a field stays part of the answer. Enter the words as they appear, without Markdown formatting. Checking ignores case and surrounding spaces.
 
 ## Decks and reviews
 

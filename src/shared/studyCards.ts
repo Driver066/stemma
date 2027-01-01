@@ -1,5 +1,9 @@
 import { createEmptyCard, fsrs, Rating } from 'ts-fsrs'
 import type { Card, Grade } from 'ts-fsrs'
+import type { Token } from 'markdown-it'
+import { qualifyLocalLinks, rewriteLinks } from './links'
+import type { WikiLink } from './links'
+import { formatOf, noteParser, withoutHidden } from './noteMarkdown'
 
 export type Face = 'front' | 'back'
 export type CardKind = 'basic' | 'single' | 'cloze' | 'word'
@@ -38,9 +42,15 @@ export function createCard(text: CardText, deck: string, now: Date): StudyCard {
   return { ...text, deck, id: crypto.randomUUID(), schedule: createEmptyCard(now), version: 0, trouble: false, attempts: 0, misses: 0 }
 }
 
-export function appendSelection(card: CardText, face: Face, text: string, source: string): CardText {
-  const addition = text.replace(/%%\/?tape%%/g, '').trim()
+export function appendSelection(card: CardText, face: Face, text: string, source: string, files: readonly string[]): CardText {
+  let addition = text.replace(/%%\/?tape%%/g, '').trim()
   if (!addition) return card
+  // Both faces share the first note's base path. Move only the incoming
+  // Markdown, preserving the file each embedded image or wiki link names.
+  if (card.source && card.source !== source) {
+    const named = qualifyLocalLinks(addition, source, files)
+    addition = rewriteLinks(named, source, card.source, { before: files, after: files, moved: (path) => path }) ?? named
+  }
   return {
     ...card,
     kind: face === 'back' && card.kind === 'single' ? 'basic' : card.kind,
@@ -81,9 +91,23 @@ export function validCard(text: CardText): boolean {
     new Set(parts.map((part) => part.id)).size === parts.length && !fillGaps(text.front, true).includes('{{c')
 }
 
+let parser: ReturnType<typeof noteParser> | undefined
+
+/** Read the visible words from the same Markdown tokens used on the card.
+ * Format pairs contribute no text, even when nested. Code stays literal. */
+function tokenText(token: Token): string {
+  if (token.type === 'hardbreak' || token.type === 'softbreak' || formatOf(token)?.name === 'br') return '\n'
+  if (token.type === 'wiki_link' || token.type === 'wiki_embed') {
+    const { link } = token.meta as { link: WikiLink }
+    return link.alias || [link.target, link.heading].filter(Boolean).join(' › ')
+  }
+  if (token.children) return token.children.map(tokenText).join('')
+  return token.content
+}
+
 export function plain(text: string): string {
-  return text.replace(/!?(?:\[([^\]]+)\])\([^)]+\)/g, '$1')
-    .replace(/(\*\*|__|==|~~|\x60|\*)(.+?)\1/g, '$2').replace(/^#{1,6}\s+/gm, '').trim()
+  parser ??= noteParser()
+  return parser.parse(withoutHidden(text), {}).map(tokenText).filter(Boolean).join('\n').trim()
 }
 
 /** Only the original, string-valued records used semicolons as delimiters.

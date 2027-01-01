@@ -4,6 +4,7 @@ import { addGap, appendSelection, fillGaps, gaps, validCard } from '../../../sha
 import type { CardText, Face } from '../../../shared/studyCards'
 import { documentInPanel, subscribeStatus } from '../editor/registry'
 import { recordEvent } from '../exercises/facts'
+import { workspaceFiles } from '../links/fileIndex'
 import { t } from '../i18n'
 import { selectedText } from './selection'
 import type { EditorView } from '@codemirror/view'
@@ -83,7 +84,7 @@ export function Composer({ tab, text, change, save, cancel, saving, editing }: P
             onClick={() => {
               const source = tab && documentInPanel(tab)?.path
               if (selection && source) {
-                set(appendSelection(text, side, selection, source))
+                set(appendSelection(text, side, selection, source, workspaceFiles()))
                 recordEvent('cards:' + side)
               }
             }}>

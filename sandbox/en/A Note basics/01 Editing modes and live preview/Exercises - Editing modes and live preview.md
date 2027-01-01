@@ -52,7 +52,7 @@ To borrow is to take temporarily.
 May I borrow your pen? Can you lend it to me?
 
 > [!exercise] Compare daily review with free practice %%event cards:review%% %%event cards:practice%% %%optional%%
-> In Review, click ⓘ beside Daily review to see where you can practice. Press Esc and click Start. Rate a card in the new tab and note its next review time. Return to the note, click the small sidebar button beside Free practice, then rate a card there. Check whether its schedule changed.
+> In Review, click ⓘ beside Daily review to see where you can practice. Press Esc and click Start. For the meaning card, enter the words without the bold markers and check your answer. Rate a card in the new tab and note its next review time. Return to the note, click the small sidebar button beside Free practice, then rate a card there. Check whether its schedule changed.
 
 ## Optional · Format a sentence
 
