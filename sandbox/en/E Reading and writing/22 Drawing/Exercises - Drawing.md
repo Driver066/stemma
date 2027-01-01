@@ -57,3 +57,12 @@ The drawing draft is shared with your workspace and stays after a restart. Sketc
 
 > [!exercise] A draft into the note %%re /!\[{2}[^\]\n]+\.excalidraw\]{2}/%% %%optional%%
 > Put the cursor on the empty line below and press Insert into note in the scratchpad: the drawing is saved as an `.excalidraw` file in the attachment folder and embedded here.
+
+## Optional · Draw with Apple Pencil
+
+Try this if you have an iPad and Apple Pencil on hand. Use a trusted local network because the connection is unencrypted. No internet access is needed.
+
+> [!exercise] Sketch a falling ball on iPad %%re /!\[{2}[^\]\n]+\.excalidraw\]{2}/%% %%optional%%
+> Put the cursor on the empty line below. In the scratchpad's drawing board, click Connect iPad, then Show QR code. Scan with the iPad camera, open the page in Safari and click Allow connection on the computer.
+>
+> Draw a ball and a downward arrow for gravity. Erase the arrow, then undo. When the arrow reappears on the computer, click End connection and then Insert into note. Hover over the picture and click Edit to select a stroke.

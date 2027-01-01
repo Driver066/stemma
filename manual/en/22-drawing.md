@@ -18,6 +18,21 @@ Stemma has Excalidraw built in: a whiteboard with a hand-drawn look, for free-bo
 - Pictures can be pasted or dropped onto the board. The ☰ menu exports the drawing as a PNG or SVG picture and changes the board's background. The book icon is Excalidraw's library of ready-made shapes.
 - An element can carry a link. A link to a note, written as Obsidian writes it, `[[Newton's laws]]`, opens the note in Stemma.
 
+## Draw with an iPad
+
+You can draw with Apple Pencil in Safari while Stemma on your Mac or Windows PC shows the strokes. The computer serves the board over the local network. You need no internet connection or extra app. Use a trusted network because the connection uses unencrypted HTTP.
+
+1. To put a sketch in a Markdown note, place the cursor there and open the [scratchpad's drawing board](21-scratchpad.md#drawing-board). Click **Connect iPad** there or on a drawing's toolbar. Each session starts with a blank board. Your open drawing, shared draft and notes stay on the computer.
+2. If several addresses are listed, choose the one on the iPad's network. Click **Show QR code**. Scan it with the iPad camera, open the link in Safari and check that the request on the computer is from your iPad. Click **Allow connection**. The code expires after two minutes. Only one iPad can join a session.
+3. Draw with Apple Pencil. Fingers leave no ink. Use two fingers to move or zoom the board. You can erase strokes, undo and redo on the iPad.
+4. Wait for all strokes to reach the computer before clicking **End connection**. Choose **Insert into note** to embed an editable `.excalidraw` attachment at the cursor in the active Markdown note, or **Save as…** to keep a separate drawing.
+
+**If the page won't open**, check that the devices can reach each other. A guest or campus Wi-Fi network may keep them apart. Check whether the computer's firewall allows incoming connections to Stemma on your private network.
+
+**If the connection drops**, keep the Safari tab open. Return to the same network and bring that tab back to the front. Stemma retries automatically. After 15 minutes without a signal from the iPad, the session ends and you can still save the strokes on the computer. Check that the last stroke appears on the computer before ending the session.
+
+If the board is full, the connection has ended or you cannot reconnect, tap **Save PNG** on the iPad to keep a picture of the drawing, including any strokes the computer missed. A PNG copy cannot be edited stroke by stroke.
+
 ## In notes
 
 - `![[name.excalidraw]]` (or `![](name.excalidraw)`) shows the drawing as a picture where it is written, as a picture file would. `![[name.excalidraw|400]]` keeps it 400 pixels wide.

@@ -8,6 +8,7 @@ directories:
 files:
   - out/**
   - package.json
+  - THIRD-PARTY-NOTICES.md
 # Pyright runs as a separate Node process and node-pty starts a helper
 # program, so both must be real files rather than parts of the archive.
 asarUnpack:
@@ -36,6 +37,8 @@ mac:
   icon: build/icons/AppIcon.icon
   category: public.app-category.education
   darkModeSupport: true
+  extendInfo:
+    NSLocalNetworkUsageDescription: "Stemma connects to your iPad on the local network to receive your drawing when you show a QR code."
   target: dmg
   # Signed ad hoc, not by a registered developer: macOS asks before the
   # first start of a downloaded copy (see the README).

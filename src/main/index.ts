@@ -92,6 +92,7 @@ import { copySandbox, createSandbox, isSandbox, removeLeftSandboxes, removeSandb
 import { checkWordNote, exportNoteToWord } from './wordExport'
 import { exportNoteToPdf, renderNotePdf } from './pdfExport'
 import { convertPhoto, savePdf, savePdfs } from './pdfTools'
+import { registerIpad, stopIpad } from './ipad'
 import { DraftStore, saveDraftAs } from './drafts'
 import { TimerService } from './timer'
 import { TaskService } from './tasks'
@@ -370,6 +371,7 @@ function clearWorkspace(state: WindowState): void {
   state.stopWatching = null
   state.formulaIndex = undefined
   stopServers(state.page)
+  stopIpad(state.page)
   void endRecovery(state)
   const left = state.root
   state.root = null
@@ -383,6 +385,7 @@ function setWorkspace(state: WindowState, root: string): void {
   const changed = root !== state.root
   if (changed) state.sampleRun?.controller.abort()
   if (changed) stopServers(state.page)
+  if (changed) stopIpad(state.page)
   if (changed) void endRecovery(state)
   const left = state.root
   state.root = root
@@ -1129,6 +1132,7 @@ function registerIpc(): void {
     if (window && window === captureWindow) window.close()
   })
 
+  registerIpad((sender) => !!stateOf(sender)?.root)
   const drafts = new DraftStore(path.join(app.getPath('userData'), 'drafts'))
   ipcMain.handle(IPC.draftsRead, (_event, id: unknown) => drafts.read(id))
   ipcMain.handle(IPC.draftsWrite, async (event, id: unknown, text: unknown) => {
@@ -2840,12 +2844,16 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
     window.webContents.send(IPC.beforeClose)
   })
 
-  window.webContents.on('render-process-gone', () => state.sampleRun?.controller.abort())
+  window.webContents.on('render-process-gone', () => {
+    state.sampleRun?.controller.abort()
+    stopIpad(page)
+  })
 
   // A reload starts the page afresh, without the terminals it showed.
   window.webContents.on('did-navigate', () => {
     state.sampleRun?.controller.abort()
     killTerminalsOf(page)
+    stopIpad(page)
     stopServers(page)
     // What the page before kept is left over, for the new page to offer back.
     state.recoverySession = randomUUID()
@@ -2856,6 +2864,7 @@ function createWindow(root: string | null, options: { command?: MenuCommand } = 
     // The page that showed the terminals, runs and notebooks is gone, so they end too.
     state.sampleRun?.controller.abort()
     killTerminalsOf(page)
+    stopIpad(page)
     forgetServers(page)
     stopRunsOf(page)
     stopTexBuildsOf(page)

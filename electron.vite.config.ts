@@ -2,6 +2,7 @@ import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { build } from 'vite'
 import type { Plugin } from 'vite'
 import { parsePack } from './src/shared/formulas/pack'
 import { buildWordnet } from './src/shared/dictionary/wordnet'
@@ -81,6 +82,36 @@ function wordnetText(): Plugin {
   }
 }
 
+/**
+ * Safari gets just this standalone page. It never loads the editor, the Vite
+ * development server, a remote font, or a file from the open workspace.
+ */
+function ipadPage(): Plugin {
+  return {
+    name: 'stemma-ipad',
+    async writeBundle(options) {
+      if (!options.dir) return
+      await build({
+        configFile: false,
+        publicDir: false,
+        logLevel: 'warn',
+        build: {
+          target: 'safari15',
+          outDir: join(options.dir, 'ipad'),
+          emptyOutDir: false,
+          lib: {
+            entry: resolve('src/renderer/src/ipad/page.ts'),
+            formats: ['iife'],
+            name: 'StemmaPaper',
+            fileName: () => 'page.js',
+            cssFileName: 'page'
+          }
+        }
+      })
+    }
+  }
+}
+
 /** Parse each built-in pack when Vite loads it. The glob still tracks additions and edits in development. */
 function formulaPacks(): Plugin {
   return {
@@ -103,7 +134,7 @@ function formulaPacks(): Plugin {
 }
 
 export default defineConfig({
-  main: { plugins: [wordnetText()] },
+  main: { plugins: [wordnetText(), ipadPage()] },
   preload: {},
   renderer: {
     plugins: [react(), formulaPacks(), excalidrawFonts(), harperWasm()],

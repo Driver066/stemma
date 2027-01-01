@@ -1,0 +1,69 @@
+.ipad-dialog, .ipad-mini {
+  position: fixed;
+  z-index: 70;
+  right: 16px;
+  top: 56px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.ipad-mini, .ipad-dialog header, .ipad-dialog footer, .ipad-network, .ipad-dialog .settings-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ipad-mini { padding: 8px 12px; cursor: pointer; }
+.ipad-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  width: min(410px, calc(100vw - 32px));
+  max-height: calc(100vh - 96px);
+  overflow: auto;
+  box-sizing: border-box;
+}
+.ipad-dialog > * { flex-shrink: 0; }
+.ipad-dialog header { padding-bottom: 9px; border-bottom: 1px solid var(--border); }
+.ipad-dialog header > svg, .ipad-mini svg { color: var(--accent); }
+.ipad-dialog header strong { flex: 1; font-size: 14px; }
+.ipad-dialog p { margin: 0; }
+.ipad-network select {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--border-strong);
+  padding: 5px;
+  border-radius: 6px;
+}
+.ipad-trust { padding: 9px 12px; border-radius: 6px; background: var(--hover); }
+.ipad-dialog footer { justify-content: flex-end; flex-wrap: wrap; }
+.ipad-qr { align-self: center; max-width: 100%; height: auto; border-radius: 8px; }
+.ipad-url { font-size: 12px; user-select: all; overflow-wrap: anywhere; }
+.ipad-dialog [role=alert] { color: var(--danger); overflow-wrap: anywhere; }
+.ipad-state { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.ipad-state span { margin-left: auto; font-weight: 400; }
+.ipad-state::before { content: ''; width: 9px; height: 9px; background: var(--text-muted); border-radius: 100%; }
+.ipad-state[data-phase=online]::before { background: #20aa80; }
+.ipad-state[data-phase=offline]::before, .ipad-state[data-phase=full]::before { background: #d68631; }
+.ipad-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 1200 / 850;
+  background: #fff;
+  color: #60718a;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.ipad-preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.draft-drawing .draft-toolbar { flex-wrap: wrap; }
+.draft-drawing .draft-ipad { display: inline-flex; align-items: center; gap: 5px; }

@@ -1,0 +1,129 @@
+/** A tablet has one sheet of paper, in drawing coordinates independent of either display. */
+export const INK_WIDTH = 1200
+export const INK_HEIGHT = 850
+
+export type InkPoint = [number, number, number]
+export interface InkStroke {
+  id: string
+  color: string
+  width: number
+  points: InkPoint[]
+}
+
+export type InkAction =
+  | { type: 'draw'; stroke: InkStroke }
+  | { type: 'erase'; ids: string[] }
+  | { type: 'undo' }
+  | { type: 'redo' }
+
+export type IpadPhase = 'pairing' | 'waiting' | 'online' | 'offline' | 'closed' | 'full'
+
+/** Only the opening desktop window receives these events. */
+export interface IpadStatus {
+  phase: IpadPhase
+  url: string
+  address: string
+  peer?: string
+  strokes: InkStroke[]
+  preview: InkStroke | null
+  pending: number
+}
+
+/** A transient preview never changes the board or advances the acknowledgement. */
+export interface IpadRequest {
+  key: string
+  token?: string
+  seq?: number
+  action?: InkAction
+  preview?: InkStroke | null
+  pending: number
+  resume?: boolean
+  finish?: boolean
+}
+
+export interface IpadResponse {
+  phase: IpadPhase
+  ack: number
+  history?: InkHistory
+  finish?: boolean
+}
+
+function isId(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(value)
+}
+
+function between(value: unknown, low: number, high: number): boolean {
+  return typeof value === 'number' && value >= low && value <= high
+}
+
+/** Accept only ink. Never deserialize a remote Excalidraw scene, link, image or path. */
+export function isInkStroke(value: unknown): value is InkStroke {
+  if (!value || typeof value !== 'object' || Object.keys(value).length !== 4) return false
+  const { id, color, width, points } = value as Partial<InkStroke>
+  return isId(id) && typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)
+    && between(width, 1, 16) && Array.isArray(points) && points.length > 0 && points.length <= 8000
+    && points.every((p) => Array.isArray(p) && p.length === 3 &&
+      between(p[0], 0, INK_WIDTH) && between(p[1], 0, INK_HEIGHT) && between(p[2], 0, 1))
+}
+
+export function isInkAction(value: unknown): value is InkAction {
+  if (!value || typeof value !== 'object') return false
+  const action = value as InkAction
+  const size = Object.keys(value).length
+  switch (action.type) {
+    case 'draw': return size === 2 && isInkStroke(action.stroke)
+    case 'erase': return size === 2 && Array.isArray(action.ids) && action.ids.length > 0 && action.ids.length <= 2000 && action.ids.every(isId)
+    case 'undo':
+    case 'redo': return size === 1
+    default: return false
+  }
+}
+
+/** Store each stroke only once in the changes, including its original stacking order. */
+interface InkChange {
+  added: InkStroke[]
+  removed: InkStroke[]
+  positions: number[]
+}
+
+export interface InkHistory {
+  strokes: InkStroke[]
+  undo: InkChange[]
+  redo: InkChange[]
+}
+
+export function emptyInk(): InkHistory {
+  return { strokes: [], undo: [], redo: [] }
+}
+
+/** Used on both sides so optimistic drawing and replay after a lost reply agree. */
+export function applyInk(history: InkHistory, action: InkAction): InkHistory {
+  const { strokes, undo, redo } = history
+  let change: InkChange | undefined
+  if (action.type === 'draw') {
+    if (strokes.some((line) => line.id === action.stroke.id)) return history
+    change = { added: [action.stroke], removed: [], positions: [] }
+  } else if (action.type === 'erase') {
+    const ids = new Set(action.ids)
+    const positions: number[] = []
+    strokes.forEach((line, i) => { if (ids.has(line.id)) positions.push(i) })
+    if (!positions.length) return history
+    change = { added: [], removed: positions.map((i) => strokes[i]), positions }
+  } else {
+    const stack = action.type === 'undo' ? undo : redo
+    change = stack[stack.length - 1]
+    if (!change) return history
+  }
+  const backwards = action.type === 'undo'
+  const remove = new Set((backwards ? change.added : change.removed).map((s) => s.id))
+  const next = strokes.filter((s) => !remove.has(s.id))
+  if (backwards) {
+    for (const [i, stroke] of change.removed.entries()) next.splice(change.positions[i], 0, stroke)
+    return { strokes: next, undo: undo.slice(0, -1), redo: [...redo, change] }
+  }
+  next.push(...change.added)
+  return { strokes: next, undo: [...undo.slice(-49), change], redo: action.type === 'redo' ? redo.slice(0, -1) : [] }
+}
+
+/** Previews omit both arrays. Edits send the new order and only newly visible strokes. */
+export type IpadUpdate = Omit<IpadStatus, 'strokes'> & { strokes?: InkStroke[]; order?: string[] }

@@ -69,3 +69,5 @@ A note of its own beside the one you are writing, edited as notes are: math, sni
 ## Drawing board
 
 An Excalidraw board, as in a [drawing](22-drawing.md)'s tab, for a sketch that needs no file. "Insert into note" saves it as an `.excalidraw` file in the attachment folder of the note in front and embeds it at the cursor.
+
+Choose [Connect iPad](22-drawing.md#draw-with-an-ipad) to sketch with Apple Pencil on a separate blank board. This leaves your drawing draft unchanged.

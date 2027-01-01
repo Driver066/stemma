@@ -111,6 +111,7 @@
     "mathjax-full": "^3.2.2",
     "openchemlib": "^9.26.0",
     "pinyin-pro": "^3.29.5",
+    "qrcode.react": "^4.2.0",
     "turndown": "^7.2.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

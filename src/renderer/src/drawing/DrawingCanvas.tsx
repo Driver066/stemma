@@ -1,10 +1,11 @@
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import { Moon, Sigma, Sun } from 'lucide-react'
+import { Moon, Sigma, Sun, Tablet } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { DrawingScene } from '../../../shared/drawing'
 import { findWikiLinks } from '../../../shared/links'
 import { describeError } from '../errors'
 import { t, useLocale } from '../i18n'
+import { showIpad } from '../ipad/board'
 import { openWikiLink } from '../links/openLink'
 import { drawingLook, drawsDark, subscribeTheme } from '../theme'
 import { loadExcalidraw } from './excalidraw'
@@ -310,6 +311,11 @@ export function DrawingCanvas({ initial, onChange, onReady, linksFrom, formulaOf
           const label = selected ? t('drawing.editFormula') : t('drawing.addFormula')
           return (
             <DrawingActions key={String(mobile)} arrowHint={state.activeTool.type === 'arrow' && !state.multiElement && !state.openSidebar}>
+              {linksFrom && (
+                <button type="button" className="drawing-look" aria-label={t('ipad.connect')} title={t('ipad.connect')} onClick={() => showIpad.publish()}>
+                  <Tablet />
+                </button>
+              )}
               <button
                 type="button"
                 className="drawing-look drawing-formula-button"

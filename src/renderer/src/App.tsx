@@ -1,3 +1,4 @@
+import { IpadBoard } from './ipad/IpadBoard'
 import { breakpoints } from './run/breakpoints'
 import { setProfileRoot } from './run/cppProfiles'
 import { alerts, resetNotifications } from './notifications'
@@ -1345,6 +1346,7 @@ export function App() {
       <DocstringDialog />
       <CommandPromptDialog />
       <SymbolPicker />
+      {workspace && <IpadBoard key={workspace.root} activePath={activePath} />}
       {workspace && <ImageEditDialog key={'image-edit:' + workspace.root} />}
       <FormulaOcrDialog />
     </div>

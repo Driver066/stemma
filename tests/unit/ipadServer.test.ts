@@ -1,0 +1,239 @@
+import { get } from 'node:http'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ipadAddresses, startIpadServer } from '../../src/main/ipadServer'
+import type { IpadServer } from '../../src/main/ipadServer'
+import type { InkStroke, IpadStatus } from '../../src/shared/ipad'
+
+vi.mock('node:os', () => ({
+  networkInterfaces: () => ({
+    loopback: [{ family: 'IPv4', internal: true, address: '127.0.0.1' }],
+    ethernet: ['10.0.0.2', '10.0.0.2', '192.168.4.55', '172.16.0.2', '172.31.3.1', '169.254.1.2', '172.32.0.1', '192.0.2.1'].map(
+      (address) => ({ family: 'IPv4', internal: false, address })
+    )
+  })
+}))
+
+const assets = { html: '<div id="app"></div>', js: '/* offline */', css: 'body {}' }
+const stroke: InkStroke = { id: 'a', color: '#225566', width: 3, points: [[10, 11, 0.1], [24, 31, 0.8]] }
+const key = '12345678'.repeat(4)
+let board: IpadServer
+
+async function open() {
+  const changes: IpadStatus[] = []
+  board = await startIpadServer('127.0.0.1', assets, (s) => changes.push(s), true)
+  const { hash, origin } = new URL(board.status().url)
+  const token = hash.slice(1)
+  const send = (data: object = {}, from = origin) => fetch(origin + '/sync', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: from },
+    body: JSON.stringify({ key, pending: 0, ...data })
+  })
+  const watch = (client = key, from = origin) => fetch(origin + '/watch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: from },
+    body: JSON.stringify({ key: client })
+  })
+  async function pair() {
+    expect(await (await send({ token })).json()).toEqual({ phase: 'waiting', ack: 0 })
+    board.approve()
+    expect(board.status().phase).toBe('online')
+  }
+  return { changes, send, watch, pair, token, origin }
+}
+
+afterEach(() => {
+  board?.close()
+  vi.useRealTimers()
+})
+
+describe('temporary iPad board', () => {
+  it('offers only private IPv4 addresses and refuses to listen on a wildcard or loopback by default', async () => {
+    expect(ipadAddresses()).toEqual(['10.0.0.2', '192.168.4.55', '172.16.0.2', '172.31.3.1', '169.254.1.2'])
+    for (const addr of ['0.0.0.0', '127.0.0.1', '192.0.2.1', '10.0.0.99']) {
+      await expect(startIpadServer(addr, assets, vi.fn())).rejects.toThrow('Unavailable LAN address')
+    }
+  })
+
+  it('serves only the three offline assets, checks Host and refuses foreign origins', async () => {
+    const { origin, send, token } = await open()
+    for (const [path, content] of [['/', assets.html], ['/page.js', assets.js], ['/page.css', assets.css]]) {
+      const res = await fetch(origin + path)
+      expect(res.headers.get('cache-control')).toBe('no-store')
+      expect(res.headers.get('content-security-policy')).toContain("connect-src 'self'")
+      expect(await res.text()).toBe(content)
+    }
+    expect((await fetch(origin + '/workspace')).status).toBe(404)
+    const status = await new Promise<number | undefined>((resolve, reject) => {
+      get(origin, { headers: { Host: 'another.invalid' } }, (res) => {
+        res.resume()
+        resolve(res.statusCode)
+      }).on('error', reject)
+    })
+    expect(status).toBe(403)
+    expect((await send({ token }, 'https://another.invalid')).status).toBe(403)
+    expect((await fetch(origin + '/sync', { method: 'POST', headers: { Origin: origin }, body: '{}' })).status).toBe(415)
+    expect(board.status().phase).toBe('pairing')
+  })
+
+  it('gates a single tab on the QR and explicit approval, then closes the socket and clears the invitation', async () => {
+    const { origin, send, token } = await open()
+    const other = 'b'.repeat(32)
+    board.approve()
+    expect((await send()).status).toBe(403)
+    expect((await send({ token: 'bad' })).status).toBe(403)
+    const waiting = await send({ token, action: { type: 'draw', stroke }, seq: 1, resume: true })
+    expect(await waiting.json()).toEqual({ phase: 'waiting', ack: 0 })
+    expect(board.status()).toMatchObject({ peer: '127.0.0.1', strokes: [] })
+    expect((await send({ token, key: other })).status).toBe(403)
+    board.approve()
+    expect(board.status().url).toBe('')
+    expect((await send({ token, key: other })).status).toBe(403)
+    expect((await send()).status).toBe(200)
+    board.close()
+    expect(board.status().phase).toBe('closed')
+    await expect(fetch(origin)).rejects.toThrow()
+  })
+
+  it('delivers an intentional stop to the approved tablet and immediately stops accepting new connections', async () => {
+    const { watch, pair, origin } = await open()
+    expect((await watch()).status).toBe(403)
+    await pair()
+    expect((await watch('f'.repeat(32))).status).toBe(403)
+    expect((await watch(key, 'https://another.invalid')).status).toBe(403)
+    const response = await watch()
+    expect(response.status).toBe(200)
+    expect((await watch()).status).toBe(409)
+    board.close()
+    await expect(response.json()).resolves.toEqual({ phase: 'closed' })
+    await expect(fetch(origin)).rejects.toThrow()
+  })
+
+  it('waits for the last stroke and flushes its final acknowledgement before closing', async () => {
+    const { watch, send, pair, origin, changes } = await open()
+    await pair()
+    await send({ preview: stroke })
+    const response = await watch()
+    const done = board.finish()
+    expect(board.finish()).toBe(done)
+    await expect(response.json()).resolves.toEqual({ phase: 'online', finish: true })
+    expect(await (await send()).json()).toEqual({ phase: 'online', ack: 0, finish: true })
+    expect((await send({ key: 'f'.repeat(32), finish: true })).status).toBe(403)
+    await send({ pending: 1, finish: true })
+    expect(board.status().phase).toBe('online')
+    const last = await send({ seq: 1, pending: 1, action: { type: 'draw', stroke } })
+    expect(await last.json()).toEqual({ phase: 'online', ack: 1, finish: true })
+    expect(board.status()).toMatchObject({ phase: 'online', strokes: [stroke], preview: null })
+    expect(await (await send({ finish: true })).json()).toEqual({ phase: 'closed', ack: 1 })
+    await expect(done).resolves.toBe(true)
+    expect(changes.at(-1)).toMatchObject({ phase: 'closed', strokes: [stroke], pending: 0 })
+    await expect(fetch(origin)).rejects.toThrow()
+  })
+
+  it('cancels an unanswered finish, ignores late confirmation and permits another attempt or forced stop', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
+    const { send, pair, watch, changes } = await open()
+    await pair()
+    const done = board.finish()
+    expect(await (await watch()).json()).toEqual({ phase: 'online', finish: true })
+    vi.advanceTimersByTime(5_000)
+    await expect(done).resolves.toBe(false)
+    expect(await (await send({ finish: true })).json()).toEqual({ phase: 'online', ack: 0 })
+    await send({ seq: 1, pending: 1, action: { type: 'draw', stroke } })
+    expect(board.status().strokes).toEqual([stroke])
+    const retry = board.finish()
+    board.close()
+    await expect(retry).resolves.toBe(true)
+    vi.advanceTimersByTime(6_000)
+    expect(changes.filter((s) => s.phase === 'closed')).toHaveLength(1)
+  })
+
+  it('can end immediately before a tablet has been approved', async () => {
+    await open()
+    await expect(board.finish()).resolves.toBe(true)
+    expect(board.status().phase).toBe('closed')
+  })
+
+  it('times out the long poll without keeping a silent tablet online', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
+    const { watch, pair } = await open()
+    await pair()
+    const response = await watch()
+    vi.advanceTimersByTime(25_000)
+    await expect(response.json()).resolves.toEqual({ phase: 'online' })
+    expect(board.status().phase).toBe('offline')
+  })
+
+  it('previews without committing, skips gaps and handles a lost acknowledgement without repeating undo', async () => {
+    const { changes, send, pair } = await open()
+    await pair()
+    const draw = { action: { type: 'draw', stroke }, seq: 1, pending: 2 }
+    const undo = { action: { type: 'undo' }, seq: 2, pending: 1 }
+    const events = changes.length
+    await send()
+    expect(changes).toHaveLength(events)
+    expect(await (await send({ preview: stroke })).json()).toEqual({ phase: 'online', ack: 0 })
+    expect(board.status()).toMatchObject({ strokes: [], preview: stroke })
+    expect(await (await send({ resume: true })).json()).toMatchObject({ ack: 0, history: { strokes: [] } })
+    expect(board.status().preview).toBeNull()
+    expect(await (await send(undo)).json()).toMatchObject({ ack: 0 })
+    expect(await (await send(draw)).json()).toEqual({ phase: 'online', ack: 1 })
+    expect(board.status()).toMatchObject({ strokes: [stroke], preview: null, pending: 1 })
+    await send(draw)
+    await send(undo)
+    await send(undo)
+    const resumed = await (await send({ resume: true })).json()
+    expect(resumed).toMatchObject({ ack: 2, history: { strokes: [], undo: [], redo: [{ added: [stroke] }] } })
+    await send({ seq: 3, pending: 1, action: { type: 'redo' } })
+    board.close()
+    expect(board.status()).toMatchObject({ strokes: [stroke], pending: 0 })
+  })
+
+  it('rejects malformed strokes, paths and oversized bodies before touching the scene', async () => {
+    const { send, pair } = await open()
+    await pair()
+    for (const bad of [
+      { seq: 0, action: { type: 'undo' } },
+      { action: { type: 'redo' } },
+      { seq: 1, action: { type: 'draw', stroke: { ...stroke, file: 'note.md' } } },
+      { preview: { ...stroke, points: [[0, 0, 10]] } },
+      { pending: -1 }
+    ]) expect((await send(bad)).status).toBe(400)
+    expect((await send({ data: 'x'.repeat(800_000) })).status).toBe(413)
+    expect(board.status()).toMatchObject({ strokes: [], preview: null })
+  })
+
+  it('holds the last complete drawing when the session reaches its point limit', async () => {
+    const { send, pair } = await open()
+    await pair()
+    for (let seq = 1; seq <= 32; seq++) {
+      const line = { ...stroke, id: String(seq), points: Array(8000).fill([0, 0, 0.2]) }
+      const res = await send({ seq, pending: 1, action: { type: 'draw', stroke: line } })
+      expect(res.status).toBe(seq === 32 ? 413 : 200)
+      expect(await res.json()).toMatchObject({ ack: Math.min(seq, 31) })
+    }
+    expect(board.status().strokes).toHaveLength(31)
+    expect(board.status().phase).toBe('full')
+  })
+
+  it('expires a pending invitation even if a device has asked to join', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    const { send, token } = await open()
+    await send({ token })
+    vi.advanceTimersByTime(120_000)
+    board.approve()
+    expect(board.status().phase).toBe('closed')
+  })
+
+  it('retains acknowledged ink through a dropout and revokes an abandoned session', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    const { pair, send } = await open()
+    await pair()
+    await send({ seq: 1, pending: 1, action: { type: 'draw', stroke } })
+    await send({ preview: { ...stroke, id: 'b' } })
+    vi.advanceTimersByTime(12_000)
+    expect(board.status()).toMatchObject({ phase: 'offline', strokes: [stroke], preview: null })
+    expect(await (await send({ resume: true })).json()).toMatchObject({ phase: 'online', ack: 1, history: { strokes: [stroke] } })
+    vi.advanceTimersByTime(15 * 60_000)
+    expect(board.status().phase).toBe('closed')
+  })
+})
