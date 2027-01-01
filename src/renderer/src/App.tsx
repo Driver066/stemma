@@ -1139,7 +1139,11 @@ export function App() {
           />
         )
       case 'cards':
-        return <CardsPanel key={workspace.root} active={active} root={workspace.root} draft={cardDraft} tab={activeTabId} />
+        return <CardsPanel key={workspace.root} active={active} root={workspace.root} draft={cardDraft} tab={activeTabId}
+          openTab={(request) => {
+            setExpandedPanel(null)
+            workspaceRef.current?.openStudy(request)
+          }} />
       case 'timer':
         return <TimerPanel active={active} />
       case 'tasks':

@@ -1,10 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
-import { Check, Headphones, X } from 'lucide-react'
-import { answers, fillGaps, grades, intervals, matches, options, plain, rate } from '../../../shared/studyCards'
+import { useState } from 'react'
+import { Check, X } from 'lucide-react'
+import { answers, fillGaps, grades, intervals, matches, options, rate } from '../../../shared/studyCards'
 import type { Practice, StudyCard, Grade } from '../../../shared/studyCards'
-import { hasCjk } from '../../../shared/spell/prose'
-import { stopReading, voiceFor, voices } from '../editor/readAloud'
-import { localSpeech } from './localSpeech'
 import { t } from '../i18n'
 import { CardContent } from './CardContent'
 
@@ -15,65 +12,21 @@ export function intervalLabel(ms: number): string {
   return t('cards.days', { n: String(Math.round(minutes / 1440)) })
 }
 
-/** Only speak on request. Cancel a pending voice lookup or utterance if
- * the user moves on or hides the panel before it finishes. */
-function Dictation({ term, active }: { term: string; active: boolean }) {
-  const playing = useRef<AbortController | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => () => playing.current?.abort(), [active, term])
-  async function play() {
-    playing.current?.abort()
-    const request = new AbortController()
-    playing.current = request
-    const { signal } = request
-    setFailed(false)
-    const chinese = hasCjk(term)
-    const voice = voiceFor((await voices()).filter((v) => v.localService), chinese)
-    if (signal.aborted) return
-    const fallback = () => {
-      if (!signal.aborted) localSpeech(term, chinese, signal).catch(() => { if (!signal.aborted) setFailed(true) })
-    }
-    stopReading()
-    if (!voice || typeof SpeechSynthesisUtterance === 'undefined') return fallback()
-    try {
-      const speech = new SpeechSynthesisUtterance(term)
-      speech.lang = voice.lang
-      speech.voice = voice
-      speech.rate = 0.9
-      const cancel = () => speechSynthesis.cancel()
-      signal.addEventListener('abort', cancel, { once: true })
-      speech.onend = () => signal.removeEventListener('abort', cancel)
-      speech.onerror = () => {
-        signal.removeEventListener('abort', cancel)
-        fallback()
-      }
-      speechSynthesis.speak(speech)
-    } catch {
-      fallback()
-    }
-  }
-  return <div className="card-stack">
-    <button type="button" className="card-speak" onClick={play}><Headphones size={22} />{t('cards.play')}</button>
-    {failed && <small role="alert">{t('cards.voiceError')}</small>}
-  </div>
-}
-
 interface Props {
   card: StudyCard
   mode: Practice
-  active: boolean
   saving: boolean
   onRate: (next: StudyCard) => void
 }
 
-export function Review({ card, mode, active, saving, onRate }: Props) {
+export function Review({ card, mode, saving, onRate }: Props) {
   const [input, setInput] = useState<Record<string, string>>({})
   const [revealed, reveal] = useState<Date>()
   const single = card.kind === 'single'
   const cloze = card.kind === 'cloze'
-  const prompt = cloze ? fillGaps(card.front, !!revealed) : mode === 'spell' ? card.back : card.front
-  const answer = mode === 'spell' || mode === 'listen' ? card.front : card.back
-  const expected = answers(card, mode)
+  const prompt = cloze ? fillGaps(card.front, !!revealed) : card.front
+  const answer = card.back
+  const expected = answers(card)
   const attempted = expected.some((item) => input[item.id]?.trim())
   const results = expected.map((item) => {
     const accepted = options(card, item)
@@ -87,7 +40,7 @@ export function Review({ card, mode, active, saving, onRate }: Props) {
   return <div className="card-stack card-review" data-mode={mode}>
     <div className="card-paper">
       <div className="card-caption">{t(`cards.${card.kind}`)}</div>
-      {mode === 'listen' ? <Dictation active={active} term={plain(card.front)} /> : <CardContent text={prompt} source={card.source} />}
+      <CardContent text={prompt} source={card.source} />
       {revealed && answer && <div className="card-solution">
         <div className="card-caption">{t('cards.answer')}</div>
         <CardContent text={answer} source={card.source} />
@@ -105,7 +58,10 @@ export function Review({ card, mode, active, saving, onRate }: Props) {
         {cloze && <strong>{t('cards.blank', { n: String(i + 1) })}</strong>}
         {attempted && <span>{result.correct ? <Check size={15}/> : <X size={15}/>}
           {t(result.correct ? 'cards.correct' : 'cards.wrong')} · {input[result.id] || '—'}</span>}
-        <small>{result.accepted.join(' / ')}</small>
+        <div className="card-accepted">
+          {result.accepted.slice(cloze ? 0 : 1).map((value, index) =>
+            <CardContent key={index} text={value} source={card.source} />)}
+        </div>
       </div>)}
       <strong>{t('cards.rate')}</strong>
       <div className="card-grades">

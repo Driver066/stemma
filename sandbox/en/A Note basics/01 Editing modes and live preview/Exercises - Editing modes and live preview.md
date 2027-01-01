@@ -44,15 +44,15 @@ Compare **borrow** and ==lend==.
 To borrow is to take temporarily.
 
 > [!exercise] Create a meaning card %%event cards:create%% %%optional%%
-> In Study cards > Create choose Recall meaning. Add “take on loan” to Other accepted meanings. Check both sides in Preview and click Create card.
+> In Study cards > Create choose Recall meaning. Click Add alternative twice. Put “take on loan” and “use temporarily” in separate fields. Bold one word on the back, move the cursor away and click Create card.
 
 > [!exercise] Make two blanks in one sentence %%event cards:cloze%% %%optional%%
-> Add the sentence below to the front and choose Fill blanks. Select “borrow” in the sentence field and click Make blank. Repeat for “lend”. Add “loan” as an alternative for the second blank and click Create card.
+> Add the sentence below to the front and choose Fill blanks. Select “borrow” and click Make blank. Repeat for “lend”. Add “loan” as an alternative for the second blank. Type “**borrow** from someone; **lend** to someone” in the explanation. Move the cursor away to see the formatting, then click Create card.
 
 May I borrow your pen? Can you lend it to me?
 
 > [!exercise] Compare daily review with free practice %%event cards:review%% %%event cards:practice%% %%optional%%
-> On the Study tab rate a card in Daily review. Note the next review time. Rate a card in Free practice and check whether the schedule changed.
+> In Review, click Start. Rate a card in the new tab and note its next review time. Return to the note, click the small sidebar button beside Free practice, then rate a card there. Check whether its schedule changed.
 
 ## Optional · Format a sentence
 

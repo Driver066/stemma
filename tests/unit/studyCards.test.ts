@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addGap, answers, appendSelection, blankCard, canSpell, createCard, day, fillGaps, gaps,
+  addGap, answers, appendSelection, blankCard, readAlternatives, createCard, day, fillGaps, gaps,
   intervals, matches, options, plan, queue, rate, validCard
 } from '../../src/shared/studyCards'
 
@@ -24,7 +24,7 @@ describe('card collection', () => {
   it('keeps alternatives with the right blank when adding another before it', () => {
     const one = addGap('borrow or lend', 10, 14)
     const two = addGap(one, 0, 6)
-    const card = { ...fresh(), kind: 'cloze' as const, front: two, alternatives: { '1': 'give;loan' } }
+    const card = { ...fresh(), kind: 'cloze' as const, front: two, alternatives: { '1': ['give', 'loan'] } }
     expect(gaps(two).map((g) => g.id)).toEqual(['2', '1'])
     expect(fillGaps(two, false)).toBe('〔1〕 or 〔2〕')
     expect(fillGaps(two, true)).toBe('borrow or lend')
@@ -32,18 +32,21 @@ describe('card collection', () => {
     expect(addGap(two, 0, 10)).toBe(two)
     expect(validCard({ ...card, front: one + one })).toBe(false)
     expect(validCard({ ...card, front: 'no gaps' })).toBe(false)
-    expect(matches(' LOAN ', options(card, answers(card, 'daily')[1]))).toBe(true)
-    expect(matches('loan', options(card, answers(card, 'daily')[0]))).toBe(false)
-    expect(canSpell(card)).toBe(false)
+    expect(matches(' LOAN ', options(card, answers(card)[1]))).toBe(true)
+    expect(matches('loan', options(card, answers(card)[0]))).toBe(false)
   })
 
-  it('separates accepted meanings from accepted spellings', () => {
-    const card = { ...fresh(), alternatives: { meaning: '借进来；借用', term: 'borrowed' } }
-    expect(matches('借用', options(card, answers(card, 'free')[0]))).toBe(true)
-    expect(matches('借用', options(card, answers(card, 'spell')[0]))).toBe(false)
-    expect(matches('ＢＯＲＲＯＷ', options(card, answers(card, 'listen')[0]))).toBe(true)
-    expect(matches('borrowed', options(card, answers(card, 'listen')[0]))).toBe(true)
-    expect(matches('', [''])).toBe(false)
+  it('keeps semicolons and formatting inside one answer, but migrates legacy strings once', () => {
+    const alternatives = readAlternatives({ meaning: ['**借入**；归还', 'borrow; repay', ''], 1: 'one;two；three' })
+    const card = { ...fresh(), alternatives }
+    expect(alternatives[1]).toEqual(['one', 'two', 'three'])
+    expect(readAlternatives(alternatives)).toEqual(alternatives)
+    const accepted = options(card, answers(card)[0])
+    expect(matches('借入；归还', accepted)).toBe(true)
+    expect(matches('归还', accepted)).toBe(false)
+    expect(matches('ＢＯＲＲＯＷ; repay', accepted)).toBe(true)
+    expect(matches('borrow', accepted)).toBe(false)
+    expect(matches('', accepted)).toBe(false)
   })
 })
 
@@ -69,7 +72,7 @@ describe('scheduled and free practice', () => {
 
   it('keeps FSRS history out of free practice while tracking and clearing difficult cards', () => {
     const initial = rate(fresh(), 'daily', 4, false, now)
-    for (const mode of ['spell', 'listen', 'free', 'mistakes'] as const) {
+    for (const mode of ['free', 'mistakes'] as const) {
       const wrong = rate(initial, mode, 3, true, day(now, 3))
       expect(wrong.schedule).toEqual(initial.schedule)
       expect(wrong.misses).toBe(1)
@@ -77,7 +80,7 @@ describe('scheduled and free practice', () => {
       expect(rate(wrong, mode, 3, false, now).trouble).toBe(false)
       expect(rate(wrong, mode, 2, false, now).trouble).toBe(true)
     }
-    expect(rate(fresh(), 'spell', 1, true, now).started).toBeUndefined()
+    expect(rate(fresh(), 'free', 1, true, now).started).toBeUndefined()
   })
 
   it('forecasts only scheduled reviews in the next seven calendar days', () => {

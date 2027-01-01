@@ -8,7 +8,7 @@ import { PanelHeader } from '../panels/PanelHeader'
 import { Composer } from './Composer'
 import { useLibrary } from './library'
 import type { CardDraft } from './selection'
-import { Study } from './Study'
+import { Study, type StudyRequest } from './Study'
 import './cards.css'
 
 interface Props {
@@ -16,8 +16,9 @@ interface Props {
   root: string
   tab: string | null
   draft: CardDraft
+  openTab: (request: StudyRequest) => void
 }
-const sections = [['study', Layers], ['create', Plus], ['browse', List]] as const
+const sections = [['create', Plus], ['browse', List], ['study', Layers]] as const
 type Section = typeof sections[number][0]
 const nameOf = (deck: Deck) => deck.name || t('cards.default')
 
@@ -68,7 +69,7 @@ function Browse({ cards, saving, edit, remove }: {
   return <div className="card-stack">
     <input type="search" aria-label={t('cards.search')} placeholder={t('cards.search')}
       value={query} onChange={(e) => { setQuery(e.target.value); setDeleting('') }} />
-    {!results.length && <p>{t(cards.length ? 'cards.noResults' : 'cards.emptyDeck')}</p>}
+    {!results.length && <p>{t('cards.noResults')}</p>}
     {results.slice().reverse().map((item) => <div key={item.id} className="card-item">
       <button type="button" className="card-open" onClick={() => edit(item)}>
         <small>{t(`cards.${item.kind}`)} · {item.started ? item.schedule.due.toLocaleDateString(locale) : t('cards.new')}
@@ -87,12 +88,12 @@ function Browse({ cards, saving, edit, remove }: {
   </div>
 }
 
-export function CardsPanel({ active, root, tab, draft }: Props) {
+export function CardsPanel({ active, root, tab, draft, openTab }: Props) {
   useLocale()
   const { data, error, saving, save, reload } = useLibrary(root)
   const text = useSyncExternalStore(draft.subscribe, draft.read)
   const sent = useSyncExternalStore(draft.subscribe, draft.serial)
-  const [section, setSection] = useState<Section>(() => text.front || text.back ? 'create' : 'study')
+  const [section, setSection] = useState<Section>(() => text.front || text.back ? 'create' : 'browse')
   const deckKey = 'stemma.studyDeck:' + root
   const [deckId, setDeckId] = useState(() => localStorage.getItem(deckKey) ?? 'default')
   const [deckForm, setDeckForm] = useState<'new' | 'edit'>()
@@ -163,7 +164,7 @@ export function CardsPanel({ active, root, tab, draft }: Props) {
           cancel={() => { setNotice(''); draft.set(blankCard()) }} />
       </>}
       {section === 'study' && <Study key={deck.id} active={active} deck={deck} cards={cards} saving={saving}
-        save={replace} create={() => setSection('create')} />}
+        save={replace} openTab={openTab} create={() => setSection('create')} />}
       {section === 'browse' && (editing ? <>
         {stale && <div role="alert">{t('cards.stale')}</div>}
         <label className="card-field">{t('cards.deck')}
@@ -176,7 +177,11 @@ export function CardsPanel({ active, root, tab, draft }: Props) {
             choose(editing.deck)
             return true
           }} />
-      </> : <Browse key={deck.id} cards={cards} saving={saving} edit={setEditing}
+      </> : !cards.length ? <div className="card-stack card-finished">
+        <Layers size={30} />
+        <p>{t('cards.emptyDeck')}</p>
+        <button type="button" className="card-primary" onClick={() => setSection('create')}>{t('cards.make')}</button>
+      </div> : <Browse key={deck.id} cards={cards} saving={saving} edit={setEditing}
         remove={(id) => void save({ ...data, cards: data.cards.filter((card) => card.id !== id) })} />)}
     </>}
   </div>

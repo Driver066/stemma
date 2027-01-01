@@ -61,7 +61,6 @@
     "markdown-it-cjk-friendly": "^3.0.0",
     "markdown-it-footnote": "^4.0.0",
     "markdown-it-mark": "^4.0.0",
-    "mespeak": "2.0.2",
     "node-pty": "^1.1.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",

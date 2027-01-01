@@ -3,13 +3,13 @@ import type { Card, Grade } from 'ts-fsrs'
 
 export type Face = 'front' | 'back'
 export type CardKind = 'basic' | 'single' | 'cloze' | 'word'
-export type Practice = 'daily' | 'free' | 'mistakes' | 'spell' | 'listen'
+export type Practice = 'daily' | 'free' | 'mistakes'
 export interface CardText {
   kind: CardKind
   front: string
   back: string
-  /** Alternative meanings, spellings, or answers keyed by stable cloze number. */
-  alternatives: Record<string, string>
+  /** One Markdown value per accepted meaning or per alternative to a numbered blank. */
+  alternatives: Record<string, string[]>
   source?: string
 }
 export interface StudyCard extends CardText {
@@ -86,26 +86,27 @@ export function plain(text: string): string {
     .replace(/(\*\*|__|==|~~|\x60|\*)(.+?)\1/g, '$2').replace(/^#{1,6}\s+/gm, '').trim()
 }
 
-export function canSpell(card: CardText): boolean {
-  const word = plain(card.front)
-  return (card.kind === 'word' || card.kind === 'basic') && word.length <= 100 &&
-    /\p{L}/u.test(word) && !/[\n$<>{}]/.test(word)
+/** Only the original, string-valued records used semicolons as delimiters.
+ * Once a collection is saved again, even a single answer is an array. */
+export function readAlternatives(values: Record<string, string | string[]>): CardText['alternatives'] {
+  return Object.fromEntries(Object.entries(values).map(([key, value]) => [
+    key, typeof value === 'string' ? value.split(/[;；\n]/).map((v) => v.trim()).filter(Boolean) : value
+  ]))
 }
 
-export function answers(card: CardText, mode: Practice) {
-  if (mode === 'spell' || mode === 'listen') return [{ id: 'term', text: plain(card.front) }]
-  if (card.kind === 'word') return [{ id: 'meaning', text: plain(card.back) }]
-  if (card.kind === 'cloze') return gaps(card.front).map(({ id, text }) => ({ id, text: plain(text) }))
+export function answers(card: CardText) {
+  if (card.kind === 'word') return [{ id: 'meaning', text: card.back }]
+  if (card.kind === 'cloze') return gaps(card.front).map(({ id, text }) => ({ id, text }))
   return []
 }
 
 export function options(card: CardText, item: { id: string; text: string }): string[] {
-  return [item.text, ...(card.alternatives[item.id] ?? '').split(/[;；\n]/)].map((v) => v.trim()).filter(Boolean)
+  return [item.text, ...(card.alternatives[item.id] ?? [])].map((s) => s.trim()).filter(Boolean)
 }
 
 export function matches(value: string, choices: string[]): boolean {
   const normalize = (s: string) => s.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ')
-  return !!value.trim() && choices.some((option) => normalize(value) === normalize(option))
+  return !!value.trim() && choices.some((option) => normalize(value) === normalize(plain(option)))
 }
 
 // Explicit ratings advance FSRS only in daily study. A practice error can
@@ -155,5 +156,5 @@ export function queue(cards: StudyCard[], newLimit: number, mode: Practice, now:
     return [...due, ...fresh]
   }
   if (mode === 'mistakes') return cards.filter((item) => item.trouble).sort((a, b) => b.misses - a.misses)
-  return mode === 'free' ? cards.slice() : cards.filter(canSpell)
+  return cards.slice()
 }

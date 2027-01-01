@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { readAlternatives } from '../../../shared/studyCards'
 import type { Library } from '../../../shared/studyCards'
 import { t } from '../i18n'
 
@@ -28,6 +29,7 @@ async function transaction(root: string, update?: Library): Promise<{ value: Lib
       const current: Library = get.result ?? {
         decks: [{ id: 'default', name: '', newLimit: 10 }], cards: [], revision: 0
       }
+      for (const card of current.cards) card.alternatives = readAlternatives(card.alternatives)
       result = current
       if (!update || current.revision !== update.revision) return
       result = { ...update, revision: current.revision + 1 }

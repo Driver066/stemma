@@ -167,7 +167,7 @@ function kindExtensions(
   mode: EditingMode,
   title: Extension,
   run: { note: Extension; file: Extension; tex: Extension },
-  surface: 'tab' | 'preview' | 'notebook' = 'tab',
+  surface: 'tab' | 'preview' | 'notebook' | 'card' = 'tab',
   path = ''
 ): Extension[] {
   const inPreview = surface !== 'tab'
@@ -179,7 +179,7 @@ function kindExtensions(
   const settings = getSettings()
   const style = editingStyle(mode)
   // A scratchpad draft stays editable even when notes open for reading.
-  const reading = kind === 'markdown' && surface !== 'preview' && isReadingMode(mode)
+  const reading = kind === 'markdown' && (!inPreview || inCell) && isReadingMode(mode)
   const readingSource = reading && style !== 'live'
   const numbered = [lineNumbers(), highlightActiveLineGutter()]
   const codeArt = !inPreview && !settings.focusMode && kind !== 'markdown'
@@ -238,8 +238,8 @@ function kindExtensions(
     // Only a tab checks exercises and records progress.
     kind === 'markdown' && !inPreview ? exercises(style === 'live' || style === 'live-marks' ? 'live' : 'source') : [],
     // English spelling and grammar, apart from previews; it follows its settings by itself.
-    surface === 'preview' || reading ? [] : kind === 'markdown' ? spellCheck('note') : kind === 'python' || kind === 'cpp' || kind === 'java' ? spellCheck(kind) : [],
-    kind === 'markdown' ? markdownTheme(style, reading, !inCell) : editorTheme(prose, latex && !inPreview)
+    (inPreview && !inCell) || reading ? [] : kind === 'markdown' ? spellCheck('note') : kind === 'python' || kind === 'cpp' || kind === 'java' ? spellCheck(kind) : [],
+    kind === 'markdown' ? markdownTheme(style, reading, !inCell && surface !== 'card') : editorTheme(prose, latex && !inPreview)
   ]
 }
 
@@ -260,6 +260,13 @@ setPreviewEditor(async (kind, path) => {
 export function draftNoteExtensions(language: Extension): Extension[] {
   const noRun = { note: [], file: [], tex: [] }
   return [noteEndpiece, kindExtensions('markdown', language, getSettings().editingMode, [], noRun, 'preview')]
+}
+
+// Cards use live Markdown even if file tabs default to source or reading mode.
+// Like an editable preview they have no title, run commands or line numbers.
+export function cardNoteExtensions(language: Extension): Extension[] {
+  const mode = getSettings().editingMode === 'live-marks' ? 'live-marks' : 'live'
+  return kindExtensions('markdown', language, mode, [], { note: [], file: [], tex: [] }, 'card')
 }
 
 /** A cell uses note editing, with its own keys, attachment storage and scroll container. */
