@@ -157,7 +157,7 @@ export async function openWikiLink(target: string, subpath: string | null, from:
 export async function openMarkdownLink(address: string, from: string, newTab = false): Promise<boolean> {
   const origin = navigationOrigin()
   const notebook = /\.ipynb$/i.test(from)
-  let path = notebook && address.startsWith('#') ? from : resolveMarkdownAddress(address, from, workspaceFiles())
+  let path = resolveMarkdownAddress(address, from, workspaceFiles())
   if (path === null) {
     await refreshFiles()
     path = resolveMarkdownAddress(address, from, workspaceFiles())

@@ -1,4 +1,4 @@
-import { headingsOf, lineOfSubpath } from './links'
+import { anchorsOf, headingsOf, lineOfSubpath } from './links'
 
 /**
  * What the preview of a link shows of a note: all of it, the section under
@@ -35,7 +35,8 @@ export function previewRange(note: string, subpath: string | null): PreviewRange
 
   const wanted = subpath?.split('#').filter((part) => part.trim() !== '').pop()?.trim()
   if (!wanted) return range(0, lines.length - 1)
-  const line = lineOfSubpath(text, wanted)
+  const anchors = wanted.startsWith('^') ? [] : anchorsOf(text)
+  const line = lineOfSubpath(text, wanted, anchors)
   if (line === null) return null
   if (wanted.startsWith('^')) {
     // The block: the lines around it up to blank lines.
@@ -48,8 +49,13 @@ export function previewRange(note: string, subpath: string | null): PreviewRange
   // The heading and what follows it, up to the next heading of the same level or higher.
   const headings = headingsOf(text)
   const heading = headings.find((item) => item.line === line)
-  const next = headings.find((item) => item.line > line && heading !== undefined && item.level <= heading.level)
-  return range(line - 1, next ? next.line - 2 : lines.length - 1)
+  const next = headings.find((item) => item.line > line && (!heading || item.level <= heading.level))
+  // An anchor can also introduce ordinary prose. Stop before the next marker.
+  const nextAnchor = anchors.some((item) => item.id === wanted)
+    ? anchors.find((item) => item.marker > line)
+    : undefined
+  const end = Math.min(next?.line ?? lines.length + 1, nextAnchor?.marker ?? lines.length + 1)
+  return range(line - 1, end - 2)
 }
 
 /**

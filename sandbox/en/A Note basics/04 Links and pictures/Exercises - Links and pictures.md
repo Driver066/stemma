@@ -24,6 +24,11 @@ See:
 
 The three laws:
 
+> [!exercise] Link to a custom anchor %%re /\[{2}Momentum#impulse(\|[^\]]*)?\]{2}/%% %%optional%%
+> In the space below, type `[[Momentum#imp` and choose `impulse`. Hold Cmd/Ctrl and hover over your link to preview the formula. Click the link and look for the colored `#impulse` label above it.
+
+Impulse:
+
 > [!exercise] Make a note by clicking %%file /A note made here.md%% %%optional%%
 > Click the link below (Cmd/Ctrl-click in source mode) to create a note in the root of the sandbox.
 

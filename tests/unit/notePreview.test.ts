@@ -19,6 +19,14 @@ describe('previewRange', () => {
     expect(shown(previewRange(note, 'Newton'))).toBe(shown(previewRange(note, null)))
   })
 
+  it('previews an anchor from the following content to the next anchor or section', () => {
+    const text = '---\ntitle: Guide\n---\n<a id="start"></a>\n\nIntro\n\nMore\n<a name="trial"></a>\n## H8\nTry it\n### Step\n1\n## Next'
+    const intro = previewRange(text, 'start')!
+    const trial = previewRange(text, 'trial')!
+    expect(text.slice(intro.from, intro.to)).toBe('Intro\n\nMore')
+    expect(text.slice(trial.from, trial.to)).toBe('## H8\nTry it\n### Step\n1')
+  })
+
   it('shows a block by its id', () => {
     expect(shown(previewRange(note, '^act'))).toBe('Every action $F$. ^act')
   })

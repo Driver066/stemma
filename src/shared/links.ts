@@ -5,6 +5,7 @@
  * with forward slashes, as everywhere else.
  */
 
+import { CUSTOM_ANCHOR } from './inlineHtml'
 import { baseName, parentDir } from './paths'
 
 export interface WikiLink {
@@ -132,7 +133,7 @@ export interface MarkdownLink {
 /** `[text](address)` and `![text](address)`, with the address in angle brackets or not. */
 const MARKDOWN_LINK = /!?\[[^\]\n]*\]\((<[^>\n]*>|[^)\s]*)(?:\s+"[^"\n]*")?\)/dg
 
-/** Markdown links to workspace files. Notebook navigation also follows local heading anchors. */
+/** Markdown links to workspace files. Navigation also follows fragments in the current note. */
 export function findMarkdownLinks(text: string, includeAnchors = false): MarkdownLink[] {
   const links: MarkdownLink[] = []
   for (const match of maskCode(text).matchAll(MARKDOWN_LINK)) {
@@ -334,6 +335,7 @@ export function wikiTargetFor(path: string, files: readonly string[]): string {
 
 /** The file a Markdown link in `from` points to, or null if it is not a file of the workspace. */
 export function resolveMarkdownAddress(address: string, from: string, files: readonly string[]): string | null {
+  if (address.startsWith('#')) return from
   let decoded: string
   try {
     // Each part on its own, so that `%23` and `%2F` in a name stay in that name.
@@ -490,18 +492,57 @@ export function blocksOf(text: string): { id: string; line: number }[] {
   return blocks
 }
 
+export interface NoteAnchor {
+  id: string
+  /** One-based line of the tag and the first content it introduces. */
+  marker: number
+  line: number
+}
+
+/** Empty anchors on lines of their own introduce the next nonblank line. */
+export function anchorsOf(text: string): NoteAnchor[] {
+  if (!/<a[ \t]/i.test(text)) return []
+  const lines = text.split('\n')
+  const start = frontMatterEnd(lines)
+  const body = lines.slice(start).join('\n')
+  const masked = maskCodeCommentsAndMath(body)
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, (comment) => comment.replace(/[^\n]/g, ' '))
+    .split('\n')
+  const pattern = new RegExp(CUSTOM_ANCHOR.source, 'giu')
+  const anchors: NoteAnchor[] = []
+  let pending = 0
+  for (let i = start; i < lines.length; i++) {
+    const line = lines[i]
+    if (!line.trim()) continue
+    const content = line.replace(pattern, (tag, _quote, id: string, at: number) => {
+      if (!masked[i - start].startsWith(tag, at)) return tag
+      let before = at
+      while (line[before - 1] === '\\') before--
+      if ((at - before) % 2) return tag
+      anchors.push({ id, marker: i + 1, line: i + 1 })
+      return ''
+    })
+    if (content.trim()) {
+      while (pending < anchors.length) anchors[pending++].line = i + 1
+    }
+  }
+  return anchors
+}
+
 /**
- * The line a link's `#` part leads to: a heading, or with `^id` the block
+ * The line a link's `#` part leads to: an anchor, a heading, or with `^id` the block
  * that carries that id. As in Obsidian, `a#b` means heading b under a, and
  * only the last part has to match. Null if the note has no such place.
  */
-export function lineOfSubpath(text: string, subpath: string): number | null {
+export function lineOfSubpath(text: string, subpath: string, anchors?: readonly NoteAnchor[]): number | null {
   const wanted = subpath.split('#').filter((part) => part.trim() !== '').pop()?.trim()
   if (!wanted) return null
   if (wanted.startsWith('^')) {
     const id = wanted.slice(1).toLowerCase()
     return blocksOf(text).find((block) => block.id.toLowerCase() === id)?.line ?? null
   }
+  const anchor = (anchors ?? anchorsOf(text)).find((item) => item.id === wanted)
+  if (anchor) return anchor.line
   const simple = (heading: string): string => heading.replace(/\s+/g, ' ').trim().toLowerCase()
   return headingsOf(text).find((heading) => simple(heading.text) === simple(wanted))?.line ?? null
 }

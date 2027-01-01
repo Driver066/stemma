@@ -245,7 +245,7 @@ test('previews a second link to the same note right after the first', async () =
     await links.last().hover()
     await expect(preview.locator('.link-preview-title')).toHaveText('Newton › ^third')
     await expect(preview).toContainText('Equal and opposite.')
-    await expect(preview).not.toContainText('no such heading or block')
+    await expect(preview).not.toContainText('no such heading, anchor or block')
   }
   await page.keyboard.up(modifier)
   await page.keyboard.press('Escape')

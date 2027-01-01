@@ -6,26 +6,33 @@ import { translate } from '../i18n'
 import { blockMarkers } from './centerBlocks'
 import { isReading, selectionTouches } from './reading'
 
-/** Center tags and explicit PDF breaks share a small label until the cursor comes to them. */
+/** Center tags, anchors and explicit PDF breaks share a small label until the cursor comes to them. */
 class BlockLabel extends WidgetType {
-  constructor(readonly key: 'center.start' | 'center.end' | 'pageBreak.label') {
+  constructor(readonly key: 'center.start' | 'center.end' | 'pageBreak.label' | 'anchor', readonly id?: string) {
     super()
   }
 
   eq(other: BlockLabel): boolean {
-    return other.key === this.key
+    return other.key === this.key && other.id === this.id
   }
 
   toDOM(): HTMLElement {
     const label = document.createElement('span')
     label.className = 'cm-block-label'
-    return translate(label, { text: this.key })
+    if (this.key !== 'anchor') return translate(label, { text: this.key })
+    label.classList.add('cm-anchor-label')
+    label.textContent = '#' + this.id
+    return label
   }
 
   // A click puts the cursor on the tag, so that it shows.
   ignoreEvent(): boolean {
     return false
   }
+}
+
+export function anchorLabel(id: string): Decoration {
+  return Decoration.replace({ widget: new BlockLabel('anchor', id) })
 }
 
 const centeredLine = Decoration.line({ class: 'cm-centered' })
@@ -42,7 +49,8 @@ function build(state: EditorState, hideMarkers: boolean): DecorationSet {
     ranges.push((hideMarkers && !selectionTouches(state, from, to) ? label : tagMark).range(from, to))
   }
 
-  const { centers, pageBreaks } = blockMarkers(state)
+  const { centers, pageBreaks, anchors } = blockMarkers(state)
+  for (const anchor of anchors) mark(anchor, anchorLabel(anchor.id))
   for (const marker of pageBreaks) mark(marker, pageBreakLabel)
   for (const [open, close] of centers) {
     const first = state.doc.lineAt(open.to).number + 1
@@ -58,6 +66,14 @@ const theme = EditorView.baseTheme({
   '.cm-line.cm-centered': { textAlign: 'center' },
   '.cm-block-marker': { color: 'var(--text-faint)' },
   '.cm-line.cm-block-marker-line': { fontSize: '0.8em' },
+  '.cm-block-label.cm-anchor-label': {
+    color: 'var(--link-color, var(--accent))',
+    backgroundColor: 'color-mix(in srgb, currentColor 8%, transparent)',
+    borderColor: 'color-mix(in srgb, currentColor 50%, transparent)',
+    overflowWrap: 'anywhere',
+    maxWidth: '100%',
+    boxSizing: 'border-box'
+  },
   '.cm-block-label': {
     display: 'inline-block',
     padding: '0 6px',

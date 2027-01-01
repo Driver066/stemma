@@ -124,8 +124,41 @@ test('shows web links as links, also in a callout, and opens them in the browser
   }
 })
 
-test('completes note names and headings inside two brackets', async () => {
-  await write('notes/Newton laws.md', '# Laws\n\n## Second law\n')
+test('shows editable anchor labels and follows local and cross-note Markdown fragments', async () => {
+  const note = [
+    '# Grading guide', '[Try H8](#instructor-trial)', '[Go to setup](Guide.md#setup)',
+    '', '<a id="instructor-trial"></a>', '', 'Use a fictional submission.', '',
+    '<a name="next"></a>', 'Next exercise.', ''
+  ].join('\n')
+  await write('Guide.md', '# Guide\n\n<a name="setup"></a>\n\nConnect to the host.\n')
+  await write('Index.md', note)
+  await open('Index.md')
+  const index = editor('Index.md')
+  const labels = index.locator('.cm-block-label.cm-anchor-label')
+  await expect(labels).toHaveText(['#instructor-trial', '#next'])
+  await labels.first().click()
+  await expect(index.locator('.cm-block-marker')).toHaveText('<a id="instructor-trial"></a>')
+  await index.locator('.cm-line').last().click()
+  await expect(labels).toHaveCount(2)
+  const preview = page.locator('.link-preview')
+  for (const [title, body] of [['Try H8', 'Use a fictional submission.'], ['Go to setup', 'Connect to the host.']]) {
+    const link = index.locator('.cm-filelink', { hasText: title })
+    await link.hover()
+    await page.keyboard.down(modifier)
+    await expect(preview).toContainText(body)
+    await expect(preview).not.toContainText('Next exercise.')
+    await page.keyboard.up(modifier)
+    await page.keyboard.press('Escape')
+    await expect(preview).toHaveCount(0)
+    await link.click()
+    await expect(page.locator('.status-bar')).toContainText(title === 'Try H8' ? 'Ln 7, Col 1' : 'Ln 5, Col 1')
+  }
+  await expect(editor('Guide.md')).toBeVisible()
+  expect(await readFile('Index.md')).toBe(note)
+})
+
+test('completes note names, headings and anchors inside two brackets', async () => {
+  await write('notes/Newton laws.md', '# Laws\n\n## Second law\n<a id="inertia"></a>\n')
   await write('notes/Energy.md', '# Energy\n')
   await write('Index.md', '')
   await open('Index.md')
@@ -141,8 +174,12 @@ test('completes note names and headings inside two brackets', async () => {
   await expect(list.getByRole('option').first()).toContainText('Second law')
   await page.waitForTimeout(150)
   await page.keyboard.press('Enter')
+  await page.keyboard.type(' and [[Newton laws#ine')
+  await expect(list.getByRole('option').first()).toContainText('inertia')
+  await page.waitForTimeout(150)
+  await page.keyboard.press('Enter')
   await expect(index).toHaveAttribute('data-save-state', 'saved', { timeout: 5000 })
-  expect(await readFile('Index.md')).toBe('See [[Newton laws]] and [[Newton laws#Second law]]')
+  expect(await readFile('Index.md')).toBe('See [[Newton laws]] and [[Newton laws#Second law]] and [[Newton laws#inertia]]')
 })
 
 test('completes block ids in this note and another note', async () => {

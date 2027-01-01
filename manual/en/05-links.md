@@ -12,11 +12,27 @@
 | `[[Newton's laws\|shown text]]` | Other text to show |
 | `[[A note not yet written]]` | Following it makes the note |
 
-- Type `[[` and part of a name, then press Enter to insert the highlighted file name. After a note name, type `#` for sections or `#^` for block ids.
+- Type `[[` and part of a name, then press Enter to insert the highlighted file name. After a note name, type `#` for sections and custom anchors or `#^` for block ids.
 - The file list omits the current note. Type `[[#` for its sections or `[[#^` for its block ids, as in `[[#^third-law]]`.
 - With a Chinese input method, `【【` becomes `[[`, and `】】` leaves the link.
 - Markdown links such as `[text](path.md)` can be followed too.
 - When a note is renamed or moved (in the file tree, or by changing the title above it), the links to it are updated. Turn off Update links when a file moves under Settings > General > Files and links if you do not want that.
+
+## Custom anchors
+
+Give a paragraph a stable link even if you change its heading later. Put an empty anchor above the paragraph, as in a GitHub README.
+
+```md
+[Try the exercise](#instructor-trial)
+
+<a id="instructor-trial"></a>
+
+Start with a fictional submission.
+```
+
+Live preview shows a small colored `#instructor-trial` label. Click it to edit the tag. Hold Cmd/Ctrl and hover over the link to preview the text below the label. Click the link to jump there.
+
+From another note, use `[Try the exercise](README.md#instructor-trial)` or `[[README#instructor-trial]]`. Stemma also reads `<a name="instructor-trial"></a>`. Match the case of the name and use a unique name in each note. Keep examples in backticks so they stay examples.
 
 ## Following links, back and forward
 

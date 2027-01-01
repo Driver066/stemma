@@ -1,5 +1,7 @@
 Momentum is $\vec{p} = m\vec{v}$. By [[Newton's laws#Second law|Newton's second law]],
 
+<a id="impulse"></a>
+
 $$
 \vec{F}\,\Delta t = \Delta \vec{p}
 $$

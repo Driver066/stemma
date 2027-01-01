@@ -7,7 +7,7 @@ import { pairCenterTags, readCenterTag } from './centered'
 import type { CenterTag } from './centered'
 import { isPageBreak } from './pdfExport'
 import { mathEnd } from './inlineMath'
-import { inlineHtmlStyle, readInlineTag } from './inlineHtml'
+import { CUSTOM_ANCHOR, inlineHtmlStyle, readAnchor, readInlineTag } from './inlineHtml'
 import { findWikiLinks, maskCode } from './links'
 import { keptBars } from './tableRows'
 
@@ -39,7 +39,7 @@ export function noteParser(): ReturnType<typeof MarkdownIt> {
   md.inline.ruler.before('escape', 'eq_ref', equationReference)
   md.inline.ruler.before('link', 'wiki_link', wikiLink())
   md.block.ruler.before('fence', 'math_block', blockMath, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
-  md.block.ruler.before('html_block', 'center_tag', centerTag, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
+  md.block.ruler.before('html_block', 'center_tag', htmlMarker, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
   md.core.ruler.after('block', 'center_pairs', pairCenters)
   md.core.ruler.after('normalize', 'keep_bars', keepBars)
   md.core.ruler.after('block', 'callout_titles', calloutTitles)
@@ -144,10 +144,17 @@ function blockId(state: StateInline, silent: boolean): boolean {
   return true
 }
 
+const anchorStart = new RegExp('^' + CUSTOM_ANCHOR.source, 'iu')
+
 /** Formatting HTML such as `<u>` and `<br>`; other HTML stays text. */
 function formatHtml(state: StateInline, silent: boolean): boolean {
   const { src, pos } = state
   if (src.charCodeAt(pos) !== 0x3c) return false
+  const anchor = anchorStart.exec(src.slice(pos, state.posMax))
+  if (anchor) {
+    state.pos += anchor[0].length
+    return true
+  }
   const match = /^<\/?[a-zA-Z][a-zA-Z0-9]*(?:\s[^<>]*?)?\/?>/.exec(src.slice(pos, Math.min(state.posMax, pos + 300)))
   const tag = match && readInlineTag(match[0])
   if (!match || !tag) return false
@@ -298,10 +305,16 @@ function blockMath(state: StateBlock, startLine: number, endLine: number, silent
 
 // -------------------------------------------------------- Centered blocks
 
-/** A line that is only the tag that starts or ends a centered block. */
-function centerTag(state: StateBlock, startLine: number, _endLine: number, silent: boolean): boolean {
+/** A standalone anchor or the start or end of a centered block. */
+function htmlMarker(state: StateBlock, startLine: number, _endLine: number, silent: boolean): boolean {
   if (state.sCount[startLine] - state.blkIndent >= 4) return false
-  const tag = readCenterTag(state.src.slice(state.bMarks[startLine] + state.tShift[startLine], state.eMarks[startLine]))
+  const text = state.src.slice(state.bMarks[startLine] + state.tShift[startLine], state.eMarks[startLine])
+  // A standalone anchor should leave no empty paragraph in print.
+  if (readAnchor(text)) {
+    if (!silent) state.line = startLine + 1
+    return true
+  }
+  const tag = readCenterTag(text)
   if (!tag) return false
   if (silent) return true
   const token = state.push('center_tag', '', 0)
