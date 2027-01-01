@@ -7,6 +7,9 @@
  */
 
 @import '@fontsource-variable/inter/index.css';
+@import '@fontsource-variable/atkinson-hyperlegible-next/index.css';
+@import '@fontsource-variable/ibm-plex-sans/index.css';
+@import '@fontsource-variable/source-sans-3/index.css';
 @import '@fontsource-variable/source-serif-4/index.css';
 @import '@fontsource-variable/literata/index.css';
 @import './fontsCjk.css';

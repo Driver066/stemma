@@ -22,6 +22,9 @@ export const LATIN_FONTS: readonly FontChoice[] = [
   THEME,
   { id: 'system', label: { en: 'System', zh: '系统字体' }, stack: "system-ui, -apple-system, 'Segoe UI'" },
   { id: 'inter', label: { en: 'Inter', zh: 'Inter' }, stack: "'Inter Variable'", bundled: true },
+  { id: 'atkinson-hyperlegible-next', label: { en: 'Atkinson Hyperlegible Next', zh: 'Atkinson Hyperlegible Next' }, stack: "'Atkinson Hyperlegible Next Variable'", bundled: true },
+  { id: 'ibm-plex-sans', label: { en: 'IBM Plex Sans', zh: 'IBM Plex Sans' }, stack: "'IBM Plex Sans Variable'", bundled: true },
+  { id: 'source-sans-3', label: { en: 'Source Sans 3', zh: 'Source Sans 3' }, stack: "'Source Sans 3 Variable'", bundled: true },
   { id: 'source-serif', label: { en: 'Source Serif 4', zh: 'Source Serif 4（衬线）' }, stack: "'Source Serif 4 Variable'", bundled: true },
   { id: 'literata', label: { en: 'Literata', zh: 'Literata（衬线）' }, stack: "'Literata Variable'", bundled: true },
   { id: 'system-serif', label: { en: 'System serif', zh: '系统衬线' }, stack: "'Iowan Old Style', 'New York', Charter, Georgia, 'Times New Roman'" }
@@ -69,6 +72,29 @@ export interface FontSettings {
 }
 
 export const DEFAULT_FONTS: FontSettings = { latin: 'theme', cjk: 'theme', heading: 'text', code: 'theme' }
+
+export const FONT_PRESETS = [
+  { id: 'theme', label: THEME.label, fonts: DEFAULT_FONTS },
+  {
+    id: 'flight', label: { en: 'Flight', zh: '航迹' },
+    fonts: { latin: 'source-serif', cjk: 'noto-sans', heading: 'noto-serif', code: 'jetbrains-mono' }
+  },
+  {
+    id: 'folio', label: { en: 'Folio', zh: '纸本' },
+    fonts: { latin: 'literata', cjk: 'noto-serif', heading: 'noto-sans', code: 'source-code-pro' }
+  },
+  {
+    id: 'field-notes', label: { en: 'Field Notes', zh: '手记' },
+    fonts: { latin: 'inter', cjk: 'wenkai', heading: 'text', code: 'maple-mono' }
+  }
+] as const
+
+/** A preset is a shortcut for four editable choices. Only those choices are saved. */
+export function fontPresetId({ latin, cjk, heading, code }: FontSettings): string {
+  return FONT_PRESETS.find(({ fonts }) =>
+    fonts.latin === latin && fonts.cjk === cjk && fonts.heading === heading && fonts.code === code
+  )?.id ?? 'custom'
+}
 
 const ids = (list: readonly FontChoice[]): string[] => list.map((font) => font.id)
 

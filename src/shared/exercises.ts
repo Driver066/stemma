@@ -94,6 +94,7 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'settings:latex',
   'settings:quick-theme',
   'settings:latex-color',
+  'settings:font-preset',
   'settings:wenkai-stroke',
   'sandbox:home',
   'panels:restore',

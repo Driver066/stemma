@@ -62,11 +62,21 @@ Cmd/Ctrl+,（或标题栏右边的齿轮）在标签页里打开设置；没打�
 
 **LaTeX 语法高亮**可以分别调整结构命令、环境名、一般命令、数学命令、公式内容、公式边界与对齐、引用键和注释的颜色。选好浅色或深色后，点色块看示例如何变化。点「跟随主题」可还原一项，点「全部跟随主题」可还原当前外观的全部 LaTeX 颜色。
 
-**字体**：英文正文、中文正文、标题、代码各选一种。下面这些随 Stemma 一起安装，不用另外下载：
+在「设置 > 外观 > 字体」里选一个**字体预设**，一次换好四项。配色主题、正文字号和文楷粗体描边都保持原样。
+
+| 字体预设 | 英文正文 | 中文正文 | 标题 | 代码 |
+| --- | --- | --- | --- | --- |
+| 航迹 | Source Serif 4 | 思源黑体 | 思源宋体 | JetBrains Mono |
+| 纸本 | Literata | 思源宋体 | 思源黑体 | Source Code Pro |
+| 手记 | Inter | 霞鹜文楷 | 和正文一样 | Maple Mono |
+
+选好后仍可单独换其中一项。如果新组合不在预设里，就会显示「自定义」。选「跟随主题」可恢复默认，正文和代码用主题的字体，标题跟正文一样。
+
+以下字体随 Stemma 一起安装，可直接选用。
 
 | 用途 | 字体 |
 | --- | --- |
-| 英文正文 | Inter、Source Serif 4、Literata |
+| 英文正文 | Inter、Source Serif 4、Literata、Atkinson Hyperlegible Next、IBM Plex Sans、Source Sans 3 |
 | 中文正文 | 思源黑体、思源宋体、霞鹜文楷 |
 | 标题 | 得意黑，或者上面的中文字体 |
 | 代码 | JetBrains Mono、Fira Code、Cascadia Code、Source Code Pro、Maple Mono |

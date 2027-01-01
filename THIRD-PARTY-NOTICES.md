@@ -123,6 +123,9 @@ Graph and Chalk is Stemma's own. Glacier and Nebula was drawn for Stemma after t
 The fonts offered under Settings > Appearance > Fonts are bundled with the app, unchanged, from their [Fontsource](https://fontsource.org) packages. All are under the [SIL Open Font License 1.1](https://openfontlicense.org):
 
 - Inter, Copyright 2016 The Inter Project Authors
+- Atkinson Hyperlegible Next, Copyright 2020–2024 The Atkinson Hyperlegible Next Project Authors
+- IBM Plex Sans, Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+- Source Sans 3, Copyright 2010–2020 Adobe, with Reserved Font Name "Source". All Rights Reserved. Source is a trademark of Adobe in the United States and/or other countries.
 - Source Serif 4 and Source Code Pro, Copyright Adobe
 - Literata, Copyright 2017 The Literata Project Authors
 - Noto Sans SC and Noto Serif SC, Copyright Google LLC and Adobe
