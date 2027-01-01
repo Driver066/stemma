@@ -103,6 +103,12 @@ export const EXERCISE_EVENTS: readonly string[] = [
   'panels:help',
   'panels:expand',
   'format-bar:reset',
+  'tape:add',
+  'tape:flip',
+  'tape:show',
+  'tape:hide',
+  'tape:erase',
+  'tape:format',
   /** The preview of the formula a reference such as `\eqref{…}` names. */
   'equation-preview',
   /** A preview from the outline, of a note's or a LaTeX file's section, a notebook's cells, or a PDF's page. */

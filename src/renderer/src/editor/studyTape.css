@@ -1,0 +1,53 @@
+.tape-tool[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.cm-study-tape,
+.cm-tape-painting {
+  border-radius: 3px;
+  box-decoration-break: clone;
+  cursor: pointer;
+}
+
+.cm-tape-closed,
+.cm-tape-closed * {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  text-shadow: none !important;
+  text-decoration-color: transparent !important;
+  background: transparent !important;
+}
+
+.cm-tape-closed {
+  background: repeating-linear-gradient(118deg, #f6cd62 0 4px, #ffdf87 4px 10px) !important;
+  box-shadow: inset 0 0 0 1px #b0802140;
+}
+
+.cm-tape-closed:hover {
+  outline: 1px solid #b98218;
+}
+
+.cm-tape-open {
+  box-shadow: inset 0 -2px #d9aa49;
+}
+
+.cm-tape-painting {
+  background: #f5c54888;
+}
+
+.cm-tape-erasing {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  outline: 1px dashed var(--danger);
+}
+
+.cm-editor[data-tape-tool] > .cm-scroller > .cm-content,
+.cm-editor[data-tape-tool] .cm-line,
+.cm-editor[data-tape-tool] .cm-study-tape {
+  cursor: crosshair;
+}
+
+.cm-editor[data-tape-tool='erase'] .cm-study-tape:hover,
+.cm-editor[data-tape-tool='format'] .cm-format-target:hover {
+  outline: 1px dashed var(--danger);
+}

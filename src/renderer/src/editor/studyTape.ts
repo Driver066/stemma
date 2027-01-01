@@ -1,0 +1,242 @@
+import { isolateHistory } from '@codemirror/commands'
+import { syntaxTree } from '@codemirror/language'
+import { Facet, MapMode, Prec, StateEffect } from '@codemirror/state'
+import type { Extension, Range } from '@codemirror/state'
+import { Decoration, EditorView, ViewPlugin, keymap } from '@codemirror/view'
+import type { DecorationSet, ViewUpdate } from '@codemirror/view'
+import type { EditingStyle } from '../../../shared/settings'
+import { createChannel } from '../events'
+import { recordEvent } from '../exercises/facts'
+import { t } from '../i18n'
+import { addTape, erasePairs, lineTools, tapeTargets } from './tapeRanges'
+import type { Pair } from './tapeRanges'
+import './studyTape.css'
+
+export type TapeTool = 'tape' | 'erase' | 'format'
+export const tapeControlsChanged = createChannel<void>()
+const style = Facet.define<EditingStyle, EditingStyle>({ combine: (values) => values[0] })
+const redraw = StateEffect.define<null>()
+const hide = Decoration.replace({})
+const painting = Decoration.mark({ class: 'cm-tape-painting' })
+
+interface Stroke {
+  listeners: AbortController
+  anchor: number
+  head: number
+  x: number
+  y: number
+  hits: Map<number, Pair>
+}
+
+/** A note's tools and temporary answers belong to its view, not the file
+ * or its undo history. A stroke writes one ordinary edit on pointer-up. */
+class TapeOverlay {
+  tool: TapeTool | null = null
+  revealed = false
+  decorations: DecorationSet = Decoration.none
+  private flipped = new Set<number>()
+  private stroke: Stroke | null = null
+  private targets = new Map<number, Pair>()
+
+  constructor(private readonly view: EditorView) {
+    this.draw()
+    view.contentDOM.addEventListener('pointerdown', this.down, true)
+  }
+
+  destroy(): void {
+    this.cancel()
+    this.view.contentDOM.removeEventListener('pointerdown', this.down, true)
+  }
+
+  private cancel(): void {
+    this.stroke?.listeners.abort()
+    this.stroke = null
+  }
+
+  private refresh(): void {
+    this.view.dispatch({ effects: redraw.of(null) })
+  }
+
+  choose(tool: TapeTool | null): void {
+    if (this.view.state.readOnly) return
+    this.cancel()
+    this.tool = this.tool === tool ? null : tool
+    this.refresh()
+    this.view.focus()
+    tapeControlsChanged.publish()
+  }
+
+  toggleAll(): void {
+    this.revealed = !this.revealed
+    this.flipped.clear()
+    this.refresh()
+    recordEvent(this.revealed ? 'tape:show' : 'tape:hide')
+    tapeControlsChanged.publish()
+  }
+
+  update(update: ViewUpdate): void {
+    const changedMode = update.startState.facet(style) !== update.state.facet(style) ||
+      update.startState.readOnly !== update.state.readOnly
+    if (changedMode) {
+      this.tool = null
+      this.revealed = false
+      this.flipped.clear()
+      queueMicrotask(() => tapeControlsChanged.publish())
+    }
+    if (update.docChanged || changedMode) this.cancel()
+    if (update.docChanged && this.flipped.size) {
+      const kept = new Set<number>()
+      for (const at of this.flipped) {
+        const next = update.changes.mapPos(at, 1, MapMode.TrackAfter)
+        if (next !== null) kept.add(next)
+      }
+      this.flipped = kept
+    }
+    if (changedMode || update.docChanged || update.viewportChanged || update.selectionSet ||
+      syntaxTree(update.startState) !== syntaxTree(update.state) ||
+      update.transactions.some((tr) => tr.effects.some((e) => e.is(redraw)))) this.draw()
+  }
+
+  private draw(): void {
+    const { state, visibleRanges } = this.view
+    const mode = state.facet(style)
+    const live = mode === 'live' || mode === 'live-marks'
+    const marks: Range<Decoration>[] = []
+    this.targets.clear()
+    if (live || this.tool) {
+      let seen = 0
+      for (const visible of visibleRanges) {
+        const last = state.doc.lineAt(visible.to).number
+        for (let n = Math.max(seen + 1, state.doc.lineAt(visible.from).number); n <= last; n++) {
+          seen = n
+          const line = state.doc.line(n)
+          if (this.tool !== 'format' && !line.text.includes('%%tape%%')) continue
+          const { tapes, formats } = lineTools(state, line)
+          for (const pair of tapes) {
+            const { from, start, end, to } = pair
+            const editing = !state.readOnly && !this.tool && state.selection.ranges.some((r) => r.empty && from < r.head && r.head < to)
+            if (mode === 'live' && !editing) marks.push(hide.range(from, start), hide.range(end, to))
+            const exposed = !live || editing || (this.revealed !== this.flipped.has(from))
+            const pending = this.tool === 'erase' && this.stroke?.hits.has(from)
+            const attributes = { 'data-tape': String(from), title: t(exposed ? 'tape.cover' : 'tape.reveal') }
+            const name = pending ? 'erasing' : exposed ? 'open' : 'closed'
+            marks.push(Decoration.mark({ class: 'cm-study-tape cm-tape-' + name, attributes }).range(start, end))
+            if (this.tool === 'erase') this.targets.set(from, pair)
+          }
+          if (this.tool === 'format') {
+            for (const pair of formats) {
+              this.targets.set(pair.from, pair)
+              const pending = this.stroke?.hits.has(pair.from)
+              marks.push(Decoration.mark({
+                class: pending ? 'cm-tape-erasing' : 'cm-format-target',
+                attributes: { 'data-erase-format': String(pair.from) }
+              }).range(pair.start, pair.end))
+            }
+          }
+        }
+      }
+    }
+    if (this.tool === 'tape' && this.stroke) {
+      for (const { from, to } of tapeTargets(state, this.stroke.anchor, this.stroke.head)) marks.push(painting.range(from, to))
+    }
+    this.decorations = Decoration.set(marks, true)
+  }
+
+  // Sample the path between events too. A fast swipe can entirely skip a
+  // short word. DOM hit testing follows wrapped and bidirectional text.
+  private sweep(stroke: Stroke, x: number, y: number): void {
+    const attr = this.tool === 'erase' ? 'data-tape' : 'data-erase-format'
+    const dx = x - stroke.x, dy = y - stroke.y
+    const count = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 4))
+    for (let i = 1; i <= count; i++) {
+      const hit = this.view.dom.ownerDocument.elementFromPoint(stroke.x + dx * i / count, stroke.y + dy * i / count)
+      if (!hit || !this.view.contentDOM.contains(hit)) continue
+      for (let el: Element | null = hit; el && el !== this.view.contentDOM; el = el.parentElement) {
+        if (!el.hasAttribute(attr)) continue
+        const key = Number(el.getAttribute(attr))
+        const pair = this.targets.get(key)
+        if (pair) stroke.hits.set(key, pair)
+      }
+    }
+    stroke.x = x
+    stroke.y = y
+  }
+
+  private down = (event: PointerEvent): void => {
+    if (event.button !== 0 || !event.isPrimary || event.ctrlKey || event.metaKey || event.altKey || this.stroke) return
+    const { view, tool } = this
+    const target = event.target
+    if (!(target instanceof Element) || target.closest('.cm-content') !== view.contentDOM) return
+    if (target.closest('button, input, textarea')) return
+    // Reading View makes the whole content DOM read-only. Only exclude
+    // embedded widgets, not that outer editor.
+    const widget = target.closest('[contenteditable=false]')
+    if (widget && view.contentDOM.contains(widget) && widget !== view.contentDOM) return
+    if (!tool) {
+      const tape = target.closest<HTMLElement>('[data-tape]')
+      if (!tape) return
+      event.preventDefault()
+      const from = Number(tape.dataset.tape)
+      if (!this.flipped.delete(from)) this.flipped.add(from)
+      this.refresh()
+      recordEvent('tape:flip')
+      return
+    }
+    if (view.state.readOnly || !target.closest('.cm-line')) return
+    const anchor = view.posAtCoords({ x: event.clientX, y: event.clientY })
+    if (anchor === null) return
+    event.preventDefault()
+    view.focus()
+    const listeners = new AbortController()
+    const stroke: Stroke = { anchor, head: anchor, x: event.clientX, y: event.clientY, hits: new Map(), listeners }
+    this.stroke = stroke
+    const move = (e: PointerEvent): void => {
+      if (e.pointerId !== event.pointerId) return
+      const before = stroke.hits.size, previous = stroke.head
+      if (tool === 'tape') stroke.head = view.posAtCoords({ x: e.clientX, y: e.clientY }, false)
+      else this.sweep(stroke, e.clientX, e.clientY)
+      if (before !== stroke.hits.size || previous !== stroke.head) this.refresh()
+    }
+    const cancel = (): void => {
+      this.cancel()
+      this.refresh()
+    }
+    const finish = (e: PointerEvent): void => {
+      if (e.pointerId !== event.pointerId) return
+      move(e)
+      this.cancel()
+      const spans = tool === 'tape' ? tapeTargets(view.state, anchor, stroke.head) : []
+      if (view.state.readOnly || (!spans.length && !stroke.hits.size)) return this.refresh()
+      const changes = view.state.changes(tool === 'tape' ? addTape(spans) : erasePairs(stroke.hits.values()))
+      view.dispatch({
+        changes, selection: { anchor: changes.mapPos(stroke.head, 1) },
+        annotations: isolateHistory.of('full'), userEvent: 'input.tape'
+      })
+      recordEvent('tape:' + (tool === 'tape' ? 'add' : tool))
+    }
+    const options = { signal: listeners.signal, capture: true }
+    window.addEventListener('pointermove', move, options)
+    window.addEventListener('pointerup', finish, options)
+    window.addEventListener('pointercancel', cancel, options)
+    window.addEventListener('blur', cancel, options)
+    move(event)
+  }
+}
+
+export const tapeOverlay = ViewPlugin.fromClass(TapeOverlay, { decorations: (plugin) => plugin.decorations })
+
+export function studyTape(mode: EditingStyle): Extension {
+  return [
+    style.of(mode), tapeOverlay,
+    EditorView.editorAttributes.of((view) => {
+      const tool = view.plugin(tapeOverlay)?.tool
+      return tool ? { 'data-tape-tool': tool } : null
+    }),
+    Prec.highest(keymap.of([{ key: 'Escape', run(view) {
+      const plugin = view.plugin(tapeOverlay)
+      if (!plugin?.tool) return false
+      plugin.choose(null)
+      return true
+    } }]))
+  ]
+}
