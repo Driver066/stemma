@@ -27,6 +27,8 @@ import type { Locale, MessageKey, Translate } from '../shared/i18n'
 import { baseName } from '../shared/paths'
 import { DEFAULT_SETTINGS, FOCUS_UNITS, nextFocusUnit } from '../shared/settings'
 import type { Settings } from '../shared/settings'
+import { editorColors } from '../shared/exportColors'
+import { normalizePdfExport } from '../shared/pdfExport'
 import { lookColors, themesByLook } from '../shared/colorThemes'
 import { environment, findTool, findTools, sendInput, startRun, stopAllRuns, stopRun, stopRunsIn, stopRunsOf } from './runner'
 import { loadSamples, parseSampleRequest, sampleSource, saveSamples } from './sampleStore'
@@ -1056,7 +1058,7 @@ function registerIpc(): void {
     return {
       root,
       note: asString(note),
-      choices,
+      choices: normalizePdfExport(choices),
       date: new Date().toLocaleDateString(locale),
       // The hidden page reads the note from the folder of the window that exports it.
       loadPage: (page: BrowserWindow, hash: string) => {
@@ -1073,7 +1075,7 @@ function registerIpc(): void {
     localized(() => checkWordNote(requireWorkspace(event.sender), asString(note), source === null ? null : asString(source))))
   ipcMain.handle(IPC.wordExport, (event, note: unknown, choices: unknown) =>
     localized(() => exportNoteToWord(requireWorkspace(event.sender), asString(note), choices,
-      BrowserWindow.fromWebContents(event.sender), t('word.title')))
+      BrowserWindow.fromWebContents(event.sender), t('word.title'), editorColors(settings, nativeTheme.shouldUseDarkColors)))
   )
 
   ipcMain.handle(IPC.pdfExport, (event, note: unknown, choices: unknown) =>

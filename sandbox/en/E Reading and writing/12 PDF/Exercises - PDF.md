@@ -45,7 +45,8 @@
 ## Optional · Export a PDF
 
 > [!exercise] Export a note %%event pdf-exported%% %%optional%%
-> Open [[Export sample]] and choose File > Export to PDF…. Adjust the options while watching the preview. Click Export…, choose a location and save. To keep the PDF after leaving the sandbox, save it outside the sandbox, for example on your desktop.
+> Open [[Export sample]] and choose File > Export to PDF…. Under Colors, try Glacier on white paper, then switch to Dark and compare the headings and equations in Nebula. Select Blueprint, turn on “Keep the theme’s paper pattern” and look for the drawing ticks in the preview. Click Export…, choose a location and save. To keep the PDF after leaving the sandbox, save it outside the sandbox, for example on your desktop.
+> Open the PDF in the dark look. Its paper keeps its color even with automatic inversion on. Try switching the colors manually.
 > > [!tip]- Where do footnotes go?
 > > Under Text, try collecting footnotes at the end. Compare the preview with the default placement at the bottom of the citing page.
 
@@ -82,7 +83,7 @@ This paragraph should be on a new page.
 ## Optional · Hand in an editable Word document
 
 > [!exercise] Return to the source from the Word dialog %%event word-review%% %%optional%%
-> Open [[Word sample]] and temporarily change the picture path on line 5 to `missing.png`. Choose File > Export Word document (.docx)… and select the missing picture on line 5. Check where the cursor lands. Change the picture path to `homework-photo.jpg`, then reopen the dialog to check that the image notice is gone. After exporting, click the matrix in Word and change the top left entry from 1 to 2.
+> Open [[Word sample]] and temporarily change the picture path on line 5 to `missing.png`. Choose File > Export Word document (.docx)… and select the missing picture on line 5. Check where the cursor lands. Change the picture path to `homework-photo.jpg`, then reopen the dialog to check that the image notice is gone. Set Paper color to Light and choose Orchard for this document. After exporting, click the matrix in Word and change the top left entry from 1 to 2.
 > > [!tip]- What can you edit?
 > > Compare the matrix on line 7 with the LaTeX retained on line 11. With step checking enabled, find the error on line 9. In [[Export sample]], add `Another approach^[Interview notes, p. 2.]`. Export and try editing a footnote and a fraction.
 

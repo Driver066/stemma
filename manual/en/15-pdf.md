@@ -9,7 +9,7 @@ Click a PDF in the file tree to open it in a tab.
 - Web links in the PDF open in the built-in browser; links inside the document (such as its contents) go to their page.
 - Drag a PDF from the file tree to the right edge of a note. Drop it when the right half lights up to write on the left and read on the right. If the PDF is open, you can also drag its tab.
 - The PDF's bookmarks show in the Outline view of the left sidebar, with their pages: click one to go there, see [Outline](16-organizing.md#notebooks-and-pdfs). You can add, rename, move and delete bookmarks there and save them into the PDF, see [Editing a PDF's bookmarks](16-organizing.md#editing-a-pdfs-bookmarks).
-- The half-dark Invert colors button at the right of the toolbar turns white paper dark and black text light, colors keeping their hue. Only what is shown changes: marks work as before, exports and printing are not affected, and previews of PDF pages from links follow the setting below. With "Invert PDFs in the dark look" on under Settings > Appearance, PDFs open inverted while the app is dark.
+- The half-dark Invert colors button changes the view in one tab. White paper turns dark and black text light, with colors keeping their hue. Marks, printing and exports are unaffected. With "Invert PDFs in the dark look" on under Settings > Appearance, the reader and link previews invert pages while the app is dark. PDFs exported by Stemma with dark paper keep their colors, even after you rename or move them.
 - Click **Read whole page** to read the current page in Text only mode. This captures the full page at high resolution even when zoomed in, including pages with selectable text. Click the image to enlarge it, scroll to check small print, then click again to fit it. Use Text and math for formulas in a paragraph. For multiple columns, read one column at a time with Read selection. Recognition leaves the PDF and its search results unchanged.
 - Click Read selection in the toolbar and draw a box around text or a formula. The adjacent arrow lets you choose Text only, Math only or Text and math for this selection. On both scans and selectable PDFs, Stemma reads a fresh rendering of the page, ignoring the embedded text. [Recognition and setup](03-math.md#recognizing-text-and-math-in-pictures). Press Esc to cancel the selection.
 
@@ -28,19 +28,24 @@ Stemma saves your changes in the PDF so other PDF readers can show them.
 
 ## Exporting a Word document
 
-Open a Markdown note and choose File > Export Word document (.docx)…. Paper, orientation, margins, font, size and line spacing start with the last PDF settings. Adjust them for this manuscript, then choose Export… and a destination.
+Open a Markdown note and choose File > Export Word document (.docx)…. Colors, paper, orientation, margins, font, size and line spacing start with the last PDF settings. Changes here apply only to this Word document. Choose Export… and a destination.
+
+For Paper color, choose White or Light. If the last PDF used dark paper, Word starts with the light version of that theme. For example, Nebula becomes Glacier. The document uses Word’s page color without a pattern. Some apps and print settings omit the background, so the ink stays readable on white.
 
 Before saving, check the note name and the two kinds of findings. Source warnings and errors come from the same checks as PDF. Conversion notices identify pictures that will become descriptions and equations that will stay in LaTeX. Select a row to go back to that line, correct it and reopen the dialog, or export with the notices.
 
 Headings stay with the following text. The table header repeats across pages and the columns keep their Markdown alignment. Quoted text has a left rule and code blocks use a shaded background with fixed-width type.
 
-The document includes headings, paragraphs, lists, quotations, tables, web links, code, bold, italics, underline, strikethrough, supported local images and native Word footnotes. Stemma converts common LaTeX into editable Word equations, including fractions, roots, scripts, sums, vectors, number sets, matrices and piecewise functions. Click an equation in Word to change an individual element. Unsupported notation, such as an annotated overbrace, keeps its LaTeX source. Remote or unreadable images leave their description in the text. A notice reports these substitutions so you can check them. Front matter and hidden comments stay out of the manuscript.
+The document includes headings, paragraphs, lists, quotations, tables, web links, code, bold, italics, underline, strikethrough, supported local images and native Word footnotes. Stemma converts common LaTeX into editable Word equations, including fractions, roots, scripts, sums, vectors, number sets, matrices and piecewise functions. Click an equation in Word to change an individual element. LibreOffice may display these equations in black even when the document specifies a theme color. Unsupported notation, such as an annotated overbrace, keeps its LaTeX source. Remote or unreadable images leave their description in the text. A notice reports these substitutions so you can check them. Front matter and hidden comments stay out of the manuscript.
 
 ## Exporting a note to PDF
 
 Open a note and choose File > Export to PDF…. The options are in sections listed down the left of the dialog, each with what it is set to under its name; the preview on the right shows the pages as you change them:
 
 - Homework: homework mode, a page per problem, see [Handing in homework](#handing-in-homework).
+- Under Colors, choose a paper color. White is suitable for printing or handing in homework. Keep the default style or use a theme’s light inks on white. Light and Dark include the theme’s paper color. Dark works well for reading on screen.
+- Follow editor uses the active theme and your custom colors for the chosen look. Choosing a theme by name, such as Glacier or Nebula, uses its built-in colors. Check the preview on the right without changing the editor.
+- Graph paper, Chalkboard, Tracing Paper and Blueprint also offer “Keep the theme’s paper pattern”. Grid lines and chalk dust appear behind the text. Drawing ticks sit in the margins.
 - Page: paper size, orientation, scale and margins.
 - Text: font, text size and line spacing; whether the file name is the title, whether the properties show below it, and PDF bookmarks from the headings. "Labels in English" prints callout titles (Problem, Solution, Proof…) and the other words the app adds in English even when the app is in Chinese, for a class taught in English.
 - With File name as a title on, a matching opening heading stands in for the file name. If `Experiment.md` starts with `# Experiment`, the preview and PDF show the heading once. Turn off Merge matching titles under Text to print both. The PDF and editor preferences are independent.

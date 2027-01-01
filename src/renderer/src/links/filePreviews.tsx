@@ -10,6 +10,7 @@ import { t } from '../i18n'
 import { drawStructures, renderMarkdown } from '../notebook/markdown'
 import { Outputs } from '../notebook/outputs'
 import { fileVersion } from './fileIndex'
+import { hasDarkPaper } from '../pdfPaper'
 
 /**
  * The bodies of link previews that are drawn rather than edited: a PDF
@@ -116,7 +117,7 @@ export function pdfDraw(path: string, { page, end }: PdfTarget): Draw {
       }
       // Reserve space using the destination's size so even a late bookmark
       // opens directly, without fetching all the pages that precede it.
-      const target = await pdf.getPage(page)
+      const [target, dark] = await Promise.all([pdf.getPage(page), hasDarkPaper(pdf)])
       if (gone) return
       const { width, height } = target.getViewport({ scale: 1 })
       const first = end === undefined ? 1 : page
@@ -130,6 +131,7 @@ export function pdfDraw(path: string, { page, end }: PdfTarget): Draw {
         sheets.push(sheet)
       }
       body.classList.add('link-preview-pdf')
+      body.toggleAttribute('data-dark-paper', dark)
       body.replaceChildren(...sheets)
       changed()
       body.scrollTop = sheets[page - first].offsetTop - sheets[0].offsetTop

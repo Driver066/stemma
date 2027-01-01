@@ -5,13 +5,13 @@ import type { Label } from './formatting'
  * written as `<span style="color: var(--color-red)">…</span>`: the name of
  * a variable rather than a fixed color, so that it reads well on the light
  * and the dark look alike (Obsidian's themes name their colors the same
- * way), while printing and LaTeX take its light shade.
+ * way). Print themes can override the shades, and LaTeX takes the light one.
  */
 
 export interface TextColor {
   id: string
   label: Label
-  /** On a light page; also for printing and LaTeX. */
+  /** On a light page, including the default PDF and LaTeX. */
   light: string
   /** On the dark look. */
   dark: string
@@ -57,8 +57,8 @@ export function backgroundHex(hex: string, dark = false): string {
 }
 
 /**
- * The CSS variables of the colors, for the light and the dark look; a page
- * being printed always takes the light shades.
+ * The print stylesheet starts with the light shades. The chosen export
+ * theme sets its own variables on the article.
  */
 export function textColorCss(): string {
   const vars = (shade: 'light' | 'dark'): string => TEXT_COLORS.map((color) =>

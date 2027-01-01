@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { PDFDocument } from 'pdf-lib'
-import { app, base, editor, page, treeItem, useWorkspace, workspace } from './harness'
+import { app, base, editor, modifier, page, treeItem, useWorkspace, workspace } from './harness'
 
 useWorkspace()
 
@@ -314,4 +314,119 @@ test('the PDF can merge a matching title or print the file name as well', async 
     await expect(text).toContainText('Keep this heading.', { timeout: 15000 })
     expect((await text.textContent())?.match(/Equations/g)).toHaveLength(merge ? 1 : 2)
   }
+})
+
+test('previews the light inks of the active theme and lets Word override the PDF choice', async () => {
+  test.setTimeout(60000)
+  await page.evaluate(() => window.stemma.settings.update({
+    theme: 'dark', colorTheme: 'paper', darkColorTheme: 'glacier',
+    styleColors: { light: { accent: '#ff0000' }, dark: { accent: '#0000ff' } }
+  }))
+  await fs.writeFile(path.join(workspace, 'colors.md'), '# Colors\n\n| Header text |\n| --- |\n| Body |')
+  await treeItem('colors.md').click()
+  await menuCommand('export-pdf')
+  const dialog = page.locator('.pdf-export-dialog')
+  await dialog.getByRole('tab', { name: 'Colors' }).click()
+  const original = dialog.getByRole('radio', { name: 'Default' })
+  await expect(original).toBeChecked()
+  await dialog.getByRole('radio', { name: 'Orchard' }).check()
+  await dialog.getByRole('button', { name: 'Reset' }).click()
+  await expect(original).toBeChecked()
+  await dialog.getByRole('radio', { name: 'Follow editor · Glacier' }).check()
+
+  // The preview is a real PDF. Look for the table heading's 10% red tint.
+  const canvas = dialog.locator('.pdf-export-preview[data-state=done] canvas').first()
+  await expect(canvas).toBeVisible({ timeout: 30000 })
+  const tinted = await canvas.evaluate((page: HTMLCanvasElement) => {
+    const pixels = page.getContext('2d')!.getImageData(0, 0, page.width, page.height).data
+    let count = 0
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] === 255 && Math.abs(pixels[i + 1] - 230) <= 1 && Math.abs(pixels[i + 2] - 230) <= 1) count++
+    }
+    return count
+  })
+  expect(tinted).toBeGreaterThan(50)
+  await saveNextAs(path.join(workspace, 'colors.pdf'))
+  await dialog.getByRole('button', { name: 'Export…' }).click()
+  await expect(page.locator('.app-toast')).toHaveText('Exported colors.pdf.', { timeout: 30000 })
+
+  await menuCommand('export-word')
+  const word = page.locator('.word-dialog')
+  const colors = word.getByRole('combobox', { name: 'Colors' })
+  await expect(colors).toHaveValue('current')
+  await colors.selectOption('orchard')
+  await word.getByRole('button', { name: 'Cancel' }).click()
+  await menuCommand('export-pdf')
+  await expect(dialog.getByRole('radio', { name: 'Follow editor · Glacier' })).toBeChecked()
+  await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'glacier')
+})
+
+test('keeps dark paper across pages, reopening and hover previews, and still allows manual inversion', async () => {
+  test.setTimeout(60_000)
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'light', colorTheme: 'glacier', pdfInvertDark: true }))
+  await fs.writeFile(path.join(workspace, 'night.md'), '# Night\n\nFirst page.\n\n\\newpage\n\nSecond page.')
+  await treeItem('night.md').click()
+  await menuCommand('export-pdf')
+  const dialog = page.locator('.pdf-export-dialog')
+  await dialog.getByRole('tab', { name: 'Colors' }).click()
+  await dialog.getByText('Dark', { exact: true }).click()
+  await expect(dialog.getByRole('radio', { name: 'Follow editor · Nebula' })).toBeChecked()
+  await expect(dialog.locator('input[name=paperPattern]')).toHaveCount(0)
+  await dialog.getByRole('radio', { name: 'Blueprint' }).check()
+  const pattern = dialog.locator('input[name=paperPattern]')
+  await expect(pattern).not.toBeChecked()
+  await pattern.check()
+  const pages = dialog.locator('.pdf-export-preview[data-state=done] canvas')
+  await expect(pages).toHaveCount(2, { timeout: 30000 })
+  // Both the top margin and the blank area at the end of each page are navy.
+  for (const sheet of await pages.all()) {
+    const sample = await sheet.evaluate((canvas: HTMLCanvasElement) => {
+      const ctx = canvas.getContext('2d')!
+      const paper = [[6, 6], [canvas.width / 2, canvas.height * 0.8]].map(([x, y]) =>
+        [...ctx.getImageData(x, y, 1, 1).data])
+      // The left margin holds drawing ticks even on the second page.
+      const strip = ctx.getImageData(0, 0, Math.floor(canvas.width * 0.08), canvas.height)
+      const ticks = strip.data.some((value, i) => i % 4 === 2 && value > 98)
+      return { paper, ticks }
+    })
+    expect(sample.paper).toEqual([[14, 53, 89, 255], [14, 53, 89, 255]])
+    expect(sample.ticks).toBe(true)
+  }
+  await saveNextAs(path.join(workspace, 'night.pdf'))
+  await dialog.getByRole('button', { name: 'Export…' }).click()
+  await expect(page.locator('.app-toast')).toHaveText('Exported night.pdf.', { timeout: 30000 })
+
+  // Word starts with the light partner of the PDF theme, leaving the PDF settings intact.
+  await menuCommand('export-word')
+  const word = page.locator('.word-dialog')
+  await expect(word.locator('select[name=paperAppearance]')).toHaveValue('light')
+  await expect(word.locator('option[value=dark]')).toHaveCount(0)
+  await expect(word.locator('select[name=colorTheme] option:checked')).toHaveText('Tracing Paper')
+  await word.locator('select[name=paperAppearance]').selectOption('white')
+  await word.getByRole('button', { name: 'Cancel' }).click()
+  await menuCommand('export-pdf')
+  await expect(dialog.locator('input[name=paperAppearance][value=dark]')).toBeChecked()
+  await expect(pattern).toBeChecked()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'dark' }))
+  await fs.rename(path.join(workspace, 'night.pdf'), path.join(workspace, 'renamed.pdf'))
+  await treeItem('renamed.pdf').click()
+  const viewer = page.locator('.pdf-panel[data-path="renamed.pdf"]')
+  const pageCanvas = viewer.locator('.canvasWrapper').first()
+  await expect(pageCanvas).toBeVisible({ timeout: 15000 })
+  await expect(pageCanvas).toHaveCSS('filter', 'none')
+  const invert = viewer.getByRole('button', { name: 'Invert colors' })
+  await expect(invert).toHaveAttribute('aria-pressed', 'false')
+  await invert.click()
+  await expect(pageCanvas).toHaveCSS('filter', /invert/)
+  await page.locator('.dv-tab', { hasText: 'renamed.pdf' }).hover({ modifiers: [modifier] })
+  const preview = page.locator('canvas.link-preview-page').first()
+  await expect(preview).toBeInViewport({ timeout: 10000 })
+  await expect(preview).toHaveCSS('filter', 'none')
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'light' }))
+  await expect(pageCanvas).toHaveCSS('filter', 'none')
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'dark' }))
+  await expect(pageCanvas).toHaveCSS('filter', 'none')
 })

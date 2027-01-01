@@ -1,8 +1,14 @@
+import { EXPORT_THEMES, PAPER_APPEARANCES } from './exportColors'
+import type { ExportTheme, PaperAppearance } from './exportColors'
+
 /**
  * The choices for exporting a note to PDF: paper, margins, text, header and
  * footer, page breaks. They are set in the export dialog, which remembers
  * the last ones used in the settings.
  */
+
+/** Custom document information field on PDFs exported with dark paper. */
+export const PDF_PAPER_KEY = 'StemmaPaper'
 
 export const PAGE_SIZES = ['A4', 'Letter', 'A5', 'A3', 'B5', 'Legal', 'custom'] as const
 export type PageSize = (typeof PAGE_SIZES)[number]
@@ -83,6 +89,9 @@ export interface PdfExportOptions {
   customMargins: Margins
   /** How large everything prints, in percent. */
   scale: number
+  colorTheme: ExportTheme
+  paperAppearance: PaperAppearance
+  paperPattern: boolean
   font: PdfFont
   /** Size of the text, in points. */
   fontSize: number
@@ -134,6 +143,9 @@ export const DEFAULT_PDF_EXPORT: PdfExportOptions = {
   margin: 'normal',
   customMargins: { ...PRESET_MARGINS.normal },
   scale: 100,
+  colorTheme: 'default',
+  paperAppearance: 'white',
+  paperPattern: false,
   font: 'sans',
   fontSize: 11,
   lineHeight: 1.6,
@@ -179,6 +191,8 @@ export function normalizePdfExport(raw: unknown, base: PdfExportOptions = DEFAUL
     clamp(margins[side], PDF_LIMITS.margin, base.customMargins[side], 0.5)
   const flag = (key: keyof PdfExportOptions, fallback: boolean): boolean =>
     typeof input[key] === 'boolean' ? (input[key] as boolean) : fallback
+  const paperAppearance = oneOf(PAPER_APPEARANCES, input.paperAppearance, base.paperAppearance)
+  const colorTheme = oneOf(EXPORT_THEMES, input.colorTheme, base.colorTheme)
   return {
     pageSize: oneOf(PAGE_SIZES, input.pageSize, base.pageSize),
     customWidth: clamp(input.customWidth, PDF_LIMITS.paper, base.customWidth, 0.1),
@@ -187,6 +201,10 @@ export function normalizePdfExport(raw: unknown, base: PdfExportOptions = DEFAUL
     margin: oneOf(MARGIN_PRESETS, input.margin, base.margin),
     customMargins: { top: margin('top'), right: margin('right'), bottom: margin('bottom'), left: margin('left') },
     scale: clamp(input.scale, PDF_LIMITS.scale, base.scale),
+    // The original print styles only have white paper.
+    colorTheme: colorTheme === 'default' && paperAppearance !== 'white' ? 'current' : colorTheme,
+    paperAppearance,
+    paperPattern: flag('paperPattern', base.paperPattern),
     font: oneOf(PDF_FONTS, input.font, base.font),
     fontSize: clamp(input.fontSize, PDF_LIMITS.fontSize, base.fontSize, 0.5),
     lineHeight: clamp(input.lineHeight, PDF_LIMITS.lineHeight, base.lineHeight, 0.05),
@@ -262,7 +280,8 @@ const escape = (text: string): string =>
 export function marginTemplate(
   template: string,
   fill: { title: string; date: string },
-  sides: { left: number; right: number }
+  sides: { left: number; right: number },
+  dark = false
 ): string | null {
   if (template.trim() === '') return null
   const part = (text: string): string =>
@@ -281,7 +300,7 @@ export function marginTemplate(
   return (
     // Lined up with the text, but never at the very edge of the paper.
     `<div style="width:100%;box-sizing:border-box;display:flex;gap:8px;padding:0 ${Math.max(8, sides.right)}mm 0 ${Math.max(8, sides.left)}mm;` +
-    'font-size:10px;color:#888;' +
+    (dark ? 'font-size:10px;color:#c1c5cf;print-color-adjust:exact;' : 'font-size:10px;color:#888;') +
     `font-family:system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">${inner}</div>`
   )
 }

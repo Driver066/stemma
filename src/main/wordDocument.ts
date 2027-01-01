@@ -4,11 +4,14 @@ import type { Token } from 'markdown-it'
 import { formatOf, noteParser, pageBreak, withoutHidden } from '../shared/noteMarkdown'
 import { imageSize, isImage, resolveMarkdownAddress, resolveWikiTarget } from '../shared/links'
 import type { WikiLink } from '../shared/links'
+import { exportColors, wordPaper } from '../shared/exportColors'
+import type { EditorColors, ExportColors } from '../shared/exportColors'
 import { marginsOf, paperSize } from '../shared/pdfExport'
 import type { PdfExportOptions } from '../shared/pdfExport'
 import { wordEquation } from './wordMath'
 
 interface Context {
+  editor?: EditorColors
   note: string
   files: string[]
   picture(path: string): Promise<{ width: number; height: number; data: Buffer } | null>
@@ -18,33 +21,32 @@ const headings = [w.HeadingLevel.HEADING_1, w.HeadingLevel.HEADING_2, w.HeadingL
   w.HeadingLevel.HEADING_4, w.HeadingLevel.HEADING_5, w.HeadingLevel.HEADING_6]
 const twips = w.convertMillimetersToTwip
 const codeFont = 'Courier New'
-const rule = { style: w.BorderStyle.SINGLE, color: 'A8B9C3', size: 6 }
-const padding = { style: w.BorderStyle.SINGLE, color: 'F2F5F7', size: 4, space: 7 }
 const none = { style: w.BorderStyle.NONE, size: 0, color: 'auto' }
 
-function manuscriptStyles(options: PdfExportOptions): w.IStylesOptions {
+function manuscriptStyles(options: PdfExportOptions, colors: ExportColors): w.IStylesOptions {
   const western = options.font === 'serif' ? 'Times New Roman' : 'Arial'
   const eastAsia = options.font === 'serif' ? 'SimSun' : 'Microsoft YaHei'
   const font = { ascii: western, hAnsi: western, eastAsia }
   const size = Math.round(options.fontSize * 2)
-  const heading = (scale: number, before: number, after: number) => ({
-    run: { font, size: Math.round(size * scale), bold: true, italics: false, color: '1B3545' },
+  const heading = (level: number, scale: number, before: number, after: number) => ({
+    run: { font, size: Math.round(size * scale), bold: true, italics: false, color: colors?.headings[level - 1] ?? '1B3545' },
     paragraph: { keepNext: true, keepLines: true, spacing: { before, after, line: 288 } }
   })
   return {
     default: {
       document: {
-        run: { font, size, color: '19242B' },
+        run: { font, size, color: colors?.text ?? '19242B' },
         paragraph: { spacing: { line: Math.round(240 * options.lineHeight), after: 100 } }
       },
-      heading1: heading(1.85, 340, 200),
-      heading2: heading(1.4, 280, 100),
-      heading3: heading(1.2, 220, 80),
-      heading4: heading(1.1, 180, 60),
-      heading5: heading(1, 160, 60),
-      heading6: heading(1, 140, 40),
+      heading1: heading(1, 1.85, 340, 200),
+      heading2: heading(2, 1.4, 280, 100),
+      heading3: heading(3, 1.2, 220, 80),
+      heading4: heading(4, 1.1, 180, 60),
+      heading5: heading(5, 1, 160, 60),
+      heading6: heading(6, 1, 140, 40),
+      hyperlink: colors ? { run: { color: colors.link, underline: {} } } : undefined,
       footnoteText: {
-        run: { font, size: Math.max(14, size - 4), color: '425564' },
+        run: { font, size: Math.max(14, size - 4), color: colors?.muted ?? '425564' },
         paragraph: { spacing: { line: 264, before: 40, after: 0 } }
       }
     }
@@ -53,8 +55,25 @@ function manuscriptStyles(options: PdfExportOptions): w.IStylesOptions {
 type Block = w.Paragraph | w.Table
 type Style = w.IRunPropertiesOptions
 
+// Stemma's text and background swatches are written into the note as CSS variables.
+function inlineColors(style: string, colors: NonNullable<ExportColors>): Style {
+  const result: { color?: string; shading?: { fill: string } } = {}
+  for (const [property, value] of style.split('; ').map((rule) => rule.split(': '))) {
+    if (property !== 'color' && property !== 'background-color') continue
+    const name = /^var\(--((?:color|background)-[a-z]+)\)$/.exec(value)?.[1]
+    const hex = name ? colors.named[name] : value
+    if (!hex || !/^#[a-f0-9]{6}$/i.test(hex)) continue
+    if (property === 'color') result.color = hex
+    else result.shading = { fill: hex }
+  }
+  return result
+}
+
 /** Use the shared note parser so the manuscript, PDF and Word agree on what is visible. */
 async function manuscript(text: string, options: PdfExportOptions, context: Context) {
+  const colors = exportColors(options.colorTheme, context.editor, wordPaper(options.paperAppearance))
+  const rule = { style: w.BorderStyle.SINGLE, color: colors?.rule ?? 'A8B9C3', size: 6 }
+  const padding = { style: w.BorderStyle.SINGLE, color: colors?.code ?? 'F2F5F7', size: 4, space: 7 }
   const page = paperSize(options)
   const margin = marginsOf(options)
   const width = Math.max(1, (page.width - margin.left - margin.right) * 96 / 25.4)
@@ -69,7 +88,7 @@ async function manuscript(text: string, options: PdfExportOptions, context: Cont
   }
 
   const math = (source: string, display: boolean): w.ParagraphChild => {
-    const equation = wordEquation(source, display)
+    const equation = wordEquation(source, display, colors?.math)
     if (equation) return equation
     warn('equation', source)
     const delimiter = display ? '$$' : '$'
@@ -93,11 +112,15 @@ async function manuscript(text: string, options: PdfExportOptions, context: Cont
     })
   }
 
+  const boldStyle: Style = colors?.bold ? { bold: true, color: colors.bold } : { bold: true }
+  const italicStyle: Style = colors?.italic ? { italics: true, color: colors.italic } : { italics: true }
+  const markStyle: Style = colors ? { shading: { fill: colors.highlight } } : { highlight: 'yellow' }
+
   async function inline(tokens: Token[], bold = false): Promise<w.ParagraphChild[]> {
     const start = row
     const children: w.ParagraphChild[] = []
     const stack: Style[] = []
-    let style: Style = bold ? { bold } : {}
+    let style: Style = bold ? { bold } : quote && !heading && colors ? { color: colors.muted } : {}
     let link: { at: number; url: string } | undefined
     const open = (attrs: Style): void => {
       stack.push(style)
@@ -116,25 +139,29 @@ async function manuscript(text: string, options: PdfExportOptions, context: Cont
         else open({
           ...(['u', 'ins'].includes(tag.name) || tag.style.includes('underline') ? { underline: {} } : {}),
           ...(['s', 'strike', 'del'].includes(tag.name) ? { strike: true } : {}),
-          ...(['strong', 'b'].includes(tag.name) ? { bold: true } : {}),
-          ...(['em', 'i'].includes(tag.name) ? { italics: true } : {}),
+          ...(['strong', 'b'].includes(tag.name) ? boldStyle : {}),
+          ...(['em', 'i'].includes(tag.name) ? italicStyle : {}),
+          ...(tag.name === 'mark' && colors ? markStyle : {}),
+          ...(colors && inlineColors(tag.style, colors)),
           ...(tag.name === 'sup' ? { superScript: true } : {}),
           ...(tag.name === 'sub' ? { subScript: true } : {})
         })
         continue
       }
       switch (token.type) {
-        case 'strong_open': open({ bold: true }); break
-        case 'em_open': open({ italics: true }); break
+        case 'strong_open': open(boldStyle); break
+        case 'em_open': open(italicStyle); break
         case 's_open': open({ strike: true }); break
-        case 'mark_open': open({ highlight: 'yellow' }); break
+        case 'mark_open': open(markStyle); break
         case 'strong_close':
         case 'em_close':
         case 's_close':
         case 'mark_close': style = stack.pop() ?? {}; break
         case 'hardbreak':
         case 'softbreak': children.push(new w.TextRun({ break: 1 })); break
-        case 'code_inline': write(token.content, { font: codeFont }); break
+        case 'code_inline':
+          write(token.content, { font: codeFont, ...(colors && { shading: { fill: colors.code } }) })
+          break
         case 'math_inline':
         case 'math_display': children.push(math(token.content, token.type === 'math_display')); break
         case 'footnote_ref':
@@ -144,7 +171,9 @@ async function manuscript(text: string, options: PdfExportOptions, context: Cont
           const url = String(token.attrGet('href') ?? '')
           if (/^(https?:|mailto:)/i.test(url)) {
             link = { at: children.length, url }
-            open({ style: 'Hyperlink' })
+            open({ style: 'Hyperlink', ...(colors && { color: colors.link }) })
+          } else if (colors) {
+            open({ color: colors.link })
           }
           break
         }
@@ -154,7 +183,7 @@ async function manuscript(text: string, options: PdfExportOptions, context: Cont
             children.push(new w.ExternalHyperlink({ link: link.url, children: content }))
             style = stack.pop() ?? {}
             link = undefined
-          }
+          } else if (colors) style = stack.pop() ?? {}
           break
         case 'image': {
           const address = String(token.attrGet('src') ?? '')
@@ -167,7 +196,7 @@ async function manuscript(text: string, options: PdfExportOptions, context: Cont
           const file = resolveWikiTarget(link.target, context.note, context.files)
           if (token.type === 'wiki_embed' && isImage(file ?? link.target)) {
             children.push(await picture(file, link.alias || link.target))
-          } else write(link.alias || [link.target, link.heading].filter(Boolean).join(' › '))
+          } else write(link.alias || [link.target, link.heading].filter(Boolean).join(' › '), colors ? { color: colors.link } : {})
           break
         }
         default: if (token.content) write(token.content)
@@ -218,14 +247,14 @@ async function manuscript(text: string, options: PdfExportOptions, context: Cont
       spacing: inTable ? { before: 0, after: 0, line: 276 }
         : code ? { before: 80, after: 140, line: 290 }
         : heading && !out.length ? { before: 0 } : undefined,
-      shading: code ? { fill: 'F2F5F7' } : undefined,
+      shading: code ? { fill: padding.color } : undefined,
       indent: code ? { left: left + 180, right: 120 } : left ? { left } : undefined,
       numbering: list?.first ? { reference: list.reference, level } : undefined,
-      border: code ? { top: padding, right: padding, bottom: padding, left: padding } : quote ? { left: { style: w.BorderStyle.SINGLE, color: '7292A4', size: 16, space: 9 } } : undefined
+      border: code ? { top: padding, right: padding, bottom: padding, left: padding } : quote ? { left: { style: w.BorderStyle.SINGLE, color: colors?.accent ?? '7292A4', size: 16, space: 9 } } : undefined
     })
     if (list) list.first = false
     if (inTable) cells.push(new w.TableCell({
-      children: [p], shading: header ? { fill: 'E7EFF3' } : undefined,
+      children: [p], shading: header ? { fill: colors?.table ?? 'E7EFF3' } : undefined,
       borders: header ? { bottom: rule } : undefined
     }))
     else out.push(p)
@@ -283,11 +312,11 @@ async function manuscript(text: string, options: PdfExportOptions, context: Cont
           rows, width: { size: 100, type: w.WidthType.PERCENTAGE },
           margins: { top: 75, bottom: 75, left: 120, right: 120 },
           borders: { top: rule, bottom: rule, left: none, right: none, insideVertical: none,
-            insideHorizontal: { ...rule, size: 4, color: 'DAE2E7' } }
+            insideHorizontal: { ...rule, size: 4, color: colors?.border ?? 'DAE2E7' } }
         }))
         inTable = false
         break
-      case 'hr': out.push(new w.Paragraph({ thematicBreak: true })); break
+      case 'hr': out.push(new w.Paragraph(colors ? { border: { bottom: rule } } : { thematicBreak: true })); break
       case 'math_block': paragraph([math(token.content, true)], 'display'); break
       case 'code_block':
       case 'fence':
@@ -303,7 +332,7 @@ async function manuscript(text: string, options: PdfExportOptions, context: Cont
     }
   }
 
-  return { body, footnotes, numbering, issues, margin }
+  return { body, footnotes, numbering, issues, margin, colors }
 }
 
 /** Use the same fallbacks as export, without building or writing the archive. */
@@ -312,11 +341,12 @@ export async function wordIssues(text: string, options: PdfExportOptions, contex
 }
 
 export async function wordDocument(text: string, options: PdfExportOptions, context: Context) {
-  const { body, footnotes, numbering, issues, margin } = await manuscript(text, options, context)
+  const { body, footnotes, numbering, issues, margin, colors } = await manuscript(text, options, context)
   const paper = paperSize({ ...options, landscape: false })
   const doc = new w.Document({
     creator: 'Stemma', footnotes, numbering: { config: numbering },
-    styles: manuscriptStyles(options),
+    styles: manuscriptStyles(options, colors),
+    background: colors && options.paperAppearance !== 'white' ? { color: colors.paper } : undefined,
     sections: [{
       properties: {
         page: {
