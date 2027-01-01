@@ -52,7 +52,7 @@ In a Python, Java, C or C++ file, open **Samples** beside Run. Enter standard in
 
 If the answer belongs in a file, supply an input file such as `data.in` and check the contents of `sum.txt` or just its existence. Each sample gets a fresh working folder. The bottom panel also lists other files the program created, changed or deleted.
 
-Try `sum_files.py` in the sandbox under **08 Running code**. See [Check an assignment with samples](../../manual/en/11-running-code.md#check-an-assignment-with-samples) to save a set beside the source file and adjust comparison rules.
+Try `sum_files.py` in the sandbox under **D Code and notebooks > 08 Running code**. See [Check an assignment with samples](../../manual/en/11-running-code.md#check-an-assignment-with-samples) to save a set beside the source file and adjust comparison rules.
 
 ## Completion, errors and definitions
 
@@ -70,7 +70,7 @@ Try `sum_files.py` in the sandbox under **08 Running code**. See [Check an assig
 ![A Jupyter notebook with a Matplotlib plot, in the dark theme](../images/en/notebook.png)
 
 - **Python** uses `ipykernel` and `jupyter_client` in the selected environment. If a package is missing, **Choose Python** lets you select a different interpreter while keeping the saved output.
-- **C and C++** can use installed kernels such as xeus-cpp. Set **Python for C/C++ kernels** under Settings > Run, refresh the list and select the standard from the kernel menu. The compiler settings for source files are independent. Try `BinarySearch.ipynb` and `Memory.ipynb` in sandbox folder **09 Notebooks**.
+- **C and C++** can use installed kernels such as xeus-cpp. Set **Python for C/C++ kernels** under Settings > Run, refresh the list and select the standard from the kernel menu. The compiler settings for source files are independent. Try `BinarySearch.ipynb` and `Memory.ipynb` in sandbox folder **D Code and notebooks > 09 Notebooks**.
 - `.ipynb` files keep their cells and outputs in Jupyter format. Click the kernel name and choose a Python environment, an installed Jupyter kernel, or **Java (JShell)**.
 - Java notebooks use your course JDK 17 or later, including its classpath. Run `int width = 6;` in one cell and `width * 7` in the next. Use Jupyter > Documentation to look up a Java name in the selected cell. To run the notebook outside Stemma, select a Java kernel there.
 - **Jupyter's keys**: Shift+Enter, Esc then A, B, M, Y, DD, Z, II, 00, and Ctrl+Shift+- to split a cell.

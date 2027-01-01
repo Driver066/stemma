@@ -90,7 +90,7 @@ describe('plots as Wolfram Language', () => {
   })
 
   it('writes every plot of the sandbox samples as code that reads', () => {
-    for (const file of ['sandbox/en/17 Plotting/Plotting sample.md', 'sandbox/zh-CN/17 画图/画图样例.md']) {
+    for (const file of ['sandbox/en/B Math and plots/17 Plotting/Plotting sample.md', 'sandbox/zh-CN/B 数学与绘图/17 画图/画图样例.md']) {
       const text = readFileSync(file, 'utf8').replace(/\r\n/g, '\n')
       for (const [, block] of text.matchAll(/^```plot\n([\s\S]*?)\n```$/gm)) {
         const code = wl(block, new Map([['g', 9.8], ['m', 2]]))

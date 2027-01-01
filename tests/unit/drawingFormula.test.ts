@@ -5,8 +5,8 @@ import { embeddedFormula, parseDrawing } from '../../src/shared/drawing'
 
 describe('MathJax pictures on the board', () => {
   it.each([
-    'sandbox/zh-CN/22 画板/落体公式（Obsidian）.excalidraw.md',
-    'sandbox/en/22 Drawing/Falling body (Obsidian).excalidraw.md'
+    'sandbox/zh-CN/E 阅读与写作/22 画板/落体公式（Obsidian）.excalidraw.md',
+    'sandbox/en/E Reading and writing/22 Drawing/Falling body (Obsidian).excalidraw.md'
   ])('keeps both formulas in proportion on first opening %s', async (file) => {
     const { scene, obsidian } = parseDrawing(file, readFileSync(file, 'utf8'))
     const images = scene.elements.filter((element) => element.type === 'image')

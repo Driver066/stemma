@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "up",
+      "name": "Uphill",
+      "stdin": "100 120 150\n",
+      "stdout": "50",
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "loop",
+      "name": "Loop",
+      "stdin": "100 140 110 130 100\n",
+      "stdout": "60",
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "down",
+      "name": "Downhill",
+      "stdin": "80 30 10\n",
+      "stdout": "0",
+      "inputs": [],
+      "outputs": []
+    }
+  ],
+  "timeoutMs": 5000
+}

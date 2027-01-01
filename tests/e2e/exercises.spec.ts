@@ -345,7 +345,7 @@ test('leads from the welcome page to settings and the learning path', async () =
     // The sandbox opens on its learning path.
     await guide.getByRole('button', { name: 'Start the Learning Path' }).click()
     await expect(window.locator('.sandbox-badge')).toBeVisible()
-    await expect(window.locator('.editor-panel[data-path="Learning path.md"]')).toContainText('Stage 1')
+    await expect(window.locator('.editor-panel[data-path="Learning path.md"]')).toContainText('A Note basics')
   } finally {
     await closed.close()
   }

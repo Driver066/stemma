@@ -73,7 +73,7 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
 
   /** Read the distributed exercise and insert an answer in its actual answer area. */
   async function practice(folder: string, name = /\/(Exercises|练习) - .*\.md$/) {
-    const note = (await filesIn(root)).find((file) => file.startsWith(folder + ' ') && name.test(file))!
+    const note = (await filesIn(root)).find((file) => file.split('/')[1]?.startsWith(folder + ' ') && name.test(file))!
     // Match CodeMirror's document offsets even when Git checks out the notes with CRLF.
     const text = (await fs.readFile(path.join(root, note), 'utf8')).replace(/\r\n?/g, '\n')
     const exercises = findExercises(text)
@@ -733,17 +733,17 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
   })
 
   it('have a practice note in every folder of a feature', async () => {
-    const notes = new Set((await exercisesOf(language)).map(({ note }) => note.split('/')[0]))
-    const folders = (await fs.readdir(root, { withFileTypes: true }))
-      .filter((entry) => entry.isDirectory() && /^\d\d /.test(entry.name))
-      .map((entry) => entry.name)
-    for (const folder of folders) expect(notes.has(folder), folder).toBe(true)
+    const notes = new Set((await exercisesOf(language)).map(({ note }) => path.posix.dirname(note)))
+    for (const group of (await fs.readdir(root)).filter((name) => /^[A-Z] /.test(name))) {
+      const topics = await fs.readdir(path.join(root, group))
+      for (const topic of topics) expect(notes).toContain(group + '/' + topic)
+    }
   })
 
   it('start with a short lesson followed by optional work, with shortcuts entirely optional', async () => {
     for (const { note, exercises } of await exercisesOf(language)) {
       const start = exercises.findIndex((exercise) => exercise.optional)
-      if (note.startsWith('24 ')) expect(start, note).toBe(0)
+      if (path.basename(path.dirname(note)).startsWith('24 ')) expect(start, note).toBe(0)
       else expect(start, note).toBeGreaterThan(0)
       expect(exercises.slice(start).every((exercise) => exercise.optional), note).toBe(true)
     }
@@ -764,7 +764,7 @@ describe('the exercises in both languages', () => {
     const counts = async (language: string): Promise<Record<string, string[]>> => {
       const byFolder: Record<string, string[]> = {}
       for (const { note, exercises } of await exercisesOf(language)) {
-        const folder = note.includes('/') ? note.slice(0, 2) : 'root'
+        const folder = path.basename(path.dirname(note)).slice(0, 2)
         const basic = exercises.filter((item) => !item.optional).length
         ;(byFolder[folder] ??= []).push(`${basic}/${exercises.length}`)
       }

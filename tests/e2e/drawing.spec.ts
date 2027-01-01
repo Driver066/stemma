@@ -219,7 +219,7 @@ test('shows a drawing embedded in a note, and the drawing as it is changed', asy
 
 test('opens the falling body exercise with its formulas in view beside the note', async () => {
   const file = 'Falling body (Obsidian).excalidraw.md'
-  const text = await fs.readFile(path.join('sandbox/en/22 Drawing', file), 'utf8')
+  const text = await fs.readFile(path.join('sandbox/en/E Reading and writing/22 Drawing', file), 'utf8')
   await fs.writeFile(path.join(workspace, file), text)
   await fs.writeFile(path.join(workspace, 'fall.md'), '![[Falling body (Obsidian).excalidraw]]\n\nlast line\n')
   await treeItem('fall.md').click()

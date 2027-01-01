@@ -268,7 +268,7 @@ describe('what review found', () => {
 describe('the sandbox notes on plotting', () => {
   it('draws every plot block of the samples without a problem', async () => {
     const { readFileSync } = await import('node:fs')
-    for (const file of ['sandbox/en/17 Plotting/Plotting sample.md', 'sandbox/zh-CN/17 画图/画图样例.md']) {
+    for (const file of ['sandbox/en/B Math and plots/17 Plotting/Plotting sample.md', 'sandbox/zh-CN/B 数学与绘图/17 画图/画图样例.md']) {
       // Up to the part that shows what a mistake looks like.
       const text = readFileSync(file, 'utf8').replace(/\r\n/g, '\n').split(/^## (?:See what happens|看看会怎样)/m)[0]
       const blocks = [...text.matchAll(/^```plot\n([\s\S]*?)\n```$/gm)].map((match) => match[1])

@@ -20,7 +20,7 @@ See the [math guide](math.md) for equation numbering and symbolic work, or the [
 
 ![A projectile experiment next to a report comparing 30° and 60° launches](../images/en/overview.png)
 
-1. Choose **File > Open Sandbox**. In **33 Motion, fields and waves**, open the Exercises and try the first problem.
+1. Choose **File > Open Sandbox**. In **C Chemistry and labs > 33 Motion, fields and waves**, open the Exercises and try the first problem.
 2. Choose **Equal heights**. Set the speed to 8 m/s and the angle to 30°. For the catch shown above, put the basket at 5.65 m. Click **Fire**, wait for the landing and click **Record**.
 3. Choose **Complement**, then fire and record again. Keep both trials in the same block. Use **Restore setup** on either row to revisit that shot.
 
@@ -33,7 +33,7 @@ These are simulated readings for level ground, no air resistance and g = 9.81 m/
 
 **Insert Markdown table** makes a snapshot below the experiment. Edits to the table leave the original records intact. Each lab block can hold up to 100 records in the note. PDF and LaTeX exports include the recorded readings.
 
-For another experiment, choose **Markdown > Virtual Lab**. Sandbox folders **31–33** cover 14 physics setups, from pendulums, collisions and RC circuits to induction, standing waves and the photoelectric effect. The [lab manual](../../manual/en/26-labs.md) gives the assumptions for each model.
+For another experiment, choose **Markdown > Virtual Lab**. Folders **31–33** under **C Chemistry and labs** in the sandbox cover 14 physics setups, from pendulums, collisions and RC circuits to induction, standing waves and the photoelectric effect. The [lab manual](../../manual/en/26-labs.md) gives the assumptions for each model.
 
 ## Units, checked
 

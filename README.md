@@ -96,8 +96,8 @@ Linux requires glibc 2.35 or later, available on Ubuntu 22.04, Debian 12 and Fed
 
 Writing notes, plotting, running virtual experiments and exporting a PDF work out of the box.
 
-1. Choose **File > Open Sandbox** and try the first exercise in **33 Motion, fields and waves**. To keep the files, choose **File > Save a Copy of the Sandbox…** before leaving. Stemma clears the practice files and their history when you leave but remembers your progress.
-2. Follow the [learning path](manual/en/23-exercises.md) for more examples, or use **File > Open Folder…** to work on your own files. Press **F1** to search the [manual](manual/en/01-getting-started.md).
+1. Choose **File > Open Sandbox**. Start with one of the 12 step-by-step projects in **00 Worked examples** or repeat the launch above in **C Chemistry and labs > 33 Motion, fields and waves**, exercise 1. To keep the files, choose **File > Save a Copy of the Sandbox…** before leaving. Stemma clears the practice files and their history when you leave but remembers your progress.
+2. Pick a topic from the six groups (A–F) on the [learning path](manual/en/23-exercises.md), or use **File > Open Folder…** to work on your own files. Press **F1** to search the [manual](manual/en/01-getting-started.md).
 3. For code, symbolic math or TeX, start with **Help > Check Environment**. Check formula recognition separately under **Settings > Math**.
 
 <details>

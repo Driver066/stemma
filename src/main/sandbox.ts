@@ -4,8 +4,8 @@ import path from 'node:path'
 import { isInsideFolder } from './workspace'
 
 /**
- * The sandbox: a folder of sample notes, code and files, one subfolder per
- * feature, copied from the app into a temporary folder when it is opened
+ * The sandbox: worked examples and feature folders grouped by topic,
+ * copied from the app into a temporary folder when it is opened
  * and deleted when it is left, so that features can be tried without
  * touching the user's own files.
  *
