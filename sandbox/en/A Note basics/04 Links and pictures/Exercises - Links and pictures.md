@@ -62,7 +62,7 @@ Answer =
 > Come back to these exercises, hover over the Momentum tab at the top, then hold Cmd/Ctrl. Move the pointer into the preview and press Esc to dismiss it.
 
 > [!exercise] Preview a note from the file tree %%event tree:preview Momentum.md%% %%optional%%
-> Expand “04 Links and pictures” in the file tree. Hold Cmd/Ctrl and hover over “Momentum.md”. Find the momentum formula and press Esc to dismiss the preview.
+> Expand “A Note basics › 04 Links and pictures” in the file tree. Hold Cmd/Ctrl and hover over “Momentum.md”. Find the momentum formula and press Esc to dismiss the preview.
 
 > [!exercise] Preview a note %%event link-preview:note%% %%optional%%
 > Hold Cmd/Ctrl over the link below. Edits inside the preview are saved to the original note. Keep it open for the next exercise.
@@ -129,7 +129,7 @@ Paste here:
 ## Optional · Drag files into panes and tabs
 
 > [!exercise] Split a pane at the edge %%event tree:split Momentum.md%% %%optional%%
-> In the Files sidebar, expand “04 Links and pictures”. Drag `Momentum.md` to the right edge of these exercises. Drop it when the right half lights up. The exercises stay on the left and the momentum formula appears on the right. If nothing lights up, turn on “Drag files to open tabs and splits” under Settings > General > Files and links.
+> In the Files sidebar, expand “A Note basics › 04 Links and pictures”. Drag `Momentum.md` to the right edge of these exercises. Drop it when the right half lights up. The exercises stay on the left and the momentum formula appears on the right. If nothing lights up, turn on “Drag files to open tabs and splits” under Settings > General > Files and links.
 
 > [!exercise] Open a tab in the center %%event tree:tab Newton's laws.md%% %%optional%%
 > Drag `Newton's laws.md` from the file tree to the center of the Momentum pane. Drop it when the whole right pane lights up. Switch between the two tabs on the right and check that the exercises stay in place on the left.

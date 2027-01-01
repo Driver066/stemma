@@ -35,7 +35,7 @@ Labeled display equations are numbered in the order of the Markdown cells. Try w
 
 Click a plot to inspect a point or drag to pan. Click **Edit** on the plot to open its source.
 
-Put known values above the `plot` block in the same cell. For example, write `$g = 9.8$`, then put `y = g x^2 / 2` in the block. The plot reads values from earlier in that cell. If a value is missing, the warning gives its name and line number. Try the Free fall example in the sandbox’s **09 Notebooks** folder to see cross-cell references, a curve and a diagram with an arrow.
+Put known values above the `plot` block in the same cell. For example, write `$g = 9.8$`, then put `y = g x^2 / 2` in the block. The plot reads values from earlier in that cell. If a value is missing, the warning gives its name and line number. In the sandbox under **D Code and notebooks > 09 Notebooks**, try “Free fall” in `sample.ipynb` to see cross-cell references, a curve and a diagram with an arrow.
 
 ## Running Python code
 

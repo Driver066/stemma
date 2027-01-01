@@ -990,8 +990,8 @@ async function writeSamples(locale: Locale): Promise<void> {
   await write(sample.structuresFile, sample.structuresNote)
   await write(sample.calculationsFile, sample.calculationsNote)
   await write(sample.mechanismFile, sample.mechanismNote)
-  await fs.copyFile(path.join(ROOT, 'sandbox', 'en', '19 Chemistry', 'SN2.ket'), path.join(workspace, 'SN2.ket'))
-  await fs.copyFile(path.join(ROOT, 'sandbox', 'en', '19 Chemistry', 'Aspirin.mol'), path.join(workspace, 'aspirin.mol'))
+  await fs.copyFile(path.join(ROOT, 'sandbox', 'en', 'C Chemistry and labs/19 Chemistry', 'SN2.ket'), path.join(workspace, 'SN2.ket'))
+  await fs.copyFile(path.join(ROOT, 'sandbox', 'en', 'C Chemistry and labs/19 Chemistry', 'Aspirin.mol'), path.join(workspace, 'aspirin.mol'))
   await write('code/projectile.py', sample.code)
   const picture = (await fs.readFile(path.join(__dirname, 'trajectory-dark.png'))).toString('base64')
   await write('code/lab3.ipynb', sample.notebook(picture))
@@ -1236,7 +1236,7 @@ for (const locale of ['en', 'zh-CN'] as const) {
 
     test('word export', async () => {
       const file = locale === 'en' ? 'Word sample.md' : 'Word 交稿示例.md'
-      const source = path.join(ROOT, 'sandbox', locale, '12 PDF')
+      const source = path.join(ROOT, 'sandbox', locale, locale === 'en' ? 'E Reading and writing' : 'E 阅读与写作', '12 PDF')
       await startReport('porcelain', 1120, 800)
       for (const name of ['homework-photo.jpg', file]) {
         await fs.copyFile(path.join(source, name), path.join(workspace, name))

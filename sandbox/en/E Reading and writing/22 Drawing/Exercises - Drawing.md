@@ -23,7 +23,7 @@ Draw in an `.excalidraw` file and embed it in a note. The built-in Excalidraw ed
 > On the empty line below embed the board again, this time as `![[Free body.excalidraw|300]]`: the picture is at most 300 pixels wide.
 
 > [!exercise] A new board %%file My board.excalidraw%% %%optional%%
-> In the file tree, right-click the "22 Drawing" folder > New Drawing, type `My board` and press Enter.
+> In the file tree, right-click the "E Reading and writing › 22 Drawing" folder > New Drawing, type `My board` and press Enter.
 
 > [!exercise] A new board from the menu %%re /!\[{2}[^\]\n]+\.excalidraw\]{2}/%% %%not-re /Free body/%% %%optional%%
 > Put the cursor on the empty line below and choose Markdown > Code, Tables, Dividers and Drawings > New Drawing…: a new, empty board is made in the attachment folder, embedded here and opened beside the note.

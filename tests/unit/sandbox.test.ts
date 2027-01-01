@@ -173,7 +173,7 @@ describe('the sandbox', () => {
     const folder = path.join(temp, 'Stemma Sandbox')
     expect(isInsideFolder(folder, folder)).toBe(true)
     expect(isInsideFolder(folder, path.join(folder, '..notes'))).toBe(true)
-    expect(isInsideFolder(folder, path.join(folder, '08 Running code', 'greet.py'))).toBe(true)
+    expect(isInsideFolder(folder, path.join(folder, 'D Code and notebooks/08 Running code', 'greet.py'))).toBe(true)
     expect(isInsideFolder(folder, path.join(temp, 'Stemma Sandbox 2'))).toBe(false)
     expect(isInsideFolder(folder, temp)).toBe(false)
   })
@@ -205,13 +205,43 @@ describe.each(LANGUAGES)('the samples in %s', (language) => {
     expect(links.some((target) => target && practices.includes(target))).toBe(true)
     const text = await fs.readFile(path.join(root, route), 'utf8')
     expect(text).toContain('%%exercise-progress%%')
-    expect(targets(route, text).sort()).toEqual(practices.sort())
+    const onRoute = targets(route, text).filter((target) => target && practices.includes(target))
+    expect(onRoute.sort()).toEqual(practices.sort())
   })
 
-  it('have the same folders in both languages', async () => {
-    const numbers = async (lang: SandboxLanguage) =>
-      (await fs.readdir(path.join(SOURCE, lang))).filter((name) => /^\d\d /.test(name)).map((name) => name.slice(0, 2))
-    expect(await numbers(language)).toEqual(await numbers('en'))
+  it('keeps worked examples together and lists each one exactly once in the index', async () => {
+    const files = await filesIn(root)
+    const index = language === 'en' ? '00 Worked examples/Worked example index.md' : '00 综合样例/综合样例索引.md'
+    const examples = files.filter((file) => /^00 [^/]+\/\d\d .*\.md$/.test(file))
+    const targets = async (file: string) => findWikiLinks(await fs.readFile(path.join(root, file), 'utf8'))
+      .map((link) => resolveWikiTarget(link.target, file, files))
+    expect(examples.length).toBeGreaterThanOrEqual(12)
+    for (const entry of [START_NOTE[language], LEARNING_PATH[language]]) expect(await targets(entry)).toContain(index)
+    expect((await targets(index)).filter((file) => file?.startsWith('00 '))).toEqual(examples)
+    for (const example of examples) {
+      const links = await targets(example)
+      expect(links, example).toContain(index)
+      expect(links.some((file) => file && /\/(Exercises|练习) - /.test(file)), example).toBe(true)
+    }
+  })
+
+  it('matches the learning path groups to the tree and keeps all feature numbers unique', async () => {
+    const groups = (await fs.readdir(root, { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+      .map((entry) => entry.name).sort()
+    expect(groups.map((group) => group.split(' ')[0])).toEqual(['00', 'A', 'B', 'C', 'D', 'E', 'F'])
+    const route = await fs.readFile(path.join(root, LEARNING_PATH[language]), 'utf8')
+    expect(route.split(/\r?\n/).filter((line) => line.startsWith('## '))).toEqual(groups.slice(1).map((g) => '## ' + g))
+    const numbers = async (lang: SandboxLanguage) => {
+      const entries = await fs.readdir(path.join(SOURCE, lang), { withFileTypes: true, recursive: true })
+      return entries.filter((entry) => entry.isDirectory() && /^\d\d /.test(entry.name) && !entry.name.startsWith('00 '))
+        .map((entry) => path.basename(entry.parentPath)[0] + entry.name.slice(0, 2)).sort()
+    }
+    const topics = await numbers(language)
+    expect(topics).toEqual(await numbers('en'))
+    expect(new Set(topics.map((topic) => topic.slice(1))).size).toBe(topics.length)
+    const { folder } = JSON.parse(await fs.readFile(path.join(root, '.obsidian/templates.json'), 'utf8'))
+    expect((await fs.readdir(path.join(root, folder))).length).toBeGreaterThan(0)
   })
 
   it('link only to files and headings that exist', async () => {

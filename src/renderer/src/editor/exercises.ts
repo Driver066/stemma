@@ -37,8 +37,12 @@ export type ExerciseState = 'done' | 'before' | 'open'
  * places stay apart, and the sandbox, made afresh each time, keeps its names.
  */
 export function progressName(path: string): string {
+  const scope = progressScope()
+  // Sandbox topics used to live at the root. Keep their old keys when a
+  // topic is grouped or moves between groups, including on the learning path.
+  if (scope === 'sandbox') path = path.replace(/^[A-Z] [^/]+\/(?=\d{2} [^/]+\/)/, '')
   const slash = path.lastIndexOf('/') + 1
-  return `${progressScope()}|${path.slice(0, slash)}${splitExtension(path.slice(slash)).stem}`
+  return `${scope}|${path.slice(0, slash)}${splitExtension(path.slice(slash)).stem}`
 }
 
 /** Each exercise of a note with whether it is done now, was done before, or not yet. */

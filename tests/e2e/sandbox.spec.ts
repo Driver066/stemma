@@ -37,13 +37,13 @@ test('links straight from the sandbox home to practice, and deletes it when it i
   expect(path.basename(root)).toBe('Stemma Sandbox')
   await expect(page.locator('.title-bar')).toContainText('Stemma Sandbox')
   await expect(editor('Start here.md')).toContainText('This is a temporary folder')
-  await expect(treeItem('01 Editing modes and live preview')).toBeVisible()
-  await expect(treeItem('14 Browser')).toBeVisible()
+  await expect(treeItem('00 Worked examples')).toBeVisible()
+  await expect(treeItem('F Workflow tools')).toBeVisible()
   // The samples are files of a folder, like any other.
-  expect(await fs.readFile(path.join(root, '08 Running code', 'greet.py'), 'utf8')).toContain('input(')
+  expect(await fs.readFile(path.join(root, 'D Code and notebooks', '08 Running code', 'greet.py'), 'utf8')).toContain('input(')
 
   await editor('Start here.md').getByText('Edit a note', { exact: true }).click()
-  const practice = editor('01 Editing modes and live preview/Exercises - Editing modes and live preview.md')
+  const practice = editor('A Note basics/01 Editing modes and live preview/Exercises - Editing modes and live preview.md')
   await expect(practice).toContainText('Newton')
   await expect(page.locator('.status-exercises').first()).toHaveText(/^Basics 0\/[1-9]/)
 
@@ -54,11 +54,25 @@ test('links straight from the sandbox home to practice, and deletes it when it i
   expect(await exists(path.dirname(root))).toBe(false)
 })
 
+test('runs the three routes linked from the hiking example', async () => {
+  await openSandbox()
+  await treeItem('00 Worked examples').click()
+  const hike = '12 Elevation gain on a hike.md'
+  await treeItem(hike).click()
+  await editor('00 Worked examples/' + hike).getByText('ascent.py', { exact: true }).first().click()
+  await expect(editor('D Code and notebooks/08 Running code/ascent.py')).toContainText('zip(')
+  await page.locator('.samples-button').click()
+  const panel = page.locator('.samples-panel')
+  await expect(panel.locator('.sample-row')).toHaveCount(3)
+  await panel.locator('.sample-run-all').click()
+  await expect(panel.locator('.sample-row[data-status="passed"]')).toHaveCount(3, { timeout: 15000 })
+})
+
 test('counts current and unvisited exercises on the learning path before opening them', async () => {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1024, 640))
   const root = await openSandbox()
   const tables = '06 Tables/Exercises - Tables'
-  const file = path.join(root, tables + '.md')
+  const file = path.join(root, 'A Note basics', tables + '.md')
   const text = await fs.readFile(file, 'utf8')
   const exercises = findExercises(text)
   const basics = exercises.filter((item) => !item.optional)
@@ -99,12 +113,13 @@ test('returns to the same sandbox and preserves a copy before an explicit reset'
   test.slow()
   const first = await openSandbox()
   const note = 'Start here.md'
-  await editor(note).locator('.cm-content').first().click()
+  // The middle of the page may be a link to another note.
+  await editor(note).locator('.cm-line').first().click({ position: { x: 5, y: 8 } })
   await page.keyboard.insertText('Still here')
   await command('save')
   await expect.poll(() => fs.readFile(path.join(first, note), 'utf8')).toContain('Still here')
   await command('sandbox-learning-path')
-  await expect(editor('Learning path.md')).toContainText('Stage 1')
+  await expect(editor('Learning path.md')).toContainText('A Note basics')
   await expect(editor('Learning path.md')).not.toContainText('%%exercise-progress%%')
   await command('open-sandbox')
   await expect(editor(note)).toBeVisible()
@@ -135,7 +150,7 @@ test('returns to the same sandbox and preserves a copy before an explicit reset'
   expect(await fs.readFile(path.join(copy, note), 'utf8')).toContain('Still here')
   expect(await fs.readFile(path.join(second, note), 'utf8')).not.toContain('Still here')
   expect(await exists(path.dirname(first))).toBe(false)
-  await expect(treeItem('02 Math and snippets')).toBeVisible()
+  await expect(treeItem('B Math and plots')).toBeVisible()
 
   await app.close()
   expect(await exists(path.dirname(second))).toBe(false)
@@ -227,7 +242,12 @@ test('opens the sandbox in Chinese for a Chinese interface', async () => {
   expect(path.basename(root)).toBe('Stemma 测试沙盒')
   await expect(page.locator('.sandbox-badge')).toContainText('沙盒')
   await expect(editor('从这里开始.md')).toContainText('这是一个临时文件夹')
+  await treeItem('B 数学与绘图').click()
   await expect(treeItem('07 公式库与计算')).toBeVisible()
+  await editor('从这里开始.md').getByText('综合样例索引', { exact: true }).click()
+  const index = editor('00 综合样例/综合样例索引.md')
+  await index.getByText('01 借书情景复习卡', { exact: true }).click()
+  await expect(editor('00 综合样例/01 借书情景复习卡.md')).toContainText('borrow')
 })
 
 const isRunning = (pid: number): boolean => {
@@ -282,7 +302,7 @@ test('ends the terminals of the sandbox when it is left, and keeps those of the 
 
 test('refuses to open a folder inside the sandbox, which leaving it would delete', async () => {
   const root = await openSandbox()
-  const inside = path.join(root, '08 Running code')
+  const inside = path.join(root, 'D Code and notebooks', '08 Running code')
   await app.evaluate(({ dialog }, chosen) => {
     dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog
   }, inside)
@@ -296,9 +316,10 @@ test('Replace All in the sandbox fixes the examples without rewriting the exerci
   const root = await openSandbox()
   const folder = '13 Organizing notes'
   const note = 'Exercises - Organizing notes.md'
+  await treeItem('A Note basics').click()
   await treeItem(folder).click()
   await treeItem(note).click()
-  const read = () => fs.readFile(path.join(root, folder, note), 'utf8')
+  const read = () => fs.readFile(path.join(root, 'A Note basics', folder, note), 'utf8')
   const before = await read()
   // The harness starts with automatic saving on, which already completes one unrelated exercise.
   const done = () => page.evaluate(() => {

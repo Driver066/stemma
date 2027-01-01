@@ -143,7 +143,7 @@ After editing the program, rerun the failed cases and then run all three origina
 > Press Ctrl+\` (Ctrl on a Mac too) for a terminal; its folder is this sandbox.
 
 > [!exercise] Run in a terminal %%did new-terminal%% %%optional%%
-> Press Ctrl+Shift+\` for one more terminal and type `python3 "08 Running code/greet.py"` and Enter (`python` on Windows).
+> Press Ctrl+Shift+\` for one more terminal and type `python3 "D Code and notebooks/08 Running code/greet.py"` and Enter (`python` on Windows).
 > At the age prompt, paste `嘻嘻`, press Backspace twice, then type `18` and press Enter. Check that the program says you will be 28 in ten years.
 
 ## Optional · Which Python did the terminal find?

@@ -133,7 +133,7 @@ A `` ```plot `` block draws what you write in it, as you would write it in math,
 
 Choose **Markdown > Virtual Lab** to insert an experiment in a note. Try **Secants and limits** and press **h ÷ 10**. Compare the slopes from either side of the base point. Do they approach the same value? Record two steps and restore either one to inspect it again.
 
-Three more [math experiments](../../manual/en/26-labs.md) let you transform a function, compare sequence terms with partial sums, or track a rotating phasor on a unit circle and a time plot. Look in sandbox folders **31** and **33**.
+Three more [math experiments](../../manual/en/26-labs.md) let you transform a function, compare sequence terms with partial sums, or track a rotating phasor on a unit circle and a time plot. In the sandbox, open **B Math and plots** for 17 Plotting and 20 Upper-level math, or **C Chemistry and labs > 33 Motion, fields and waves** for the phasor.
 
 For a first plot in three dimensions, paste this into a note.
 
@@ -151,7 +151,7 @@ Z \sim N(0, 1)
 P(-1.96 \le Z \le 1.96)
 ```
 
-Fit a least-squares line to three points and look for the equation, correlation and R² in the legend. For more examples of [distributions and data](../../manual/en/10-plotting.md#distributions-and-data), try sandbox folder **27**.
+Fit a least-squares line to three points and look for the equation, correlation and R² in the legend. For more examples of [distributions and data](../../manual/en/10-plotting.md#distributions-and-data), try **B Math and plots > 27 Probability and statistics** in the sandbox.
 
 ```plot
 S = \{(1,2),(2,2.9),(3,4.1)\}

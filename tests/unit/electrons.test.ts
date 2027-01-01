@@ -193,7 +193,7 @@ describe('pictures', () => {
 
   test('draws all pairs and arrows in the sandbox ChemDraw example without leaving a rectangle on the first carbon', async () => {
     const indigo = await load()
-    const cdxml = readFileSync(new URL('../../sandbox/en/19 Chemistry/SN2 (ChemDraw).cdxml', import.meta.url), 'utf8')
+    const cdxml = readFileSync(new URL('../../sandbox/en/C Chemistry and labs/19 Chemistry/SN2 (ChemDraw).cdxml', import.meta.url), 'utf8')
     const { structure: bare, electrons } = splitElectrons('sn2.cdxml', cdxml)
     const ket = JSON.parse(indigo.convert(bare, 'ket', new indigo.MapStringString()))
     const { structure, marker, svg } = renderMarked(indigo, ket)

@@ -74,7 +74,7 @@ Switch to **Source** to check the file. Both views share saves and undo history.
 
 Open an `.html` or `.htm` file. Choose **Preview** to see the current page, then **Source** to edit it. For example, `<link rel="stylesheet" href="theme.css">` loads a stylesheet beside the page. The static preview uses inline styles and relative links to CSS and `img` images within the workspace, including unsaved edits to open stylesheets. To keep the preview open, Cmd/Ctrl-click the CSS file in the file tree and edit it in a new tab. Scripts, form submission, navigation and external resources are disabled. CSS `@import` and local `url()` references do not load.
 
-Try the examples in the sandbox under **08 Running code**. No compiler is needed.
+Try the examples in the sandbox under **D Code and notebooks > 08 Running code**. No compiler is needed.
 
 ## Notifications
 
@@ -145,7 +145,9 @@ Both views can be edited. What you type in one shows in the other at once, and t
 
 ## The sandbox
 
-**File > Open Sandbox** opens a temporary set of examples. Pick a topic on the [learning path](23-exercises.md) and try each step as you read. You can move on after the basics. Optional exercises have a separate count. To reproduce the launch in the README, try the first exercise in **33 Motion, fields and waves** and compare 30° with 60°.
+**File > Open Sandbox** opens a temporary folder. Start with “01 A library flashcard” in **00 Worked examples**. Each of the 12 examples shows a finished note, how to make it from scratch and a variation to try.
+
+To practise a single skill, open the [learning path](23-exercises.md). Its six groups (A–F) match the file tree. You can move on after the basics. Optional exercises have a separate count. To reproduce the launch in the README, try the first exercise in **C Chemistry and labs > 33 Motion, fields and waves** and compare 30° with 60°.
 
 To keep the files, choose **File > Save a Copy of the Sandbox…** and pick a folder outside the sandbox. On Windows and Linux, the Sandbox label and Leave button are on the right of the title bar. In a narrow window a flask icon replaces the label. Clicking Leave in the title bar, opening another folder or quitting Stemma deletes the practice files and their history. Your progress remains. Sidebar and format bar layouts are temporary in this window. Other settings, drafts and tasks are shared with your regular workspace.
 

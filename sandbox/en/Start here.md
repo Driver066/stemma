@@ -1,13 +1,24 @@
 This is a **temporary folder**. Leaving deletes the practice files and their history, but keeps your progress. To save your work, choose **File > Save a Copy of the Sandbox…** before leaving.
 
-## Try one thing
+## Make a flashcard first
 
-- [[Exercises - Editing modes and live preview|Edit a note]]. Make Newton bold, then see when the asterisks appear.
-- [[Exercises - Motion, fields and waves|Launch a projectile]]. Try 30° and 60° at 8 m/s. Which ball lands first?
-- [[Exercises - Virtual lab#One drop apart|One drop apart]]. Judge the endpoint by color and compare it with the graph.
-- [[Word sample|Check a Word manuscript]]. Choose **File > Export Word document (.docx)…**. Check how the formula on line 11 will appear. If you see a warning for line 9, click it to return to the note and correct the sum.
+Open [[01 A library flashcard|a library flashcard]]. Fill the two gaps and click the arrow to check your answers. Scroll down to build your own card in three steps.
 
-Open the [[Learning path]] for all topics and your progress. Press F1 to search the manual.
+- **Follow a project.** The [[Worked example index]] has 12 step-by-step examples. For an interactive graph, try [[05 When does a bike pass pay off]].
+- **Practise a skill.** [[Exercises - Editing modes and live preview|Edit a note]] and make Newton bold. Open the [[Learning path]] for all exercises and progress.
+
+## Browse by topic
+
+Below “00 Worked examples” the tree has six groups. Jump to one here. The numbers inside each group identify features, so you can skip ahead.
+
+- [[Learning path#A Note basics|A Note basics]] · Formatting, links, tables and templates
+- [[Learning path#B Math and plots|B Math and plots]] · Equations, working, graphs and probability
+- [[Learning path#C Chemistry and labs|C Chemistry and labs]] · Chemical formulas, circuits, motion and waves
+- [[Learning path#D Code and notebooks|D Code and notebooks]] · Running code, interactive computing and documentation
+- [[Learning path#E Reading and writing|E Reading and writing]] · PDF, LaTeX, drawings, clipping and proofreading
+- [[Learning path#F Workflow tools|F Workflow tools]] · Commands, shortcuts, focus, timers and tasks
+
+Press Cmd/Ctrl+P to search by name or keyword. Press F1 for the manual.
 
 > [!info] What carries over
 > Sidebar and format bar layouts are temporary here unless you apply them. Other settings, drafts and tasks are shared with your regular workspace.

@@ -244,7 +244,7 @@ describe('the check with Harper', () => {
       '## Discussion', 'We has two apples.', 'References\n----------', 'exmaple'
     ].join('\n\n')
     expect((await checkNote(doc)).map((f) => f.text)).toEqual(['has'])
-    const essay = readFileSync('sandbox/en/29 Writing tools/Essay sample.md', 'utf8')
+    const essay = readFileSync('sandbox/en/E Reading and writing/29 Writing tools/Essay sample.md', 'utf8')
     expect((await checkNote(essay)).map((f) => f.text)).toEqual(['the the'])
   })
 
@@ -374,8 +374,8 @@ describe('the check with Harper', () => {
 
 describe("the sandbox's samples", () => {
   const samples = [
-    ['zh-CN', 'sandbox/zh-CN/15 核对推导/英文拼写和语法样例.md', 'sandbox/zh-CN/15 核对推导/spelling_sample.py'],
-    ['en', 'sandbox/en/15 Checking working/Spelling and grammar sample.md', 'sandbox/en/15 Checking working/spelling_sample.py']
+    ['zh-CN', 'sandbox/zh-CN/B 数学与绘图/15 核对推导/英文拼写和语法样例.md', 'sandbox/zh-CN/B 数学与绘图/15 核对推导/spelling_sample.py'],
+    ['en', 'sandbox/en/B Math and plots/15 Checking working/Spelling and grammar sample.md', 'sandbox/en/B Math and plots/15 Checking working/spelling_sample.py']
   ] as const
 
   for (const [language, note, code] of samples) {
