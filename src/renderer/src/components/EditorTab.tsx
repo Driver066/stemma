@@ -3,7 +3,7 @@ import { fileActions } from '../fileActions'
 import { browserCommands } from '../pageCommands'
 import { recordCommand, recordEvent } from '../exercises/facts'
 import type { DockviewApi, DockviewPanelApi, IDockviewPanelHeaderProps } from 'dockview-react'
-import { BookOpen, CircleHelp, Files, FlaskConical, Globe, Settings, X } from 'lucide-react'
+import { BookOpen, CircleHelp, Files, FlaskConical, Globe, Layers, Settings, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import type { ContextMenuItem } from '../../../shared/api'
@@ -97,7 +97,7 @@ export function EditorTab({
   }, [saveState])
   // The settings tab is named in the current interface language, not the
   // language it had when it was opened.
-  const name = path !== null ? baseName(path) : api.id === 'settings' ? t('settings.title') : api.id === 'docs' ? t('docs.title') : api.id === 'manual' ? t('manual.title') : api.id === 'periodic-table' ? t('chem.periodicTable') : title
+  const name = path !== null ? baseName(path) : api.id === 'settings' ? t('settings.title') : api.id === 'docs' ? t('docs.title') : api.id === 'study' ? t('cards.tab') : api.id === 'manual' ? t('manual.title') : api.id === 'periodic-table' ? t('chem.periodicTable') : title
 
   return (
     <div
@@ -119,7 +119,7 @@ export function EditorTab({
         })
       }}
     >
-      {path !== null ? <FileIcon name={name} /> : params.url !== undefined ? <GlobeIcon /> : api.id === 'docs' ? <BookIcon /> : api.id === 'manual' ? <HelpIcon /> : api.id === 'periodic-table' ? <FlaskIcon /> : api.component === 'pdfTools' ? <ToolboxIcon /> : <GearIcon />}
+      {path !== null ? <FileIcon name={name} /> : params.url !== undefined ? <GlobeIcon /> : api.id === 'docs' ? <BookIcon /> : api.id === 'study' ? <Layers className="gear-icon" /> : api.id === 'manual' ? <HelpIcon /> : api.id === 'periodic-table' ? <FlaskIcon /> : api.component === 'pdfTools' ? <ToolboxIcon /> : <GearIcon />}
       {renaming && path !== null ? (
         <span
           className="editor-tab-rename"

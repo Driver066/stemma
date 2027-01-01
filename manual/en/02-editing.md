@@ -31,9 +31,32 @@ Cover an answer to test yourself. For example, hide “borrow” in “May I bor
 
 1. Click **Study Tape** at the right of a Markdown note’s tab bar. Drag across the answer and release. Keep dragging over other answers to add more strips. Line breaks split a strip. The tool skips code, math, links and tables. Press Esc or click the active tool again to return to editing.
 2. In Live Preview or Reading View, click a strip to reveal the answer and click again to cover it. Use the eye button to **Reveal All Tapes** or **Cover All Tapes**. Revealing answers affects only this tab and leaves the file unchanged. Reopening the note covers the answers again.
-3. Click **Study Tape** to show both erasers. With **Tape Eraser**, drag across several strips and release to remove them together, keeping the words and their formatting. **Formatting Eraser** removes whole runs of inline styling you touch, such as bold, italics, highlights, underlining and text colors. It keeps the tape. Press Esc during a stroke to cancel, or Cmd/Ctrl+Z after releasing to undo the whole stroke.
+3. Click **Study Tape** to show **Tape Eraser**. Drag across several strips and release to remove them together, keeping the words and their formatting.
+4. While editing, click **Formatting Eraser** directly, just before the divider next to the mode button. In Live Preview it sits to the right of the eye. Drag over bold, italics, highlights, underlining or text colors to clear whole runs of styling while keeping the tape and text. Press Esc during a stroke to cancel, or Cmd/Ctrl+Z after releasing to undo the whole stroke.
 
 The note stores the tape as `%%tape%%borrow%%/tape%%`. Edit the word between the markers in source mode. Answers remain accessible when copying or exporting. Never rely on tape to conceal sensitive information.
+
+Tape follows the palette and light or dark appearance. Stemma keeps its yellow tape. Other palettes use their accent color. Changing the theme leaves the note and tape positions intact.
+
+## Make cards from notes
+
+Select text in a Markdown note and click the stacked cards in the tab bar to add it to the front. You can also right-click and choose Add selection to card back. Try sending “take temporarily” to the back first and “borrow” to the front next. Both selections go into one draft and the note stays unchanged.
+
+- Open View > Study cards. On the Create tab, Add selection works for either side. Each addition starts a new paragraph. Swap front and back reverses the order. Images selected from different folders keep their original targets. Preview and review also show embedded drawings and chemical structures.
+- Both sides, sentences, explanations and alternative answers use the same live Markdown editor as a note. Move the cursor away from headings, lists or math to see the result. Preview shows both sides together. Choose a deck and click Create card. Choose One side to rate a passage directly.
+- With Fill blanks, edit the sentence first. Select a word and click Make blank. Repeat to add more blanks. The underlined text stays editable. Use the cross beside a blank to restore the original text. The back can hold an explanation or stay empty. Answers are checked individually and the card gets one rating.
+- Recall meaning uses a word on the front and its definition on the back. Click Add alternative once per additional answer. Each blank can also have its own alternatives. Put “borrow” and “take on loan” in separate fields to accept either answer. A semicolon within a field stays part of the answer. Enter the words as they appear, without Markdown formatting. Checking ignores case and surrounding spaces.
+
+## Decks and reviews
+
+Choose a deck from the list at the top. Use the plus button to add a deck and the settings button to rename it, adjust the daily limit or delete an empty deck. Each deck starts with a limit of 10 new cards per day. Set it to 0 for reviews only. In Library, search either side, edit a card, move it to another deck or delete it. Cards and progress stay in Stemma’s local profile under the workspace path. Copying the note or changing that path does not transfer them. Save the draft before leaving the workspace.
+
+Choose Review in the Study cards sidebar. Start, Free practice and Difficult cards open in a Card review tab. You can switch to a note and return to your unfinished answer. To keep the note in view, click the small sidebar icon beside the activity. Click ⓘ beside Daily review, Difficult cards or Next 7 days for details. Press Esc to close the explanation.
+
+1. Daily review offers due cards before new ones. Recall the answer, then choose Show answer or Check answers. Rate your recall with Again, Hard, Good or Easy. Each shows the expected interval. FSRS schedules the next review from your rating. A card due in a few minutes appears again when its time comes.
+2. Free practice shuffles the current deck and leaves review dates unchanged. Incorrect answers and Again or Hard ratings add a card to Difficult cards. A successful recall rated Good or Easy removes it.
+3. Difficult cards focuses on cards in this deck that need more work. Practicing them also leaves review dates unchanged.
+4. Next 7 days counts scheduled cards starting tomorrow in local time. New learning and subsequent ratings change the forecast.
 
 ## Title and properties
 

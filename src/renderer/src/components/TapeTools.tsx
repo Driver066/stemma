@@ -14,7 +14,7 @@ function TapeRoll() {
   )
 }
 
-/** Keep the two erasers next to the tape while a drawing tool is active. */
+/** Only the tape eraser belongs to the expandable tape controls. */
 export function TapeTools({ tabId, preview, reading }: { tabId: string; preview: boolean; reading: boolean }) {
   const view = useSyncExternalStore(subscribeStatus, () => documentInPanel(tabId)?.view?.())
   const plugin = view?.plugin(tapeOverlay)
@@ -31,8 +31,7 @@ export function TapeTools({ tabId, preview, reading }: { tabId: string; preview:
   }
   return (
     <>
-      {!reading && active && tool('format', RemoveFormatting)}
-      {!reading && active && tool('erase', Eraser)}
+      {!reading && (active === 'tape' || active === 'erase') && tool('erase', Eraser)}
       {!reading && tool('tape', TapeRoll)}
       {preview && (
         <button type="button" className="icon-button tape-tool" data-tool="visibility"
@@ -41,6 +40,8 @@ export function TapeTools({ tabId, preview, reading }: { tabId: string; preview:
           {revealed ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       )}
+      {!reading && tool('format', RemoveFormatting)}
+      {(!reading || preview) && <span className="mode-divider" aria-hidden="true" />}
     </>
   )
 }

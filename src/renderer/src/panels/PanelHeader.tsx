@@ -17,11 +17,22 @@ interface PanelHeaderProps {
 /** The title and help stay together. A pinned name can shrink before the actions do. */
 export function PanelHeader({ title, help, className = '', detail, children }: PanelHeaderProps) {
   useLocale()
-  const id = useId()
-  const label = t('panels.help', { name: title })
   return (
     <div className={`panel-header ${className}`}>
       <span className="panel-title">{title}</span>
+      <PanelHelp title={title} help={help} />
+      <div className="panel-detail">{detail}</div>
+      {children}
+    </div>
+  )
+}
+
+/** Reuse the panel's accessible popover for explanations within a section. */
+export function PanelHelp({ title, help }: Pick<PanelHeaderProps, 'title' | 'help'>) {
+  const id = useId()
+  const label = t('panels.help', { name: title })
+  return (
+    <>
       <button
         type="button"
         className="icon-button panel-info"
@@ -53,9 +64,7 @@ export function PanelHeader({ title, help, className = '', detail, children }: P
         </div>
         <p>{help}</p>
       </div>
-      <div className="panel-detail">{detail}</div>
-      {children}
-    </div>
+    </>
   )
 }
 

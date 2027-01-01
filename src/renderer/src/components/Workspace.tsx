@@ -1,6 +1,6 @@
 import { DockviewReact, positionToDirection, themeDark, themeLight } from 'dockview-react'
 import type { DockviewApi, DockviewDidDropEvent, DockviewReadyEvent, IDockviewPanel } from 'dockview-react'
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { baseName, isSameOrInside, pathAfterMove } from '../../../shared/paths'
 import { forgetMode, moveMode } from '../editor/modes'
 import { editTrail } from '../navigation/editTrail'
@@ -26,6 +26,8 @@ import { NotebookPanel, setNotebookWorkspace } from '../notebook/NotebookPanel'
 import { SettingsPanel } from './SettingsPanel'
 import { DocsPanel } from './DocsPanel'
 import { BrowserPanel } from './BrowserPanel'
+import { StudyContext, StudyTab } from '../cards/StudyTab'
+import type { StudyRequest } from '../cards/Study'
 import { ManualPanel } from './ManualView'
 import { PeriodicTablePanel } from './ChemistryPanel'
 import { StructurePanel } from '../chemistry/StructurePanel'
@@ -42,6 +44,7 @@ export interface WorkspaceHandle extends TabsHandle {
   openDocs(): void
   /** Opens the manual in a tab, or brings that tab to the front. */
   openManual(): void
+  openStudy(request: StudyRequest): void
   /** Opens the periodic table in a tab, or brings that tab to the front. */
   openPeriodicTable(): void
   /** Opens an address, or the home page, in a new browser tab. */
@@ -69,6 +72,7 @@ const components = {
   notebook: NotebookPanel,
   browser: BrowserPanel,
   manual: ManualPanel,
+  study: StudyTab,
   periodic: PeriodicTablePanel,
   structure: StructurePanel,
   drawing: DrawingPanel,
@@ -111,6 +115,7 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
   const apiRef = useRef<DockviewApi | null>(null)
   const disposers = useRef<Array<() => void>>([])
   const dark = useDarkTheme()
+  const [study, setStudy] = useState<StudyRequest>()
   const closed = useRef<ClosedTab[]>([])
 
   const saveLayout = useRef<() => void>(() => undefined)
@@ -272,6 +277,14 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
         const existing = api.getPanel(MANUAL_TAB_ID)
         if (existing) existing.api.setActive()
         else api.addPanel({ id: MANUAL_TAB_ID, component: 'manual', title: t('manual.title') })
+      },
+      openStudy(request) {
+        const api = apiRef.current
+        if (!api) return
+        setStudy(request)
+        const existing = api.getPanel('study')
+        if (existing) existing.api.setActive()
+        else api.addPanel({ id: 'study', component: 'study', title: t('cards.tab'), renderer: 'always' })
       },
       openPeriodicTable() {
         const api = apiRef.current
@@ -499,16 +512,18 @@ export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Wo
   )
 
   return (
-    <DockviewReact
-      ref={dockRef}
-      className="workspace"
-      theme={dark ? themeDark : themeLight}
-      components={components}
-      defaultTabComponent={EditorTab}
-      leftHeaderActionsComponent={NavButtons}
-      rightHeaderActionsComponent={ModeButton}
-      watermarkComponent={Watermark}
-      onReady={onReady}
-    />
+    <StudyContext.Provider value={{ root, request: study }}>
+      <DockviewReact
+        ref={dockRef}
+        className="workspace"
+        theme={dark ? themeDark : themeLight}
+        components={components}
+        defaultTabComponent={EditorTab}
+        leftHeaderActionsComponent={NavButtons}
+        rightHeaderActionsComponent={ModeButton}
+        watermarkComponent={Watermark}
+        onReady={onReady}
+      />
+    </StudyContext.Provider>
   )
 })

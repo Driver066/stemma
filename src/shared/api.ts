@@ -307,6 +307,7 @@ export type MenuCommand =
   | 'add-task-here'
   | 'show-web'
   | 'show-samples'
+  | 'show-cards'
   /** Shows or hides the scratchpad, the bar of drafts on the right. */
   | 'toggle-drafts'
   /** Opens the scratchpad on a draft. */

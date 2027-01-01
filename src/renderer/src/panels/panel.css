@@ -32,7 +32,7 @@
   letter-spacing: normal;
 }
 
-.panel-header > .panel-info.icon-button {
+.panel-info.icon-button {
   flex: none;
   width: 24px;
   height: 24px;
@@ -41,8 +41,8 @@
   color: color-mix(in srgb, var(--accent) 74%, var(--text-muted));
 }
 
-.panel-header > .panel-info:is(:hover, :focus-visible),
-.panel-header > .panel-info:has(+ :popover-open) {
+.panel-info:is(:hover, :focus-visible),
+.panel-info:has(+ :popover-open) {
   background: var(--active);
   color: var(--accent);
 }
