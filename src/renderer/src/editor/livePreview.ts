@@ -8,6 +8,8 @@ import { REFERENCE, referenceText } from '../../../shared/equations'
 import { parseTable } from '../../../shared/tableFormat'
 import { cellBars } from '../../../shared/tableRows'
 import { fileVersion, workspaceFiles } from '../links/fileIndex'
+import { openMarkdownLink, openWebLink, openWikiLink } from '../links/openLink'
+import { mouseLinkClick, TABLE_LINK } from './linkClick'
 import { fillStructures } from '../chemistry/structurePictures'
 import { renderNote } from '../print/renderNote'
 import { markRenderedBold } from './boldHan'
@@ -235,6 +237,8 @@ class TableDom {
     this.render()
     if (widget.editing) this.host = this.makeHost(widget.marks)
     holder.addEventListener('mousedown', (event) => this.press(event))
+    holder.addEventListener('click', (event) => this.follow(event))
+    holder.addEventListener('auxclick', (event) => this.follow(event))
   }
 
   /** The table typeset, as an element apart from the editor. */
@@ -343,8 +347,34 @@ class TableDom {
     )
   }
 
-  /** A press on a cell edits it; on a link, follows the link. */
+  /** Use the actual link, since every cell maps to the same editor position. */
+  private follow(event: MouseEvent): void {
+    const link = (event.target as Element).closest<HTMLElement>(TABLE_LINK)
+    if (!link) return
+    event.preventDefault()
+    event.stopPropagation()
+    const where = mouseLinkClick(event, true, true)
+    if (!where) return
+    const from = this.view.state.facet(notePath)()
+    const { wikiTarget, wikiHeading } = link.dataset
+    if (wikiTarget !== undefined) {
+      void openWikiLink(wikiTarget, wikiHeading ?? null, from, where === 'tab')
+      return
+    }
+    const href = link.getAttribute('href')
+    if (!href) return
+    if (/^https?:\/\//i.test(href)) openWebLink(href)
+    else if (!/^[a-z][a-z0-9+.-]*:|^\/\//i.test(href)) void openMarkdownLink(href, from, where === 'tab')
+  }
+
   private press(event: MouseEvent): void {
+    // Keep CodeMirror from placing the caret at the table boundary and
+    // replacing the whole widget with source before the click arrives.
+    if ((event.target as Element).closest(TABLE_LINK)) {
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
     if (this.view.state.readOnly) return
     // A right-click also goes to the place, for the menu that follows.
     if (event.button !== 0 && event.button !== 2) return
@@ -360,7 +390,6 @@ class TableDom {
       }
       return
     }
-    if (target.closest('a')) return
     event.preventDefault()
     const { lines } = this.widget
     const last = lines[lines.length - 1]
@@ -688,8 +717,10 @@ const theme = EditorView.baseTheme({
   '.cm-table-preview th': { fontWeight: '600', backgroundColor: 'color-mix(in srgb, var(--text) 5%, transparent)' },
   '.cm-table-preview p': { margin: '0' },
   '.cm-table-preview mark': { backgroundColor: 'var(--highlight)', color: 'inherit', borderRadius: '2px' },
-  '.cm-table-preview a': { color: 'var(--link-color, var(--accent))', textDecoration: 'none' },
-  '.cm-table-preview .internal-link': { color: 'var(--link-color, var(--accent))' },
+  '.cm-table-preview a, .cm-table-preview .internal-link': {
+    color: 'var(--link-color, var(--accent))', cursor: 'pointer', textDecoration: 'none'
+  },
+  '.cm-table-preview a:hover, .cm-table-preview .internal-link:hover': { textDecoration: 'underline' },
   '.cm-properties-block': { padding: '4px 24px 12px' },
   '.cm-properties': {
     padding: '6px 0',

@@ -557,6 +557,46 @@ test('moves sideways only through the cells the table shows', async () => {
   await expect.poll(() => readFile('note.md'), { timeout: 5000 }).toContain('| x | y! | z |')
 })
 
+test('follows file and folder links without exposing the table source', async () => {
+  await fs.mkdir(path.join(workspace, 'Files', 'Set 1'), { recursive: true })
+  await fs.writeFile(path.join(workspace, 'Files', 'grader.py'), '# Grader\n')
+  const note = '| Student | Staff | Grader |\n| --- | --- | --- |\n' +
+    '| [**Folder**](Files/Set%201) | [Missing](Files/missing) | [Script](Files/grader.py) |\n\nlast line\n'
+  await openNote(note)
+  await table().locator('a strong').click()
+  await expect(treeItem('Set 1')).toHaveAttribute('aria-expanded', 'true')
+  await expect(active()).toHaveCount(0)
+  await table().getByText('Missing').click()
+  await expect(page.getByText('Cannot find Files/missing in this workspace.')).toBeVisible()
+  await expect(active()).toHaveCount(0)
+  await table().getByText('Script').click()
+  await expect(editor('Files/grader.py')).toBeVisible()
+  await expect(page.locator('.dv-tab')).toHaveCount(1)
+  await page.locator('.nav-back').click()
+  await expect(table()).toBeVisible()
+  expect(await readFile('note.md')).toBe(note)
+  // The padding beside the link still opens the cell editor.
+  await table().locator('td').first().click({ position: { x: 3, y: 8 } })
+  await expect(active().locator('.cm-content')).toBeFocused()
+})
+
+test('opens rendered table links in new tabs while editing another cell and in Reading View', async () => {
+  await fs.writeFile(path.join(workspace, 'One.md'), 'Intro\n\n## Details\n')
+  await fs.writeFile(path.join(workspace, 'Two.md'), 'Second note\n')
+  await openNote('> [!info] Table\n> | A | B |\n> | --- | --- |\n> | [[One#Details\\|first]] [second](Two.md) | Other |\n\nlast line\n')
+  await editCell(table().getByText('Other'))
+  await table().getByText('first').click({ modifiers: [mod] })
+  await expect(editor('One.md')).toBeVisible()
+  await expect(page.locator('.status-bar')).toContainText('Ln 3, Col 1')
+  await page.locator('.dv-tab', { hasText: 'note.md' }).click()
+  await expect(table().locator('.grid-selected')).toHaveCount(0)
+  await chooseFromNextMenu('Reading View')
+  await page.locator('.mode-button').click()
+  await table().getByText('second').click({ button: 'middle' })
+  await expect(editor('Two.md')).toBeVisible()
+  await expect(page.locator('.dv-tab')).toHaveCount(3)
+})
+
 test('previews an aliased link while the cursor is in another table cell', async () => {
   await openNote('| 链接 | 说明 |\n| --- | --- |\n| [[表格练习|练习表]] | 带别名 |\n\nlast line\n')
   await editCell(table().locator('th').first())
