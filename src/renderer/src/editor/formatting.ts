@@ -12,6 +12,9 @@ import { linePrefix } from './snippets/mathKeys'
 import { insertExpansion } from './snippets/tabstops'
 import { expansion, parseTemplate } from './snippets/template'
 import { drawStructure, startDrawing } from './structureRequest'
+import { readAnchor } from '../../../shared/inlineHtml'
+import { anchorsOf } from '../../../shared/links'
+import { noteCell, wholeNote } from './notePath'
 import { centerPairs } from './centerBlocks'
 import { CENTER_CLOSE_TAG, CENTER_OPEN_TAG, readCenterTag } from '../../../shared/centered'
 import { BACKGROUND_SPAN_OPEN, COLOR_SPAN_OPEN, TEXT_COLOR_CLOSE, textColorOpen, textColorValue } from '../../../shared/textColors'
@@ -58,6 +61,8 @@ function applyAction(state: EditorState, action: FormatAction, kind: FileKind): 
       return kind === 'markdown' ? { effects: drawStructure.of(null) } : null
     case 'clear':
       return clearFormatting(state)
+    case 'anchor':
+      return kind === 'markdown' ? insertAnchor(state) : null
     case 'blockId': {
       const line = state.doc.lineAt(state.selection.main.to)
       const id = /(?:^|\s)\^([a-zA-Z0-9-]+)$/.exec(line.text)
@@ -73,6 +78,31 @@ function applyAction(state: EditorState, action: FormatAction, kind: FileKind): 
     case 'drawing':
       return kind === 'markdown' ? { effects: startDrawing.of(null) } : null
   }
+}
+
+/** Keep the paragraph (including any selected text) or enclosing block intact. */
+function insertAnchor(state: EditorState): TransactionSpec | null {
+  if (!parsedThroughSelection(state)) return null
+  const { doc } = state
+  const { from } = state.selection.main
+  const line = doc.lineAt(from)
+  let block = parsedTree(state).resolve(from, from === line.to ? -1 : 1)
+  while (block.parent && !block.parent.type.isTop) block = block.parent
+  if (block.name === 'FrontMatter') return null
+  const existing = readAnchor(line.text)
+  if (existing && (block.name === 'CustomAnchor' || block.name === 'Paragraph')) {
+    const start = line.from + line.text.search(/["']/) + 1
+    return { selection: EditorSelection.single(start, start + existing.length) }
+  }
+  const ids = new Set(anchorsOf(wholeNote(state)).map((anchor) => anchor.id))
+  let id = 'anchor'
+  for (let i = 2; ids.has(id); i++) id = 'anchor-' + i
+  const first = block.type.isTop || !block.name ? line : doc.lineAt(block.from)
+  // Leave a table cell on one line. Reuse a blank line if there is one.
+  const cell = state.facet(noteCell)
+  const to = !cell && !first.text.trim() ? Math.min(first.to + 1, doc.length) : first.from
+  const tag = '<a id="${1:' + id + '}"></a>'
+  return insertExpansion(state, first.from, to, expand(tag + (cell ? '$0' : '\n$0'), undefined, ''))
 }
 
 // ---------------------------------------------------------------------------
@@ -857,6 +887,7 @@ const NO_COLOR_BLOCKS = new Set([
   'BlockMath',
   'HTMLBlock',
   'CenterTag',
+  'CustomAnchor',
   'PageBreak',
   'FrontMatter',
   'Table',

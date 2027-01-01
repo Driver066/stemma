@@ -20,7 +20,9 @@
 
 ## Custom anchors
 
-Give a paragraph a stable link even if you change its heading later. Put an empty anchor above the paragraph, as in a GitHub README.
+Give a paragraph a stable link even if you change its heading later. Click in the paragraph, then choose **Insert > Insert Anchor** on the format bar or the right-click menu. Type over the selected name and press Tab to return to the text. You can also search for **Insert Anchor** in the command palette or choose **Markdown > Text Style > Insert Anchor**.
+
+The result is an empty anchor above the paragraph, as in a GitHub README.
 
 ```md
 [Try the exercise](#instructor-trial)
