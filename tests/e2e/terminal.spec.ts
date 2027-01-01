@@ -128,7 +128,7 @@ test('a new shell uses the selected interpreter and compiler directories without
 
 test('backspacing over Chinese input clears both columns before typing the age', async () => {
   test.skip(windows, 'Unix terminal line discipline')
-  await fs.copyFile('sandbox/zh-CN/08 运行代码/greet.py', path.join(workspace, 'greet.py'))
+  await fs.copyFile('sandbox/zh-CN/D 编程与 Notebook/08 运行代码/greet.py', path.join(workspace, 'greet.py'))
   await menu('toggle-terminal')
   await command('python3 greet.py')
   await expect(screen()).toContainText('你叫什么名字？', { timeout: 10000 })

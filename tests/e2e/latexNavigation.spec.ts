@@ -25,7 +25,7 @@ test('the sandbox formula uses code decorations, folds and real source lines, al
   await page.evaluate(() => window.stemma.settings.update({
     colorTheme: 'blueprint', theme: 'light', latexColors: { light: { 'latex-comment': '#123456' }, dark: {} }
   }))
-  const text = await fs.readFile('sandbox/en/11 LaTeX/example.tex', 'utf8')
+  const text = await fs.readFile('sandbox/en/E Reading and writing/11 LaTeX/example.tex', 'utf8')
   const panel = await open('example.tex', text)
   const nav = panel.locator('.code-trail')
   await expect(panel.locator('.format-bar')).toBeVisible()

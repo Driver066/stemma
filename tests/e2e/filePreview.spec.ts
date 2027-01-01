@@ -89,7 +89,7 @@ test('previews a code file, or the function or lines a link names, and edits it'
 })
 
 test('previews a PDF tab and dismisses it with Escape without a note open', async () => {
-  await copy('12 PDF/sample.pdf', 'slides.pdf')
+  await copy('E Reading and writing/12 PDF/sample.pdf', 'slides.pdf')
   await treeItem('slides.pdf').click()
   await expect(page.locator('.pdf-page-input')).toBeVisible()
   await page.locator('.dv-tab', { hasText: 'slides.pdf' }).hover({ modifiers: [modifier] })
@@ -103,7 +103,7 @@ test('previews a PDF tab and dismisses it with Escape without a note open', asyn
 })
 
 test('previews the full PDF starting at the linked page, and opens it there', async () => {
-  await copy('12 PDF/sample.pdf', 'slides.pdf')
+  await copy('E Reading and writing/12 PDF/sample.pdf', 'slides.pdf')
   const index = await openLinks(['[[slides.pdf]]', '[[slides.pdf#page=2]]', '[[slides.pdf#page=99]]'])
   const preview = page.locator('.link-preview')
 
@@ -164,7 +164,7 @@ test('keeps a late PDF destination aligned when the preceding page is landscape'
 })
 
 test('limits PDF previews to explicit page ranges, including a single page', async () => {
-  await copy('12 PDF/sample.pdf', 'slides.pdf')
+  await copy('E Reading and writing/12 PDF/sample.pdf', 'slides.pdf')
   const index = await openLinks(['[[slides.pdf#page=2-3]]', '[[slides.pdf#pages=2-2]]', '[range](slides.pdf#pages=3-9)'])
   const preview = page.locator('.link-preview')
   const sheets = preview.locator('.link-preview-sheet')
@@ -194,8 +194,8 @@ test('limits PDF previews to explicit page ranges, including a single page', asy
 })
 
 test('previews a structure file as a picture, and a notebook as its cells', async () => {
-  await copy('19 Chemistry/Caffeine.cdxml', 'Caffeine.cdxml')
-  await copy('09 Notebooks/sample.ipynb', 'sample.ipynb')
+  await copy('C Chemistry and labs/19 Chemistry/Caffeine.cdxml', 'Caffeine.cdxml')
+  await copy('D Code and notebooks/09 Notebooks/sample.ipynb', 'sample.ipynb')
   const index = await openLinks(['[[Caffeine.cdxml]]', '[[sample.ipynb]]', '[[sample.ipynb#cell=2]]'])
   const preview = page.locator('.link-preview')
 

@@ -1,60 +1,73 @@
-Start at the top or pick a topic. Read a short tip, then try it below the exercise or in the sample it names. The box turns green when you get it right.
+Try the first three notes in A or choose a project from the [[Worked example index]]. Groups match the file tree. Work below the prompt or in the file it names. The box turns green when you get it right.
 
 Each count here shows the **Basics** you’ve completed. Skip any optional work you like. In a note, click **Basics** or **Optional** in the status bar to jump to the next unfinished exercise in that group.
 
 > [!warning] This folder is temporary
 > Leaving deletes files and file history but keeps your progress. Choose **File > Save a Copy of the Sandbox…** first to keep your work. Drafts, tasks and most settings are shared with your regular workspace.
 
-## Stage 1 · Write a note
+## A Note basics
 
-- [[Exercises - Editing modes and live preview|Editing modes and live preview]]
-- [[Exercises - Links and pictures|Links and pictures]]
-- [[Exercises - Callouts|Callouts]]
-- [[Exercises - Obsidian syntax|Obsidian syntax]]
-- [[Exercises - Tables|Tables]]
-- [[Exercises - Organizing notes|Organizing notes]]
-- [[Exercises - Command palette and format bar|Command palette and format bar]]
-- [[Exercises - Focus mode|Focus mode]]
-- [[Exercises - Writing tools|Writing tools]]
+- 01 · [[Exercises - Editing modes and live preview|Editing modes and live preview]]
+- 03 · [[Exercises - Callouts|Callouts]]
+- 04 · [[Exercises - Links and pictures|Links and pictures]]
+- 05 · [[Exercises - Obsidian syntax|Obsidian syntax]]
+- 06 · [[Exercises - Tables|Tables]]
+- 13 · [[Exercises - Organizing notes|Organizing notes]]
 
-## Stage 2 · Work through a calculation
+Try it in [[01 A library flashcard]]
 
-- [[Exercises - Math and snippets|Math and snippets]]
-- [[Exercises - Formula library and calculation|Formula library and calculation]]
-- [[Exercises - Checking working|Checking working]]
-- [[Exercises - Symbolic math|Symbolic math]]
-- [[Exercises - Plotting|Plotting]]
-- [[Exercises - Probability and statistics|Probability and statistics]]
+## B Math and plots
 
-## Stage 3 · Run code
+- 02 · [[Exercises - Math and snippets|Math and snippets]]
+- 07 · [[Exercises - Formula library and calculation|Formula library and calculation]]
+- 15 · [[Exercises - Checking working|Checking working]]
+- 16 · [[Exercises - Symbolic math|Symbolic math]]
+- 17 · [[Exercises - Plotting|Plotting]]
+- 20 · [[Exercises - Upper-level math|Upper-level math]]
+- 27 · [[Exercises - Probability and statistics|Probability and statistics]]
+
+Try it in [[05 When does a bike pass pay off]]
+
+## C Chemistry and labs
+
+- 19 · [[Exercises - Chemistry|Chemistry]]
+- 31 · [[Exercises - Virtual lab|Virtual lab]]
+- 32 · [[Exercises - Physics labs|Physics labs]]
+- 33 · [[Exercises - Motion, fields and waves|Motion, fields and waves]]
+
+Try it in [[09 When is the capacitor 90 percent charged]]
+
+## D Code and notebooks
 
 In a notebook, you can switch views, search saved outputs and explore the cell and language menus without starting a kernel. Before running code, using symbolic math or compiling LaTeX, check your tools under **Help > Check Environment…**.
 
-- [[Exercises - Running code|Running code]]
-- [[Exercises - Notebooks|Notebooks]]
-- [[Exercises - Functions and documentation|Functions and documentation]]
+- 08 · [[Exercises - Running code|Running code]]
+- 09 · [[Exercises - Notebooks|Notebooks]]
+- 10 · [[Exercises - Functions and documentation|Functions and documentation]]
 
-## Stage 4 · Prepare a report and organize your work
+Try it in [[10 How long is the lunch queue]]
 
-- [[Exercises - LaTeX|LaTeX]]
-- [[Exercises - PDF|PDF]]
-- [[Exercises - Context menu|Context menu]]
-- [[Exercises - Scratchpad|Scratchpad]]
-- [[Exercises - Drawing|Drawing]]
-- [[Exercises - Timer|Timer]]
-- [[Exercises - To-Do|To-Do]]
-- [[Exercises - Browser|Browser]]
-- [[Exercises - Formula recognition and clipping|Formula recognition and clipping]]
+## E Reading and writing
 
-## Stage 5 · Explore a subject
+- 11 · [[Exercises - LaTeX|LaTeX]]
+- 12 · [[Exercises - PDF|PDF]]
+- 14 · [[Exercises - Browser|Browser]]
+- 22 · [[Exercises - Drawing|Drawing]]
+- 28 · [[Exercises - Formula recognition and clipping|Formula recognition and clipping]]
+- 29 · [[Exercises - Writing tools|Writing tools]]
 
-- [[Exercises - Chemistry|Chemistry]]
-- [[Exercises - Upper-level math|Upper-level math]]
-- [[Exercises - Virtual lab|Virtual lab]]
-- [[Exercises - Physics labs|Physics labs]]
-- [[Exercises - Motion, fields and waves|Motion, fields and waves]]
+Try it in [[03 A campus column in PDF]]
 
-## Optional · Keyboard shortcuts
+## F Workflow tools
+
+- 18 · [[Exercises - Context menu|Context menu]]
+- 21 · [[Exercises - Scratchpad|Scratchpad]]
+- 23 · [[Exercises - Command palette and format bar|Command palette and format bar]]
+- 25 · [[Exercises - Focus mode|Focus mode]]
+- 26 · [[Exercises - Timer|Timer]]
+- 30 · [[Exercises - To-Do|To-Do]]
+
+### 24 · Optional · Keyboard shortcuts
 
 All five groups count as optional. For Mac shortcuts, usually replace Cmd with Ctrl and Opt with Alt on Windows and Linux. Press F1 and search for Keyboard shortcuts.
 

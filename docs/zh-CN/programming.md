@@ -52,7 +52,7 @@ for angle in (30, 60):
 
 答案写到文件时，可以预先放入 `data.in`，核对 `sum.txt` 的内容，或只检查有没有生成这个文件。每个样例都有独立的临时工作目录。底部还会列出程序新建、修改或删除的其他文件。
 
-可以打开沙盒「08 运行代码」里的 `sum_files.py` 试一试。怎样保存样例和调整比对规则，见手册的[用样例核对作业](../../manual/zh-CN/11-running-code.md#用样例核对作业)。
+可以打开沙盒「D 编程与 Notebook > 08 运行代码」里的 `sum_files.py` 试一试。怎样保存样例和调整比对规则，见手册的[用样例核对作业](../../manual/zh-CN/11-running-code.md#用样例核对作业)。
 
 ## 补全、报错和跳转到定义
 
@@ -70,7 +70,7 @@ for angle in (30, 60):
 ![深色主题下的 Jupyter notebook，里面有一张 Matplotlib 图](../images/zh-CN/notebook.png)
 
 - **Python** 使用所选环境中的 `ipykernel` 和 `jupyter_client`。缺少依赖时可以点「选择 Python」切换解释器，原来的输出会保留。
-- **C 和 C++** 可以用已经安装的内核，例如 xeus-cpp。在「设置 > 运行」里指定「C/C++ 内核环境的 Python」，刷新列表，再在内核菜单中选标准。源文件的编译标准单独设置。可以试试沙盒「09 Notebook」里的 `BinarySearch.ipynb` 和 `Memory.ipynb`。
+- **C 和 C++** 可以用已经安装的内核，例如 xeus-cpp。在「设置 > 运行」里指定「C/C++ 内核环境的 Python」，刷新列表，再在内核菜单中选标准。源文件的编译标准单独设置。可以试试沙盒「D 编程与 Notebook > 09 Notebook」里的 `BinarySearch.ipynb` 和 `Memory.ipynb`。
 - `.ipynb` 按 Jupyter 格式保存单元格和输出。点击工具栏的内核名，可以选择 Python 环境、已安装的 Jupyter 内核或 **Java (JShell)**。
 - Java 笔记本使用课程 JDK 17 或更高版本和已设置的类路径。在第一格运行 `int width = 6;`，下一格运行 `width * 7` 就能得到 42。通过 Jupyter 菜单可以查找当前单元格中光标处的 Java API。在其他软件里运行这份笔记本时，请在对应软件里选择 Java 内核。
 - **和 Jupyter 一样的快捷键**：Shift+Enter，Esc 后按 A、B、M、Y、DD、Z、II、00，Ctrl+Shift+- 拆分单元格。

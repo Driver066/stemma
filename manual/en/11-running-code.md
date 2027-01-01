@@ -36,7 +36,7 @@ A set can contain up to 50 samples. Before closing the workspace, click **Save s
 
 ### File inputs and outputs
 
-Suppose your program reads `3 -2 1` from `data.in` and writes the sum of the absolute values to `sum.txt`. Add an input file named `data.in` containing `3 -2 1` and an expected file named `sum.txt` containing `6`. To try this exercise, open `sum_files.py` in the sandbox under **08 Running code**. The same exercise is available in `sum_files.cpp` and `SumFiles.java`. Choose any language. Each program has an independent copy of the same three cases.
+Suppose your program reads `3 -2 1` from `data.in` and writes the sum of the absolute values to `sum.txt`. Add an input file named `data.in` containing `3 -2 1` and an expected file named `sum.txt` containing `6`. To try this exercise, open `sum_files.py` in the sandbox under **D Code and notebooks > 08 Running code**. The same exercise is available in `sum_files.cpp` and `SumFiles.java`. Choose any language. Each program has an independent copy of the same three cases.
 
 - If the assignment checks only files, turn off **Check standard output**. Leaving it on with an empty expected answer requires completely empty output. Even a newline would fail.
 - Use relative paths such as `out/sum.txt`. Use **Import file** to load an existing file. For expected files choose **Text** or **Binary** to compare the contents, or **Must exist** to check only for the file’s presence. To test changes to an existing file, use the same path for the input and expected file.

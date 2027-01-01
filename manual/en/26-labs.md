@@ -67,7 +67,7 @@ In a note choose Markdown > Virtual Lab, or use Insert on the format bar. Choose
 - Restore setup on a row brings back the settings and equipment positions for that run. Reset setup in the header returns to the initial experiment. Both keep the records. Use the bin to remove a row. The usual Undo command works.
 - Insert Markdown table adds a static copy below the block labeled Simulated data. Select a column to [analyze the readings](02-editing.md). Editing this table leaves the lab unchanged. PDF and LaTeX exports include the recorded readings, or calculated values for the current setup if you have yet to record any.
 - Edit source in the upper right reveals the block. Move the cursor outside to hide the source. If the data or version is invalid, try Undo or File History. Emptying the block between the fences also removes the records.
-- Try the exercises under 31 Virtual lab, 32 Physics labs and 33 Motion, fields and waves in File > Open Sandbox. Copy any notes you want to keep to your own folder before leaving.
+- Choose File > Open Sandbox and open **C Chemistry and labs**. Try the exercises in 31 Virtual lab, 32 Physics labs and 33 Motion, fields and waves. Copy any notes you want to keep to your own folder before leaving.
 
 ## Functions and transformations
 
@@ -77,7 +77,7 @@ Select a base function in `lab transform`. The two colors show the original and 
 - **Compose** evaluates $h(u)$ first and then $f(h(u))$. Swap the functions with $u=-2$. Squaring a real square root requires $u\ge 0$, while the square root of a square gives $|u|$.
 - **Inverse** reflects the restricted graph in $y=x$. Pick a half-axis for the square and absolute value functions. Sine uses $[-\pi/2,\pi/2]$. Selecting a branch here has no effect on equation solving.
 
-Try the comparisons in Sandbox 17. For your own rational formulas, use [Analyze Rational Function](09-symbolic.md).
+Try the comparisons in the sandbox under **B Math and plots > 17 Plotting**. For your own rational formulas, use [Analyze Rational Function](09-symbolic.md).
 
 ## Simple pendulums
 
@@ -100,7 +100,7 @@ Batteries are ideal voltage sources. Lamps have fixed resistance. Connect the id
 
 Choose a geometric sequence, a p-series, an alternating p-series or the recurrence $a_{n+1}=r a_n+b$. Drag across either graph, use the arrow buttons or set **Index n** from 0 to 200. Both graphs follow the same index. The first point is $a_0$, so $S_n$ adds up $n+1$ terms. Change **Plot range** to inspect a longer stretch.
 
-With $p=1$, compare the harmonic and alternating harmonic series. Both have $a_n\to0$. Only the alternating sum converges. The verdict uses the parameters of the infinite sequence. For a convergent geometric series the lab shows the size of the remainder $R_n$ after $S_n$. For convergent p-series and alternating p-series it gives an upper bound. The symbols $\zeta(p)$ and $\eta(p)$ denote their respective sums. Parameters round to five decimal places. Try the comparisons in sandbox 20.
+With $p=1$, compare the harmonic and alternating harmonic series. Both have $a_n\to0$. Only the alternating sum converges. The verdict uses the parameters of the infinite sequence. For a convergent geometric series the lab shows the size of the remainder $R_n$ after $S_n$. For convergent p-series and alternating p-series it gives an upper bound. The symbols $\zeta(p)$ and $\eta(p)$ denote their respective sums. Parameters round to five decimal places. Try the comparisons in the sandbox under **B Math and plots > 20 Upper-level math**.
 
 ## Secants and limits
 

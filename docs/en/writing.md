@@ -24,7 +24,7 @@ What Stemma does for each subject is in [math](math.md), [physics](physics.md), 
 
 - Open a PDF beside a note. Search, follow a link, edit bookmarks or invert the page colors for reading at night. The pen and highlighter save marks in the PDF, so other readers can show them too.
 - Click **Read selection** in the PDF toolbar and draw a box around one formula or paragraph. **Math only** returns LaTeX. **Text and math** returns Markdown. **Text only** reads printed words with RapidOCR. Review line order and formula boundaries before inserting. The [local recognizer](../../manual/en/03-math.md#recognizing-text-and-math-in-pictures) also accepts screenshots, images and the clipboard. Install a model first.
-- In the built-in browser, click the scissors to [clip the article](../../manual/en/17-browser.md#clipping-pages), or select the part you need and right-click. The note keeps the source URL, available author and publication details, downloaded images and recognizable math as LaTeX. Try the examples in sandbox folder **28 Formula recognition and clipping**.
+- In the built-in browser, click the scissors to [clip the article](../../manual/en/17-browser.md#clipping-pages), or select the part you need and right-click. The note keeps the source URL, available author and publication details, downloaded images and recognizable math as LaTeX. Try the examples in sandbox folder **E Reading and writing > 28 Formula recognition and clipping**.
 
 ## Writing
 
@@ -46,7 +46,7 @@ What Stemma does for each subject is in [math](math.md), [physics](physics.md), 
 3. To recover just the old conclusion, open [File History](../../manual/en/16-organizing.md#file-history), compare a snapshot and click **Restore this change** next to the lines you want. If another app edited the file while you were writing, compare both versions first. **Save my copy** keeps both.
 4. Use **Edit > Read Aloud** to listen to a selection or continue from the cursor. Set `word-goal: 1000-1200` or `page-goal: 4` in the note properties. The [status bar](../../manual/en/02-editing.md#word-goals) tracks progress. Its page count is an estimate, so check the PDF preview for the final layout.
 
-Try these tools in sandbox folder **29 Writing tools**.
+Try these tools in sandbox folder **E Reading and writing > 29 Writing tools**.
 
 ## Focus
 
@@ -119,7 +119,7 @@ For scanned work, the [PDF toolbox](../../manual/en/15-pdf.md#the-pdf-toolbox) t
 
 ### Word for editing
 
-Open `Word sample.md` in sandbox folder **12 PDF**. Choose **File > Export Word document (.docx)…**. The dialog separates errors in the source from items that need a different representation in Word.
+Open `Word sample.md` in sandbox folder **E Reading and writing > 12 PDF**. Choose **File > Export Word document (.docx)…**. The dialog separates errors in the source from items that need a different representation in Word.
 
 ![Word export shows a source error on line 9 and an equation that will stay as LaTeX on line 11](../images/en/word-export.png)
 
@@ -144,8 +144,9 @@ Choose a document class, preamble and environments for callouts. Export the `.te
 
 ![Two exercises in a note: one done and green, the other still to do](../images/en/exercises.png)
 
-- **File > Open Sandbox** opens temporary examples. To keep them, choose **File > Save a Copy of the Sandbox…** before you leave. Exiting deletes practice files and their history while keeping exercise progress. Drafts and tasks stay shared with your regular workspace.
-- The [learning path](../../manual/en/23-exercises.md) groups exercises into stages. A completed exercise turns green. Start with folder 33 to reproduce the projectile experiment.
+- Choose **File > Open Sandbox**. In **00 Worked examples**, try “03 A campus column in PDF” to set a word limit, add a footnote and preview the page. It’s one of 12 step-by-step projects.
+- To keep your work, choose **File > Save a Copy of the Sandbox…** before you leave. Exiting deletes practice files and their history while keeping exercise progress. Drafts and personal tasks are shared with your regular workspace.
+- The [learning path](../../manual/en/23-exercises.md) groups exercises by topic (A–F), just like the file tree. A completed exercise turns green. To try the projectile experiment, start with **C Chemistry and labs > 33 Motion, fields and waves**.
 - Press **F1** to search the [manual](../../manual/en/01-getting-started.md) and look up shortcuts offline.
 
 ## Theme gallery

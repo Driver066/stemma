@@ -7,7 +7,7 @@ useWorkspace()
 
 test('typesets a docstring in the sandbox notebook and links to the defining cell without a kernel', async () => {
   test.setTimeout(60000)
-  await fs.copyFile('sandbox/en/09 Notebooks/energy.ipynb', path.join(workspace, 'energy.ipynb'))
+  await fs.copyFile('sandbox/en/D Code and notebooks/09 Notebooks/energy.ipynb', path.join(workspace, 'energy.ipynb'))
   await treeItem('energy.ipynb').click()
   const cell = page.locator('.nb-cell[data-cell="call"]')
   const card = cell.locator('.cm-lsp-hover-tooltip')

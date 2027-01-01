@@ -21,10 +21,12 @@ File > Return to Sandbox Home and Show Learning Path keep your work. To keep a c
 
 Symbolic links between practice files point to the saved copies. Links to external files still point to the originals, which stay outside the copy.
 
-Pick a topic in **Learning path**. Each note explains one idea at a time. Try it right away below the exercise or in the sample it names. Once you finish the basics, you can move on and come back to the optional exercises later.
+Open the **Worked example index** in **00 Worked examples** to choose one of 12 projects and check the result yourself. For automatic checks, open **Learning path**. It follows the six groups in the file tree, from **A Note basics** to **F Workflow tools**.
+
+Pick any topic. Each note explains one idea at a time. Try it right away below the exercise or in the sample it names. Once you finish the basics, you can move on and come back to the optional exercises later.
 
 - The learning path shows how many of the basics you’ve ever completed in each note. **✓ Basics 3/3** stays complete even with optional exercises left. Exercises with the same title in the same note keep their history across updates.
-- The five groups in **24 Shortcuts** are entirely optional. The learning path shows each group’s own progress. See [Keyboard shortcuts](20-shortcuts.md) for the full list.
+- The five groups in **F Workflow tools > 24 Shortcuts** are entirely optional. The learning path shows each group’s own progress. See [Keyboard shortcuts](20-shortcuts.md) for the full list.
 
 - Each exercise is a box with To do beside its title. Do what it asks just below it, in the note, or in the app: once every check holds, the box turns green and says ✓ Done.
 - The exercises that ask for keys check that the keys were pressed, and, where they name a file, that this file was in front. Keys of the menus count too, and so does doing the same from the menus or the command palette where the exercise asks for a command.

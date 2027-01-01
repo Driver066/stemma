@@ -92,7 +92,7 @@ describe.each(['en', 'zh-CN'])('independent sandbox answers in %s', (lang) => {
   })
 
   it('keeps the slope problem visible where the draft result is inserted', () => {
-    const doc = load(lang === 'en' ? '21 Scratchpad/Exercises - Scratchpad.md' : '21 草稿栏/练习 - 草稿栏.md')
+    const doc = load(lang === 'en' ? 'F Workflow tools/21 Scratchpad/Exercises - Scratchpad.md' : 'F 效率工具/21 草稿栏/练习 - 草稿栏.md')
     const at = doc.indexOf('\n## ', doc.indexOf('%%did copy-to-draft%%'))
     const values = noteValuesAt(stateOf(doc), at - 1, 'section')
     expect(values.get('g')).toBe(9.8)
@@ -100,7 +100,7 @@ describe.each(['en', 'zh-CN'])('independent sandbox answers in %s', (lang) => {
   })
 
   it('provides the constants and the potential in the exercises which need them', () => {
-    const doc = load(lang === 'en' ? '07 Formula library and calculation/Exercises - Formula library and calculation.md' : '07 公式库与计算/练习 - 公式库与计算.md')
+    const doc = load(lang === 'en' ? 'B Math and plots/07 Formula library and calculation/Exercises - Formula library and calculation.md' : 'B 数学与绘图/07 公式库与计算/练习 - 公式库与计算.md')
     expect(calculate(doc, 'E = \\frac{h c}{\\lambda} =')).toMatchObject({ kind: 'value', text: expect.stringContaining('3.97') })
     const at = doc.lastIndexOf('> [!exercise]')
     const answer = doc.slice(0, at) + '$V(1) \\overset{?}{\\le} E$\n'
@@ -110,14 +110,14 @@ describe.each(['en', 'zh-CN'])('independent sandbox answers in %s', (lang) => {
   })
 
   it('shares a binomial distribution across the probability and moments exercises', () => {
-    const doc = load(lang === 'en' ? '27 Probability and statistics/Exercises - Probability and statistics.md' : '27 概率统计/练习 - 概率统计.md')
+    const doc = load(lang === 'en' ? 'B Math and plots/27 Probability and statistics/Exercises - Probability and statistics.md' : 'B 数学与绘图/27 概率统计/练习 - 概率统计.md')
     expect(calculate(doc, 'P(X \\le 3) =')).toMatchObject({ kind: 'value', text: expect.stringContaining('0.6496') })
     expect(calculate(doc, 'E[X] =')).toMatchObject({ kind: 'value', text: ' 3' })
     expect(calculate(doc, '\\operatorname{Var}(X) =')).toMatchObject({ kind: 'value', text: ' 2.1' })
   })
 
   it('shares the mass unit across both unit exercises', () => {
-    const doc = load(lang === 'en' ? '15 Checking working/Exercises - Checking working.md' : '15 核对推导/练习 - 核对推导.md')
+    const doc = load(lang === 'en' ? 'B Math and plots/15 Checking working/Exercises - Checking working.md' : 'B 数学与绘图/15 核对推导/练习 - 核对推导.md')
     const end = doc.indexOf('\n## ', doc.indexOf('%%re /F = m ?a/%%'))
     expect(end).toBeGreaterThan(0)
     const answer = doc.slice(0, end) + '\n$[F] = \\mathrm{J}$, $[a] = \\mathrm{m/s^2}$\n\n$F = m a$'

@@ -83,7 +83,7 @@ describe('the math of a note', () => {
   })
 
   it('warns on the square root in both sandbox exercises until the answer assumes positivity', () => {
-    for (const file of ['en/15 Checking working/Exercises - Checking working.md', 'zh-CN/15 核对推导/练习 - 核对推导.md']) {
+    for (const file of ['en/B Math and plots/15 Checking working/Exercises - Checking working.md', 'zh-CN/B 数学与绘图/15 核对推导/练习 - 核对推导.md']) {
       const doc = readFileSync(path.join(__dirname, '../../sandbox', file), 'utf8').replace(/\r\n/g, '\n')
       const given = '> $x \\in \\mathbb{R}$'
       expect(marked(doc), file).toContain('negative: x')
@@ -106,14 +106,14 @@ describe('the math of a note', () => {
   })
 
   it('marks what the abstract algebra sample says, in both languages', () => {
-    for (const file of ['en/20 Upper-level math/Abstract algebra notes.md', 'zh-CN/20 高年级数学/抽象代数笔记.md']) {
+    for (const file of ['en/B Math and plots/20 Upper-level math/Abstract algebra notes.md', 'zh-CN/B 数学与绘图/20 高年级数学/抽象代数笔记.md']) {
       const doc = readFileSync(path.join(__dirname, '../../sandbox', file), 'utf8').replace(/\r\n/g, '\n')
       expect(marked(doc), file).toEqual(['unequal: (1\\,2\\,3)'])
     }
   })
 
   it('marks what the complex analysis sample says, in both languages', () => {
-    for (const file of ['en/20 Upper-level math/Complex analysis notes.md', 'zh-CN/20 高年级数学/复分析笔记.md']) {
+    for (const file of ['en/B Math and plots/20 Upper-level math/Complex analysis notes.md', 'zh-CN/B 数学与绘图/20 高年级数学/复分析笔记.md']) {
       const doc = readFileSync(path.join(__dirname, '../../sandbox', file), 'utf8').replace(/\r\n/g, '\n')
       expect(marked(doc), file).toEqual([
         'unequal: 5 + 4i',
@@ -127,7 +127,7 @@ describe('the math of a note', () => {
   it('marks and skips what the upper-level math sample says, in both languages', () => {
     setMathMacros('\\newcommand{\\abs}[1]{\\left\\lvert #1 \\right\\rvert}\n\\newcommand{\\Z}{\\mathbb{Z}}')
     try {
-      for (const file of ['en/20 Upper-level math/Group theory notes.md', 'zh-CN/20 高年级数学/群论笔记.md']) {
+      for (const file of ['en/B Math and plots/20 Upper-level math/Group theory notes.md', 'zh-CN/B 数学与绘图/20 高年级数学/群论笔记.md']) {
         const doc = readFileSync(path.join(__dirname, '../../sandbox', file), 'utf8').replace(/\r\n/g, '\n')
         const skipped: Skipped[] = []
         const findings = checkMath(mathItems(stateOf(doc)), new Map(), skipped)
