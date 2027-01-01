@@ -64,6 +64,7 @@ function bibIndex(doc: Text): Index {
   let entry: Stop | undefined
   let keyLine = 0
   let close = ''
+  let commentOpen = ''
   let depth = 0
   let quoted = false
   let line = 0
@@ -75,7 +76,8 @@ function bibIndex(doc: Text): Index {
       if (!match) continue
       close = match[2] === '{' ? '}' : ')'
       start = match[0].length
-      if (!/^(comment|string|preamble)$/i.test(match[1])) keyLine = line
+      commentOpen = /^comment$/i.test(match[1]) ? match[2] : ''
+      if (!commentOpen && !/^(string|preamble)$/i.test(match[1])) keyLine = line
     }
     // A key can follow the opening brace on the next line.
     if (keyLine && text.slice(start).trim()) {
@@ -89,7 +91,17 @@ function bibIndex(doc: Text): Index {
     for (let i = start; i < text.length; i++) {
       const ch = text[i]
       if (ch === '\\') i++
-      else if (ch === '{') depth++
+      else if (commentOpen) {
+        // @comment is free text. Only its delimiters nest, never quotes.
+        if (ch === commentOpen) depth++
+        else if (ch === close) {
+          if (!depth) {
+            close = ''
+            break
+          }
+          depth--
+        }
+      } else if (ch === '{') depth++
       else if (ch === '}' && depth) depth--
       else if (!depth && ch === '"') quoted = !quoted
       else if (!depth && !quoted && ch === close) {

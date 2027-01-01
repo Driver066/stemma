@@ -77,6 +77,16 @@ describe('LaTeX source landmarks', () => {
     expect(latexIndex(multiline, true).stops).toEqual([{ line: 2, last: 5, text: 'key', comment: false }])
   })
 
+  it.each(['@comment{An unmatched " in a comment}', '@COMMENT(an unmatched " here\n(and a nested comment))'])(
+    'keeps entries after a comment containing an unmatched quote: %s', comment => {
+      const text = comment + '\n@book{visible,\n  title = "Also visible"\n}'
+      const state = source(text, true)
+      const line = state.doc.lines - 2
+      expect(latexIndex(state, true).stops).toEqual([{ line, last: line + 2, text: 'visible', comment: false }])
+      expect(fold(state, line)?.to).toBe(state.doc.length)
+    }
+  )
+
   it.each(['tex', 'LTX', 'latex', 'cls', 'sty', 'bib'])('routes .%s to the editor without changing build eligibility', ext => {
     const path = 'paper.' + ext
     const document = ['tex', 'LTX', 'latex'].includes(ext)
