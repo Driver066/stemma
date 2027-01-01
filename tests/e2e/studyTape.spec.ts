@@ -95,6 +95,28 @@ test('reading has temporary reveals but no editing tools, and source retains mar
   expect(await readFile(file)).toBe(source)
 })
 
+test('a backwards drag and explicit cover keep the caret outside the answer', async () => {
+  await open('Fill in answer here.\n')
+  await tool('tape').click()
+  const box = await word('answer')
+  await page.mouse.move(box.right, box.y)
+  await page.mouse.down()
+  await page.mouse.move(box.left, box.y)
+  await page.mouse.up()
+  await page.keyboard.press('Escape')
+  await expect(tapes().first()).toHaveClass(/cm-tape-closed/)
+  await page.keyboard.press('ArrowRight')
+  await expect(tapes().first()).toHaveClass(/cm-tape-open/)
+  await tool('visibility').click()
+  await tool('visibility').click()
+  await expect(tapes().first()).toHaveClass(/cm-tape-closed/)
+  await page.keyboard.press('ArrowRight')
+  await expect(tapes().first()).toHaveClass(/cm-tape-open/)
+  await tapes().first().click()
+  await expect(tapes().first()).toHaveClass(/cm-tape-closed/)
+  await expect.poll(() => readFile(file)).toBe('Fill in %%tape%%answer%%/tape%% here.\n')
+})
+
 test('the formatting eraser keeps the tape and the answer, and Esc cancels a stroke', async () => {
   const source = 'A **bold** and ==bright== %%tape%%answer%%/tape%%.\n'
   await open(source)

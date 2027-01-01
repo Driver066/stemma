@@ -1,6 +1,6 @@
 import { isolateHistory } from '@codemirror/commands'
 import { syntaxTree } from '@codemirror/language'
-import { Facet, MapMode, Prec, StateEffect } from '@codemirror/state'
+import { EditorSelection, Facet, MapMode, Prec, StateEffect } from '@codemirror/state'
 import type { Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, keymap } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
@@ -57,11 +57,29 @@ class TapeOverlay {
     this.view.dispatch({ effects: redraw.of(null) })
   }
 
+  // A caret inside a strip exposes its source for editing. When explicitly
+  // previewing, move just those carets out so they can't expose the answer.
+  private preview(only?: number): void {
+    const { state } = this.view
+    if (state.readOnly || state.facet(style).startsWith('source')) return this.refresh()
+    const { ranges, mainIndex } = state.selection
+    const moved = ranges.map((range) => {
+      if (!range.empty) return range
+      const line = state.doc.lineAt(range.head)
+      const hit = lineTools(state, line).tapes.find(({ from, to }) =>
+        (only === undefined || from === only) && from < range.head && range.head < to)
+      if (!hit) return range
+      return EditorSelection.cursor(range.head - hit.from < hit.to - range.head ? hit.from : hit.to)
+    })
+    this.view.dispatch({ effects: redraw.of(null), selection: EditorSelection.create(moved, mainIndex) })
+  }
+
   choose(tool: TapeTool | null): void {
     if (this.view.state.readOnly) return
     this.cancel()
     this.tool = this.tool === tool ? null : tool
-    this.refresh()
+    if (this.tool) this.refresh()
+    else this.preview()
     this.view.focus()
     tapeControlsChanged.publish()
   }
@@ -69,7 +87,7 @@ class TapeOverlay {
   toggleAll(): void {
     this.revealed = !this.revealed
     this.flipped.clear()
-    this.refresh()
+    this.preview()
     recordEvent(this.revealed ? 'tape:show' : 'tape:hide')
     tapeControlsChanged.publish()
   }
@@ -177,8 +195,10 @@ class TapeOverlay {
       if (!tape) return
       event.preventDefault()
       const from = Number(tape.dataset.tape)
-      if (!this.flipped.delete(from)) this.flipped.add(from)
-      this.refresh()
+      const show = tape.classList.contains('cm-tape-closed')
+      if (show === this.revealed) this.flipped.delete(from)
+      else this.flipped.add(from)
+      this.preview(from)
       recordEvent('tape:flip')
       return
     }
@@ -209,7 +229,7 @@ class TapeOverlay {
       if (view.state.readOnly || (!spans.length && !stroke.hits.size)) return this.refresh()
       const changes = view.state.changes(tool === 'tape' ? addTape(spans) : erasePairs(stroke.hits.values()))
       view.dispatch({
-        changes, selection: { anchor: changes.mapPos(stroke.head, 1) },
+        changes, selection: { anchor: changes.mapPos(stroke.head, stroke.head < anchor ? -1 : 1) },
         annotations: isolateHistory.of('full'), userEvent: 'input.tape'
       })
       recordEvent('tape:' + (tool === 'tape' ? 'add' : tool))
