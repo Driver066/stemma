@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { applyInk, emptyInk, isInkAction, isInkStroke } from '../../src/shared/ipad'
 import type { InkStroke, IpadStatus } from '../../src/shared/ipad'
 import { parseScene, serializeScene } from '../../src/shared/drawing'
+import { steadyPoint } from '../../src/renderer/src/ipad/ink'
 import { inkDrawing, mergeUpdate } from '../../src/renderer/src/ipad/board'
 
 vi.mock('../../src/renderer/src/i18n', () => ({ t: (key: string) => key }))
@@ -32,6 +33,23 @@ describe('iPad ink', () => {
     ]) expect(isInkAction({ type: 'draw', stroke: { ...line('a'), ...extra } })).toBe(false)
     expect(isInkAction({ type: 'erase', ids: [] })).toBe(false)
     expect(isInkAction({ type: 'undo', id: 1 })).toBe(false)
+  })
+
+  it('damps jitter without delaying a fast stroke, changing pressure or shifting a sample by one screen pixel', () => {
+    const first: InkStroke['points'][number] = [100, 200, 0.3]
+    const next: InkStroke['points'][number] = [101, 200, 0.8]
+    const stable = steadyPoint(first, next, 1)
+    expect(stable[0]).toBeGreaterThan(100)
+    expect(stable[0]).toBeLessThan(101)
+    expect(stable.slice(1)).toEqual([200, 0.8])
+    expect(steadyPoint(first, next, 10)).toBe(next)
+    for (const scale of [0.5, 1, 2, 4, 8]) {
+      for (let i = 1; i < 100; i++) {
+        const sample: InkStroke['points'][number] = [100 + i / 9, 200 + i / 11, 0.5]
+        const point = steadyPoint(first, sample, scale)
+        expect(Math.hypot(point[0] - sample[0], point[1] - sample[1]) * scale).toBeLessThan(1)
+      }
+    }
   })
 
   it('keeps dots, pressure and relative positions in a standalone editable drawing', () => {

@@ -1,10 +1,8 @@
-import { Tablet } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { isEmptyScene, isTextNote } from '../../../shared/drawing'
 import type { DrawingScene } from '../../../shared/drawing'
 import { DrawingCanvas } from '../drawing/DrawingCanvas'
 import { insertDrawing } from '../drawing/insertDrawing'
-import { showIpad } from '../ipad/board'
 import { describeError } from '../errors'
 import { notices } from '../fileOps'
 import { t, useLocale } from '../i18n'
@@ -74,9 +72,6 @@ const DrawingDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function Dr
           onClick={() => void insertIntoNote()}
         >
           {t('drafts.drawing.insert')}
-        </button>
-        <button type="button" className="draft-text-button draft-ipad" onClick={() => showIpad.publish()}>
-          <Tablet size={14} /> {t('ipad.connect')}
         </button>
       </div>
       <div className="drawing-panel draft-drawing-board">

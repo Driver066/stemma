@@ -99,7 +99,7 @@ import { followActiveFile } from './chemistry/target'
 import { requestChapter } from './manual/manual'
 import { SideBar } from './panels/SideBar'
 import { usePanels } from './panels/panels'
-import { draftOf, draftPanel, isHidden } from '../../shared/panels'
+import { draftOf, draftPanel, isHidden, sideOf } from '../../shared/panels'
 import type { PanelId, ViewPanelId } from '../../shared/panels'
 import { DRAFT_TABS } from './drafts/tabs'
 import { isDraftId, MARKDOWN_DRAFT_PATH } from '../../shared/drafts'
@@ -183,9 +183,10 @@ function describeResult(result: MathResult): string | null {
 /** Each panel on the right keeps its own width of the bar: a structure needs room for Ketcher's tools, a drawing for Excalidraw's. */
 const RIGHT_WIDTH_KEY = 'stemma.draftsWidth.'
 const DEFAULT_DRAFT_WIDTH: Record<DraftId, number> = { plot: 420, calculator: 340, chemistry: 640, code: 420, markdown: 420, drawing: 640 }
-const DEFAULT_VIEW_WIDTH = 340
-/** Views that want more room than the others: a web page. */
-const VIEW_WIDTH: Partial<Record<ViewPanelId, number>> = { web: 400, samples: 358 }
+// Leave room for Tablet Board without folding Code Draft in the initial layout.
+const DEFAULT_VIEW_WIDTH = 360
+/** A panel's initial width before the user resizes it. */
+const VIEW_WIDTH: Partial<Record<ViewPanelId, number>> = { web: 400, samples: 358, tablet: 560 }
 
 /** The key of a right-hand panel's width (a draft's is its id, as when the bar held only drafts) and its usual width. */
 function rightWidthOf(panel: PanelId | null): [string, number] {
@@ -303,6 +304,8 @@ export function App() {
   }, [workspace])
   const [ready, setReady] = useState(false)
   const panels = usePanels()
+  // Only the mount point moves when a tab changes sides. The session belongs to the workspace.
+  const [tabletSlot, setTabletSlot] = useState<HTMLDivElement | null>(null)
   const { show: showPanel, setVisible: setBarVisible } = panels
   const sidebarVisible = panels.visible.left
   const viewport = useWorkspaceWidth()
@@ -317,7 +320,7 @@ export function App() {
   const rightPanel = panels.visible.right ? panels.active.right : null
   const expanded = expandedPanel !== null && expandedPanel === rightPanel
   const compact = limits.rail && !expanded
-  const canExpand = rightPanel && (limits.rail || ['web', 'draft-plot', 'draft-chemistry', 'draft-drawing', 'draft-markdown'].includes(rightPanel))
+  const canExpand = rightPanel && (limits.rail || ['web', 'tablet', 'draft-plot', 'draft-chemistry', 'draft-drawing', 'draft-markdown'].includes(rightPanel))
   const normalRight = limits.rail ? limits.railWidth : rightWidth
   useEffect(() => {
     if (!expanded) setExpandedPanel(null)
@@ -713,6 +716,15 @@ export function App() {
           if (!chemistrySearch.current) showPanel('chemistry')
           setPendingChemistryFocus(true)
           break
+        case 'show-tablet': {
+          const { layout, visible } = panelsRef.current
+          showPanel('tablet')
+          // A compact right bar only shows the button for expanding the view.
+          if (sideOf(layout, 'tablet') === 'right' && barLimits(window.innerWidth, visible.left, true).rail) {
+            setExpandedPanel('tablet')
+          }
+          break
+        }
         case 'show-files':
         case 'show-outline':
         case 'show-links':
@@ -1136,6 +1148,8 @@ export function App() {
         return <TasksPanel key={workspace.root} active={active} workspace={workspace} source={taskSource} onSource={setTaskSource} />
       case 'samples':
         return <SamplesPanel active={active} path={activePath} />
+      case 'tablet':
+        return <div className="ipad-slot" ref={setTabletSlot} />
       case 'web':
         return <WebPanelSlot active={active} />
     }
@@ -1346,7 +1360,7 @@ export function App() {
       <DocstringDialog />
       <CommandPromptDialog />
       <SymbolPicker />
-      {workspace && <IpadBoard key={workspace.root} activePath={activePath} />}
+      {workspace && <IpadBoard key={workspace.root} activePath={activePath} active={panels.showing('tablet')} slot={tabletSlot} />}
       {workspace && <ImageEditDialog key={'image-edit:' + workspace.root} />}
       <FormulaOcrDialog />
     </div>

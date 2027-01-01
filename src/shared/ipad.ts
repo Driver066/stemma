@@ -29,12 +29,17 @@ export interface IpadStatus {
   pending: number
 }
 
+/** Keep short bursts of edits together without queuing a large transfer ahead of live ink. */
+export const MAX_INK_BATCH = 16
+
 /** A transient preview never changes the board or advances the acknowledgement. */
 export interface IpadRequest {
   key: string
   token?: string
   seq?: number
   action?: InkAction
+  /** Consecutive edits after action, beginning with seq + 1. */
+  more?: InkAction[]
   preview?: InkStroke | null
   pending: number
   resume?: boolean

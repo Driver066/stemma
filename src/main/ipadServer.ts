@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { networkInterfaces } from 'node:os'
-import { applyInk, emptyInk, isInkAction, isInkStroke } from '../shared/ipad'
+import { applyInk, emptyInk, isInkAction, isInkStroke, MAX_INK_BATCH } from '../shared/ipad'
 import type { InkStroke, IpadPhase, IpadRequest, IpadResponse, IpadStatus } from '../shared/ipad'
 
 function privateAddress(address: string): boolean {
@@ -46,8 +46,10 @@ function isRequest(body: unknown): body is IpadRequest {
     (req.finish === undefined || typeof req.finish === 'boolean') &&
     (req.preview == null || isInkStroke(req.preview)) &&
     (req.action === undefined
-      ? req.seq === undefined
-      : typeof req.seq === 'number' && Number.isSafeInteger(req.seq) && req.seq > 0 && isInkAction(req.action))
+      ? req.seq === undefined && req.more === undefined
+      : typeof req.seq === 'number' && Number.isSafeInteger(req.seq) && req.seq > 0 && isInkAction(req.action)
+        && (req.more === undefined || (Array.isArray(req.more) && req.more.length < MAX_INK_BATCH &&
+          Number.isSafeInteger(req.seq + req.more.length) && req.more.every(isInkAction))))
   )
 }
 
@@ -261,17 +263,30 @@ export async function startIpadServer(
     if (phase === 'waiting') return { phase, ack }
 
     const { seq, action } = req
-    if (seq === ack + 1 && action?.type === 'draw' && ids.has(action.stroke.id)) return null
+    const actions = action ? [action, ...(req.more ?? [])] : []
+    // Validate the entire new suffix before mutating the board. A lost reply
+    // can cause the same prefix to appear again together with newer strokes.
+    if (seq !== undefined && seq <= ack + 1) {
+      const fresh = new Set<string>()
+      for (let i = Math.max(0, ack + 1 - seq); i < actions.length; i++) {
+        const edit = actions[i]
+        if (edit.type !== 'draw') continue
+        const id = edit.stroke.id
+        if (ids.has(id) || fresh.has(id)) return null
+        fresh.add(id)
+      }
+    }
     const before = status()
     phase = 'online'
     pending = req.pending
     if (ending && req.finish && !action && !req.preview && !pending) return { phase: 'closed', ack }
     if (action && seq !== undefined) {
-      // Advance only across consecutive edits. An ACK lost in transit causes a
-      // retry of the same sequence number, never a second undo or duplicate line.
-      if (seq === ack + 1) {
-        if (action.type === 'draw') {
-          const { stroke } = action
+      for (const [index, edit] of actions.entries()) {
+        const number = seq + index
+        if (number > ack + 1) break
+        if (number <= ack) continue
+        if (edit.type === 'draw') {
+          const { stroke } = edit
           if (ids.size >= MAX_STROKES || totalPoints + stroke.points.length > MAX_POINTS) {
             phase = 'full'
             preview = null
@@ -281,11 +296,12 @@ export async function startIpadServer(
           totalPoints += stroke.points.length
           ids.add(stroke.id)
         }
-        history = applyInk(history, action)
-        ack = seq
+        history = applyInk(history, edit)
+        ack = number
         preview = null
       }
-      if (seq <= ack) pending = Math.max(0, pending - 1)
+      const received = Math.min(actions.length, Math.max(0, ack - seq + 1))
+      pending = Math.max(0, pending - received)
     } else if (req.resume) {
       // A reloaded page has no in-progress pointer. Don't leave a ghost of an
       // interrupted stroke on the desktop while the tablet is idle.

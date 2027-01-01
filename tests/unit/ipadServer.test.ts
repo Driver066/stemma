@@ -188,6 +188,27 @@ describe('temporary iPad board', () => {
     expect(board.status()).toMatchObject({ strokes: [stroke], pending: 0 })
   })
 
+  it('acknowledges a batch once, accepts a repeated prefix, and rejects malformed suffixes atomically', async () => {
+    const { pair, send, changes } = await open()
+    await pair()
+    const draw = (id: string) => ({ type: 'draw', stroke: { ...stroke, id } })
+    const first = { seq: 1, action: draw('a'), more: [draw('b'), { type: 'undo' }], pending: 3 }
+    const previous = changes.length
+    expect(await (await send(first)).json()).toMatchObject({ ack: 3 })
+    expect(changes).toHaveLength(previous + 1)
+    expect(board.status().strokes.map(s => s.id)).toEqual(['a'])
+    const retry = { ...first, pending: 6, more: [...first.more, { type: 'redo' }, draw('c')] }
+    expect(await (await send(retry)).json()).toMatchObject({ ack: 5 })
+    expect(board.status().pending).toBe(1)
+    expect(board.status().strokes.map(s => s.id)).toEqual(['a', 'b', 'c'])
+    for (const more of [[draw('a')], [draw('d')], [null], Array(16).fill({ type: 'undo' })]) {
+      expect((await send({ seq: 6, action: draw('d'), more })).status).toBeGreaterThanOrEqual(400)
+    }
+    expect(await (await send({ seq: 7, action: draw('e'), more: [draw('f')] })).json()).toMatchObject({ ack: 5 })
+    expect(board.status().strokes.map(s => s.id)).toEqual(['a', 'b', 'c'])
+    expect((await send({ more: [draw('x')] })).status).toBe(400)
+  })
+
   it('rejects malformed strokes, paths and oversized bodies before touching the scene', async () => {
     const { send, pair } = await open()
     await pair()

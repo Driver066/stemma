@@ -30,7 +30,9 @@ test('pairs a temporary offline board, previews pen input and recovers a lost ac
   await page.keyboard.press(`${modifier}+End`)
   await showPanel('draft-drawing')
   const draft = page.locator('.draft-drawing')
-  await draft.getByRole('button', { name: 'Connect iPad' }).first().click({ timeout: 30_000 })
+  await expect(draft).toBeVisible({ timeout: 30_000 })
+  await expect(draft.getByRole('button', { name: 'Connect iPad' })).toHaveCount(0)
+  await showPanel('tablet')
   const dialog = page.locator('.ipad-dialog')
   await dialog.getByRole('button', { name: 'Show QR code' }).click()
   const url = (await dialog.locator('.ipad-url').innerText()).trim()
@@ -130,6 +132,8 @@ test('pairs a temporary offline board, previews pen input and recovers a lost ac
   }
 
   await dialog.getByRole('button', { name: 'Insert into note' }).click()
+  await expect(dialog.getByRole('button', { name: 'Show QR code' })).toBeVisible()
+  await showPanel('draft-drawing')
   await expect(draft.getByRole('button', { name: 'Insert into note' })).toBeDisabled()
   await expect.poll(() => readFile('notes/hw1.md'), { timeout: 10_000 }).toMatch(/!\[\[.+\.excalidraw\]\]/)
   const saved = (await fs.readdir(workspace, { recursive: true })).find((name) => name.endsWith('.excalidraw'))
@@ -143,6 +147,177 @@ test('pairs a temporary offline board, previews pen input and recovers a lost ac
   await embed.hover({ timeout: 30_000 })
   await embed.getByRole('button', { name: 'Edit' }).click()
   await expect(page.locator('.drawing-panel[data-path] canvas.interactive')).toBeVisible({ timeout: 30_000 })
-  await expect(page.locator('.drawing-panel[data-path]').getByRole('button', { name: 'Connect iPad' })).toBeVisible()
+  await expect(page.locator('.drawing-panel[data-path]').getByRole('button', { name: 'Connect iPad' })).toHaveCount(0)
   await expect(fetch(url, { signal: AbortSignal.timeout(3_000) })).rejects.toThrow()
+})
+
+test('keeps writing through a delayed sync and a missing pen-up, with a movable independent sidebar view', async () => {
+  await app.evaluate(() => { process.env.STEMMA_IPAD_TEST_LOOPBACK = '1' })
+  await showPanel('tablet')
+  const bar = page.locator('.side-bar:has(.ipad-dialog)')
+  const panel = bar.locator('.sidebar-view[data-panel=tablet] .ipad-dialog')
+  await panel.getByRole('button', { name: 'Show QR code' }).click()
+  const url = await panel.locator('.ipad-url').innerText()
+  const preview = panel.locator('.ipad-preview')
+  const tablet = await openTablet()
+  let resume!: () => void
+  const held = new Promise<void>(resolve => { resume = resolve })
+  const batchSizes: number[] = []
+  try {
+    await tablet.route('**/sync', async route => {
+      const req = route.request().postDataJSON()
+      if (req.action) {
+        batchSizes.push(1 + (req.more?.length ?? 0))
+        await held
+      }
+      await route.continue()
+    })
+    await tablet.goto(url)
+    await panel.getByRole('button', { name: 'Allow connection' }).click()
+    const button = (action: string) => tablet.locator('[data-action=' + action + ']')
+    await expect(button('pen')).toBeEnabled()
+    await expect(button('smooth')).toHaveAttribute('aria-pressed', 'true')
+    await button('smooth').click()
+    await expect(button('smooth')).toHaveAttribute('aria-pressed', 'false')
+    await button('guides').click()
+    await button('auto').click()
+    await button('two-finger').click()
+    await button('paper-grid').click()
+
+    const sheet = tablet.locator('#paper')
+    const initialBounds = await sheet.boundingBox()
+    // Verify the actual canvas pixels while the first network request is still held.
+    const write = (from: number, to: number) => sheet.evaluate((element, range) => {
+      const canvas = element as HTMLCanvasElement
+      const r = canvas.getBoundingClientRect()
+      const x = r.width / 2 - 240
+      const y = r.height / 2
+      for (let i = range.from; i < range.to; i++) {
+        for (const [type, dy] of [['down', 0], ['move', 22], ['up', 35]] as const) {
+          if (i === 11 && type === 'up') continue
+          canvas.dispatchEvent(new PointerEvent('pointer' + type, {
+            pointerId: 40 + i, pointerType: 'pen', isPrimary: true, button: type === 'move' ? -1 : 0,
+            buttons: type === 'up' ? 0 : 1, clientX: r.left + x + i * 16, clientY: r.top + y + dy,
+            pressure: type === 'up' ? 0 : 0.5, bubbles: true
+          }))
+        }
+      }
+      let visible = 0
+      for (let i = 0; i < range.to; i++) {
+        const data = canvas.getContext('2d')!.getImageData(
+          (x + i * 16) * canvas.width / r.width - 3, (y + 15) * canvas.height / r.height - 2, 7, 5
+        ).data
+        if (data.some((v, i) => i % 4 === 0 && v < 150)) visible++
+      }
+      return visible
+    }, { from, to })
+    expect(await write(0, 1)).toBe(1)
+    await expect.poll(() => batchSizes.length).toBe(1)
+    expect(await write(1, 30)).toBe(30)
+    await expect(tablet.locator('#status')).toContainText('30 pending')
+    await expect(preview).toHaveAttribute('data-strokes', '0')
+    expect(await sheet.boundingBox()).toEqual(initialBounds)
+    resume()
+    await expect(preview).toHaveAttribute('data-strokes', '30')
+    expect(batchSizes).toEqual([1, 16, 13])
+
+    await panel.locator('.ipad-zoom-in').click()
+    await expect(preview).toHaveAttribute('data-zoom', '125')
+    const transform = () => panel.locator('.ipad-sheet').evaluate(e => (e as HTMLElement).style.transform)
+    const before = await transform()
+    await preview.hover()
+    await page.mouse.down()
+    const area = (await preview.boundingBox())!
+    await page.mouse.move(area.x + area.width / 2 + 44, area.y + area.height / 2 + 32, { steps: 4 })
+    await page.mouse.up()
+    await expect.poll(transform).not.toBe(before)
+    // Zoom across the raster density threshold. The permanent canvas must
+    // still have ink at the center of the page after its backing store changes.
+    await preview.hover()
+    await page.mouse.wheel(0, -1300)
+    await expect(preview).toHaveAttribute('data-zoom', '800')
+    expect(await preview.locator('canvas').first().evaluate(element => {
+      const canvas = element as HTMLCanvasElement
+      const data = canvas.getContext('2d')!.getImageData(canvas.width / 2 - 3, canvas.height / 2 + 5, 7, 5).data
+      return data.some((v, i) => i % 4 === 3 && v > 0)
+    })).toBe(true)
+    await panel.locator('.ipad-fit').click()
+    await expect(preview).toHaveAttribute('data-zoom', '100')
+    const width = () => preview.evaluate(e => e.clientWidth)
+    const sidebarWidth = await width()
+    await bar.locator('.side-bar-expand').click()
+    await expect.poll(width).toBeGreaterThan(sidebarWidth)
+    await bar.locator('.side-bar-expand').click()
+    const main = await app.browserWindow(page)
+    await main.evaluate(w => w.webContents.send('menu:command', 'show-draft-drawing'))
+    await expect(page.locator('.draft-drawing')).toBeVisible({ timeout: 30_000 })
+    await expect(panel).toBeHidden()
+
+    // A short two-finger tap toggles the eraser only when enabled. Erase
+    // one stroke while the scratchpad is in front and automatically return.
+    await tablet.bringToFront()
+    await sheet.evaluate(canvas => {
+      const box = canvas.getBoundingClientRect()
+      for (const type of ['pointerdown', 'pointerup']) {
+        for (const id of [1, 2]) canvas.dispatchEvent(new PointerEvent(type, {
+          pointerType: 'touch', pointerId: id, clientX: box.left + 150 + 50 * id, clientY: box.top + 100, bubbles: true
+        }))
+      }
+    })
+    await expect(button('erase')).toHaveAttribute('aria-pressed', 'true')
+    const r = (await sheet.boundingBox())!
+    await tablet.mouse.click(r.x + r.width / 2 - 240, r.y + r.height / 2 + 10)
+    await expect(button('pen')).toHaveAttribute('aria-pressed', 'true')
+    await main.evaluate(w => w.webContents.send('menu:command', 'show-tablet'))
+    await expect(preview).toHaveAttribute('data-strokes', '29')
+    // WebKit can dispatch both streams for one Pencil. When pointer capture
+    // is cancelled, continue with stylus samples and ignore the resting hand.
+    await sheet.evaluate(canvas => {
+      const r = canvas.getBoundingClientRect()
+      const pointer = (type: string) => canvas.dispatchEvent(new PointerEvent(type, {
+        pointerId: 222, pointerType: 'pen', clientX: r.left + 300, clientY: r.top + 115,
+        button: 0, buttons: 1, pressure: 0.5, bubbles: true
+      }))
+      const touch = (type: string, x: number, touchType = 'stylus') => {
+        const event = new Event(type, { bubbles: true, cancelable: true })
+        const sample = { identifier: touchType === 'stylus' ? 8 : 9, touchType, force: 0.65,
+          clientX: r.left + x, clientY: r.top + 115 }
+        Object.defineProperty(event, 'changedTouches', { value: [sample] })
+        canvas.dispatchEvent(event)
+      }
+      pointer('pointerdown')
+      touch('touchstart', 300)
+      touch('touchstart', 180, 'direct')
+      pointer('pointercancel')
+      touch('touchmove', 320)
+      touch('touchend', 200, 'direct')
+      touch('touchend', 350)
+      const paper = canvas as HTMLCanvasElement
+      const data = paper.getContext('2d')!.getImageData(
+        335 * paper.width / r.width - 2, 115 * paper.height / r.height - 2, 5, 5
+      ).data
+      if (!data.some((v, i) => i % 4 === 0 && v < 150)) throw new Error('Stylus continuation is missing')
+    })
+    await expect(preview).toHaveAttribute('data-strokes', '30')
+    await button('undo').click()
+    await expect(preview).toHaveAttribute('data-strokes', '29')
+    await tablet.reload()
+    await expect(button('pen')).toBeEnabled()
+    await expect(button('smooth')).toHaveAttribute('aria-pressed', 'false')
+    await button('guides').click()
+    await expect(button('paper-grid')).toHaveAttribute('aria-pressed', 'true')
+    await panel.getByRole('button', { name: 'End connection' }).click()
+    await expect(tablet.locator('#status')).toHaveAttribute('data-phase', 'closed')
+    await page.evaluate(() => { window.confirm = () => false })
+    await panel.locator('.ipad-discard').click()
+    await expect(preview).toHaveAttribute('data-strokes', '29')
+    await page.evaluate(() => { window.confirm = () => true })
+    await panel.locator('.ipad-discard').click()
+    await expect(panel.getByRole('button', { name: 'Show QR code' })).toBeVisible()
+  } finally {
+    resume()
+    await tablet.close()
+    // The unsaved sheet would otherwise ask for confirmation at teardown.
+    await page.evaluate(() => { window.confirm = () => true })
+  }
 })

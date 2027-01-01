@@ -1,9 +1,6 @@
 import type { DrawingScene } from '../../../shared/drawing'
 import type { InkStroke, IpadStatus, IpadUpdate } from '../../../shared/ipad'
-import { createChannel } from '../events'
 import { t } from '../i18n'
-
-export const showIpad = createChannel<void>()
 
 /** Keep the sheet alive even when its originating tab or sidebar is hidden. */
 let unsaved = false

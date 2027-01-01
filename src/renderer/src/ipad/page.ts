@@ -8,41 +8,92 @@ import './page.css'
 const chinese = navigator.language.toLowerCase().startsWith('zh')
 const t = (en: string, zh: string) => chinese ? zh : en
 document.documentElement.lang = t('en', 'zh-CN')
-document.title = t('Stemma · Drawing', 'Stemma · 画板')
+document.title = t('Stemma · Tablet Board', 'Stemma · 平板画板')
 
 const colors = [
   ['#202739', t('Ink', '墨黑')],
   ['#275ec7', t('Blue', '蓝色')],
   ['#087b65', t('Green', '绿色')],
-  ['#c13b35', t('Red', '红色')]
+  ['#c13b35', t('Red', '红色')],
+  ['#c2700e', t('Ochre', '赭黄')],
+  ['#7950ba', t('Violet', '紫色')]
 ]
 const widths = [1.5, 3, 5]
-const tool = { color: colors[0][0], width: 3, erase: false }
+const guides = [
+  ['blank', t('Plain', '空白')],
+  ['ruled', t('Lined', '横线')],
+  ['grid', t('Grid', '方格')],
+  ['dots', t('Dots', '点阵')]
+]
+const tool = { color: colors[0][0], width: 3, erase: false, smooth: true, twoFinger: false }
+let guide = 'blank'
+let autoPen = false
 
-function button(action: string, name: string, content: string): string {
+// The notebook options belong to this tab. Storage restrictions must never block drawing.
+const optionsKey = 'stemma.paper'
+try {
+  const saved = JSON.parse(sessionStorage.getItem(optionsKey) || 'null')
+  if (saved) {
+    if (colors.some(([color]) => color === saved.color)) tool.color = saved.color
+    if (widths.includes(saved.width)) tool.width = saved.width
+    if (guides.some(([id]) => id === saved.guide)) guide = saved.guide
+    tool.smooth = saved.smooth !== false
+    autoPen = saved.autoPen === true
+    tool.twoFinger = saved.twoFinger === true
+  }
+} catch { /* Use the defaults. */ }
+
+function button(action: string, name: string, content: string, label = ''): string {
   return `<button data-action="${action}" aria-label="${name}" title="${name}">
-    <svg viewBox="0 0 24 24" aria-hidden="true">${content}</svg></button>`
+    <svg viewBox="0 0 24 24" aria-hidden="true">${content}</svg>${label ? `<span>${label}</span>` : ''}</button>`
 }
 
 const app = document.getElementById('app')!
 app.innerHTML = `
   <header>
-    <h1>Stemma</h1>
-    <div class="toolbar" role="group" aria-label="${t('Drawing tools', '画板工具')}">
-      ${button('pen', t('Pen', '画笔'), '<path d="M4 16 16.4 3.6a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4M4 16l4 4"/>')}
-      ${button('erase', t('Stroke eraser', '整笔擦除'), '<path d="M9 21 3 15a2 2 0 0 1 0-3l9-9a2 2 0 0 1 3 0l6 6a2 2 0 0 1 0 3l-9 9zm-2-13 9 9M12 21h9"/>')}
-      <i></i>
-      ${colors.map(([value, name], i) => button('color-' + i, name,
-        `<circle cx="12" cy="12" r="9" fill="${value}" stroke="none"/>`)).join('')}
-      <i></i>
-      ${widths.map((width, i) => button('width-' + i, t(`Width ${width}`, `线宽 ${width}`),
-        `<path d="M4 12h16" stroke-width="${width}"/>`)).join('')}
-      <i></i>
-      ${button('undo', t('Undo', '撤销'), '<path d="M9 5 3 11l6 6M3 11h11a7 7 0 0 1 7 7"/>')}
-      ${button('redo', t('Redo', '重做'), '<path d="m15 5 6 6-6 6m6-6H10a7 7 0 0 0-7 7"/>')}
-      ${button('fit', t('Fit to screen', '显示整张画板'), '<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><rect x="8" y="9" width="8" height="6" rx="1"/>')}
+    <div class="titlebar">
+      <h1><svg viewBox="0 0 28 23" aria-hidden="true"><path fill="#d7e6ff" d="M1 10 27 1 19 21l-6-6-4 4-1-6z"/><path fill="#7ba1dd" d="M8 13 27 1 11 14l-2 5z"/><path fill="#4565a2" d="m9 19 2-5 2 1z"/></svg>Stemma</h1>
+      <div id="status" role="status"></div>
+      <div id="notice" hidden>
+        <span></span>
+        <button data-action="retry">${t('Retry', '重试')}</button>
+        <button data-action="save">${t('Save PNG', '保存 PNG')}</button>
+      </div>
+      <div class="actions">
+        ${button('undo', t('Undo', '撤销'), '<path d="M9 5 3 11l6 6M3 11h11a7 7 0 0 1 7 7"/>')}
+        ${button('redo', t('Redo', '重做'), '<path d="m15 5 6 6-6 6m6-6H10a7 7 0 0 0-7 7"/>')}
+        <i></i>
+        ${button('fit', t('Fit to screen', '显示整张画板'), '<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><rect x="8" y="9" width="8" height="6" rx="1"/>')}
+        ${button('guides', t('Paper & tools', '纸张与工具'), '<path d="M5 3h10l5 5v13H5z M15 3v5h5M9 12h7m-7 4h5"/>', t('Paper', '纸张'))}
+      </div>
     </div>
-    <div id="status" role="status"></div>
+    <div class="toolbar" role="group" aria-label="${t('Drawing tools', '画板工具')}">
+      <div class="tools">
+        ${button('pen', t('Pen', '画笔'), '<path d="M3 21l3-11 8-3m-11 14 11-3 3-8M3 21l6-6M13 6l3-3 5 5-3 3z"/><circle cx="10" cy="14" r="1.4"/>', t('Pen', '画笔'))}
+        ${button('erase', t('Stroke eraser', '整笔擦除'), '<path fill="#f6cfca" stroke="none" d="m3 15 5-6 8 8-4 4H8z"/><path d="M9 21 3 15a2 2 0 0 1 0-3l9-9a2 2 0 0 1 3 0l6 6a2 2 0 0 1 0 3l-9 9zm-2-13 9 9M12 21h9"/>', t('Eraser', '橡皮'))}
+      </div>
+      <i></i>
+      <div class="swatches">
+        ${colors.map(([value, name], i) => button('color-' + i, name,
+          `<circle cx="12" cy="12" r="9" fill="${value}" stroke="none"/><circle class="ring" cx="12" cy="12" r="11.1" stroke="${value}" stroke-width="1.6"/>`)).join('')}
+      </div>
+      <i></i>
+      <div class="sizes">
+        ${widths.map((width, i) => button('width-' + i, t(`Width ${width}`, `线宽 ${width}`),
+          `<path d="M4 12h16" stroke-width="${width}"/>`)).join('')}
+      </div>
+      <i></i>
+      ${button('smooth', t('Light stabilization', '轻度稳笔'), '<path d="M2 16c4 0 5-9 10-9s5 9 10 9"/><path d="m5 7 4-4m6 0 4 4" opacity=".5"/>', t('Stabilize', '稳笔'))}
+    </div>
+    <section id="options" aria-label="${t('Paper & tools', '纸张与工具')}" hidden>
+      <b>${t('Paper & tools', '纸张与工具')}</b>
+      <div class="papers">
+        ${guides.map(([id, name]) => `<button data-action="paper-${id}"><span class="${id}"></span>${name}</button>`).join('')}
+      </div>
+      <p>${t('Paper guides appear only on this iPad.', '辅助线只在这台 iPad 上显示。')}</p>
+      <button data-action="two-finger">${t('Two-finger tap for eraser', '双指轻点切换橡皮')}<span></span></button>
+      <button data-action="auto">${t('Return to pen after erasing', '擦除后自动切回画笔')}<span></span></button>
+    </section>
   </header>
   <main>
     <canvas id="paper" aria-label="${t('Drawing board', '画板')}"></canvas>
@@ -50,39 +101,89 @@ app.innerHTML = `
       <b>${t('Draw with Apple Pencil', '用 Apple Pencil 书写')}</b>
       ${t('Use two fingers to move or zoom.', '双指移动或缩放画板')}
     </div>
-    <div id="notice" hidden>
-      <span></span>
-      <button data-action="retry">${t('Retry', '重试')}</button>
-      <button data-action="save">${t('Save PNG', '保存 PNG')}</button>
-    </div>
   </main>`
 
 const status = app.querySelector<HTMLElement>('#status')!
 const hint = app.querySelector<HTMLElement>('#hint')!
 const notice = app.querySelector<HTMLElement>('#notice')!
 const noticeText = notice.querySelector('span')!
-const toolbar = app.querySelector<HTMLElement>('.toolbar')!
-const control = (action: string) => app.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!
+const options = app.querySelector<HTMLElement>('#options')!
+const buttons = new Map(Array.from(app.querySelectorAll('button'), b => [b.dataset.action!, b]))
+const control = (action: string) => buttons.get(action)!
 let state: TabletState
 let busy = false
 
-function updateTools() {
-  const disabled = !state.ready
-  for (const button of toolbar.querySelectorAll('button')) button.disabled = disabled
-  control('undo').disabled = disabled || !state.canUndo
-  control('redo').disabled = disabled || !state.canRedo
-  control('pen').setAttribute('aria-pressed', String(!tool.erase))
-  control('erase').setAttribute('aria-pressed', String(tool.erase))
-  colors.forEach(([color], i) => control('color-' + i).setAttribute('aria-pressed', String(tool.color === color)))
-  widths.forEach((width, i) => control('width-' + i).setAttribute('aria-pressed', String(tool.width === width)))
-  hint.hidden = state.phase !== 'online' || busy || state.strokes.length !== 0
+function showOptions(show: boolean) {
+  options.hidden = !show
+  control('guides').setAttribute('aria-expanded', String(show))
+}
+control('guides').setAttribute('aria-controls', 'options')
+showOptions(false)
+
+function selectTools() {
+  const press = (action: string, selected: boolean) => control(action).setAttribute('aria-pressed', String(selected))
+  press('pen', !tool.erase)
+  press('erase', tool.erase)
+  press('smooth', tool.smooth)
+  press('auto', autoPen)
+  press('two-finger', tool.twoFinger)
+  colors.forEach(([color], i) => press('color-' + i, tool.color === color))
+  widths.forEach((width, i) => press('width-' + i, tool.width === width))
+  guides.forEach(([id]) => press('paper-' + id, guide === id))
+}
+
+function toggleEraser() {
+  if (!state.ready || busy) return
+  tool.erase = !tool.erase
+  showOptions(false)
+  selectTools()
+}
+
+selectTools()
+
+// Draw these only in the local view, under the ink. The transform follows zoom and pan.
+function drawGuides(ctx: CanvasRenderingContext2D) {
+  if (guide === 'blank') return
+  const spacing = guide === 'ruled' ? 34 : 30
+  const weight = Math.min(1.5, 1.5 / ctx.getTransform().a)
+  ctx.save()
+  ctx.beginPath()
+  if (guide === 'dots') {
+    const r = Math.max(0.75, weight)
+    for (let y = spacing; y < INK_HEIGHT; y += spacing) {
+      for (let x = spacing; x < INK_WIDTH; x += spacing) {
+        ctx.moveTo(x + r, y)
+        ctx.arc(x, y, r, 0, Math.PI * 2)
+      }
+    }
+    ctx.fillStyle = '#bfcee2'
+    ctx.fill()
+  } else {
+    for (let y = spacing; y < INK_HEIGHT; y += spacing) {
+      ctx.moveTo(0, y)
+      ctx.lineTo(INK_WIDTH, y)
+    }
+    if (guide === 'grid') {
+      for (let x = spacing; x < INK_WIDTH; x += spacing) {
+        ctx.moveTo(x, 0)
+        ctx.lineTo(x, INK_HEIGHT)
+      }
+    }
+    ctx.lineWidth = weight
+    ctx.strokeStyle = '#dbe4ef'
+    ctx.stroke()
+  }
+  ctx.restore()
 }
 
 const paper = mountPaper(app.querySelector('canvas')!, tool, {
   send(action) { connection.send(action) },
   preview(ink) { connection.preview(ink) },
-  busy(value) {
+  toggleEraser,
+  guides: drawGuides,
+  busy(value, erased) {
     busy = value
+    if (erased && autoPen && tool.erase) toggleEraser()
     app.classList.toggle('drawing', busy)
     hint.hidden = busy || state.strokes.length !== 0 || state.phase !== 'online'
   }
@@ -97,15 +198,55 @@ const labels = {
   full: t('Board full', '画板已满')
 }
 
+// Keep the header steady through short bursts of acknowledgements. Report a backlog
+// only if it lasts long enough to be useful, without touching canvas layout or readiness.
+let pendingTimer = 0
+function updateStatus() {
+  const { phase, pending } = state
+  if (status.dataset.phase !== phase) {
+    status.dataset.phase = phase
+    status.textContent = labels[phase]
+  }
+  if (phase !== 'online' || !pending) {
+    clearTimeout(pendingTimer)
+    pendingTimer = 0
+    if (status.textContent !== labels[phase]) status.textContent = labels[phase]
+  } else if (!pendingTimer) {
+    pendingTimer = window.setTimeout(() => {
+      pendingTimer = 0
+      const count = state.pending
+      status.textContent = t(`${count} pending`, `${count} 项待同步`)
+    }, 350)
+  }
+}
+
 const connection = connect(next => {
+  const prev = state
   state = next
   const { phase, pending, ready, volatile } = next
-  paper.update(ready, next.strokes)
-  updateTools()
-  status.dataset.phase = phase
+  if (ready !== prev?.ready || next.strokes !== prev?.strokes) paper.update(ready, next.strokes)
+  if (ready !== prev?.ready) {
+    for (const [action, button] of buttons) {
+      if (action !== 'save' && action !== 'retry') button.disabled = !ready
+    }
+    if (!ready) showOptions(false)
+  }
+  if (ready !== prev?.ready || next.canUndo !== prev?.canUndo) control('undo').disabled = !ready || !next.canUndo
+  if (ready !== prev?.ready || next.canRedo !== prev?.canRedo) control('redo').disabled = !ready || !next.canRedo
+  if (phase !== prev?.phase || next.strokes.length !== prev?.strokes.length) {
+    hint.hidden = busy || next.strokes.length !== 0 || phase !== 'online'
+  }
+  updateStatus()
+  if (phase === 'online' && !volatile) {
+    if (!notice.hidden) {
+      notice.hidden = true
+      notice.parentElement!.classList.remove('recovery')
+    }
+    return
+  }
   const queue = pending ? t(`${pending} pending`, `${pending} 项待同步`) : ''
-  status.textContent = queue && phase === 'online' ? queue : labels[phase]
-  notice.hidden = phase === 'online' && !volatile
+  notice.hidden = false
+  notice.parentElement!.classList.toggle('recovery', ready)
   notice.dataset.overlay = String(!ready && next.strokes.length === 0)
   control('retry').hidden = phase !== 'offline'
   control('save').hidden = next.strokes.length === 0 || (!volatile && !['closed', 'offline', 'full'].includes(phase))
@@ -115,7 +256,7 @@ const connection = connect(next => {
     waiting: t('Confirm on your computer to start drawing.', '请在电脑上允许连接，然后就能开始画了。'),
     online: '',
     offline: ready
-      ? t('Leave this page open. Changes will sync after reconnecting.', '请保持此页打开。重连后会自动补传。')
+      ? t('Keep this page open to sync on reconnect.', '请保持此页打开。重连后会自动补传。')
       : t('Keep Stemma open on the same local network.', '请在电脑上保持 Stemma 打开，确认两台设备能在局域网内互访。'),
     closed: t('To connect again, scan a new QR code.', '如需重新连接，请扫描新的二维码。'),
     full: t('This board is full.', '画板已满。')
@@ -126,7 +267,8 @@ const connection = connect(next => {
   } else if (volatile) {
     advice = t('Storage unavailable. Do not reload until synced.', '临时存储不可用，请在同步前保持此页打开，勿刷新。')
   }
-  noticeText.textContent = [queue, messages[phase], advice].filter(Boolean).join(' · ')
+  const message = volatile && ready ? '' : messages[phase]
+  noticeText.textContent = [queue, message, advice].filter(Boolean).join(' · ')
 }, paper.finish)
 
 /** An emergency copy if the host disappears before acknowledging the last strokes. */
@@ -146,6 +288,22 @@ function saveCopy() {
   canvas.width = canvas.height = 0
 }
 
+app.addEventListener('pointerdown', e => {
+  if (options.hidden || !(e.target instanceof Element)) return
+  if (!e.target.closest('#options, [data-action=guides]')) showOptions(false)
+}, true)
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !options.hidden) {
+    showOptions(false)
+    control('guides').focus()
+    return
+  }
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
+  if (e.key.toLowerCase() === 'e') toggleEraser()
+  if (e.key.toLowerCase() === 'p' && tool.erase) toggleEraser()
+})
+
 app.addEventListener('click', e => {
   const action = (e.target as Element).closest('button')?.dataset.action
   if (!action || busy) return
@@ -154,8 +312,21 @@ app.addEventListener('click', e => {
   if (!state.ready) return
   if (action === 'undo' || action === 'redo') return connection.send({ type: action })
   if (action === 'fit') return paper.resetView()
-  if (action.startsWith('color-')) tool.color = colors[Number(action.slice(6))][0]
-  if (action.startsWith('width-')) tool.width = widths[Number(action.slice(6))]
-  tool.erase = action === 'erase'
-  updateTools()
+  if (action === 'guides') return showOptions(!!options.hidden)
+  if (action === 'smooth') tool.smooth = !tool.smooth
+  else if (action === 'auto') autoPen = !autoPen
+  else if (action === 'two-finger') tool.twoFinger = !tool.twoFinger
+  else if (action.startsWith('paper-')) {
+    guide = action.slice(6)
+    paper.redraw()
+    showOptions(false)
+  } else {
+    if (action.startsWith('color-')) tool.color = colors[Number(action.slice(6))][0]
+    if (action.startsWith('width-')) tool.width = widths[Number(action.slice(6))]
+    tool.erase = action === 'erase'
+  }
+  selectTools()
+  try {
+    sessionStorage.setItem(optionsKey, JSON.stringify({ ...tool, autoPen, guide }))
+  } catch { /* Keep using the selected tools in memory. */ }
 })

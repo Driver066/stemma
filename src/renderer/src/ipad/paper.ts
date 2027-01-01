@@ -1,8 +1,10 @@
 import { INK_HEIGHT, INK_WIDTH } from '../../../shared/ipad'
 import type { InkAction, InkPoint, InkStroke } from '../../../shared/ipad'
-import { drawInk } from './ink'
+import { drawInk, steadyPoint } from './ink'
 
 interface Tool {
+  smooth: boolean
+  twoFinger: boolean
   erase: boolean
   color: string
   width: number
@@ -11,7 +13,9 @@ interface Tool {
 interface Handlers {
   send(action: InkAction): void
   preview(stroke: InkStroke | null): void
-  busy(active: boolean): void
+  busy(active: boolean, erased?: boolean): void
+  toggleEraser(): void
+  guides(ctx: CanvasRenderingContext2D): void
 }
 
 interface Position { x: number; y: number }
@@ -45,7 +49,14 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
   const erased = new Set<string>()
   let enabled = false
   let strokes: readonly InkStroke[] = []
-  let active: { pointer: number; ink: InkStroke | null; last: InkPoint } | null = null
+  let active: {
+    pointer: number | null
+    stylus: number | null
+    unpaired: 'stylus' | 'pointer' | null
+    started: number
+    ink: InkStroke | null
+    last: InkPoint
+  } | null = null
   let painted: InkStroke | undefined
   let previewAt = 0
   let penUntil = 0
@@ -59,6 +70,7 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
   let top = 0
   const touches = new Map<number, Position>()
   let pinch: { span: number; scale: number; anchor: Position } | null = null
+  let tap: { start: number; origins: Map<number, Position> } | null = null
   let frame = 0
 
   function paint() {
@@ -69,6 +81,7 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
     ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * left, dpr * top)
     ctx.fillStyle = '#fff'
     ctx.fillRect(0, 0, INK_WIDTH, INK_HEIGHT)
+    handlers.guides(ctx)
     for (const stroke of strokes) if (!erased.has(stroke.id)) drawInk(ctx, stroke)
     if (active?.ink) drawInk(ctx, active.ink)
   }
@@ -86,8 +99,10 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
     const zoom = scale / fit
     const cx = (rect.width / 2 - left) / scale
     const cy = (rect.height / 2 - top) / scale
-    rect = canvas.getBoundingClientRect()
-    if (!rect.width || !rect.height) return
+    const bounds = canvas.getBoundingClientRect()
+    if (!bounds.width || !bounds.height) return
+    rect = bounds
+    tap = null
     pinch = null
     dpr = Math.min(2, devicePixelRatio)
     canvas.width = Math.round(rect.width * dpr)
@@ -100,8 +115,21 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
   new ResizeObserver(resize).observe(canvas)
 
   function gesture(event: PointerEvent) {
-    if (active || performance.now() < penUntil || Math.max(event.width, event.height) > 48) return
-    touches.set(event.pointerId, { x: event.clientX - rect.left, y: event.clientY - rect.top })
+    if (active || performance.now() < penUntil || Math.max(event.width, event.height) > 48) {
+      tap = null
+      return
+    }
+    const id = event.pointerId
+    const pos = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+    if (tool.twoFinger && event.type === 'pointerdown') {
+      if (!touches.size) tap = { start: performance.now(), origins: new Map() }
+      if (tap && (tap.origins.size >= 2 || performance.now() - tap.start > 140)) tap = null
+      tap?.origins.set(id, pos)
+    }
+    touches.set(id, pos)
+    const origin = tap?.origins.get(id)
+    // Allow just a little jitter before turning a two-finger tap into a pinch.
+    if (!origin || Math.hypot(pos.x - origin.x, pos.y - origin.y) > 7) tap = null
     if (touches.size !== 2) {
       pinch = null
       return
@@ -114,8 +142,20 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
       pinch = { span, scale, anchor: { x: (x - left) / scale, y: (y - top) / scale } }
       return
     }
+    if (tap) return
     const zoom = Math.min(fit * 8, Math.max(fit, pinch.scale * span / pinch.span))
     view(zoom, x - pinch.anchor.x * zoom, y - pinch.anchor.y * zoom)
+  }
+
+  function releaseTouch(e: PointerEvent) {
+    if (!touches.delete(e.pointerId)) return
+    pinch = null
+    const start = tap?.origins.get(e.pointerId)
+    if (!start || e.type !== 'pointerup' ||
+        Math.hypot(e.clientX - rect.left - start.x, e.clientY - rect.top - start.y) > 7) tap = null
+    if (touches.size) return
+    if (tap?.origins.size === 2 && performance.now() - tap.start < 280 && enabled && !active) handlers.toggleEraser()
+    tap = null
   }
 
   function erase([x, y]: InkPoint, [toX, toY]: InkPoint) {
@@ -144,10 +184,11 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
     }
   }
 
-  function point(event: PointerEvent): InkPoint {
-    const x = (event.clientX - rect.left - left) / scale
-    const y = (event.clientY - rect.top - top) / scale
-    return [Math.round(x * 100) / 100, Math.round(y * 100) / 100, Math.round((event.pressure || 0.5) * 1000) / 1000]
+  function point(sample: PointerEvent | Touch): InkPoint {
+    const x = (sample.clientX - rect.left - left) / scale
+    const y = (sample.clientY - rect.top - top) / scale
+    const pressure = ('pressure' in sample ? sample.pressure : sample.force) || active?.last[2] || 0.5
+    return [Math.round(x * 100) / 100, Math.round(y * 100) / 100, Math.max(0, Math.min(1, Math.round(pressure * 1000) / 1000))]
   }
 
   function inside([x, y]: InkPoint): boolean {
@@ -163,22 +204,30 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
 
   function finish() {
     if (!active) return
-    const { ink } = active
+    const { ink, last } = active
     active = null
     penUntil = performance.now() + 180
+    const didErase = erased.size > 0
     if (ink) {
+      // Keep the precise endpoint on short ticks and at corners, without waiting
+      // for a future sample. This also covers cancellation and desktop finish.
+      const tip = ink.points[ink.points.length - 1]
+      if (ink.points.length < 8000 && (tip[0] !== last[0] || tip[1] !== last[1])) {
+        ink.points.push(last)
+        drawInk(ctx, ink, ink.points.length - 1)
+      }
       commit(ink)
     } else {
       const ids = Array.from(erased)
       erased.clear()
       for (let i = 0; i < ids.length; i += 2000) handlers.send({ type: 'erase', ids: ids.slice(i, i + 2000) })
     }
-    handlers.busy(false)
+    handlers.busy(false, didErase)
   }
 
-  function move(e: PointerEvent) {
-    if (!active || active.pointer !== e.pointerId) return
-    const next = point(e)
+  function move(sample: PointerEvent | Touch) {
+    if (!active) return
+    const next = point(sample)
     if (!inside(next)) return finish()
     const prev = active.last
     if (prev[0] === next[0] && prev[1] === next[1]) return
@@ -189,12 +238,13 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
     // Paint just the new segment synchronously. Neither a network round trip nor a redraw
     // of previous strokes is required for ink to appear under the Pencil.
     if (ink.points.length === 8000) {
-      active.ink = { ...ink, id: newId(), points: [prev] }
+      active.ink = { ...ink, id: newId(), points: [ink.points[ink.points.length - 1]] }
       commit(ink)
       if (!active) return
       ink = active.ink
     }
-    ink.points.push(next)
+    const tip = ink.points[ink.points.length - 1]
+    ink.points.push(tool.smooth ? steadyPoint(tip, next, scale) : next)
     drawInk(ctx, ink, ink.points.length - 1)
     if (performance.now() >= previewAt) {
       previewAt = performance.now() + 70
@@ -202,25 +252,54 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
     }
   }
 
-  canvas.addEventListener('pointerdown', e => {
-    if (!enabled || active) return
-    e.preventDefault()
-    if (e.isTrusted) canvas.setPointerCapture(e.pointerId)
-    if (e.pointerType === 'touch') return gesture(e)
-    if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return
-    if (e.button !== 0 && e.button !== 5) return
-    const last = point(e)
+  function begin(sample: PointerEvent | Touch, eraser: boolean) {
+    const isPointer = 'pointerId' in sample
+    const pen = !isPointer || sample.pointerType === 'pen'
+    if (!enabled || (active && !pen)) return
+    // A physical Pencil cannot start a second stroke before it has ended
+    // the first. Recover even when iPadOS dropped the previous up/cancel.
+    finish()
+    const last = point(sample)
     if (!inside(last)) return
     touches.clear()
-    pinch = null
+    pinch = tap = null
     if (frame) paint()
-    const ink = tool.erase || e.button === 5 ? null : { id: newId(), width: tool.width, color: tool.color, points: [last] }
-    active = { pointer: e.pointerId, ink, last }
+    const ink = tool.erase || eraser ? null : { id: newId(), width: tool.width, color: tool.color, points: [last] }
+    active = {
+      pointer: isPointer ? sample.pointerId : null, stylus: isPointer ? null : sample.identifier,
+      unpaired: !pen ? null : isPointer ? 'pointer' : 'stylus', started: performance.now(), ink, last
+    }
     handlers.busy(true)
     if (ink) {
       drawInk(ctx, ink)
       previewAt = performance.now() + 70
     } else erase(last, last)
+  }
+
+  // If Safari supplies both start events, match them only at the same contact.
+  // A new press after a lost pointer capture must never join two separate strokes.
+  function sameContact(sample: PointerEvent | Touch): boolean {
+    if (!active || performance.now() - active.started > 80) return false
+    const [x, y] = point(sample)
+    return Math.hypot(x - active.last[0], y - active.last[1]) * scale < 4
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    if (!enabled) return
+    e.preventDefault()
+    // Capture can fail for very short contacts. The down and the window's
+    // up/cancel still form a valid stroke in that case.
+    try { canvas.setPointerCapture(e.pointerId) } catch { /* pointer already released */ }
+    if (e.pointerType === 'touch') return gesture(e)
+    if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return
+    const eraser = e.pointerType === 'pen' && (e.button === 5 || !!(e.buttons & 32))
+    if (!eraser && e.button !== 0) return
+    if (active?.unpaired === 'stylus' && e.pointerType === 'pen' && sameContact(e)) {
+      active.unpaired = null
+      active.pointer = e.pointerId
+      return
+    }
+    begin(e, eraser)
   })
 
   canvas.addEventListener('pointermove', e => {
@@ -230,16 +309,46 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
     for (const sample of e.getCoalescedEvents?.() ?? []) move(sample)
     move(e)
   })
+
   function release(e: PointerEvent) {
-    if (touches.delete(e.pointerId)) pinch = null
-    if (active?.pointer === e.pointerId) finish()
+    if (e.pointerType === 'touch') return releaseTouch(e)
+    if (active?.pointer !== e.pointerId) return
+    if (e.type === 'pointerup') move(e)
+    else if (active.stylus !== null) {
+      // A touch stream may outlive pointer capture, e.g. with the palm down.
+      active.pointer = null
+      return
+    }
+    finish()
   }
-  canvas.addEventListener('pointerup', e => { move(e); release(e) })
-  canvas.addEventListener('pointercancel', release)
+  window.addEventListener('pointerup', release, true)
+  window.addEventListener('pointercancel', release, true)
   canvas.addEventListener('lostpointercapture', release)
+
+  // iPadOS can also expose a stylus through Touch Events. Associate both
+  // streams with one stroke. Only fall back to touch samples if the pointer
+  // stream is missing or was cancelled. Never treat a finger as a Pencil.
+  function stylus(e: TouchEvent) {
+    for (const touch of e.changedTouches) {
+      if ((touch as Touch & { touchType?: string }).touchType !== 'stylus') continue
+      if (e.cancelable) e.preventDefault()
+      if (e.type === 'touchstart') {
+        if (active?.unpaired === 'pointer' && sameContact(touch)) {
+          active.unpaired = null
+          active.stylus = touch.identifier
+        } else begin(touch, false)
+      } else if (active?.stylus === touch.identifier) {
+        if (active.pointer === null && e.type !== 'touchcancel') move(touch)
+        if (e.type === 'touchend' || e.type === 'touchcancel') finish()
+      }
+    }
+  }
+  for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) {
+    canvas.addEventListener(type, stylus, { passive: false })
+  }
   canvas.addEventListener('contextmenu', e => e.preventDefault())
   function interrupt() {
-    pinch = null
+    pinch = tap = null
     touches.clear()
     finish()
   }
@@ -248,6 +357,7 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
 
   return {
     finish,
+    redraw: paint,
     resetView: () => view(fit, 0, 0),
     update(ready: boolean, next: readonly InkStroke[]) {
       enabled = ready

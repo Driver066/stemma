@@ -1,4 +1,4 @@
-import { applyInk, emptyInk, isInkAction } from '../../../shared/ipad'
+import { applyInk, emptyInk, isInkAction, MAX_INK_BATCH } from '../../../shared/ipad'
 import type { InkAction, InkStroke, IpadPhase, IpadRequest, IpadResponse } from '../../../shared/ipad'
 
 export interface TabletState {
@@ -17,7 +17,7 @@ interface Edit {
 }
 
 /** One key per Safari tab. Reloads can recover the queue even when the last reply was lost. */
-function journal() {
+function journal(onStorageFailure: () => void) {
   const invitation = location.hash.slice(1)
   let key = ''
   let token = invitation
@@ -48,22 +48,73 @@ function journal() {
     if (location.hash) history.replaceState(null, '', '/')
   } catch { durable = false }
 
-  // Store only the new operation. A long outage must not make lifting the pen
-  // rewrite every previous stroke. Once storage is full, never persist a gap.
+  // Keep synchronous storage and serialization off the pointer-up path.
+  // Flush immediately if the user backgrounds or reloads the tab. Stop at
+  // the first storage failure so a reload never sees a gap in the journal.
+  let flushTimer = 0
+  let written = queue[queue.length - 1]?.seq ?? 0
+  const removals: number[] = []
+  function flush() {
+    window.clearTimeout(flushTimer)
+    flushTimer = 0
+    try {
+      for (const seq of removals) sessionStorage.removeItem(key + '.' + seq)
+      removals.length = 0
+      if (!durable) return
+      // Walk back only as far as the unsaved suffix, even during a long outage.
+      let first = queue.length
+      while (first && queue[first - 1].seq > written) first--
+      for (let i = first; i < queue.length; i++) {
+        const edit = queue[i]
+        sessionStorage.setItem(key + '.' + edit.seq, JSON.stringify(edit.action))
+        written = edit.seq
+      }
+    } catch {
+      removals.length = 0
+      durable = false
+      onStorageFailure()
+    }
+  }
+  function scheduleFlush() {
+    if (!flushTimer) flushTimer = window.setTimeout(flush, 0)
+  }
+  window.addEventListener('pagehide', flush)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush() })
   function append(edit: Edit) {
     queue.push(edit)
-    if (!durable) return
-    try { sessionStorage.setItem(key + '.' + edit.seq, JSON.stringify(edit.action)) }
-    catch { durable = false }
+    if (durable) scheduleFlush()
   }
   function acknowledge(ack: number) {
     while (queue.length && queue[0].seq <= ack) {
       const edit = queue.shift()!
-      try { sessionStorage.removeItem(key + '.' + edit.seq) }
-      catch { durable = false }
+      if (edit.seq <= written) removals.push(edit.seq)
     }
+    if (removals.length) scheduleFlush()
   }
   return { key, token, queue, append, acknowledge, volatile: () => !durable && queue.length > 0 }
+}
+
+/** A single slow round trip may cover several fast pen strokes. Limit by
+ * sample count as well as edit count, and send large erasures on their own. */
+function nextBatch(queue: Edit[]): InkAction[] {
+  let points = 0
+  const actions: InkAction[] = []
+  for (const edit of queue) {
+    if (actions.length === MAX_INK_BATCH || edit.seq !== queue[0].seq + actions.length) break
+    const action = edit.action
+    if (action.type === 'erase') break
+    if (action.type === 'draw') points += action.stroke.points.length
+    if (points > 8000) break
+    actions.push(action)
+  }
+  return actions
+}
+
+/** Preview only. Send the complete, full-resolution stroke on lift. */
+function liveInk(stroke: InkStroke | null | undefined) {
+  if (!stroke || stroke.points.length <= 512) return stroke
+  const stride = (stroke.points.length - 1) / 511
+  return { ...stroke, points: Array.from({ length: 512 }, (_, i) => stroke.points[Math.round(i * stride)]) }
 }
 
 /**
@@ -72,7 +123,7 @@ function journal() {
  * behind the latest request; they never block local drawing or enter the journal.
  */
 export function connect(render: (state: TabletState) => void, finishStroke: () => void) {
-  const { key, token, queue, append, acknowledge, volatile } = journal()
+  const { key, token, queue, append, acknowledge, volatile } = journal(display)
   let board = emptyInk()
   let seq = 0
   let ready = false
@@ -164,10 +215,12 @@ export function connect(render: (state: TabletState) => void, finishStroke: () =
     } else if (edit) {
       request.seq = edit.seq
       request.action = edit.action
+      const actions = nextBatch(queue)
+      if (actions.length > 1) request.more = actions.slice(1)
     } else if (finishing) {
       request.finish = true
     } else {
-      request.preview = preview
+      request.preview = liveInk(preview)
       preview = undefined
     }
     try {
@@ -231,7 +284,7 @@ export function connect(render: (state: TabletState) => void, finishStroke: () =
       board = applyInk(board, action)
       append({ seq: ++seq, action })
       display()
-      if (phase === 'online') retry()
+      if (phase === 'online' && !busy) retry()
     },
     preview(stroke: InkStroke | null): void {
       if (phase !== 'online') return

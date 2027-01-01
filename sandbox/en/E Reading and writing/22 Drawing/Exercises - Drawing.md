@@ -63,6 +63,6 @@ The drawing draft is shared with your workspace and stays after a restart. Sketc
 Try this if you have an iPad and Apple Pencil on hand. Use a trusted local network because the connection is unencrypted. No internet access is needed.
 
 > [!exercise] Sketch a falling ball on iPad %%re /!\[{2}[^\]\n]+\.excalidraw\]{2}/%% %%optional%%
-> Put the cursor on the empty line below. In the scratchpad's drawing board, click Connect iPad, then Show QR code. Scan with the iPad camera, open the page in Safari and click Allow connection on the computer.
+> Put the cursor on the empty line below. Choose View > Tablet Board and click Show QR code. Scan with the iPad camera, open the page in Safari and click Allow connection on the computer.
 >
-> Draw a ball and a downward arrow for gravity. Erase the arrow, then undo. When the arrow reappears on the computer, click End connection and then Insert into note. Hover over the picture and click Edit to select a stroke.
+> Under Paper, choose Grid. Draw a ball and a downward arrow for gravity. Try switching Stabilize off for the next stroke. On the computer, zoom in on the arrow, then double-click the paper to see the whole drawing. Switch to the drawing draft and back. The ball stays on Tablet Board. Erase the arrow on iPad, then undo. When the arrow reappears on the computer, click End connection and then Insert into note. Hover over the picture and click Edit to select a stroke.
