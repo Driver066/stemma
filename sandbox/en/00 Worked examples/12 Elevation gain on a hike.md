@@ -27,7 +27,7 @@ Press F5. In the output panel, enter `100 120 150` and press Enter. The answer i
 
 ### 2. Save the three rows as samples
 
-Open Samples, click Add sample and enter the name, standard input and expected standard output. Use numbers and spaces only in the data fields. Add the other two cases, click Save samples and choose Run all.
+Open Samples for `walk.py`. In the first row already there, enter the name Uphill, standard input `100 120 150` and expected output `50`. Click Add sample for the loop and again for the descent. Check that there are exactly three routes, click Save samples and choose Run all.
 
 Open the failures to compare results. The loop gives `0` and the descent gives `-70`. Adding all changes lets descents cancel climbs. Elevation gain counts only the uphill stretches.
 
