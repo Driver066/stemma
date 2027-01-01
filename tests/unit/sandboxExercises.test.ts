@@ -462,6 +462,13 @@ describe.each(LANGUAGES)('the exercises in %s', (language) => {
     expect(check(index + 1, {}, '[[#^my-id]]')).toBe(true)
   })
 
+  it('keeps the preset exercise complete after restoring the original fonts', async () => {
+    const { check, indexOf } = await practice('01')
+    const index = indexOf('Compare two font presets', '比较两套字体')
+    expect(check(index, { events: ['settings:wenkai-stroke'] })).toBe(false)
+    expect(check(index, { events: ['settings:font-preset'] })).toBe(true)
+  })
+
   it('checks the WenKai exercise when the slider moves, even if the font is later restored', async () => {
     const { exercises, check } = await practice('01')
     const index = exercises.findIndex((e) => e.checks.some((c) => c.kind === 'event' && c.name === 'settings:wenkai-stroke'))

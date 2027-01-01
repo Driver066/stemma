@@ -5,7 +5,7 @@ import { latexLanguage, latexStyles } from '../editor/latexSyntax'
 import { COLOR_THEME_INFO, LATEX_COLORS, STYLE_COLORS, latexColorsFor, colorThemeInfo, hexColor, shownStyleColor, themesByLook } from '../../../shared/colorThemes'
 import type { ColorTheme, ColorThemeInfo, Look, LatexColor } from '../../../shared/colorThemes'
 import type { Label } from '../../../shared/formatting'
-import { CJK_FONTS, CODE_FONTS, HEADING_FONTS, LATIN_FONTS } from '../../../shared/fonts'
+import { CJK_FONTS, CODE_FONTS, FONT_PRESETS, HEADING_FONTS, LATIN_FONTS, fontPresetId } from '../../../shared/fonts'
 import type { FontChoice, FontSettings } from '../../../shared/fonts'
 import { WENKAI_BOLD_STROKE } from '../../../shared/settings'
 import { sampleIcon } from '../illustrations/theme'
@@ -265,15 +265,31 @@ const FONT_ROWS: { key: keyof FontSettings; list: readonly FontChoice[] }[] = [
 export function FontSettingsGroup() {
   const settings = useSettings()
   const { fonts, wenkaiBoldStroke } = settings
+  const presetId = fontPresetId(fonts)
   const strokeLabel = `${wenkaiBoldStroke.toFixed(3)} em`
   return (
     <Group title={t('settings.group.fonts')} hint={t('settings.group.fonts.hint')}>
+      <Setting label={t('settings.font.preset')} hint={t('settings.font.preset.hint')}>
+        <select
+          aria-label={t('settings.font.preset')}
+          value={presetId}
+          onChange={(event) => {
+            const preset = FONT_PRESETS.find(({ id }) => id === event.target.value)
+            if (!preset) return
+            if (preset.id !== 'theme') recordEvent('settings:font-preset')
+            void updateSettings({ fonts: preset.fonts })
+          }}
+        >
+          {presetId === 'custom' && <option value="custom" disabled>{t('settings.font.custom')}</option>}
+          {FONT_PRESETS.map(({ id, label }) => <option key={id} value={id}>{text(label)}</option>)}
+        </select>
+      </Setting>
       {FONT_ROWS.map(({ key, list }) => (
         <Setting key={key} label={t(`settings.font.${key}`)} hint={t(`settings.font.${key}.hint`)}>
           <select
             aria-label={t(`settings.font.${key}`)}
-            value={settings.fonts[key]}
-            onChange={(event) => void updateSettings({ fonts: { ...settings.fonts, [key]: event.target.value } })}
+            value={fonts[key]}
+            onChange={(event) => void updateSettings({ fonts: { ...fonts, [key]: event.target.value } })}
           >
             {list.map((font) => (
               <option key={font.id} value={font.id}>

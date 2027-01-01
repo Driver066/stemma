@@ -192,6 +192,11 @@ These settings carry over to your own folders. Note your choices so you can rest
 
 ## Optional · Fonts, themes and illustrations
 
+> [!exercise] Compare two font presets %%event settings:font-preset%% %%optional%%
+> In Settings > Appearance > Fonts, note your four choices. Under Font preset, choose Flight, then Folio. Compare 角动量 in the heading and the text below it. Which preset uses Source Han Serif in the text?
+>
+> Change only Latin text to Atkinson Hyperlegible Next. Does the preset now read Custom? Settings persist outside the sandbox, so restore your fonts afterwards. The exercise stays complete.
+
 > [!exercise] Try WenKai bold %%event settings:wenkai-stroke%% %%optional%%
 > Narrow the window with the file sidebar open. Use the category menu beside the search box to find Appearance, then widen the window again.
 > In Settings > Appearance > Fonts, choose LXGW WenKai for Chinese text. Drag the LXGW WenKai bold stroke slider while watching 角动量 and L in the sample. Try 0 for the original bold. Settings persist outside the sandbox, so you can click Reset to return to 0.025 em and switch back to your previous font.

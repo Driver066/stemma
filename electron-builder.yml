@@ -16,8 +16,15 @@ asarUnpack:
 # node-pty comes with prebuilt binaries for Electron's Node API.
 npmRebuild: false
 afterPack: scripts/after-pack.cjs
-# The sandbox's samples, copied into a temporary folder when it opens.
 extraResources:
+  # The renderer bundles fonts from these development dependencies.
+  - from: node_modules/@fontsource-variable
+    to: font-licenses/variable
+    filter: ['*/LICENSE']
+  - from: node_modules/@fontsource
+    to: font-licenses/static
+    filter: ['*/LICENSE']
+  # The sandbox's samples, copied into a temporary folder when it opens.
   - from: sandbox
     to: sandbox
   # Login shells read these directly, outside app.asar.

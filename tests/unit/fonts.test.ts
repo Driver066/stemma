@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_FONTS, DEFAULT_MONO_STACK, DEFAULT_PROSE_STACK, fontStacks, normalizeFonts } from '../../src/shared/fonts'
+import { DEFAULT_FONTS, DEFAULT_MONO_STACK, DEFAULT_PROSE_STACK, FONT_PRESETS, fontPresetId, fontStacks, normalizeFonts } from '../../src/shared/fonts'
 import { normalizeSettings } from '../../src/shared/settings'
 
 describe('font settings', () => {
@@ -11,6 +11,18 @@ describe('font settings', () => {
       code: 'theme'
     })
     expect(normalizeSettings({}).fonts).toEqual(DEFAULT_FONTS)
+  })
+
+  it('recognizes a preset from the four saved choices alone', () => {
+    expect(fontPresetId(DEFAULT_FONTS)).toBe('theme')
+    for (const { id, fonts } of FONT_PRESETS) {
+      const saved = normalizeSettings({ fonts }).fonts
+      expect(saved).toEqual(fonts)
+      expect(fontPresetId(saved)).toBe(id)
+      for (const [key, value] of Object.entries({ latin: 'ibm-plex-sans', cjk: 'system', heading: 'smiley', code: 'fira-code' })) {
+        expect(fontPresetId({ ...saved, [key]: value })).toBe('custom')
+      }
+    }
   })
 
   it('leave the fonts to the theme by default', () => {
