@@ -2,6 +2,7 @@ import { StreamLanguage } from '@codemirror/language'
 import type { StringStream } from '@codemirror/language'
 import { Tag } from '@lezer/highlight'
 import { LATEX_COLORS } from '../../../shared/colorThemes'
+import { literalEnvironment } from '../../../shared/texStructure'
 
 // Give LaTeX its own tags so a color change never recolors other languages.
 const tokens = [...LATEX_COLORS, 'latex-title', 'latex-bracket'] as const
@@ -12,7 +13,6 @@ const headings = /^(part|chapter|(?:sub){0,2}section|(?:sub)?paragraph|title|fra
 const references = /^(label|(?:eq|auto|page|name|v|c|C|V|sub)?ref|(?:auto|paren|text|no|foot|smart|super)?cite[a-z]*|bibitem)$/i
 const words = /^(text[a-zA-Z]*|mbox|hbox|tag|operatorname|intertext|shortintertext|emph|caption)$/
 const mathEnvironments = /^(math|displaymath|equation|eqnarray|align|alignat|xalignat|xxalignat|flalign|gather|multline|aligned|alignedat|gathered|multlined|split|cases|dcases|[pbBvV]?matrix|smallmatrix|array)\*?$/
-const literalEnvironments = /^(verbatim|Verbatim|lstlisting|minted|comment)\*?$/
 
 type Mode = 'text' | 'math' | 'title' | 'reference'
 type Argument = Mode | 'begin' | 'end'
@@ -39,7 +39,7 @@ function closeMath(state: State, delimiter: string): void {
 
 function environment(state: State): void {
   const name = state.name ?? ''
-  if (state.environment === 'begin' && literalEnvironments.test(name)) {
+  if (state.environment === 'begin' && literalEnvironment.test(name)) {
     state.literalEnd = '\\end{' + name + '}'
   } else if (mathEnvironments.test(name)) {
     if (state.environment === 'begin') state.frames.push({ close: name, mode: 'math' })

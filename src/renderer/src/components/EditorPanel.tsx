@@ -57,6 +57,7 @@ import { fileCodeIntelligence } from '../editor/codeIntelligence'
 import type { CodeBlock } from '../editor/codeRun'
 import { findBar } from '../editor/findBar'
 import { codeLandmarks } from '../editor/codeLandmarks'
+import { latexFolding } from '../editor/latexLandmarks'
 import { inlineTitle, setInlineTitle } from '../editor/inlineTitle'
 import { headingPath } from '../editor/headingPath'
 import { readingMode } from '../editor/reading'
@@ -171,15 +172,19 @@ function kindExtensions(
   const inPreview = surface !== 'tab'
   const inCell = surface === 'notebook'
   const prose = isProse(kind, path)
-  const format = kind === 'text' ? textFormat(path) : null
+  const latex = kind === 'latex'
+  const bib = latex && fileExtension(path) === 'bib'
+  const format = latex ? (bib ? 'BibTeX' : 'LaTeX') : kind === 'text' ? textFormat(path) : null
   const settings = getSettings()
   const style = editingStyle(mode)
   // A scratchpad draft stays editable even when notes open for reading.
   const reading = kind === 'markdown' && surface !== 'preview' && isReadingMode(mode)
   const readingSource = reading && style !== 'live'
   const numbered = [lineNumbers(), highlightActiveLineGutter()]
-  const codeArt = !inPreview && !settings.focusMode &&
-    (kind === 'python' || kind === 'cpp' || kind === 'java' || kind === 'text')
+  const codeArt = !inPreview && !settings.focusMode && kind !== 'markdown'
+  // LaTeX has source structure and long paragraphs. Folding and soft
+  // wrapping are independent so a PDF split still fits the text.
+  const source = !prose || latex
   return [
     // Cells install this synchronously, even while their language is loading.
     reading && !inCell ? readingMode : [],
@@ -192,9 +197,11 @@ function kindExtensions(
     // The line-number preference belongs to Markdown alone. A wrapped line
     // of ordinary text still has one number in tabs and editable previews.
     kind !== 'markdown' || (settings.noteLineNumbers && !inPreview) ? numbered : [],
-    prose ? EditorView.lineWrapping : [foldGutter(), keymap.of(foldKeymap)],
-    codeArt ? EditorView.editorAttributes.of({ 'data-code-art': prose ? 'margin' : 'full' }) : [],
-    codeArt ? (prose ? highlightActiveLine() : codeLandmarks(format))
+    prose ? EditorView.lineWrapping : [],
+    source && !(latex && inPreview) ? [foldGutter(), keymap.of(foldKeymap)] : [],
+    latex && !inPreview ? latexFolding(bib) : [],
+    codeArt ? EditorView.editorAttributes.of({ 'data-code-art': source ? 'full' : 'margin' }) : [],
+    codeArt ? (source ? codeLandmarks(format) : highlightActiveLine())
       : kind === 'text' ? [highlightActiveLine(), textLineTheme] : [],
     format === 'JSON' || format === 'JSONC'
       ? [Prec.high(indentUnit.of('  ')), jsonEditing(format === 'JSONC', inPreview, settings.focusMode)] : [],
@@ -202,7 +209,8 @@ function kindExtensions(
     // Notes show their name as a title above the text, as Obsidian does.
     kind === 'markdown' && settings.inlineTitle && !inPreview ? title : [],
     // The headings the top line is under, once the file is scrolled.
-    (kind === 'markdown' || kind === 'latex') && settings.headingPath && !inPreview ? headingPath : [],
+    // In a regular LaTeX tab the path shares the code header.
+    (kind === 'markdown' || (latex && !codeArt)) && settings.headingPath && !inPreview ? headingPath : [],
     // The rest of the text dimmed around the part being written.
     settings.focusMode && !inPreview && !reading ? focusMode({ kind, unit: settings.focusUnit, typewriter: settings.typewriterScroll }) : [],
     // Both keymaps use high precedence. Let table Enter complete a quoted
@@ -229,7 +237,7 @@ function kindExtensions(
     kind === 'markdown' && !inPreview ? exercises(style === 'live' || style === 'live-marks' ? 'live' : 'source') : [],
     // English spelling and grammar, apart from previews; it follows its settings by itself.
     surface === 'preview' || reading ? [] : kind === 'markdown' ? spellCheck('note') : kind === 'python' || kind === 'cpp' || kind === 'java' ? spellCheck(kind) : [],
-    kind === 'markdown' ? markdownTheme(style, reading, !inCell) : editorTheme(prose)
+    kind === 'markdown' ? markdownTheme(style, reading, !inCell) : editorTheme(prose, latex && !inPreview)
   ]
 }
 

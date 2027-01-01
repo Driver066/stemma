@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { OcrMode } from '../../../shared/formulaOcr'
+import { isTexFile } from '../../../shared/latex'
 import { isTextNote } from '../../../shared/drawing'
 
 /**
@@ -45,7 +46,7 @@ let lastTarget: string | null = null
 
 /** Follows the tab in front, for where recognized math goes. */
 export function followMathTarget(path: string | null): void {
-  if (path !== null && (isTextNote(path) || /\.tex$/i.test(path))) lastTarget = path
+  if (path !== null && (isTextNote(path) || isTexFile(path))) lastTarget = path
 }
 
 /** Where math goes when the tab in front cannot take it, as a PDF's: the last note that was in front. */

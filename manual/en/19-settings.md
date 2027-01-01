@@ -54,7 +54,7 @@ Under **Appearance > Illustrations**, each picture has a **Show** switch and an 
 - **Illustration below files and outline** uses the space left below the list. A long list gets the whole panel.
 - **Note endpiece** sits below the last line of a note or Markdown draft. Scroll to the end to see it.
 
-Under Appearance > Theme, **Code navigation** shows nearby line numbers on the right in wide editors. Hover over a number to see its label or click to jump there. Python, C, C++, Java and JS/TS show functions and comments. JSON and JSONC mark multiline objects and arrays, YAML marks nested groups, and TOML and INI mark section headers. HTML and XML show multiline elements and CSS shows rules. Toggle navigation at the top right. It hides automatically in a narrow split.
+Under Appearance > Theme, **Code navigation** shows nearby line numbers on the right in wide editors. Hover over a number to see its label or click to jump there. Python, C, C++, Java and JS/TS show functions and comments. JSON and JSONC mark multiline objects and arrays, YAML marks nested groups, and TOML and INI mark section headers. HTML and XML show multiline elements and CSS shows rules. [LaTeX](14-latex.md#navigate-and-fold-source) shows sections and environments, and `.bib` files show bibliography entries. Toggle navigation at the top right. It hides automatically in a narrow split.
 
 **Code editor accents** under Appearance > Theme decorations controls the gutter background, rulers and margin symbols. Navigation and JSON paths still work with accents off. Plain text keeps wrapping, and tables and web previews retain their own layouts.
 

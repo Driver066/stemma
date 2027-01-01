@@ -33,7 +33,7 @@ const BAR_HEIGHT = 26
 /** The padding at the left of a heading in the strip, as the styles give it. */
 const CRUMB_PADDING = 5
 
-class HeadingPathView {
+export class HeadingPathView {
   private readonly bar: HTMLElement
   private headings: OutlineHeading[] | null = null
   /** The lines of the headings shown, to draw the strip again only when they change. */
@@ -41,7 +41,7 @@ class HeadingPathView {
   private frame = 0
   private readonly onScroll = (): void => this.schedule()
 
-  constructor(private readonly view: EditorView) {
+  constructor(private readonly view: EditorView, private readonly container?: HTMLElement) {
     this.bar = document.createElement('nav')
     this.bar.className = 'cm-heading-path'
     translate(this.bar, { 'aria-label': 'headingPath.label' })
@@ -52,7 +52,8 @@ class HeadingPathView {
       event.preventDefault()
       if (crumb) this.go(Number(crumb.dataset.line))
     })
-    view.dom.appendChild(this.bar)
+    const host = container ?? view.dom
+    host.appendChild(this.bar)
     view.scrollDOM.addEventListener('scroll', this.onScroll, { passive: true })
     this.schedule()
   }
@@ -75,7 +76,7 @@ class HeadingPathView {
     this.headings ??= outlineOf(view.state.facet(notePath)(), view.state.doc.toString())
     const scroller = view.scrollDOM.getBoundingClientRect()
     // The line at the top, under where the strip is, whether or not it shows.
-    const top = scroller.top + BAR_HEIGHT - view.documentTop
+    const top = scroller.top + (this.container ? 0 : BAR_HEIGHT) - view.documentTop
     const block = top <= 0 ? null : view.lineBlockAtHeight(top)
     const line = block ? view.state.doc.lineAt(block.from).number : 0
     const path = line === 0 ? [] : headingPathAt(this.headings, line)
@@ -83,12 +84,14 @@ class HeadingPathView {
     const last = path[path.length - 1]
     const visible = last !== undefined && last.line < line
     const key = visible ? path.map((heading) => `${heading.line}:${heading.markup}`).join('\n') : ''
-    // The strip starts where the text does, wherever the note's width puts
-    // it: the text of a plain line, not of a nested callout's.
-    const firstLine = plainLine(view) ?? view.contentDOM
-    const textLeft = firstLine.getBoundingClientRect().left + (parseFloat(getComputedStyle(firstLine).paddingLeft) || 0)
-    // Less the crumb's own padding, so that its words line up with the text.
-    this.bar.style.paddingLeft = `${Math.max(4, textLeft - view.dom.getBoundingClientRect().left - CRUMB_PADDING)}px`
+    if (!this.container) {
+      // The strip starts where the text does, wherever the note's width puts
+      // it: the text of a plain line, not of a nested callout's.
+      const firstLine = plainLine(view) ?? view.contentDOM
+      const textLeft = firstLine.getBoundingClientRect().left + (parseFloat(getComputedStyle(firstLine).paddingLeft) || 0)
+      // Less the crumb's own padding, so that its words line up with the text.
+      this.bar.style.paddingLeft = `${Math.max(4, textLeft - view.dom.getBoundingClientRect().left - CRUMB_PADDING)}px`
+    }
     if (key === this.shown) return
     this.shown = key
     this.bar.hidden = !visible

@@ -56,7 +56,7 @@ function isNote(path: string): boolean {
 }
 
 function isTex(path: string): boolean {
-  return /\.(tex|ltx|sty|cls)$/i.test(path)
+  return /\.(tex|ltx|latex|sty|cls)$/i.test(path)
 }
 
 /** The value as it is shown: digits grouped as the source prints them, the uncertainty, the unit. */

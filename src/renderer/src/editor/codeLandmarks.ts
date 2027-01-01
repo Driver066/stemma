@@ -5,7 +5,9 @@ import { baseName } from '../../../shared/paths'
 import { onLocaleChange, t } from '../i18n'
 import { getSettings, subscribeSettings, updateSettings } from '../settings'
 import { DEFINITIONS } from './focus'
+import { HeadingPathView } from './headingPath'
 import { jsonPath } from './jsonEditing'
+import { latexIndex } from './latexLandmarks'
 import { notePath } from './notePath'
 import { textStopsIn, type Stop } from './textLandmarks'
 
@@ -43,6 +45,7 @@ class LandmarkView {
   private byLine = new Map<number, Stop>()
   private range = { from: 0, to: 0 }
   private readonly path?: ReturnType<typeof jsonPath>
+  private readonly headings?: HeadingPathView
   private readonly bar: HTMLDivElement
   private readonly file = document.createElement('span')
   private readonly scope = document.createElement('span')
@@ -61,6 +64,7 @@ class LandmarkView {
       this.file.className = 'code-filename'
       this.scope.className = 'code-scope'
       this.bar.append(this.file, this.scope)
+      if (format === 'LaTeX' && getSettings().headingPath) this.headings = new HeadingPathView(view, this.bar)
       view.dom.prepend(this.bar)
     }
     this.bar.classList.add('code-context')
@@ -83,6 +87,7 @@ class LandmarkView {
 
   update(update: ViewUpdate): void {
     this.path?.update(update)
+    this.headings?.update(update)
     const { state, startState } = update
     const { from, to } = update.view.viewport
     const read = update.docChanged || syntaxTree(startState) !== syntaxTree(state) || from < this.range.from || to > this.range.to
@@ -97,9 +102,13 @@ class LandmarkView {
       from: Math.max(0, viewport.from - scanWindow),
       to: Math.min(state.doc.length, viewport.to + scanWindow)
     }
-    this.stops = this.format
-      ? textStopsIn(state, this.range.from, this.range.to, this.format)
-      : stopsIn(state, this.range.from, this.range.to)
+    if (this.format === 'LaTeX' || this.format === 'BibTeX') {
+      this.stops = latexIndex(state, this.format === 'BibTeX').stops
+    } else {
+      this.stops = this.format
+        ? textStopsIn(state, this.range.from, this.range.to, this.format)
+        : stopsIn(state, this.range.from, this.range.to)
+    }
     this.byLine = new Map(this.stops.map((stop) => [stop.line, stop]))
   }
 
@@ -132,7 +141,10 @@ class LandmarkView {
     }
     this.visibility()
 
-    const key = JSON.stringify([at, shown.map(({ line, text }) => [line, text])])
+    // After a LaTeX environment ends, the enclosing section is active again.
+    const active = this.format === 'LaTeX' && current && !this.stops[at]?.comment
+      ? this.stops.lastIndexOf(current, at) : at
+    const key = JSON.stringify([active - start, shown.map(({ line, text }) => [line, text])])
     if (key !== this.displayed) {
       this.displayed = key
       this.trail.replaceChildren()
@@ -145,7 +157,7 @@ class LandmarkView {
         b.textContent = String(stop.line).padStart(2, '0')
         b.title = t('code.landmark', { line: String(stop.line), name: stop.text })
         b.setAttribute('aria-label', b.title)
-        if (i + start === at) b.setAttribute('aria-current', 'location')
+        if (i + start === active) b.setAttribute('aria-current', 'location')
         b.onclick = () => {
           const anchor = this.view.state.doc.line(stop.line).from
           this.view.dispatch({
@@ -178,6 +190,7 @@ class LandmarkView {
     this.unsubscribe()
     this.untranslate()
     this.trail.remove()
+    this.headings?.destroy()
     if (this.path) this.path.destroy()
     else this.bar.remove()
   }
