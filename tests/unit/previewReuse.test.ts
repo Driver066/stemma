@@ -1,4 +1,5 @@
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { EditorSelection, EditorState, StateEffect } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
@@ -26,7 +27,11 @@ const { noteChecker } = await import('../../src/renderer/src/editor/stepCheck')
 const language = markdown({ base: markdownLanguage, extensions: [mathSyntax, obsidianSyntax] })
 
 function editor(doc: string, preview: Extension = [], selection?: EditorSelection): EditorState {
-  return EditorState.create({ doc, selection, extensions: [language, EditorState.allowMultipleSelections.of(true), readingField, preview] })
+  const state = EditorState.create({ doc, selection, extensions: [language, EditorState.allowMultipleSelections.of(true), readingField, preview] })
+  // The initial parse can yield on busy workers. Publish the full tree as an EditorView would.
+  const tree = ensureSyntaxTree(state, state.doc.length, 5000)
+  if (!tree) throw new Error('Preview fixture did not finish parsing')
+  return tree === syntaxTree(state) ? state : state.update({}).state
 }
 
 function decorations(state: EditorState): DecorationSet {
