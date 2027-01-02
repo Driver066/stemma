@@ -148,22 +148,28 @@ button {
      them is divided by it: zoomed out, the bar stays as tall as the traffic
      lights need, and its first button stays clear of them. */
   --frame-zoom: 1;
+  --controls: 10px;
+  --search-width: 420px;
+  /* Three 28px buttons with 2px gaps, and 8px clear of the search field. */
+  --tools: calc(var(--controls) + 88px + 8px + var(--badge-width, 0px));
   flex: none;
-  display: flex;
+  display: grid;
+  /* Center search over Quick Open. Only at extreme zoom may the tools take extra space. */
+  grid-template-columns: minmax(0, 1fr) clamp(28px, 100% - 2 * var(--tools), var(--search-width)) 1fr;
   align-items: center;
   gap: 8px;
   height: max(var(--title-bar-height), calc(var(--title-bar-height) / var(--frame-zoom)));
-  padding: 0 10px;
   background: var(--chrome);
   -webkit-app-region: drag;
 }
 
-/* Leave room for the macOS traffic lights. */
-.title-bar[data-platform='darwin'] {
+/* Keep the traffic light inset inside the left column so it cannot shift search. */
+.title-bar[data-platform='darwin']:not([data-full-screen]) .title-bar-start {
   padding-left: calc(82px / var(--frame-zoom));
 }
 
 .title-bar-start {
+  padding-left: 10px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -174,49 +180,28 @@ button {
 }
 
 .title-bar-center {
-  flex: 1;
+  container: title-search / inline-size;
   min-width: 0;
   display: flex;
   justify-content: center;
 }
 
-/* Windows and Linux. The search field shares Quick Open's window center.
-   Shrink it to fit all menu headings before using the overflow menu. The
-   76px beside the headings covers the inset, toggle, gap and drag strip. */
+/* Windows and Linux. Shrink search to fit the menu headings before using
+   overflow. The 76px beside them covers the inset, toggle, gap and drag strip. */
 .title-bar:not([data-platform='darwin']) {
   --overlay: calc(100vw - env(titlebar-area-width, calc(100vw - 142px / var(--frame-zoom))));
   --controls: calc(var(--overlay) + 8px / var(--frame-zoom));
   --search-width: clamp(min(24vw, 240px), 100% - 2 * (var(--menu-width) + 76px), 420px);
-  /* Three 28px buttons with 2px gaps, and 8px clear of the search field. */
-  --tools: calc(var(--controls) + 88px + 8px + var(--badge-width, 0px));
-  display: grid;
-  padding: 0;
-  /* Only at extreme zoom may the tools take extra space to stay usable. */
-  grid-template-columns: minmax(0, 1fr) clamp(28px, 100% - 2 * var(--tools), var(--search-width)) 1fr;
 }
 
 .title-bar-start:has(.title-menu) {
   /* Together with the grid gap this leaves 30px to drag the window. */
-  padding: 0 22px 0 10px;
-}
-
-.title-bar:not([data-platform='darwin']) .title-bar-center {
-  container: title-search / inline-size;
-}
-
-.title-bar:not([data-platform='darwin']) .title-bar-end {
-  justify-content: flex-end;
-  padding-right: var(--controls);
+  padding-right: 22px;
 }
 
 .title-bar:has(.title-bar-end .sandbox-badge) {
   /* Reserve the longer of the two labels plus the gap before the tools. */
   --badge-width: 132px;
-}
-
-.title-bar-end .sandbox-badge {
-  margin: 0 6px 0 0;
-  height: 26px;
 }
 
 .sandbox-badge > svg {
@@ -265,10 +250,6 @@ button {
 /* In full screen the window's controls are gone. */
 .title-bar[data-full-screen] {
   --controls: 10px;
-}
-
-.title-bar[data-platform='darwin'][data-full-screen] {
-  padding-left: 10px;
 }
 
 .title-menu {
@@ -402,14 +383,13 @@ button {
   white-space: nowrap;
 }
 
-/* On macOS the sandbox badge stays beside the search field. */
 .sandbox-badge {
   -webkit-app-region: no-drag;
   flex: none;
   display: flex;
   align-items: center;
-  margin-left: 8px;
-  height: 24px;
+  margin-right: 6px;
+  height: 26px;
   border: 1px solid color-mix(in srgb, var(--icon-orange) 55%, transparent);
   border-radius: 7px;
   background: color-mix(in srgb, var(--icon-orange) 12%, transparent);
@@ -9330,6 +9310,8 @@ mark.links-match {
 
 .title-bar-end {
   display: flex;
+  justify-content: flex-end;
+  padding-right: var(--controls);
   align-items: center;
   gap: 2px;
 }

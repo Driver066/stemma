@@ -463,3 +463,13 @@ test('right-clicking a rendered block targets its own language, math or table me
   await expect(page.locator('.notebook-panel')).toHaveAttribute('data-kernel', 'off')
   expect(await readFile('blocks.ipynb')).toBe(JSON.stringify(fixture))
 })
+
+test('Remove Link keeps the Markdown label and the wiki alias', async () => {
+  await open('note.md', 'Intro\n\nSee [**paper**](papers/__draft__.pdf) and [[Note#Results|findings]].\n')
+  const line = editor('note.md').locator('.cm-line', { hasText: 'See' })
+  const popup = await rightClick(line, ['Remove Link'], await pointAt(line, 'paper'))
+  expect(labels(popup)).toContain('Remove Link')
+  await expect.poll(() => readFile('note.md')).toBe('Intro\n\nSee **paper** and [[Note#Results|findings]].\n')
+  await rightClick(line, ['Remove Link'], await pointAt(line, 'findings'))
+  await expect.poll(() => readFile('note.md')).toBe('Intro\n\nSee **paper** and findings.\n')
+})

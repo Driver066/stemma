@@ -153,3 +153,22 @@ test('tape follows the palette and the light or dark appearance without changing
   await expect(tapes().first()).toHaveCSS('color', 'rgba(0, 0, 0, 0)')
   expect(await readFile(file)).toBe(source)
 })
+
+test('a sweep removes only label styles, spans lines, and reaches individual table cells', async () => {
+  const original = 'Intro\n\n[**paper**](papers/__draft__.pdf) and ==two\nlines==\n\n| A | B |\n| --- | --- |\n| **one** | ==other== |\n'
+  await open(original)
+  await expect(panel().locator('.cm-table-preview')).toBeVisible()
+  await tool('format').click()
+  await swipe('paper')
+  const plainLink = original.replace('**paper**', 'paper')
+  await expect.poll(() => readFile(file)).toBe(plainLink)
+  await swipe('lines')
+  const plainHighlight = plainLink.replace('==two\nlines==', 'two\nlines')
+  await expect.poll(() => readFile(file)).toBe(plainHighlight)
+  await swipe('one')
+  await expect.poll(() => readFile(file)).toBe(plainHighlight.replace('**one**', 'one'))
+  await page.keyboard.press('Escape')
+  await expect(panel().locator('.cm-table-preview')).toBeVisible()
+  await page.keyboard.press(modifier + '+z')
+  await expect.poll(() => readFile(file)).toBe(plainHighlight)
+})

@@ -1,4 +1,4 @@
-This is a **temporary folder**. Leaving deletes the practice files and their history, but keeps your progress. To save your work, choose **File > Save a Copy of the Sandbox…** before leaving.
+This is a **temporary folder**. Click **Leave** on the right of the title bar to exit the sandbox. Leaving deletes the practice files and their history, but keeps your progress. To save your work, choose **File > Save a Copy of the Sandbox…** before leaving.
 
 ## Make a flashcard first
 
