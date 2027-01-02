@@ -8,6 +8,7 @@
 import type { SearchKind } from './fileSearch'
 import type { EnvironmentReport } from './environment'
 import type { FoundText, TextSearchOptions } from './textSearch'
+import type { IpadStatus, IpadUpdate } from './ipad'
 import type { DraftCommand, DraftSaved } from './drafts'
 import type { TimerAction, TimerAlarm, TimerKind, TimerState } from './timer'
 import type { TaskAction, TaskSource, TaskState } from './tasks'
@@ -309,6 +310,7 @@ export type MenuCommand =
   | 'show-web'
   | 'show-samples'
   | 'show-cards'
+  | 'show-tablet'
   /** Shows or hides the scratchpad, the bar of drafts on the right. */
   | 'toggle-drafts'
   /** Opens the scratchpad on a draft. */
@@ -702,6 +704,14 @@ export interface StemmaApi {
     /** Forgets the edits that `offer` gave, once they are back in their editors. */
     restored(): Promise<void>
   }
+  ipad: {
+    addresses(): Promise<string[]>
+    start(address: string): Promise<IpadStatus>
+    approve(): Promise<void>
+    finish(): Promise<boolean>
+    stop(): Promise<void>
+    onChange(listener: (status: IpadUpdate) => void): () => void
+  }
   drafts: {
     /** A draft as last kept, or null if there is none. */
     read(id: string): Promise<string | null>
@@ -872,6 +882,12 @@ export const IPC = {
   wordCheck: 'word:check',
   wordExport: 'word:export',
   pdfExport: 'pdf:export',
+  ipadAddresses: 'ipad:addresses',
+  ipadStart: 'ipad:start',
+  ipadApprove: 'ipad:approve',
+  ipadFinish: 'ipad:finish',
+  ipadStop: 'ipad:stop',
+  ipadChanged: 'ipad:changed',
   draftsRead: 'drafts:read',
   draftsWrite: 'drafts:write',
   draftsSaveAs: 'drafts:save-as',

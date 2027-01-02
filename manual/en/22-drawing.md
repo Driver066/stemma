@@ -18,6 +18,29 @@ Stemma has Excalidraw built in: a whiteboard with a hand-drawn look, for free-bo
 - Pictures can be pasted or dropped onto the board. The ☰ menu exports the drawing as a PNG or SVG picture and changes the board's background. The book icon is Excalidraw's library of ready-made shapes.
 - An element can carry a link. A link to a note, written as Obsidian writes it, `[[Newton's laws]]`, opens the note in Stemma.
 
+## Draw with an iPad
+
+You can draw with Apple Pencil in Safari while Stemma on your Mac or Windows PC shows the strokes. The computer serves the board over the local network. You need no internet connection or extra app. Use a trusted network because the connection uses unencrypted HTTP.
+
+1. Choose **View > Tablet Board** or open the **Tablet Board** tab in the right sidebar. Each session starts with a separate blank sheet. Your open drawing, [drawing draft](21-scratchpad.md#drawing-board) and notes stay on the computer.
+2. If several addresses are listed, choose the one on the iPad's network. Click **Show QR code**. Scan it with the iPad camera, open the link in Safari and check that the request on the computer is from your iPad. Click **Allow connection**. The code expires after two minutes. Only one iPad can join a session.
+3. Draw with Apple Pencil. Keep writing while the computer receives your strokes. Fingers leave no ink. Pinch or spread two fingers to zoom from 50% to 800%. Drag with two fingers to pan a magnified page. You can also tap minus or plus to zoom, or the percentage to fit the page. You can erase strokes, undo and redo on the iPad.
+4. Place the cursor in the Markdown note where you want the drawing. Wait for all strokes to reach the computer before clicking **End connection**. Choose **Insert into note** to embed an editable `.excalidraw` attachment at the cursor in the active Markdown note, or **Save as…** to keep a separate drawing.
+
+**Add or clear a page.** Tap the page with a plus sign to append a blank sheet. Use the arrows beside the page count to turn pages. Each new page fits the screen. Turning back restores the previous zoom and position. Each session can hold up to 32 pages, sharing a limit of 2,000 strokes and 250,000 samples. The trash button clears just the current page. Tap **Undo** to bring it back. Each page keeps its own last 50 changes. Saving or inserting makes one editable drawing with all nonempty pages arranged vertically in order.
+
+**Inspect the drawing on your computer.** The zoom controls and **End connection** sit above the paper and wrap onto separate rows in a narrow sidebar. The preview follows your iPad. Use the computer's page arrows to look at another sheet and click **Follow iPad** to return to the current one. Drag to pan and scroll or pinch to zoom around the pointer. Click the percentage or double-click the paper to fit the sheet. Click the diagonal arrows at the top of the right sidebar for full screen. This changes only your desktop view. Switching tabs or hiding the sidebar keeps the session running.
+
+**Adjust the pen and paper on iPad.** Select a color and line width. Tap **Dash** for dashed strokes and tap again for solid lines. Tap the number beside **Stabilize** to set the strength from 0 to 100. The blue line previews the result over the gray unfiltered sample. The default is 65. Set it to 55 to match the previous maximum. Try 90 to 100 for steadier slow strokes. At higher settings, the ink may trail the tip slightly on turns. Slide to 0 or tap **Stabilize** to turn it off. Tap **Stabilize** again to restore your last nonzero setting. Only new strokes are affected. Under **Paper**, choose plain, lined, grid or dotted paper. Only the iPad shows the guides. Saved drawings contain just the ink.
+
+**Switch tools quickly.** Safari does not expose Apple Pencil barrel double-taps to webpages. Lift the Pencil and tap the sheet with two fingers together to switch. This gesture is on by default. To turn it off, open **Paper** and disable **Two-finger tap for eraser**. You can also enable **Return to pen after erasing**. On a keyboard, press E to toggle or P to return to the pen.
+
+**If the page won't open**, check that the devices can reach each other. A guest or campus Wi-Fi network may keep them apart. Check whether the computer's firewall allows incoming connections to Stemma on your private network.
+
+**If the connection drops**, keep the Safari tab open. Return to the same network and bring that tab back to the front. Stemma retries automatically. After 15 minutes without a signal from the iPad, the session ends and you can still save the strokes on the computer. Check that the last stroke appears on the computer before ending the session.
+
+If the board is full, the connection has ended or you cannot reconnect, tap **Save PNG** on the iPad to keep a picture of the current page, including any strokes the computer missed. Save each page separately. A PNG copy cannot be edited stroke by stroke.
+
 ## In notes
 
 - `![[name.excalidraw]]` (or `![](name.excalidraw)`) shows the drawing as a picture where it is written, as a picture file would. `![[name.excalidraw|400]]` keeps it 400 pixels wide.

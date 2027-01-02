@@ -135,6 +135,27 @@ function holdPlace(view: EditorView, from: number, to: number): number {
   return id
 }
 
+/** Keep the original insertion target while a command saves its attachment. */
+export function holdAttachmentSelection(view: EditorView) {
+  if (!view.dom.isConnected || view.state.readOnly || !view.state.field(places, false)) return null
+  const { from, to } = view.state.selection.main
+  const id = holdPlace(view, from, to)
+  return {
+    current(): Place | undefined {
+      if (!view.dom.isConnected || view.state.readOnly) return undefined
+      const place = view.state.field(places, false)?.find((candidate) => candidate.id === id)
+      if (!place) return undefined
+      const main = view.state.selection.main
+      // The selection can move even if the document has not changed. Keep
+      // the new selection and insert before the old one without deleting it.
+      return main.from === place.from && main.to === place.to ? place : { ...place, to: place.from, edited: true }
+    },
+    release(): void {
+      if (view.dom.isConnected) view.dispatch({ effects: removePlace.of(id) })
+    }
+  }
+}
+
 /** If typing continued, let CodeMirror map the current cursor through the insertion. */
 export function attachmentEdit(place: Place, insert: string): TransactionSpec {
   return {

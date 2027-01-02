@@ -3,6 +3,7 @@ import { IPC } from '../shared/api'
 import { BROWSER_IPC, BROWSER_PARTITION, EXTENSION_ACTION_IPC } from '../shared/browser'
 import type { AdBlockStatus, BrowserAction, BrowserExtension, BrowserKey } from '../shared/browser'
 import type { MenuCommand, StemmaApi, TitleMenuItem } from '../shared/api'
+import type { IpadUpdate } from '../shared/ipad'
 import type { KernelEvent } from '../shared/kernel'
 import type { DocsEvent } from '../shared/docs'
 import type { RunEvent } from '../shared/run'
@@ -351,6 +352,14 @@ const api: StemmaApi = {
     keep: (root, files) => ipcRenderer.invoke(IPC.recoveryKeep, root, files),
     offer: () => ipcRenderer.invoke(IPC.recoveryOffer),
     restored: () => ipcRenderer.invoke(IPC.recoveryRestored)
+  },
+  ipad: {
+    addresses: () => ipcRenderer.invoke(IPC.ipadAddresses),
+    start: (address) => ipcRenderer.invoke(IPC.ipadStart, address),
+    approve: () => ipcRenderer.invoke(IPC.ipadApprove),
+    finish: () => ipcRenderer.invoke(IPC.ipadFinish),
+    stop: () => ipcRenderer.invoke(IPC.ipadStop),
+    onChange: (listener) => listen<[IpadUpdate]>(IPC.ipadChanged, listener)
   },
   drafts: {
     read: (id) => ipcRenderer.invoke(IPC.draftsRead, id),

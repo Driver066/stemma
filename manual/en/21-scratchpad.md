@@ -10,7 +10,7 @@ In the sandbox you can practise arranging and hiding sidebar tabs temporarily. D
 - Each tab has its own key: Ctrl+Opt+1 plot, 2 calculator, 3 structure, 4 code, 5 Markdown, 6 drawing board (Windows and Linux: Ctrl+Alt+Shift+1–6). Pressing the key of the tab in front hides its sidebar.
 - Drag the right sidebar's left edge to make it wider; double-click the edge for the usual width. Each tab keeps its own width.
 - Both sidebars make room for the note as the window narrows and regain their widths when it grows. At high zoom the right bar may shrink to its expand and close buttons. The left bar stays available.
-- On the right, open the drawing board, structure, plot or Markdown draft, or a web page. Click the diagonal arrows at the top right to fill the editor and right sidebar. The left sidebar stays as it was. Click Exit full screen to return to the side-by-side layout, or open a file from the left to return to the editor.
+- On the right, open the drawing board, Tablet Board, structure, plot or Markdown draft, or a web page. Click the diagonal arrows at the top right to fill the editor and right sidebar. The left sidebar stays as it was. Click Exit full screen to return to the side-by-side layout, or open a file from the left to return to the editor.
 
 ## Drafts stay
 
@@ -69,3 +69,5 @@ A note of its own beside the one you are writing, edited as notes are: math, sni
 ## Drawing board
 
 An Excalidraw board, as in a [drawing](22-drawing.md)'s tab, for a sketch that needs no file. "Insert into note" saves it as an `.excalidraw` file in the attachment folder of the note in front and embeds it at the cursor.
+
+For Apple Pencil, choose **View > [Tablet Board](22-drawing.md#draw-with-an-ipad)**. Switch back here to continue your draft. Each tab keeps its own drawing and undo history.
