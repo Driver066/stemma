@@ -17,10 +17,16 @@ export interface FontChoice {
 
 const THEME: FontChoice = { id: 'theme', label: { en: 'From the theme', zh: '跟随主题' }, stack: '' }
 
+// One file, separate CSS ranges so a choice in either row leaves the other alone.
+const RILL = { id: 'stemma-rill', label: { en: 'Stemma Rill (Beta · NC)', zh: '微弧 Rill（Beta · NC）' }, bundled: true }
+const RILL_LATIN = "'Stemma Rill Latin'"
+const RILL_HAN = "'Stemma CJK Rill'"
+
 /** For the Latin letters of a note. */
 export const LATIN_FONTS: readonly FontChoice[] = [
   THEME,
   { id: 'system', label: { en: 'System', zh: '系统字体' }, stack: "system-ui, -apple-system, 'Segoe UI'" },
+  { ...RILL, stack: RILL_LATIN },
   { id: 'inter', label: { en: 'Inter', zh: 'Inter' }, stack: "'Inter Variable'", bundled: true },
   { id: 'atkinson-hyperlegible-next', label: { en: 'Atkinson Hyperlegible Next', zh: 'Atkinson Hyperlegible Next' }, stack: "'Atkinson Hyperlegible Next Variable'", bundled: true },
   { id: 'ibm-plex-sans', label: { en: 'IBM Plex Sans', zh: 'IBM Plex Sans' }, stack: "'IBM Plex Sans Variable'", bundled: true },
@@ -31,13 +37,14 @@ export const LATIN_FONTS: readonly FontChoice[] = [
 ]
 
 /**
- * For the Chinese characters of a note. Each name is a font of fontsCjk.css
+ * For the Chinese characters of a note. Each name is a font
  * that has only Chinese characters and punctuation, so that it can go first
  * in a font list and leave Latin letters to the fonts after it.
  */
 export const CJK_FONTS: readonly FontChoice[] = [
   THEME,
   { id: 'system', label: { en: 'System', zh: '系统字体（苹方、微软雅黑）' }, stack: "'Stemma CJK System'" },
+  { ...RILL, stack: RILL_HAN },
   { id: 'noto-sans', label: { en: 'Source Han Sans (Noto Sans SC)', zh: '思源黑体' }, stack: "'Stemma CJK Noto Sans'", bundled: true },
   { id: 'noto-serif', label: { en: 'Source Han Serif (Noto Serif SC)', zh: '思源宋体' }, stack: "'Stemma CJK Noto Serif'", bundled: true },
   { id: 'wenkai', label: { en: 'LXGW WenKai', zh: '霞鹜文楷' }, stack: "'Stemma CJK WenKai'", bundled: true },
@@ -48,6 +55,7 @@ export const CJK_FONTS: readonly FontChoice[] = [
 /** For the headings and the title of a note; `text` is the font of the text. */
 export const HEADING_FONTS: readonly FontChoice[] = [
   { id: 'text', label: { en: 'Same as the text', zh: '和正文一样' }, stack: '' },
+  { ...RILL, stack: RILL_HAN + ', ' + RILL_LATIN },
   { id: 'smiley', label: { en: 'Smiley Sans', zh: '得意黑' }, stack: "'Smiley Sans'", bundled: true },
   { id: 'noto-sans', label: { en: 'Source Han Sans', zh: '思源黑体' }, stack: "'Stemma CJK Noto Sans', 'Inter Variable'", bundled: true },
   { id: 'noto-serif', label: { en: 'Source Han Serif', zh: '思源宋体' }, stack: "'Stemma CJK Noto Serif', 'Source Serif 4 Variable'", bundled: true },
@@ -57,6 +65,7 @@ export const HEADING_FONTS: readonly FontChoice[] = [
 /** For code, in code files and in notes. */
 export const CODE_FONTS: readonly FontChoice[] = [
   THEME,
+  { id: 'stemma-mono', label: { en: 'Stemma Mono (Beta · NC)', zh: 'Stemma Mono（Beta · NC）' }, stack: "'Stemma Mono'", bundled: true },
   { id: 'jetbrains-mono', label: { en: 'JetBrains Mono', zh: 'JetBrains Mono' }, stack: "'JetBrains Mono Variable'", bundled: true },
   { id: 'fira-code', label: { en: 'Fira Code', zh: 'Fira Code' }, stack: "'Fira Code Variable'", bundled: true },
   { id: 'cascadia-code', label: { en: 'Cascadia Code', zh: 'Cascadia Code' }, stack: "'Cascadia Code Variable'", bundled: true },
@@ -75,6 +84,10 @@ export const DEFAULT_FONTS: FontSettings = { latin: 'theme', cjk: 'theme', headi
 
 export const FONT_PRESETS = [
   { id: 'theme', label: THEME.label, fonts: DEFAULT_FONTS },
+  {
+    id: 'stemma', label: { en: 'Stemma (Beta · NC)', zh: 'Stemma（Beta · NC）' },
+    fonts: { latin: 'stemma-rill', cjk: 'stemma-rill', heading: 'stemma-rill', code: 'stemma-mono' }
+  },
   {
     id: 'flight', label: { en: 'Flight', zh: '航迹' },
     fonts: { latin: 'source-serif', cjk: 'noto-sans', heading: 'noto-serif', code: 'jetbrains-mono' }

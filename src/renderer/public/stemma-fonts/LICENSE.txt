@@ -1,0 +1,30 @@
+Stemma Rill & Stemma Mono · Beta · NonCommercial (NC)
+微弧与 Stemma Mono 测试版字体 · 禁止商用
+
+These terms apply only to the Stemma Rill and Stemma Mono Beta font files.
+You may install, use and embed the fonts for noncommercial purposes.
+You may share unmodified copies for noncommercial purposes if you include
+this notice and the accompanying third-party notices. Commercial use,
+including use in paid work or products for sale, requires separate permission
+from the font rights holder. No other rights are granted by these terms.
+
+The fonts are optional, independent works. These terms do not change the
+license of the Stemma application, other fonts or third-party materials,
+or your rights in your own writing and code.
+
+本许可仅适用于 Stemma Rill（微弧）和 Stemma Mono 测试版字体文件。
+可为非商业目的安装、使用与嵌入这两款字体。非商业分发须保留原文件、
+本许可和随附的第三方声明。未经字体权利人另行授权，禁止商用，包括
+用于有偿项目或出售的产品。本许可未授予其他权利。
+
+这两款字体是可选的独立作品。本许可不改变 Stemma 程序、其他字体或
+第三方资料的许可，也不影响你对自己撰写的文字和代码享有的权利。
+
+Rill data credits / 微弧所用资料
+
+GlyphWiki Project (https://glyphwiki.org/), copyright 2009 GlyphWiki Project.
+Adapted G-source stroke coordinates. See GlyphWiki-LICENSE.txt.
+Unicode 17.0 Unihan kTGH, copyright 2025 Unicode, Inc.
+See UNICODE-LICENSE.txt. https://www.unicode.org/license.txt
+Component descriptions from Andrew West's BabelStone IDS, 2025-06-27.
+https://www.babelstone.co.uk/CJK/IDS.TXT

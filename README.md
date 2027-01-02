@@ -129,4 +129,6 @@ Copyright © 2026 Xiaocheng Zhu.
 
 Stemma is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version (GPL-3.0-or-later). It comes with no warranty; see the license for details.
 
+The optional Beta fonts [Stemma Rill and Stemma Mono](src/renderer/public/stemma-fonts/LICENSE.txt) are licensed separately for **noncommercial use only (NC)**. The GPL continues to govern the application.
+
 Versions up to and including 0.10.0 were released under the MIT License, and those releases keep it. Work adapted from other projects is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -120,7 +120,9 @@ Graph and Chalk is Stemma's own. Glacier and Nebula was drawn for Stemma after t
 
 ## Fonts
 
-The fonts offered under Settings > Appearance > Fonts are bundled with the app, unchanged, from their [Fontsource](https://fontsource.org) packages. All are under the [SIL Open Font License 1.1](https://openfontlicense.org):
+Stemma Rill and Stemma Mono are optional Beta fonts for **noncommercial use only (NC)**. Their [separate terms and data credits](src/renderer/public/stemma-fonts/LICENSE.txt) accompany the font files. Rill uses adapted G-source stroke data from [GlyphWiki](https://glyphwiki.org/), Unicode 17.0 Unihan character mappings and Andrew West’s BabelStone IDS descriptions. The [GlyphWiki](src/renderer/public/stemma-fonts/GlyphWiki-LICENSE.txt) and [Unicode](src/renderer/public/stemma-fonts/UNICODE-LICENSE.txt) licenses continue to apply to their respective data.
+
+The following fonts are bundled unchanged from [Fontsource](https://fontsource.org) under the [SIL Open Font License 1.1](https://openfontlicense.org).
 
 - Inter, Copyright 2016 The Inter Project Authors
 - Atkinson Hyperlegible Next, Copyright 2020–2024 The Atkinson Hyperlegible Next Project Authors
