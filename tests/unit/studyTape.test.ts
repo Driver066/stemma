@@ -84,6 +84,15 @@ describe('formatting without unlinking', () => {
     expect(clear(source + '`' + literal + '`')).toBe(source + literal)
   })
 
+  it('visits definition and inline footnote bodies without touching their labels', () => {
+    const source = '[^__n__]: **important**\n\nSee ^[==details==] and [^__n__].'
+    const expected = '[^__n__]: important\n\nSee ^[details] and [^__n__].'
+    expect(clear(source)).toBe(expected)
+    expect(sweep(source)).toBe(expected)
+    const at = source.indexOf('important')
+    expect(clear(source, at, at + 9)).toBe(source.replace('**important**', 'important'))
+  })
+
   it('keeps implicit reference keys, math, code, images, tape and embedded notes', () => {
     const source = '[**key**][] [**key**] $a*b$ `**code**` ![**alt**](a) ![[file|100]] %%tape%%text%%/tape%%'
     expect(sweep(source)).toBe(source)
@@ -110,6 +119,13 @@ describe('Remove Link', () => {
     ['[[Note#Section]]', 'Note › Section'],
     ['[[#Section]]', 'Section'],
     ['[[Note]]', 'Note'],
+    ['[[Note|# Results]]', '\\# Results'],
+    ['[[Note|- item]]', '\\- item'],
+    ['[[Note|1. item]]', '1\\. item'],
+    ['[+ Item](note)', '\\+ Item'],
+    ['[paper][] and [paper]\n\n[Paper]: paper.pdf', 'paper and [paper]\n\n[Paper]: paper.pdf'],
+    ['[paper] and [paper][]\n\n[paper]: paper.pdf', 'paper and [paper][]\n\n[paper]: paper.pdf'],
+    ['[paper][]\n\n~~~\n[paper]: paper.pdf\n~~~', null],
     ['[[Note|a_b]]', 'a_b'],
     ['[[Note|_alias_]]', '\\_alias\\_'],
     ['[[Note\\|alias]]', 'alias'],

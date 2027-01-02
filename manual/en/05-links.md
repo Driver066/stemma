@@ -18,7 +18,7 @@
 - Markdown links such as `[text](path.md)` can be followed too.
 - When a note is renamed or moved (in the file tree, or by changing the title above it), the links to it are updated. Turn off Update links when a file moves under Settings > General > Files and links if you do not want that.
 
-While editing, right-click a link and choose **Remove Link** to keep its label without the destination. For example, `[[Newton's laws|Second law]]` becomes “Second law” and `[**paper**](paper.pdf)` keeps “paper” in bold. Only this occurrence changes. The file and other links stay intact. This action is unavailable for images and embeds. Press Cmd/Ctrl+Z to undo.
+While editing, right-click a link and choose **Remove Link** to keep its label without the destination. For example, `[[Newton's laws|Second law]]` becomes “Second law” and `[**paper**](paper.pdf)` keeps “paper” in bold. Only this occurrence changes. The file, other links and any shared reference definition stay intact. This action is unavailable for images and embeds. Press Cmd/Ctrl+Z to undo.
 
 ## Custom anchors
 

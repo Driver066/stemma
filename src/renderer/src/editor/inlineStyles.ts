@@ -12,7 +12,9 @@ export interface Pair {
 
 export const inlineMarks = new Set(['StrongEmphasis', 'Emphasis', 'Strikethrough', 'Highlight'])
 export const inlineContainers = new Set(['Document', 'Paragraph', 'Blockquote', 'BulletList', 'OrderedList', 'ListItem', 'Task'])
-const tableNodes = new Set(['Table', 'TableHeader', 'TableRow', 'TableCell'])
+// Tape placement remains restricted to ordinary prose. The eraser can
+// also visit cell and footnote bodies, leaving labels and delimiters alone.
+const extraContainers = new Set(['Table', 'TableHeader', 'TableRow', 'TableCell', 'InlineFootnote', 'FootnoteDefinition'])
 
 /** Only discard tags whose entire effect is a supported style. Keep ids, classes and unknown CSS. */
 function purelyVisual(name: string, attributes: string): boolean {
@@ -46,7 +48,7 @@ export function stylePairs(state: EditorState, tree: Tree, from: number, to: num
     enter(ref) {
       const { name, from: left, to: right } = ref
       if (right <= from || left >= to) return false
-      if (inlineContainers.has(name) || tableNodes.has(name) || /^(ATX|Setext)Heading\d$/.test(name)) return
+      if (inlineContainers.has(name) || extraContainers.has(name) || /^(ATX|Setext)Heading\d$/.test(name)) return
       if (name === 'Link') return independentLabel(ref.node) ? undefined : false
       if (inlineMarks.has(name) || (includeCode && name === 'InlineCode')) {
         const { firstChild, lastChild } = ref.node
