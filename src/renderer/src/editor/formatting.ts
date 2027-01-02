@@ -3,7 +3,8 @@ import { formatGrid, gridRange } from './tableRanges'
 import { Tree } from '@lezer/common'
 import { ChangeSet, EditorSelection, EditorState } from '@codemirror/state'
 import type { ChangeSpec, SelectionRange, TransactionSpec } from '@codemirror/state'
-import { formatEntry, HTML_STYLES } from '../../../shared/formatting'
+import { formatEntry } from '../../../shared/formatting'
+import { erasePairs, stylePairs } from './inlineStyles'
 import type { FormatAction, FormatEntry, LineStyle } from '../../../shared/formatting'
 import { withLinePrefix } from '../../../shared/formulas/latex'
 import type { FileKind } from './languages'
@@ -242,109 +243,45 @@ export function isWrapped(state: EditorState, before: string, after: string): bo
   })
 }
 
-/** The marks of Markdown's inline styles, longest first. */
-const INLINE_MARKS = [
-  ...['**', '__', '~~', '==', '*', '_', '`'].map((mark) => [mark, mark]),
-  ...HTML_STYLES.map(([, tag]) => [`<${tag}>`, `</${tag}>`])
-]
-
 /**
- * Takes the inline styles off the selection: the marks around it and the
- * pairs of marks inside it, as Obsidian's Clear formatting does.
+ * Remove only parsed style delimiters, including hidden ones just outside
+ * a selection. Never run text substitutions over a URL, title or wiki target.
  */
 export function clearFormatting(state: EditorState): TransactionSpec | null {
-  if (state.selection.ranges.every((range) => range.empty)) return null
-  const spec = state.changeByRange((range: SelectionRange) => {
+  if (state.selection.ranges.every((range) => range.empty) || !parsedThroughSelection(state)) return null
+  const tree = parsedTree(state)
+  const spec = state.changeByRange((range) => {
     if (range.empty) return { range }
-    let from = range.from
-    let to = range.to
-    // Don't strip literal examples when the selection is inside code or math.
-    for (let node = syntaxTree(state).resolveInner(from, 1); node; ) {
-      if (node.name === 'InlineCode' && node.from + 1 === from && to + 1 === node.to) break
-      if (LITERAL.has(node.name) && node.from < from && to < node.to) return { range }
-      if (!node.parent) break
-      node = node.parent
-    }
-    // Marks just outside the selection, as live preview hides them.
-    for (let found = true; found; ) {
-      found = false
-      const line = state.doc.lineAt(from)
-      const opening = state.sliceDoc(line.from, from)
-      const color = COLOR_SPAN_BEFORE.exec(opening) ?? BACKGROUND_SPAN_BEFORE.exec(opening)
-      if (color && state.sliceDoc(to, to + TEXT_COLOR_CLOSE.length) === TEXT_COLOR_CLOSE) {
-        from -= color[0].length
-        to += TEXT_COLOR_CLOSE.length
-        found = true
-        continue
-      }
-      for (const [before, after] of INLINE_MARKS) {
-        if (markerBefore(state, from, before) && markerAfter(state, to, after)) {
-          from -= before.length
-          to += after.length
-          found = true
-          break
+    const pairs = stylePairs(state, tree, state.doc.lineAt(range.from).from, state.doc.lineAt(range.to).to, true)
+    // Work from the inside out. Each removed wrapper can reveal the
+    // matching boundaries of another hidden wrapper around the selection.
+    let { from, to } = range
+    const cuts: ChangeSpec[] = []
+    for (const pair of pairs.sort((a, b) => (a.to - a.from) - (b.to - b.from))) {
+      if (from <= pair.start && pair.end <= to) {
+        cuts.push(erasePairs([pair]))
+        from = Math.min(from, pair.from)
+        to = Math.max(to, pair.to)
+      } else if (from < pair.end && pair.start < to && state.sliceDoc(pair.from, pair.start).toLowerCase().startsWith('<span')) {
+        // A partial color selection splits a parsed span. Don't rescan the
+        // result as text: an example in backticks or a link title may also
+        // contain literal color tags. Never split through nested markup.
+        const parent = tree.resolve(pair.from, 1).parent
+        const safe = (pos: number): boolean => {
+          const scope = tree.resolve(pos)
+          return scope.from === parent?.from && scope.to === parent.to && scope.name === parent.name
         }
+        if ((from > pair.start && !safe(from)) || (to < pair.end && !safe(to))) continue
+        cuts.push(from > pair.start ? { from, insert: TEXT_COLOR_CLOSE } : { from: pair.from, to: pair.start })
+        // Reopen outer colors before inner ones when both split at the same position.
+        if (to < pair.end) cuts.unshift({ from: to, insert: state.sliceDoc(pair.from, pair.start) })
+        else cuts.push({ from: pair.end, to: pair.to })
       }
     }
-    const text = withoutStyles(state, from, to)
-    return {
-      changes: { from, to, insert: text },
-      range: EditorSelection.range(from, from + text.length)
-    }
+    const changes = state.changes(cuts)
+    return { changes, range: range.map(changes) }
   })
-  let plain = state.update(spec)
-  let changes = plain.changes
-  for (const background of [false, true]) {
-    if (!hasTextColor(plain.state, background)) continue
-    plain = plain.state.update(removeTextColor(plain.state, background))
-    changes = changes.compose(plain.changes)
-  }
-  return { changes, selection: plain.selection, userEvent: 'input.format' }
-}
-
-/** Parts of a note whose stars and underscores are not styles: code and math. */
-const LITERAL = new Set(['FencedCode', 'CodeBlock', 'InlineCode', 'InlineMath', 'BlockMath'])
-
-/**
- * The text from `from` to `to` without its style marks. Code and math keep
- * what they hold, as their marks are literal there; inline code only loses
- * its backticks.
- */
-function withoutStyles(state: EditorState, from: number, to: number): string {
-  const tree = ensureSyntaxTree(state, to, 200) ?? syntaxTree(state)
-  let text = ''
-  let at = from
-  tree.iterate({
-    from,
-    to,
-    enter(node) {
-      if (!LITERAL.has(node.name) || node.to <= at || node.from >= to) return undefined
-      const start = Math.max(node.from, at)
-      const end = Math.min(node.to, to)
-      text += unstyled(state.sliceDoc(at, start))
-      let literal = state.sliceDoc(start, end)
-      if (node.name === 'InlineCode' && start === node.from && end === node.to) {
-        literal = literal.replace(/^(`+)([\s\S]*?)\1$/, '$2')
-      }
-      text += literal
-      at = end
-      return false
-    }
-  })
-  return text + unstyled(state.sliceDoc(at, to))
-}
-
-/** Text without the pairs of style marks in it. */
-function unstyled(text: string): string {
-  for (let before = ''; before !== text; ) {
-    before = text
-    text = text
-      .replace(/<(u|sup|sub|small|kbd)>([\s\S]*?)<\/\1>/gi, '$2')
-      .replace(/(\*\*|__|~~|==)(?=\S)([\s\S]*?\S)\1/g, '$2')
-      .replace(/(?<![*\w])([*_])(?=\S)([^*_\n]*?\S)\1(?![*\w])/g, '$2')
-      .replace(/`([^`\n]+)`/g, '$1')
-  }
-  return text
+  return { ...spec, userEvent: 'input.format' }
 }
 
 // ---------------------------------------------------------------------------

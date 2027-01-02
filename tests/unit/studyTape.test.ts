@@ -1,16 +1,22 @@
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { EditorState } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
+import { mathTables } from '../../src/renderer/src/editor/mathTables'
 import { frontMatter } from '../../src/renderer/src/editor/frontMatter'
 import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
 import { obsidianSyntax } from '../../src/renderer/src/editor/obsidianSyntax'
 import { wikiLinkSyntax } from '../../src/renderer/src/editor/wikiLinkSyntax'
-import { addTape, erasePairs, lineTools, tapeTargets } from '../../src/renderer/src/editor/tapeRanges'
+import { clearFormatting } from '../../src/renderer/src/editor/formatting'
+import { unlink } from '../../src/renderer/src/editor/unlink'
+import { syntaxTree } from '@codemirror/language'
+import { erasePairs, stylePairs } from '../../src/renderer/src/editor/inlineStyles'
+import { addTape, lineTools, tapeTargets } from '../../src/renderer/src/editor/tapeRanges'
+import { renderNote } from '../../src/renderer/src/print/renderNote'
 import { withoutHidden } from '../../src/shared/noteMarkdown'
 
 function note(doc: string): EditorState {
   return EditorState.create({ doc, extensions: [
-    markdown({ base: markdownLanguage, extensions: [mathSyntax, wikiLinkSyntax, frontMatter, obsidianSyntax] })
+    markdown({ base: markdownLanguage, extensions: [mathSyntax, wikiLinkSyntax, frontMatter, mathTables, obsidianSyntax] })
   ] })
 }
 
@@ -47,8 +53,108 @@ describe('study tape', () => {
 
   it('targets only paired styles, including nested styles and color, keeping tapes, code and unrelated attributes', () => {
     const state = note('**==%%tape%%力%%/tape%%==** <u>m</u> <span style="color: var(--color-red)">a</span> <span id="b">b</span> `**x**`')
-    const { formats } = lineTools(state, state.doc.line(1))
+    const formats = stylePairs(state, syntaxTree(state), 0, state.doc.length)
     expect(state.update({ changes: erasePairs(formats) }).newDoc.toString())
       .toBe('%%tape%%力%%/tape%% m a <span id="b">b</span> `**x**`')
+  })
+})
+
+function sweep(doc: string): string {
+  const state = note(doc)
+  return state.update({ changes: erasePairs(stylePairs(state, syntaxTree(state), 0, doc.length)) }).newDoc.toString()
+}
+
+function clear(doc: string, from = 0, to = doc.length): string {
+  const state = note(doc).update({ selection: { anchor: from, head: to } }).state
+  return state.update(clearFormatting(state)!).newDoc.toString()
+}
+
+describe('formatting without unlinking', () => {
+  it('treats styles inside and outside link labels alike and leaves destinations intact', () => {
+    const source = '[**paper**](papers/__draft__.pdf "__title__") **[paper](a)** [==name==][__id__] [[__note__|alias]]'
+    const result = '[paper](papers/__draft__.pdf "__title__") [paper](a) [name][__id__] [[__note__|alias]]'
+    expect(sweep(source)).toBe(result)
+    expect(clear(source)).toBe(result)
+    const start = source.indexOf('draft')
+    expect(clear(source, start, start + 5)).toBe(source)
+  })
+
+  it('preserves literal color tags in links and code even after removing its backticks', () => {
+    const literal = "<span style='color:red'>x</span>"
+    const source = '[label](a "' + literal + '") [[' + literal + '|alias]] '
+    expect(clear(source + '`' + literal + '`')).toBe(source + literal)
+  })
+
+  it('visits definition and inline footnote bodies without touching their labels', () => {
+    const source = '[^__n__]: **important**\n\nSee ^[==details==] and [^__n__].'
+    const expected = '[^__n__]: important\n\nSee ^[details] and [^__n__].'
+    expect(clear(source)).toBe(expected)
+    expect(sweep(source)).toBe(expected)
+    const at = source.indexOf('important')
+    expect(clear(source, at, at + 9)).toBe(source.replace('**important**', 'important'))
+  })
+
+  it('keeps implicit reference keys, math, code, images, tape and embedded notes', () => {
+    const source = '[**key**][] [**key**] $a*b$ `**code**` ![**alt**](a) ![[file|100]] %%tape%%text%%/tape%%'
+    expect(sweep(source)).toBe(source)
+  })
+
+  it('removes paired Markdown styles across lines and only within individual cells', () => {
+    expect(sweep('**a\nb** ==c\nd==')).toBe('a\nb c\nd')
+    expect(sweep('| **head** | B |\n| --- | --- |\n| <b>one | two</b> ==three== |'))
+      .toBe('| head | B |\n| --- | --- |\n| <b>one | two</b> three |')
+  })
+
+  it('recognizes rendered HTML styles and combined colors, preserving non-style attributes', () => {
+    const keep = '<b id="here">x</b> <span style="color:red; margin:0">y</span> <a id="anchor"></a>'
+    const styles = '<strong>bold</strong> <i>i</i> <del>s</del> <mark>m</mark> <font color="red">r</font>'
+    const mixed = '<span style="color:red; background-color: yellow">both</span>'
+    expect(sweep(styles + ' ' + mixed + ' ' + keep)).toBe('bold i s m r both ' + keep)
+  })
+})
+
+describe('Remove Link', () => {
+  it('renders character references literally after unlinking a wiki alias', () => {
+    const state = note('[[Note|R&D &copy; &#65; &#x41;]]')
+    const node = syntaxTree(state).topNode.firstChild!.firstChild!
+    const result = state.update(unlink(state, node)!).newDoc.toString()
+    expect(result).toBe('R&D \\&copy; \\&#65; \\&#x41;')
+    const html = renderNote(result, {
+      notePath: 'a.md', files: [],
+      calloutLook: () => ({ color: 'blue', icon: '' }),
+      calloutTitle: kind => kind
+    })
+    expect(html).toContain('R&amp;D &amp;copy; &amp;#65; &amp;#x41;')
+  })
+
+  it.each([
+    ['[**label**](a "title")', '**label**'],
+    ['[[Note#Section|alias]]', 'alias'],
+    ['[[Note#Section]]', 'Note › Section'],
+    ['[[#Section]]', 'Section'],
+    ['[[Note]]', 'Note'],
+    ['[[Note|#topic]]', '\\#topic'],
+    ['[[Note|word ^block]]', 'word \\^block'],
+    ['[[Note|# Results]]', '\\# Results'],
+    ['[[Note|- item]]', '\\- item'],
+    ['[[Note|1. item]]', '1\\. item'],
+    ['[+ Item](note)', '\\+ Item'],
+    ['[paper][] and [paper]\n\n[Paper]: paper.pdf', 'paper and [paper]\n\n[Paper]: paper.pdf'],
+    ['[paper] and [paper][]\n\n[paper]: paper.pdf', 'paper and [paper][]\n\n[paper]: paper.pdf'],
+    ['[paper][]\n\n~~~\n[paper]: paper.pdf\n~~~', null],
+    ['[[Note|a_b]]', 'a_b'],
+    ['[[Note|_alias_]]', '\\_alias\\_'],
+    ['[[Note\\|alias]]', 'alias'],
+    ['![alt](pic.png)', null],
+    ['![[Note|embed]]', null],
+    ['[ordinary brackets]', null],
+    ['[](empty)', null]
+  ])('keeps the label of %s or skips unsupported content', (doc, expected) => {
+    const state = note(doc)
+    const node = syntaxTree(state).topNode.firstChild!.firstChild!
+    const spec = unlink(state, node)
+    expect(spec ? state.update(spec).newDoc.toString() : null).toBe(expected)
+    const reading = EditorState.create({ doc, extensions: [EditorState.readOnly.of(true)] })
+    expect(unlink(reading, node)).toBeNull()
   })
 })

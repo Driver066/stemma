@@ -32,7 +32,11 @@ Cover an answer to test yourself. For example, hide “borrow” in “May I bor
 1. Click **Study Tape** at the right of a Markdown note’s tab bar. Drag across the answer and release. Keep dragging over other answers to add more strips. Line breaks split a strip. The tool skips code, math, links and tables. Press Esc or click the active tool again to return to editing.
 2. In Live Preview or Reading View, click a strip to reveal the answer and click again to cover it. Use the eye button to **Reveal All Tapes** or **Cover All Tapes**. Revealing answers affects only this tab and leaves the file unchanged. Reopening the note covers the answers again.
 3. Click **Study Tape** to show **Tape Eraser**. Drag across several strips and release to remove them together, keeping the words and their formatting.
-4. While editing, click **Formatting Eraser** directly, just before the divider next to the mode button. In Live Preview it sits to the right of the eye. Drag over bold, italics, highlights, underlining or text colors to clear whole runs of styling while keeping the tape and text. Press Esc during a stroke to cancel, or Cmd/Ctrl+Z after releasing to undo the whole stroke.
+4. While editing, click **Formatting Eraser** just left of the divider in the tab bar. Drag across the styles you want to clear. A dashed outline shows the entire affected text, even when a style continues onto another line. Release to apply, press Esc during a stroke to cancel, or press Cmd/Ctrl+Z afterward to undo the whole stroke.
+
+The eraser removes bold, italics, highlights, underlining, strikethrough, text and background colors, and simple HTML styles such as `<b>` and `<mark>`. In Live Preview, tables temporarily appear as editable rows so you can sweep just the text in one cell. Press Esc to exit the tool.
+
+Sweeping `[**paper**](paper.pdf)` leaves a working `[paper](paper.pdf)` link. To keep the label and remove the destination, right-click and choose **[Remove Link](05-links.md#wiki-links)**. The eraser preserves study tape, code and math. To strip inline code backticks, select the code and choose **Clear Formatting** from the context menu.
 
 The note stores the tape as `%%tape%%borrow%%/tape%%`. Edit the word between the markers in source mode. Answers remain accessible when copying or exporting. Never rely on tape to conceal sensitive information.
 
@@ -113,7 +117,7 @@ Right-click in the editor and the menu offers what fits the place you clicked: f
 | Math | Work Out Result, Significant Figures in This Note, Symbolic Math, Plot Math |
 | A table cell | Table: insert, delete and move rows and columns, align them |
 | A [supported code block](11-running-code.md#code-blocks-in-notes) | Run or check this block, toggle a comment, look up a name |
-| A wiki link | Open Link |
+| A wiki or Markdown link | Open Link, Open Link in New Tab, Remove Link (while editing) |
 | An English word or English selected | Look Up “…” and Synonyms of “…”; Read Aloud From Here, or Read Selection Aloud with a selection (see [Dictionary and synonyms](#dictionary-and-synonyms) and [Reading aloud to proofread](#reading-aloud-to-proofread)) |
 | An English word marked for spelling or grammar | Its suggestions first, then Add "…" to Dictionary or Turn Off Suggestions Like This (see [English spelling and grammar](08-checking.md#english-spelling-and-grammar)) |
 | The space beside the text | Switch between Readable Line Length and the other width, change the editing mode, line numbers, the format bar |

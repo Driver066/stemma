@@ -17,6 +17,7 @@ import { calloutLook, defaultTitle, frameAt } from './callouts'
 import { centerPairs } from './centerBlocks'
 import { equationField } from './equationNumbers'
 import { notePath, resolveAttachment } from './notePath'
+import { formatErasing } from './studyTape'
 import { selectionTouches } from './reading'
 import { CellHost, cellTable, pressCell, tableCells } from './tableCells'
 import { gridControls, gridSources } from './tableControls'
@@ -626,6 +627,7 @@ function buildBlocks(state: EditorState, marks: boolean): DecorationSet {
         return false
       }
       if (ref.name === 'Table') {
+        if (state.field(formatErasing, false)) return false
         const first = doc.lineAt(ref.from)
         const last = doc.lineAt(ref.to)
         // A table whose cells are edited stays a table; another shows its source while the cursor is in it.
@@ -665,6 +667,7 @@ const blocksFor = (marks: boolean): StateField<DecorationSet> =>
     update(value, transaction) {
       return transaction.docChanged ||
         transaction.selection ||
+        transaction.startState.field(formatErasing, false) !== transaction.state.field(formatErasing, false) ||
         transaction.startState.field(cellTable, false) !== transaction.state.field(cellTable, false) ||
         syntaxTree(transaction.startState) !== syntaxTree(transaction.state) ||
         // Tables show the note's equation numbers, which a setting can change.
