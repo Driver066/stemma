@@ -2007,9 +2007,6 @@ function chooseMenuItem(item: Electron.MenuItem, window: BrowserWindow): void {
  */
 function runRole(role: string, window: BrowserWindow, contents: Electron.WebContents): boolean {
   switch (role.toLowerCase()) {
-    case 'about':
-      app.showAboutPanel()
-      return true
     case 'quit':
       app.quit()
       return true
@@ -2168,17 +2165,20 @@ function buildMenu(front = frontWindow()): Menu {
     click: () => sendMenuCommand('settings')
   }
   const name = app.name
-  // The About panel names the copyright holder and the license, in the
-  // interface's language; set again whenever the menu is, since that follows it.
-  app.setAboutPanelOptions({
-    copyright: `Copyright © 2026 Xiaocheng Zhu\n${t('about.license')}`,
-    website: 'https://github.com/Driver066/stemma'
-  })
+  const aboutItem: MenuItemConstructorOptions = {
+    label: t('menu.about', { name }),
+    click: () => {
+      const state = frontWindow()
+      if (!state) return void reopenWindow('about')
+      if (state.window.isMinimized()) focusWindow(state)
+      sendMenuCommand('about', state)
+    }
+  }
   // On macOS, Settings belongs in the application menu.
   const appMenu: MenuItemConstructorOptions = {
     label: name,
     submenu: [
-      { role: 'about', label: t('menu.about', { name }) },
+      aboutItem,
       { type: 'separator' },
       settingsItem,
       { type: 'separator' },
@@ -2573,7 +2573,8 @@ function buildMenu(front = frontWindow()): Menu {
         {
           label: t('menu.resetExercises'),
           click: () => sendMenuCommand('reset-exercises', front)
-        }
+        },
+        ...(isMac ? [] : [{ type: 'separator' as const }, aboutItem])
       ]
     }
   ]

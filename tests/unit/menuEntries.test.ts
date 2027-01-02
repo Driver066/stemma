@@ -12,7 +12,7 @@ function submenu(label: string, items: MenuItemLike[], extra: Partial<MenuItemLi
 
 describe('menuEntries', () => {
   const menu: MenuItemLike[] = [
-    submenu('Stemma', [item('About Stemma', { role: 'about' }), item('Services', { role: 'services', type: 'submenu', submenu: { items: [] } })]),
+    submenu('Stemma', [item('About Stemma'), item('Services', { role: 'services', type: 'submenu', submenu: { items: [] } })]),
     submenu('&File', [
       item('New File', { accelerator: 'CmdOrCtrl+N' }),
       item('', { type: 'separator' }),

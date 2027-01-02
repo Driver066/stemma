@@ -5,6 +5,9 @@ Pick a group to try. See Settings > Shortcuts for the keys on your system. On Ma
 > [!exercise] Command palette %%key command-palette%% %%optional%%
 > Press Cmd+Shift+P for the command palette, type `save`, see that Save is at the top, and press Esc.
 
+> [!exercise] Find the Stemma version %%did about%% %%optional%%
+> Search for `About Stemma` in the command palette and press Enter. Find the version and build commit. Try **Copy version info** to see what you can paste into a bug report. Press Esc to close.
+
 > [!exercise] Go to file %%key quick-open%% %%optional%%
 > Press Cmd+P, type `keys`, press Enter to open keys_demo.py, then come back here.
 

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { promises as fs } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, promises as fs } from 'node:fs'
 import path from 'node:path'
 import { app, editor, launch, modifier, page, readFile, treeItem, useWorkspace, workspace } from './harness'
 
@@ -14,6 +15,36 @@ async function openPalette(): Promise<void> {
   })
   await expect(palette()).toBeVisible()
 }
+
+test('About Stemma identifies the build and copies its full commit', async () => {
+  await openPalette()
+  await input().fill('About Stemma')
+  const about = palette().getByRole('option').filter({ hasText: 'About Stemma' }).first()
+  await expect(about).toContainText(process.platform === 'darwin' ? 'Stemma' : 'Help')
+  await about.click()
+  const dialog = page.getByRole('dialog', { name: 'About Stemma' })
+  const version = await app.evaluate(({ app }) => app.getVersion())
+  await expect(dialog.getByRole('heading')).toContainText(version)
+  const link = dialog.getByRole('link', { name: /^[0-9a-f]{8}$/ })
+  const commit = (await link.count()) ? (await link.getAttribute('href'))!.split('/').pop()! : null
+  if (!process.env.STEMMA_APP) {
+    const head = existsSync('.git') ? execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() : null
+    expect(commit).toBe(head)
+  }
+  if (commit) {
+    await expect(link).toHaveText(commit.slice(0, 8))
+    await expect(link).toHaveAttribute('href', `https://github.com/Driver066/stemma/commit/${commit}`)
+  } else {
+    await expect(dialog).toContainText('Unknown')
+  }
+  await dialog.getByRole('button', { name: 'Copy version info' }).click()
+  await expect(dialog.getByRole('status')).toHaveText('Copied')
+  const platform = process.platform === 'darwin' ? 'macOS' : process.platform === 'win32' ? 'Windows' : 'Linux'
+  const changes = await dialog.getByText(/Local changes/).count() ? ' (Local changes)' : ''
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(`Stemma ${version} · ${platform} · ${commit ?? 'Unknown'}${changes}`)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+})
 
 test('finds commands of the menus with their keys, and runs the one chosen', async () => {
   await openPalette()

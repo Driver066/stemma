@@ -195,6 +195,7 @@ export interface MenuEntry {
 export type MenuCommand =
   | 'save'
   | 'save-all'
+  | 'about'
   | 'check-environment'
   /** Lets the user choose which exercise history to reset. */
   | 'reset-exercises'
