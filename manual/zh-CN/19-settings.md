@@ -69,19 +69,22 @@ Cmd/Ctrl+,（或标题栏右边的齿轮）在标签页里打开设置；没打�
 | 航迹 | Source Serif 4 | 思源黑体 | 思源宋体 | JetBrains Mono |
 | 纸本 | Literata | 思源宋体 | 思源黑体 | Source Code Pro |
 | 手记 | Inter | 霞鹜文楷 | 和正文一样 | Maple Mono |
+| Stemma（Beta · NC） | 微弧 | 微弧 | 微弧 | Stemma Mono |
 
 选好后仍可单独换其中一项。如果新组合不在预设里，就会显示「自定义」。选「跟随主题」可恢复默认，正文和代码用主题的字体，标题跟正文一样。
 
-以下字体随 Stemma 一起安装，可直接选用。
+Stemma 官方安装包提供以下字体，离线也能用。
 
 | 用途 | 字体 |
 | --- | --- |
-| 英文正文 | Inter、Source Serif 4、Literata、Atkinson Hyperlegible Next、IBM Plex Sans、Source Sans 3 |
-| 中文正文 | 思源黑体、思源宋体、霞鹜文楷 |
+| 英文正文 | Inter、Source Serif 4、Literata、Atkinson Hyperlegible Next、IBM Plex Sans、Source Sans 3、微弧（Beta · NC） |
+| 中文正文 | 思源黑体、思源宋体、霞鹜文楷、微弧（Beta · NC） |
 | 标题 | 得意黑，或者上面的中文字体 |
-| 代码 | JetBrains Mono、Fira Code、Cascadia Code、Source Code Pro、Maple Mono |
+| 代码 | JetBrains Mono、Fira Code、Cascadia Code、Source Code Pro、Maple Mono、Stemma Mono（Beta · NC） |
 
-「系统字体」「系统宋体」「系统楷体」用电脑上已有的（Mac 上是苹方、宋体、楷体）。英文和中文分开选：一行里的英文字母用英文字体，汉字用中文字体。代码字体里 JetBrains Mono、Fira Code、Cascadia Code 会把 `!=`、`->` 这类符号连写成一个。代码里的中文注释也用选的中文字体。
+**微弧**（Stemma Rill）收录《通用规范汉字表》全部 8,105 个汉字和常用理工符号。**Stemma Mono** 是等宽代码字体。这两款可选字体仍在测试，单独授权，**仅限非商业使用（NC）**。商用时请换用允许商用的其他字体。这项限制不改变 Stemma 的软件许可，也不影响你对自己内容的权利。
+
+「系统字体」「系统宋体」「系统楷体」用电脑上已有的字体（Mac 上是苹方、宋体、楷体）。同一行里的英文字母和汉字可以分别选用不同的字体。代码里的中文注释也用「中文正文」选的字体。JetBrains Mono、Fira Code、Cascadia Code 会把 `!=`、`->` 这类符号连写成一个。
 
 「中文正文」或「标题」选了**霞鹜文楷**，字体预览上方就会出现「霞鹜文楷粗体描边」。拖动滑块，对比例句里加粗的「角动量」和旁边的英文。只有用文楷显示的粗体汉字会加厚，颜色跟着文字走。标题选「和正文一样」时跟随中文正文。
 

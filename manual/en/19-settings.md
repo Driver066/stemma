@@ -69,19 +69,22 @@ In **Settings > Appearance > Fonts**, choose a **Font preset** to set all four f
 | Flight | Source Serif 4 | Source Han Sans | Source Han Serif | JetBrains Mono |
 | Folio | Literata | Source Han Serif | Source Han Sans | Source Code Pro |
 | Field Notes | Inter | LXGW WenKai | Same as the text | Maple Mono |
+| Stemma (Beta · NC) | Stemma Rill | Stemma Rill | Stemma Rill | Stemma Mono |
 
 You can still change each font separately. If the combination doesn't match a preset, the menu shows **Custom**. Choose **From the theme** to restore the defaults. Text and code use the theme's fonts, and headings follow the text.
 
-These fonts come with Stemma.
+The official installer includes these fonts for offline use.
 
 | For | Fonts |
 | --- | --- |
-| Latin text | Inter, Source Serif 4, Literata, Atkinson Hyperlegible Next, IBM Plex Sans, Source Sans 3 |
-| Chinese text | Source Han Sans (Noto Sans SC), Source Han Serif (Noto Serif SC), LXGW WenKai |
+| Latin text | Inter, Source Serif 4, Literata, Atkinson Hyperlegible Next, IBM Plex Sans, Source Sans 3, Stemma Rill (Beta · NC) |
+| Chinese text | Source Han Sans (Noto Sans SC), Source Han Serif (Noto Serif SC), LXGW WenKai, Stemma Rill (Beta · NC) |
 | Headings | Smiley Sans, or the Chinese fonts above |
-| Code | JetBrains Mono, Fira Code, Cascadia Code, Source Code Pro, Maple Mono |
+| Code | JetBrains Mono, Fira Code, Cascadia Code, Source Code Pro, Maple Mono, Stemma Mono (Beta · NC) |
 
-System, System serif, System Song and System Kai use fonts the computer already has. Latin and Chinese are chosen apart: in one line, Latin letters take the Latin font and Chinese characters the Chinese one. JetBrains Mono, Fira Code and Cascadia Code join signs such as `!=` and `->` into one, and Chinese in code comments takes the Chinese font chosen.
+**Stemma Rill** (微弧) covers all 8,105 characters in the *Table of General Standard Chinese Characters* and includes symbols for math and science. **Stemma Mono** is a monospaced code font. Both are optional beta fonts licensed separately for **noncommercial use only (NC)**. For commercial work, switch to other fonts licensed for that use. This restriction leaves Stemma's software license and your rights to your content unchanged.
+
+System, System serif, System Song and System Kai use fonts the computer already has. You can choose Latin and Chinese text fonts separately, even on the same line. Chinese characters in code comments follow the Chinese text font. JetBrains Mono, Fira Code and Cascadia Code join signs such as `!=` and `->` into one.
 
 Choose **LXGW WenKai** for Chinese text or Headings to show the **LXGW WenKai bold stroke** slider above the font sample. Drag it to compare the bold Chinese characters in 角动量 with the adjacent Latin letters. Only bold Chinese characters set in WenKai get a thicker stroke. It follows the text color. Headings set to Same as the text follow the Chinese text font.
 

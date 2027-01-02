@@ -13,6 +13,8 @@ files:
 asarUnpack:
   - node_modules/pyright/**
   - node_modules/node-pty/**
+  # Keep the optional NC fonts together with their terms, outside app.asar.
+  - out/renderer/stemma-fonts/**
 # node-pty comes with prebuilt binaries for Electron's Node API.
 npmRebuild: false
 afterPack: scripts/after-pack.cjs

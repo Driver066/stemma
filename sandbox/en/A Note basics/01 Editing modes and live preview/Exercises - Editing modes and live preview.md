@@ -195,7 +195,11 @@ These settings carry over to your own folders. Note your choices so you can rest
 > [!exercise] Compare two font presets %%event settings:font-preset%% %%optional%%
 > In Settings > Appearance > Fonts, note your four choices. Under Font preset, choose Flight, then Folio. Compare 角动量 in the heading and the text below it. Which preset uses Source Han Serif in the text?
 >
-> Change only Latin text to Atkinson Hyperlegible Next. Does the preset now read Custom? Settings persist outside the sandbox, so restore your fonts afterwards. The exercise stays complete.
+> Change only Latin text to Atkinson Hyperlegible Next. Does the preset now read Custom?
+>
+> For noncommercial work, you can also try Stemma (Beta · NC). Change only Chinese text to Source Han Sans. Does `return` change in the code sample, or just 转动惯量 in the comment?
+>
+> Settings persist outside the sandbox, so restore your fonts afterwards. The exercise stays complete.
 
 > [!exercise] Try WenKai bold %%event settings:wenkai-stroke%% %%optional%%
 > Narrow the window with the file sidebar open. Use the category menu beside the search box to find Appearance, then widen the window again.
