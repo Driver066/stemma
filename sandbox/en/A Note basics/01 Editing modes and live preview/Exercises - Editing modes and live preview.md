@@ -36,6 +36,16 @@ May I borrow the book? Can you lend it to me?
 
 Compare **borrow** and ==lend==.
 
+> [!exercise] Erase bold and keep the link %%has Open the [practice page](Markdown%20practice.md).%% %%optional%%
+> Sweep “practice page” with Formatting Eraser. Press Esc and check that the text is no longer bold and the link still opens.
+
+Open the [**practice page**](Markdown%20practice.md).
+
+> [!exercise] Keep only the alias %%has Revisit the sample page.%% %%optional%%
+> Right-click “sample page” below and choose Remove Link. Check that the alias remains.
+
+Revisit the [[Markdown practice|sample page]].
+
 ## Optional · Make study cards from a note
 
 > [!exercise] Collect the back before the front %%event cards:back%% %%event cards:front%% %%optional%%
