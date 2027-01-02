@@ -112,6 +112,14 @@ describe('giving text a color', () => {
     expect(shown(part.update(clearFormatting(part)!).state)).toBe(`${red}one </span>[two]${red} three</span>`)
   })
 
+  it('reopens nested colors in order around a partly cleared selection', () => {
+    const bg = '<span style="background-color: yellow">'
+    const state = editor(`${red}one ${bg}two [three] four</span> five</span>`)
+    expect(shown(state.update(clearFormatting(state)!).state)).toBe(
+      `${red}one ${bg}two </span></span>[three]${red}${bg} four</span> five</span>`
+    )
+  })
+
   it('colors several selections in one span, each once', () => {
     const doc = `${red}abcdef</span>`
     const at = doc.indexOf('abcdef')

@@ -1,6 +1,7 @@
 /*
  * The fonts that come with the app, for the font settings (shared/fonts.ts).
- * All are under the SIL Open Font License; see THIRD-PARTY-NOTICES.md. A
+ * Fontsource faces are under the OFL. The two optional Stemma fonts have
+ * separate noncommercial terms. See THIRD-PARTY-NOTICES.md. A
  * font's files load only when text is shown in it, and of the large Chinese
  * fonts only the parts with the characters shown. The Chinese fonts are in
  * fontsCjk.css, written by scripts/generate-cjk-fonts.mjs.
@@ -66,4 +67,27 @@
   font-display: swap;
   font-weight: 400;
   src: url('../../../node_modules/@fontsource/maple-mono/files/maple-mono-latin-400-italic.woff2') format('woff2');
+}
+
+/* Independent Beta fonts, licensed in public/stemma-fonts/LICENSE.txt.
+ * Keep Han out of the Latin alias even when the Chinese row follows the
+ * theme. The Chinese alias also serves comments after the code font. */
+@font-face {
+  font-family: 'Stemma Rill Latin';
+  font-display: swap;
+  src: url('/stemma-fonts/StemmaRill-Beta-NC.woff2') format('woff2');
+  unicode-range: U+0000-2E7F;
+}
+
+@font-face {
+  font-family: 'Stemma CJK Rill';
+  font-display: swap;
+  src: url('/stemma-fonts/StemmaRill-Beta-NC.woff2') format('woff2');
+  unicode-range: U+2E80-2FDF, U+3000-303F, U+3100-312F, U+31A0-31EF, U+3200-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF, U+20000-2FA1F;
+}
+
+@font-face {
+  font-family: 'Stemma Mono';
+  font-display: swap;
+  src: url('/stemma-fonts/StemmaMono-Beta-NC.woff2') format('woff2');
 }

@@ -57,10 +57,15 @@ test('anchors the sidebar at the left and the search button over the middle of Q
 })
 
 test('keeps sandbox, search and window controls apart in both languages at minimum width and high zoom', async () => {
-  test.skip(process.platform === 'darwin')
-  await heading('File').click()
-  await menu().getByText('Open Sandbox').click()
-  const badge = page.locator('.sandbox-badge')
+  if (process.platform === 'darwin') {
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0].webContents.send('menu:command', 'open-sandbox')
+    })
+  } else {
+    await heading('File').click()
+    await menu().getByText('Open Sandbox').click()
+  }
+  const badge = page.locator('.title-bar-end .sandbox-badge')
   await expect(badge).toBeVisible()
   for (const language of ['en', 'zh-CN'] as const) {
     await page.evaluate((language) => window.stemma.settings.update({ language }), language)
@@ -80,12 +85,14 @@ test('keeps sandbox, search and window controls apart in both languages at minim
       }
       const layout = await page.locator('.title-bar').evaluate((bar) => {
         const rect = (selector: string) => bar.querySelector(selector)!.getBoundingClientRect()
+        const start = rect(bar.querySelector('.title-menu') ? '.title-menu' : '.title-bar-start button')
         const search = rect('.search-button')
         const leave = rect('.sandbox-badge')
         return {
           center: search.left + search.width / 2 - window.innerWidth / 2,
           vertical: search.top + search.height / 2 - leave.top - leave.height / 2,
-          drag: search.left - rect('.title-menu').right,
+          height: leave.height - search.height,
+          drag: search.left - start.right,
           before: leave.left - search.right,
           after: rect('.title-bar-drafts').left - leave.right,
           toggle: rect('.title-bar-start button').width
@@ -93,6 +100,7 @@ test('keeps sandbox, search and window controls apart in both languages at minim
       })
       expect(layout.center).toBeCloseTo(0, 0)
       expect(layout.vertical).toBeCloseTo(0, 0)
+      expect(layout.height).toBe(0)
       expect(layout.drag).toBeGreaterThanOrEqual(29)
       expect(layout.before).toBeGreaterThanOrEqual(7)
       expect(layout.after).toBeGreaterThanOrEqual(5)

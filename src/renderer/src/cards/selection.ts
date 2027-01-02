@@ -1,12 +1,20 @@
 import { appendSelection, blankCard } from '../../../shared/studyCards'
-import type { CardText, Face } from '../../../shared/studyCards'
+import type { MaskedPicture } from '../../../shared/imageTape'
+import type { CardText, Face, Citation } from '../../../shared/studyCards'
 import { createChannel } from '../events'
 import { documentInPanel } from '../editor/registry'
 import { fileKind } from '../editor/languages'
 import { recordEvent } from '../exercises/facts'
 import { workspaceFiles } from '../links/fileIndex'
 
-export const sendToCard = createChannel<{ face: Face; text: string; source: string }>()
+export interface Excerpt {
+  face: Face
+  text: string
+  source: string
+  citations?: Citation[]
+  picture?: MaskedPicture
+}
+export const sendToCard = createChannel<Excerpt>()
 
 export function selectedText(tab: string | null): string {
   const doc = tab && documentInPanel(tab)
@@ -35,8 +43,10 @@ export class CardDraft {
     this.text = text
     this.changes.publish()
   }
-  append(face: Face, text: string, source: string): void {
+  collect({ face, text, source, citations, picture }: Excerpt): void {
     this.sent++
-    this.set(appendSelection(this.text, face, text, source, workspaceFiles()))
+    const next = picture ? { ...this.text, kind: 'occlusion' as const, picture } :
+      appendSelection(this.text, face, text, source, workspaceFiles())
+    this.set(citations ? { ...next, citations: [...(next.citations ?? []), ...citations] } : next)
   }
 }

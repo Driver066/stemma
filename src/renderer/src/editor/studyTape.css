@@ -5,18 +5,18 @@
 
 /* Keep the familiar yellow in Stemma. Mix opaque bands with the paper
    color so customized palettes and dark mode never expose the letters. */
-.cm-editor {
+:is(.cm-editor, .picture-tape) {
   --tape-ink: var(--accent);
   --tape-band: color-mix(in srgb, var(--tape-ink) 51%, var(--surface));
   --tape-base: color-mix(in srgb, var(--tape-ink) 36%, var(--surface));
   --tape-edge: color-mix(in srgb, var(--tape-ink) 78%, var(--text));
 }
 
-:root[data-color-theme='stemma'] .cm-editor {
+:root[data-color-theme='stemma'] :is(.cm-editor, .picture-tape) {
   --tape-ink: #efb526;
 }
 
-:root[data-theme='light'][data-color-theme='stemma'] .cm-editor {
+:root[data-theme='light'][data-color-theme='stemma'] :is(.cm-editor, .picture-tape) {
   --tape-band: #f6cd62;
   --tape-base: #ffdf87;
 }

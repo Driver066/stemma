@@ -149,7 +149,7 @@ Both views can be edited. What you type in one shows in the other at once, and t
 
 To practise a single skill, open the [learning path](23-exercises.md). Its six groups (A–F) match the file tree. You can move on after the basics. Optional exercises have a separate count. To reproduce the launch in the README, try the first exercise in **C Chemistry and labs > 33 Motion, fields and waves** and compare 30° with 60°.
 
-To keep the files, choose **File > Save a Copy of the Sandbox…** and pick a folder outside the sandbox. On Windows and Linux, the Sandbox label and Leave button are on the right of the title bar. In a narrow window a flask icon replaces the label. Clicking Leave in the title bar, opening another folder or quitting Stemma deletes the practice files and their history. Your progress remains. Sidebar and format bar layouts are temporary in this window. Other settings, drafts and tasks are shared with your regular workspace.
+To keep the files, choose **File > Save a Copy of the Sandbox…** and pick a folder outside the sandbox. Look for Sandbox and Leave just to the left of the right sidebar button in the title bar. When space is tight, a flask icon replaces the Sandbox label. Leave stays visible. Clicking Leave in the title bar, opening another folder or quitting Stemma deletes the practice files and their history. Your progress remains. Sidebar and format bar layouts are temporary in this window. Other settings, drafts and tasks are shared with your regular workspace.
 
 ## Checking what is installed
 

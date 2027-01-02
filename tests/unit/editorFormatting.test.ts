@@ -2,6 +2,7 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { EditorSelection, EditorState } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
 import { clearFormatting, isWrapped, toggleWrap } from '../../src/renderer/src/editor/formatting'
+import { obsidianSyntax } from '../../src/renderer/src/editor/obsidianSyntax'
 import { mathSyntax } from '../../src/renderer/src/editor/mathSyntax'
 import { tabstopField } from '../../src/renderer/src/editor/snippets/tabstops'
 
@@ -13,7 +14,7 @@ function editor(text: string): EditorState {
   return EditorState.create({
     doc,
     selection: EditorSelection.single(open, close - 1),
-    extensions: [markdown({ base: markdownLanguage, extensions: [mathSyntax] }), tabstopField]
+    extensions: [markdown({ base: markdownLanguage, extensions: [mathSyntax, obsidianSyntax] }), tabstopField]
   })
 }
 

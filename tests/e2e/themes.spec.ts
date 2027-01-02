@@ -311,6 +311,45 @@ test('font presets update all four choices and allow individual overrides', asyn
   })
 })
 
+test('Stemma beta fonts load offline, separate scripts and keep code monospaced', async () => {
+  await openAppearance()
+  const preset = page.getByRole('combobox', { name: 'Font preset' })
+  await expect(page.getByText(/noncommercial use only/)).toBeVisible()
+  await preset.selectOption('stemma')
+  await expect.poll(async () => (await storedSettings()).fonts).toEqual({
+    latin: 'stemma-rill', cjk: 'stemma-rill', heading: 'stemma-rill', code: 'stemma-mono'
+  })
+  for (const name of ['Font preset', 'Latin text', 'Chinese text', 'Headings', 'Code']) {
+    await expect(page.getByRole('combobox', { name, exact: true }).locator('option:checked')).toHaveText(/Beta .* NC/)
+  }
+  const { widths, ...faces } = await page.evaluate(async () => {
+    const load = async (family: string, text: string) =>
+      (await document.fonts.load('16px "' + family + '"', text)).map(face => face.status)
+    const latin = await load('Stemma Rill Latin', 'I')
+    const han = await load('Stemma CJK Rill', '量')
+    const rare = await load('Stemma CJK Rill', '𬉼')
+    const code = await load('Stemma Mono', '0')
+    const context = document.createElement('canvas').getContext('2d')!
+    context.font = '20px "Stemma Mono"'
+    return {
+      latin, han, rare, code,
+      latinHan: await load('Stemma Rill Latin', '字'),
+      hanLatin: await load('Stemma CJK Rill', 'A'),
+      widths: Array.from('W1i0{}', c => context.measureText(c).width)
+    }
+  })
+  expect(faces).toEqual({
+    latin: ['loaded'], han: ['loaded'], rare: ['loaded'], code: ['loaded'],
+    latinHan: [], hanLatin: []
+  })
+  expect(new Set(widths).size).toBe(1)
+  expect(widths[0]).toBeCloseTo(12, 2)
+  await page.getByRole('combobox', { name: 'Code', exact: true }).selectOption('theme')
+  await expect(preset).toHaveValue('custom')
+  await expect.poll(() => variable('--font-mono')).not.toContain('Stemma Mono')
+  await expect.poll(() => variable('--font-prose')).toContain('Stemma CJK Rill')
+})
+
 test('WenKai stroke follows the chosen Chinese and heading fonts independently', async () => {
   await openAppearance()
   const text = page.getByRole('combobox', { name: 'Chinese text' })

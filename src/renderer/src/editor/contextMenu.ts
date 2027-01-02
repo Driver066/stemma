@@ -47,6 +47,7 @@ import { contextAt } from './snippets/context'
 import { inMatrix, leaveEnvironment } from './snippets/mathKeys'
 import { inTableRow, tableEdit } from './tableCommands'
 import { countsSignificantFigures, FRONT_MATTER_READ } from '../../../shared/chemistry/sigfigs'
+import { unlink } from './unlink'
 import { followLinkAt, linkNodeAt } from './wikiLinks'
 import { addToDictionary, applySuggestion, spellFindingAt, suggestionLabel, turnRuleOff } from './spellCheck'
 import { wordAt } from './dictionary'
@@ -295,6 +296,8 @@ function noteContext(menu: Menu, view: EditorView, surface: 'note' | 'draft' | '
   if (link) {
     menu.item(t('editorMenu.openLink'), () => followLinkAt(view, link.from, link.to))
     menu.item(t('editorMenu.openLinkNewTab'), () => followLinkAt(view, link.from, link.to, true))
+    const remove = unlink(state, link)
+    if (remove) menu.item(t('editorMenu.unlink'), edit(view, now => now.doc === state.doc && !now.readOnly ? remove : null))
     const written = state.sliceDoc(link.from, link.to)
     const [wiki] = findWikiLinks(written)
     if (wiki) {

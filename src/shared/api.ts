@@ -354,6 +354,7 @@ export type ContextMenuItem =
   | { type: 'separator' }
 
 export interface StemmaApi {
+  readAnki(bytes: Uint8Array): Promise<import('./anki').AnkiPackage>
   platform: string
   /** The interface language tag chosen by the main process, such as "zh-CN". */
   locale: string
@@ -838,6 +839,7 @@ export const IPC = {
   frameFullScreen: 'frame:full-screen',
   frameFullScreenChanged: 'frame:full-screen-changed',
   frameTitleBarHeight: 'frame:title-bar-height',
+  ankiRead: 'anki:read',
   fsList: 'fs:list',
   fsRead: 'fs:read',
   fsWrite: 'fs:write',

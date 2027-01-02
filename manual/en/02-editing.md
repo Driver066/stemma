@@ -32,11 +32,19 @@ Cover an answer to test yourself. For example, hide “borrow” in “May I bor
 1. Click **Study Tape** at the right of a Markdown note’s tab bar. Drag across the answer and release. Keep dragging over other answers to add more strips. Line breaks split a strip. The tool skips code, math, links and tables. Press Esc or click the active tool again to return to editing.
 2. In Live Preview or Reading View, click a strip to reveal the answer and click again to cover it. Use the eye button to **Reveal All Tapes** or **Cover All Tapes**. Revealing answers affects only this tab and leaves the file unchanged. Reopening the note covers the answers again.
 3. Click **Study Tape** to show **Tape Eraser**. Drag across several strips and release to remove them together, keeping the words and their formatting.
-4. While editing, click **Formatting Eraser** directly, just before the divider next to the mode button. In Live Preview it sits to the right of the eye. Drag over bold, italics, highlights, underlining or text colors to clear whole runs of styling while keeping the tape and text. Press Esc during a stroke to cancel, or Cmd/Ctrl+Z after releasing to undo the whole stroke.
+4. While editing, click **Formatting Eraser** just left of the divider in the tab bar. Drag across the styles you want to clear. A dashed outline shows the entire affected text, even when a style continues onto another line. Release to apply, press Esc during a stroke to cancel, or press Cmd/Ctrl+Z afterward to undo the whole stroke.
+
+The eraser removes bold, italics, highlights, underlining, strikethrough, text and background colors, and simple HTML styles such as `<b>` and `<mark>`. In Live Preview, tables temporarily appear as editable rows so you can sweep just the text in one cell. Press Esc to exit the tool.
+
+Sweeping `[**paper**](paper.pdf)` leaves a working `[paper](paper.pdf)` link. To keep the label and remove the destination, right-click and choose **[Remove Link](05-links.md#wiki-links)**. The eraser preserves study tape, code and math. To strip inline code backticks, select the code and choose **Clear Formatting** from the context menu.
 
 The note stores the tape as `%%tape%%borrow%%/tape%%`. Edit the word between the markers in source mode. Answers remain accessible when copying or exporting. Never rely on tape to conceal sensitive information.
 
 Tape follows the palette and light or dark appearance. Stemma keeps its yellow tape. Other palettes use their accent color. Changing the theme leaves the note and tape positions intact.
+
+In Live Preview, drag the same tape tool over an embedded workspace picture to cover a rectangle. Try embedding one picture twice. Each copy keeps its own covers as relative coordinates in the note. Resizing the picture preserves their positions. The eye, eraser, undo and redo apply to picture tape too. Click a cover to peek in Live Preview or Reading View.
+
+Right-click the picture and choose **Image tape…** for a larger workspace. Zoom in and use the hand to pan. Drag an existing cover to move it or pull a handle to resize it. Save commits all changes together. The original image stays intact.
 
 ## Make cards from notes
 
@@ -47,7 +55,15 @@ Select text in a Markdown note and click the stacked cards in the tab bar to add
 - With Fill blanks, edit the sentence first. Select a word and click Make blank. Repeat to add more blanks. The underlined text stays editable. Use the cross beside a blank to restore the original text. The back can hold an explanation or stay empty. Answers are checked individually and the card gets one rating.
 - Recall meaning uses a word on the front and its definition on the back. Click Add alternative once per additional answer. Each blank can also have its own alternatives. Put “borrow” and “take on loan” in separate fields to accept either answer. A semicolon within a field stays part of the answer. Enter the words as they appear, without Markdown formatting. Checking ignores case and surrounding spaces.
 
+- Choose **Choice** and enter a question. Select Single answer or Multiple answers, enter each option and mark the correct ones. Add an optional explanation. During review, select your answers and click Check answers. An extra or missed choice counts as a mistake.
+- Choose **Image occlusion**, paste or choose an image, and drag covers over the answers. Or right-click a covered picture in your note and choose **Create image occlusion card…**. The card starts with a separate copy of the covers and keeps using the same image file. You can also start from a [PDF region](15-pdf.md). Use Expand editor for small details. Add notes below if helpful.
+- Click individual covers to reveal or hide them. Opening the last one brings up the explanation and four rating buttons automatically, even from an enlarged image. Use Show answer at any point to reveal everything at once. Rate the whole picture once. All card types share the same decks, practice modes, forecast and review schedule.
+
 ## Decks and reviews
+
+To bring in an Anki deck, export an **.apkg** with media. Click **Import Anki deck…** beside deck settings. Check the counts and confirm. Names such as `Science::Motion` stay together in the deck list. Matching decks receive new cards. Importing the same cards again skips them and keeps your progress.
+
+Basic, reversed and cloze cards import with a fresh schedule. Hints and typed answers appear on the back. Stemma converts common HTML formatting to Markdown and saves PNG, JPEG, WebP and GIF files with your attachments. Review history, scripts, custom styling and audio stay in Anki. Check cards with custom templates after import. For large decks, export smaller subdecks (up to 256 MB per package including expanded contents, 50,000 cards).
 
 Choose a deck from the list at the top. Use the plus button to add a deck and the settings button to rename it, adjust the daily limit or delete an empty deck. Each deck starts with a limit of 10 new cards per day. Set it to 0 for reviews only. In Library, search either side, edit a card, move it to another deck or delete it. Cards and progress stay in Stemma’s local profile under the workspace path. Copying the note or changing that path does not transfer them. Save the draft before leaving the workspace.
 
@@ -113,7 +129,7 @@ Right-click in the editor and the menu offers what fits the place you clicked: f
 | Math | Work Out Result, Significant Figures in This Note, Symbolic Math, Plot Math |
 | A table cell | Table: insert, delete and move rows and columns, align them |
 | A [supported code block](11-running-code.md#code-blocks-in-notes) | Run or check this block, toggle a comment, look up a name |
-| A wiki link | Open Link |
+| A wiki or Markdown link | Open Link, Open Link in New Tab, Remove Link (while editing) |
 | An English word or English selected | Look Up “…” and Synonyms of “…”; Read Aloud From Here, or Read Selection Aloud with a selection (see [Dictionary and synonyms](#dictionary-and-synonyms) and [Reading aloud to proofread](#reading-aloud-to-proofread)) |
 | An English word marked for spelling or grammar | Its suggestions first, then Add "…" to Dictionary or Turn Off Suggestions Like This (see [English spelling and grammar](08-checking.md#english-spelling-and-grammar)) |
 | The space beside the text | Switch between Readable Line Length and the other width, change the editing mode, line numbers, the format bar |

@@ -36,6 +36,16 @@ May I borrow the book? Can you lend it to me?
 
 Compare **borrow** and ==lend==.
 
+> [!exercise] Erase bold and keep the link %%has Open the [practice page](Markdown%20practice.md).%% %%optional%%
+> Sweep “practice page” with Formatting Eraser. Press Esc and check that the text is no longer bold and the link still opens.
+
+Open the [**practice page**](Markdown%20practice.md).
+
+> [!exercise] Keep only the alias %%has Revisit the sample page.%% %%optional%%
+> Right-click “sample page” below and choose Remove Link. Check that the alias remains.
+
+Revisit the [[Markdown practice|sample page]].
+
 ## Optional · Make study cards from a note
 
 > [!exercise] Collect the back before the front %%event cards:back%% %%event cards:front%% %%optional%%
@@ -50,6 +60,11 @@ To borrow is to take temporarily.
 > Add the sentence below to the front and choose Fill blanks. Select “borrow” and click Make blank. Repeat for “lend”. Add “loan” as an alternative for the second blank. Type “**borrow** from someone; **lend** to someone” in the explanation. Move the cursor away to see the formatting, then click Create card.
 
 May I borrow your pen? Can you lend it to me?
+
+> [!exercise] Mark more than one answer %%event cards:choice%% %%optional%%
+> Choose Choice, type “Which numbers are even?” and enter 2, 3 and 4 as separate options. Try Single answer first. Switch to Multiple answers, mark 2 and 4, and create the card. Try selecting only 2 in Free practice.
+> > [!tip]- Bringing your own deck
+> > If you have an Anki .apkg, use Import Anki deck… by deck settings to preview it. Cancel to leave the sandbox unchanged.
 
 > [!exercise] Compare daily review with free practice %%event cards:review%% %%event cards:practice%% %%optional%%
 > In Review, click ⓘ beside Daily review to see where you can practice. Press Esc and click Start. For the meaning card, enter the words without the bold markers and check your answer. Rate a card in the new tab and note its next review time. Return to the note, click the small sidebar button beside Free practice, then rate a card there. Check whether its schedule changed.
@@ -195,7 +210,11 @@ These settings carry over to your own folders. Note your choices so you can rest
 > [!exercise] Compare two font presets %%event settings:font-preset%% %%optional%%
 > In Settings > Appearance > Fonts, note your four choices. Under Font preset, choose Flight, then Folio. Compare 角动量 in the heading and the text below it. Which preset uses Source Han Serif in the text?
 >
-> Change only Latin text to Atkinson Hyperlegible Next. Does the preset now read Custom? Settings persist outside the sandbox, so restore your fonts afterwards. The exercise stays complete.
+> Change only Latin text to Atkinson Hyperlegible Next. Does the preset now read Custom?
+>
+> For noncommercial work, you can also try Stemma (Beta · NC). Change only Chinese text to Source Han Sans. Does `return` change in the code sample, or just 转动惯量 in the comment?
+>
+> Settings persist outside the sandbox, so restore your fonts afterwards. The exercise stays complete.
 
 > [!exercise] Try WenKai bold %%event settings:wenkai-stroke%% %%optional%%
 > Narrow the window with the file sidebar open. Use the category menu beside the search box to find Appearance, then widen the window again.

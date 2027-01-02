@@ -1,6 +1,7 @@
+import { eraseMasks, paintMask } from './imageMasks'
 import { isolateHistory } from '@codemirror/commands'
 import { syntaxTree } from '@codemirror/language'
-import { EditorSelection, Facet, MapMode, Prec, StateEffect } from '@codemirror/state'
+import { EditorSelection, Facet, MapMode, Prec, StateEffect, StateField } from '@codemirror/state'
 import type { Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, keymap } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
@@ -8,14 +9,26 @@ import type { EditingStyle } from '../../../shared/settings'
 import { createChannel } from '../events'
 import { recordEvent } from '../exercises/facts'
 import { t } from '../i18n'
-import { addTape, erasePairs, lineTools, tapeTargets } from './tapeRanges'
-import type { Pair } from './tapeRanges'
+import { addTape, lineTools, tapeTargets } from './tapeRanges'
+import { erasePairs, stylePairs } from './inlineStyles'
+import type { Pair } from './inlineStyles'
 import './studyTape.css'
 
 export type TapeTool = 'tape' | 'erase' | 'format'
 export const tapeControlsChanged = createChannel<void>()
 const style = Facet.define<EditingStyle, EditingStyle>({ combine: (values) => values[0] })
-const redraw = StateEffect.define<null>()
+const redraw = StateEffect.define<TapeTool | null>()
+
+// Tables are block widgets. While erasing, expose their editable text so a
+// sweep uses the same source positions as in ordinary Markdown.
+export const formatErasing = StateField.define<boolean>({
+  create: () => false,
+  update(active, tr) {
+    if (tr.state.readOnly || tr.startState.facet(style) !== tr.state.facet(style)) return false
+    for (const effect of tr.effects) if (effect.is(redraw)) return effect.value === 'format'
+    return active
+  }
+})
 const hide = Decoration.replace({})
 const painting = Decoration.mark({ class: 'cm-tape-painting' })
 
@@ -26,6 +39,8 @@ interface Stroke {
   x: number
   y: number
   hits: Map<number, Pair>
+  masks: Set<HTMLElement>
+  paint?: ReturnType<typeof paintMask>
 }
 
 /** A note's tools and temporary answers belong to its view, not the file
@@ -50,11 +65,13 @@ class TapeOverlay {
 
   private cancel(): void {
     this.stroke?.listeners.abort()
+    this.stroke?.paint?.cancel()
+    this.stroke?.masks.forEach((cover) => delete cover.dataset.erasing)
     this.stroke = null
   }
 
   private refresh(): void {
-    this.view.dispatch({ effects: redraw.of(null) })
+    this.view.dispatch({ effects: redraw.of(this.tool) })
   }
 
   // A caret inside a strip exposes its source for editing. When explicitly
@@ -71,7 +88,7 @@ class TapeOverlay {
       if (!hit) return range
       return EditorSelection.cursor(range.head - hit.from < hit.to - range.head ? hit.from : hit.to)
     })
-    this.view.dispatch({ effects: redraw.of(null), selection: EditorSelection.create(moved, mainIndex) })
+    this.view.dispatch({ effects: redraw.of(this.tool), selection: EditorSelection.create(moved, mainIndex) })
   }
 
   choose(tool: TapeTool | null): void {
@@ -85,6 +102,7 @@ class TapeOverlay {
   }
 
   toggleAll(): void {
+    this.view.contentDOM.querySelectorAll('[data-mask][data-flipped]').forEach((el) => el.removeAttribute('data-flipped'))
     this.revealed = !this.revealed
     this.flipped.clear()
     this.preview()
@@ -98,6 +116,7 @@ class TapeOverlay {
     if (changedMode) {
       this.tool = null
       this.revealed = false
+      this.view.contentDOM.querySelectorAll('[data-mask][data-flipped]').forEach((el) => el.removeAttribute('data-flipped'))
       this.flipped.clear()
       queueMicrotask(() => tapeControlsChanged.publish())
     }
@@ -128,8 +147,8 @@ class TapeOverlay {
         for (let n = Math.max(seen + 1, state.doc.lineAt(visible.from).number); n <= last; n++) {
           seen = n
           const line = state.doc.line(n)
-          if (this.tool !== 'format' && !line.text.includes('%%tape%%')) continue
-          const { tapes, formats } = lineTools(state, line)
+          if (!line.text.includes('%%tape%%')) continue
+          const { tapes } = lineTools(state, line)
           for (const pair of tapes) {
             const { from, start, end, to } = pair
             const editing = !state.readOnly && !this.tool && state.selection.ranges.some((r) => r.empty && from < r.head && r.head < to)
@@ -141,15 +160,16 @@ class TapeOverlay {
             marks.push(Decoration.mark({ class: 'cm-study-tape cm-tape-' + name, attributes }).range(start, end))
             if (this.tool === 'erase') this.targets.set(from, pair)
           }
-          if (this.tool === 'format') {
-            for (const pair of formats) {
-              this.targets.set(pair.from, pair)
-              const pending = this.stroke?.hits.has(pair.from)
-              marks.push(Decoration.mark({
-                class: pending ? 'cm-tape-erasing' : 'cm-format-target',
-                attributes: { 'data-erase-format': String(pair.from) }
-              }).range(pair.start, pair.end))
-            }
+        }
+        if (this.tool === 'format') {
+          for (const pair of stylePairs(state, syntaxTree(state), visible.from, visible.to)) {
+            if (this.targets.has(pair.from)) continue
+            this.targets.set(pair.from, pair)
+            const pending = this.stroke?.hits.has(pair.from)
+            marks.push(Decoration.mark({
+              class: pending ? 'cm-tape-erasing' : 'cm-format-target',
+              attributes: { 'data-erase-format': String(pair.from) }
+            }).range(pair.start, pair.end))
           }
         }
       }
@@ -169,6 +189,10 @@ class TapeOverlay {
     for (let i = 1; i <= count; i++) {
       const hit = this.view.dom.ownerDocument.elementFromPoint(stroke.x + dx * i / count, stroke.y + dy * i / count)
       if (!hit || !this.view.contentDOM.contains(hit)) continue
+      if (this.tool === 'erase' && hit instanceof HTMLElement && hit.hasAttribute('data-mask')) {
+        stroke.masks.add(hit)
+        hit.dataset.erasing = 'true'
+      }
       for (let el: Element | null = hit; el && el !== this.view.contentDOM; el = el.parentElement) {
         if (!el.hasAttribute(attr)) continue
         const key = Number(el.getAttribute(attr))
@@ -186,10 +210,18 @@ class TapeOverlay {
     const target = event.target
     if (!(target instanceof Element) || target.closest('.cm-content') !== view.contentDOM) return
     if (target.closest('button, input, textarea')) return
+    const image = target.closest<HTMLElement>('.cm-embed-image')
+    if (image && target.closest('.cm-image-resize')) return
+    if (image && !tool && target.hasAttribute('data-mask')) {
+      event.preventDefault()
+      event.stopPropagation()
+      target.toggleAttribute('data-flipped')
+      return
+    }
     // Reading View makes the whole content DOM read-only. Only exclude
     // embedded widgets, not that outer editor.
     const widget = target.closest('[contenteditable=false]')
-    if (widget && view.contentDOM.contains(widget) && widget !== view.contentDOM) return
+    if (!image && widget && view.contentDOM.contains(widget) && widget !== view.contentDOM) return
     if (!tool) {
       const tape = target.closest<HTMLElement>('[data-tape]')
       if (!tape) return
@@ -203,15 +235,21 @@ class TapeOverlay {
       return
     }
     if (view.state.readOnly || !target.closest('.cm-line')) return
-    const anchor = view.posAtCoords({ x: event.clientX, y: event.clientY })
+    if (image && tool === 'format') return
+    const anchor = image ? view.posAtDOM(image) : view.posAtCoords({ x: event.clientX, y: event.clientY })
     if (anchor === null) return
     event.preventDefault()
     view.focus()
     const listeners = new AbortController()
-    const stroke: Stroke = { anchor, head: anchor, x: event.clientX, y: event.clientY, hits: new Map(), listeners }
+    const stroke: Stroke = { anchor, head: anchor, x: event.clientX, y: event.clientY, hits: new Map(), masks: new Set(), listeners }
+    if (image && tool === 'tape') {
+      stroke.paint = paintMask(view, image, event)
+      if (!stroke.paint) return
+    }
     this.stroke = stroke
     const move = (e: PointerEvent): void => {
       if (e.pointerId !== event.pointerId) return
+      if (stroke.paint) return stroke.paint.move(e)
       const before = stroke.hits.size, previous = stroke.head
       if (tool === 'tape') stroke.head = view.posAtCoords({ x: e.clientX, y: e.clientY }, false)
       else this.sweep(stroke, e.clientX, e.clientY)
@@ -224,14 +262,18 @@ class TapeOverlay {
     const finish = (e: PointerEvent): void => {
       if (e.pointerId !== event.pointerId) return
       move(e)
+      const images = stroke.paint ? stroke.paint.change() : eraseMasks(view, stroke.masks)
       this.cancel()
-      const spans = tool === 'tape' ? tapeTargets(view.state, anchor, stroke.head) : []
-      if (view.state.readOnly || (!spans.length && !stroke.hits.size)) return this.refresh()
-      const changes = view.state.changes(tool === 'tape' ? addTape(spans) : erasePairs(stroke.hits.values()))
+      const spans = tool === 'tape' && !stroke.paint ? tapeTargets(view.state, anchor, stroke.head) : []
+      if (view.state.readOnly || (!spans.length && !stroke.hits.size && !images.length)) return this.refresh()
+      const changes = view.state.changes([tool === 'tape' ? addTape(spans) : erasePairs(stroke.hits.values()), ...images])
       view.dispatch({
-        changes, selection: { anchor: changes.mapPos(stroke.head, stroke.head < anchor ? -1 : 1) },
+        changes,
+        // Keep the caret clear of image markup and let table previews return on exit.
+        selection: image || tool === 'format' ? undefined : { anchor: changes.mapPos(stroke.head, stroke.head < anchor ? -1 : 1) },
         annotations: isolateHistory.of('full'), userEvent: 'input.tape'
       })
+      if (stroke.paint && images.length) recordEvent('tape:image')
       recordEvent('tape:' + (tool === 'tape' ? 'add' : tool))
     }
     const options = { signal: listeners.signal, capture: true }
@@ -247,10 +289,13 @@ export const tapeOverlay = ViewPlugin.fromClass(TapeOverlay, { decorations: (plu
 
 export function studyTape(mode: EditingStyle): Extension {
   return [
-    style.of(mode), tapeOverlay,
+    style.of(mode), formatErasing, tapeOverlay,
     EditorView.editorAttributes.of((view) => {
-      const tool = view.plugin(tapeOverlay)?.tool
-      return tool ? { 'data-tape-tool': tool } : null
+      const plugin = view.plugin(tapeOverlay)
+      const attrs: Record<string, string> = {}
+      if (plugin?.tool) attrs['data-tape-tool'] = plugin.tool
+      if (plugin?.revealed) attrs['data-images-open'] = 'true'
+      return attrs
     }),
     Prec.highest(keymap.of([{ key: 'Escape', run(view) {
       const plugin = view.plugin(tapeOverlay)

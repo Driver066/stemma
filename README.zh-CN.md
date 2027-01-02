@@ -129,4 +129,6 @@ Copyright © 2026 Xiaocheng Zhu.
 
 Stemma 是自由软件：你可以按自由软件基金会发布的 [GNU 通用公共许可证](LICENSE)第 3 版，或（由你选择）任何更新的版本的条款再发布和修改它（GPL-3.0-or-later）。它不附带任何担保，详见许可证全文。
 
+可选的测试版字体 [Stemma Rill（微弧）和 Stemma Mono](src/renderer/public/stemma-fonts/LICENSE.txt) 单独授权，**禁止商用（NC）**。应用程序仍适用 GPL。
+
 0.10.0 及更早的版本以 MIT 许可证发布，那些版本仍适用 MIT。改编自其他项目的部分列在 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。

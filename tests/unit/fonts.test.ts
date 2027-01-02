@@ -25,6 +25,24 @@ describe('font settings', () => {
     }
   })
 
+  it('keeps Rill text, headings and Mono independently selectable', () => {
+    const preset = FONT_PRESETS.find(({ id }) => id === 'stemma')!
+    expect(normalizeFonts(preset.fonts)).toEqual({
+      latin: 'stemma-rill', cjk: 'stemma-rill', heading: 'stemma-rill', code: 'stemma-mono'
+    })
+    const rill = "'Stemma CJK Rill', 'Stemma Rill Latin'"
+    expect(fontStacks(preset.fonts)).toEqual({
+      prose: rill + ', ' + DEFAULT_PROSE_STACK,
+      heading: rill + ', var(--font-prose)',
+      mono: "'Stemma Mono', 'Stemma CJK Rill', " + DEFAULT_MONO_STACK
+    })
+    expect(fontStacks({ ...DEFAULT_FONTS, code: 'stemma-mono' })).toEqual({
+      prose: null, heading: null, mono: "'Stemma Mono', " + DEFAULT_MONO_STACK
+    })
+    expect(fontStacks({ ...DEFAULT_FONTS, cjk: 'stemma-rill', latin: 'inter' }).prose)
+      .toBe("'Stemma CJK Rill', 'Inter Variable', " + DEFAULT_PROSE_STACK)
+  })
+
   it('leave the fonts to the theme by default', () => {
     expect(fontStacks(DEFAULT_FONTS)).toEqual({ prose: null, heading: null, mono: null })
   })
