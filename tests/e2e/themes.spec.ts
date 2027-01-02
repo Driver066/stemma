@@ -115,6 +115,25 @@ test('a color theme changes the colors of both looks, and the window behind them
   expect(await variable('--h1-color')).toBe('')
 })
 
+test('study card tabs use the timer palette even with the pointer on the selected section', async () => {
+  await page.evaluate(() => window.stemma.settings.update({ theme: 'dark', darkColorTheme: 'new-year-2027' }))
+  await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'new-year-2027')
+  await showPanel('timer')
+  const timer = await page.locator('.timer-kinds').evaluate((bar) => {
+    const selected = getComputedStyle(bar.querySelector('[aria-selected="true"]')!)
+    return { bar: getComputedStyle(bar).backgroundColor, surface: selected.backgroundColor, accent: selected.color }
+  })
+
+  await showPanel('cards')
+  const tabs = page.locator('.card-tabs')
+  await expect(tabs).toHaveCSS('background-color', timer.bar)
+  const create = tabs.locator('[data-section="create"]')
+  await create.click()
+  await expect(create).toHaveCSS('background-color', timer.surface)
+  await expect(create).toHaveCSS('color', timer.accent)
+  await expect(tabs.locator('[data-section="browse"]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+})
+
 test('timer tabs and buttons take the new colors in the same frame as the ring', async () => {
   await page.evaluate(() => window.stemma.settings.update({ theme: 'dark', colorTheme: 'orchard' }))
   await showPanel('timer')
