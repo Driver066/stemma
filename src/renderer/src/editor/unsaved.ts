@@ -1,3 +1,4 @@
+import { canLeaveIpad } from '../ipad/board'
 import { alerts } from '../notifications'
 import { baseName } from '../../../shared/paths'
 import { t } from '../i18n'
@@ -62,7 +63,7 @@ export interface Leaving {
  * to be kept. Resolves to null if the user cancels.
  */
 export async function settleBeforeLeaving(): Promise<Leaving | null> {
-  if (!(await confirmToolboxesClose())) return null
+  if (!canLeaveIpad() || !(await confirmToolboxesClose())) return null
   let discarded: string[] = []
   if (!autoSaveOn()) {
     const files = [...new Set(unsavedDocuments())]

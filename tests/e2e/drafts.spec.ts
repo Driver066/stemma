@@ -380,7 +380,9 @@ test('keeps a problem copied from a note in the Markdown draft, works out its ma
   await problem.click({ button: 'right', position: { x: 2, y: 8 } })
   const draft = bar().locator('.draft-markdown')
   await expect(draft).toBeVisible()
-  await expect(bar().getByRole('tab', { name: 'Markdown Draft' })).toHaveAttribute('aria-selected', 'true')
+  // The expand button can leave the selected draft in the overflow menu.
+  const selected = bar().locator('.side-tab[aria-selected=true], .side-tab-more[data-active=true]')
+  await expect(selected).toHaveAccessibleName(/^(More sidebar tabs · )?Markdown Draft$/)
   await expect(draft.locator('.cm-content')).toContainText('A block of mass')
   await expect(clear()).toHaveAttribute('data-filled', 'true')
 

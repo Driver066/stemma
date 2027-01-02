@@ -19,7 +19,7 @@ On Windows and Linux, read Ctrl for Cmd and Alt for Opt; where they use other ke
 | Cmd+S | Save |
 | Cmd+, | Settings |
 | Cmd+\\ | Show or hide the left sidebar |
-| Ctrl+Cmd+1–9 (Windows and Linux: Ctrl+Shift+1–9) | Open Files, Outline, Links, Formulas, Constants, Chemistry, Functions, Variables or Problems on either side. Use the View menu for [Timer](24-timer.md), [To-Do](25-tasks.md), [Web Page](17-browser.md#the-web-panel-of-the-side-bars) and [Samples](11-running-code.md#check-an-assignment-with-samples) |
+| Ctrl+Cmd+1–9 (Windows and Linux: Ctrl+Shift+1–9) | Open Files, Outline, Links, Formulas, Constants, Chemistry, Functions, Variables or Problems on either side. Use the View menu for [Timer](24-timer.md), [To-Do](25-tasks.md), [Web Page](17-browser.md#the-web-panel-of-the-side-bars), [Samples](11-running-code.md#check-an-assignment-with-samples) and [Tablet Board](22-drawing.md#draw-with-an-ipad) |
 | Cmd+Opt+\\ | Show or hide the right sidebar |
 | Cmd+Opt+S | Open another view of the file on the right, to [see the same file side by side](01-getting-started.md#the-same-file-side-by-side) |
 | Ctrl+Opt+1–6 (Windows and Linux: Ctrl+Alt+Shift+1–6) | [Drafts](21-scratchpad.md): plot, calculator, structure, code, Markdown, drawing board; again to hide it |

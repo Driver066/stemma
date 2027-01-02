@@ -1,9 +1,8 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { drawingName, isEmptyScene, isTextNote, serializeScene } from '../../../shared/drawing'
+import { isEmptyScene, isTextNote } from '../../../shared/drawing'
 import type { DrawingScene } from '../../../shared/drawing'
 import { DrawingCanvas } from '../drawing/DrawingCanvas'
-import { saveAttachments } from '../editor/attachments'
-import { editDocument } from '../editor/registry'
+import { insertDrawing } from '../drawing/insertDrawing'
 import { describeError } from '../errors'
 import { notices } from '../fileOps'
 import { t, useLocale } from '../i18n'
@@ -54,15 +53,7 @@ const DrawingDraftPage = forwardRef<DraftPageHandle, DraftPageProps>(function Dr
     const scene = drawingDraft.get()
     if (!activePath || !isTextNote(activePath) || isEmptyScene(scene)) return
     try {
-      const data = new TextEncoder().encode(serializeScene(scene))
-      const [saved] = await saveAttachments([{ name: drawingName(new Date()), data }], activePath)
-      if (!saved) return
-      editDocument(activePath, (state) => {
-        const { from, to } = state.selection.main
-        const line = state.doc.lineAt(from)
-        const text = `${from === line.from ? '' : '\n'}${saved.link}\n`
-        return { changes: { from, to, insert: text }, selection: { anchor: from + text.length }, scrollIntoView: true }
-      })
+      await insertDrawing(activePath, scene)
     } catch (error) {
       notices.publish(describeError(error))
     }

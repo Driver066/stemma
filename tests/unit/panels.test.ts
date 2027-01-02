@@ -28,6 +28,7 @@ describe('the default arrangement of the side bars', () => {
       'web',
       'samples',
       'cards',
+      'tablet',
       'draft-plot',
       'draft-calculator',
       'draft-chemistry',
@@ -42,6 +43,7 @@ describe('the default arrangement of the side bars', () => {
   it('tells the kinds apart', () => {
     expect(panelKind('outline')).toBe('navigation')
     expect(panelKind('constants')).toBe('resource')
+    expect(panelKind('tablet')).toBe('resource')
     expect(panelKind('draft-chemistry')).toBe('draft')
   })
 
@@ -96,7 +98,8 @@ describe('reading an arrangement', () => {
       'tasks',
       'web',
       'samples',
-      'cards'
+      'cards',
+      'tablet'
     ])
     expect(layout.hidden).toEqual(['links'])
   })

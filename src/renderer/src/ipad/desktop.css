@@ -1,0 +1,186 @@
+.ipad-slot {
+  height: 100%;
+  container-type: inline-size;
+}
+.ipad-dialog {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.ipad-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 10px;
+  padding: 0 12px 12px;
+  overflow: auto;
+}
+.ipad-body > :not(.ipad-session) { flex: none; }
+
+/* Keep the whole lower edge for paper. Wide views also fit page navigation
+   beside the connection status. The live canvas stays mounted as we resize. */
+.ipad-session {
+  flex: 1;
+  min-height: min-content;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  grid-template-rows: auto minmax(108px, 1fr);
+  grid-template-areas:
+    "state zoom end"
+    "paper paper paper";
+  align-items: center;
+  gap: 8px 12px;
+}
+.ipad-end svg { display: none; }
+.ipad-zoom { grid-area: zoom; }
+.ipad-session .ipad-end { grid-area: end; justify-self: end; }
+.ipad-preview { grid-area: paper; align-self: stretch; }
+.ipad-pages { grid-area: pages; }
+.ipad-session:has(.ipad-pages) {
+  grid-template-columns: auto 1fr auto auto;
+  grid-template-areas:
+    "state pages zoom end"
+    "paper paper paper paper";
+}
+@container (max-width: 610px) {
+  .ipad-session:has(.ipad-pages) {
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-rows: auto auto minmax(108px, 1fr);
+    grid-template-areas:
+      "state zoom end"
+      "pages pages pages"
+      "paper paper paper";
+    row-gap: 4px;
+  }
+}
+@container (max-width: 415px) {
+  .ipad-session, .ipad-session:has(.ipad-pages) {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto minmax(108px, 1fr);
+    grid-template-areas:
+      "state end"
+      "zoom zoom"
+      "paper paper";
+    gap: 4px;
+  }
+  .ipad-session:has(.ipad-pages) {
+    grid-template-rows: auto auto auto minmax(108px, 1fr);
+    grid-template-areas:
+      "state end"
+      "pages pages"
+      "zoom zoom"
+      "paper paper";
+  }
+  .ipad-session .ipad-end { max-width: 100%; white-space: normal; }
+}
+.ipad-dialog footer, .ipad-network, .ipad-dialog .settings-button, .ipad-zoom, .ipad-fit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ipad-fit {
+  flex: none;
+  gap: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 3px 6px;
+  border: none;
+  border-radius: 5px;
+}
+.ipad-fit:hover { background: var(--hover); color: var(--accent); }
+.ipad-body > p { margin: 0; }
+.ipad-body > :is(p, code, .ipad-network) { width: min(100%, 480px); align-self: center; }
+.ipad-network select {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--border-strong);
+  padding: 5px;
+  border-radius: 6px;
+}
+.ipad-trust { padding: 9px 12px; border-radius: 6px; background: var(--hover); }
+.ipad-dialog footer { justify-content: flex-end; flex-wrap: wrap; }
+.ipad-body:not(:has(.ipad-preview)) > :first-child { margin-top: auto; }
+.ipad-body:not(:has(.ipad-preview)) footer { width: min(100%, 480px); align-self: center; margin-bottom: auto; }
+.ipad-dialog .ipad-discard { margin-right: auto; color: var(--danger); }
+.ipad-qr { align-self: center; max-width: 100%; height: auto; border-radius: 8px; }
+.ipad-url { font-size: 12px; user-select: all; overflow-wrap: anywhere; text-align: center; }
+.ipad-dialog [role=alert] { color: var(--danger); overflow-wrap: anywhere; }
+.ipad-state { grid-area: state; font-weight: 600; }
+.ipad-state span { display: inline-block; margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+.ipad-state::before {
+  content: '';
+  display: inline-block;
+  vertical-align: 1px;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  background: var(--text-muted);
+  border-radius: 50%;
+}
+.ipad-state[data-phase=online]::before { background: #20aa80; }
+.ipad-state[data-phase=offline]::before, .ipad-state[data-phase=full]::before { background: #d68631; }
+
+.ipad-preview {
+  min-height: 108px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+  background: var(--chrome);
+  outline: 1px solid var(--border);
+  border-radius: 6px;
+}
+.ipad-preview:active { cursor: grabbing; }
+.ipad-preview:focus-visible { outline: 2px solid var(--accent); }
+.ipad-preview span {
+  position: relative;
+  max-width: 90%;
+  padding: 4px 8px;
+  color: #60718a;
+  background: #fff;
+  border-radius: 4px;
+  text-align: center;
+  pointer-events: none;
+}
+.ipad-sheet {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  pointer-events: none;
+  background: #fff;
+  box-shadow: 0 2px 6px #0001;
+}
+.ipad-sheet canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ipad-zoom, .ipad-pages { display: flex; gap: 4px; justify-content: center; align-items: center; }
+.ipad-pages { flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.ipad-pages span { padding: 0 4px; }
+.ipad-pages .ipad-fit { color: var(--accent); margin-left: 5px; }
+.ipad-pages [aria-pressed='true'] { background: var(--hover); color: var(--text-muted); }
+.ipad-pages button:disabled { opacity: 0.4; }
+.ipad-fit { font-variant-numeric: tabular-nums; justify-content: center; min-width: 64px; }
+.ipad-zoom .icon-button:disabled { opacity: 0.4; }
+@container (max-width: 300px) {
+  .ipad-body { padding: 0 8px 8px; font-size: 12px; }
+  .ipad-network { flex-wrap: wrap; }
+  .ipad-network label { width: 100%; }
+  .ipad-zoom { gap: 0; }
+}
+@container (max-width: 255px) {
+  .ipad-session .ipad-end { padding: 5px; }
+  .ipad-session .ipad-end svg { display: block; }
+  .ipad-session .ipad-end span { display: none; }
+}
