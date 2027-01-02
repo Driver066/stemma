@@ -28,7 +28,6 @@ export interface MenuItemLike {
  * itself, and the system's own lists (Services, the window list) are left out.
  */
 const PALETTE_ROLES = new Set([
-  'about',
   'close',
   'quit',
   'hide',

@@ -1,5 +1,6 @@
 import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
+import { execFileSync } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { build } from 'vite'
@@ -133,10 +134,27 @@ function formulaPacks(): Plugin {
   }
 }
 
-export default defineConfig({
+// Capture the checkout that produced the bundle, including a PR's merge commit.
+// A source archive may have no Git metadata or sit inside an unrelated repository.
+function buildInfo() {
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
+  const unknown = { version, commit: null, dirty: false }
+  if (!existsSync('.git')) return unknown
+  const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  try {
+    const commit = git('rev-parse', '--verify', 'HEAD')
+    const dirty = git('status', '--porcelain', '--untracked-files=normal') !== ''
+    return { version, commit, dirty }
+  } catch {
+    return unknown
+  }
+}
+
+export default defineConfig(() => ({
   main: { plugins: [wordnetText(), ipadPage()] },
   preload: {},
   renderer: {
+    define: { __STEMMA_BUILD__: JSON.stringify(buildInfo()) },
     plugins: [react(), formulaPacks(), excalidrawFonts(), harperWasm()],
     build: {
       rolldownOptions: {
@@ -148,7 +166,7 @@ export default defineConfig({
       }
     },
     // Indigo's worker is a module, and its WebAssembly a file beside it.
-    worker: { format: 'es' },
+    worker: { format: 'es' as const },
     resolve: {
       alias: [
         // Ketcher draws with paper.js. Its full build compiles PaperScript with
@@ -164,4 +182,4 @@ export default defineConfig({
       ]
     }
   }
-})
+}))

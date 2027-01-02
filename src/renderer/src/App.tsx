@@ -121,6 +121,7 @@ import { WebLayer, WebPanelSlot } from './components/WebPanel'
 import { playChime } from './timer/chime'
 import { begin as watchTimers, focusEnded, showLinkedTimer, takeTimerState } from './timer/store'
 import { alarmText } from '../../shared/timer'
+import { AboutDialog } from './components/AboutDialog'
 import { ExerciseResetDialog } from './components/ExerciseResetDialog'
 import { recordCommand, recordEvent, resetFacts, setFrontFile, setProgressScope, watchExercises } from './exercises/store'
 
@@ -267,6 +268,7 @@ async function copyPracticeFiles(): Promise<void> {
 export function App() {
   useLocale()
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null)
+  const [showingAbout, setShowingAbout] = useState(false)
   const [resettingExercises, setResettingExercises] = useState(false)
   /** The folder open now, for a switch to tell whether it really leaves it. */
   const rootRef = useRef<string | null>(null)
@@ -822,6 +824,9 @@ export function App() {
           if (workspaceRef.current) workspaceRef.current.openSettings()
           else openSettingsAt(localStorage.getItem(SETTINGS_CATEGORY_KEY) ?? 'general')
           break
+        case 'about':
+          setShowingAbout(true)
+          break
         case 'check-environment':
           openSettingsAt('general', ENVIRONMENT_CHECK_ID)
           break
@@ -1173,6 +1178,7 @@ export function App() {
 
   return (
     <div className="app">
+      {showingAbout && <AboutDialog onClose={() => setShowingAbout(false)} />}
       {resettingExercises && <ExerciseResetDialog onClose={() => setResettingExercises(false)} />}
       <TitleBar
         title={workspace?.name ?? null}

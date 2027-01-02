@@ -151,6 +151,14 @@ To practise a single skill, open the [learning path](23-exercises.md). Its six g
 
 To keep the files, choose **File > Save a Copy of the Sandbox…** and pick a folder outside the sandbox. Look for Sandbox and Leave just to the left of the right sidebar button in the title bar. When space is tight, a flask icon replaces the Sandbox label. Leave stays visible. Clicking Leave in the title bar, opening another folder or quitting Stemma deletes the practice files and their history. Your progress remains. Sidebar and format bar layouts are temporary in this window. Other settings, drafts and tasks are shared with your regular workspace.
 
+## Finding the version and build commit
+
+Choose **Help > About Stemma** on Windows and Linux, or **Stemma > About Stemma** on macOS. You can also press Cmd/Ctrl+Shift+P and search for **About Stemma** in the command palette.
+
+Test builds can share a version number. Click the short commit ID to see the commit on GitHub. To report a problem, click **Copy version info** and paste the version, operating system and full commit ID into your report.
+
+If you built Stemma with uncommitted changes, **Local changes** appears beside the commit and in the copied text. If Git information was unavailable at build time, the commit reads **Unknown**.
+
 ## Checking what is installed
 
 Click the language in the status bar and choose **Check Environment…**. Check the compiler or interpreter, language tools, formatter and notebook kernel separately. A course JDK can compile code even when it is too old for the Java notebook (17+) or JDT LS runtime (25+). A missing formatter does not block Run.
