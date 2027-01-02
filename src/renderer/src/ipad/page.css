@@ -134,7 +134,17 @@ button svg {
 .actions button:active:not(:disabled), .actions [aria-expanded='true'] { background: #ffffff24; }
 
 .tools button, [data-action='smooth'], [data-action='guides'] { padding: 0 12px; }
-.toolbar button:active:not(:disabled), .toolbar button[aria-pressed='true'] {
+.tools [data-action='shapes'] { position: relative; padding: 0; }
+[data-action='shapes']::after {
+  content: '';
+  position: absolute;
+  right: 5px;
+  bottom: 6px;
+  border: 3px solid transparent;
+  border-right-color: currentColor;
+  border-bottom-color: currentColor;
+}
+.toolbar button:active:not(:disabled), .toolbar button[aria-pressed='true'], [data-action='shapes'][aria-expanded='true'] {
   color: #1e56ac;
   background: #e4efff;
 }
@@ -146,7 +156,7 @@ button svg {
 button:disabled { opacity: .4; cursor: default; }
 .drawing .actions, .drawing .pager, .drawing #options { pointer-events: none; }
 
-#options, #stabilizer {
+#options, #stabilizer, #geometry {
   position: absolute;
   top: 45px;
   right: 9px;
@@ -172,7 +182,7 @@ button:disabled { opacity: .4; cursor: default; }
 }
 [data-action='strength'] svg { width: 14px; }
 [data-action='strength'][aria-expanded='true'] { background: #2868cc; color: #fff; }
-#stabilizer {
+#stabilizer, #geometry {
   top: calc(100% + 4px);
   max-height: calc(100dvh - 100% - 20px);
   overflow: auto;
@@ -190,7 +200,12 @@ button:disabled { opacity: .4; cursor: default; }
 .levels button { flex: 1; font-size: 13px; background: #f4f6f9; }
 .levels [aria-pressed='true'] { background: #e4efff; color: #1e56ac; }
 
-#options p { font-size: 13px; color: #5b6b82; margin: 9px 0 13px; }
+#options p, #geometry p { font-size: 13px; color: #5b6b82; margin: 9px 0 13px; }
+#geometry { left: max(9px, 50% - 413px); right: auto; }
+#geometry p:last-child { margin: 0; }
+.shapes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.shapes button { height: 64px; font-size: 13px; flex-direction: column; gap: 4px; }
+.shapes button:active, .shapes [aria-pressed='true'] { color: #1e56ac; background: #e4efff; }
 .papers { margin-top: 12px; display: flex; gap: 6px; }
 .papers button { flex: 1; flex-direction: column; font-size: 13px; height: 76px; }
 .papers button[aria-pressed='true'] { color: #1e56ac; background: #e4efff; }
@@ -206,21 +221,21 @@ button:disabled { opacity: .4; cursor: default; }
 .papers .grid { background-image: linear-gradient(#d6e1ec 1px, transparent 1px), linear-gradient(90deg, #d6e1ec 1px, transparent 1px); }
 .papers .dots { background-image: radial-gradient(#acbad2 1px, transparent 1px); }
 
-#options > button {
+:is(#options, #geometry) > button {
   justify-content: space-between;
   width: 100%;
   border-radius: 0;
   border-top: 1px solid #e6ebf2;
 }
 
-#options > button span {
+:is(#options, #geometry) > button span {
   padding: 3px;
   width: 42px;
   background: #c3ccda;
   border-radius: 18px;
 }
 
-#options > button span::before {
+:is(#options, #geometry) > button span::before {
   content: '';
   display: block;
   width: 20px;
@@ -229,8 +244,8 @@ button:disabled { opacity: .4; cursor: default; }
   background: white;
 }
 
-#options > button[aria-pressed='true'] span { background: #2868cc; }
-#options > button[aria-pressed='true'] span::before { margin-left: auto; }
+:is(#options, #geometry) > button[aria-pressed='true'] span { background: #2868cc; }
+:is(#options, #geometry) > button[aria-pressed='true'] span::before { margin-left: auto; }
 
 main {
   flex: 1;
@@ -343,6 +358,9 @@ canvas {
   .toolbar i { margin: 0 2px; }
 }
 
+@media (min-width: 661px) and (max-width: 699px) {
+  .toolbar button { min-width: 42px; }
+}
 @media (max-width: 660px) {
   .titlebar { flex-wrap: wrap; height: 90px; padding: 0 4px; }
   .actions { width: 100%; justify-content: center; }
@@ -357,4 +375,10 @@ canvas {
   .sizes { order: 2; }
   .stabilize, [data-action='dash'] { order: 3; }
   .swatches { order: 4; width: 100%; }
+}
+@media (max-width: 405px) {
+  .toolbar button { min-width: calc((100vw - 54px) / 8); }
+  .swatches button { min-width: 44px; }
+  .shapes button { font-size: 12px; }
+  #geometry { padding: 12px; }
 }

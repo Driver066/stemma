@@ -1,9 +1,13 @@
 import { INK_HEIGHT, INK_WIDTH } from '../../../shared/ipad'
 import type { InkAction, InkPoint, InkStroke } from '../../../shared/ipad'
 import { clampZoom, fingerGestures } from './gestures'
+import { canStraighten, shapePoints } from './geometry'
+import type { Shape } from './geometry'
 import { drawInk, steadyPoint } from './ink'
 
 interface Tool {
+  shape: Shape | null
+  straighten: boolean
   smooth: boolean
   strength: number
   dashed: boolean
@@ -60,6 +64,7 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
     moving: 'pointer' | 'stylus' | null
     movedAt: number
     ink: InkStroke | null
+    shape: Shape | null
     last: InkPoint
   } | null = null
   // Only a tool switch arms recovery of a missing down. A hover or an
@@ -79,6 +84,63 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
   const gestures = fingerGestures(() => ({ left, top, scale, fit }), view, handlers.toggleEraser)
   let frame = 0
 
+  // Dragging a shape replaces its outline on each frame. A transparent
+  // layer avoids replaying the rest of a large page with each Pencil move.
+  const outline = document.createElement('canvas')
+  outline.setAttribute('aria-hidden', 'true')
+  outline.style.pointerEvents = 'none'
+  outline.hidden = true
+  canvas.after(outline)
+  let shapeFrame = 0
+  let holdTimer = 0
+  let restingAt: InkPoint | null = null
+
+  function clearShape() {
+    window.clearTimeout(holdTimer)
+    restingAt = null
+    cancelAnimationFrame(shapeFrame)
+    shapeFrame = 0
+    outline.hidden = true
+  }
+
+  function showShape() {
+    shapeFrame = 0
+    if (!active?.ink || !active.shape) return
+    if (outline.width !== canvas.width) outline.width = canvas.width
+    if (outline.height !== canvas.height) outline.height = canvas.height
+    const layer = outline.getContext('2d')!
+    layer.resetTransform()
+    layer.clearRect(0, 0, outline.width, outline.height)
+    layer.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * left, dpr * top)
+    const { ink, shape, start, last } = active
+    ink.points = shapePoints(shape, start, last)
+    drawInk(layer, ink)
+    outline.hidden = false
+    previewStroke(ink)
+  }
+
+  function previewStroke(ink: InkStroke) {
+    if (performance.now() >= previewAt) {
+      previewAt = performance.now() + 70
+      handlers.preview(ink)
+    }
+  }
+
+  function checkHold(next: InkPoint) {
+    // Tiny movements at rest must not keep restarting the timer.
+    if (restingAt && Math.hypot(next[0] - restingAt[0], next[1] - restingAt[1]) * scale < 4) return
+    restingAt = next
+    window.clearTimeout(holdTimer)
+    holdTimer = window.setTimeout(() => {
+      if (!active?.ink || active.start !== active.ink.points[0] || !canStraighten(active.ink.points, active.last, scale)) return
+      active.shape = 'line'
+      // Remove the original freehand trace once. Keep adjusting the endpoint
+      // until lift and commit only the final segment as one undoable edit.
+      previewAt = 0
+      paint()
+    }, 450)
+  }
+
   function paint() {
     cancelAnimationFrame(frame)
     frame = 0
@@ -89,7 +151,10 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
     ctx.fillRect(0, 0, INK_WIDTH, INK_HEIGHT)
     handlers.guides(ctx)
     for (const stroke of strokes) if (!erased.has(stroke.id)) drawInk(ctx, stroke)
-    if (active?.ink) drawInk(ctx, active.ink)
+    if (active?.shape) {
+      cancelAnimationFrame(shapeFrame)
+      showShape()
+    } else if (active?.ink) drawInk(ctx, active.ink)
   }
 
   function view(zoom: number, x: number, y: number) {
@@ -200,10 +265,17 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
 
   function finish() {
     if (!active) return
-    const { ink, last } = active
+    const { ink, shape, start, last } = active
+    clearShape()
     active = null
     const didErase = erased.size > 0
-    if (ink) {
+    if (ink && shape) {
+      // The lift can arrive before the next animation frame. For closed
+      // shapes and arrows the drag endpoint isn't the last point in the path.
+      ink.points = shapePoints(shape, start, last)
+      drawInk(ctx, ink)
+      commit(ink)
+    } else if (ink) {
       // Keep the precise endpoint on short ticks and at corners, without waiting
       // for a future sample. This also covers cancellation and desktop finish.
       const tip = ink.points[ink.points.length - 1]
@@ -220,15 +292,25 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
     handlers.busy(false, didErase)
   }
 
-  function move(sample: PointerEvent | Touch) {
+  function move(sample: PointerEvent | Touch, ending = false) {
     if (!active) return
     const next = point(sample)
     if (!inside(next)) return finish()
     const prev = active.last
+    // Safari may lift the silent twin first, still at its original down
+    // position. Keep the moving stream's endpoint instead of losing a shape.
+    if (ending && active.shape && active.moving && active.moving !== ('pointerId' in sample ? 'pointer' : 'stylus')) {
+      const [x, y] = active.start
+      if (Math.hypot(next[0] - x, next[1] - y) * scale < 4 && Math.hypot(prev[0] - x, prev[1] - y) * scale >= 4) return
+    }
     if (prev[0] === next[0] && prev[1] === next[1]) return
     active.last = next
     let ink = active.ink
     if (!ink) return erase(prev, next)
+    if (active.shape) {
+      if (!shapeFrame) shapeFrame = requestAnimationFrame(showShape)
+      return
+    }
 
     // Paint just the new segment synchronously. Neither a network round trip nor a redraw
     // of previous strokes is required for ink to appear under the Pencil.
@@ -241,10 +323,8 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
     const tip = ink.points[ink.points.length - 1]
     ink.points.push(tool.smooth ? steadyPoint(tip, next, scale, tool.strength) : next)
     drawInk(ctx, ink, ink.points.length - 1)
-    if (performance.now() >= previewAt) {
-      previewAt = performance.now() + 70
-      handlers.preview(ink)
-    }
+    if (tool.straighten && active.start === ink.points[0]) checkHold(next)
+    previewStroke(ink)
   }
 
   function begin(sample: PointerEvent | Touch, eraser: boolean) {
@@ -260,17 +340,18 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
     gestures.reset()
     if (frame) paint()
     const ink: InkStroke | null = tool.erase || eraser ? null : {
-      id: newId(), width: tool.width, color: tool.color, points: [last], ...(tool.dashed && { dashed: true })
+      id: newId(), width: tool.width, color: tool.color, points: [last], ...(tool.dashed && tool.shape !== 'arrow' && { dashed: true })
     }
     active = {
       pointer: isPointer ? sample.pointerId : null, stylus: isPointer ? null : sample.identifier,
       unpaired: !pen ? null : isPointer ? 'pointer' : 'stylus', started: performance.now(),
-      start: last, moving: null, movedAt: 0, ink, last
+      start: last, moving: null, movedAt: 0, ink, last, shape: ink ? tool.shape : null
     }
     handlers.busy(true)
     if (ink) {
-      drawInk(ctx, ink)
       previewAt = performance.now() + 70
+      if (active.shape) showShape()
+      else drawInk(ctx, ink)
     } else erase(last, last)
   }
 
@@ -333,7 +414,7 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
     // pointer ID is still valid until up/cancel. A late toolbar up can even
     // carry the same ID as the new contact on the sheet.
     if (e.type === 'lostpointercapture' || (e.target instanceof Element && e.target.closest('header'))) return
-    if (e.type === 'pointerup') move(e)
+    if (e.type === 'pointerup') move(e, true)
     else if (active.stylus !== null) {
       active.pointer = null
       active.moving = null
@@ -370,7 +451,7 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
           continue
         }
         if (phase === 'move') track('stylus', touch)
-        if (phase === 'end') move(touch)
+        if (phase === 'end') move(touch, true)
         if (phase === 'end' || phase === 'cancel') finish()
       }
     }
@@ -410,6 +491,7 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
         awaitingContact = false
       }
       if (!ready && active) {
+        clearShape()
         active = null
         erased.clear()
         handlers.preview(null)

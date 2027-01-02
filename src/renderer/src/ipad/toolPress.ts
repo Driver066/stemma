@@ -1,6 +1,6 @@
 function isTool(action: string) {
   return action === 'pen' || action === 'erase' || action === 'dash' ||
-    action.startsWith('color-') || action.startsWith('width-')
+    action === 'shapes' || action.startsWith('shape-') || action.startsWith('color-') || action.startsWith('width-')
 }
 
 /** WebKit may send a PointerEvent, a TouchEvent, or both followed by a
@@ -18,6 +18,11 @@ export function bindTools(app: HTMLElement, finishStroke: () => void, activate: 
     unpaired = undefined
     if (!button || !action || button.disabled || !isTool(action)) return
     if (e.cancelable) e.preventDefault()
+    // A shape choice hides its own button on contact. Keep that press on the
+    // fixed header so a drag onto the paper cannot look like a missing pen-down.
+    if ('pointerId' in e && e.pointerType === 'pen') {
+      try { button.closest('header')?.setPointerCapture(e.pointerId) } catch { /* contact already ended */ }
+    }
     const now = performance.now()
     if (last?.button === button && last.stream !== e.type && now - last.time < 100) return
     unpaired = { button, stream: e.type, time: now }

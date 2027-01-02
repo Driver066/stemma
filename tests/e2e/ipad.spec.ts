@@ -575,3 +575,127 @@ test('uses the first Pencil swipe when Safari splits contacts between pointer an
     await page.evaluate(() => { window.confirm = () => true })
   }
 })
+
+test('previews diagram tools, straightens only on hold and sends one editable stroke per shape', async () => {
+  await app.evaluate(() => { process.env.STEMMA_IPAD_TEST_LOOPBACK = '1' })
+  await showPanel('tablet')
+  const panel = page.locator('.ipad-dialog')
+  await panel.getByRole('button', { name: 'Show QR code' }).click()
+  const tablet = await openTablet()
+  try {
+    const draws: import('../../src/shared/ipad').InkStroke[] = []
+    tablet.on('request', request => {
+      if (!request.url().endsWith('/sync')) return
+      const { action, more } = request.postDataJSON()
+      for (const edit of [action, ...(more ?? [])]) {
+        if (edit?.type === 'draw') draws.push(edit.stroke)
+      }
+    })
+    await tablet.goto(await panel.locator('.ipad-url').innerText())
+    await panel.getByRole('button', { name: 'Allow connection' }).click()
+    const button = (name: string) => tablet.locator('[data-action=' + name + ']')
+    const preview = panel.locator('.ipad-preview')
+    await expect(button('pen')).toBeEnabled()
+    const box = (await tablet.locator('#paper').boundingBox())!
+    const x = box.x + box.width / 2, y = box.y + box.height / 2
+    const drag = async (dy: number) => {
+      await tablet.mouse.move(x - 120, y + dy)
+      await tablet.mouse.down()
+      await tablet.mouse.move(x + 60, y + dy + 70, { steps: 8 })
+      await tablet.mouse.up()
+    }
+
+    await button('dash').click()
+    await button('shapes').click()
+    await expect(button('straighten')).toHaveAttribute('aria-pressed', 'false')
+    // A Pencil may slip onto the paper while the shape menu hides beneath
+    // it. That contact only selects a tool. The very next press must draw.
+    const arrow = (await button('shape-arrow').boundingBox())!
+    const cdp = await tablet.context().newCDPSession(tablet)
+    for (const type of ['mousePressed', 'mouseMoved', 'mouseReleased'] as const) {
+      await cdp.send('Input.dispatchMouseEvent', {
+        type, pointerType: 'pen', button: 'left', buttons: type === 'mouseReleased' ? 0 : 1,
+        force: type === 'mouseReleased' ? 0 : 0.5,
+        x: type === 'mousePressed' ? arrow.x + arrow.width / 2 : x,
+        y: type === 'mousePressed' ? arrow.y + arrow.height / 2 : y + 40
+      })
+    }
+    await expect(button('undo')).toBeDisabled()
+    await expect(button('dash')).toBeDisabled()
+    await drag(-175)
+    await expect(preview).toHaveAttribute('data-strokes', '1')
+    expect(draws[0].dashed).toBeFalsy()
+    await button('shapes').click()
+    await button('shape-rectangle').click()
+    await expect(button('dash')).toHaveAttribute('aria-pressed', 'true')
+    await drag(-75)
+    await expect(preview).toHaveAttribute('data-strokes', '2')
+    expect(draws[1].dashed).toBe(true)
+    expect(draws[1].points.at(-1)).toEqual(draws[1].points[0])
+    await button('undo').click()
+    await expect(preview).toHaveAttribute('data-strokes', '1')
+    await button('redo').click()
+    await expect(preview).toHaveAttribute('data-strokes', '2')
+
+    await button('pen').click()
+    await button('dash').click()
+    await button('shapes').click()
+    await button('straighten').click()
+    await button('shapes').click()
+    await tablet.mouse.move(x - 130, y + 100)
+    await tablet.mouse.down()
+    await tablet.mouse.move(x - 40, y + 105, { steps: 6 })
+    await tablet.mouse.move(x + 70, y + 100, { steps: 6 })
+    await expect(tablet.locator('main canvas[aria-hidden=true]')).toBeVisible()
+    await expect(preview).toHaveAttribute('data-preview', 'true')
+    await tablet.mouse.move(x + 110, y + 130)
+    await tablet.mouse.up()
+    await expect(preview).toHaveAttribute('data-strokes', '3')
+    await expect(preview).toHaveAttribute('data-preview', 'false')
+    expect(draws[2].points).toHaveLength(2)
+    expect(draws[2].points[1][1]).toBeGreaterThan(draws[2].points[0][1])
+
+    await tablet.reload()
+    await expect(button('pen')).toHaveAttribute('aria-pressed', 'true')
+    await button('shapes').click()
+    await expect(button('straighten')).toHaveAttribute('aria-pressed', 'true')
+    await button('shape-ellipse').click()
+    await drag(10)
+    await expect(preview).toHaveAttribute('data-strokes', '4')
+    expect(draws).toHaveLength(4)
+    expect(draws[3].points.at(-1)).toEqual(draws[3].points[0])
+
+    // The stream that never moved can report its original coordinates
+    // first on lift. Neither ordering should collapse the ellipse to a dot.
+    await tablet.locator('#paper').evaluate(canvas => {
+      const pen = (type: string, x: number, y: number) => canvas.dispatchEvent(new PointerEvent('pointer' + type, {
+        pointerType: 'pen', pointerId: 12, button: 0, clientX: x, clientY: y, bubbles: true
+      }))
+      const touch = (type: string, x: number, y: number) => {
+        const event = new Event('touch' + type, { bubbles: true, cancelable: true })
+        Object.defineProperty(event, 'changedTouches', {
+          value: [{ identifier: 9, clientX: x, clientY: y, touchType: 'stylus', force: 0.5 }]
+        })
+        canvas.dispatchEvent(event)
+      }
+      pen('down', 350, 220)
+      touch('start', 350, 220)
+      touch('move', 550, 320)
+      pen('up', 350, 220)
+      touch('end', 550, 320)
+      touch('start', 350, 350)
+      pen('down', 350, 350)
+      pen('move', 550, 450)
+      touch('end', 350, 350)
+      pen('up', 550, 450)
+    })
+    await expect(preview).toHaveAttribute('data-strokes', '6')
+    expect(draws[4].points.length).toBeGreaterThan(10)
+    expect(draws[5].points.length).toBeGreaterThan(10)
+    await panel.getByRole('button', { name: 'End connection' }).click()
+    await expect(tablet.locator('#status')).toHaveAttribute('data-phase', 'closed')
+  } finally {
+    await tablet.close()
+    await page.evaluate(() => { window.confirm = () => true })
+  }
+})
