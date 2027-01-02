@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, QrCode, RefreshCw } from 'lucide-react'
+import { ChevronLeft, ChevronRight, QrCode, RefreshCw, Unplug } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -107,6 +107,14 @@ export function IpadBoard({ activePath, slot, active }: BoardProps) {
     reset()
   }
 
+  const endLabel = t(phase === 'online' && busy ? 'ipad.finishing' : 'ipad.end')
+  const endButton = status && !closed && (
+    <button type="button" className="settings-button ipad-end" disabled={busy} onClick={end}
+      title={endLabel} aria-label={endLabel}>
+      <Unplug size={15} aria-hidden="true" /><span>{endLabel}</span>
+    </button>
+  )
+
   return createPortal(
     <section className="ipad-dialog" aria-label={t('ipad.title')}>
       <PanelHeader title={t('ipad.title')} help={t('ipad.help')} />
@@ -141,31 +149,34 @@ export function IpadBoard({ activePath, slot, active }: BoardProps) {
         </>}
         {phase === 'waiting' && <p>{t('ipad.peer', { peer: status?.peer ?? '' })}</p>}
         {status && phase !== 'pairing' && phase !== 'waiting' && (!closed || hasInk) && <>
-          <div className="ipad-state" role="status" data-phase={phase}>
-            {t(`ipad.${status.phase}`)}
-            {status.pending > 0 && !closed && <span>{t('ipad.pending', { count: String(status.pending) })}</span>}
+          <div className="ipad-session">
+            <div className="ipad-state" role="status" data-phase={phase}>
+              {t(`ipad.${status.phase}`)}
+              {status.pending > 0 && !closed && <span>{t('ipad.pending', { count: String(status.pending) })}</span>}
+            </div>
+            {status.pages.length > 1 && <div className="ipad-pages">
+              <button type="button" className="icon-button" disabled={!viewed}
+                title={t('ipad.previous')} aria-label={t('ipad.previous')} onClick={() => setReview(viewed - 1)}>
+                <ChevronLeft size={16} />
+              </button>
+              <span>{viewed + 1} / {status.pages.length}</span>
+              <button type="button" className="icon-button" disabled={viewed + 1 === status.pages.length}
+                title={t('ipad.next')} aria-label={t('ipad.next')} onClick={() => setReview(viewed + 1)}>
+                <ChevronRight size={16} />
+              </button>
+              {!closed && <button type="button" className="ipad-fit" aria-pressed={review === null}
+                onClick={() => setReview(null)}>{t('ipad.follow', { page: String(current + 1) })}</button>}
+            </div>}
+            <IpadPreview key={viewed} strokes={status.pages[viewed]} preview={viewed === current ? status.preview : null}
+              blank={closed || viewed !== current ? t('ipad.emptyPage') : t('ipad.blank')} />
+            {endButton}
           </div>
-          {status.pages.length > 1 && <div className="ipad-pages">
-            <button type="button" className="icon-button" disabled={!viewed}
-              title={t('ipad.previous')} aria-label={t('ipad.previous')} onClick={() => setReview(viewed - 1)}>
-              <ChevronLeft size={16} />
-            </button>
-            <span>{viewed + 1} / {status.pages.length}</span>
-            <button type="button" className="icon-button" disabled={viewed + 1 === status.pages.length}
-              title={t('ipad.next')} aria-label={t('ipad.next')} onClick={() => setReview(viewed + 1)}>
-              <ChevronRight size={16} />
-            </button>
-            {!closed && <button type="button" className="ipad-fit" aria-pressed={review === null}
-              onClick={() => setReview(null)}>{t('ipad.follow', { page: String(current + 1) })}</button>}
-          </div>}
-          <IpadPreview key={viewed} strokes={status.pages[viewed]} preview={viewed === current ? status.preview : null}
-            blank={closed || viewed !== current ? t('ipad.emptyPage') : t('ipad.blank')} />
           {phase === 'offline' && <p>{t('ipad.reconnect')}</p>}
           {closed && status.pages.length > 1 && <p>{t('ipad.allPages')}</p>}
           {closed && <p>{t(activePath && isTextNote(activePath) ? 'ipad.after' : 'ipad.needNote')}</p>}
         </>}
-        {status && !closed && <footer>
-          <button type="button" className="settings-button" disabled={busy} onClick={end}>{t(phase === 'online' && busy ? 'ipad.finishing' : 'ipad.end')}</button>
+        {(phase === 'pairing' || phase === 'waiting') && <footer>
+          {endButton}
           {phase === 'waiting' && <button type="button" className="settings-button settings-button-primary" disabled={busy}
             onClick={() => void run(() => window.stemma.ipad.approve())}>{t('ipad.allow')}</button>}
         </footer>}

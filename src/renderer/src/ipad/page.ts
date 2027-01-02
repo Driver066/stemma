@@ -108,7 +108,7 @@ app.innerHTML = `
       <input id="strength" type="range" min="0" max="100" step="1">
       <div class="range-ends"><span>${t('Off', '关闭')}</span><span>${t('Strong', '强')}</span></div>
       <div class="levels">
-        <button data-action="level-50">${t('Original', '原版')} · 50</button>
+        <button data-action="level-55">${t('Old max', '上版最强')} · 55</button>
         <button data-action="level-65">${t('Default', '默认')} · 65</button>
         <button data-action="level-90">${t('Strong', '强力')} · 90</button>
       </div>
@@ -184,7 +184,7 @@ function selectStrength() {
   stabilizer.querySelector('output')!.value = level + ' / 100'
   control('strength').querySelector('span')!.textContent = String(level)
   control('smooth').setAttribute('aria-pressed', String(tool.smooth))
-  for (const preset of [50, 65, 90]) control('level-' + preset).setAttribute('aria-pressed', String(level === preset))
+  for (const preset of [55, 65, 90]) control('level-' + preset).setAttribute('aria-pressed', String(level === preset))
   if (!stabilizer.hidden) previewStrength()
 }
 

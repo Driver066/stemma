@@ -247,6 +247,20 @@ test('keeps writing through a delayed sync and a missing pen-up, with a movable 
     const sidebarWidth = await width()
     await bar.locator('.side-bar-expand').click()
     await expect.poll(width).toBeGreaterThan(sidebarWidth)
+    // Expanded, all controls share one row and the paper reaches the bottom padding.
+    const layout = await panel.evaluate(el => {
+      const rect = (selector: string) => el.querySelector(selector)!.getBoundingClientRect()
+      const centers = ['.ipad-state', '.ipad-zoom', '.ipad-end'].map(selector => {
+        const box = rect(selector)
+        return box.y + box.height / 2
+      })
+      return {
+        spread: Math.max(...centers) - Math.min(...centers),
+        gap: rect('.ipad-body').bottom - rect('.ipad-preview').bottom
+      }
+    })
+    expect(layout.spread).toBeLessThan(2)
+    expect(layout.gap).toBeLessThanOrEqual(13)
     await bar.locator('.side-bar-expand').click()
     const main = await app.browserWindow(page)
     await main.evaluate(w => w.webContents.send('menu:command', 'show-draft-drawing'))
@@ -423,6 +437,18 @@ test('uses the first contact after a tool change and recovers multiple pages wit
     const counter = panel.locator('.ipad-pages span')
     await expect(counter).toHaveText('3 / 3', { timeout: 12_000 })
     await expect(preview).toHaveAttribute('data-strokes', '0')
+    // Even the minimum sidebar width must keep the controls above the paper.
+    const divider = page.getByRole('separator', { name: 'Resize the scratchpad' })
+    await divider.press('Home')
+    await expect.poll(() => preview.evaluate(e => e.clientWidth)).toBeLessThan(200)
+    await expect(panel.getByRole('button', { name: 'End connection' })).toBeVisible()
+    expect(await panel.locator('.ipad-body').evaluate(el => {
+      const paper = el.querySelector('.ipad-preview')!.getBoundingClientRect()
+      return el.scrollWidth <= el.clientWidth && ['.ipad-pages', '.ipad-zoom', '.ipad-end'].every(
+        selector => el.querySelector(selector)!.getBoundingClientRect().bottom <= paper.top
+      )
+    })).toBe(true)
+    await divider.press('End')
     await panel.getByRole('button', { name: 'Previous page' }).click()
     await expect(counter).toHaveText('2 / 3')
     await expect(preview).toHaveAttribute('data-strokes', '1')
@@ -464,7 +490,9 @@ test('uses the first Pencil swipe when Safari splits contacts between pointer an
     const slider = tablet.locator('#strength')
     await button('strength').click()
     await expect(slider).toHaveValue('65')
-    await button('level-50').click()
+    await button('level-55').click()
+    await expect(slider).toHaveValue('55')
+    await expect(button('level-55')).toHaveAttribute('aria-pressed', 'true')
     const sample = tablet.locator('#stabilizer path').last()
     const original = await sample.getAttribute('d')
     await slider.press('End')

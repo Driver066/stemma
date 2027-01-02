@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { INK_HEIGHT, applyInk, emptyInk, isInkAction, isInkStroke } from '../../src/shared/ipad'
-import type { InkStroke, IpadStatus } from '../../src/shared/ipad'
+import type { InkPoint, InkStroke, IpadStatus } from '../../src/shared/ipad'
 import { parseScene, serializeScene } from '../../src/shared/drawing'
 import { DEFAULT_STRENGTH, drawInk, steadyPoint } from '../../src/renderer/src/ipad/ink'
 import { inkDrawing, inkPages, mergeUpdate } from '../../src/renderer/src/ipad/board'
@@ -36,50 +36,75 @@ describe('iPad ink', () => {
     expect(isInkAction({ type: 'undo', id: 1 })).toBe(false)
   })
 
-  it('keeps the original stabilization at the midpoint', () => {
-    const first: InkStroke['points'][number] = [100, 200, 0.3]
-    const next: InkStroke['points'][number] = [101, 200, 0.8]
-    const stable = steadyPoint(first, next, 1)
-    expect(stable[0]).toBeGreaterThan(100)
-    expect(stable[0]).toBeCloseTo(100.5)
-    expect(stable.slice(1)).toEqual([200, 0.8])
-    expect(steadyPoint(first, next, 10)).toBe(next)
+  it('maps the previous maximum to 55 and keeps the lighter settings', () => {
+    const first: InkPoint = [100, 200, 0.3]
+    const next: InkPoint = [101, 200, 0.8]
+    expect(steadyPoint(first, next, 1, 0)).toBe(next)
+    expect(steadyPoint(first, next, 1, 27.5)).toEqual([100.5, 200, 0.8])
+    expect(steadyPoint(first, next, 1)).toEqual(steadyPoint(first, next, 1, DEFAULT_STRENGTH))
     for (const scale of [0.5, 1, 2, 4, 8]) {
-      for (let i = 1; i < 100; i++) {
-        const sample: InkStroke['points'][number] = [100 + i / 9, 200 + i / 11, 0.5]
-        const point = steadyPoint(first, sample, scale)
-        expect(Math.hypot(point[0] - sample[0], point[1] - sample[1]) * scale).toBeLessThan(1.5)
+      for (let i = 1; i <= 100; i++) {
+        const sample: InkPoint = [100 + i / 9, 200 + i / 11, 0.8]
+        const distance = Math.hypot(sample[0] - first[0], sample[1] - first[1]) * scale
+        const point = steadyPoint(first, sample, scale, 55)
+        if (distance >= 18) expect(point).toBe(sample)
+        else {
+          const weight = (0.56 + 0.28) * (1 - distance / 18)
+          const x = sample[0] + (first[0] - sample[0]) * weight
+          const y = sample[1] + (first[1] - sample[1]) * weight
+          expect(point).toEqual([Math.round(x * 100) / 100, Math.round(y * 100) / 100, 0.8])
+        }
       }
     }
   })
 
-  it('ranges from raw ink to a stronger correction that reaches medium-speed strokes', () => {
-    const first: InkStroke['points'][number] = [100, 200, 0.3]
-    const next: InkStroke['points'][number] = [105, 200, 0.8]
-    expect(steadyPoint(first, next, 1, 0)).toBe(next)
-    expect(steadyPoint(first, next, 1, 50)).toEqual(steadyPoint(first, next, 1))
-    const samples = [0, 25, 50, DEFAULT_STRENGTH, 75, 100].map(strength => steadyPoint(first, next, 1, strength))
-    for (let i = 1; i < samples.length; i++) {
-      expect(samples[i][0]).toBeLessThan(samples[i - 1][0])
-      expect(samples[i].slice(1)).toEqual([200, 0.8])
+  it('increases correction monotonically and leaves pressure and fast strokes untouched', () => {
+    const first: InkPoint = [100, 200, 0.3]
+    const next: InkPoint = [105, 200, 0.8]
+    let x = next[0]
+    for (let strength = 1; strength <= 100; strength++) {
+      const sample = steadyPoint(first, next, 1, strength)
+      expect(sample[0]).toBeLessThanOrEqual(x)
+      expect(sample[0]).toBeGreaterThan(first[0])
+      expect(sample.slice(1)).toEqual([200, 0.8])
+      x = sample[0]
     }
-    const medium: InkStroke['points'][number] = [112, 200, 0.8]
-    expect(steadyPoint(first, medium, 1, 50)).toBe(medium)
-    expect(steadyPoint(first, medium, 1, 100)[0]).toBeLessThan(109)
-    expect(steadyPoint(first, medium, 2, 100)).toBe(medium)
+    const medium: InkPoint = [118, 200, 0.8]
+    expect(steadyPoint(first, medium, 1, 55)).toBe(medium)
+    expect(steadyPoint(first, medium, 1, DEFAULT_STRENGTH)[0]).toBeLessThan(118)
+    expect(steadyPoint(first, medium, 1, 100)[0]).toBeLessThan(111)
+    const fast: InkPoint = [132, 200, 0.8]
+    expect(steadyPoint(first, fast, 1, 100)).toBe(fast)
+  })
+
+  it('reduces jitter on consecutive samples beyond the previous maximum', () => {
+    // Simulate handwriting with a small ripple perpendicular to the stroke.
+    function jitter(strength: number) {
+      let tip: InkPoint = [0, 300, 0.5]
+      let squared = 0
+      for (let i = 1; i <= 400; i++) {
+        const y = 300 + 1.2 * Math.sin(2.26 * i) + 0.38 * Math.sin(1.4 * i)
+        tip = steadyPoint(tip, [1.4 * i, y, 0.5], 1, strength)
+        squared += (tip[1] - 300) ** 2
+      }
+      return Math.sqrt(squared / 400)
+    }
+    const previous = jitter(55)
+    expect(jitter(DEFAULT_STRENGTH)).toBeLessThan(previous)
+    expect(jitter(100)).toBeLessThan(0.7 * previous)
   })
 
   it('bounds maximum stabilization in screen pixels across zoom levels', () => {
-    const first: InkStroke['points'][number] = [100, 200, 0.3]
+    const first: InkPoint = [100, 200, 0.3]
     for (const scale of [0.25, 0.5, 1, 2, 4, 8, 12]) {
       let max = 0
-      for (let i = 1; i <= 200; i++) {
-        const sample: InkStroke['points'][number] = [100 + 0.06 * i / scale, 200 + 0.08 * i / scale, 0.8]
+      for (let i = 1; i <= 320; i++) {
+        const sample: InkPoint = [100 + 0.06 * i / scale, 200 + 0.08 * i / scale, 0.8]
         const point = steadyPoint(first, sample, scale, 100)
         max = Math.max(max, Math.hypot(point[0] - sample[0], point[1] - sample[1]) * scale)
       }
-      expect(max).toBeGreaterThan(3.6)
-      expect(max).toBeLessThan(4)
+      expect(max).toBeGreaterThan(7.5)
+      expect(max).toBeLessThan(7.8)
     }
   })
 

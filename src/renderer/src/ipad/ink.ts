@@ -61,19 +61,20 @@ export function drawInk(context: CanvasRenderingContext2D, stroke: InkStroke, fr
 
 export const DEFAULT_STRENGTH = 65
 
-/** Work in screen pixels so zooming keeps the same feel. The midpoint
- * matches the original filter. Above it, also damp medium-speed strokes.
- * The maximum correction is damping × cutoff / 4, at most 3.78 px. */
-export function steadyPoint(previous: InkPoint, point: InkPoint, scale: number, strength = 50): InkPoint {
+/** The full previous range fits into 0–55. Above 55, raise both damping
+ * and the cutoff for fast strokes. The correction peaks at damping × cutoff
+ * / 4, at most 7.68 screen pixels at any zoom, without waiting for more samples. */
+export function steadyPoint(previous: InkPoint, point: InkPoint, scale: number, strength = DEFAULT_STRENGTH): InkPoint {
   if (!(strength > 0)) return point
-  const amount = Math.min(100, strength) / 50
+  const amount = Math.min(55, strength) / 55 * 2
   const boost = Math.max(0, amount - 1)
-  const cutoff = 10 + 8 * boost
+  const extra = Math.min(1, Math.max(0, (strength - 55) / 45))
+  const cutoff = 10 + 8 * boost + 14 * extra
   const dx = previous[0] - point[0]
   const dy = previous[1] - point[1]
   const distance = Math.hypot(dx, dy) * scale
   if (!distance || distance >= cutoff) return point
-  const damping = 0.56 * Math.min(1, amount) + 0.28 * boost
+  const damping = 0.56 * Math.min(1, amount) + 0.28 * boost + 0.12 * extra
   const weight = damping * (1 - distance / cutoff)
   return [Math.round((point[0] + dx * weight) * 100) / 100, Math.round((point[1] + dy * weight) * 100) / 100, point[2]]
 }
