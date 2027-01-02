@@ -146,7 +146,7 @@ button svg {
 button:disabled { opacity: .4; cursor: default; }
 .drawing .actions, .drawing .pager, .drawing #options { pointer-events: none; }
 
-#options {
+#options, #stabilizer {
   position: absolute;
   top: 45px;
   right: 9px;
@@ -157,6 +157,38 @@ button:disabled { opacity: .4; cursor: default; }
   border-radius: 14px;
   box-shadow: 0 8px 28px #152b4f24;
 }
+
+.stabilize [data-action='smooth'] { border-radius: 9px 0 0 9px; }
+[data-action='strength'] {
+  flex-direction: row-reverse;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  gap: 1px;
+  width: 50px;
+  color: #345680;
+  background: #f1f4f8;
+  border-radius: 0 9px 9px 0;
+  border-left: 1px solid #fff;
+}
+[data-action='strength'] svg { width: 14px; }
+[data-action='strength'][aria-expanded='true'] { background: #2868cc; color: #fff; }
+#stabilizer {
+  top: calc(100% + 4px);
+  max-height: calc(100dvh - 100% - 20px);
+  overflow: auto;
+  touch-action: pan-y;
+}
+#strength-label, .levels, .range-ends { display: flex; align-items: center; justify-content: space-between; }
+#strength-label { font-weight: 600; }
+#strength-label output { color: #255abb; font-variant-numeric: tabular-nums; }
+#stabilizer svg { display: block; width: 100%; margin-top: 12px; background: #f4f7fc; border-radius: 8px; }
+#stabilizer path { fill: none; stroke-linejoin: round; stroke: #b2c3de; stroke-width: 0.6; }
+#stabilizer path + path { stroke: #235db9; stroke-width: 1.1; }
+#strength { display: block; width: 100%; margin: 0; height: 42px; accent-color: #2868cc; touch-action: none; }
+.range-ends { color: #5b6b82; font-size: 12px; margin-top: -6px; }
+.levels { gap: 5px; margin-top: 10px; }
+.levels button { flex: 1; font-size: 13px; background: #f4f6f9; }
+.levels [aria-pressed='true'] { background: #e4efff; color: #1e56ac; }
 
 #options p { font-size: 13px; color: #5b6b82; margin: 9px 0 13px; }
 .papers { margin-top: 12px; display: flex; gap: 6px; }
@@ -307,6 +339,10 @@ canvas {
   .recovery #notice button { font-size: 12px; padding: 0 4px; }
 }
 
+@media (max-width: 735px) {
+  .toolbar i { margin: 0 2px; }
+}
+
 @media (max-width: 660px) {
   .titlebar { flex-wrap: wrap; height: 90px; padding: 0 4px; }
   .actions { width: 100%; justify-content: center; }
@@ -319,6 +355,6 @@ canvas {
   .toolbar > i { display: none; }
   .tools { order: 1; }
   .sizes { order: 2; }
-  [data-action='smooth'], [data-action='dash'] { order: 3; }
+  .stabilize, [data-action='dash'] { order: 3; }
   .swatches { order: 4; width: 100%; }
 }

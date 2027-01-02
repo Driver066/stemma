@@ -59,13 +59,21 @@ export function drawInk(context: CanvasRenderingContext2D, stroke: InkStroke, fr
   }
 }
 
-/** A causal filter for small, slow movements. Its correction peaks at
- * 1.4 screen pixels before rounding and vanishes completely on fast strokes. */
-export function steadyPoint(previous: InkPoint, point: InkPoint, scale: number): InkPoint {
+export const DEFAULT_STRENGTH = 65
+
+/** Work in screen pixels so zooming keeps the same feel. The midpoint
+ * matches the original filter. Above it, also damp medium-speed strokes.
+ * The maximum correction is damping × cutoff / 4, at most 3.78 px. */
+export function steadyPoint(previous: InkPoint, point: InkPoint, scale: number, strength = 50): InkPoint {
+  if (!(strength > 0)) return point
+  const amount = Math.min(100, strength) / 50
+  const boost = Math.max(0, amount - 1)
+  const cutoff = 10 + 8 * boost
   const dx = previous[0] - point[0]
   const dy = previous[1] - point[1]
   const distance = Math.hypot(dx, dy) * scale
-  if (!distance || distance >= 10) return point
-  const weight = 0.56 * (1 - distance / 10)
+  if (!distance || distance >= cutoff) return point
+  const damping = 0.56 * Math.min(1, amount) + 0.28 * boost
+  const weight = damping * (1 - distance / cutoff)
   return [Math.round((point[0] + dx * weight) * 100) / 100, Math.round((point[1] + dy * weight) * 100) / 100, point[2]]
 }

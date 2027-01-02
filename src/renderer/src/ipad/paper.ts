@@ -5,6 +5,7 @@ import { drawInk, steadyPoint } from './ink'
 
 interface Tool {
   smooth: boolean
+  strength: number
   dashed: boolean
   twoFinger: boolean
   erase: boolean
@@ -55,9 +56,15 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
     stylus: number | null
     unpaired: 'stylus' | 'pointer' | null
     started: number
+    start: InkPoint
+    moving: 'pointer' | 'stylus' | null
+    movedAt: number
     ink: InkStroke | null
     last: InkPoint
   } | null = null
+  // Only a tool switch arms recovery of a missing down. A hover or an
+  // unrelated drag across the page must not start a stroke.
+  let awaitingContact = false
   let painted: InkStroke | undefined
   let previewAt = 0
 
@@ -232,7 +239,7 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
       ink = active.ink
     }
     const tip = ink.points[ink.points.length - 1]
-    ink.points.push(tool.smooth ? steadyPoint(tip, next, scale) : next)
+    ink.points.push(tool.smooth ? steadyPoint(tip, next, scale, tool.strength) : next)
     drawInk(ctx, ink, ink.points.length - 1)
     if (performance.now() >= previewAt) {
       previewAt = performance.now() + 70
@@ -247,6 +254,7 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
     // A physical Pencil cannot start a second stroke before it has ended
     // the first. Recover even when iPadOS dropped the previous up/cancel.
     finish()
+    awaitingContact = false
     const last = point(sample)
     if (!inside(last)) return
     gestures.reset()
@@ -256,7 +264,8 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
     }
     active = {
       pointer: isPointer ? sample.pointerId : null, stylus: isPointer ? null : sample.identifier,
-      unpaired: !pen ? null : isPointer ? 'pointer' : 'stylus', started: performance.now(), ink, last
+      unpaired: !pen ? null : isPointer ? 'pointer' : 'stylus', started: performance.now(),
+      start: last, moving: null, movedAt: 0, ink, last
     }
     handlers.busy(true)
     if (ink) {
@@ -270,7 +279,25 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
   function sameContact(sample: PointerEvent | Touch): boolean {
     if (!active || performance.now() - active.started > 80) return false
     const [x, y] = point(sample)
-    return Math.hypot(x - active.last[0], y - active.last[1]) * scale < 4
+    return Math.hypot(x - active.start[0], y - active.start[1]) * scale < 4
+  }
+
+  // Take the first moving stream, not necessarily the first down. A paired
+  // pointer can be silent for the entire swipe. Avoid drawing backwards from
+  // duplicate samples, but let the other stream take over if movement stalls.
+  function track(source: 'pointer' | 'stylus', sample: PointerEvent | Touch) {
+    if (!active) return
+    const now = performance.now()
+    if (active.moving && active.moving !== source && now - active.movedAt < 24) return
+    const last = active.last
+    if ('pointerId' in sample) {
+      for (const point of sample.getCoalescedEvents?.() ?? []) move(point)
+    }
+    move(sample)
+    if (active && last !== active.last) {
+      active.moving = source
+      active.movedAt = now
+    }
   }
 
   canvas.addEventListener('pointerdown', e => {
@@ -293,19 +320,23 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
 
   canvas.addEventListener('pointermove', e => {
     if (e.pointerType === 'touch') return finger(e, 'move')
-    if (active?.pointer !== e.pointerId) return
-    // Safari may omit coalesced events for a local HTTP page.
-    for (const sample of e.getCoalescedEvents?.() ?? []) move(sample)
-    move(e)
+    if (!active && awaitingContact && e.pointerType === 'pen' && e.pressure > 0 && (e.buttons & 33)) {
+      begin(e, !!(e.buttons & 32))
+    }
+    if (active?.pointer === e.pointerId) track('pointer', e)
   })
 
   function release(e: PointerEvent) {
     if (e.pointerType === 'touch') return finger(e, e.type === 'pointerup' ? 'end' : 'cancel')
     if (active?.pointer !== e.pointerId) return
+    // Capture can be transferred or released during a live contact. The
+    // pointer ID is still valid until up/cancel. A late toolbar up can even
+    // carry the same ID as the new contact on the sheet.
+    if (e.type === 'lostpointercapture' || (e.target instanceof Element && e.target.closest('header'))) return
     if (e.type === 'pointerup') move(e)
     else if (active.stylus !== null) {
-      // A touch stream may outlive pointer capture, e.g. with the palm down.
       active.pointer = null
+      active.moving = null
       return
     }
     finish()
@@ -315,8 +346,7 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
   canvas.addEventListener('lostpointercapture', release)
 
   // iPadOS can also expose a stylus through Touch Events. Associate both
-  // streams with one stroke. Only fall back to touch samples if the pointer
-  // stream is missing or was cancelled. Never treat a finger as a Pencil.
+  // streams with one stroke. Never treat a finger as a Pencil.
   function touchEvent(e: TouchEvent) {
     if (e.cancelable) e.preventDefault()
     const phase = e.type === 'touchstart' ? 'start' : e.type === 'touchmove' ? 'move' : e.type === 'touchend' ? 'end' : 'cancel'
@@ -330,13 +360,17 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
           active.unpaired = null
           active.stylus = touch.identifier
         } else begin(touch, false)
+      } else if (!active && awaitingContact && phase === 'move' && touch.force > 0) {
+        begin(touch, false)
       } else if (active?.stylus === touch.identifier) {
         if (phase === 'cancel' && active.pointer !== null) {
           // WebKit may cancel just the Touch stream. Keep using the Pencil.
           active.stylus = null
+          active.moving = null
           continue
         }
-        if (active.pointer === null && phase !== 'cancel') move(touch)
+        if (phase === 'move') track('stylus', touch)
+        if (phase === 'end') move(touch)
         if (phase === 'end' || phase === 'cancel') finish()
       }
     }
@@ -356,6 +390,11 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
 
   return {
     finish,
+    changeTool() {
+      finish()
+      gestures.reset()
+      awaitingContact = true
+    },
     redraw: paint,
     setZoom,
     resetView: () => setZoom(100),
@@ -366,7 +405,10 @@ export function mountPaper(canvas: HTMLCanvasElement, tool: Tool, handlers: Hand
         page = index
         restore(views.get(page))
       }
-      if (!ready) gestures.reset()
+      if (!ready) {
+        gestures.reset()
+        awaitingContact = false
+      }
       if (!ready && active) {
         active = null
         erased.clear()

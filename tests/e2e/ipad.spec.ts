@@ -443,3 +443,107 @@ test('uses the first contact after a tool change and recovers multiple pages wit
     await page.evaluate(() => { window.confirm = () => true })
   }
 })
+
+test('uses the first Pencil swipe when Safari splits contacts between pointer and touch events', async () => {
+  await app.evaluate(() => { process.env.STEMMA_IPAD_TEST_LOOPBACK = '1' })
+  await showPanel('tablet')
+  const panel = page.locator('.ipad-dialog')
+  await panel.getByRole('button', { name: 'Show QR code' }).click()
+  const tablet = await openTablet()
+  try {
+    const actions: import('../../src/shared/ipad').InkAction[] = []
+    tablet.on('request', request => {
+      if (!request.url().endsWith('/sync')) return
+      const { action, more } = request.postDataJSON()
+      if (action) actions.push(action, ...(more ?? []))
+    })
+    await tablet.goto(await panel.locator('.ipad-url').innerText())
+    await panel.getByRole('button', { name: 'Allow connection' }).click()
+    const button = (name: string) => tablet.locator('[data-action=' + name + ']')
+    await expect(button('pen')).toBeEnabled()
+    const slider = tablet.locator('#strength')
+    await button('strength').click()
+    await expect(slider).toHaveValue('65')
+    await button('level-50').click()
+    const sample = tablet.locator('#stabilizer path').last()
+    const original = await sample.getAttribute('d')
+    await slider.press('End')
+    await expect(slider).toHaveValue('100')
+    expect(await sample.getAttribute('d')).not.toEqual(original)
+    await slider.press('Home')
+    await expect(button('smooth')).toHaveAttribute('aria-pressed', 'false')
+    await button('smooth').click()
+    await expect(button('strength')).toHaveText('100')
+    await button('strength').click()
+    await button('level-90').click()
+    await tablet.reload()
+    await expect(button('strength')).toHaveText('90')
+    await expect(button('pen')).toBeEnabled()
+
+    const observed = await tablet.locator('#paper').evaluate(canvas => {
+      const target = (tool: string) => document.querySelector('[data-action=' + tool + ']')!
+      const active = () => target('erase').getAttribute('aria-pressed') === 'true' ? 'erase' : 'pen'
+      const pen = (type: string, x: number, y = 310, element: Element = canvas, pressure = 0.5) =>
+        element.dispatchEvent(new PointerEvent(type, {
+          pointerType: 'pen', pointerId: 5, clientX: x, clientY: y, bubbles: true,
+          button: type === 'pointermove' ? -1 : 0, buttons: pressure ? 1 : 0, pressure
+        }))
+      const touch = (type: string, x: number, element: Element = canvas, y = 310) => {
+        const event = new Event('touch' + type, { bubbles: true, cancelable: true })
+        Object.defineProperty(event, 'changedTouches', {
+          value: [{ identifier: 9, clientX: x, clientY: y, touchType: 'stylus', force: 0.7 }]
+        })
+        element.dispatchEvent(event)
+      }
+      const select = (tool: string) => pen('pointerdown', 100, 70, target(tool))
+      const swipe = () => {
+        pen('pointerdown', 422)
+        touch('start', 422)
+        touch('move', 530)
+        touch('end', 610)
+        pen('pointerup', 610)
+      }
+      // An interrupted vertical stroke must not swallow a finger tool change.
+      pen('pointerdown', 530, 240)
+      pen('pointermove', 530, 350)
+      target('erase').dispatchEvent(new PointerEvent('pointerdown', {
+        pointerType: 'touch', pointerId: 12, button: 0, bubbles: true
+      }))
+      const modes = [active()]
+      swipe()
+      select('pen')
+      swipe()
+      // Touch-only toolbar tap and its delayed compatibility click.
+      touch('start', 110, target('erase'))
+      modes.push(active())
+      pen('pointerdown', 422, 360)
+      touch('start', 422, canvas, 360)
+      pen('lostpointercapture', 422, 360)
+      pen('pointermove', 530, 300)
+      pen('pointerup', 590, 300)
+      select('pen')
+      target('erase').dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }))
+      modes.push(active())
+      pen('pointermove', 250, 310, canvas, 0) // hover
+      pen('pointermove', 420)
+      pen('pointermove', 530)
+      pen('pointerup', 560)
+      // A delayed start twin refers to the original tip, not the latest move.
+      pen('pointerdown', 450)
+      pen('pointermove', 507)
+      touch('start', 450)
+      pen('pointerup', 575)
+      touch('end', 575)
+      return modes
+    })
+    expect(observed).toEqual(['erase', 'erase', 'pen'])
+    await panel.getByRole('button', { name: 'End connection' }).click()
+    await expect(tablet.locator('#status')).toHaveAttribute('data-phase', 'closed')
+    expect(actions.map(action => action.type === 'draw' ? action.stroke.points.length : action.type))
+      .toEqual([2, 'erase', 3, 'erase', 3, 3])
+    await expect(panel.locator('.ipad-preview')).toHaveAttribute('data-strokes', '2')
+  } finally {
+    await tablet.close()
+    await page.evaluate(() => { window.confirm = () => true })
+  }
+})

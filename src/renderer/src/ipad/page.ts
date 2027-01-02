@@ -2,7 +2,8 @@ import { INK_HEIGHT, INK_WIDTH, MAX_INK_PAGES } from '../../../shared/ipad'
 import { connect } from './connection'
 import type { TabletState } from './connection'
 import { mountPaper } from './paper'
-import { drawInk } from './ink'
+import { DEFAULT_STRENGTH, drawInk, steadyPoint } from './ink'
+import { bindTools } from './toolPress'
 import './page.css'
 
 const chinese = navigator.language.toLowerCase().startsWith('zh')
@@ -25,7 +26,7 @@ const guides = [
   ['grid', t('Grid', '方格')],
   ['dots', t('Dots', '点阵')]
 ]
-const tool = { color: colors[0][0], width: 3, erase: false, dashed: false, smooth: true, twoFinger: true }
+const tool = { color: colors[0][0], width: 3, erase: false, dashed: false, smooth: true, strength: DEFAULT_STRENGTH, twoFinger: true }
 let guide = 'blank'
 let autoPen = false
 
@@ -38,6 +39,7 @@ try {
     if (widths.includes(saved.width)) tool.width = saved.width
     if (guides.some(([id]) => id === saved.guide)) guide = saved.guide
     tool.smooth = saved.smooth !== false
+    if (Number.isInteger(saved.strength) && saved.strength > 0 && saved.strength <= 100) tool.strength = saved.strength
     tool.dashed = saved.dashed === true
     autoPen = saved.autoPen === true
     tool.twoFinger = saved.twoFinger !== false
@@ -95,8 +97,22 @@ app.innerHTML = `
       </div>
       <i></i>
       ${button('dash', t('Dashed line', '虚线'), '<path d="M3 12h4m3 0h4m3 0h4" stroke-width="2.5"/>', t('Dash', '虚线'))}
-      ${button('smooth', t('Light stabilization', '轻度稳笔'), '<path d="M2 16c4 0 5-9 10-9s5 9 10 9"/><path d="m5 7 4-4m6 0 4 4" opacity=".5"/>', t('Stabilize', '稳笔'))}
+      <div class="stabilize">
+      ${button('smooth', t('Stabilize', '稳笔'), '<path d="M2 16c4 0 5-9 10-9s5 9 10 9"/><path d="m5 7 4-4m6 0 4 4" opacity=".5"/>', t('Stabilize', '稳笔'))}
+      ${button('strength', t('Stabilization strength', '稳笔强度'), '<path d="m6 9 6 6 6-6"/>', '65')}
+      </div>
     </div>
+    <section id="stabilizer" aria-labelledby="strength-label" hidden>
+      <label id="strength-label" for="strength">${t('Stabilization strength', '稳笔强度')}<output for="strength"></output></label>
+      <svg viewBox="0 0 120 24" aria-hidden="true"><path/><path/></svg>
+      <input id="strength" type="range" min="0" max="100" step="1">
+      <div class="range-ends"><span>${t('Off', '关闭')}</span><span>${t('Strong', '强')}</span></div>
+      <div class="levels">
+        <button data-action="level-50">${t('Original', '原版')} · 50</button>
+        <button data-action="level-65">${t('Default', '默认')} · 65</button>
+        <button data-action="level-90">${t('Strong', '强力')} · 90</button>
+      </div>
+    </section>
     <section id="options" aria-label="${t('Paper & tools', '纸张与工具')}" hidden>
       <b>${t('Paper & tools', '纸张与工具')}</b>
       <div class="papers">
@@ -121,12 +137,22 @@ const hint = app.querySelector<HTMLElement>('#hint')!
 const notice = app.querySelector<HTMLElement>('#notice')!
 const noticeText = notice.querySelector('span')!
 const options = app.querySelector<HTMLElement>('#options')!
+const stabilizer = app.querySelector<HTMLElement>('#stabilizer')!
+const slider = app.querySelector<HTMLInputElement>('#strength')!
 const buttons = new Map(Array.from(app.querySelectorAll('button'), b => [b.dataset.action!, b]))
 const control = (action: string) => buttons.get(action)!
 let state: TabletState
 let busy = false
 let zoom = 100
 let pageIndex = 0
+
+function showStrength(show: boolean) {
+  stabilizer.hidden = !show
+  control('strength').setAttribute('aria-expanded', String(show))
+  if (show) previewStrength()
+}
+control('strength').setAttribute('aria-controls', 'stabilizer')
+showStrength(false)
 
 function showOptions(show: boolean) {
   options.hidden = !show
@@ -135,11 +161,47 @@ function showOptions(show: boolean) {
 control('guides').setAttribute('aria-controls', 'options')
 showOptions(false)
 
+// A magnified sample drawn with the same filter as the sheet. Moving
+// the slider changes the preview without altering any existing ink.
+function previewStrength() {
+  const [raw, filtered] = stabilizer.querySelectorAll('path')
+  let last: [number, number, number] = [0, 0, 0.5]
+  let input = '', result = ''
+  for (let i = 0; i <= 120; i++) {
+    const point: typeof last = [i, 12 + 6 * Math.sin(i / 10) + 1.6 * Math.sin(i * 2.26), 0.5]
+    last = i ? steadyPoint(last, point, 1, Number(slider.value)) : point
+    const op = i ? 'L' : 'M'
+    input += op + point[0] + ' ' + point[1]
+    result += op + last[0] + ' ' + last[1]
+  }
+  raw.setAttribute('d', input)
+  filtered.setAttribute('d', result)
+}
+
+function selectStrength() {
+  const level = tool.smooth ? tool.strength : 0
+  slider.value = String(level)
+  stabilizer.querySelector('output')!.value = level + ' / 100'
+  control('strength').querySelector('span')!.textContent = String(level)
+  control('smooth').setAttribute('aria-pressed', String(tool.smooth))
+  for (const preset of [50, 65, 90]) control('level-' + preset).setAttribute('aria-pressed', String(level === preset))
+  if (!stabilizer.hidden) previewStrength()
+}
+
+function setStrength(value: number) {
+  tool.smooth = value > 0
+  if (value > 0) tool.strength = value
+  selectStrength()
+}
+
+slider.addEventListener('input', () => setStrength(slider.valueAsNumber))
+slider.addEventListener('change', saveOptions)
+selectStrength()
+
 function selectTools() {
   const press = (action: string, selected: boolean) => control(action).setAttribute('aria-pressed', String(selected))
   press('pen', !tool.erase)
   press('erase', tool.erase)
-  press('smooth', tool.smooth)
   press('dash', tool.dashed)
   press('auto', autoPen)
   press('two-finger', tool.twoFinger)
@@ -150,8 +212,10 @@ function selectTools() {
 
 function toggleEraser() {
   if (!state.ready || busy) return
+  paper.changeTool()
   tool.erase = !tool.erase
   showOptions(false)
+  showStrength(false)
   selectTools()
 }
 
@@ -266,7 +330,10 @@ const connection = connect(next => {
     }
     control('out').disabled = !ready || zoom <= 50
     control('in').disabled = !ready || zoom >= 800
-    if (!ready) showOptions(false)
+    if (!ready) {
+      showOptions(false)
+      showStrength(false)
+    }
   }
   if (ready !== prev?.ready || next.page !== prev?.page || next.pages.length !== prev?.pages.length || next.strokes !== prev?.strokes) {
     showPage(next.page)
@@ -330,11 +397,17 @@ function saveCopy() {
 }
 
 app.addEventListener('pointerdown', e => {
-  if (options.hidden || !(e.target instanceof Element)) return
-  if (!e.target.closest('#options, [data-action=guides]')) showOptions(false)
+  if (!(e.target instanceof Element)) return
+  if (!options.hidden && !e.target.closest('#options, [data-action=guides]')) showOptions(false)
+  if (!stabilizer.hidden && !e.target.closest('#stabilizer, [data-action=strength]')) showStrength(false)
 }, true)
 
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !stabilizer.hidden) {
+    showStrength(false)
+    control('strength').focus()
+    return
+  }
   if (e.key === 'Escape' && !options.hidden) {
     showOptions(false)
     control('guides').focus()
@@ -345,30 +418,7 @@ document.addEventListener('keydown', e => {
   if (e.key.toLowerCase() === 'p' && tool.erase) toggleEraser()
 })
 
-// Change the writing tool at contact. A Safari compatibility click may arrive
-// after the next Pencil stroke, or after auto-return has selected the pen again.
-function isTool(action: string) {
-  return action === 'pen' || action === 'erase' || action === 'dash' ||
-    action.startsWith('color-') || action.startsWith('width-')
-}
-
-app.addEventListener('pointerdown', e => {
-  const button = (e.target as Element).closest('button')
-  const action = button?.dataset.action
-  if (!button || !action || button.disabled || e.button !== 0 || !isTool(action)) return
-  e.preventDefault()
-  if (e.pointerType === 'touch' && (busy || Math.max(e.width, e.height) > 80)) return
-  paper.finish()
-  activate(action)
-})
-
-app.addEventListener('click', e => {
-  const button = (e.target as Element).closest('button')
-  const action = button?.dataset.action
-  if (!button || !action || button.disabled) return
-  if (e.detail && isTool(action) && 'PointerEvent' in window) return
-  activate(action)
-})
+bindTools(app, paper.changeTool, activate)
 
 function activate(action: string) {
   if (busy) return
@@ -387,7 +437,9 @@ function activate(action: string) {
   if (action === 'undo' || action === 'redo') return connection.send({ type: action })
   if (action === 'fit') return paper.resetView()
   if (action === 'guides') return showOptions(!!options.hidden)
-  if (action === 'smooth') tool.smooth = !tool.smooth
+  if (action === 'strength') return showStrength(!!stabilizer.hidden)
+  if (action === 'smooth') setStrength(tool.smooth ? 0 : tool.strength)
+  else if (action.startsWith('level-')) setStrength(Number(action.slice(6)))
   else if (action === 'auto') autoPen = !autoPen
   else if (action === 'two-finger') tool.twoFinger = !tool.twoFinger
   else if (action.startsWith('paper-')) {
@@ -401,6 +453,10 @@ function activate(action: string) {
     tool.erase = action === 'erase'
   }
   selectTools()
+  saveOptions()
+}
+
+function saveOptions() {
   try {
     sessionStorage.setItem(optionsKey, JSON.stringify({ ...tool, autoPen, guide }))
   } catch { /* Keep using the selected tools in memory. */ }
