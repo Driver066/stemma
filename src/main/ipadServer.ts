@@ -258,7 +258,9 @@ export async function startIpadServer(
       notify(status())
     }
     if (req.key !== key) return null
-    if (phase === 'full') return { phase, ack }
+    // A full board stays read-only, but the paired tab can still restore
+    // the accepted pages and replay its own unsent edits for PNG export.
+    if (phase === 'full') return { phase, ack, history: req.resume ? history : undefined }
     lastSeen = now
     if (phase === 'waiting') return { phase, ack }
 
@@ -295,8 +297,7 @@ export async function startIpadServer(
           if (ids.size >= MAX_STROKES || totalPoints + stroke.points.length > MAX_POINTS) {
             phase = 'full'
             preview = null
-            notify(status())
-            return { phase, ack }
+            break // Deduct the accepted prefix from pending before notifying the desktop.
           }
           totalPoints += stroke.points.length
           ids.add(stroke.id)

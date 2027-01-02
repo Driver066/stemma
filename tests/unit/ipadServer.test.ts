@@ -1,5 +1,7 @@
 import { get } from 'node:http'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { connect } from '../../src/renderer/src/ipad/connection'
+import type { TabletState } from '../../src/renderer/src/ipad/connection'
 import { ipadAddresses, startIpadServer } from '../../src/main/ipadServer'
 import type { IpadServer } from '../../src/main/ipadServer'
 import { applyBook, inkView, ipadUpdate, MAX_INK_PAGES } from '../../src/shared/ipad'
@@ -45,6 +47,7 @@ async function open() {
 afterEach(() => {
   board?.close()
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
 describe('temporary iPad board', () => {
@@ -306,6 +309,51 @@ describe('temporary iPad board', () => {
     }
     expect(board.status().strokes).toHaveLength(31)
     expect(board.status().phase).toBe('full')
+  })
+
+  it('recovers every page for PNG export after a partially accepted batch fills the board and Safari reloads', async () => {
+    const { send, pair, origin, token } = await open()
+    await pair()
+    const draw = (id: number) => ({ type: 'draw', stroke: { ...stroke, id: String(id) } })
+    for (let seq = 1; seq < 2000; seq += 16) {
+      const pending = Math.min(16, 2000 - seq)
+      const more = Array.from({ length: pending - 1 }, (_, i) => draw(seq + i + 1))
+      const reply = await send({ seq, pending, action: draw(seq), more })
+      expect(await reply.json()).toMatchObject({ ack: seq + pending - 1 })
+    }
+    const batch = [{ type: 'page', page: 1 }, draw(2000), draw(2001), { type: 'page', page: 2 }, draw(2002)]
+    const reply = await send({ seq: 2000, pending: batch.length, action: batch[0], more: batch.slice(1) })
+    expect(reply.status).toBe(413)
+    expect(await reply.json()).toEqual({ phase: 'full', ack: 2001 })
+    expect(board.status().pending).toBe(3)
+    expect((await send({ resume: true, key: 'f'.repeat(32) })).status).toBe(403)
+
+    // The reply never reached Safari. Its reload journal still has the entire batch.
+    const storage = new Map([['stemma.ink', JSON.stringify({ key, token })]])
+    batch.forEach((action, i) => storage.set(key + '.' + (2000 + i), JSON.stringify(action)))
+    vi.stubGlobal('sessionStorage', {
+      getItem: storage.get.bind(storage), setItem: storage.set.bind(storage), removeItem: storage.delete.bind(storage),
+      get length() { return storage.size }, key: (i: number) => Array.from(storage.keys())[i]
+    })
+    vi.stubGlobal('location', { hash: '' })
+    vi.stubGlobal('window', { setTimeout, clearTimeout, addEventListener: vi.fn() })
+    vi.stubGlobal('document', new EventTarget())
+    const http = fetch
+    vi.stubGlobal('fetch', (path: string, init: RequestInit) =>
+      http(origin + path, { ...init, headers: { ...init.headers, Origin: origin } }))
+    let state: TabletState | undefined
+    const tablet = connect(next => { state = next }, vi.fn())
+    await vi.waitFor(() => {
+      expect(state?.phase).toBe('full')
+      expect(storage.has(key + '.2001')).toBe(false)
+    })
+    expect(storage.has(key + '.2002')).toBe(true)
+    expect(state).toMatchObject({ ready: false, page: 2, pending: 3 })
+    expect(state!.pages[0]).toHaveLength(1999)
+    expect(state!.pages.slice(1).map(page => page.map(line => line.id))).toEqual([['2000', '2001'], ['2002']])
+    tablet.send({ type: 'clear' })
+    expect(state!.strokes).toHaveLength(1)
+    expect(board.status().pages).toHaveLength(2)
   })
 
   it('expires a pending invitation even if a device has asked to join', async () => {

@@ -174,7 +174,10 @@ export function connect(render: (state: TabletState) => void, finishStroke: () =
       })
       // Keep the timeout active while reading the body too. A signal can drop
       // after the headers (especially for the long poll).
-      const result: IpadResponse | null = response.ok ? await response.json() : null
+      // Quota replies carry an acknowledgement (and history on resume).
+      // A rejected oversized HTTP body also returns 413, without any JSON.
+      const quota = response.status === 413 && response.headers.get('content-type')?.startsWith('application/json')
+      const result: IpadResponse | null = response.ok || quota ? await response.json() : null
       return { status: response.status, result }
     } finally {
       clearTimeout(alarm)
@@ -229,7 +232,7 @@ export function connect(render: (state: TabletState) => void, finishStroke: () =
     try {
       const response = await post('/sync', request, 4000)
       if (stopped()) return
-      if (response.status === 413) return stop('full')
+      if (response.status === 413 && response.result?.phase !== 'full') return stop('full')
       if (response.status === 403 || response.status === 400) return stop('closed')
       const result = response.result
       if (!result) throw new Error('Unavailable')
@@ -238,14 +241,15 @@ export function connect(render: (state: TabletState) => void, finishStroke: () =
       const previous = phase
       if (result.phase === 'closed') return stop('closed')
       phase = result.phase
-      if (phase === 'online') {
+      if (phase === 'online' || phase === 'full') {
         const count = queue.length
         acknowledge(result.ack)
         if (!ready && result.history) {
           seq = queue.length ? queue[queue.length - 1].seq : result.ack
           board = queue.reduce((value, item) => applyBook(value, item.action), result.history)
-          ready = true
+          ready = phase === 'online'
         }
+        if (phase === 'full') return stop('full')
         if (result.finish) prepareEnd()
         if (request.finish && !result.finish) {
           finishing = false
