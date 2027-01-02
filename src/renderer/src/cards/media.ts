@@ -6,7 +6,7 @@ import { t } from '../i18n'
 
 export const pictureUrl = (path: string) => /^https?:\/\//i.test(path) ? path : workspaceFileUrl(path, fileVersion(path))
 /** Root-relative embeds survive combining selections from different folders. */
-export const pictureLink = (path: string) => '![](/' + markdownAddressFor(path, '') + ')'
+export const pictureLink = (path: string) => '![](/' + markdownAddressFor(path, '').replaceAll('(', '%28').replaceAll(')', '%29') + ')'
 
 export async function keepImage(data: Uint8Array, source: string, ext = 'png'): Promise<string> {
   const name = 'Stemma-' + crypto.randomUUID() + '.' + ext

@@ -142,6 +142,8 @@ test('edits masks on one occurrence, undoes a sweep and takes an independent cop
 })
 
 test('collects selectable PDF text and a high resolution region, jumps to its source and reviews after removal', async () => {
+  await fs.mkdir(path.join(workspace, '.obsidian'), { recursive: true })
+  await fs.writeFile(path.join(workspace, '.obsidian/app.json'), JSON.stringify({ attachmentFolderPath: 'Attachments (figs)' }))
   const file = path.join(workspace, 'book.pdf')
   await fs.writeFile(file, pdf(['Measure force', 'Second page']))
   await treeItem('book.pdf').click()
@@ -170,6 +172,7 @@ test('collects selectable PDF text and a high resolution region, jumps to its so
   await button('Preview').click()
   const picture = panel().locator('[data-face=front] img')
   await expect(picture).toBeVisible()
+  expect((await fs.readdir(path.join(workspace, 'Attachments (figs)'))).some((name) => name.endsWith('.png'))).toBe(true)
   expect(await picture.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(before.width)
   await expect(panel().locator('.card-sources button')).toHaveCount(2)
   await viewer.locator('.pdf-card-layer').focus()
@@ -241,4 +244,32 @@ test('uses the existing recognizer for a region and can keep the same image as a
   await expect(review().locator('[data-cover]')).toHaveCount(1)
   await review().getByRole('button', { name: 'Show answer' }).click()
   await expect(review()).toContainText('text energy')
+})
+
+test('pasting an image while composing preserves later edits to the explanation', async () => {
+  await showPanel('cards')
+  await section('create')
+  await button('Image occlusion').click()
+  const resume = await page.evaluateHandle((encoded) => {
+    let proceed!: () => void
+    const wait = new Promise<void>((resolve) => { proceed = resolve })
+    const decode = window.createImageBitmap.bind(window)
+    window.createImageBitmap = (async (image: Blob) => {
+      window.createImageBitmap = decode
+      await wait
+      return decode(image)
+    }) as typeof createImageBitmap
+    const data = new DataTransfer()
+    const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0))
+    data.items.add(new File([bytes], 'image.png', { type: 'image/png' }))
+    document.querySelector('.card-type button[data-kind=occlusion]')!.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    return proceed
+  }, (await imageData()).toString('base64'))
+  await expect(button('Paste image')).toBeDisabled()
+  const field = panel().locator('[data-face=back] .cm-content')
+  await type(field, 'Preserve these words')
+  await resume.evaluate((proceed) => proceed())
+  await expect(panel().locator('.picture-canvas img')).toBeVisible()
+  await expect(field).toHaveText('Preserve these words')
 })

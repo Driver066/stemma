@@ -1,5 +1,5 @@
 import { ImagePlus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { MaskedPicture } from '../../../shared/imageTape'
 import { t } from '../i18n'
 import { importImage, pictureUrl } from './media'
@@ -9,6 +9,8 @@ export function PictureField({ picture, preview, change }: {
   picture?: MaskedPicture; preview: boolean; change: (picture: MaskedPicture) => void
 }) {
   const file = useRef<HTMLInputElement>(null)
+  const latestChange = useRef(change)
+  useLayoutEffect(() => { latestChange.current = change }, [change])
   const [error, failed] = useState(false)
   const [busy, pending] = useState(false)
   async function take(image?: File) {
@@ -17,7 +19,7 @@ export function PictureField({ picture, preview, change }: {
     failed(false)
     try {
       const path = await importImage(image)
-      if (file.current) change({ path, regions: [] })
+      if (file.current) latestChange.current({ path, regions: [] })
     } catch { failed(true) } finally { pending(false) }
   }
   useEffect(() => {

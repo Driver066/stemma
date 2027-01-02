@@ -56,6 +56,8 @@ function render(row: Row, deck: string, model?: Model): AnkiNote | null {
       (_, kind, name, content) => Boolean(fields.get(name.trim())?.trim()) === (kind === '#') ? content : '')
       .replace(/\{\{([^{}]+)\}\}/g, (_, expr: string) => {
         const name = expr.split(':').pop()!.trim()
+        // Anki renders type: as a blank input on the question and compares it on the answer.
+        if (!answer && /(?:^|:)\s*type\s*:/i.test(expr)) return ''
         if (name === 'FrontSide' || (answer && /(?:^|:)cloze:/i.test(expr))) return ''
         const value = fields.get(name) ?? ''
         remaining -= value.length

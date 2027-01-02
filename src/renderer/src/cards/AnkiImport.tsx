@@ -3,7 +3,7 @@ import { maxPackageBytes } from '../../../shared/anki'
 import type { Library } from '../../../shared/studyCards'
 import { t } from '../i18n'
 import { PanelHelp } from '../panels/PanelHeader'
-import { applyImport, planImport, previewImport, type ImportPlan } from './ankiImport'
+import { applyImport, planImport, previewImport, type ImportPlan } from './ankiPlan'
 
 export function AnkiImport({ data, cancel, save, lock }: {
   data: Library
