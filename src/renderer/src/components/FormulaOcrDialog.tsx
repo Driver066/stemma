@@ -16,6 +16,7 @@ import { contextAt } from '../editor/snippets/context'
 import { workspaceFiles } from '../links/fileIndex'
 import { vaultConfig } from '../links/obsidianConfig'
 import { recordEvent } from '../exercises/facts'
+import { literalExcerpt } from '../../../shared/studyCards'
 import { pdfSourceLink, plainTextForNote } from '../formulaOcr/insert'
 import { insertLatex } from '../formulas/insert'
 import { toasts } from '../fileOps'
@@ -219,7 +220,7 @@ function Recognizer({ request }: { request: OcrRequest }) {
   const canCite = note && contextAt(note, note.selection.main.from).mode === 'text'
   const intoCard = (face: 'front' | 'back') => {
     if ((!request.card && !request.replace) || !text) return
-    const markdown = mode === 'formula' ? '$$\n' + text + '\n$$' : plain ? text.replace(/[\\$]/g, '\\$&') : text
+    const markdown = mode === 'formula' ? '$$\n' + text + '\n$$' : plain ? literalExcerpt(text) : text
     if (request.replace) request.replace(markdown)
     else request.card?.(face, markdown)
     closeRecognizer()

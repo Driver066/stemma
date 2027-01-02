@@ -82,6 +82,27 @@ function render(row: Row, deck: string, model?: Model): AnkiNote | null {
   return { key: row.guid + '/' + row.ord, deck, front, back, cloze }
 }
 
+/**
+ * Anki's WITHOUT ROWID tables require its custom unicase collation even for a
+ * full scan. We never compare names. In the private SQLite copy only, replace
+ * it with an equal-length built-in name, preserving every record offset.
+ * Match the sqlite_schema record (type, name, tbl_name, rootpage, SQL), not
+ * the same text in an arbitrary note. Exports can contain stale schema pages.
+ */
+function portableSchema(bytes: Buffer) {
+  for (const name of ['fields', 'templates', 'decks']) {
+    const prefix = 'table' + name + name
+    let offset = 0
+    while ((offset = bytes.indexOf(prefix, offset)) !== -1) {
+      offset += prefix.length
+      const header = bytes.toString('latin1', offset, offset + 512)
+      const sql = /^.{1,8}CREATE TABLE \w+\s*\([^)]*?COLLATE\s+unicase\b/is.exec(header)?.[0]
+      if (sql) bytes.write('BINARY ', offset + sql.length - 'unicase'.length, 'ascii')
+    }
+  }
+  return bytes
+}
+
 function readNotes(database: DatabaseSync, result: AnkiPackage) {
   database.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON')
   const tables = new Set(database.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND sql LIKE 'CREATE TABLE%'").all().map((row) => row.name))
@@ -165,7 +186,7 @@ export function readAnki(bytes: Uint8Array): AnkiPackage {
   const folder = mkdtempSync(join(tmpdir(), 'stemma-import-'))
   try {
     const path = join(folder, 'collection.db')
-    writeFileSync(path, unpack(collection, 128 * 1024 * 1024))
+    writeFileSync(path, portableSchema(unpack(collection, 128 * 1024 * 1024)))
     const db = new DatabaseSync(path, { readOnly: true, allowExtension: false })
     try { readNotes(db, result) } finally { db.close() }
   } finally {

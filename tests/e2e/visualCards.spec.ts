@@ -145,7 +145,7 @@ test('collects selectable PDF text and a high resolution region, jumps to its so
   await fs.mkdir(path.join(workspace, '.obsidian'), { recursive: true })
   await fs.writeFile(path.join(workspace, '.obsidian/app.json'), JSON.stringify({ attachmentFolderPath: 'Attachments (figs)' }))
   const file = path.join(workspace, 'book.pdf')
-  await fs.writeFile(file, pdf(['Measure force', 'Second page']))
+  await fs.writeFile(file, pdf(['Measure force __init__', 'Second page']))
   await treeItem('book.pdf').click()
   const viewer = page.locator('.pdf-panel')
   const line = viewer.locator('.textLayer span', { hasText: 'Measure force' }).first()
@@ -170,6 +170,7 @@ test('collects selectable PDF text and a high resolution region, jumps to its so
   await viewer.getByText('Add to front', { exact: true }).click()
   await expect(panel().locator('.card-sources button')).toHaveCount(2)
   await button('Preview').click()
+  await expect(panel().locator('[data-face=back]')).toContainText('Measure force __init__')
   const picture = panel().locator('[data-face=front] img')
   await expect(picture).toBeVisible()
   expect((await fs.readdir(path.join(workspace, 'Attachments (figs)'))).some((name) => name.endsWith('.png'))).toBe(true)
@@ -210,6 +211,7 @@ test('previews Anki decks, keeps Markdown and local pictures, skips duplicates o
   await expect(panel().locator('.card-content img')).toBeVisible()
   await expect(panel().locator('.card-content strong')).toHaveText('Force')
   await expect(panel().locator('.card-content .katex').first()).toBeVisible()
+  await expect(panel().locator('.card-content .katex').first()).toContainText('<')
   await choose()
   await expect(panel().locator('.card-import')).toContainText('Duplicates 4')
   await expect(button('Import 0 cards')).toBeDisabled()
@@ -272,4 +274,19 @@ test('pasting an image while composing preserves later edits to the explanation'
   await resume.evaluate((proceed) => proceed())
   await expect(panel().locator('.picture-canvas img')).toBeVisible()
   await expect(field).toHaveText('Preserve these words')
+})
+
+test('hover previews keep picture covers even before editing is enabled', async () => {
+  await fs.writeFile(path.join(workspace, 'leaf.png'), await imageData())
+  await fs.writeFile(path.join(workspace, 'labels.md'), 'Diagram\n\n![[leaf.png|240]]%%image-tape:500,1000,3000,4200%%')
+  await treeItem('README.md').click()
+  await treeItem('labels.md').hover()
+  await page.keyboard.down(modifier)
+  try {
+    const preview = page.locator('.link-preview')
+    await expect(preview.locator('.cm-image-frame [data-mask]')).toBeVisible()
+    await expect(preview.locator('.cm-image-resize')).toBeHidden()
+  } finally {
+    await page.keyboard.up(modifier)
+  }
 })

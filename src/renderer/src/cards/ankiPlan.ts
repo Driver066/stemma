@@ -24,12 +24,17 @@ export async function planImport(pkg: AnkiPackage, active: () => boolean): Promi
   // Template contents live in an inert document. Only local raster media with
   // generated names reaches Markdown, and only after the preview is confirmed.
   const template = document.createElement('template')
+  const decoder = document.createElement('template')
+  const decodeMath = (source: string) => {
+    decoder.innerHTML = source.replaceAll('<', '&lt;')
+    return decoder.content.textContent ?? ''
+  }
   const markdown = (html: string, files: Set<string>) => {
     if (!html) return ''
     const math: string[] = []
     template.innerHTML = html.replace(/\[sound:[^\]]*\]/gi, '')
       .replace(/\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]/g, (_, inline, block) =>
-        '\uE000' + (math.push(inline != null ? '$' + inline + '$' : '$$\n' + block + '\n$$') - 1) + '\uE001')
+        '\uE000' + (math.push(inline != null ? '$' + decodeMath(inline) + '$' : '$$\n' + decodeMath(block) + '\n$$') - 1) + '\uE001')
     const body = template.content
     for (const node of body.querySelectorAll('script,style,iframe,object,embed,svg,audio,video,template,link,source')) node.remove()
     for (const link of body.querySelectorAll('a')) {

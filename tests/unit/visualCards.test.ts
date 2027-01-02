@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { readAnki } from '../../src/main/anki'
 import { imageTapeAt, swept, tapeText } from '../../src/shared/imageTape'
-import { blankCard, checkChoices, validCard } from '../../src/shared/studyCards'
+import { blankCard, checkChoices, literalExcerpt, plain, validCard } from '../../src/shared/studyCards'
 import { ankiFixture } from '../ankiFixture'
 
 it.each([true, false])('reads deck structure, reversed templates, grouped clozes and media (modern=%s)', (modern) => {
@@ -37,6 +37,12 @@ it('serializes covers at one embed only and ignores malformed regions', () => {
   const card = { ...blankCard(), kind: 'occlusion' as const, picture: { path: 'graph.png', regions } }
   expect(validCard(card)).toBe(true)
   expect(validCard({ ...card, picture: { path: 'graph.png', regions: [] } })).toBe(false)
+})
+
+it('keeps literal PDF syntax in review', () => {
+  for (const text of ['__init__', '1. A & B', '**price** $3', 'x < y', '# title', '+ hello']) {
+    expect(plain(literalExcerpt(text))).toBe(text)
+  }
 })
 
 it('requires an exact choice set and a single key for radio cards', () => {

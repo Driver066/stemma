@@ -102,7 +102,7 @@ class ImageWidget extends WidgetType {
     if (!image) return false
     this.show(wrap, image)
     // A link preview may have become editable since this image was created.
-    if (!wrap.querySelector('.cm-image-frame')) addResizeHandle(view, wrap, image)
+    if (!wrap.querySelector('.cm-image-resize')) addResizeHandle(view, wrap, image)
     fillMasks(wrap, this.masks)
     if (refresh) image.src = this.url
     return true

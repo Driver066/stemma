@@ -46,16 +46,21 @@ function inTable(node: SyntaxNode): boolean {
  * Nothing changes in a note that cannot be edited.
  */
 export function addResizeHandle(view: EditorView, wrap: HTMLElement, image: HTMLElement): void {
-  // A tab may reuse this widget after leaving reading mode. Keep its handle
-  // mounted but hidden there, so it works again as soon as editing resumes.
+  // Covers need the frame even in a link preview before it becomes editable.
+  let frame = wrap.querySelector<HTMLElement>('.cm-image-frame')
+  if (!frame) {
+    frame = document.createElement('span')
+    frame.className = 'cm-image-frame'
+    image.replaceWith(frame)
+    frame.append(image)
+  }
+  // A tab keeps its handle (hidden) across reading mode changes. A preview
+  // gets one when it first becomes editable.
   if (isReading(view.state) && !view.state.readOnly) return
-  const frame = document.createElement('span')
-  frame.className = 'cm-image-frame'
-  image.replaceWith(frame)
   const handle = document.createElement('span')
   handle.className = 'cm-image-resize'
   handle.setAttribute('aria-hidden', 'true')
-  frame.append(image, handle)
+  frame.append(handle)
 
   handle.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || view.state.readOnly || isReading(view.state)) return

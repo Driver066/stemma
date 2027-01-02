@@ -53,6 +53,13 @@ export function createCard(text: CardText, deck: string, now: Date): StudyCard {
   return { ...text, deck, id: crypto.randomUUID(), schedule: createEmptyCard(now), version: 0, trouble: false, attempts: 0, misses: 0 }
 }
 
+/** PDF selection and text-only OCR supply prose, unlike the note editor and mixed OCR. */
+export function literalExcerpt(text: string): string {
+  return text.replace(/[\\`*_{}[\]$#~|<>^%=&!]/g, '\\$&')
+    .replace(/^(\s*)([+-])(?=\s)/gm, '$1\\$2')
+    .replace(/^(\s*\d+)([.)])(?=\s)/gm, '$1\\$2')
+}
+
 export function appendSelection(card: CardText, face: Face, text: string, source: string, files: readonly string[]): CardText {
   let addition = text.replace(/%%\/?tape%%/g, '').trim()
   if (!addition) return card

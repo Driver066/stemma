@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { OCR_MODES, type OcrMode } from '../../../shared/formulaOcr'
 import { blankRegion, extent, plane, relativePoint, type Region } from '../../../shared/imageTape'
+import { literalExcerpt } from '../../../shared/studyCards'
 import type { Citation, Face } from '../../../shared/studyCards'
 import type { PageRect } from '../../../shared/synctex'
 import { showActions } from '../actions'
@@ -152,7 +153,7 @@ export function PdfCards(props: Props) {
   const take = async (action: Face | 'image' | 'copy' | OcrMode) => {
     if (busy) return
     if (clip && (action === 'front' || action === 'back')) {
-      sendToCard.publish({ text: clip.text, citations: clip.citations, face: action, source: pdf })
+      sendToCard.publish({ text: literalExcerpt(clip.text), citations: clip.citations, face: action, source: pdf })
       window.getSelection()?.removeAllRanges()
       select(undefined)
       return
