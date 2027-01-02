@@ -364,9 +364,12 @@ test('adjusts the welcome page in place and leads through the guide to the learn
     await builder.selectOption('tectonic')
     await expect(builder).toHaveValue('tectonic')
     await expect(window.locator('.settings-standalone')).toHaveCount(0)
+    // Clicking text can leave focus on the document. Escape still closes one layer at a time.
+    await welcome.getByRole('dialog').getByRole('heading').click()
     await window.keyboard.press('Escape')
     await expect(guide.getByRole('button', { name: 'Environment' })).toBeFocused()
     await expect(guide.getByRole('heading')).toHaveText('Write your first note')
+    await guide.getByRole('heading').click()
     await window.keyboard.press('Escape')
     await expect(guide).toBeHidden()
     await expect(start).toBeFocused()

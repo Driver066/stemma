@@ -42,6 +42,7 @@ export function WelcomePage({ onOpenFolder, onOpenSandbox, onOpenRecent }: Welco
   const [guide, setGuide] = useState(false)
   const [tool, setTool] = useState<Tool | null>(null)
   const id = useId()
+  const welcome = useRef<HTMLElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const guideToggle = useRef<HTMLButtonElement>(null)
   const interacted = useRef(false)
@@ -68,15 +69,23 @@ export function WelcomePage({ onOpenFolder, onOpenSandbox, onOpenRecent }: Welco
     setGuide(!guide)
   }
 
-  return (
-    <main className="welcome" onKeyDown={(event) => {
-      if (event.key !== 'Escape') return
-      if (tool) close()
-      else if (guide) changeScreen()
-      else return
+  useLayoutEffect(() => {
+    if (!tool && !guide) return
+    function escape(event: KeyboardEvent): void {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.repeat) return
+      // Clicking text or disabling the last pager arrow can move focus to the body.
+      if (event.target !== document.body && !welcome.current?.contains(event.target as Node)) return
       event.preventDefault()
       event.stopPropagation()
-    }}>
+      if (tool) close()
+      else setGuide(false)
+    }
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [tool, guide, close])
+
+  return (
+    <main className="welcome" ref={welcome}>
       {themeWelcome && src && <img className="welcome-art" alt="" draggable={false} src={src} />}
       {guide && (
         <button type="button" className="welcome-back" ref={guideToggle} onClick={changeScreen}>
