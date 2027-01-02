@@ -1,3 +1,4 @@
+import { collect } from '../cards/selection'
 import { checkReaction } from '../../../shared/chemistry/check'
 import { chemGroups, parseReaction } from '../../../shared/chemistry/reaction'
 import { parseSpecies } from '../../../shared/chemistry/formula'
@@ -427,6 +428,11 @@ function stillHere(target: EditorMenuTarget): boolean {
 
 function noteMenu(menu: Menu, target: EditorMenuTarget): void {
   const { view } = target
+  if (target.tabId && !view.state.selection.main.empty) {
+    menu.item(t('cards.sendFront'), () => collect(target.tabId))
+    menu.item(t('cards.sendBack'), () => collect(target.tabId, 'back'))
+    menu.separator()
+  }
   if (target.tabId !== null && blockItems(menu, view, view.state.facet(notePath)(), () => stillHere(target))) {
     menu.separator()
     clipboard(menu, view)

@@ -1,8 +1,10 @@
+import { collect, selectedText } from '../cards/selection'
+import { subscribeStatus } from '../editor/registry'
 import { TapeTools } from './TapeTools'
 import { BuildProfiles } from '../run/BuildProfiles'
-import { ArrowRightToLine, BookOpen, Check, CodeXml, ListChecks, LockKeyhole, Play, Square } from 'lucide-react'
+import { ArrowRightToLine, BookOpen, Layers, Check, CodeXml, ListChecks, LockKeyhole, Play, Square } from 'lucide-react'
 import type { IDockviewHeaderActionsProps } from 'dockview-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { isJShellScript, runLanguageOfFile } from '../../../shared/run'
 import { sampleLanguageOfFile } from '../../../shared/samples'
 import { EDITING_MODES, editingStyle, isReadingMode } from '../../../shared/settings'
@@ -181,6 +183,7 @@ export function ModeButton({ activePanel }: IDockviewHeaderActionsProps) {
     style === 'live-marks' || style === 'source-highlight' ? <circle cx="20" cy="4" r="2.6" fill="var(--accent)" stroke="none" /> : null
   return (
     <div className="tab-bar-actions">
+      {note && <QuickCard tabId={tabId} />}
       {note && <TapeTools tabId={tabId} preview={preview} reading={isReadingMode(mode)} />}
       <button
         type="button"
@@ -205,5 +208,16 @@ export function ModeButton({ activePanel }: IDockviewHeaderActionsProps) {
         {isReadingMode(mode) && <LockKeyhole className="mode-lock" size={12} aria-hidden="true" />}
       </button>
     </div>
+  )
+}
+
+function QuickCard({ tabId }: { tabId: string }) {
+  const selected = useSyncExternalStore(subscribeStatus, () => Boolean(selectedText(tabId)))
+  if (!selected) return null
+  return (
+    <button type="button" className="icon-button quick-card" title={t('cards.sendFront')} aria-label={t('cards.sendFront')}
+      onMouseDown={(e) => e.preventDefault()} onClick={() => collect(tabId)}>
+      <Layers size={16} />
+    </button>
   )
 }

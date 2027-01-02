@@ -6,7 +6,7 @@ import type { DraftId } from './drafts'
  * the way around the folder (files, outline, links); the knowledge and
  * calculation resources (formulas, constants, chemistry, functions, the
  * variables of the problem at the cursor), the problems the checks found,
- * the timers, the to-do list, a web page, programming samples, the tablet board, and the scratchpad's drafts sit on the right. Each panel can be dragged to
+ * the timers, the to-do list, a web page, programming samples, study cards, the tablet board, and the scratchpad's drafts sit on the right. Each panel can be dragged to
  * another place, to the other bar, or hidden; the arrangement is kept in
  * the settings as a PanelLayout.
  */
@@ -26,6 +26,7 @@ export type ViewPanelId =
   | 'tasks'
   | 'web'
   | 'samples'
+  | 'cards'
   | 'tablet'
 
 export type DraftPanelId = `draft-${DraftId}`
@@ -35,7 +36,7 @@ export type PanelId = ViewPanelId | DraftPanelId
 export type Side = 'left' | 'right'
 
 /** The view panels in the View menu's order, which gives each its key. */
-export const VIEW_PANELS: readonly ViewPanelId[] = ['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'timer', 'tasks', 'web', 'samples', 'tablet']
+export const VIEW_PANELS: readonly ViewPanelId[] = ['files', 'outline', 'links', 'formulas', 'constants', 'chemistry', 'functions', 'variables', 'problems', 'timer', 'tasks', 'web', 'samples', 'cards', 'tablet']
 
 /** The panels that find the way: they belong on the left. */
 export const NAVIGATION_PANELS: readonly ViewPanelId[] = ['files', 'outline', 'links']

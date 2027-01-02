@@ -32,9 +32,27 @@ May I borrow the book? Can you lend it to me?
 > Click Study Tape and select Tape Eraser beside it. Drag across both answers before releasing. Are both words still there? Try Cmd/Ctrl+Z.
 
 > [!exercise] Erase just the formatting %%event tape:format%% %%has borrow and lend%% %%optional%%
-> Select Formatting Eraser beside Study Tape. Drag across the bold and highlighted words below. Check that both words remain and press Esc to finish.
+> Click Formatting Eraser directly, just left of the divider in the tab bar. Drag across the bold and highlighted words below. Check that both words remain and press Esc to finish.
 
 Compare **borrow** and ==lend==.
+
+## Optional · Make study cards from a note
+
+> [!exercise] Collect the back before the front %%event cards:back%% %%event cards:front%% %%optional%%
+> Select “take temporarily” and right-click Add selection to card back. Then select “borrow” and click the stacked cards in the tab bar to add it to the front.
+
+To borrow is to take temporarily.
+
+> [!exercise] Create a meaning card %%event cards:create%% %%optional%%
+> In Study cards > Create choose Recall meaning. Click Add alternative twice. Put “take on loan” and “use temporarily” in separate fields. Bold one word on the back, move the cursor away and click Create card.
+
+> [!exercise] Make two blanks in one sentence %%event cards:cloze%% %%optional%%
+> Add the sentence below to the front and choose Fill blanks. Select “borrow” and click Make blank. Repeat for “lend”. Add “loan” as an alternative for the second blank. Type “**borrow** from someone; **lend** to someone” in the explanation. Move the cursor away to see the formatting, then click Create card.
+
+May I borrow your pen? Can you lend it to me?
+
+> [!exercise] Compare daily review with free practice %%event cards:review%% %%event cards:practice%% %%optional%%
+> In Review, click ⓘ beside Daily review to see where you can practice. Press Esc and click Start. For the meaning card, enter the words without the bold markers and check your answer. Rate a card in the new tab and note its next review time. Return to the note, click the small sidebar button beside Free practice, then rate a card there. Check whether its schedule changed.
 
 ## Optional · Format a sentence
 

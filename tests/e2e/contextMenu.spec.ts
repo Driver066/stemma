@@ -99,7 +99,10 @@ test('embedded menu follows a note fence, filters mixed selections and comments 
   const entries = await page.evaluate(() => window.stemma.menu.entries())
   expect(entries.filter((item) => item.label === 'Run Code Block')).toHaveLength(1)
   await chooseLanguage('Python', 'Toggle Comment')
-  await expect.poll(() => readFile('block.md')).toBe(example.replace('print', '# print'))
+  await expect(line).toContainText('# print(42)')
+  // Let autosave replace the file before opening it for reading on Windows.
+  await expect(panel).toHaveAttribute('data-save-state', 'saved', { timeout: 15_000 })
+  expect(await readFile('block.md')).toBe(example.replace('print', '# print'))
   await page.keyboard.press('Shift+ArrowUp')
   await expect.poll(languages).toEqual(['Markdown'])
   const mixed = await page.evaluate(() => window.stemma.menu.entries())
@@ -334,10 +337,15 @@ test('colored text loses its color from the context menu in one click', async ()
   expect(labels(plain)).not.toContain('Remove Text Color')
   await note.locator('.cm-line', { hasText: 'last' }).click()
   // A right-click on the colored words, nothing selected, takes the color of all of them away.
+  const red = line.locator('span[style*="--color-red"]')
+  await expect(red).toHaveText('red word')
   const colored = await rightClick(line, ['Remove Text Color'], await pointAt(line, 'word'))
   const format = colored.find((item) => item.label === 'Format')?.items ?? []
   expect(format.find((item) => item.label === 'Text Color')?.items?.map((item) => item.label)).toContain('Remove Color')
-  await expect.poll(() => readFile('note.md')).toBe('one red word two\n\nlast\n')
+  await expect(red).toHaveCount(0)
+  await expect(line).toHaveText('one red word two')
+  await expect(note).toHaveAttribute('data-save-state', 'saved', { timeout: 15_000 })
+  expect(await readFile('note.md')).toBe('one red word two\n\nlast\n')
 })
 
 test('the docstring editor fills in the signature, previews math and updates a single literal', async () => {

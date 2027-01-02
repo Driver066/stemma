@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Atom, CircleAlert, FlaskConical, Folder, Globe, Link, ListChecks, ListTodo, ListTree, Sigma, SquareFunction, Tablet, Timer, Variable } from 'lucide-react'
+import { Atom, CircleAlert, FlaskConical, Folder, Globe, Layers, Link, ListChecks, ListTodo, ListTree, Sigma, SquareFunction, Tablet, Timer, Variable } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { DRAFT_LABELS, isDraftId } from '../../../shared/drafts'
@@ -44,6 +44,7 @@ const VIEW_INFO: Record<ViewPanelId, PanelInfo> = {
   tasks: { label: 'tasks.title', Icon: ListTodo, Badge: TasksBadge },
   web: { label: 'web.title', Icon: Globe, Badge: WebBadge },
   samples: { label: 'samples.title', Icon: ListChecks },
+  cards: { label: 'cards.title', Icon: Layers },
   tablet: { label: 'ipad.title', Icon: Tablet }
 }
 

@@ -3177,6 +3177,13 @@ body:has(.tree-row[data-drag-open]) :is(.dv-render-overlay webview, .workspace i
   padding: 0 8px;
 }
 
+.tab-bar-actions .mode-divider {
+  flex: none;
+  height: 16px;
+  margin-inline: 5px;
+  border-inline-start: 1px solid var(--border-strong);
+}
+
 .mode-button {
   position: relative;
 }

@@ -1918,6 +1918,7 @@ const SIDEBAR_PANELS: [MenuCommand, MessageKey][] = [
   ['show-tasks', 'menu.showTasks'],
   ['show-web', 'menu.showWeb'],
   ['show-samples', 'samples.title'],
+  ['show-cards', 'cards.title'],
   ['show-tablet', 'ipad.title']
 ]
 

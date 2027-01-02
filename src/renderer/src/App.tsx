@@ -3,7 +3,9 @@ import { breakpoints } from './run/breakpoints'
 import { setProfileRoot } from './run/cppProfiles'
 import { alerts, resetNotifications } from './notifications'
 import { mathFeedback } from './formulas/feedback'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { CardDraft, sendToCard } from './cards/selection'
+import { CardsPanel } from './cards/CardsPanel'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { followMenu, runEmbeddedCommand } from './editor/codeTarget'
 import type { ReactNode } from 'react'
 import type { MenuCommand, PdfExportResult, WorkspaceInfo } from '../../shared/api'
@@ -183,10 +185,10 @@ function describeResult(result: MathResult): string | null {
 /** Each panel on the right keeps its own width of the bar: a structure needs room for Ketcher's tools, a drawing for Excalidraw's. */
 const RIGHT_WIDTH_KEY = 'stemma.draftsWidth.'
 const DEFAULT_DRAFT_WIDTH: Record<DraftId, number> = { plot: 420, calculator: 340, chemistry: 640, code: 420, markdown: 420, drawing: 640 }
-// Leave room for Tablet Board without folding Code Draft in the initial layout.
-const DEFAULT_VIEW_WIDTH = 360
+// Leave room for Study Cards and Tablet Board without folding Code Draft in the initial layout.
+const DEFAULT_VIEW_WIDTH = 379
 /** A panel's initial width before the user resizes it. */
-const VIEW_WIDTH: Partial<Record<ViewPanelId, number>> = { web: 400, samples: 358, tablet: 560 }
+const VIEW_WIDTH: Partial<Record<ViewPanelId, number>> = { web: 400, samples: 358, cards: 392, tablet: 560 }
 
 /** The key of a right-hand panel's width (a draft's is its id, as when the bar held only drafts) and its usual width. */
 function rightWidthOf(panel: PanelId | null): [string, number] {
@@ -307,6 +309,11 @@ export function App() {
   // Only the mount point moves when a tab changes sides. The session belongs to the workspace.
   const [tabletSlot, setTabletSlot] = useState<HTMLDivElement | null>(null)
   const { show: showPanel, setVisible: setBarVisible } = panels
+  const cardDraft = useMemo(() => new CardDraft(), [workspace?.root])
+  useEffect(() => sendToCard.subscribe(({ face, text, source }) => {
+    cardDraft.append(face, text, source)
+    showPanel('cards')
+  }), [cardDraft, showPanel])
   const sidebarVisible = panels.visible.left
   const viewport = useWorkspaceWidth()
   const limits = barLimits(viewport, sidebarVisible, panels.visible.right)
@@ -320,7 +327,7 @@ export function App() {
   const rightPanel = panels.visible.right ? panels.active.right : null
   const expanded = expandedPanel !== null && expandedPanel === rightPanel
   const compact = limits.rail && !expanded
-  const canExpand = rightPanel && (limits.rail || ['web', 'tablet', 'draft-plot', 'draft-chemistry', 'draft-drawing', 'draft-markdown'].includes(rightPanel))
+  const canExpand = rightPanel && (limits.rail || ['web', 'cards', 'tablet', 'draft-plot', 'draft-chemistry', 'draft-drawing', 'draft-markdown'].includes(rightPanel))
   const normalRight = limits.rail ? limits.railWidth : rightWidth
   useEffect(() => {
     if (!expanded) setExpandedPanel(null)
@@ -735,6 +742,7 @@ export function App() {
         case 'show-problems':
         case 'show-timer':
         case 'show-tasks':
+        case 'show-cards':
         case 'show-samples':
         case 'show-web':
           showPanel(command.slice('show-'.length) as ViewPanelId)
@@ -1142,6 +1150,12 @@ export function App() {
             onOpenSettings={() => workspaceRef.current?.openSettings()}
           />
         )
+      case 'cards':
+        return <CardsPanel key={workspace.root} active={active} root={workspace.root} draft={cardDraft} tab={activeTabId}
+          openTab={(request) => {
+            setExpandedPanel(null)
+            workspaceRef.current?.openStudy(request)
+          }} />
       case 'timer':
         return <TimerPanel active={active} />
       case 'tasks':
