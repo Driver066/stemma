@@ -32,6 +32,9 @@ test('measures a swing, moves the bob, restores a run and inserts a table', asyn
   await lab.getByRole('button', { name: 'Release both' }).click()
   await save.click()
   await expect(lab.locator('tbody')).toContainText('2.1529')
+  // Recording leaves the bobs swinging at 4×. Stop them before measuring the drag target.
+  await lab.getByRole('button', { name: 'Return to start' }).click()
+  await expect(lab.getByLabel('Elapsed time')).toHaveText('0.00 s')
   await drag(lab.locator('.lab-bob').last(), -48, 32)
   await expect(lab.getByLabel('Angle B')).not.toHaveValue('60')
   await lab.getByLabel('Restore setup').click()
