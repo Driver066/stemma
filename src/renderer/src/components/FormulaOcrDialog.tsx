@@ -16,6 +16,7 @@ import { contextAt } from '../editor/snippets/context'
 import { workspaceFiles } from '../links/fileIndex'
 import { vaultConfig } from '../links/obsidianConfig'
 import { recordEvent } from '../exercises/facts'
+import { literalExcerpt } from '../../../shared/studyCards'
 import { pdfSourceLink, plainTextForNote } from '../formulaOcr/insert'
 import { insertLatex } from '../formulas/insert'
 import { toasts } from '../fileOps'
@@ -217,8 +218,16 @@ function Recognizer({ request }: { request: OcrRequest }) {
   const pdf = picture?.pdf
   const note = pdf && target && isNote(target) && phase.kind === 'done' ? editorViewAt(target)?.state : undefined
   const canCite = note && contextAt(note, note.selection.main.from).mode === 'text'
+  const intoCard = (face: 'front' | 'back') => {
+    if ((!request.card && !request.replace) || !text) return
+    const markdown = mode === 'formula' ? '$$\n' + text + '\n$$' : plain ? literalExcerpt(text) : text
+    if (request.replace) request.replace(markdown)
+    else request.card?.(face, markdown)
+    closeRecognizer()
+  }
   const insert = (): void => {
     if (!text) return
+    if (request.card || request.replace) return intoCard('front')
     let linked = false
     if (target && editDocument(target, (state) => {
       const value = plain && isNote(target) ? plainTextForNote(state, text) : text
@@ -436,7 +445,7 @@ function Recognizer({ request }: { request: OcrRequest }) {
 
         <div className="ocr-footer">
           <span className="settings-hint">
-            {phase.kind === 'done' ? (target ? t('ocr.insertInto', { file: baseName(target) }) : t('ocr.noNote', { format })) : t('ocr.hint')}
+            {phase.kind === 'done' ? (request.card || request.replace ? 'Markdown' : target ? t('ocr.insertInto', { file: baseName(target) }) : t('ocr.noNote', { format })) : t('ocr.hint')}
           </span>
           {phase.kind === 'done' && picture && (
             <button type="button" className="dialog-button" title={t('ocr.again')} aria-label={t('ocr.again')} onClick={() => void recognize(picture)}>
@@ -452,9 +461,12 @@ function Recognizer({ request }: { request: OcrRequest }) {
                 <Copy aria-hidden="true" />
                 {t('ocr.copy')}
               </button>
-              <button type="button" className="dialog-button" data-primary="true" disabled={!text || !target} onClick={insert}>
-                {t('ocr.insert')}
-              </button>
+              {request.card ? <>
+                <button type="button" className="dialog-button" disabled={!text} onClick={() => intoCard('back')}>{t('cards.toBack')}</button>
+                <button type="button" className="dialog-button" data-primary="true" disabled={!text} onClick={insert}>{t('cards.toFront')}</button>
+              </> : <button type="button" className="dialog-button" data-primary="true" disabled={!text || (!target && !request.replace)} onClick={insert}>
+                {t(request.replace ? 'cards.replaceOcr' : 'ocr.insert')}
+              </button>}
             </>
           )}
         </div>

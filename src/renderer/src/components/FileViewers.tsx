@@ -1,3 +1,5 @@
+import { Scan } from 'lucide-react'
+import { PdfCards } from './PdfCards'
 import { alerts } from '../notifications'
 import { pictureMenu } from '../editor/pictures'
 import type { IDockviewPanelProps } from 'dockview-react'
@@ -320,7 +322,7 @@ export function PdfPanel(props: ViewerProps) {
   const [pageText, setPageText] = useState<string | null>(null)
   const [tool, setTool] = useState<Tool>('none')
   /** While a box is being drawn round math, to recognize it. */
-  const [picking, setPicking] = useState<OcrMode | false>(false)
+  const [picking, setPicking] = useState<OcrMode | 'cards' | false>(false)
   const capture = useRef<AbortController | null>(null)
   const [capturingPage, setCapturingPage] = useState(false)
   const recognition = useOcrRequest()
@@ -1057,16 +1059,21 @@ export function PdfPanel(props: ViewerProps) {
             })}
           </span>
         </div>
+        <button type="button" className="pdf-button pdf-tool pdf-card-select" aria-pressed={picking === 'cards'}
+          disabled={page.pages === 0 || capturingPage} title={t('cards.areaHint')} aria-label={t('cards.area')}
+          onClick={() => { setTool('none'); setPicking(picking === 'cards' ? false : 'cards') }}>
+          <Scan size={15}/><span>{t('cards.area')}</span>
+        </button>
         <span className="pdf-ocr-tools">
           <button
             type="button"
             className="pdf-button pdf-tool pdf-pick-formula"
-            aria-pressed={!!picking}
+            aria-pressed={!!picking && picking !== 'cards'}
             disabled={page.pages === 0 || capturingPage}
             aria-label={t('viewer.pickFormula')}
             title={t('viewer.pickFormula.hint')}
             onClick={() => {
-              setPicking(picking ? false : getSettings().formulaOcrMode)
+              setPicking(picking && picking !== 'cards' ? false : getSettings().formulaOcrMode)
               setTool('none')
             }}
           >
@@ -1184,7 +1191,11 @@ export function PdfPanel(props: ViewerProps) {
         <div ref={container} className="pdf-container" onClick={onClick}>
           <div className="pdfViewer" />
         </div>
-        {picking && (
+        {(!picking || picking === 'cards') && tool === 'none' && page.pages > 0 && (
+          <PdfCards key={path + picking} pdf={path} selecting={picking === 'cards'} exit={() => setPicking(false)}
+            pageView={(number) => viewerRef.current?.getPageView(number - 1) as (RegionPageView & PageView) | undefined}/>
+        )}
+        {picking && picking !== 'cards' && (
           <PdfRegionPicker
             pageView={(pageNumber) => viewerRef.current?.getPageView(pageNumber - 1) as RegionPageView | undefined}
             onPicked={(picture) => {

@@ -33,7 +33,7 @@ function boxOf(from: { x: number; y: number }, to: { x: number; y: number }): Bo
 }
 
 /** Draws the part `box` (in the page's CSS pixels, inside its border) of a page again, sharply, as a PNG. */
-async function drawPart(view: Omit<RegionPageView, 'div'>, box: Box, signal?: AbortSignal): Promise<Uint8Array | null> {
+export async function drawPart(view: Omit<RegionPageView, 'div'>, box: Box, signal?: AbortSignal): Promise<Uint8Array | null> {
   const page = view.pdfPage
   if (!page) return null
   const shownScale = view.viewport.scale

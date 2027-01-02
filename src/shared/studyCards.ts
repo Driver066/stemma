@@ -5,8 +5,14 @@ import { qualifyLocalLinks, rewriteLinks } from './links'
 import type { WikiLink } from './links'
 import { formatOf, noteParser, withoutHidden } from './noteMarkdown'
 
+import type { MaskedPicture } from './imageTape'
+import type { PdfPlace } from './synctex'
+
+export interface Citation extends PdfPlace { pdf: string }
+export interface Choice { text: string; correct: boolean }
+export const defaultChoices = (): Choice[] => [{ text: '', correct: true }, { text: '', correct: false }]
 export type Face = 'front' | 'back'
-export type CardKind = 'basic' | 'single' | 'cloze' | 'word'
+export type CardKind = 'basic' | 'single' | 'cloze' | 'word' | 'choice' | 'occlusion'
 export type Practice = 'daily' | 'free' | 'mistakes'
 export interface CardText {
   kind: CardKind
@@ -15,6 +21,11 @@ export interface CardText {
   /** One Markdown value per accepted meaning or per alternative to a numbered blank. */
   alternatives: Record<string, string[]>
   source?: string
+  citations?: Citation[]
+  picture?: MaskedPicture
+  choices?: Choice[]
+  multiple?: boolean
+  ankiId?: string
 }
 export interface StudyCard extends CardText {
   id: string
@@ -40,6 +51,13 @@ export type { Grade }
 
 export function createCard(text: CardText, deck: string, now: Date): StudyCard {
   return { ...text, deck, id: crypto.randomUUID(), schedule: createEmptyCard(now), version: 0, trouble: false, attempts: 0, misses: 0 }
+}
+
+/** PDF selection and text-only OCR supply prose, unlike the note editor and mixed OCR. */
+export function literalExcerpt(text: string): string {
+  return text.replace(/[\\`*_{}[\]$#~|<>^%=&!]/g, '\\$&')
+    .replace(/^(\s*)([+-])(?=\s)/gm, '$1\\$2')
+    .replace(/^(\s*\d+)([.)])(?=\s)/gm, '$1\\$2')
 }
 
 export function appendSelection(card: CardText, face: Face, text: string, source: string, files: readonly string[]): CardText {
@@ -83,7 +101,13 @@ export function fillGaps(front: string, reveal: boolean): string {
 }
 
 export function validCard(text: CardText): boolean {
+  if (text.kind === 'occlusion') return !!text.picture?.path && !!text.picture.regions.length
   if (!text.front.trim()) return false
+  if (text.kind === 'choice') {
+    const items = text.choices ?? []
+    const count = items.filter((item) => item.correct).length
+    return items.length >= 2 && items.every((item) => item.text.trim()) && (text.multiple ? count >= 1 : count === 1)
+  }
   if (text.kind === 'single') return true
   if (text.kind !== 'cloze') return !!text.back.trim()
   const parts = gaps(text.front)
@@ -126,6 +150,10 @@ export function answers(card: CardText) {
 
 export function options(card: CardText, item: { id: string; text: string }): string[] {
   return [item.text, ...(card.alternatives[item.id] ?? [])].map((s) => s.trim()).filter(Boolean)
+}
+
+export function checkChoices(choices: Choice[], selected: number[]): boolean {
+  return choices.every((choice, i) => choice.correct === selected.includes(i))
 }
 
 export function matches(value: string, choices: string[]): boolean {

@@ -26,6 +26,8 @@ export type OcrSource =
   | { kind: 'picture'; data: Uint8Array; type?: string; mode?: OcrMode; pdf?: PdfSource }
 
 export interface OcrRequest {
+  replace?: (markdown: string) => void
+  card?: (face: 'front' | 'back', markdown: string) => void
   source: OcrSource
   /** The file the math goes into, or null to only copy it. */
   target: string | null
@@ -55,8 +57,8 @@ export function mathTarget(): string | null {
 }
 
 /** Opens the dialog for a picture from `source`, putting the math into `target`. */
-export function recognizeFormula(source: OcrSource, target: string | null = mathTarget()): void {
-  current = { source, target, serial: ++serial }
+export function recognizeFormula(source: OcrSource, target: string | null = mathTarget(), card?: OcrRequest['card'], replace?: OcrRequest['replace']): void {
+  current = { source, target, card, replace, serial: ++serial }
   changed()
 }
 

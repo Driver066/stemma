@@ -120,6 +120,12 @@ Paste here:
 
 ![[projectile.png|240]]  ![[projectile.png|240]]
 
+> [!exercise] Cover just the first diagram %%event tape:image%% %%optional%%
+> In Live Preview, choose Study tape and drag two rectangles on the first picture. Check the second copy. Press Esc, then click one cover twice. Right-click the picture and choose Image tape… to adjust a corner.
+
+> [!exercise] Recall the whole diagram %%event cards:occlusion%% %%optional%%
+> Right-click the first picture and choose Create image occlusion card…. Keep the covers and add a hint in the explanation. Create the card and try Free practice. Reveal one cover at a time. The last one shows the explanation and four ratings automatically. Rate the picture once.
+
 > [!exercise] Open a picture on its own %%opened projectile.png%% %%optional%%
 > In the file tree, open the attachments folder and click `projectile.png`: it opens in a tab of its own.
 

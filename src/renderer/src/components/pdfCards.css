@@ -1,0 +1,12 @@
+.pdf-card-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; outline: none; overflow: hidden; }
+.pdf-card-layer[data-selecting=true] { pointer-events: auto; touch-action: none; cursor: crosshair; user-select: none; }
+.pdf-card-box { position: absolute; outline: 2px solid var(--accent); background: color-mix(in srgb,var(--accent) 9%,transparent); cursor: move; }
+.pdf-card-actions { position: absolute; display: flex; align-items: center; flex-wrap: wrap; pointer-events: auto; max-width: calc(100% - 8px);
+  padding: 4px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  box-shadow: var(--shadow); gap: 2px; cursor: default; }
+.pdf-card-actions button { border: 0; border-radius: 5px; padding: 6px 8px; font: 12px/1.4 var(--font-ui); color: inherit; background: transparent;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; min-height: 30px; }
+.pdf-card-actions button:first-child { background: var(--accent); color: var(--on-accent); }
+.pdf-card-actions button:not(:first-child):hover { color: var(--accent); background: var(--active); }
+.pdf-card-actions button:disabled { cursor: progress; opacity: .55; }
+.pdf-card-actions [role=status] { color: var(--accent); padding-inline: 4px; font-size: 12px; }

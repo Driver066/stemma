@@ -19,6 +19,8 @@ import type { MenuItemLike } from './menuEntries'
 import type { MenuContext, MenuSpec, PythonChoice } from '../shared/languageMenu'
 import { EDITING_MODES, isReadingMode } from '../shared/settings'
 import { findPythons, formatCode, openTexdoc } from './codeTools'
+import { maxPackageBytes, type AnkiPackage } from '../shared/anki'
+import createAnkiWorker from './ankiWorker?nodeWorker'
 import { lookUpWord, stopDictionary } from './dictionary'
 import type { RunEvent, RunRequest } from '../shared/run'
 import { LANGUAGE_NAMES } from '../shared/run'
@@ -942,6 +944,21 @@ function registerIpc(): void {
   ipcMain.handle(IPC.chemDrawClipboard, () => chemDrawOnClipboard())
 
   ipcMain.handle(IPC.settingsUpdate, (_event, change: unknown) => changeSettings(change))
+
+  ipcMain.handle(IPC.ankiRead, (event, bytes: unknown) => {
+    requireWorkspace(event.sender)
+    if (!(bytes instanceof Uint8Array) || bytes.length > maxPackageBytes) throw new Error('Invalid Anki package')
+    return new Promise<AnkiPackage>((resolve, reject) => {
+      const worker = createAnkiWorker({ workerData: bytes, resourceLimits: { maxOldGenerationSizeMb: 512 } })
+      const timer = setTimeout(() => void worker.terminate(), 60_000)
+      worker.once('message', resolve)
+      worker.once('error', reject)
+      worker.once('exit', () => {
+        clearTimeout(timer)
+        reject(new Error('Could not read Anki package'))
+      })
+    })
+  })
 
   ipcMain.handle(IPC.fsList, (event, dir: unknown) =>
     localized(() => listDir(requireWorkspace(event.sender), asString(dir)))

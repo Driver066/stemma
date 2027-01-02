@@ -210,3 +210,22 @@
 .study-page .card-grades button[data-grade] { min-height: 62px; font-size: 15px; gap: 4px; }
 .study-page .card-grades { gap: 9px; }
 .study-page .card-practices { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
+
+.study-panel .card-actions { align-items: stretch; }
+.study-panel .card-actions > button { min-height: 36px; }
+.study-panel .card-type { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.study-panel .card-choice-fields { gap: 7px; }
+.card-option.choice-entry { grid-template-columns: 20px minmax(0,1fr) 24px; }
+.study-panel :is(.choice-entry,.choice-review) input { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; accent-color: var(--accent); }
+.choice-style,.card-sources { display: flex; gap: 4px; flex-wrap: wrap; }
+.study-panel .choice-style button[aria-pressed=true] { border-color: var(--accent); color: var(--card-ink); background: var(--card-soft); }
+.choice-review { display: grid; gap: 7px; margin: 12px 0; }
+.choice-review label { display: grid; grid-template-columns: 18px minmax(0,1fr) 18px; gap: 7px; padding: 9px; border: 1px solid var(--border); align-items: center; border-radius: 8px; cursor: pointer; }
+.choice-review label:has(input:checked) { background: var(--card-soft); border-color: var(--accent); }
+.choice-review label[data-correct=true],.choice-review [data-result=ok] { color: var(--card-good); border-color: var(--card-good); }
+.choice-review label[data-correct=false],.choice-review [data-result=miss] { color: var(--danger); border-color: var(--danger); }
+.study-panel .card-image-pick { flex-direction: column; border: 1px dashed var(--border-strong); min-height: 100px; background: var(--card-soft); color: var(--card-ink); }
+.card-paper .card-sources { margin-top: 12px; }
+
+.card-import-list { max-height: 13em; overflow: auto; }
+.card-import-list strong { flex: 1; overflow-wrap: anywhere; }

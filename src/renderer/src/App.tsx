@@ -83,6 +83,7 @@ import { notebookCommand } from './notebook/commands'
 import { DocstringDialog } from './components/DocstringDialog'
 import { CommandPromptDialog } from './components/CommandPromptDialog'
 import { FormulaOcrDialog } from './components/FormulaOcrDialog'
+import { PictureTapeDialog } from './cards/PictureTape'
 import { ImageEditDialog } from './components/ImageEditDialog'
 import { followMathTarget, leaveFolderForRecognizer, mathTarget, recognizeFormula } from './formulaOcr/request'
 import { clipFrontTab } from './browser/clip'
@@ -307,8 +308,9 @@ export function App() {
   const panels = usePanels()
   const { show: showPanel, setVisible: setBarVisible } = panels
   const cardDraft = useMemo(() => new CardDraft(), [workspace?.root])
-  useEffect(() => sendToCard.subscribe(({ face, text, source }) => {
-    cardDraft.append(face, text, source)
+  useEffect(() => sendToCard.subscribe((excerpt) => {
+    cardDraft.collect(excerpt)
+    if (excerpt.citations?.length) recordEvent('cards:pdf')
     showPanel('cards')
   }), [cardDraft, showPanel])
   const sidebarVisible = panels.visible.left
@@ -1360,6 +1362,7 @@ export function App() {
       <DocstringDialog />
       <CommandPromptDialog />
       <SymbolPicker />
+      {workspace && <PictureTapeDialog key={'picture-tape:' + workspace.root}/>}
       {workspace && <ImageEditDialog key={'image-edit:' + workspace.root} />}
       <FormulaOcrDialog />
     </div>

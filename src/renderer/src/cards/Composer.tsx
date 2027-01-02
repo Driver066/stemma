@@ -1,6 +1,6 @@
 import { ArrowDownUp, Eye, Pencil, Plus, TextSelect, X } from 'lucide-react'
 import { useRef, useState, useSyncExternalStore } from 'react'
-import { addGap, appendSelection, fillGaps, gaps, validCard } from '../../../shared/studyCards'
+import { addGap, appendSelection, defaultChoices, fillGaps, gaps, validCard } from '../../../shared/studyCards'
 import type { CardText, Face } from '../../../shared/studyCards'
 import { documentInPanel, subscribeStatus } from '../editor/registry'
 import { recordEvent } from '../exercises/facts'
@@ -8,6 +8,9 @@ import { workspaceFiles } from '../links/fileIndex'
 import { t } from '../i18n'
 import { selectedText } from './selection'
 import type { EditorView } from '@codemirror/view'
+import { Sources } from './Sources'
+import { ChoiceFields } from './ChoiceFields'
+import { PictureField } from './PictureField'
 import { CardEditor } from './CardEditor'
 import { CardContent } from './CardContent'
 
@@ -28,6 +31,7 @@ export function Composer({ tab, text, change, save, cancel, saving, editing }: P
   const [clearing, setClearing] = useState(false)
   const selection = useSyncExternalStore(subscribeStatus, () => selectedText(tab))
   const cloze = text.kind === 'cloze', single = text.kind === 'single', word = text.kind === 'word'
+  const choice = text.kind === 'choice', image = text.kind === 'occlusion'
   const parts = cloze ? gaps(text.front) : []
   const set = (update: Partial<CardText>) => {
     setClearing(false)
@@ -71,7 +75,7 @@ export function Composer({ tab, text, change, save, cancel, saving, editing }: P
   function face(side: Face) {
     const isFront = side === 'front'
     const label = word ? t(isFront ? 'cards.term' : 'cards.meaning') :
-      cloze ? t(isFront ? 'cards.sentence' : 'cards.extra') : t(`cards.${side}`)
+      cloze || choice || image ? t(isFront ? (cloze ? 'cards.sentence' : 'cards.question') : 'cards.extra') : t(`cards.${side}`)
     return <div className="card-field" data-face={side}>
       <div className="card-row">
         <strong>{label}</strong>
@@ -100,13 +104,14 @@ export function Composer({ tab, text, change, save, cancel, saving, editing }: P
   }
   return <div className="card-stack">
     <div className="card-type" role="group" aria-label={t('cards.kind')}>
-      {(['basic', 'single', 'cloze', 'word'] as const).map((kind) =>
+      {(['basic', 'single', 'cloze', 'word', 'choice', 'occlusion'] as const).map((kind) =>
         <button type="button" key={kind} data-kind={kind} aria-pressed={text.kind === kind}
-          onClick={() => set({ kind, front: cloze && kind !== 'cloze' ? fillGaps(text.front, true) : text.front })}>{t(`cards.${kind}`)}</button>)}
+          onClick={() => set({ kind, choices: kind === 'choice' ? text.choices ?? defaultChoices() : text.choices,
+            front: cloze && kind !== 'cloze' ? fillGaps(text.front, true) : text.front })}>{t(`cards.${kind}`)}</button>)}
     </div>
     <div className="card-row">
-      <small>{t('cards.live')}</small>
-      {!cloze && !single && <button type="button" className="card-link" onClick={() => set({
+      <small>{t(image ? 'cards.occlusion' : 'cards.live')}</small>
+      {!cloze && !single && !choice && !image && <button type="button" className="card-link" onClick={() => set({
         front: text.back, back: text.front,
         alternatives: { ...text.alternatives, term: text.alternatives.meaning ?? [], meaning: text.alternatives.term ?? [] }
       })}><ArrowDownUp size={13} />{t('cards.swap')}</button>}
@@ -115,7 +120,10 @@ export function Composer({ tab, text, change, save, cancel, saving, editing }: P
       </button>
     </div>
     {cloze && !preview && <small>{t('cards.gapHelp')}</small>}
-    {face('front')}
+    {(!image || !!text.front) && face('front')}
+    {image && <PictureField picture={text.picture} preview={preview} change={(picture) => set({ picture })}/>}
+    {choice && <ChoiceFields card={text} preview={preview} change={set}/>}
+    <Sources items={text.citations}/>
     {cloze && !preview && parts.map((part, i) => <div className="card-gap" key={part.id}>
       <div className="card-row">
         <strong>{t('cards.blank', { n: String(i + 1) })} · {part.text}</strong>
@@ -134,7 +142,7 @@ export function Composer({ tab, text, change, save, cancel, saving, editing }: P
     {word && !preview && alternate('meaning', t('cards.meaningAlt'))}
     <div className="card-row card-actions">
       <button type="button" disabled={saving} onClick={() => {
-        if (!editing && !clearing && (text.front || text.back)) setClearing(true)
+        if (!editing && !clearing && (text.front || text.back || text.picture)) setClearing(true)
         else { cancel(); setClearing(false); setPreview(false); setError('') }
       }}>{t(editing ? 'dialog.cancel' : clearing ? 'cards.confirm' : 'cards.reset')}</button>
       <button className="card-primary" type="button" data-action="save" disabled={saving || !validCard(text)}
@@ -142,6 +150,6 @@ export function Composer({ tab, text, change, save, cancel, saving, editing }: P
         {t(editing ? 'cards.save' : 'cards.make')}
       </button>
     </div>
-    {!editing && !selection && <small>{t('cards.hint')}</small>}
+    {!image && !editing && !selection && <small>{t('cards.hint')}</small>}
   </div>
 }
