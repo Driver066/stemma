@@ -42,15 +42,6 @@ export function TitleBar({
   const [menuWidth, setMenuWidth] = useState(0)
   const toggleLabel = sidebarVisible ? t('titleBar.hideSidebar') : t('titleBar.showSidebar')
   const mac = window.stemma.platform === 'darwin'
-  const sandbox = onLeaveSandbox && (
-    <div className="sandbox-badge" title={t('sandbox.hint')}>
-      <span className="sandbox-badge-label">{t('sandbox.badge')}</span>
-      {!mac && <FlaskConical size={14} role="img" aria-label={t('sandbox.badge')} />}
-      <button type="button" title={t('sandbox.leaveHint')} onClick={onLeaveSandbox}>
-        {t('sandbox.leave')}
-      </button>
-    </div>
-  )
   return (
     <header
       className="title-bar"
@@ -88,10 +79,17 @@ export function TitleBar({
         ) : (
           <div className="title-bar-title">{title ?? 'Stemma'}</div>
         )}
-        {mac && sandbox}
       </div>
       <div className="title-bar-end">
-        {!mac && sandbox}
+        {onLeaveSandbox && (
+          <div className="sandbox-badge" title={t('sandbox.hint')}>
+            <span className="sandbox-badge-label">{t('sandbox.badge')}</span>
+            <FlaskConical size={14} role="img" aria-label={t('sandbox.badge')} />
+            <button type="button" title={t('sandbox.leaveHint')} onClick={onLeaveSandbox}>
+              {t('sandbox.leave')}
+            </button>
+          </div>
+        )}
         <button
           type="button"
           className="icon-button title-bar-drafts"
