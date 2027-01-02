@@ -63,7 +63,7 @@ Select text in a Markdown note and click the stacked cards in the tab bar to add
 
 To bring in an Anki deck, export an **.apkg** with media. Click **Import Anki deck…** beside deck settings. Check the counts and confirm. Names such as `Science::Motion` stay together in the deck list. Matching decks receive new cards. Importing the same cards again skips them and keeps your progress.
 
-Basic, reversed and cloze cards import with a fresh schedule. Stemma converts common HTML formatting to Markdown and saves PNG, JPEG, WebP and GIF files with your attachments. Review history, scripts, custom styling and audio stay in Anki. Check cards with custom templates after import. For large decks, export smaller subdecks (up to 256 MB per package including expanded contents, 50,000 cards).
+Basic, reversed and cloze cards import with a fresh schedule. Hints and typed answers appear on the back. Stemma converts common HTML formatting to Markdown and saves PNG, JPEG, WebP and GIF files with your attachments. Review history, scripts, custom styling and audio stay in Anki. Check cards with custom templates after import. For large decks, export smaller subdecks (up to 256 MB per package including expanded contents, 50,000 cards).
 
 Choose a deck from the list at the top. Use the plus button to add a deck and the settings button to rename it, adjust the daily limit or delete an empty deck. Each deck starts with a limit of 10 new cards per day. Set it to 0 for reviews only. In Library, search either side, edit a card, move it to another deck or delete it. Cards and progress stay in Stemma’s local profile under the workspace path. Copying the note or changing that path does not transfer them. Save the draft before leaving the workspace.
 

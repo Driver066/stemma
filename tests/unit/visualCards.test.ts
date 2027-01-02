@@ -12,6 +12,8 @@ it.each([true, false])('reads deck structure, reversed templates, grouped clozes
   expect(notes[0].front).not.toContain('leak:')
   expect(notes[0].front).not.toContain('F=ma')
   expect(notes[0].back).toContain('F=ma')
+  expect(notes[1].front).not.toContain('Force')
+  expect(notes[1].back).toContain('Force')
   expect(notes[0].front).toBe(notes[1].back)
   expect(notes[0].back).toBe(notes[1].front)
   expect(notes[0].back).not.toContain('Force')

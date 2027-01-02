@@ -45,7 +45,7 @@ interface Row { guid: string; mid: number; did: number; ord: number; flds: strin
 
 /** Track nested positive and inverted sections. Don't reparse field data as a
  * template or import malformed sections that might expose a hidden answer. */
-function formatTemplate(pattern: string, fields: Map<string, string>, answer: boolean): string | null {
+function formatTemplate(pattern: string, fields: Map<string, string>, answer: boolean, hidden: Set<string>): string | null {
   const parents: { name: string; visible: boolean }[] = []
   let visible = true
   let output = ''
@@ -64,10 +64,21 @@ function formatTemplate(pattern: string, fields: Map<string, string>, answer: bo
       if (!parent || parent.name !== expr.slice(1).trim()) return null
       visible = parent.visible
     } else if (visible) {
-      const name = expr.split(':').pop()!.trim()
-      // Anki renders type: as a blank input on the question.
-      if (!answer && /(?:^|:)\s*type\s*:/i.test(expr)) continue
-      if (name === 'FrontSide' || (answer && /(?:^|:)cloze:/i.test(expr))) continue
+      const parts = expr.split(':')
+      const name = parts.pop()!.trim()
+      const filters = parts.map((part) => part.trim().toLowerCase())
+      if (name === 'FrontSide') continue
+      // Anki keeps hints and typed answers hidden until the learner asks.
+      // Include them once on the back if its template doesn't already do so.
+      if (!answer && (filters.includes('hint') || filters.includes('type'))) {
+        if (!filters.includes('cloze')) hidden.add(name)
+        continue
+      }
+      if (answer) {
+        hidden.delete(name)
+        if (filters.includes('cloze')) continue
+      }
+      if (filters.some((filter) => filter.startsWith('tts '))) continue
       output += fields.get(name) ?? ''
       if (output.length > 2 ** 20) return null
     }
@@ -82,10 +93,15 @@ function render(row: Row, deck: string, model?: Model): AnkiNote | null {
   const fields = new Map(model?.flds.map(({ name }, i) => [name, values[i] ?? '']))
   fields.set('Deck', deck)
   const cloze = /\{\{(?:[^{}]+:)*cloze:/i.test(template?.qfmt ?? '') || (!template && /\{\{c\d+::/.test(values[0]))
-  let front = template ? formatTemplate(template.qfmt, fields, false) : values[0]
-  let back = template ? formatTemplate(template.afmt, fields, true) : values[1] ?? ''
+  const hidden = new Set<string>()
+  let front = template ? formatTemplate(template.qfmt, fields, false, hidden) : values[0]
+  let back = template ? formatTemplate(template.afmt, fields, true, hidden) : values[1] ?? ''
   if (front === null || back === null) return null
   back = back.replace(/^\s*<hr\b[^>]*>/i, '').trim()
+  for (const name of hidden) {
+    const value = fields.get(name)
+    if (value?.trim()) back = back ? back + '<br>' + value : value
+  }
   if (cloze) {
     let index = 0
     const reveal = (_: string, _id: string, text: string) => text.split('::')[0]
