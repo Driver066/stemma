@@ -48,6 +48,8 @@ The theme colors the whole app: the sidebars, tabs, code, callouts, the lines of
 
 In **Settings > Appearance > Theme decorations**, turn off Callout frames to keep collapsible callouts with a plain border. Note title ornaments and Heading ornaments are separate, so you can keep the picture in the corner while removing the flourish below the title. Paper patterns, tabs, files and outline, drafts, notebook cells, the code editor and the manual also have their own switches. These choices apply across themes and both looks. Your colors and font choices stay in place.
 
+**Welcome artwork** controls the illustrations on both the welcome page and the guide. You can also toggle it at the end of the theme list in **Appearance** at the top right of either screen.
+
 Under **Appearance > Illustrations**, each picture has a **Show** switch and an **Animate** switch. Turn off Animate to keep a still picture. Hiding a picture remembers your motion choice for the next time you show it. Pictures stay out of your files and exported PDFs. Focus mode temporarily hides all three pictures and code navigation.
 
 - **Note corner illustration** sits beside the title and disappears in narrow panes or when you hide the title.

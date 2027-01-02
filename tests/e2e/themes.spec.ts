@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { COLOR_THEMES } from '../../src/shared/colorThemes'
+import { THEME_DECORATIONS } from '../../src/shared/settings'
 import { app, chooseSettingsCategory, editor, page, showPanel, storedSettings, treeItem, useWorkspace, workspace } from './harness'
 
 /** Color themes, note colors chosen one by one, and fonts. */
@@ -607,7 +608,9 @@ test('keeps the corner independent from heading and callout decorations in Appea
 
   await openAppearance()
   const toggle = (name: string) => page.getByRole('switch', { name, exact: true })
-  await expect(page.locator('.theme-decorations [role=switch]')).toHaveCount(10)
+  await expect(page.locator('.theme-decorations [role=switch]')).toHaveCount(THEME_DECORATIONS.length)
+  await expect(toggle('Welcome artwork')).toBeChecked()
+  await toggle('Welcome artwork').click()
   await toggle('Note title ornaments').click()
   await toggle('Callout frames').click()
   await toggle('Note corner illustration').click()
@@ -621,7 +624,7 @@ test('keeps the corner independent from heading and callout decorations in Appea
   await toggle('Sidebar illustration motion').click()
   await expect.poll(storedSettings).toMatchObject({
     themeTitle: false, themeHeadings: true, themeCallouts: false, noteCorner: true, noteCornerMotion: true,
-    sidebarIllustration: true, sidebarMotion: false, noteFooterMotion: false
+    sidebarIllustration: true, sidebarMotion: false, noteFooterMotion: false, themeWelcome: false
   })
   await treeItem('swing.md').click()
   await expect(title).toHaveCSS('background-image', 'none')

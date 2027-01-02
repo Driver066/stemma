@@ -36,6 +36,7 @@ describe('normalizeSettings', () => {
       themeNotebook: false,
       themeCode: false,
       themeManual: false,
+      themeWelcome: false,
       codeNavigator: false,
       colorTheme: 'glacier',
       darkColorTheme: 'catppuccin',

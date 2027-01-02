@@ -1,4 +1,4 @@
-import { Check, Monitor, Moon, Palette, SlidersHorizontal, Sun } from 'lucide-react'
+import { Check, Image, ImageOff, Monitor, Moon, Palette, SlidersHorizontal, Sun } from 'lucide-react'
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, RefObject } from 'react'
 import { COLOR_THEME_INFO, colorThemeInfo, themesByLook } from '../../../shared/colorThemes'
@@ -8,6 +8,7 @@ import { openSettingsPage } from '../browser/tabs'
 import { recordEvent } from '../exercises/facts'
 import { t, useLocale } from '../i18n'
 import { sampleLandscape } from '../illustrations/theme'
+import { welcomeArt } from '../illustrations/welcome'
 import { updateSettings, useSettings } from '../settings'
 import { pickColorTheme, previewColorTheme, useDarkTheme } from '../theme'
 import './themeSwitcher.css'
@@ -59,47 +60,54 @@ export function ThemeSwitcher() {
   )
 }
 
-interface ThemePopupProps {
+export interface PopupProps {
   id: string
   trigger: RefObject<HTMLButtonElement | null>
   close(restore?: boolean): void
 }
 
-function ThemePopup({ id, trigger, close }: ThemePopupProps) {
+/** Share focus and dismissal between the quick controls on the welcome page and title bar. */
+export function usePopup(trigger: PopupProps['trigger'], close: PopupProps['close']) {
+  const panel = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const popup = panel.current!
+    function outside(event: Event): void {
+      const target = event.target as Node
+      // Refocusing the trigger must not close and immediately reopen its panel on click.
+      if (trigger.current?.contains(target)) return
+      if (!popup.contains(target)) close(false)
+    }
+    const dismiss = (): void => close(false)
+    popup.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus({ preventScroll: true })
+    window.addEventListener('pointerdown', outside, true)
+    window.addEventListener('focusin', outside, true)
+    window.addEventListener('blur', dismiss)
+    return () => {
+      window.removeEventListener('pointerdown', outside, true)
+      window.removeEventListener('focusin', outside, true)
+      window.removeEventListener('blur', dismiss)
+    }
+  }, [close, trigger])
+  return panel
+}
+
+export function ThemePopup({ id, trigger, close, welcome }: PopupProps & { welcome?: 'home' | 'guide' }) {
   const language = useLocale() === 'zh-CN' ? 'zh' : 'en'
   const settings = useSettings()
   const look: Look = useDarkTheme() ? 'dark' : 'light'
   const split = settings.darkColorTheme !== null
   const current = themesByLook(settings)[look]
   const label = split ? t(`settings.colorTheme.${look}`) : t('settings.colorTheme')
-  const panel = useRef<HTMLDivElement>(null)
+  const panel = usePopup(trigger, close)
   const timer = useRef<number | undefined>(undefined)
   const [preview, setPreview] = useState<ColorTheme | null>(null)
   const samples = useMemo(() => COLOR_THEME_INFO.map((theme) => ({
     ...theme,
-    image: sampleLandscape(theme.id, look),
+    image: welcome ? `url("${welcomeArt(theme.id, look, welcome)}")` : sampleLandscape(theme.id, look),
     background: theme[look].chrome ?? (look === 'dark' ? '#1c1b1a' : '#f6f5f2')
-  })), [look])
+  })), [look, welcome])
 
-  useLayoutEffect(() => {
-    const popup = panel.current!
-    function outside(event: Event): void {
-      const target = event.target as Node
-      if (event.type === 'pointerdown' && trigger.current?.contains(target)) return
-      if (!popup.contains(target)) close(false)
-    }
-    const dismiss = (): void => close(false)
-    popup.querySelector<HTMLButtonElement>('.theme-looks [aria-pressed="true"]')?.focus({ preventScroll: true })
-    window.addEventListener('pointerdown', outside, true)
-    window.addEventListener('focusin', outside, true)
-    window.addEventListener('blur', dismiss)
-    return () => {
-      clearTimeout(timer.current)
-      window.removeEventListener('pointerdown', outside, true)
-      window.removeEventListener('focusin', outside, true)
-      window.removeEventListener('blur', dismiss)
-    }
-  }, [close, trigger])
+  useLayoutEffect(() => () => clearTimeout(timer.current), [])
 
   // Keep the chooser itself in the saved palette while the note changes behind it.
   useLayoutEffect(() => {
@@ -183,13 +191,25 @@ function ThemePopup({ id, trigger, close }: ThemePopupProps) {
             {current === theme.id && <Check size={16} strokeWidth={3} />}
           </button>
         ))}
-        <button type="button" className="theme-tile theme-more" onClick={() => {
-          close(false)
-          openSettingsPage('appearance')
-        }}>
-          <span className="theme-landscape"><SlidersHorizontal size={21} /></span>
-          <span>{t('titleBar.appearance')}</span>
-        </button>
+        {welcome ? (
+          <button
+            type="button"
+            className="theme-tile theme-more"
+            aria-pressed={settings.themeWelcome}
+            onClick={() => void updateSettings({ themeWelcome: !settings.themeWelcome })}
+          >
+            <span className="theme-landscape">{settings.themeWelcome ? <Image size={21} /> : <ImageOff size={21} />}</span>
+            <span>{t('settings.themeWelcome')}</span>
+          </button>
+        ) : (
+          <button type="button" className="theme-tile theme-more" onClick={() => {
+            close(false)
+            openSettingsPage('appearance')
+          }}>
+            <span className="theme-landscape"><SlidersHorizontal size={21} /></span>
+            <span>{t('titleBar.appearance')}</span>
+          </button>
+        )}
       </div>
     </div>
   )

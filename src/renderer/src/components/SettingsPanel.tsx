@@ -62,7 +62,7 @@ const SAVE_KEY = showKeys(mainKeys('save', window.stemma.platform), window.stemm
 /** The key that, held, shows the preview of a link. */
 const MODIFIER_KEY = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'
 
-const LANGUAGE_NAMES: Record<Exclude<LanguageChoice, 'system'>, string> = {
+export const LANGUAGE_NAMES: Record<Exclude<LanguageChoice, 'system'>, string> = {
   en: 'English',
   'zh-CN': '简体中文'
 }
@@ -1558,7 +1558,7 @@ function JavaServerSettings() {
   </>
 }
 
-function RunSettings() {
+export function RunSettings({ compact = false }: { compact?: boolean }) {
   useLocale()
   const settings = useSettings()
   const tools = useRunTools(settings.pythonPath, settings.cppCompiler, settings.cCompiler, settings.javaHome)
@@ -1574,12 +1574,31 @@ function RunSettings() {
     />
   )
   const darwin = window.stemma.platform === 'darwin'
+  const python = (
+    <Setting label={t('settings.python')} hint={t('settings.python.hint')} stacked>
+      <ToolPicker language="python" settingKey="pythonPath" label={t('settings.python')} placeholder="python3" tool={tools?.python} />
+    </Setting>
+  )
+  const java = (
+    <Setting label={t('java.jdk')} hint={t('java.jdkHint')} stacked>
+      <ToolPicker language="java" settingKey="javaHome" label={t('java.jdk')} placeholder="JAVA_HOME" tool={tools?.java} />
+    </Setting>
+  )
+  const cpp = (
+    <Setting label={t('settings.cppCompiler')} hint={t('settings.cppCompiler.hint')} stacked>
+      <ToolPicker language="cpp" settingKey="cppCompiler" label={t('settings.cppCompiler')} placeholder={darwin ? 'clang++' : 'g++'} tool={tools?.cpp} />
+    </Setting>
+  )
+  const c = (
+    <Setting label={t('settings.cCompiler')} hint={t('settings.cCompiler.hint')} stacked>
+      <ToolPicker language="c" settingKey="cCompiler" label={t('settings.cCompiler')} placeholder={darwin ? 'clang' : 'gcc'} tool={tools?.c} />
+    </Setting>
+  )
+  if (compact) return <div className="settings-card">{python}{java}{cpp}{c}</div>
   return (
     <>
       <Group title="Python">
-        <Setting label={t('settings.python')} hint={t('settings.python.hint')} stacked>
-          <ToolPicker language="python" settingKey="pythonPath" label={t('settings.python')} placeholder="python3" tool={tools?.python} />
-        </Setting>
+        {python}
         <Setting label={t('settings.pythonFormatter')} hint={t('settings.pythonFormatter.hint')}>
           <select
             className="python-formatter"
@@ -1596,9 +1615,7 @@ function RunSettings() {
         </Setting>
       </Group>
       <Group title="Java">
-        <Setting label={t('java.jdk')} hint={t('java.jdkHint')} stacked>
-          <ToolPicker language="java" settingKey="javaHome" label={t('java.jdk')} placeholder="JAVA_HOME" tool={tools?.java} />
-        </Setting>
+        {java}
         <Setting label={t('java.classpath')} hint={t('java.classpathHint', { sep: window.stemma.platform === 'win32' ? ';' : ':' })} stacked>
           <input className="settings-text" aria-label={t('java.classpath')} value={settings.javaClasspath} spellCheck={false}
             onChange={(event) => void updateSettings({ javaClasspath: event.target.value })} />
@@ -1609,9 +1626,7 @@ function RunSettings() {
         <Setting label={t('settings.nativeKernel')} hint={t('settings.nativeKernel.hint')} stacked>
           <NativeKernelPicker />
         </Setting>
-        <Setting label={t('settings.cppCompiler')} hint={t('settings.cppCompiler.hint')} stacked>
-          <ToolPicker language="cpp" settingKey="cppCompiler" label={t('settings.cppCompiler')} placeholder={darwin ? 'clang++' : 'g++'} tool={tools?.cpp} />
-        </Setting>
+        {cpp}
         <Setting label={t('settings.cppFlags')} hint={t('settings.cppFlags.hint')} stacked>
           {flags('cppFlags', DEFAULT_CPP_FLAGS)}
           {settings.cppFlags !== DEFAULT_CPP_FLAGS && (
@@ -1626,9 +1641,7 @@ function RunSettings() {
         </Setting>
       </Group>
       <Group title="C">
-        <Setting label={t('settings.cCompiler')} hint={t('settings.cCompiler.hint')} stacked>
-          <ToolPicker language="c" settingKey="cCompiler" label={t('settings.cCompiler')} placeholder={darwin ? 'clang' : 'gcc'} tool={tools?.c} />
-        </Setting>
+        {c}
         <Setting label={t('settings.cFlags')} hint={t('settings.cFlags.hint')} stacked>
           {flags('cFlags', DEFAULT_C_FLAGS)}
           {settings.cFlags !== DEFAULT_C_FLAGS && (
@@ -1665,7 +1678,7 @@ function useTexTool(tool: TexTool, command: string): TexToolInfo | null {
   return found
 }
 
-function LatexSettings() {
+export function LatexSettings() {
   useLocale()
   const settings = useSettings()
   const tool = useTexTool(settings.texTool, settings.texCommand)
