@@ -1,10 +1,11 @@
-import { Check, Layers, List, Pencil, Plus, Settings2, Trash2 } from 'lucide-react'
+import { Check, FileDown, Layers, List, Pencil, Plus, Settings2, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { blankCard, createCard, fillGaps, plain } from '../../../shared/studyCards'
 import type { CardText, Deck, StudyCard } from '../../../shared/studyCards'
 import { recordEvent } from '../exercises/facts'
 import { t, useLocale } from '../i18n'
 import { PanelHeader } from '../panels/PanelHeader'
+import { AnkiImport } from './AnkiImport'
 import { Composer } from './Composer'
 import { useLibrary } from './library'
 import type { CardDraft } from './selection'
@@ -63,18 +64,19 @@ function Browse({ cards, saving, edit, remove }: {
   remove: (id: string) => void
 }) {
   const locale = useLocale()
+  const [limit, setLimit] = useState(100)
   const [query, setQuery] = useState('')
   const [deleting, setDeleting] = useState('')
-  const results = cards.filter((c) => (c.front + '\n' + c.back).toLowerCase().includes(query.toLowerCase().trim()))
+  const results = cards.filter((c) => ([c.front, c.back, ...(c.choices ?? []).map((item) => item.text)].join('\n')).toLowerCase().includes(query.toLowerCase().trim()))
   return <div className="card-stack">
     <input type="search" aria-label={t('cards.search')} placeholder={t('cards.search')}
-      value={query} onChange={(e) => { setQuery(e.target.value); setDeleting('') }} />
+      value={query} onChange={(e) => { setQuery(e.target.value); setLimit(100); setDeleting('') }} />
     {!results.length && <p>{t('cards.noResults')}</p>}
-    {results.slice().reverse().map((item) => <div key={item.id} className="card-item">
+    {results.slice(-limit).reverse().map((item) => <div key={item.id} className="card-item">
       <button type="button" className="card-open" onClick={() => edit(item)}>
         <small>{t(`cards.${item.kind}`)} · {item.started ? item.schedule.due.toLocaleDateString(locale) : t('cards.new')}
           {item.trouble && ' · ' + t('cards.mistakes')}</small>
-        <strong>{plain(item.kind === 'cloze' ? fillGaps(item.front, false) : item.front)}</strong>
+        <strong>{item.kind === 'occlusion' ? t('cards.occlusion') : plain(item.kind === 'cloze' ? fillGaps(item.front, false) : item.front) || t('cards.image')}</strong>
         {item.kind !== 'single' && item.back && <span>{plain(item.back)}</span>}
       </button>
       {deleting === item.id ? <div className="card-stack">
@@ -85,6 +87,7 @@ function Browse({ cards, saving, edit, remove }: {
         <button type="button" className="card-link" title={t('cards.remove')} aria-label={t('cards.remove')} onClick={() => setDeleting(item.id)}><Trash2 size={14}/></button>
       </>}
     </div>)}
+    {results.length > limit && <button type="button" onClick={() => setLimit(limit + 100)}>{t('cards.moreCards')}</button>}
   </div>
 }
 
@@ -93,10 +96,11 @@ export function CardsPanel({ active, root, tab, draft, openTab }: Props) {
   const { data, error, saving, save, reload } = useLibrary(root)
   const text = useSyncExternalStore(draft.subscribe, draft.read)
   const sent = useSyncExternalStore(draft.subscribe, draft.serial)
-  const [section, setSection] = useState<Section>(() => text.front || text.back ? 'create' : 'browse')
+  const [section, setSection] = useState<Section>(() => text.front || text.back || text.picture ? 'create' : 'browse')
   const deckKey = 'stemma.studyDeck:' + root
   const [deckId, setDeckId] = useState(() => localStorage.getItem(deckKey) ?? 'default')
-  const [deckForm, setDeckForm] = useState<'new' | 'edit'>()
+  const [importing, lockImport] = useState(false)
+  const [deckForm, setDeckForm] = useState<'new' | 'edit' | 'import'>()
   const [editing, setEditing] = useState<StudyCard>()
   const [notice, setNotice] = useState('')
   const header = useRef<HTMLDivElement>(null)
@@ -130,6 +134,7 @@ export function CardsPanel({ active, root, tab, draft, openTab }: Props) {
     if (!await save({ ...data, cards: [...data.cards, card] })) return false
     if (draft.read() === text) draft.set(blankCard())
     recordEvent('cards:create')
+    if (text.kind === 'choice' || text.kind === 'occlusion') recordEvent('cards:' + text.kind)
     setNotice(t('cards.created', { name: nameOf(deck) }))
     return true
   }
@@ -137,12 +142,20 @@ export function CardsPanel({ active, root, tab, draft, openTab }: Props) {
   return <div className="study-panel card-stack" ref={header}>
     <PanelHeader title={t('cards.title')} help={t('cards.help')} detail={t('cards.total', { n: String(cards.length) })} />
     <div className="card-row card-deck">
-      <select aria-label={t('cards.deck')} value={deck.id} disabled={saving} onChange={(e) => choose(e.target.value)}>{deckOptions}</select>
-      <button type="button" aria-label={t('cards.newDeck')} title={t('cards.newDeck')} onClick={() => setDeckForm('new')}><Plus size={16} /></button>
-      <button type="button" aria-label={t('cards.deckSettings')} title={t('cards.deckSettings')} onClick={() => setDeckForm('edit')}><Settings2 size={16} /></button>
+      <select aria-label={t('cards.deck')} value={deck.id} disabled={saving || importing} onChange={(e) => choose(e.target.value)}>{deckOptions}</select>
+      <button type="button" disabled={importing} aria-label={t('cards.newDeck')} title={t('cards.newDeck')} onClick={() => setDeckForm('new')}><Plus size={16} /></button>
+      <button type="button" disabled={importing} aria-label={t('cards.deckSettings')} title={t('cards.deckSettings')} onClick={() => setDeckForm('edit')}><Settings2 size={16} /></button>
+      <button type="button" disabled={importing || saving} aria-label={t('cards.anki')} title={t('cards.anki')} onClick={() => setDeckForm('import')}><FileDown size={16}/></button>
     </div>
     {alert}
-    {deckForm ? <DeckForm key={deckForm + deck.id} deck={deckForm === 'edit' ? deck : undefined}
+    {deckForm === 'import' ? <AnkiImport data={data} lock={lockImport} cancel={() => setDeckForm(undefined)}
+      save={async (next, id) => {
+        if (await save(next)) {
+          choose(id)
+          setSection('browse')
+          setNotice(t('cards.ankiDone', { n: String(next.cards.length - data.cards.length) }))
+        }
+      }} /> : deckForm ? <DeckForm key={deckForm + deck.id} deck={deckForm === 'edit' ? deck : undefined}
       names={decks.filter((d) => deckForm === 'new' || d.id !== deck.id).map(nameOf)}
       saving={saving} empty={!cards.length} cancel={() => setDeckForm(undefined)}
       save={async (next) => {
@@ -157,8 +170,8 @@ export function CardsPanel({ active, root, tab, draft, openTab }: Props) {
         {sections.map(([id, Icon]) => <button type="button" key={id} data-section={id} aria-pressed={section === id}
           onClick={() => { setSection(id); setNotice('') }}><Icon size={14} />{t(`cards.${id}`)}</button>)}
       </div>
+      {notice && <div role="status" className="card-notice"><Check size={14} />{notice}</div>}
       {section === 'create' && <>
-        {notice && <div role="status" className="card-notice"><Check size={14} />{notice}</div>}
         <Composer key={sent} tab={tab} text={text} saving={saving} save={create}
           change={(next) => { setNotice(''); draft.set(next) }}
           cancel={() => { setNotice(''); draft.set(blankCard()) }} />

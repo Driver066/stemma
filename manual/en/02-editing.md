@@ -38,6 +38,10 @@ The note stores the tape as `%%tape%%borrow%%/tape%%`. Edit the word between the
 
 Tape follows the palette and light or dark appearance. Stemma keeps its yellow tape. Other palettes use their accent color. Changing the theme leaves the note and tape positions intact.
 
+In Live Preview, drag the same tape tool over an embedded workspace picture to cover a rectangle. Try embedding one picture twice. Each copy keeps its own covers as relative coordinates in the note. Resizing the picture preserves their positions. The eye, eraser, undo and redo apply to picture tape too. Click a cover to peek in Live Preview or Reading View.
+
+Right-click the picture and choose **Image tape…** for a larger workspace. Zoom in and use the hand to pan. Drag an existing cover to move it or pull a handle to resize it. Save commits all changes together. The original image stays intact.
+
 ## Make cards from notes
 
 Select text in a Markdown note and click the stacked cards in the tab bar to add it to the front. You can also right-click and choose Add selection to card back. Try sending “take temporarily” to the back first and “borrow” to the front next. Both selections go into one draft and the note stays unchanged.
@@ -47,7 +51,15 @@ Select text in a Markdown note and click the stacked cards in the tab bar to add
 - With Fill blanks, edit the sentence first. Select a word and click Make blank. Repeat to add more blanks. The underlined text stays editable. Use the cross beside a blank to restore the original text. The back can hold an explanation or stay empty. Answers are checked individually and the card gets one rating.
 - Recall meaning uses a word on the front and its definition on the back. Click Add alternative once per additional answer. Each blank can also have its own alternatives. Put “borrow” and “take on loan” in separate fields to accept either answer. A semicolon within a field stays part of the answer. Enter the words as they appear, without Markdown formatting. Checking ignores case and surrounding spaces.
 
+- Choose **Choice** and enter a question. Select Single answer or Multiple answers, enter each option and mark the correct ones. Add an optional explanation. During review, select your answers and click Check answers. An extra or missed choice counts as a mistake.
+- Choose **Image occlusion**, paste or choose an image, and drag covers over the answers. Or right-click a covered picture in your note and choose **Create image occlusion card…**. The card starts with a separate copy of the covers and keeps using the same image file. You can also start from a [PDF region](15-pdf.md). Use Expand editor for small details. Add notes below if helpful.
+- Review an image by clicking individual covers. Show answer reveals all covers and the explanation. Rate the whole picture once. All card types share the same decks, practice modes, forecast and review schedule.
+
 ## Decks and reviews
+
+To bring in an Anki deck, export an **.apkg** with media. Click **Import Anki deck…** beside deck settings. Check the counts and confirm. Names such as `Science::Motion` stay together in the deck list. Matching decks receive new cards. Importing the same cards again skips them and keeps your progress.
+
+Basic, reversed and cloze cards import with a fresh schedule. Stemma converts common HTML formatting to Markdown and saves PNG, JPEG, WebP and GIF files with your attachments. Review history, scripts, custom styling and audio stay in Anki. Check cards with custom templates after import. For large decks, export smaller subdecks (up to 256 MB per package including expanded contents, 50,000 cards).
 
 Choose a deck from the list at the top. Use the plus button to add a deck and the settings button to rename it, adjust the daily limit or delete an empty deck. Each deck starts with a limit of 10 new cards per day. Set it to 0 for reviews only. In Library, search either side, edit a card, move it to another deck or delete it. Cards and progress stay in Stemma’s local profile under the workspace path. Copying the note or changing that path does not transfer them. Save the draft before leaving the workspace.
 

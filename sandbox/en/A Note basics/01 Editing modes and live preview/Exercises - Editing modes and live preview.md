@@ -51,6 +51,11 @@ To borrow is to take temporarily.
 
 May I borrow your pen? Can you lend it to me?
 
+> [!exercise] Mark more than one answer %%event cards:choice%% %%optional%%
+> Choose Choice, type “Which numbers are even?” and enter 2, 3 and 4 as separate options. Try Single answer first. Switch to Multiple answers, mark 2 and 4, and create the card. Try selecting only 2 in Free practice.
+> > [!tip]- Bringing your own deck
+> > If you have an Anki .apkg, use Import Anki deck… by deck settings to preview it. Cancel to leave the sandbox unchanged.
+
 > [!exercise] Compare daily review with free practice %%event cards:review%% %%event cards:practice%% %%optional%%
 > In Review, click ⓘ beside Daily review to see where you can practice. Press Esc and click Start. For the meaning card, enter the words without the bold markers and check your answer. Rate a card in the new tab and note its next review time. Return to the note, click the small sidebar button beside Free practice, then rate a card there. Check whether its schedule changed.
 

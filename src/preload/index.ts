@@ -55,6 +55,7 @@ const api: StemmaApi = {
     zoomFactor: () => webFrame.getZoomFactor(),
     setTitleBarHeight: (height) => ipcRenderer.send(IPC.frameTitleBarHeight, height)
   },
+  readAnki: (bytes) => ipcRenderer.invoke(IPC.ankiRead, bytes),
   fs: {
     list: (dir) => ipcRenderer.invoke(IPC.fsList, dir),
     read: (file) => ipcRenderer.invoke(IPC.fsRead, file),

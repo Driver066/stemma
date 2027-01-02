@@ -11,6 +11,9 @@
 > > [!tip]- Take notes beside the PDF
 > > Drag [[Homework sample]] from the file tree to the left edge of the PDF. Release when the left half lights up. Drag another note into the middle of the left pane. Where does the tab open?
 
+> [!exercise] Collect a region for a card %%event cards:pdf%% %%optional%%
+> Select a sentence in sample.pdf and add it to the back. Choose Select region, drag a box on another page, adjust a corner and add it to the front. Press Esc. Preview both sides and click a source to revisit the passage. Try ⋯ to recognize the selection if a model is installed.
+
 ## Optional · Move and erase marks
 
 > [!exercise] Select a stroke %%event pdf-select%% %%optional%%

@@ -1,3 +1,4 @@
+import { afterImage, fillMasks } from './imageMasks'
 import { pictureMenu } from './pictures'
 import { syntaxTree } from '@codemirror/language'
 import { StateEffect } from '@codemirror/state'
@@ -72,7 +73,8 @@ class ImageWidget extends WidgetType {
     readonly alt: string,
     readonly size: { width: number; height: number | null } | null,
     /** Shown after its source, on a line of its own, rather than in its place. */
-    readonly below: boolean
+    readonly below: boolean,
+    readonly masks: string
   ) {
     super()
   }
@@ -81,7 +83,7 @@ class ImageWidget extends WidgetType {
     return (
       other.url === this.url &&
       other.alt === this.alt &&
-      other.below === this.below &&
+      other.below === this.below && other.masks === this.masks &&
       other.size?.width === this.size?.width &&
       other.size?.height === this.size?.height
     )
@@ -101,6 +103,7 @@ class ImageWidget extends WidgetType {
     this.show(wrap, image)
     // A link preview may have become editable since this image was created.
     if (!wrap.querySelector('.cm-image-frame')) addResizeHandle(view, wrap, image)
+    fillMasks(wrap, this.masks)
     if (refresh) image.src = this.url
     return true
   }
@@ -119,9 +122,10 @@ class ImageWidget extends WidgetType {
     image.src = this.url
     this.show(wrap, image)
     image.draggable = false
-    image.addEventListener('contextmenu', (event) => {
+    wrap.addEventListener('contextmenu', (event) => {
       const url = new URL(image.src)
       if (url.protocol === FILE_SCHEME + ':') pictureMenu(event, decodeURIComponent(url.pathname.slice(1)), { view, wrap })
+      else if (/^https?:$/.test(url.protocol)) pictureMenu(event, image.src, { view, wrap })
     })
     // The line's height changes once the picture is there.
     image.addEventListener('load', () => view.requestMeasure())
@@ -132,6 +136,7 @@ class ImageWidget extends WidgetType {
     })
     wrap.append(image)
     addResizeHandle(view, wrap, image)
+    fillMasks(wrap, this.masks)
     return wrap
   }
 
@@ -232,12 +237,15 @@ function build(view: EditorView, { hideMarks, images }: LinkOptions): Decoration
     // A view plugin may not replace a line break, so a picture whose source
     // goes over two lines is shown after it.
     if (inPlace && state.doc.lineAt(start).number !== state.doc.lineAt(end).number) inPlace = false
+    const tag = structure ? null : afterImage(state, end)
+    const masks = tag ? state.sliceDoc(tag.from, tag.to) : ''
+    if (masks) decorations.push(hide.range(end, end + masks.length))
     const widget =
       structure !== null && isDrawing(structure)
         ? new DrawingEmbedWidget(structure, fileVersion(structure), size?.width ?? null, !inPlace)
         : structure !== null
           ? new StructureEmbedWidget(structure, fileVersion(structure), size?.width ?? null, !inPlace)
-          : new ImageWidget(url, alt, size, !inPlace)
+          : new ImageWidget(url, alt, size, !inPlace, masks)
     decorations.push(
       inPlace ? Decoration.replace({ widget }).range(start, end) : Decoration.widget({ widget, side: 1 }).range(end)
     )
