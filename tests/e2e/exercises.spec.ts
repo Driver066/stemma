@@ -289,7 +289,7 @@ test('previews the latest exercise results and distinguishes earlier completions
   await expect(preview).not.toContainText('%%')
 })
 
-test('leads from the welcome page to settings and the learning path', async () => {
+test('adjusts the welcome page in place and leads through the guide to the learning path', async () => {
   test.setTimeout(90_000)
   await app.close()
   const packaged = process.env.STEMMA_APP
@@ -306,13 +306,49 @@ test('leads from the welcome page to settings and the learning path', async () =
   try {
     const window = await closed.firstWindow()
     const guide = window.locator('.welcome-guide')
+    const welcome = window.locator('.welcome')
+    const art = welcome.locator('.welcome-art')
+    const tool = (name: string) => welcome.locator('.welcome-tools').getByRole('button', { name, exact: true })
+    const start = welcome.getByRole('button', { name: 'Getting started', exact: true })
+    await expect(start).toBeVisible()
+    await expect(guide).toBeHidden()
+    await expect(welcome.locator('.env-check')).toHaveCount(0)
+    await expect(welcome.getByRole('button', { name: 'Learning Path', exact: true })).toBeVisible()
+
+    await tool('Language').click()
+    await tool('简体中文').click()
+    await expect(welcome.getByRole('button', { name: '进入沙盒' })).toBeVisible()
+    await tool('语言').click()
+    await tool('English').click()
+    await tool('Appearance').click()
+    await tool('Dark').click()
+    await expect(art).toHaveAttribute('src', /stemma-dark/)
+    await tool('Welcome artwork').click()
+    await expect(art).toHaveCount(0)
+    await tool('Welcome artwork').click()
+    const paper = welcome.locator('[data-scene="paper"]')
+    await paper.hover()
+    await expect(art).toHaveAttribute('src', /paper-dark/)
+    await window.keyboard.press('Escape')
+    await expect(art).toHaveAttribute('src', /stemma-dark/)
+    await expect(tool('Appearance')).toBeFocused()
+    await start.click()
     await expect(guide).toBeVisible()
-    await expect(guide.locator('.welcome-guide-steps > li')).toHaveCount(4)
-    // The environment check, with its list behind a click.
-    const check = guide.locator('.env-check')
+    await expect(art).toHaveAttribute('src', /stemma-dark-guide/)
+    const language = guide.getByRole('button', { name: 'Language' })
+    await language.click()
+    await expect(welcome.getByRole('dialog')).toBeVisible()
+    await language.click()
+    await expect(welcome.getByRole('dialog')).toHaveCount(0)
+    await guide.getByRole('button', { name: 'Appearance' }).click()
+    await paper.click()
+    await expect(art).toHaveAttribute('src', /paper-dark-guide/)
+    await guide.getByRole('button', { name: 'Next step' }).click()
+    await guide.getByRole('button', { name: 'Environment' }).click()
+    const check = welcome.locator('.env-check')
     await expect(check.getByRole('status')).not.toHaveText('Checking…', { timeout: 60_000 })
     await expect(check.locator('.env-check-row').first()).toBeHidden()
-    await expect(guide.locator('.guide-available')).toContainText('PDF')
+    await expect(guide).toContainText('PDF')
     await check.getByRole('button', { name: 'Notebooks', exact: true }).focus()
     await window.keyboard.press('Enter')
     await expect(check.locator('[data-item="jupyter"]')).toBeVisible()
@@ -320,26 +356,39 @@ test('leads from the welcome page to settings and the learning path', async () =
     await check.getByText('Show each program').click()
     await expect(check.locator('.env-check-row[data-item="python"]')).toBeVisible()
 
-    // The settings open without a folder, and close again.
-    await guide.getByRole('button', { name: 'Choose LaTeX…' }).click()
-    await expect(window.locator('.settings-standalone')).toBeVisible()
-    await expect(window.locator('.settings-standalone')).toContainText('LaTeX')
-    await window.getByRole('button', { name: '← Back' }).click()
-    await expect(guide).toBeVisible()
-
-    // Put away, and brought back.
-    await guide.getByRole('button', { name: 'Hide' }).click()
+    // Change tools here and return to the same step. The full settings never open.
+    await tool('Runtimes').click()
+    await expect(welcome.getByRole('combobox', { name: 'Python', exact: true })).toBeVisible()
+    await tool('LaTeX').click()
+    const builder = welcome.getByRole('combobox', { name: 'Build with' })
+    await builder.selectOption('tectonic')
+    await expect(builder).toHaveValue('tectonic')
+    await expect(window.locator('.settings-standalone')).toHaveCount(0)
+    // Clicking text can leave focus on the document. Escape still closes one layer at a time.
+    await welcome.getByRole('dialog').getByRole('heading').click()
+    await window.keyboard.press('Escape')
+    await expect(guide.getByRole('button', { name: 'Environment' })).toBeFocused()
+    await expect(guide.getByRole('heading')).toHaveText('Write your first note')
+    await guide.getByRole('heading').click()
+    await window.keyboard.press('Escape')
     await expect(guide).toBeHidden()
-    await window.getByRole('button', { name: 'Show the getting-started guide' }).click()
-    await expect(guide).toBeVisible()
+    await expect(start).toBeFocused()
+    await expect(art).toHaveAttribute('src', /paper-dark/)
+    await tool('Environment').click()
+    await tool('LaTeX').click()
+    await expect(builder).toHaveValue('tectonic')
+    await tool('Environment').click()
+    await expect(welcome.getByRole('dialog')).toHaveCount(0)
 
     // The guide counts only the built-in exercises, not the user's own.
     await window.evaluate(() => localStorage.setItem('stemma.exercises', JSON.stringify({
       'sandbox|practice': { total: 3, done: ['First', 'Second'] },
       '/coursework|practice': { total: 3, done: ['First'] }
     })))
-    await guide.getByRole('button', { name: 'All Settings…' }).click()
-    await window.getByRole('button', { name: '← Back' }).click()
+    await start.click()
+    await guide.getByRole('button', { name: 'Open your own folder' }).click()
+    await expect(guide.getByRole('button', { name: 'Open Folder…' })).toBeVisible()
+    await guide.getByRole('button', { name: 'Previous step' }).click()
     await expect(guide.locator('.welcome-guide-progress')).toHaveText('Sandbox exercises completed: 2 · Notes: 1')
 
     // The sandbox opens on its learning path.

@@ -1,9 +1,26 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { COLOR_THEMES } from '../../src/shared/colorThemes'
 import { normalizeSettings, THEME_DECORATIONS } from '../../src/shared/settings'
 import { illustrationCss, illustrationSvg } from '../../src/renderer/src/illustrations/theme'
 
 describe('workspace illustrations', () => {
+  it('ships distinct welcome and guide paintings for each theme in both looks', () => {
+    const files = new Set<string>()
+    for (const theme of COLOR_THEMES) {
+      for (const look of ['light', 'dark']) {
+        for (const suffix of ['', '-guide']) {
+          const path = `src/renderer/src/illustrations/welcome/${theme}-${look}${suffix}.webp`
+          const bytes = readFileSync(path)
+          expect(bytes.toString('ascii', 8, 12), path).toBe('WEBP')
+          files.add(createHash('sha256').update(bytes).digest('hex'))
+        }
+      }
+    }
+    expect(files.size).toBe(COLOR_THEMES.length * 4)
+  })
+
   it('draws independent, self-contained scenes for each theme and look', () => {
     const chapters = new Set<string>()
     const landscapes = new Set<string>()

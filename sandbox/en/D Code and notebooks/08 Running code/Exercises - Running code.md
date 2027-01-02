@@ -102,7 +102,7 @@ What value does a variable hold at a particular line? Try [[Exercises - Running 
 > [!exercise] Identify an earlier result %%event run:changed greet.py%% %%optional%%
 > Run [[greet.py]], enter a name and an age, and wait for it to exit. Change the greeting. Does **Code changed · Previous output** stay visible after you save? Choose **Run again** and compare the greetings.
 > > [!tip]- Only checking Python?
-> > Expand **Run code** on the welcome page and check the Python entry.
+> > In the sandbox, choose **Help > Check Environment…** and find Python. On the welcome page, choose **Environment** at the top right and expand **Run code** under **Check tools**.
 
 > [!exercise] A code block in a note %%did run in Exercises - Running code.md%% %%optional%%
 > Click the `print` line below. Find **Python** beside **Markdown** and choose **Python > Run Code Block**. What two numbers appear on the last line? Click back in this paragraph. Which menu disappears?

@@ -1,17 +1,17 @@
 # Exercises and the welcome guide
 
-Stemma teaches itself in two places: the welcome page, which helps you set it up the first time, and the sandbox's Exercises, which check what you do and turn green when it is right.
+Use the welcome guide to get oriented. In the sandbox, exercises check what you do and turn green when you solve them.
 
 ## The welcome guide
 
-While no folder is open, the welcome page shows a getting-started guide of four steps above the recent folders:
+Choose **Getting started** on the welcome page. Use the arrows to move between steps or select one of the four segments to go straight to that step.
 
-1. **Choose how Stemma looks**: the interface language and the theme, chosen right there, and All Settings… for the rest. Settings open even with no folder open, with ← Back to return.
-2. **See what this computer has**: the same check as Help > Check Environment… (see [Checking what is installed](01-getting-started.md#checking-what-is-installed)). It tells you whether everything is installed; open Show each program for each item and how to install it. Choose Python and Compilers… opens Settings > Run, and Choose LaTeX… opens Settings > LaTeX.
-3. **Learn by doing, in the sandbox**: Start the Learning Path opens the sandbox at its learning path. The count here includes all sandbox exercises you’ve completed, including optional ones.
-4. **Open your own folder**: a folder of notes, or an Obsidian vault, as it is.
+1. **Make Stemma yours**. Choose a language for the menus and sandbox, preview themes and switch between light, dark and system appearance.
+2. **Write your first note**. Notes and formulas work right away. To run code or build LaTeX files, open **Environment** to [check your tools](01-getting-started.md#checking-what-is-installed). Choose Python, Java, C and C++ tools under **Runtimes** and a LaTeX builder under **LaTeX**.
+3. **Explore the sandbox**. Choose **Start the Learning Path** to open the sandbox at its learning path. This step also shows your completed sandbox exercises, including optional ones.
+4. **Open your own folder**. Choose a folder of notes and code or an existing Obsidian vault.
 
-Hide closes the guide until you click Show the getting-started guide, which takes its place.
+**Language**, **Appearance** and **Environment** are available at the top right of both screens. Click outside a panel or press Esc to close it. Choose **Back to welcome** or press Esc with no panel open to leave the guide. The guide starts closed each time you visit the welcome page.
 
 ## Exercises in the sandbox
 

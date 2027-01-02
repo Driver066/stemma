@@ -1,20 +1,8 @@
-import { CircleCheck } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, FolderOpen, Globe, Monitor, SquareTerminal } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { mainKeys, showKeys } from '../../../shared/shortcuts'
-import { LANGUAGE_CHOICES, THEME_CHOICES } from '../../../shared/settings'
-import type { LanguageChoice, ThemeChoice } from '../../../shared/settings'
 import { progressByFolder, progressChanges } from '../exercises/store'
 import { t, useLocale } from '../i18n'
-import { updateSettings, useSettings } from '../settings'
-import { EnvironmentCheck } from './EnvironmentCheck'
-
-/** Remembers that the guide was put away. */
-const HIDDEN_KEY = 'stemma.welcomeGuide'
-
-const LANGUAGE_NAMES: Record<Exclude<LanguageChoice, 'system'>, string> = {
-  en: 'English',
-  'zh-CN': '简体中文'
-}
+import type { WelcomeActions } from './WelcomePage'
 
 /** How many exercises were done, in how many notes, as the exercises remember them. */
 function useExercisesDone(): { done: number; notes: number } {
@@ -24,110 +12,67 @@ function useExercisesDone(): { done: number; notes: number } {
   return done
 }
 
-interface WelcomeGuideProps {
-  /** Opens the settings on a page, without a folder. */
-  onOpenSettings(page: string): void
-  onOpenSandbox(): void
-}
+const steps = ['look', 'environment', 'sandbox', 'folder'] as const
 
-/**
- * The welcome page's guide for someone new: the look, the programs that
- * running code needs, then the sandbox's exercises, then their own folder.
- * It can be put away, and brought back.
- */
-export function WelcomeGuide({ onOpenSettings, onOpenSandbox }: WelcomeGuideProps) {
+export function WelcomeGuide({ onOpenFolder, onOpenSandbox, onTool }: WelcomeActions) {
   useLocale()
-  const settings = useSettings()
-  const [hidden, setHidden] = useState(() => localStorage.getItem(HIDDEN_KEY) === 'hidden')
+  const [index, setIndex] = useState(0)
+  const step = steps[index]
   const progress = useExercisesDone()
 
-  const hide = (next: boolean): void => {
-    setHidden(next)
-    if (next) localStorage.setItem(HIDDEN_KEY, 'hidden')
-    else localStorage.removeItem(HIDDEN_KEY)
-  }
-
-  if (hidden) {
-    return (
-      <button type="button" className="welcome-sandbox welcome-guide-show" onClick={() => hide(false)}>
-        {t('guide.show')}
-      </button>
-    )
-  }
-
   return (
-    <section className="welcome-guide" aria-labelledby="welcome-guide-title">
-      <header className="welcome-guide-head">
-        <h2 id="welcome-guide-title">{t('guide.title')}</h2>
-        <button type="button" className="welcome-guide-hide" onClick={() => hide(true)}>
-          {t('guide.hide')}
+    <section className="welcome-guide" aria-label={t('guide.title')}>
+      <div className="welcome-step-label">
+        {t('guide.title')}<span>{String(index + 1).padStart(2, '0')} / {String(steps.length).padStart(2, '0')}</span>
+      </div>
+      <div className="welcome-step" aria-live="polite" aria-atomic="true">
+        <h1>{t(`guide.${step}.title`)}</h1>
+        <p>{t(`guide.${step}.text`)}</p>
+        {step === 'sandbox' && progress.done > 0 && (
+          <span className="welcome-guide-progress">
+            {t('guide.sandbox.progress', { done: String(progress.done), notes: String(progress.notes) })}
+          </span>
+        )}
+      </div>
+      <div className="welcome-actions">
+        {step === 'look' && (
+          <>
+            <button type="button" className="welcome-primary" onClick={(event) => onTool('language', event)}>
+              <Globe />{t('settings.language')}
+            </button>
+            <button type="button" onClick={(event) => onTool('appearance', event)}>
+              <Monitor />{t('settings.appearance')}
+            </button>
+          </>
+        )}
+        {step === 'environment' && (
+          <button type="button" className="welcome-primary" onClick={(event) => onTool('environment', event)}>
+            <SquareTerminal />{t('envCheck.title')}
+          </button>
+        )}
+        {step === 'sandbox' && (
+          <button type="button" className="welcome-primary" onClick={() => onOpenSandbox('learning-path')}>
+            <BookOpen />{t('guide.sandbox.start')}
+          </button>
+        )}
+        {step === 'folder' && (
+          <button type="button" className="welcome-primary" onClick={onOpenFolder}>
+            <FolderOpen />{t('welcome.openFolder')}
+          </button>
+        )}
+      </div>
+      <nav className="welcome-pager" aria-label={t('guide.title')}>
+        <button type="button" aria-label={t('guide.previous')} disabled={index === 0} onClick={() => setIndex(index - 1)}>
+          <ArrowLeft />
         </button>
-      </header>
-      <ol className="welcome-guide-steps">
-        <li className="welcome-guide-step" data-step="look">
-          <h3>{t('guide.look.title')}</h3>
-          <p>{t('guide.look.text', { settingsKey: showKeys(mainKeys('settings', window.stemma.platform), window.stemma.platform) })}</p>
-          <div className="welcome-guide-row">
-            <label>
-              <span>{t('settings.language')}</span>
-              <select
-                value={settings.language}
-                onChange={(event) => void updateSettings({ language: event.target.value as LanguageChoice })}
-              >
-                {LANGUAGE_CHOICES.map((choice) => (
-                  <option key={choice} value={choice}>
-                    {choice === 'system' ? t('settings.language.system') : LANGUAGE_NAMES[choice]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>{t('settings.theme')}</span>
-              <select value={settings.theme} onChange={(event) => void updateSettings({ theme: event.target.value as ThemeChoice })}>
-                {THEME_CHOICES.map((choice) => (
-                  <option key={choice} value={choice}>
-                    {t(`settings.theme.${choice}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="button" className="settings-button" onClick={() => onOpenSettings('general')}>
-              {t('guide.allSettings')}
-            </button>
-          </div>
-        </li>
-        <li className="welcome-guide-step" data-step="environment">
-          <h3>{t('guide.environment.title')}</h3>
-          <p className="guide-available"><CircleCheck size={16} aria-hidden="true" />{t('guide.environment.text')}</p>
-          <EnvironmentCheck inGuide />
-          <div className="welcome-guide-row">
-            <button type="button" className="settings-button" onClick={() => onOpenSettings('run')}>
-              {t('guide.environment.settings')}
-            </button>
-            <button type="button" className="settings-button" onClick={() => onOpenSettings('latex')}>
-              {t('guide.environment.latex')}
-            </button>
-          </div>
-        </li>
-        <li className="welcome-guide-step" data-step="sandbox">
-          <h3>{t('guide.sandbox.title')}</h3>
-          <p>{t('guide.sandbox.text')}</p>
-          <div className="welcome-guide-row">
-            <button type="button" className="settings-button settings-button-primary" onClick={onOpenSandbox}>
-              {t('guide.sandbox.start')}
-            </button>
-            {progress.done > 0 && (
-              <span className="welcome-guide-progress" role="status">
-                {t('guide.sandbox.progress', { done: String(progress.done), notes: String(progress.notes) })}
-              </span>
-            )}
-          </div>
-        </li>
-        <li className="welcome-guide-step" data-step="folder">
-          <h3>{t('guide.folder.title')}</h3>
-          <p>{t('guide.folder.text')}</p>
-        </li>
-      </ol>
+        {steps.map((name, i) => (
+          <button type="button" key={name} aria-label={t(`guide.${name}.title`)}
+            title={t(`guide.${name}.title`)} aria-current={i === index ? 'step' : undefined} onClick={() => setIndex(i)} />
+        ))}
+        <button type="button" aria-label={t('guide.next')} disabled={index === steps.length - 1} onClick={() => setIndex(index + 1)}>
+          <ArrowRight />
+        </button>
+      </nav>
     </section>
   )
 }

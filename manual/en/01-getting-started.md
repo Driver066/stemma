@@ -10,7 +10,9 @@ On Windows and Linux, the left sidebar button is at the far left of the title ba
 
 ## Opening a folder
 
-Stemma works on a folder. Until one is open, the welcome page has a [getting-started guide](23-exercises.md#the-welcome-guide) that helps you choose the language and look, check what is installed and start the sandbox. Choose a folder with File > Open Folder… (Cmd/Ctrl+O), and the file tree on the left lists its files. The next start opens the last folder again, and its tabs and splits are kept for each folder.
+Stemma works on a folder. On the welcome page, choose **Open Folder…** (Cmd/Ctrl+O) to see its files in the tree on the left. Stemma reopens your last folder at startup and restores the tabs and splits you used in it.
+
+To explore first, choose **Sandbox** for the sandbox home page or **Learning Path** to pick an exercise. Select **Getting started** below these actions to expand the [welcome guide](23-exercises.md#the-welcome-guide).
 
 - Recent folders: File > Open Recent lists them, and so does the welcome page while no folder is open; click one to open it. On a Mac, right-click Stemma in the Dock to open one in a new window. A folder that is gone is taken off the list when you click it; hover over a row and click its × to take it off, or empty the list with File > Open Recent > Clear Recently Opened.
 - Several windows: File > New Window (Cmd/Ctrl+Shift+N) opens another window, and each window opens a folder of its own, such as math homework in one and physics notes in another. On the welcome page, Cmd/Ctrl-click a recent folder, or click the window icon at its right, to open it in a new window. A folder opens in one window only: if another window shows it already, that window comes to the front. The windows open when you quit open again at the next start.
@@ -163,7 +165,7 @@ If you built Stemma with uncommitted changes, **Local changes** appears beside t
 
 Click the language in the status bar and choose **Check Environment…**. Check the compiler or interpreter, language tools, formatter and notebook kernel separately. A course JDK can compile code even when it is too old for the Java notebook (17+) or JDT LS runtime (25+). A missing formatter does not block Run.
 
-The welcome page shows what is ready to use. Expand the task you have in mind to see its tools and installation steps, or choose **Show each program** for the full list. Only install what your task needs.
+On the welcome page, choose **Environment** at the top right. Under **Check tools**, expand a task such as **Run code** to see the tools it needs and how to install them. Select **Show each program** for the full list. Only install what your task needs.
 
 Notes, math, plots and PDF export need nothing else installed. Running code, notebooks, symbolic math and building LaTeX use programs on your computer, and Stemma does not take for granted that they are there. Help > Check Environment… (the same as Settings > General > Environment) checks each one:
 

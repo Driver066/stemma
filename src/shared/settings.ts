@@ -167,7 +167,8 @@ export const THEME_DECORATIONS = [
   'themeDrafts',
   'themeNotebook',
   'themeCode',
-  'themeManual'
+  'themeManual',
+  'themeWelcome'
 ] as const
 
 export interface Settings {
@@ -196,6 +197,7 @@ export interface Settings {
   themeNotebook: boolean
   themeCode: boolean
   themeManual: boolean
+  themeWelcome: boolean
   codeNavigator: boolean
   /**
    * The colors of the app: in both looks, or only in the light look when
@@ -458,6 +460,7 @@ export const DEFAULT_SETTINGS: Settings = {
   themeNotebook: true,
   themeCode: true,
   themeManual: true,
+  themeWelcome: true,
   codeNavigator: true,
   colorTheme: 'stemma',
   darkColorTheme: null,
@@ -636,6 +639,7 @@ export function normalizeSettings(raw: unknown, base: Settings = DEFAULT_SETTING
     themeNotebook: typeof input.themeNotebook === 'boolean' ? input.themeNotebook : base.themeNotebook,
     themeCode: typeof input.themeCode === 'boolean' ? input.themeCode : base.themeCode,
     themeManual: typeof input.themeManual === 'boolean' ? input.themeManual : base.themeManual,
+    themeWelcome: typeof input.themeWelcome === 'boolean' ? input.themeWelcome : base.themeWelcome,
     codeNavigator: typeof input.codeNavigator === 'boolean' ? input.codeNavigator : base.codeNavigator,
     colorTheme: oneOf(COLOR_THEMES, input.colorTheme, base.colorTheme),
     // Settings from before themes could differ by look have none: the same theme in both.

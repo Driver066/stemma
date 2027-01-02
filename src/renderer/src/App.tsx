@@ -37,7 +37,6 @@ import type { FileTreeHandle } from './components/FileTree'
 import { barLimits, SidebarResizer, useSidebarWidth, useWorkspaceWidth } from './components/SidebarResizer'
 import { StatusBar } from './components/StatusBar'
 import { TitleBar } from './components/TitleBar'
-import { RecentFolders } from './components/RecentFolders'
 import { Workspace } from './components/Workspace'
 import type { WorkspaceHandle } from './components/Workspace'
 import { autoSaveChanged, editorViewAt, flushAllDocuments, flushDocument, hasUnsavedChanges } from './editor/registry'
@@ -95,7 +94,7 @@ import { runSymbolic } from './formulas/symbolic'
 import type { SymbolicCommand } from '../../shared/symbolicCommands'
 import { bindBrowserTabs, openSettingsPage, SETTINGS_CATEGORY_KEY, settingsPageRequests } from './browser/tabs'
 import { SettingsPanel } from './components/SettingsPanel'
-import { WelcomeGuide } from './components/WelcomeGuide'
+import { WelcomePage } from './components/WelcomePage'
 import { ENVIRONMENT_CHECK_ID } from './components/EnvironmentCheck'
 import { ManualView } from './components/ManualView'
 import { followActiveFile } from './chemistry/target'
@@ -1303,23 +1302,11 @@ export function App() {
         </main>
       )}
       {ready && !workspace && !manualAlone && !settingsAlone && (
-        <main className="welcome">
-          <h1>Stemma</h1>
-          <p className="muted">{t('welcome.tagline')}</p>
-          <button type="button" className="primary-button" onClick={() => void openFolder()}>
-            {t('welcome.openFolder')}
-          </button>
-          <button
-            type="button"
-            className="welcome-sandbox"
-            title={t('welcome.sandboxHint')}
-            onClick={() => void openSandbox()}
-          >
-            {t('welcome.openSandbox')}
-          </button>
-          <WelcomeGuide onOpenSettings={(page) => openSettingsAt(page)} onOpenSandbox={() => void openSandbox('learning-path')} />
-          <RecentFolders onOpen={(path, newWindow) => void openRecent(path, newWindow)} />
-        </main>
+        <WelcomePage
+          onOpenFolder={() => void openFolder()}
+          onOpenSandbox={(start) => void openSandbox(start)}
+          onOpenRecent={(path, newWindow) => void openRecent(path, newWindow)}
+        />
       )}
       {workspace && (
         <ChemistryProvider sidebarOpen={chemistryShowing} search={chemistrySearch}>
