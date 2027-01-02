@@ -49,7 +49,9 @@ export function unlink(state: EditorState, node: SyntaxNode): TransactionSpec | 
     const [wiki] = findWikiLinks(state.sliceDoc(from, to))
     if (!wiki) return null
     const text = wiki.alias || [wiki.target, wiki.heading].filter(Boolean).join(' › ')
-    insert = text.replace(/[\\|*~$%=<>`]|(?<!\w)_|_(?!\w)/g, '\\$&')
+    // Entity references, tags and trailing block IDs are literal in wiki
+    // labels. Don't turn them into decoded characters or hidden metadata.
+    insert = text.replace(/[\\|*~$%=<>`]|(?<!\w)_|_(?!\w)|&(?=(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z]\w*);)|(?<!\S)[#^](?=\S)/g, '\\$&')
   } else {
     const label = independentLabel(node) ?? referenceLabel(state, node)
     if (!label) return null

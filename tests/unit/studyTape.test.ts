@@ -11,6 +11,7 @@ import { unlink } from '../../src/renderer/src/editor/unlink'
 import { syntaxTree } from '@codemirror/language'
 import { erasePairs, stylePairs } from '../../src/renderer/src/editor/inlineStyles'
 import { addTape, lineTools, tapeTargets } from '../../src/renderer/src/editor/tapeRanges'
+import { renderNote } from '../../src/renderer/src/print/renderNote'
 import { withoutHidden } from '../../src/shared/noteMarkdown'
 
 function note(doc: string): EditorState {
@@ -113,12 +114,27 @@ describe('formatting without unlinking', () => {
 })
 
 describe('Remove Link', () => {
+  it('renders character references literally after unlinking a wiki alias', () => {
+    const state = note('[[Note|R&D &copy; &#65; &#x41;]]')
+    const node = syntaxTree(state).topNode.firstChild!.firstChild!
+    const result = state.update(unlink(state, node)!).newDoc.toString()
+    expect(result).toBe('R&D \\&copy; \\&#65; \\&#x41;')
+    const html = renderNote(result, {
+      notePath: 'a.md', files: [],
+      calloutLook: () => ({ color: 'blue', icon: '' }),
+      calloutTitle: kind => kind
+    })
+    expect(html).toContain('R&amp;D &amp;copy; &amp;#65; &amp;#x41;')
+  })
+
   it.each([
     ['[**label**](a "title")', '**label**'],
     ['[[Note#Section|alias]]', 'alias'],
     ['[[Note#Section]]', 'Note › Section'],
     ['[[#Section]]', 'Section'],
     ['[[Note]]', 'Note'],
+    ['[[Note|#topic]]', '\\#topic'],
+    ['[[Note|word ^block]]', 'word \\^block'],
     ['[[Note|# Results]]', '\\# Results'],
     ['[[Note|- item]]', '\\- item'],
     ['[[Note|1. item]]', '1\\. item'],
