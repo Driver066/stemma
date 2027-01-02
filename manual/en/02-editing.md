@@ -53,7 +53,7 @@ Select text in a Markdown note and click the stacked cards in the tab bar to add
 
 - Choose **Choice** and enter a question. Select Single answer or Multiple answers, enter each option and mark the correct ones. Add an optional explanation. During review, select your answers and click Check answers. An extra or missed choice counts as a mistake.
 - Choose **Image occlusion**, paste or choose an image, and drag covers over the answers. Or right-click a covered picture in your note and choose **Create image occlusion card…**. The card starts with a separate copy of the covers and keeps using the same image file. You can also start from a [PDF region](15-pdf.md). Use Expand editor for small details. Add notes below if helpful.
-- Review an image by clicking individual covers. Show answer reveals all covers and the explanation. Rate the whole picture once. All card types share the same decks, practice modes, forecast and review schedule.
+- Click individual covers to reveal or hide them. Opening the last one brings up the explanation and four rating buttons automatically, even from an enlarged image. Use Show answer at any point to reveal everything at once. Rate the whole picture once. All card types share the same decks, practice modes, forecast and review schedule.
 
 ## Decks and reviews
 

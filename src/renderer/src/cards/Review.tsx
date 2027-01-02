@@ -39,6 +39,7 @@ export function Review({ card, mode, saving, onRate }: Props) {
   })
   const wrong = choice ? !checkChoices(card.choices ?? [], selected) : attempted && results.some((result) => !result.correct)
   const [opened] = useState(() => new Date())
+  const showAnswer = () => reveal(new Date())
   const ratingTime = revealed ?? opened
   const dates = mode === 'daily' && (single || revealed) ? intervals(card, ratingTime) : null
   const grade = (value: Grade) => onRate(rate(card, mode, value, wrong, new Date()))
@@ -46,7 +47,8 @@ export function Review({ card, mode, saving, onRate }: Props) {
     <div className="card-paper">
       <div className="card-caption">{choice ? t(card.multiple ? 'cards.multi' : 'cards.radio') : t(`cards.${card.kind}`)}</div>
       {prompt && <CardContent text={prompt} source={card.source} />}
-      {image && card.picture && <PictureTape url={pictureUrl(card.picture.path)} regions={card.picture.regions} answered={!!revealed}/>}
+      {image && card.picture && <PictureTape url={pictureUrl(card.picture.path)} regions={card.picture.regions}
+        answered={!!revealed} onFullyRevealed={showAnswer}/>}
       {choice && <div className="choice-review">{card.choices?.map((item, i) => {
         const checked = selected.includes(i)
         return <label key={i} data-correct={revealed ? item.correct ? 'true' : checked ? 'false' : undefined : undefined}>
@@ -62,7 +64,7 @@ export function Review({ card, mode, saving, onRate }: Props) {
         <CardContent text={answer} source={card.source} />
       </div>}
     </div>
-    {!single && !revealed ? <form className="card-stack" onSubmit={(e) => { e.preventDefault(); reveal(new Date()) }}>
+    {!single && !revealed ? <form className="card-stack" onSubmit={(e) => { e.preventDefault(); showAnswer() }}>
       {expected.map((item, i) => <label className="card-field" key={item.id}>
         {cloze ? t('cards.blank', { n: String(i + 1) }) : t('cards.typed')}
         <input value={input[item.id] ?? ''} placeholder={t('cards.type')} spellCheck={false} autoComplete="off"

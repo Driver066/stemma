@@ -12,7 +12,13 @@ import { PanelHelp } from '../panels/PanelHeader'
 import './pictureTape.css'
 
 type Change = (regions: Region[]) => void
-interface Props { url: string; regions: Region[]; change?: Change; answered?: boolean }
+interface Props {
+  url: string
+  regions: Region[]
+  change?: Change
+  answered?: boolean
+  onFullyRevealed?: () => void
+}
 export const pictureEdits = createChannel<Props>()
 
 export function PictureTapeDialog() {
@@ -51,7 +57,7 @@ function TapeModal({ url, regions, change, answered, close, visible, flip }: Pro
 }
 
 /** The same editor in a note dialog and in the sidebar. A gesture is one history entry. */
-export function PictureTape({ url, regions, change, expanded, answered, visible, flip }: Props & {
+export function PictureTape({ url, regions, change, expanded, answered, visible, flip, onFullyRevealed }: Props & {
   expanded?: boolean; visible?: number[]; flip?: (i: number) => void
 }) {
   useLocale()
@@ -67,7 +73,15 @@ export function PictureTape({ url, regions, change, expanded, answered, visible,
   const board = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const gesture = useRef<((e: ReactPointerEvent, end: boolean) => void) | null>(null)
-  const toggle = flip ?? ((i: number) => reveal((values) => values.includes(i) ? values.filter((n) => n !== i) : [...values, i]))
+  const toggle = flip ?? ((i: number) => {
+    const next = opened.includes(i) ? opened.filter((n) => n !== i) : [...opened, i]
+    reveal(next)
+    // Only a review advances. A preview and the note can still re-cover every label.
+    if (onFullyRevealed && next.length === regions.length) {
+      enlarge(false)
+      onFullyRevealed()
+    }
+  })
   const commit = (next: Region[]) => {
     if (!change || next === regions) return
     past([...undo.slice(-49), regions])

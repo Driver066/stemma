@@ -8,6 +8,8 @@ it.each([true, false])('reads deck structure, reversed templates, grouped clozes
   const image = Buffer.from('89504e470d0a1a0a', 'hex')
   const { notes, media } = readAnki(ankiFixture(modern, image))
   expect(notes.map((c) => c.deck)).toEqual(['Science::Motion', 'Science::Motion', 'Geography', 'Geography'])
+  expect(notes[0].front).toContain('Force')
+  expect(notes[0].front).not.toContain('leak:')
   expect(notes[0].front).not.toContain('F=ma')
   expect(notes[0].back).toContain('F=ma')
   expect(notes[0].front).toBe(notes[1].back)

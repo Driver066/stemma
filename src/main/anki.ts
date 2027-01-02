@@ -43,6 +43,38 @@ interface Template { qfmt: string; afmt: string }
 interface Model { flds: { name: string }[]; tmpls: Template[] }
 interface Row { guid: string; mid: number; did: number; ord: number; flds: string }
 
+/** Track nested positive and inverted sections. Don't reparse field data as a
+ * template or import malformed sections that might expose a hidden answer. */
+function formatTemplate(pattern: string, fields: Map<string, string>, answer: boolean): string | null {
+  const parents: { name: string; visible: boolean }[] = []
+  let visible = true
+  let output = ''
+  let start = 0
+  for (const token of pattern.matchAll(/\{\{([^{}]+)\}\}/g)) {
+    if (visible) output += pattern.slice(start, token.index)
+    start = token.index + token[0].length
+    const expr = token[1].trim()
+    const marker = expr[0]
+    if (marker === '#' || marker === '^') {
+      const name = expr.slice(1).trim()
+      parents.push({ name, visible })
+      visible = visible && Boolean(fields.get(name)?.trim()) === (marker === '#')
+    } else if (marker === '/') {
+      const parent = parents.pop()
+      if (!parent || parent.name !== expr.slice(1).trim()) return null
+      visible = parent.visible
+    } else if (visible) {
+      const name = expr.split(':').pop()!.trim()
+      // Anki renders type: as a blank input on the question.
+      if (!answer && /(?:^|:)\s*type\s*:/i.test(expr)) continue
+      if (name === 'FrontSide' || (answer && /(?:^|:)cloze:/i.test(expr))) continue
+      output += fields.get(name) ?? ''
+      if (output.length > 2 ** 20) return null
+    }
+  }
+  return parents.length ? null : output + pattern.slice(start)
+}
+
 // Substitute text fields only. Never instantiate card HTML, CSS or JS as a document.
 function render(row: Row, deck: string, model?: Model): AnkiNote | null {
   const values = row.flds.split('\x1f')
@@ -50,23 +82,9 @@ function render(row: Row, deck: string, model?: Model): AnkiNote | null {
   const fields = new Map(model?.flds.map(({ name }, i) => [name, values[i] ?? '']))
   fields.set('Deck', deck)
   const cloze = /\{\{(?:[^{}]+:)*cloze:/i.test(template?.qfmt ?? '') || (!template && /\{\{c\d+::/.test(values[0]))
-  const format = (pattern: string, answer: boolean) => {
-    let remaining = 2 ** 20
-    return pattern.replace(/\{\{([#^])([^{}]+)\}\}([\s\S]*?)\{\{\/\2\}\}/g,
-      (_, kind, name, content) => Boolean(fields.get(name.trim())?.trim()) === (kind === '#') ? content : '')
-      .replace(/\{\{([^{}]+)\}\}/g, (_, expr: string) => {
-        const name = expr.split(':').pop()!.trim()
-        // Anki renders type: as a blank input on the question and compares it on the answer.
-        if (!answer && /(?:^|:)\s*type\s*:/i.test(expr)) return ''
-        if (name === 'FrontSide' || (answer && /(?:^|:)cloze:/i.test(expr))) return ''
-        const value = fields.get(name) ?? ''
-        remaining -= value.length
-        if (remaining < 0) throw new Error('Template too large')
-        return value
-      })
-  }
-  let front = template ? format(template.qfmt, false) : values[0]
-  let back = template ? format(template.afmt, true) : values[1] ?? ''
+  let front = template ? formatTemplate(template.qfmt, fields, false) : values[0]
+  let back = template ? formatTemplate(template.afmt, fields, true) : values[1] ?? ''
+  if (front === null || back === null) return null
   back = back.replace(/^\s*<hr\b[^>]*>/i, '').trim()
   if (cloze) {
     let index = 0

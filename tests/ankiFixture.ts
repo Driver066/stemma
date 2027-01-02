@@ -21,7 +21,7 @@ export function ankiFixture(modern: boolean, image: Buffer) {
   const fields = [{ name: 'Prompt' }, { name: 'Explanation' }]
   const models = {
     2: { flds: fields, tmpls: [
-      { qfmt: '{{Prompt}}{{type:Explanation}}', afmt: '{{FrontSide}}<hr id=answer>{{type:Explanation}}' },
+      { qfmt: '{{#Prompt}}{{^Reveal}}{{Prompt}}{{/Reveal}}{{#Reveal}}leak: {{Explanation}}{{/Reveal}}{{/Prompt}}{{type:Explanation}}', afmt: '{{FrontSide}}<hr id=answer>{{type:Explanation}}' },
       { qfmt: '{{Explanation}}', afmt: '{{Prompt}}' }
     ] },
     3: { flds: fields, tmpls: [{ qfmt: '{{cloze:Prompt}}', afmt: '{{cloze:Prompt}}<br>{{Explanation}}' }] }
